@@ -136,7 +136,7 @@ from core.member_families import (
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT,
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
-    member_family_name, MEMBER_FAMILY_GP,
+    member_family_name,
 )
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.member_partial_classes import (
@@ -146,7 +146,10 @@ from core.member_partial_classes import (
 from core.split_grid import split_grid_words
 from core.gbdt_schema import gbdt_schema_names
 from core.member_names import member_feature_names
-from core.member_schema_state import MemberSchemaRecord, MemberFitKept
+from core.member_schema_state import (
+    MemberSchemaRecord, MemberFitKept, member_forget_point, MEMBER_FORGET_NEVER, MEMBER_FORGET_AT_START,
+    MEMBER_FORGET_AFTER_PARAMS, MEMBER_FORGET_AFTER_X_SHAPE,
+)
 from core.member_score import (
     member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
 )
@@ -162,6 +165,7 @@ from core.member_schema import (
     schema_words_on, SchemaAt, SchemaPacked, schema_cond_holds, schema_check_param,
     SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
 )
+from core.member_lent import lent_len, lent_f64_ptr  # lane LENT (decision (q))
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
     SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_CALL, SCHEMA_INPUT_Y_LABELS, SCHEMA_VALUE_TEXT,
@@ -270,6 +274,35 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
     var cast = MemberMatrix(Int(held.unsafe_ptr()), rows, cols, MEMBER_F32)
     cast.steps = view.steps  # a rank-3 X keeps its T (lane PASS2-WIRE: the cast dropped it)
     return cast
+
+
+def member_host_as_given(view: MemberMatrix, mut held: List[UInt8]) raises -> MemberMatrix:
+    """X / y AS GIVEN (MEMBER_X_AS_GIVEN / MEMBER_Y_AS_GIVEN, audit-p3-n-prophet X1; lane AUDIT-W2-CORE): the caller's
+    view in ITS OWN dtype, with the layout bit resolved as `member_host_cast` resolves it for every other member, so an
+    opted-in member never sees MEMBER_LAYOUT_COLUMN_MAJOR: one row or one column is the same layout (the bit dropped);
+    a column-major matrix of several columns is reordered ONCE into `held` in its own dtype (core/member_convert.mojo,
+    row tasks; a dtype the converter does not write is refused in words, as `member_host_cast` refuses it). A sparse view
+    passes through. The member then takes or refuses the dtype in its own words (split / TargetEncoder y, Pelt's signal,
+    ProphetForecaster's t, the survival kinds). Once per call of an opted-in state; nothing for any other state."""
+    if (view.dtype & MEMBER_LAYOUT_SPARSE) != 0 or (view.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) == 0:
+        return view
+    var dtype = view.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    var same = view
+    same.dtype = dtype
+    if not view.given() or view.rows <= 1 or view.cols <= 1:
+        return same
+    if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
+        raise Error("ValueError: mojolearn core: a column-major matrix of dtype " + String(dtype)
+            + " is not reordered by the core (float32, float64, int32 and int64 are)")
+    var item = member_dtype_bytes(dtype)
+    held = List[UInt8](unsafe_uninit_length=view.rows * view.cols * item)
+    # a column-major rows x cols block is a row-major cols x rows one (row stride `rows`): written column-major, that is
+    # the caller's matrix row-major
+    member_convert(view.data + view.offset * view.stride * item, dtype, view.rows, Int(held.unsafe_ptr()), dtype,
+                   view.cols, view.rows, True)
+    var dense = MemberMatrix(Int(held.unsafe_ptr()), view.rows, view.cols, dtype)
+    dense.steps = view.steps
+    return dense
 
 
 # ---- the caller's output dtype and layout (module note)
@@ -459,6 +492,15 @@ def _has_stage(e: SchemaEstimator, stage: Int) -> Bool:
     return False
 
 
+def _forget_mark(record: MemberSchemaRecord, mut kept: MemberFitKept):
+    """Decision (p): from here a refusal of this refit leaves the state unfitted (`keep_fit` forgets the record's fit
+    and keeps scikit-learn's NotFittedError as its call refusal); the member's FIT returning unmarks it. Once per refit
+    of such a class only (the NotFittedError text built here, never on another fit)."""
+    kept.cleared = True
+    kept.cleared_text = ("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
+        + "appropriate arguments before using this estimator.")
+
+
 def _no_fit(e: SchemaEstimator) -> Bool:
     """`e` has no fit method (op FIT / PARTIAL_FIT: a copula, a splitter, a Kalman filter): its CALL stage is checked
     at construction (audit-p3-n-rand R1-7). Once per construction."""
@@ -468,7 +510,8 @@ def _no_fit(e: SchemaEstimator) -> Bool:
     return True
 
 
-def _method_name_of(record: MemberSchemaRecord, operation: Int, query: Int) -> String:
+def _method_name_of(record: MemberSchemaRecord, operation: Int, query: Int) raises -> String:
+    # lane AUDIT-W2-CORE: `raises` (schema_estimator_ref raises; W2-CORE's non-raising def did not compile)
     """The name of the state's method of (operation, query) ("" when not made by name or not found): the `{method}` of a
     kept call-stage refusal (audit-p3-n-seqss SN3 (b): "KalmanFilter.filter: ..."). The refusal path only."""
     if not record.named():
@@ -695,13 +738,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var partial = operation == MEMBER_OP_PARTIAL_FIT
     var keywords = len(fit_keys) > 0
     var named = record.index
-    if record.fitted and not partial and (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_EXTRA_TREES):
-        # decision (p) (audit-a3-cpp SN2): a refit of a class that FORGETS its fit when the refit is refused (Python's
-        # forests and extra-trees: bindings/mojolearn/tests/test_forest_protocol.py:106-118); cleared below the moment
-        # the member's FIT returns, so only a refused refit leaves the state unfitted. One compare for every other fit
-        kept.cleared = True
-        kept.cleared_text = ("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
-            + "appropriate arguments before using this estimator.")
+    # decision (p) (audit-a3-cpp SN2): a refit of a class that FORGETS its fit when the refit is refused, at the point
+    # of the old package's fit where it forgets (record.forget_at, MEMBER_FORGET_*: lane AUDIT-W2-CORE; W2-CORE marked
+    # the forests and extra-trees only, at the fit's start, so a refused parameter also forgot); unmarked below the
+    # moment the member's FIT returns, so only a refused refit leaves the state unfitted. One compare per point
+    var forgets = record.forget_at != MEMBER_FORGET_NEVER and record.fitted and not partial
+    if forgets and record.forget_at == MEMBER_FORGET_AT_START:
+        _forget_mark(record, kept)
     ref keys = record.keys
     ref values = record.values
     if named < 0 and keywords:
@@ -770,6 +813,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT, True, at)  # the reading made at the names check
     # a META's nested estimators at each fit stage, after the META's own (lane RECONCILE; one length test otherwise)
     _nested_stage(record, SCHEMA_STAGE_FIT, at)
+    if forgets and record.forget_at == MEMBER_FORGET_AFTER_PARAMS:
+        _forget_mark(record, kept)  # decision (p): StandardScaler forgets after its parameter checks, before X
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
     # value is refused before an overflowing float64 X, as in Python)
     var labels = call.classes == MEMBER_CLASSES_LABELS
@@ -810,9 +855,14 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _partial_table_kept(classes, kept)
     var x_given = call.x.given()
     # X AS GIVEN (MEMBER_X_AS_GIVEN, the kind-exact mask read once at construction; audit-p3-n-prophet X1): the caller's
-    # view in its own dtype goes to the member, which admits it; one AND for every other state
+    # view in its own dtype goes to the member, which admits it (its layout bit resolved: `member_host_as_given`); one
+    # AND for every other state
+    var xg_held = List[UInt8]()
+    var yg_held = List[UInt8]()
     if (record.mask & MEMBER_X_AS_GIVEN) == 0:
         call.x = member_host_cast(call.x, True, x_held)
+    else:
+        call.x = member_host_as_given(call.x, xg_held)
     # the parameter that chooses y's form (spec C41: SelectKBest's score_func) is read BEFORE y, as the Python door
     # reads it (bindings/select_public_door.mojo:365-388: the words, score_func's refusal, then y by the score function:
     # `admit_f32(y, ...)` at :385, which casts an int y and refuses an overflowing float64 one): such an estimator's
@@ -821,8 +871,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # takes an int y; `ints` False passed an int32 y through to the member, which refused it as "not a float32
     # column"). One extra `_fit_takes_labels` read per fit of such an estimator only.
     var y_by_param = named >= 0 and e.y_by_param >= 0
-    if not labels and not y_by_param and not record.y_raw and (record.mask & MEMBER_Y_AS_GIVEN) == 0:
-        call.y = member_host_cast(call.y, False, y_held)
+    if not labels and not y_by_param and not record.y_raw:
+        if (record.mask & MEMBER_Y_AS_GIVEN) == 0:
+            call.y = member_host_cast(call.y, False, y_held)
+        else:
+            call.y = member_host_as_given(call.y, yg_held)
     # the kind-exact mask and the public class (the schema estimator a state was made from, spec C30, else the
     # capability mask's rule), both read once at construction into the record (lane CAPI-STATE: was a metadata call
     # and a String build per fit)
@@ -852,6 +905,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if keywords:
         schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_X, True, at)
     _nested_stage(record, SCHEMA_STAGE_FIT_X, at)
+    if forgets and record.forget_at == MEMBER_FORGET_AFTER_X_SHAPE:
+        # decision (p): the trees and GradientBoosting forget after X's shape and their parameter checks, before the
+        # finite scan, the targets and the classes
+        _forget_mark(record, kept)
     if labels:
         # X first (the Python door admits X, then reads the labels), then the labels encoded by the core: a
         # classifier's, or a transformer's whose fit takes y as labels (spec C32: HVG batches, TargetEncoder, ...)
@@ -902,8 +959,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # given with their count (call.classes > 0) to a spelling that takes labels stay int32, as before
             if (mask & MEMBER_Y_AS_GIVEN) == 0:
                 call.y = member_host_cast(call.y, not _fit_takes_labels(e, keys, values), y_held)
-            # else: the member reads y as the caller gave it (TargetEncoder's 'auto' tests int64 / float64 y in its own
-            # dtype; audit-p3-m-prep SN7), no float32 cast
+            else:
+                # the member reads y as the caller gave it (TargetEncoder's 'auto' tests int64 / float64 y in its own
+                # dtype; audit-p3-m-prep SN7), no float32 cast; its layout bit resolved (lane AUDIT-W2-CORE)
+                call.y = member_host_as_given(call.y, yg_held)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
     # the precomputed flag the construction read from these same named values (`_new_made`; set_params makes the
@@ -1048,6 +1107,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         raise error^
     _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
+    _ = len(xg_held)
+    _ = len(yg_held)
     _ = len(w_held)
     _ = len(codes)
     _ = len(options)
@@ -1210,9 +1271,14 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # X / y AS GIVEN (MEMBER_X_AS_GIVEN / MEMBER_Y_AS_GIVEN, the kind-exact mask; audit-p3-n-prophet X1, which replaces
     # audit-p3-n-split R1-5's family test): a SPLIT member reads X's row count only and y in its own dtype (a float64 y
     # is never narrowed to float32: two labels equal in float32 stay two classes), ProphetForecaster's t, Pelt's signal,
-    # the survival kinds in their own dtype; no copy; one AND for every other state
+    # the survival kinds in their own dtype; no copy (its layout bit resolved: `member_host_as_given`); one AND for
+    # every other state
+    var xg_held = List[UInt8]()
+    var yg_held = List[UInt8]()
     if (mask & MEMBER_X_AS_GIVEN) == 0:
         call.x = member_host_cast(call.x, True, x_held)
+    else:
+        call.x = member_host_as_given(call.x, xg_held)
     if labels and operation == MEMBER_OP_SCORE and call.y.given() and len(record.labels) > 1:
         # a MultiOutputClassifier's labelled SCORE (audit-p3-e0b F3): each output's y column coded by its own labels
         member_labels_codes_columns(record.labels, call.y, est, codes)
@@ -1223,6 +1289,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
     elif (mask & MEMBER_Y_AS_GIVEN) == 0:
         call.y = member_host_cast(call.y, False, y_held)
+    else:
+        call.y = member_host_as_given(call.y, yg_held)
     # X's finite test where the Python GPU door makes it (`member_host_x_deferred`, KernelSvm's query rule; CPU column:
     # unchanged)
     var deferred = False
@@ -1324,6 +1392,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
                        second.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1), second.rows, second.cols, column_major)
     _ = len(second_held)  # written by the member through `call.y` above
     _ = len(x_held)  # read through call's views: keep them alive past the operation
+    _ = len(xg_held)
+    _ = len(yg_held)
     _ = len(y_held)
     _ = len(w_held)
     _ = len(codes)
@@ -1509,12 +1579,20 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         for k in range(len(packed.words)):  # small-loop(the method's option words: their bits)
             if bitcast[DType.uint64](packed.words[k]) != 0:
                 options[k] = packed.words[k]
-    # the member's size of output 0 for THIS call (its keywords in the option words, its rows when not X's)
+    # the member's size of output 0 for THIS call (its keywords in the option words, its rows when not X's).
+    # lane AUDIT-W2-CORE: a FAMILY QUERY is never sized by the member's OUTPUTS of its own block (the members answer the
+    # plain operation's width there: a KNeighborsClassifier's kneighbors would get predict's one column and the member
+    # would write k columns past the buffer; NearestNeighbors' OUTPUTS refuses): the schema's size rule decides, as
+    # `member_host_outputs_sized` does (SIZE_BASE: the method its "size_as" names, asked as a plain call; SIZE_SQUARE:
+    # d x d); any other query is refused in words (its dsts are passed). An X-less method's SIZE_SQUARE likewise
+    var sized_as = operation
+    if query >= 0 and method.size_rule != SCHEMA_SIZE_BASE and method.size_rule != SCHEMA_SIZE_SQUARE:
+        raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s output is not "
+            + "sized by the core (its shape names a size the inputs do not give): pass its dsts")
+    if query >= 0 and method.size_op >= 0:
+        sized_as = method.size_op
     var ask = MemberCall(plan.route, call.state)
-    ask.flags = operation
-    if query >= 0:
-        ask.flags |= MEMBER_FAMILY_QUERY
-        ask.block = query
+    ask.flags = sized_as
     if len(options) > 0:
         ask.flags |= MEMBER_FIT_OPTIONS
         ask.params = Int(options.unsafe_ptr())
@@ -1524,7 +1602,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     ask.y.cols = call.y.cols if call.y.given() else 0
     _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
     _ = len(options)  # read by the member through ask.params
-    var rows = ask.dst.rows if ask.dst.rows > 0 else (call.x.rows if call.x.given() else 0)
+    # rows: the member's own (prophet's series x times), else X's, else y's (an X-less method of y: a label
+    # transformer's transform(y); lane AUDIT-W2-CORE), d for a SIZE_SQUARE output
+    var rows = ask.dst.rows if ask.dst.rows > 0 else (
+        call.x.rows if call.x.given() else (call.y.rows if call.y.given() else 0))
+    if method.size_rule == SCHEMA_SIZE_SQUARE:
+        rows = ask.out_cols
     if rows <= 0 or ask.out_cols <= 0:
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s member does not "
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
@@ -1684,7 +1767,9 @@ def _aux_copy(packed: SchemaPacked, mut aux: List[Float32], mut parts: List[Int]
             if packed.aux_index[j] != want:
                 continue
             ref value = packed.aux[j]
-            var count = len(value.numbers)
+            # lane LENT: a LENT view is read in the caller's memory: this float32 conversion is its one copy
+            var count = lent_len(value)
+            var src = lent_f64_ptr(value)
             var cols = value.cols if value.cols > 0 else count
             var rows = count // cols if cols > 0 else 0
             parts.append(want)
@@ -1692,7 +1777,7 @@ def _aux_copy(packed: SchemaPacked, mut aux: List[Float32], mut parts: List[Int]
             parts.append(rows)
             parts.append(cols)
             for k in range(count):  # small-loop(the elements of one parameter array, once per construction)
-                var v = value.numbers[k]
+                var v = src[k]
                 var w = Float32(v)
                 if (w - w) != (w - w) and (v - v) == (v - v):
                     # lane AUDIT-P3-N-FCST (SHARED NEED D): a finite float64 that rounds to infinity is refused by its
@@ -1787,8 +1872,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var labelled = _labelled(record)
     if not call.y.given():
         raise Error("TypeError: " + est + ".score() missing 1 required positional argument: 'y'")
+    var xg_held = List[UInt8]()
     if (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN (audit-p3-n-prophet X1): one AND for every other state
         call.x = member_host_cast(call.x, True, x_held)
+    else:
+        call.x = member_host_as_given(call.x, xg_held)  # its layout bit resolved (lane AUDIT-W2-CORE)
     # the predict's X test where the Python GPU door makes it (KernelSvm's query rule; CPU column: the host scan)
     # a fingerprint SVC / SVR: shape-checked as the door does, never scanned as float32 features (audit-p3-m-svm SN2')
     var fingerprint = kernel_svm_fingerprint(plan.family, record.words)
@@ -1843,8 +1931,10 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             call.value = member_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows)
         _ = len(predicted)
     else:
-        if (mask & MEMBER_Y_AS_GIVEN) == 0:  # y AS GIVEN (audit-p3-n-prophet X1 (e))
-            call.y = member_host_cast(call.y, False, y_held)
+        # the composed R^2 reads float32 targets beside the float32 prediction (member_score_r2 below), so y is cast
+        # for EVERY state here (lane AUDIT-W2-CORE: W2-CORE skipped the cast for a y-AS-GIVEN state, whose float64 y the
+        # metric would then read as float32 words); the member never reads this y
+        call.y = member_host_cast(call.y, False, y_held)
         var targets = call.y.cols if call.y.cols > 0 else 1
         var y = call.y
         if y.stride != targets or y.offset != 0:
@@ -1885,6 +1975,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             call.value = member_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights)
         _ = len(predicted)
     _ = len(x_held)  # read through the views above: keep them alive past the metric
+    _ = len(xg_held)
     _ = len(y_held)
     _ = len(w_held)
     _ = len(codes)
@@ -2061,7 +2152,9 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     if record.name != e.name:
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
     var export = MemberCall(plan.route, state)
-    export.block = a.block + (item * (a.list_step if a.list_step > 0 else 1) if item >= 0 else 0)
+    # the spec block, kept before the member's EXPORT (which may write call.block) for the fitted blocks after it
+    var spec_block = a.block + (item * (a.list_step if a.list_step > 0 else 1) if item >= 0 else 0)
+    export.block = spec_block
     _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
     var view = export.dst
     var count = view.rows * view.cols
@@ -2096,12 +2189,14 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
         try:
             for i in range(a.state_fitted):  # small-loop(the fitted blocks of one nested state)
                 var part = MemberCall(plan.route, state)
-                part.block = export.block + 1 + i
+                part.block = spec_block + 1 + i
                 _ = member_call(plan.member, MEMBER_OP_EXPORT, part)
                 var into = MemberCall(made.plan.route, made.state)
                 into.block = MEMBER_BLOCK_SCALARS if i == 0 else MEMBER_BLOCK_FAMILY + i - 1
                 into.flags = MEMBER_IMPORT_DONE if i == a.state_fitted - 1 else 0
-                into.x = MemberMatrix(part.dst.data, part.dst.rows, part.dst.cols, part.dst.dtype)
+                # the exported view itself (its stride and offset kept: lane AUDIT-W2-CORE; a rebuilt 4-word matrix
+                # dropped them and read a strided block as dense)
+                into.x = part.dst
                 _ = member_call(made.plan.member, MEMBER_OP_IMPORT, into)
             made.record.fitted = True
         except error:
@@ -2240,12 +2335,21 @@ def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
         return ("ValueError: mojolearn core C API: this " + record.name + " was given to a " + record.lent_to
                 + ", which copied it when it was made (Python's " + record.lent_to + " reads it at each call): set it "
                 + "on the holder (set_params(model=...) with a new " + record.name + ") instead")
-    if not record.named() or schema_estimator_ref(record.index)[].family != MEMBER_FAMILY_GP:
-        # Python's other specification classes HAVE set_params (seqmc's models, _seqmc_pf.py class _Model; the Kalman
-        # filters, ParticleFilter, the SHT plans and the split specifications): only the GP kernels lack it
-        # (audit-p3-n-seqss SN2: the refusal hit every spec-role state)
+    var name = record.name
+    if (name == "KalmanFilter" or name == "ExtendedKalmanFilter" or name == "UnscentedKalmanFilter"
+            or name == "LinearGauss" or name == "MVLinearGauss" or name == "StochVol" or name == "BearingsOnly"
+            or name == "UserStateSpace" or name == "ParticleFilter"):
+        # lane AUDIT-W2-CORE (SN2 as Python has it, class by class): only these specification classes HAVE set_params in
+        # the old package (bindings/mojolearn/statespace.py ParamsMixin; _seqmc_pf.py class _Model :25 and
+        # ParticleFilter :302). Every other one has none and Python raises AttributeError: the GP kernels (_gp_impl.py
+        # class Kernel), the SHT plans (fft.py), RandomStream / Sobol / Halton (randstreams.py), the bayes models and
+        # samplers (bayes.py, _bayes_usermodel.py), the mixed-model families and covariance structures
+        # (mixedmodels.py), the copulas (mcrisk.py _Copula: CheckMixin only), MonteCarloMethod / PermutationMethod
+        # (_stats.py), ParameterGrid / ParameterSampler (model_selection.py) and make_scorer's _Scorer. W2-CORE accepted
+        # set_params on all but the GP kernels
         return String("")
-    var shown = String("_Combined") if record.name == "Sum" or record.name == "Product" else record.name.copy()
+    var shown = String("_Combined") if record.name == "Sum" or record.name == "Product" else (
+        String("_Scorer") if record.name == "make_scorer" else record.name.copy())
     return "AttributeError: '" + shown + "' object has no attribute 'set_params'"
 
 
@@ -2253,7 +2357,9 @@ def _new_named_checked(index: Int, e: SchemaEstimator, keys: List[String], value
     """`member_host_new_named` after its refusals (and the GBDT names): the construct stage, the words, the route, NEW
     (moved unchanged; lane M-GBDT S-B: no self-recursion, AGENTS.md part 6)."""
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
-    var packed = schema_words_staged_on(e, keys, values)
+    # lend=True (lane LENT, core/member_lent.mojo): a LENT view of a family whose member reads lent words is packed as
+    # its address (the member reads the caller's memory); every other value packs as before
+    var packed = schema_words_staged_on(e, keys, values, lend=True)
     # the route of THIS estimator's kind, resolved once here and kept with the state by the caller (the C library's
     # state table, the Mojo API's `Member.plan`): no later call resolves it again
     var plan = member_route(e.family, e.kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -2334,6 +2440,7 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     record.precomputed = _precomputed(e, keys, values)
     record.role = e.role
     record.aux_eval_x = e.aux_eval_x  # UMAP's init array lent in eval_x (M-MANI SN3)
+    record.forget_at = member_forget_point(e.name)  # decision (p): where a refit of this class forgets (once)
     if _has_stage(e, SCHEMA_STAGE_CALL) and _no_fit(e):
         # a state with no fit (a copula, a splitter, a Kalman filter: role spec / splitter) checks its CALL-stage
         # parameters ONCE here, as a fit would after it (spec C11): the refusal is kept and every call raises it

@@ -53,12 +53,13 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 def ecg_blocks(a: _IntP, first: Int, count: Int) raises -> List[Int]:
     """The output addresses a[first .. first + count) (each an m-word float64 buffer the call gives)."""
-    var out = List[Int](length=count, fill=0)
+    # lane AUDIT-W2-CORE: `blocks`, not `out` (the argument convention word; AGENTS.md part 6)
+    var blocks = List[Int](length=count, fill=0)
     for j in range(count):  # small-loop(the statistics' output buffers)
         if a[first + j] == 0:
             raise Error("RuntimeError: ecg entry: an output buffer is missing")
-        out[j] = a[first + j]
-    return out^
+        blocks[j] = a[first + j]
+    return blocks^
 
 
 def ecg_check(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:

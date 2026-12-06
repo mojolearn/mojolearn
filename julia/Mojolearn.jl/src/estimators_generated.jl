@@ -6,173 +6,178 @@
 # when the package loads. Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang julia.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-#   IVFPQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   IVFSQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   IVFRaBitQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   CagraIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   PCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   TruncatedSVD.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   KernelDensity.sample: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   ExtraTreesClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ExtraTreesRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ARIMA: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   AutoTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   Theta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   OptimizedTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   DynamicTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   DynamicOptimizedTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   ETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   DampedETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   RandomForestClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RandomForestRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GradientBoosting.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GradientBoosting.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   OrderedRMSE.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   OrderedRMSE.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ExperimentalTwoLevelFeatureFreq.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ExperimentalTwoLevelFeatureFreq.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   MCMC: fit its positional order ['rng_key'] puts rng_key where the Julia rule has a keyword
 #   HostGBDT: no fit method
-#   GaussianProcessRegressor.predict_cov: gives cov, mean: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GaussianProcessRegressor.log_marginal_likelihood: gives log_likelihood, gradient: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GaussianProcessClassifier.latent_mean_and_variance: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GaussianProcessClassifier.log_marginal_likelihood: gives log_likelihood: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   HDBSCAN: C path: NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)
-#   Nystroem.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RBFSampler.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   KMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GaussianMixture.sample: gives x, y: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   MLPClassifier.partial_fit: takes classes: the runtime has no form for it in this pass
-#   GaussianNB.partial_fit: takes classes: the runtime has no form for it in this pass
-#   MultinomialNB.partial_fit: takes classes: the runtime has no form for it in this pass
-#   BernoulliNB.partial_fit: takes classes: the runtime has no form for it in this pass
-#   ComplementNB.partial_fit: takes classes: the runtime has no form for it in this pass
-#   CategoricalNB.partial_fit: takes classes: the runtime has no form for it in this pass
-#   NearestNeighbors.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   NearestNeighbors.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   NearestNeighbors.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   KNeighborsClassifier.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   KNeighborsClassifier.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   KNeighborsClassifier.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   KNeighborsRegressor.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   KNeighborsRegressor.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   KNeighborsRegressor.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RadiusNeighbors.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RadiusNeighborsClassifier.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RadiusNeighborsClassifier.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RadiusNeighborsRegressor.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RadiusNeighborsRegressor.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   IVFIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   PLSRegression.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   PLSRegression.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   PLSRegression.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
-#   PLSRegression.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   PLSCanonical.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   PLSCanonical.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   PLSCanonical.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
-#   PLSCanonical.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   CCA.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   CCA.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   CCA.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
-#   CCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LabelEncoder: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   LabelBinarizer: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   MultiLabelBinarizer.inverse_transform: C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)
+#   GEE: fit its positional order ['maxiter', 'ctol', 'start_params', 'params_niter', 'first_dep_update', 'cov_type', 'ddof_scale', 'scaling_factor', 'scale'] puts maxiter where the Julia rule has a keyword
+#   MixedLM: fit its positional order ['start_params', 'reml', 'niter_sa', 'do_cg', 'fe_pen', 'cov_pen', 'free', 'full_output', 'method'] puts start_params where the Julia rule has a keyword
+#   MixedGLM: fit its positional order ['method'] puts method where the Julia rule has a keyword
 #   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-#   LSTMRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
-#   LSTMClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
-#   GRURegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
-#   GRUClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
-#   RNNRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
-#   RNNClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
-#   KFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   KFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   StratifiedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   StratifiedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GroupKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GroupKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   StratifiedGroupKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   StratifiedGroupKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   TimeSeriesSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   TimeSeriesSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LeaveOneOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LeaveOneOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LeavePOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LeavePOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LeaveOneGroupOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LeaveOneGroupOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LeavePGroupsOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LeavePGroupsOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   PredefinedSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   PredefinedSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GroupShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GroupShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   StratifiedShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   StratifiedShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RepeatedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RepeatedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RepeatedStratifiedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   RepeatedStratifiedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ParameterGrid.__len__: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   ParameterGrid.__iter__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ParameterGrid.__getitem__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   ParameterSampler.__len__: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   ParameterSampler.__iter__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   DecisionTreeClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   DecisionTreeClassifier.get_depth: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   DecisionTreeClassifier.get_n_leaves: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   DecisionTreeRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   DecisionTreeRegressor.get_depth: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   DecisionTreeRegressor.get_n_leaves: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   RandomTreesEmbedding.fit_transform: gives embedding: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 #   HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
 #   ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
-#   MiniBatchKMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   BisectingKMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   IncrementalPCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   NMF.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   GaussianRandomProjection.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   SparseRandomProjection.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   FastICA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   FactorAnalysis.get_covariance: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   FactorAnalysis.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   FactorAnalysis.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   DictionaryLearning.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   MiniBatchDictionaryLearning.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   SparseCoder.get_feature_names_out: C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)
-#   SparsePCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   MiniBatchSparsePCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   MinCovDet.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   EllipticEnvelope.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   LatentDirichletAllocation.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   Isomap.reconstruction_error: takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   Isomap.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   LocallyLinearEmbedding.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   AlternatingLeastSquares.recommend: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   AlternatingLeastSquares.similar_items: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
-#   SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   BaggingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
+#   BaggingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo; THE BATCHED ROUTE's one forest is refused in words there)
+#   AdaBoostClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
+#   AdaBoostRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
+#   GridSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
+#   GridSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
+#   GridSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
+#   GridSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
+#   GridSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
+#   GridSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
+#   GridSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+#   GridSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
+#   RandomizedSearchCV.cv_results_: C path: NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with mojolearn_estimator_result(state, 'cv_results_') (core/meta_admit_search.mojo `meta_search_attribute`; the candidates' parameters as indexes into the values given to mojolearn_estimator_grid)
+#   RandomizedSearchCV.best_params_: C path: NotImplementedError: mojolearn core C API: best_params_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_params_') (core/meta_admit_search.mojo `meta_search_attribute`)
+#   RandomizedSearchCV.best_index_: C path: NotImplementedError: mojolearn core C API: best_index_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_index_') (it does not exist for a multi-metric search with refit=False)
+#   RandomizedSearchCV.best_score_: C path: NotImplementedError: mojolearn core C API: best_score_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_score_') (it does not exist for a multi-metric search with refit=False)
+#   RandomizedSearchCV.n_splits_: C path: NotImplementedError: mojolearn core C API: n_splits_ is a RESULT: read it with mojolearn_estimator_result(state, 'n_splits_')
+#   RandomizedSearchCV.multimetric_: C path: NotImplementedError: mojolearn core C API: multimetric_ is a RESULT: read it with mojolearn_estimator_result(state, 'multimetric_')
+#   RandomizedSearchCV.best_estimator_: C path: NotImplementedError: mojolearn core C API: best_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'best_estimator_'): its field best_estimator_ is a NEW state handle of the base's class holding the refit (yours: free it with mojolearn_member_free(family, handle), its field family) (core/meta_admit_search.mojo `_best_estimator`; a meta-estimator base: not served yet)
+#   RandomizedSearchCV.scorer_: C path: NotImplementedError: mojolearn core C API: scorer_ has no C form (a scorer object); the scorer names are get_param('scoring')
+#   RFE.estimator_: C path: NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): its field estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), labelled with RFE's classes, its field family its family (core/meta_admit_result.mojo)
+#   RFE.numeric_mode_: C path: AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
+#   IterativeImputer.initial_imputer_: C path: NotImplementedError: mojolearn core C API: IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; core/meta_iterimp_owner.mojo keeps them; mojolearn_estimator_result(state, 'initial_imputer_') answers these words)
+#   IterativeImputer.imputation_sequence_: C path: NotImplementedError: mojolearn core C API: imputation_sequence_ is a RESULT: read it with mojolearn_estimator_result(state, 'imputation_sequence_'): its field imputation_sequence_ holds each step's fitted estimator as a NEW state handle the caller owns, family their families, feat_idx each step's feature, neighbor_feat_idx every step's neighbours one step after the other, neighbor_counts each step's count (core/meta_admit_result.mojo; the built-in estimator's steps are refused in words there)
+#   IterativeImputer.numeric_mode_: C path: AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)
+#   VotingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
+#   VotingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
+#   VotingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
+#   VotingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
+#   StackingClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
+#   StackingClassifier.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
+#   StackingClassifier.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
+#   StackingRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
+#   StackingRegressor.named_estimators_: C path: NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)
+#   StackingRegressor.final_estimator_: C path: NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)
+#   OneVsRestClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
+#   CalibratedClassifierCV.calibrated_classifiers_: C path: NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)
+#   MultiOutputRegressor.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)
+#   MultiOutputClassifier.classes_: C path: NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)
+#   MultiOutputClassifier.estimators_: C path: NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)
+#   RealSHT.__call__: Julia: an output of dtype C64 has no Julia array form here
+#   RealSHT.grid: Julia: a field of the model struct has this name; read it with attribute(model, :grid)
+#   InverseRealSHT.grid: Julia: a field of the model struct has this name; read it with attribute(model, :grid)
+#   RealVectorSHT.__call__: Julia: an output of dtype C64 has no Julia array form here
+#   RealVectorSHT.grid: Julia: a field of the model struct has this name; read it with attribute(model, :grid)
+#   InverseRealVectorSHT.grid: Julia: a field of the model struct has this name; read it with attribute(model, :grid)
+#   ARIMA.input_copied_: C path: AttributeError: mojolearn core C API: ARIMA.input_copied_ is not served yet (owed: the core's door records at the fit whether member_host_cast copied y to float32 row-major, core/member_host_door.mojo _fit_steps, kept in the state's record and read as an attribute)
+#   VAR.params: Julia: a field of the model struct has this name; read it with attribute(model, :params)
+#   ProphetForecaster.add_seasonality: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   GradientBoosting.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
 #   GradientBoosting.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
 #   GradientBoostingClassifier.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
 #   GradientBoostingClassifier.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
 #   GradientBoostingRegressor.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
 #   GradientBoostingRegressor.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+#   GaussianProcessRegressor.log_marginal_likelihood: Julia: its positional order ['theta', 'eval_gradient', 'clone_kernel'] puts theta where the Julia rule has a keyword
 #   GaussianProcessRegressor.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessRegressor.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its fitted values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales), and theta_ / the optimizer's free values FAMILY+6 / FAMILY+7
+#   GaussianProcessClassifier.log_marginal_likelihood: Julia: its positional order ['theta', 'eval_gradient', 'clone_kernel'] puts theta where the Julia rule has a keyword
 #   GaussianProcessClassifier.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales)
 #   GaussianProcessClassifier.estimators_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.estimators_ is a list of binary Laplace models, which no C attribute form carries yet (owed: a list-of-states attribute); each binary fit's arrays are the export blocks FAMILY+1 (y_train_, one row per fit), FAMILY+2 (L_), FAMILY+9 (pi_), FAMILY+10 (W_sr_) and FAMILY+11 (log marginal likelihood, n_iter, nb)
+#   NearestNeighbors.kneighbors: Julia: its positional order ['X', 'n_neighbors', 'return_distance'] puts n_neighbors where the Julia rule has a keyword
+#   NearestNeighbors.radius_neighbors: Julia: its positional order ['X', 'radius', 'return_distance', 'sort_results'] puts radius where the Julia rule has a keyword
+#   NearestNeighbors.radius_neighbors_graph: Julia: its positional order ['X', 'radius', 'mode', 'sort_results'] puts radius where the Julia rule has a keyword
+#   KNeighborsClassifier.kneighbors: Julia: its positional order ['X', 'n_neighbors', 'return_distance'] puts n_neighbors where the Julia rule has a keyword
+#   KNeighborsClassifier.radius_neighbors: Julia: its positional order ['X', 'radius', 'return_distance', 'sort_results'] puts radius where the Julia rule has a keyword
+#   KNeighborsClassifier.radius_neighbors_graph: Julia: its positional order ['X', 'radius', 'mode', 'sort_results'] puts radius where the Julia rule has a keyword
 #   KNeighborsClassifier.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+#   KNeighborsRegressor.kneighbors: Julia: its positional order ['X', 'n_neighbors', 'return_distance'] puts n_neighbors where the Julia rule has a keyword
+#   KNeighborsRegressor.radius_neighbors: Julia: its positional order ['X', 'radius', 'return_distance', 'sort_results'] puts radius where the Julia rule has a keyword
+#   KNeighborsRegressor.radius_neighbors_graph: Julia: its positional order ['X', 'radius', 'mode', 'sort_results'] puts radius where the Julia rule has a keyword
 #   KNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+#   RadiusNeighbors.radius_neighbors: Julia: its positional order ['X', 'radius', 'return_distance', 'sort_results'] puts radius where the Julia rule has a keyword
+#   RadiusNeighborsClassifier.radius_neighbors: Julia: its positional order ['X', 'radius', 'return_distance', 'sort_results'] puts radius where the Julia rule has a keyword
+#   RadiusNeighborsClassifier.radius_neighbors_graph: Julia: its positional order ['X', 'radius', 'mode', 'sort_results'] puts radius where the Julia rule has a keyword
 #   RadiusNeighborsClassifier.effective_metric_params_: C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
 #   RadiusNeighborsClassifier.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
 #   RadiusNeighborsClassifier.outlier_label_: C path: AttributeError: mojolearn core C API: outlier_label_ is not served yet: Python keeps the outlier labels per output as given or decided ('most_frequent': the class with the most training rows), a list of labels the member does not hold (it votes class indices)
+#   RadiusNeighborsRegressor.radius_neighbors: Julia: its positional order ['X', 'radius', 'return_distance', 'sort_results'] puts radius where the Julia rule has a keyword
+#   RadiusNeighborsRegressor.radius_neighbors_graph: Julia: its positional order ['X', 'radius', 'mode', 'sort_results'] puts radius where the Julia rule has a keyword
 #   RadiusNeighborsRegressor.effective_metric_params_: C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
 #   RadiusNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
-#   RegressOut.transform: Julia: takes y outside fit and score: mojolearn_member_call reads y for SCORE only
-#   MultiLabelBinarizer.transform: Julia: takes y outside fit and score: mojolearn_member_call reads y for SCORE only
+#   NonlinearMixedEffects.to_nmtran: C path: NotImplementedError: mojolearn core C API: NonlinearMixedEffects.to_nmtran writes the control stream of an estimator made by from_nmtran, which the C path has no constructor for yet (owed: a C constructor from a control stream TEXT that keeps the text in the state, then this method's UTF-8 output; the control stream is read today by the function pharmacometrics.read_nmtran)
+#   NonlinearMixedEffects.from_nmtran: C path: NotImplementedError: mojolearn core C API: NonlinearMixedEffects.from_nmtran (a classmethod constructor) has no C form yet (owed: a C constructor from a control stream TEXT keeping the text for the nm_* attributes and to_nmtran); read the control stream with the function pharmacometrics.read_nmtran and make the estimator from its "estimator" values with mojolearn_estimator_new_named
+#   NonlinearMixedEffects.nm_theta_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_theta_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
+#   NonlinearMixedEffects.nm_theta_se_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_theta_se_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
+#   NonlinearMixedEffects.nm_omega_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_omega_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
+#   NonlinearMixedEffects.nm_omega_se_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_omega_se_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
+#   NonlinearMixedEffects.nm_sigma_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_sigma_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
+#   NonlinearMixedEffects.nm_sigma_se_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_sigma_se_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
+#   NonlinearMixedEffects.nm_parameter_names_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_parameter_names_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
+#   NonlinearMixedEffects.nm_bounds_message_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nm_bounds_message_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet)
+#   NonlinearMixedEffects.nmtran_spec_: C path: AttributeError: 'NonlinearMixedEffects' object has no attribute 'nmtran_spec_' (an estimator made by from_nmtran has it; the C path has no from_nmtran yet; the function pharmacometrics.read_nmtran returns the same specification)
+#   PLSRegression.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+#   PLSCanonical.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+#   CCA.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+#   LabelEncoder.inverse_transform: Julia: its y is class codes the core does not take as labels here: encoding labels is the core's
+#   MultiLabelBinarizer.inverse_transform: C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)
+#   StandardScaler.transform: Julia: its positional order ['X', 'copy'] puts copy where the Julia rule has a keyword
+#   StandardScaler.inverse_transform: Julia: its positional order ['X', 'copy'] puts copy where the Julia rule has a keyword
+#   CategoricalHMM.monitor_: C path: AttributeError: mojolearn core C API: monitor_ is a ConvergenceMonitor object; read monitor_history_, monitor_iter_ and monitor_converged_ (its history, iter and converged; its tol, n_iter and verbose are the estimator's parameters)
+#   GaussianHMM.monitor_: C path: AttributeError: mojolearn core C API: monitor_ is a ConvergenceMonitor object; read monitor_history_, monitor_iter_ and monitor_converged_ (its history, iter and converged; its tol, n_iter and verbose are the estimator's parameters)
+#   LSTMRegressor.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
+#   LSTMRegressor.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
+#   LSTMRegressor.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
+#   LSTMRegressor.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
+#   LSTMClassifier.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
+#   LSTMClassifier.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
+#   LSTMClassifier.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
+#   LSTMClassifier.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
+#   GRURegressor.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
+#   GRURegressor.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
+#   GRURegressor.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
+#   GRURegressor.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
+#   GRUClassifier.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
+#   GRUClassifier.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
+#   GRUClassifier.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
+#   GRUClassifier.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
+#   RNNRegressor.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
+#   RNNRegressor.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
+#   RNNRegressor.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
+#   RNNRegressor.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
+#   RNNClassifier.hidden_sequence: C path: NotImplementedError: mojolearn core C API: hidden_sequence is not served yet (the top layer's hidden states, (n_samples, n_timesteps, hidden_size): predict option words 8 / 9 fill the member's hidden-sequence buffer; owed a query of the member and a rank-3 output)
+#   RNNClassifier.step: C path: NotImplementedError: mojolearn core C API: step is not served yet (the next steps of live sequences carrying their state (h_n, c_n): owed a state value and the member's final-state outputs, predict option words 6 / 7)
+#   RNNClassifier.state_dict: C path: NotImplementedError: mojolearn core C API: state_dict is not served yet (PyTorch's named arrays of params_: owed a RESULT of named arrays; params_ itself is served)
+#   RNNClassifier.load_state_dict: C path: NotImplementedError: mojolearn core C API: load_state_dict is not served yet (named arrays into params_: owed a dict-of-arrays value; mojolearn_member_import of block FAMILY loads params_)
+#   KFold.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   KFold.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   StratifiedKFold.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   StratifiedKFold.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   GroupKFold.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   GroupKFold.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   StratifiedGroupKFold.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   StratifiedGroupKFold.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   TimeSeriesSplit.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   TimeSeriesSplit.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   LeaveOneOut.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   LeaveOneOut.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   LeavePOut.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   LeavePOut.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   LeaveOneGroupOut.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   LeaveOneGroupOut.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   LeavePGroupsOut.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   LeavePGroupsOut.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   PredefinedSplit.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   PredefinedSplit.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   ShuffleSplit.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   ShuffleSplit.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   GroupShuffleSplit.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   GroupShuffleSplit.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   StratifiedShuffleSplit.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   StratifiedShuffleSplit.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   RepeatedKFold.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   RepeatedKFold.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   RepeatedStratifiedKFold.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   RepeatedStratifiedKFold.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
+#   UnobservedComponents.params: Julia: a field of the model struct has this name; read it with attribute(model, :params)
+#   UnobservedComponents.model: C path: AttributeError: mojolearn core C API: UnobservedComponentsResults.model is the fitted state itself (the C handle the caller holds); there is no second object to return
+#   DecisionTreeClassifier.get_depth: Julia: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
+#   DecisionTreeClassifier.get_n_leaves: Julia: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
+#   DecisionTreeRegressor.get_depth: Julia: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
+#   DecisionTreeRegressor.get_n_leaves: Julia: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
 #   RandomTreesEmbedding.forest_: C path: AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)
+#   SparseCoder.get_feature_names_out: C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)
 #   EllipticEnvelope.score: Julia: its y is class codes the core does not take as labels here: encoding labels is the core's
 
 # ---- the method generics (one per offered Python method name; `!` where the method changes the model)
@@ -183,6 +188,41 @@
 Fit `model` on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`; returns `model`. Keywords are the Python fit method's, checked by the core.
 """
 function fit! end
+
+"""
+    search(model, X; kwargs...)
+
+The fitted model's `search` (the Python method of that name): the core runs it and returns its output.
+"""
+function search end
+
+"""
+    predict_partial_hazard(model, X; kwargs...)
+
+The fitted model's `predict_partial_hazard` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_partial_hazard end
+
+"""
+    predict_log_partial_hazard(model, X; kwargs...)
+
+The fitted model's `predict_log_partial_hazard` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_log_partial_hazard end
+
+"""
+    fit_transform!(model, X[, y]; sample_weight = nothing, kwargs...)
+
+Fit `model` as `fit!` does and return the transformed training rows from the same call.
+"""
+function fit_transform! end
+
+"""
+    transform(model, X; kwargs...)
+
+The rows of `X` transformed by a fitted model.
+"""
+function transform end
 
 """
     predict(model, X; kwargs...)
@@ -213,25 +253,60 @@ The probability of each class (columns in the order of `model.classes_`) for eac
 function predict_proba end
 
 """
-    decision_function(model, X; kwargs...)
+    rvs(model, X; kwargs...)
 
-The decision function of a fitted model for the rows of `X`.
+The fitted model's `rvs` (the Python method of that name): the core runs it and returns its output.
 """
-function decision_function end
-
-"""
-    transform(model, X; kwargs...)
-
-The rows of `X` transformed by a fitted model.
-"""
-function transform end
+function rvs end
 
 """
-    fit_transform!(model, X[, y]; sample_weight = nothing, kwargs...)
+    logpdf(model, X; kwargs...)
 
-Fit `model` as `fit!` does and return the transformed training rows from the same call.
+The fitted model's `logpdf` (the Python method of that name): the core runs it and returns its output.
 """
-function fit_transform! end
+function logpdf end
+
+"""
+    pdf(model, X; kwargs...)
+
+The fitted model's `pdf` (the Python method of that name): the core runs it and returns its output.
+"""
+function pdf end
+
+"""
+    fit_corr_param(model, X; kwargs...)
+
+The fitted model's `fit_corr_param` (the Python method of that name): the core runs it and returns its output.
+"""
+function fit_corr_param end
+
+"""
+    cdf(model, X; kwargs...)
+
+The fitted model's `cdf` (the Python method of that name): the core runs it and returns its output.
+"""
+function cdf end
+
+"""
+    mahalanobis(model, X; kwargs...)
+
+The fitted model's `mahalanobis` (the Python method of that name): the core runs it and returns its output.
+"""
+function mahalanobis end
+
+"""
+    error_norm(model, X; kwargs...)
+
+The fitted model's `error_norm` (the Python method of that name): the core runs it and returns its output.
+"""
+function error_norm end
+
+"""
+    get_precision(model, X; kwargs...)
+
+The fitted model's `get_precision` (the Python method of that name): the core runs it and returns its output.
+"""
+function get_precision end
 
 """
     inverse_transform(model, X; kwargs...)
@@ -241,11 +316,32 @@ Map transformed rows back to the original space.
 function inverse_transform end
 
 """
+    decision_function(model, X; kwargs...)
+
+The decision function of a fitted model for the rows of `X`.
+"""
+function decision_function end
+
+"""
+    get_feature_names_out(model, X; kwargs...)
+
+The fitted model's `get_feature_names_out` (the Python method of that name): the core runs it and returns its output.
+"""
+function get_feature_names_out end
+
+"""
     score_samples(model, X; kwargs...)
 
 The fitted model's `score_samples` (the Python method of that name): the core runs it and returns its output.
 """
 function score_samples end
+
+"""
+    sample(model, X; kwargs...)
+
+The fitted model's `sample` (the Python method of that name): the core runs it and returns its output.
+"""
+function sample end
 
 """
     fit_predict!(model, X[, y]; sample_weight = nothing, kwargs...)
@@ -283,11 +379,102 @@ The fitted model's `staged_predict` (the Python method of that name): the core r
 function staged_predict end
 
 """
+    predict_with_leaves(model, X; kwargs...)
+
+The fitted model's `predict_with_leaves` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_with_leaves end
+
+"""
+    forecast(model, X; kwargs...)
+
+The fitted model's `forecast` (the Python method of that name): the core runs it and returns its output.
+"""
+function forecast end
+
+"""
+    forecast!(model, X; kwargs...)
+
+The fitted model's `forecast` (the Python method of that name): the core runs it and returns its output.
+"""
+function forecast! end
+
+"""
+    simulate(model, X; kwargs...)
+
+The fitted model's `simulate` (the Python method of that name): the core runs it and returns its output.
+"""
+function simulate end
+
+"""
+    get_level(model, X; kwargs...)
+
+The fitted model's `get_level` (the Python method of that name): the core runs it and returns its output.
+"""
+function get_level end
+
+"""
+    get_trend(model, X; kwargs...)
+
+The fitted model's `get_trend` (the Python method of that name): the core runs it and returns its output.
+"""
+function get_trend end
+
+"""
+    get_season(model, X; kwargs...)
+
+The fitted model's `get_season` (the Python method of that name): the core runs it and returns its output.
+"""
+function get_season end
+
+"""
+    search!(model, X; kwargs...)
+
+The fitted model's `search` (the Python method of that name): the core runs it and returns its output.
+"""
+function search! end
+
+"""
     predict_classes(model, X; kwargs...)
 
 The fitted model's `predict_classes` (the Python method of that name): the core runs it and returns its output.
 """
 function predict_classes end
+
+"""
+    get_tree_leaf_counts(model, X; kwargs...)
+
+The fitted model's `get_tree_leaf_counts` (the Python method of that name): the core runs it and returns its output.
+"""
+function get_tree_leaf_counts end
+
+"""
+    get_leaf_values(model, X; kwargs...)
+
+The fitted model's `get_leaf_values` (the Python method of that name): the core runs it and returns its output.
+"""
+function get_leaf_values end
+
+"""
+    variogram(model, X; kwargs...)
+
+The fitted model's `variogram` (the Python method of that name): the core runs it and returns its output.
+"""
+function variogram end
+
+"""
+    covariance(model, X; kwargs...)
+
+The fitted model's `covariance` (the Python method of that name): the core runs it and returns its output.
+"""
+function covariance end
+
+"""
+    execute(model, X; kwargs...)
+
+The fitted model's `execute` (the Python method of that name): the core runs it and returns its output.
+"""
+function execute end
 
 """
     predict_std(model, X; kwargs...)
@@ -297,11 +484,46 @@ The fitted model's `predict_std` (the Python method of that name): the core runs
 function predict_std end
 
 """
+    predict_cov(model, X; kwargs...)
+
+The fitted model's `predict_cov` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_cov end
+
+"""
     sample_y(model, X; kwargs...)
 
 The fitted model's `sample_y` (the Python method of that name): the core runs it and returns its output.
 """
 function sample_y end
+
+"""
+    latent_mean_and_variance(model, X; kwargs...)
+
+The fitted model's `latent_mean_and_variance` (the Python method of that name): the core runs it and returns its output.
+"""
+function latent_mean_and_variance end
+
+"""
+    approximate_predict(model, X; kwargs...)
+
+The fitted model's `approximate_predict` (the Python method of that name): the core runs it and returns its output.
+"""
+function approximate_predict end
+
+"""
+    membership_vector(model, X; kwargs...)
+
+The fitted model's `membership_vector` (the Python method of that name): the core runs it and returns its output.
+"""
+function membership_vector end
+
+"""
+    all_points_membership_vectors(model, X; kwargs...)
+
+The fitted model's `all_points_membership_vectors` (the Python method of that name): the core runs it and returns its output.
+"""
+function all_points_membership_vectors end
 
 """
     bic(model, X; kwargs...)
@@ -332,11 +554,242 @@ The fitted model's `extend` (the Python method of that name): the core runs it a
 function extend! end
 
 """
-    mahalanobis(model, X; kwargs...)
+    random(model, X; kwargs...)
 
-The fitted model's `mahalanobis` (the Python method of that name): the core runs it and returns its output.
+The fitted model's `random` (the Python method of that name): the core runs it and returns its output.
 """
-function mahalanobis end
+function random end
+
+"""
+    uniform(model, X; kwargs...)
+
+The fitted model's `uniform` (the Python method of that name): the core runs it and returns its output.
+"""
+function uniform end
+
+"""
+    normal(model, X; kwargs...)
+
+The fitted model's `normal` (the Python method of that name): the core runs it and returns its output.
+"""
+function normal end
+
+"""
+    standard_normal(model, X; kwargs...)
+
+The fitted model's `standard_normal` (the Python method of that name): the core runs it and returns its output.
+"""
+function standard_normal end
+
+"""
+    exponential(model, X; kwargs...)
+
+The fitted model's `exponential` (the Python method of that name): the core runs it and returns its output.
+"""
+function exponential end
+
+"""
+    standard_exponential(model, X; kwargs...)
+
+The fitted model's `standard_exponential` (the Python method of that name): the core runs it and returns its output.
+"""
+function standard_exponential end
+
+"""
+    gamma(model, X; kwargs...)
+
+The fitted model's `gamma` (the Python method of that name): the core runs it and returns its output.
+"""
+function gamma end
+
+"""
+    standard_gamma(model, X; kwargs...)
+
+The fitted model's `standard_gamma` (the Python method of that name): the core runs it and returns its output.
+"""
+function standard_gamma end
+
+"""
+    integers(model, X; kwargs...)
+
+The fitted model's `integers` (the Python method of that name): the core runs it and returns its output.
+"""
+function integers end
+
+"""
+    permutation(model, X; kwargs...)
+
+The fitted model's `permutation` (the Python method of that name): the core runs it and returns its output.
+"""
+function permutation end
+
+"""
+    state_dict(model, X; kwargs...)
+
+The fitted model's `state_dict` (the Python method of that name): the core runs it and returns its output.
+"""
+function state_dict end
+
+"""
+    load_state_dict(model, X; kwargs...)
+
+The fitted model's `load_state_dict` (the Python method of that name): the core runs it and returns its output.
+"""
+function load_state_dict end
+
+"""
+    random_base2(model, X; kwargs...)
+
+The fitted model's `random_base2` (the Python method of that name): the core runs it and returns its output.
+"""
+function random_base2 end
+
+"""
+    fast_forward(model, X; kwargs...)
+
+The fitted model's `fast_forward` (the Python method of that name): the core runs it and returns its output.
+"""
+function fast_forward end
+
+"""
+    decode(model, X; kwargs...)
+
+The fitted model's `decode` (the Python method of that name): the core runs it and returns its output.
+"""
+function decode end
+
+"""
+    reconstruct(model, X; kwargs...)
+
+The fitted model's `reconstruct` (the Python method of that name): the core runs it and returns its output.
+"""
+function reconstruct end
+
+"""
+    pseudotime(model, X; kwargs...)
+
+The fitted model's `pseudotime` (the Python method of that name): the core runs it and returns its output.
+"""
+function pseudotime end
+
+"""
+    smooth(model, X; kwargs...)
+
+The fitted model's `smooth` (the Python method of that name): the core runs it and returns its output.
+"""
+function smooth end
+
+"""
+    loglikelihood(model, X; kwargs...)
+
+The fitted model's `loglikelihood` (the Python method of that name): the core runs it and returns its output.
+"""
+function loglikelihood end
+
+"""
+    filter_information(model, X; kwargs...)
+
+The fitted model's `filter_information` (the Python method of that name): the core runs it and returns its output.
+"""
+function filter_information end
+
+"""
+    fit_right_censoring!(model, X; kwargs...)
+
+The fitted model's `fit_right_censoring` (the Python method of that name): the core runs it and returns its output.
+"""
+function fit_right_censoring! end
+
+"""
+    survival_function_at_times(model, X; kwargs...)
+
+The fitted model's `survival_function_at_times` (the Python method of that name): the core runs it and returns its output.
+"""
+function survival_function_at_times end
+
+"""
+    cumulative_density_at_times(model, X; kwargs...)
+
+The fitted model's `cumulative_density_at_times` (the Python method of that name): the core runs it and returns its output.
+"""
+function cumulative_density_at_times end
+
+"""
+    percentile(model, X; kwargs...)
+
+The fitted model's `percentile` (the Python method of that name): the core runs it and returns its output.
+"""
+function percentile end
+
+"""
+    at_risk_counts(model, X; kwargs...)
+
+The fitted model's `at_risk_counts` (the Python method of that name): the core runs it and returns its output.
+"""
+function at_risk_counts end
+
+"""
+    predict_cumulative_hazard(model, X; kwargs...)
+
+The fitted model's `predict_cumulative_hazard` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_cumulative_hazard end
+
+"""
+    predict_survival_function(model, X; kwargs...)
+
+The fitted model's `predict_survival_function` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_survival_function end
+
+"""
+    predict_median(model, X; kwargs...)
+
+The fitted model's `predict_median` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_median end
+
+"""
+    predict_percentile(model, X; kwargs...)
+
+The fitted model's `predict_percentile` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_percentile end
+
+"""
+    predict_expectation(model, X; kwargs...)
+
+The fitted model's `predict_expectation` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_expectation end
+
+"""
+    log_likelihood_ratio_test(model, X; kwargs...)
+
+The fitted model's `log_likelihood_ratio_test` (the Python method of that name): the core runs it and returns its output.
+"""
+function log_likelihood_ratio_test end
+
+"""
+    predict_cumulative_incidence(model, X; kwargs...)
+
+The fitted model's `predict_cumulative_incidence` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_cumulative_incidence end
+
+"""
+    predict_cumulative_hazard_function(model, X; kwargs...)
+
+The fitted model's `predict_cumulative_hazard_function` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_cumulative_hazard_function end
+
+"""
+    get_covariance(model, X; kwargs...)
+
+The fitted model's `get_covariance` (the Python method of that name): the core runs it and returns its output.
+"""
+function get_covariance end
 
 """
     perplexity(model, X; kwargs...)
@@ -345,7 +798,42 @@ The fitted model's `perplexity` (the Python method of that name): the core runs 
 """
 function perplexity end
 
-export fit!, predict, score, solve, predict_proba, decision_function, transform, fit_transform!, inverse_transform, score_samples, fit_predict!, predict_log_proba, predict_joint_log_proba, apply, staged_predict, predict_classes, predict_std, sample_y, bic, aic, partial_fit!, extend!, mahalanobis, perplexity
+"""
+    reconstruction_error(model, X; kwargs...)
+
+The fitted model's `reconstruction_error` (the Python method of that name): the core runs it and returns its output.
+"""
+function reconstruction_error end
+
+"""
+    recommend(model, X; kwargs...)
+
+The fitted model's `recommend` (the Python method of that name): the core runs it and returns its output.
+"""
+function recommend end
+
+"""
+    similar_items(model, X; kwargs...)
+
+The fitted model's `similar_items` (the Python method of that name): the core runs it and returns its output.
+"""
+function similar_items end
+
+"""
+    predict_f(model, X; kwargs...)
+
+The fitted model's `predict_f` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_f end
+
+"""
+    predict_y(model, X; kwargs...)
+
+The fitted model's `predict_y` (the Python method of that name): the core runs it and returns its output.
+"""
+function predict_y end
+
+export fit!, search, predict_partial_hazard, predict_log_partial_hazard, fit_transform!, transform, predict, score, solve, predict_proba, rvs, logpdf, pdf, fit_corr_param, cdf, mahalanobis, error_norm, get_precision, inverse_transform, decision_function, get_feature_names_out, score_samples, sample, fit_predict!, predict_log_proba, predict_joint_log_proba, apply, staged_predict, predict_with_leaves, forecast, forecast!, simulate, get_level, get_trend, get_season, search!, predict_classes, get_tree_leaf_counts, get_leaf_values, variogram, covariance, execute, predict_std, predict_cov, sample_y, latent_mean_and_variance, approximate_predict, membership_vector, all_points_membership_vectors, bic, aic, partial_fit!, extend!, random, uniform, normal, standard_normal, exponential, standard_exponential, gamma, standard_gamma, integers, permutation, state_dict, load_state_dict, random_base2, fast_forward, decode, reconstruct, pseudotime, smooth, loglikelihood, filter_information, fit_right_censoring!, survival_function_at_times, cumulative_density_at_times, percentile, at_risk_counts, predict_cumulative_hazard, predict_survival_function, predict_median, predict_percentile, predict_expectation, log_likelihood_ratio_test, predict_cumulative_incidence, predict_cumulative_hazard_function, get_covariance, perplexity, reconstruction_error, recommend, similar_items, predict_f, predict_y
 
 # ---- the estimators
 
@@ -368,7 +856,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`
+`fit!`, `search`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen at `fit`.
@@ -386,13 +874,17 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const IVFPQIndex = Estimator{:IVFPQIndex}
 (::Type{Estimator{:IVFPQIndex}})(; n_lists, n_probes, pq_dim = _UNSET, pq_bits = _UNSET, n_neighbors = _UNSET, kmeans_n_iters = _UNSET, pq_kmeans_n_iters = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IVFPQIndex}, (n_lists = n_lists, n_probes = n_probes, pq_dim = pq_dim, pq_bits = pq_bits, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, pq_kmeans_n_iters = pq_kmeans_n_iters, random_state = random_state, device = device), kwargs)
+_positions(::Type{Estimator{:IVFPQIndex}}) = ("list_indices_",)
+_model_file(::Type{Estimator{:IVFPQIndex}}) = false
 _param_names(::Type{Estimator{:IVFPQIndex}}) = ("n_lists", "n_probes", "pq_dim", "pq_bits", "n_neighbors", "kmeans_n_iters", "pq_kmeans_n_iters", "random_state", "device")
 const _A_IVFPQIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "centers_" => (2, -1), "list_offsets_" => (1, -1), "list_indices_" => (1, -1), "codebooks_" => (2, -1), "codes_" => (2, -1), "n_candidates_" => (1, -1), "n_rows_" => (0, 3), "n_lists_" => (0, 3), "pq_dim_" => (0, 3), "pq_bits_" => (0, 3), "pq_len_" => (0, 3))
 _attributes(::Type{Estimator{:IVFPQIndex}}) = _A_IVFPQIndex
 _attribute_names(::Type{Estimator{:IVFPQIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("codebooks_"), Symbol("codes_"), Symbol("n_candidates_"), Symbol("n_rows_"), Symbol("n_lists_"), Symbol("pq_dim_"), Symbol("pq_bits_"), Symbol("pq_len_"))
-_methods(::Type{Estimator{:IVFPQIndex}}) = ("fit",)
+_methods(::Type{Estimator{:IVFPQIndex}}) = ("fit", "search")
 const _M_IVFPQIndex_fit = _Method("IVFPQIndex", "fit", :none, _NO_TYPES)
 fit!(model::IVFPQIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFPQIndex_fit, X, y, nothing, kwargs)
+const _M_IVFPQIndex_search = _Method("IVFPQIndex", "search", :k, Dict{String,String}("filter" => "array|None"); call = :result, outputs = String["distances", "indices"], positions = String["indices"])
+search(model::IVFPQIndex, X; kwargs...) = _apply(model, _M_IVFPQIndex_search, X, nothing, nothing, kwargs)
 export IVFPQIndex
 
 """
@@ -412,7 +904,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`
+`fit!`, `search`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen at `fit`.
@@ -428,13 +920,17 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const IVFSQIndex = Estimator{:IVFSQIndex}
 (::Type{Estimator{:IVFSQIndex}})(; n_lists, n_probes, n_neighbors = _UNSET, kmeans_n_iters = _UNSET, random_state = _UNSET, max_train_points_per_cluster = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IVFSQIndex}, (n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, random_state = random_state, max_train_points_per_cluster = max_train_points_per_cluster, device = device), kwargs)
+_positions(::Type{Estimator{:IVFSQIndex}}) = ("list_indices_",)
+_model_file(::Type{Estimator{:IVFSQIndex}}) = false
 _param_names(::Type{Estimator{:IVFSQIndex}}) = ("n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "random_state", "max_train_points_per_cluster", "device")
 const _A_IVFSQIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "centers_" => (2, -1), "list_offsets_" => (1, -1), "list_indices_" => (1, -1), "codes_" => (2, -1), "sq_vmin_" => (1, -1), "sq_delta_" => (1, -1), "n_candidates_" => (1, -1), "n_rows_" => (0, 3), "n_lists_" => (0, 3))
 _attributes(::Type{Estimator{:IVFSQIndex}}) = _A_IVFSQIndex
 _attribute_names(::Type{Estimator{:IVFSQIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("codes_"), Symbol("sq_vmin_"), Symbol("sq_delta_"), Symbol("n_candidates_"), Symbol("n_rows_"), Symbol("n_lists_"))
-_methods(::Type{Estimator{:IVFSQIndex}}) = ("fit",)
+_methods(::Type{Estimator{:IVFSQIndex}}) = ("fit", "search")
 const _M_IVFSQIndex_fit = _Method("IVFSQIndex", "fit", :none, _NO_TYPES)
 fit!(model::IVFSQIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFSQIndex_fit, X, y, nothing, kwargs)
+const _M_IVFSQIndex_search = _Method("IVFSQIndex", "search", :k, Dict{String,String}("filter" => "array|None"); call = :result, outputs = String["distances", "indices"], positions = String["indices"])
+search(model::IVFSQIndex, X; kwargs...) = _apply(model, _M_IVFSQIndex_search, X, nothing, nothing, kwargs)
 export IVFSQIndex
 
 """
@@ -453,7 +949,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`
+`fit!`, `search`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen at `fit`.
@@ -470,13 +966,17 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const IVFRaBitQIndex = Estimator{:IVFRaBitQIndex}
 (::Type{Estimator{:IVFRaBitQIndex}})(; n_lists, n_probes, n_neighbors = _UNSET, kmeans_n_iters = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IVFRaBitQIndex}, (n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, random_state = random_state, device = device), kwargs)
+_positions(::Type{Estimator{:IVFRaBitQIndex}}) = ("list_indices_",)
+_model_file(::Type{Estimator{:IVFRaBitQIndex}}) = false
 _param_names(::Type{Estimator{:IVFRaBitQIndex}}) = ("n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "random_state", "device")
 const _A_IVFRaBitQIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "centers_" => (2, -1), "list_offsets_" => (1, -1), "list_indices_" => (1, -1), "codes_" => (2, -1), "norms_" => (1, -1), "ip_factors_" => (1, -1), "n_candidates_" => (1, -1), "n_rows_" => (0, 3), "n_lists_" => (0, 3), "seed_" => (0, 3))
 _attributes(::Type{Estimator{:IVFRaBitQIndex}}) = _A_IVFRaBitQIndex
 _attribute_names(::Type{Estimator{:IVFRaBitQIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("codes_"), Symbol("norms_"), Symbol("ip_factors_"), Symbol("n_candidates_"), Symbol("n_rows_"), Symbol("n_lists_"), Symbol("seed_"))
-_methods(::Type{Estimator{:IVFRaBitQIndex}}) = ("fit",)
+_methods(::Type{Estimator{:IVFRaBitQIndex}}) = ("fit", "search")
 const _M_IVFRaBitQIndex_fit = _Method("IVFRaBitQIndex", "fit", :none, _NO_TYPES)
 fit!(model::IVFRaBitQIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFRaBitQIndex_fit, X, y, nothing, kwargs)
+const _M_IVFRaBitQIndex_search = _Method("IVFRaBitQIndex", "search", :k, Dict{String,String}("filter" => "array|None"); call = :result, outputs = String["distances", "indices"], positions = String["indices"])
+search(model::IVFRaBitQIndex, X; kwargs...) = _apply(model, _M_IVFRaBitQIndex_search, X, nothing, nothing, kwargs)
 export IVFRaBitQIndex
 
 """
@@ -498,7 +998,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`
+`fit!`, `search`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen at `fit`.
@@ -509,14 +1009,371 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const CagraIndex = Estimator{:CagraIndex}
 (::Type{Estimator{:CagraIndex}})(; graph_degree = _UNSET, intermediate_graph_degree = _UNSET, n_neighbors = _UNSET, itopk_size = _UNSET, search_width = _UNSET, max_iterations = _UNSET, n_seeds = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CagraIndex}, (graph_degree = graph_degree, intermediate_graph_degree = intermediate_graph_degree, n_neighbors = n_neighbors, itopk_size = itopk_size, search_width = search_width, max_iterations = max_iterations, n_seeds = n_seeds, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:CagraIndex}}) = false
 _param_names(::Type{Estimator{:CagraIndex}}) = ("graph_degree", "intermediate_graph_degree", "n_neighbors", "itopk_size", "search_width", "max_iterations", "n_seeds", "random_state", "device")
 const _A_CagraIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "dataset_" => (2, -1), "graph_" => (2, -1), "n_rows_" => (0, 3), "graph_degree_" => (0, 3))
 _attributes(::Type{Estimator{:CagraIndex}}) = _A_CagraIndex
 _attribute_names(::Type{Estimator{:CagraIndex}}) = (Symbol("n_features_in_"), Symbol("dataset_"), Symbol("graph_"), Symbol("n_rows_"), Symbol("graph_degree_"))
-_methods(::Type{Estimator{:CagraIndex}}) = ("fit",)
+_methods(::Type{Estimator{:CagraIndex}}) = ("fit", "search")
 const _M_CagraIndex_fit = _Method("CagraIndex", "fit", :none, _NO_TYPES)
 fit!(model::CagraIndex, X, y = nothing; kwargs...) = _fit!(model, _M_CagraIndex_fit, X, y, nothing, kwargs)
+const _M_CagraIndex_search = _Method("CagraIndex", "search", :k, Dict{String,String}("filter" => "array|None"); call = :result, outputs = String["distances", "indices"], positions = String["indices"])
+search(model::CagraIndex, X; kwargs...) = _apply(model, _M_CagraIndex_search, X, nothing, nothing, kwargs)
 export CagraIndex
+
+const _T_MultivariateNormalModel = Dict{String,String}("loc" => "array|list|float|int", "covariance_matrix" => "array|list|float|int")
+"""
+    MultivariateNormalModel(; loc, covariance_matrix)
+
+A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `loc` (required): The mean, shape (k,).
+- `covariance_matrix` (required): A symmetric positive definite covariance, shape (k, k) (its lower triangle is read).
+
+# Methods
+
+"""
+const MultivariateNormalModel = Estimator{:MultivariateNormalModel}
+(::Type{Estimator{:MultivariateNormalModel}})(; loc, covariance_matrix, kwargs...) = _construct(Estimator{:MultivariateNormalModel}, (loc = loc, covariance_matrix = covariance_matrix), kwargs)
+_model_file(::Type{Estimator{:MultivariateNormalModel}}) = false
+_param_types(::Type{Estimator{:MultivariateNormalModel}}) = _T_MultivariateNormalModel
+_param_names(::Type{Estimator{:MultivariateNormalModel}}) = ("loc", "covariance_matrix")
+const _A_MultivariateNormalModel = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:MultivariateNormalModel}}) = _A_MultivariateNormalModel
+_attribute_names(::Type{Estimator{:MultivariateNormalModel}}) = ()
+_methods(::Type{Estimator{:MultivariateNormalModel}}) = ()
+export MultivariateNormalModel
+
+const _T_LinearRegressionModel = Dict{String,String}("X" => "array|list|float|int", "y" => "array|list|float|int")
+"""
+    LinearRegressionModel(; X, y, fit_intercept, prior_scale, intercept_scale, sigma_scale)
+
+Bayesian linear regression with a normal likelihood (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `X` (required): The covariates, shape (n_samples, n_features).
+- `y` (required): The responses, shape (n_samples,).
+- `fit_intercept` (default `true`): Whether the model has an intercept.
+- `prior_scale` (default `10.0`): Scale of the normal prior on each coefficient.
+- `intercept_scale` (default `10.0`): Scale of the normal prior on the intercept.
+- `sigma_scale` (default `10.0`): Scale of the half-normal prior on the noise standard deviation.
+
+# Methods
+
+"""
+const LinearRegressionModel = Estimator{:LinearRegressionModel}
+(::Type{Estimator{:LinearRegressionModel}})(; X, y, fit_intercept = _UNSET, prior_scale = _UNSET, intercept_scale = _UNSET, sigma_scale = _UNSET, kwargs...) = _construct(Estimator{:LinearRegressionModel}, (X = X, y = y, fit_intercept = fit_intercept, prior_scale = prior_scale, intercept_scale = intercept_scale, sigma_scale = sigma_scale), kwargs)
+_model_file(::Type{Estimator{:LinearRegressionModel}}) = false
+_param_types(::Type{Estimator{:LinearRegressionModel}}) = _T_LinearRegressionModel
+_param_names(::Type{Estimator{:LinearRegressionModel}}) = ("X", "y", "fit_intercept", "prior_scale", "intercept_scale", "sigma_scale")
+const _A_LinearRegressionModel = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:LinearRegressionModel}}) = _A_LinearRegressionModel
+_attribute_names(::Type{Estimator{:LinearRegressionModel}}) = ()
+_methods(::Type{Estimator{:LinearRegressionModel}}) = ()
+export LinearRegressionModel
+
+const _T_LogisticRegressionModel = Dict{String,String}("X" => "array|list|float|int", "y" => "array|list|float|int")
+"""
+    LogisticRegressionModel(; X, y, fit_intercept, prior_scale, intercept_scale)
+
+Bayesian logistic regression (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `X` (required): The covariates, shape (n_samples, n_features).
+- `y` (required): The labels, 0 or 1.
+- `fit_intercept` (default `true`): Whether the model has an intercept.
+- `prior_scale` (default `2.5`): Scale of the normal prior on each coefficient.
+- `intercept_scale` (default `10.0`): Scale of the normal prior on the intercept.
+
+# Methods
+
+"""
+const LogisticRegressionModel = Estimator{:LogisticRegressionModel}
+(::Type{Estimator{:LogisticRegressionModel}})(; X, y, fit_intercept = _UNSET, prior_scale = _UNSET, intercept_scale = _UNSET, kwargs...) = _construct(Estimator{:LogisticRegressionModel}, (X = X, y = y, fit_intercept = fit_intercept, prior_scale = prior_scale, intercept_scale = intercept_scale), kwargs)
+_model_file(::Type{Estimator{:LogisticRegressionModel}}) = false
+_param_types(::Type{Estimator{:LogisticRegressionModel}}) = _T_LogisticRegressionModel
+_param_names(::Type{Estimator{:LogisticRegressionModel}}) = ("X", "y", "fit_intercept", "prior_scale", "intercept_scale")
+const _A_LogisticRegressionModel = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:LogisticRegressionModel}}) = _A_LogisticRegressionModel
+_attribute_names(::Type{Estimator{:LogisticRegressionModel}}) = ()
+_methods(::Type{Estimator{:LogisticRegressionModel}}) = ()
+export LogisticRegressionModel
+
+const _T_HierarchicalNormalModel = Dict{String,String}("y" => "array|list|float|int", "sigma" => "array|list|float|int")
+"""
+    HierarchicalNormalModel(; y, sigma, mu_scale, tau_scale)
+
+The hierarchical normal model of the eight-schools example, in its non-centred form (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `y` (required): The observed group effects, shape (n_groups,).
+- `sigma` (required): Their known, positive standard errors, shape (n_groups,).
+- `mu_scale` (default `5.0`): Scale of the normal prior on the population mean.
+- `tau_scale` (default `5.0`): Scale of the half-Cauchy prior on the population standard deviation.
+
+# Methods
+
+"""
+const HierarchicalNormalModel = Estimator{:HierarchicalNormalModel}
+(::Type{Estimator{:HierarchicalNormalModel}})(; y, sigma, mu_scale = _UNSET, tau_scale = _UNSET, kwargs...) = _construct(Estimator{:HierarchicalNormalModel}, (y = y, sigma = sigma, mu_scale = mu_scale, tau_scale = tau_scale), kwargs)
+_model_file(::Type{Estimator{:HierarchicalNormalModel}}) = false
+_param_types(::Type{Estimator{:HierarchicalNormalModel}}) = _T_HierarchicalNormalModel
+_param_names(::Type{Estimator{:HierarchicalNormalModel}}) = ("y", "sigma", "mu_scale", "tau_scale")
+const _A_HierarchicalNormalModel = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:HierarchicalNormalModel}}) = _A_HierarchicalNormalModel
+_attribute_names(::Type{Estimator{:HierarchicalNormalModel}}) = ()
+_methods(::Type{Estimator{:HierarchicalNormalModel}}) = ()
+export HierarchicalNormalModel
+
+const _T_UserModel = Dict{String,String}("program" => "str|tuple|None|int|float|bool|array|dict", "param_names" => "None|str|tuple|list")
+"""
+    UserModel(; program, param_names)
+
+A target density you write yourself, as a captured mojolearn.ops program (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `program` (required): The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one to four) are the parameters sampled; its output is the log density.
+- `param_names` (default `nothing`): The name of each program input in the samples. By default theta for one input, else theta_0, theta_1, ...
+
+# Methods
+
+"""
+const UserModel = Estimator{:UserModel}
+(::Type{Estimator{:UserModel}})(; program, param_names = _UNSET, kwargs...) = _construct(Estimator{:UserModel}, (program = program, param_names = param_names), kwargs)
+_model_file(::Type{Estimator{:UserModel}}) = false
+_param_types(::Type{Estimator{:UserModel}}) = _T_UserModel
+_param_names(::Type{Estimator{:UserModel}}) = ("program", "param_names")
+const _A_UserModel = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:UserModel}}) = _A_UserModel
+_attribute_names(::Type{Estimator{:UserModel}}) = ()
+_methods(::Type{Estimator{:UserModel}}) = ()
+export UserModel
+
+"""
+    RandomWalkMetropolis(; model, scale)
+
+Random-walk Metropolis (a specification: pass it as MCMC's sampler).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `model` (required): The target.
+- `scale` (default `1.0`): The proposal's standard deviation. Warmup does not tune it.
+
+# Methods
+
+"""
+const RandomWalkMetropolis = Estimator{:RandomWalkMetropolis}
+(::Type{Estimator{:RandomWalkMetropolis}})(; model, scale = _UNSET, kwargs...) = _construct(Estimator{:RandomWalkMetropolis}, (model = model, scale = scale), kwargs)
+_model_file(::Type{Estimator{:RandomWalkMetropolis}}) = false
+_readings(::Type{Estimator{:RandomWalkMetropolis}}) = Dict{String,String}("model" => "estimator")
+_param_names(::Type{Estimator{:RandomWalkMetropolis}}) = ("model", "scale")
+const _A_RandomWalkMetropolis = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:RandomWalkMetropolis}}) = _A_RandomWalkMetropolis
+_attribute_names(::Type{Estimator{:RandomWalkMetropolis}}) = ()
+_methods(::Type{Estimator{:RandomWalkMetropolis}}) = ()
+export RandomWalkMetropolis
+
+"""
+    HMC(; model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, trajectory_length, num_steps)
+
+Hamiltonian Monte Carlo with a fixed number of leapfrog steps per iteration (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `model` (required): The target.
+- `step_size` (default `1.0`): The leapfrog step size, the starting point of its tuning when adapt_step_size.
+- `adapt_step_size` (default `true`): Tune the step size during warmup (Stan's dual averaging).
+- `adapt_mass_matrix` (default `true`): Estimate a diagonal mass matrix during warmup (Stan's windows).
+- `dense_mass` (default `false`): Must be False: the mass matrix is diagonal.
+- `target_accept_prob` (default `0.8`): The acceptance probability the step-size tuning aims at.
+- `trajectory_length` (default `6.283185307179586`): With num_steps None, each iteration takes ceil(trajectory_length / step_size) leapfrog steps (at most 1024).
+- `num_steps` (default `nothing`): The number of leapfrog steps per iteration (at most 1024).
+
+# Methods
+
+"""
+const HMC = Estimator{:HMC}
+(::Type{Estimator{:HMC}})(; model, step_size = _UNSET, adapt_step_size = _UNSET, adapt_mass_matrix = _UNSET, dense_mass = _UNSET, target_accept_prob = _UNSET, trajectory_length = _UNSET, num_steps = _UNSET, kwargs...) = _construct(Estimator{:HMC}, (model = model, step_size = step_size, adapt_step_size = adapt_step_size, adapt_mass_matrix = adapt_mass_matrix, dense_mass = dense_mass, target_accept_prob = target_accept_prob, trajectory_length = trajectory_length, num_steps = num_steps), kwargs)
+_model_file(::Type{Estimator{:HMC}}) = false
+_readings(::Type{Estimator{:HMC}}) = Dict{String,String}("model" => "estimator")
+_param_names(::Type{Estimator{:HMC}}) = ("model", "step_size", "adapt_step_size", "adapt_mass_matrix", "dense_mass", "target_accept_prob", "trajectory_length", "num_steps")
+const _A_HMC = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:HMC}}) = _A_HMC
+_attribute_names(::Type{Estimator{:HMC}}) = ()
+_methods(::Type{Estimator{:HMC}}) = ()
+export HMC
+
+"""
+    NUTS(; model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, max_tree_depth)
+
+The No-U-Turn sampler with multinomial sampling of the trajectory (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `model` (required): The target.
+- `step_size` (default `1.0`): The leapfrog step size, the starting point of its tuning when adapt_step_size.
+- `adapt_step_size` (default `true`): Tune the step size during warmup (Stan's dual averaging).
+- `adapt_mass_matrix` (default `true`): Estimate a diagonal mass matrix during warmup (Stan's windows).
+- `dense_mass` (default `false`): Must be False: the mass matrix is diagonal.
+- `target_accept_prob` (default `0.8`): The acceptance probability the step-size tuning aims at.
+- `max_tree_depth` (default `10`): The most doublings per iteration (at most 15).
+
+# Methods
+
+"""
+const NUTS = Estimator{:NUTS}
+(::Type{Estimator{:NUTS}})(; model, step_size = _UNSET, adapt_step_size = _UNSET, adapt_mass_matrix = _UNSET, dense_mass = _UNSET, target_accept_prob = _UNSET, max_tree_depth = _UNSET, kwargs...) = _construct(Estimator{:NUTS}, (model = model, step_size = step_size, adapt_step_size = adapt_step_size, adapt_mass_matrix = adapt_mass_matrix, dense_mass = dense_mass, target_accept_prob = target_accept_prob, max_tree_depth = max_tree_depth), kwargs)
+_model_file(::Type{Estimator{:NUTS}}) = false
+_readings(::Type{Estimator{:NUTS}}) = Dict{String,String}("model" => "estimator")
+_param_names(::Type{Estimator{:NUTS}}) = ("model", "step_size", "adapt_step_size", "adapt_mass_matrix", "dense_mass", "target_accept_prob", "max_tree_depth")
+const _A_NUTS = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:NUTS}}) = _A_NUTS
+_attribute_names(::Type{Estimator{:NUTS}}) = ()
+_methods(::Type{Estimator{:NUTS}}) = ()
+export NUTS
+
+"""
+    CoxTimeVaryingFitter(; alpha, penalizer, l1_ratio, strata, ties, numeric_mode, device)
+
+Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alpha` (default `0.05`): Confidence intervals cover each coefficient with level 1 - alpha.
+- `penalizer` (default `0.0`): Strength of the elastic-net penalty on the standardized coefficients: n_rows * penalizer * ((1 - l1_ratio) / 2 * beta**2 + l1_ratio * |beta|), n_rows the table's intervals, the absolute value smoothed as lifelines' CoxTimeVaryingFitter does (sharpness 1.5**iteration).
+- `l1_ratio` (default `0.0`): Share of the penalty that is the L1 term; 0 is ridge.
+- `strata` (default `nothing`): Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both.
+- `ties` (default `"efron"`): Handling of tied event times (lifelines uses Efron's; R's coxph offers both). One of: "efron", "breslow".
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict_partial_hazard`, `predict_log_partial_hazard`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_in_` (scalar): Number of covariates (the table's columns without a role).
+- `n_samples_` (scalar): Rows (intervals) of the fit.
+- `n_subjects_` (scalar): Distinct subject ids (the rows when no id_col).
+- `log_likelihood_` (scalar): Log partial likelihood of the fit (penalty subtracted).
+- `log_likelihood_null_` (scalar): Log partial likelihood with every coefficient zero.
+- `n_events_` (scalar): Observed events (intervals ending with the event).
+- `iterations_` (scalar): Newton-Raphson iterations.
+- `converged_` (scalar): Whether a convergence rule stopped the iterations.
+- `concordance_index_` (scalar): Harrell's concordance over the risk sets of the (start, stop] data (R's concordance for counting-process data).
+- `AIC_partial_` (scalar): -2 * log_likelihood_ + 2 * n_features_in_.
+- `log_likelihood_ratio_test_statistic_` (scalar): The likelihood-ratio statistic against the null model (lifelines' log_likelihood_ratio_test).
+- `log_likelihood_ratio_test_p_value_` (scalar): Its chi-squared p-value with n_features_in_ degrees of freedom.
+- `params_` ([p]): The coefficients (log hazard ratios), in the covariates' order.
+- `hazard_ratios_` ([p]): exp(params_).
+- `standard_errors_` ([p]): Standard errors (robust when asked).
+- `variance_matrix_` ([p,p]): The inverse of the negative Hessian in the covariates' units (kept naive for robust fits, as lifelines).
+- `confidence_intervals_` ([p,2]): The (1 - alpha) intervals of params_, lower and upper.
+- `summary_z_` ([p]): lifelines' summary column 'z'.
+- `summary_p_` ([p]): lifelines' summary column 'p'.
+- `summary_log2p_` ([p]): lifelines' summary column '-log2(p)'.
+- `summary_exp_coef_lower_` ([p]): lifelines' summary column 'exp(coef) lower 95%' (at level 1 - alpha).
+- `summary_exp_coef_upper_` ([p]): lifelines' summary column 'exp(coef) upper 95%' (at level 1 - alpha).
+- `baseline_timeline_` ([t]): The unique event times, ascending (the index of the baseline).
+- `baseline_cumulative_hazard_` ([t,k]): Breslow's baseline cumulative hazard at each event time, one column per stratum, with weighted risk sets (R's basehaz; lifelines' CoxTimeVaryingFitter pools the strata into one column and leaves the weights out of its risk sums: without strata and weights the two agree).
+- `baseline_survival_` ([t,k]): exp(-baseline_cumulative_hazard_).
+- `baseline_hazard_` ([t,k]): Breslow's hazard increment at each event time.
+- `norm_mean_` ([p]): Column means used to centre the covariates (lifelines' _norm_mean).
+- `norm_std_` ([p]): Column standard deviations used to standardize the covariates.
+- `score_` ([p]): Gradient of the penalized log partial likelihood at the fit (standardized units).
+- `covariate_columns_` ([p]): Positions of the covariate columns in the fitted table (lifelines' params_ index).
+- `strata_` ([k]): The stratum labels, in the column order of the baseline.
+"""
+const CoxTimeVaryingFitter = Estimator{:CoxTimeVaryingFitter}
+(::Type{Estimator{:CoxTimeVaryingFitter}})(; alpha = _UNSET, penalizer = _UNSET, l1_ratio = _UNSET, strata = _UNSET, ties = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CoxTimeVaryingFitter}, (alpha = alpha, penalizer = penalizer, l1_ratio = l1_ratio, strata = strata, ties = ties, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:CoxTimeVaryingFitter}}) = false
+_param_names(::Type{Estimator{:CoxTimeVaryingFitter}}) = ("alpha", "penalizer", "l1_ratio", "strata", "ties", "numeric_mode", "device")
+const _A_CoxTimeVaryingFitter = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, 3), "n_samples_" => (0, 3), "n_subjects_" => (0, 3), "log_likelihood_" => (0, -1), "log_likelihood_null_" => (0, -1), "n_events_" => (0, -1), "iterations_" => (0, 3), "converged_" => (0, -1), "concordance_index_" => (0, -1), "AIC_partial_" => (0, -1), "log_likelihood_ratio_test_statistic_" => (0, -1), "log_likelihood_ratio_test_p_value_" => (0, -1), "params_" => (1, -1), "hazard_ratios_" => (1, -1), "standard_errors_" => (1, -1), "variance_matrix_" => (2, -1), "confidence_intervals_" => (2, -1), "summary_z_" => (1, -1), "summary_p_" => (1, -1), "summary_log2p_" => (1, -1), "summary_exp_coef_lower_" => (1, -1), "summary_exp_coef_upper_" => (1, -1), "baseline_timeline_" => (1, -1), "baseline_cumulative_hazard_" => (2, -1), "baseline_survival_" => (2, -1), "baseline_hazard_" => (2, -1), "norm_mean_" => (1, -1), "norm_std_" => (1, -1), "score_" => (1, -1), "covariate_columns_" => (1, 3), "strata_" => (1, -1))
+_attributes(::Type{Estimator{:CoxTimeVaryingFitter}}) = _A_CoxTimeVaryingFitter
+_attribute_names(::Type{Estimator{:CoxTimeVaryingFitter}}) = (Symbol("n_features_in_"), Symbol("n_samples_"), Symbol("n_subjects_"), Symbol("log_likelihood_"), Symbol("log_likelihood_null_"), Symbol("n_events_"), Symbol("iterations_"), Symbol("converged_"), Symbol("concordance_index_"), Symbol("AIC_partial_"), Symbol("log_likelihood_ratio_test_statistic_"), Symbol("log_likelihood_ratio_test_p_value_"), Symbol("params_"), Symbol("hazard_ratios_"), Symbol("standard_errors_"), Symbol("variance_matrix_"), Symbol("confidence_intervals_"), Symbol("summary_z_"), Symbol("summary_p_"), Symbol("summary_log2p_"), Symbol("summary_exp_coef_lower_"), Symbol("summary_exp_coef_upper_"), Symbol("baseline_timeline_"), Symbol("baseline_cumulative_hazard_"), Symbol("baseline_survival_"), Symbol("baseline_hazard_"), Symbol("norm_mean_"), Symbol("norm_std_"), Symbol("score_"), Symbol("covariate_columns_"), Symbol("strata_"))
+_methods(::Type{Estimator{:CoxTimeVaryingFitter}}) = ("fit", "predict_partial_hazard", "predict_log_partial_hazard")
+const _M_CoxTimeVaryingFitter_fit = _Method("CoxTimeVaryingFitter", "fit", :none, Dict{String,String}("initial_point" => "array|None", "fit_options" => "dict|None"))
+fit!(model::CoxTimeVaryingFitter, X, y = nothing; kwargs...) = _fit!(model, _M_CoxTimeVaryingFitter_fit, X, y, nothing, kwargs)
+const _M_CoxTimeVaryingFitter_predict_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_partial_hazard", :one, _NO_TYPES)
+predict_partial_hazard(model::CoxTimeVaryingFitter, X; kwargs...) = _apply(model, _M_CoxTimeVaryingFitter_predict_partial_hazard, X, nothing, nothing, kwargs)
+const _M_CoxTimeVaryingFitter_predict_log_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_log_partial_hazard", :one, _NO_TYPES)
+predict_log_partial_hazard(model::CoxTimeVaryingFitter, X; kwargs...) = _apply(model, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, X, nothing, nothing, kwargs)
+export CoxTimeVaryingFitter
+
+const _T_ComBat = Dict{String,String}("categorical_cols" => "int|list|tuple|None", "continuous_cols" => "int|list|tuple|None")
+"""
+    ComBat(; batch_col, categorical_cols, continuous_cols, eb, parametric, mean_only, ref_batch, numeric_mode, device)
+
+ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `batch_col` (required): Position of the column holding each subject's site (batch) label.
+- `categorical_cols` (default `nothing`): Positions of the categorical covariates to preserve (one indicator per level but the first, levels in ascending order).
+- `continuous_cols` (default `nothing`): Positions of the continuous covariates to preserve (each enters the model linearly).
+- `eb` (default `true`): Empirical Bayes estimates of the site effects; False uses the least-squares estimates.
+- `parametric` (default `true`): Parametric priors (normal and inverse-gamma); False uses the non-parametric estimate over the other features.
+- `mean_only` (default `false`): Adjust the site means only, not the variances (set when a site has one subject).
+- `ref_batch` (default `nothing`): The reference site: its subjects are left unchanged and the others are brought to it.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the fit and the transform run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `fit_transform!`, `transform`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_` (scalar): Number of harmonized features (the table's columns without a role).
+- `n_batches_` (scalar): Number of sites.
+- `n_iter_` (scalar): Iterations of the parametric empirical Bayes solve (0 otherwise).
+- `mean_only_` (scalar): The mean_only the fit used (True also when a site had one subject).
+- `site_covariate_r2_` (scalar): Partial confounding of sites and covariates: the largest share (0 to 1) of a covariate column's spread explained by the site indicators and the covariates before it (0 without covariates). Near 1, the preserved covariate effect rests on little overlap between sites; full confounding is refused at fit.
+- `site_covariate_column_` (scalar): The design column (a row of B_hat_) of that covariate, or -1 without covariates.
+- `batches_` ([b]): The site labels, ascending (neuroCombat's estimates['batches']).
+- `var_pooled_` ([d]): Pooled residual variance of each feature (estimates['var.pooled']).
+- `grand_mean_` ([d]): Grand mean of each feature (estimates['stand.mean'] without the covariates).
+- `B_hat_` ([q,d]): Least-squares coefficients of the design (site indicators, then covariates) for each feature.
+- `gamma_star_` ([b,d]): Site location effects (estimates['gamma.star']).
+- `delta_star_` ([b,d]): Site scale effects (estimates['delta.star']).
+- `gamma_hat_` ([b,d]): Least-squares site location effects (estimates['gamma.hat']).
+- `delta_hat_` ([b,d]): Least-squares site scale effects (estimates['delta.hat']).
+- `gamma_bar_` ([b]): Prior mean of each site's location effects.
+- `t2_` ([b]): Prior variance of each site's location effects.
+- `a_prior_` ([b]): Inverse-gamma shape of each site's scale prior.
+- `b_prior_` ([b]): Inverse-gamma scale of each site's scale prior.
+- `feature_columns_` ([d]): Positions of the harmonized feature columns in the table.
+- `mod_mean_` ([n,d]): The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows).
+"""
+const ComBat = Estimator{:ComBat}
+(::Type{Estimator{:ComBat}})(; batch_col, categorical_cols = _UNSET, continuous_cols = _UNSET, eb = _UNSET, parametric = _UNSET, mean_only = _UNSET, ref_batch = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ComBat}, (batch_col = batch_col, categorical_cols = categorical_cols, continuous_cols = continuous_cols, eb = eb, parametric = parametric, mean_only = mean_only, ref_batch = ref_batch, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:ComBat}}) = false
+_param_types(::Type{Estimator{:ComBat}}) = _T_ComBat
+_param_names(::Type{Estimator{:ComBat}}) = ("batch_col", "categorical_cols", "continuous_cols", "eb", "parametric", "mean_only", "ref_batch", "numeric_mode", "device")
+const _A_ComBat = Dict{String,Tuple{Int64,Int64}}("n_features_" => (0, 3), "n_batches_" => (0, 3), "n_iter_" => (0, 3), "mean_only_" => (0, -1), "site_covariate_r2_" => (0, -1), "site_covariate_column_" => (0, 3), "batches_" => (1, -1), "var_pooled_" => (1, -1), "grand_mean_" => (1, -1), "B_hat_" => (2, -1), "gamma_star_" => (2, -1), "delta_star_" => (2, -1), "gamma_hat_" => (2, -1), "delta_hat_" => (2, -1), "gamma_bar_" => (1, -1), "t2_" => (1, -1), "a_prior_" => (1, -1), "b_prior_" => (1, -1), "feature_columns_" => (1, 3), "mod_mean_" => (2, -1))
+_attributes(::Type{Estimator{:ComBat}}) = _A_ComBat
+_attribute_names(::Type{Estimator{:ComBat}}) = (Symbol("n_features_"), Symbol("n_batches_"), Symbol("n_iter_"), Symbol("mean_only_"), Symbol("site_covariate_r2_"), Symbol("site_covariate_column_"), Symbol("batches_"), Symbol("var_pooled_"), Symbol("grand_mean_"), Symbol("B_hat_"), Symbol("gamma_star_"), Symbol("delta_star_"), Symbol("gamma_hat_"), Symbol("delta_hat_"), Symbol("gamma_bar_"), Symbol("t2_"), Symbol("a_prior_"), Symbol("b_prior_"), Symbol("feature_columns_"), Symbol("mod_mean_"))
+_methods(::Type{Estimator{:ComBat}}) = ("fit", "fit_transform", "transform")
+const _M_ComBat_fit = _Method("ComBat", "fit", :none, _NO_TYPES)
+fit!(model::ComBat, X, y = nothing; kwargs...) = _fit!(model, _M_ComBat_fit, X, y, nothing, kwargs)
+const _M_ComBat_fit_transform = _Method("ComBat", "fit_transform", :d, _NO_TYPES)
+fit_transform!(model::ComBat, X, y = nothing; kwargs...) = _fit!(model, _M_ComBat_fit_transform, X, y, nothing, kwargs)
+const _M_ComBat_transform = _Method("ComBat", "transform", :d, _NO_TYPES)
+transform(model::ComBat, X; kwargs...) = _apply(model, _M_ComBat_transform, X, nothing, nothing, kwargs)
+export ComBat
 
 """
     ElasticNet(; alpha, l1_ratio, fit_intercept, max_iter, tol, solver, selection, precompute, copy_X, warm_start, positive, random_state, numeric_mode)
@@ -690,6 +1547,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const CNNClassifier = Estimator{:CNNClassifier}
 (::Type{Estimator{:CNNClassifier}})(; input_shape, conv_channels = _UNSET, kernel_size = _UNSET, pool_size = _UNSET, learning_rate = _UNSET, momentum = _UNSET, weight_decay = _UNSET, batch_size = _UNSET, max_iter = _UNSET, shuffle = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, optimizer = _UNSET, dampening = _UNSET, nesterov = _UNSET, betas = _UNSET, eps = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CNNClassifier}, (input_shape = input_shape, conv_channels = conv_channels, kernel_size = kernel_size, pool_size = pool_size, learning_rate = learning_rate, momentum = momentum, weight_decay = weight_decay, batch_size = batch_size, max_iter = max_iter, shuffle = shuffle, random_state = random_state, numeric_mode = numeric_mode, optimizer = optimizer, dampening = dampening, nesterov = nesterov, betas = betas, eps = eps, device = device), kwargs)
+_model_file(::Type{Estimator{:CNNClassifier}}) = false
 _param_types(::Type{Estimator{:CNNClassifier}}) = _T_CNNClassifier
 _param_names(::Type{Estimator{:CNNClassifier}}) = ("input_shape", "conv_channels", "kernel_size", "pool_size", "learning_rate", "momentum", "weight_decay", "batch_size", "max_iter", "shuffle", "random_state", "numeric_mode", "optimizer", "dampening", "nesterov", "betas", "eps", "device")
 const _A_CNNClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "loss_curve_" => (1, -1), "losses_" => (1, -1), "fit_loop_" => (1, -1), "weights" => (-1, -1), "n_features_in_" => (0, -1))
@@ -703,6 +1561,519 @@ predict(model::CNNClassifier, X; kwargs...) = _apply(model, _M_CNNClassifier_pre
 const _M_CNNClassifier_predict_proba = _Method("CNNClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::CNNClassifier, X; kwargs...) = _apply(model, _M_CNNClassifier_predict_proba, X, nothing, nothing, kwargs)
 export CNNClassifier
+
+const _T_GaussianCopula = Dict{String,String}("corr" => "float|array|None")
+"""
+    GaussianCopula(; corr, k_dim, numeric_mode, device)
+
+The Gaussian copula, after statsmodels.distributions.copula.api.GaussianCopula.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `corr` (default `nothing`): The correlation (a scalar for two dimensions). None is the identity.
+- `k_dim` (default `2`): The dimension, at least 2.
+- `numeric_mode` (default `nothing`): Numeric mode. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`rvs`, `logpdf`, `pdf`, `fit_corr_param`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `theta` (scalar): None (Python's attribute of every copula).
+- `df` (scalar): None (Python's attribute of every copula).
+"""
+const GaussianCopula = Estimator{:GaussianCopula}
+(::Type{Estimator{:GaussianCopula}})(; corr = _UNSET, k_dim = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianCopula}, (corr = corr, k_dim = k_dim, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:GaussianCopula}}) = false
+_param_types(::Type{Estimator{:GaussianCopula}}) = _T_GaussianCopula
+_param_names(::Type{Estimator{:GaussianCopula}}) = ("corr", "k_dim", "numeric_mode", "device")
+const _A_GaussianCopula = Dict{String,Tuple{Int64,Int64}}("theta" => (-4, -1), "df" => (-4, -1))
+_attributes(::Type{Estimator{:GaussianCopula}}) = _A_GaussianCopula
+_attribute_names(::Type{Estimator{:GaussianCopula}}) = (Symbol("theta"), Symbol("df"))
+_methods(::Type{Estimator{:GaussianCopula}}) = ("rvs", "logpdf", "pdf", "fit_corr_param")
+const _M_GaussianCopula_rvs = _Method("GaussianCopula", "rvs", :none, Dict{String,String}("args" => "tuple|None"); call = :result, outputs = String["samples"])
+rvs(model::GaussianCopula; kwargs...) = _apply(model, _M_GaussianCopula_rvs, nothing, nothing, nothing, kwargs)
+const _M_GaussianCopula_logpdf = _Method("GaussianCopula", "logpdf", :one, Dict{String,String}("args" => "tuple|None"))
+logpdf(model::GaussianCopula, X; kwargs...) = _apply(model, _M_GaussianCopula_logpdf, X, nothing, nothing, kwargs)
+const _M_GaussianCopula_pdf = _Method("GaussianCopula", "pdf", :one, Dict{String,String}("args" => "tuple|None"))
+pdf(model::GaussianCopula, X; kwargs...) = _apply(model, _M_GaussianCopula_pdf, X, nothing, nothing, kwargs)
+const _M_GaussianCopula_fit_corr_param = _Method("GaussianCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+fit_corr_param(model::GaussianCopula, X; kwargs...) = _apply(model, _M_GaussianCopula_fit_corr_param, X, nothing, nothing, kwargs)
+export GaussianCopula
+
+const _T_StudentTCopula = Dict{String,String}("corr" => "float|array|None")
+"""
+    StudentTCopula(; corr, df, k_dim, numeric_mode, device)
+
+The Student t copula, after statsmodels.distributions.copula.api.StudentTCopula.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `corr` (default `nothing`): The correlation (a scalar for two dimensions). None is the identity.
+- `df` (default `nothing`): The degrees of freedom (positive).
+- `k_dim` (default `2`): The dimension, at least 2.
+- `numeric_mode` (default `nothing`): Numeric mode. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`rvs`, `logpdf`, `pdf`, `fit_corr_param`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `theta` (scalar): None (Python's attribute of every copula).
+"""
+const StudentTCopula = Estimator{:StudentTCopula}
+(::Type{Estimator{:StudentTCopula}})(; corr = _UNSET, df = _UNSET, k_dim = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StudentTCopula}, (corr = corr, df = df, k_dim = k_dim, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:StudentTCopula}}) = false
+_param_types(::Type{Estimator{:StudentTCopula}}) = _T_StudentTCopula
+_param_names(::Type{Estimator{:StudentTCopula}}) = ("corr", "df", "k_dim", "numeric_mode", "device")
+const _A_StudentTCopula = Dict{String,Tuple{Int64,Int64}}("theta" => (-4, -1))
+_attributes(::Type{Estimator{:StudentTCopula}}) = _A_StudentTCopula
+_attribute_names(::Type{Estimator{:StudentTCopula}}) = (Symbol("theta"),)
+_methods(::Type{Estimator{:StudentTCopula}}) = ("rvs", "logpdf", "pdf", "fit_corr_param")
+const _M_StudentTCopula_rvs = _Method("StudentTCopula", "rvs", :none, Dict{String,String}("args" => "tuple|None"); call = :result, outputs = String["samples"])
+rvs(model::StudentTCopula; kwargs...) = _apply(model, _M_StudentTCopula_rvs, nothing, nothing, nothing, kwargs)
+const _M_StudentTCopula_logpdf = _Method("StudentTCopula", "logpdf", :one, Dict{String,String}("args" => "tuple|None"))
+logpdf(model::StudentTCopula, X; kwargs...) = _apply(model, _M_StudentTCopula_logpdf, X, nothing, nothing, kwargs)
+const _M_StudentTCopula_pdf = _Method("StudentTCopula", "pdf", :one, Dict{String,String}("args" => "tuple|None"))
+pdf(model::StudentTCopula, X; kwargs...) = _apply(model, _M_StudentTCopula_pdf, X, nothing, nothing, kwargs)
+const _M_StudentTCopula_fit_corr_param = _Method("StudentTCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+fit_corr_param(model::StudentTCopula, X; kwargs...) = _apply(model, _M_StudentTCopula_fit_corr_param, X, nothing, nothing, kwargs)
+export StudentTCopula
+
+"""
+    ClaytonCopula(; theta, k_dim, numeric_mode, device)
+
+The Clayton copula, C(u) = (sum u_i^-theta - k_dim + 1)^(-1/theta), after statsmodels' ClaytonCopula for theta > 0.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `theta` (default `nothing`): The dependence parameter (positive).
+- `k_dim` (default `2`): The dimension, at least 2.
+- `numeric_mode` (default `nothing`): Numeric mode. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`rvs`, `logpdf`, `pdf`, `cdf`, `fit_corr_param`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `corr` (scalar): None (Python's attribute of every copula).
+- `df` (scalar): None (Python's attribute of every copula).
+"""
+const ClaytonCopula = Estimator{:ClaytonCopula}
+(::Type{Estimator{:ClaytonCopula}})(; theta = _UNSET, k_dim = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ClaytonCopula}, (theta = theta, k_dim = k_dim, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:ClaytonCopula}}) = false
+_param_names(::Type{Estimator{:ClaytonCopula}}) = ("theta", "k_dim", "numeric_mode", "device")
+const _A_ClaytonCopula = Dict{String,Tuple{Int64,Int64}}("corr" => (-4, -1), "df" => (-4, -1))
+_attributes(::Type{Estimator{:ClaytonCopula}}) = _A_ClaytonCopula
+_attribute_names(::Type{Estimator{:ClaytonCopula}}) = (Symbol("corr"), Symbol("df"))
+_methods(::Type{Estimator{:ClaytonCopula}}) = ("rvs", "logpdf", "pdf", "cdf", "fit_corr_param")
+const _M_ClaytonCopula_rvs = _Method("ClaytonCopula", "rvs", :none, Dict{String,String}("args" => "tuple|None"); call = :result, outputs = String["samples"])
+rvs(model::ClaytonCopula; kwargs...) = _apply(model, _M_ClaytonCopula_rvs, nothing, nothing, nothing, kwargs)
+const _M_ClaytonCopula_logpdf = _Method("ClaytonCopula", "logpdf", :one, Dict{String,String}("args" => "tuple|None"))
+logpdf(model::ClaytonCopula, X; kwargs...) = _apply(model, _M_ClaytonCopula_logpdf, X, nothing, nothing, kwargs)
+const _M_ClaytonCopula_pdf = _Method("ClaytonCopula", "pdf", :one, Dict{String,String}("args" => "tuple|None"))
+pdf(model::ClaytonCopula, X; kwargs...) = _apply(model, _M_ClaytonCopula_pdf, X, nothing, nothing, kwargs)
+const _M_ClaytonCopula_cdf = _Method("ClaytonCopula", "cdf", :one, Dict{String,String}("args" => "tuple|None"))
+cdf(model::ClaytonCopula, X; kwargs...) = _apply(model, _M_ClaytonCopula_cdf, X, nothing, nothing, kwargs)
+const _M_ClaytonCopula_fit_corr_param = _Method("ClaytonCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+fit_corr_param(model::ClaytonCopula, X; kwargs...) = _apply(model, _M_ClaytonCopula_fit_corr_param, X, nothing, nothing, kwargs)
+export ClaytonCopula
+
+"""
+    GumbelCopula(; theta, k_dim, numeric_mode, device)
+
+The Gumbel copula, C(u) = exp(-(sum (-log u_i)^theta)^(1/theta)), after statsmodels' GumbelCopula (theta >= 1).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `theta` (default `nothing`): The dependence parameter (at least 1).
+- `k_dim` (default `2`): The dimension, at least 2 (sampling only above 2).
+- `numeric_mode` (default `nothing`): Numeric mode. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`rvs`, `logpdf`, `pdf`, `cdf`, `fit_corr_param`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `corr` (scalar): None (Python's attribute of every copula).
+- `df` (scalar): None (Python's attribute of every copula).
+"""
+const GumbelCopula = Estimator{:GumbelCopula}
+(::Type{Estimator{:GumbelCopula}})(; theta = _UNSET, k_dim = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GumbelCopula}, (theta = theta, k_dim = k_dim, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:GumbelCopula}}) = false
+_param_names(::Type{Estimator{:GumbelCopula}}) = ("theta", "k_dim", "numeric_mode", "device")
+const _A_GumbelCopula = Dict{String,Tuple{Int64,Int64}}("corr" => (-4, -1), "df" => (-4, -1))
+_attributes(::Type{Estimator{:GumbelCopula}}) = _A_GumbelCopula
+_attribute_names(::Type{Estimator{:GumbelCopula}}) = (Symbol("corr"), Symbol("df"))
+_methods(::Type{Estimator{:GumbelCopula}}) = ("rvs", "logpdf", "pdf", "cdf", "fit_corr_param")
+const _M_GumbelCopula_rvs = _Method("GumbelCopula", "rvs", :none, Dict{String,String}("args" => "tuple|None"); call = :result, outputs = String["samples"])
+rvs(model::GumbelCopula; kwargs...) = _apply(model, _M_GumbelCopula_rvs, nothing, nothing, nothing, kwargs)
+const _M_GumbelCopula_logpdf = _Method("GumbelCopula", "logpdf", :one, Dict{String,String}("args" => "tuple|None"))
+logpdf(model::GumbelCopula, X; kwargs...) = _apply(model, _M_GumbelCopula_logpdf, X, nothing, nothing, kwargs)
+const _M_GumbelCopula_pdf = _Method("GumbelCopula", "pdf", :one, Dict{String,String}("args" => "tuple|None"))
+pdf(model::GumbelCopula, X; kwargs...) = _apply(model, _M_GumbelCopula_pdf, X, nothing, nothing, kwargs)
+const _M_GumbelCopula_cdf = _Method("GumbelCopula", "cdf", :one, Dict{String,String}("args" => "tuple|None"))
+cdf(model::GumbelCopula, X; kwargs...) = _apply(model, _M_GumbelCopula_cdf, X, nothing, nothing, kwargs)
+const _M_GumbelCopula_fit_corr_param = _Method("GumbelCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+fit_corr_param(model::GumbelCopula, X; kwargs...) = _apply(model, _M_GumbelCopula_fit_corr_param, X, nothing, nothing, kwargs)
+export GumbelCopula
+
+"""
+    FrankCopula(; theta, k_dim, numeric_mode, device)
+
+The Frank copula, after statsmodels' FrankCopula (any nonzero theta; positive for sampling).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `theta` (default `nothing`): The dependence parameter (nonzero; positive for sampling).
+- `k_dim` (default `2`): The dimension, at least 2 (sampling only above 2).
+- `numeric_mode` (default `nothing`): Numeric mode. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`rvs`, `logpdf`, `pdf`, `cdf`, `fit_corr_param`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `corr` (scalar): None (Python's attribute of every copula).
+- `df` (scalar): None (Python's attribute of every copula).
+"""
+const FrankCopula = Estimator{:FrankCopula}
+(::Type{Estimator{:FrankCopula}})(; theta = _UNSET, k_dim = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:FrankCopula}, (theta = theta, k_dim = k_dim, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:FrankCopula}}) = false
+_param_names(::Type{Estimator{:FrankCopula}}) = ("theta", "k_dim", "numeric_mode", "device")
+const _A_FrankCopula = Dict{String,Tuple{Int64,Int64}}("corr" => (-4, -1), "df" => (-4, -1))
+_attributes(::Type{Estimator{:FrankCopula}}) = _A_FrankCopula
+_attribute_names(::Type{Estimator{:FrankCopula}}) = (Symbol("corr"), Symbol("df"))
+_methods(::Type{Estimator{:FrankCopula}}) = ("rvs", "logpdf", "pdf", "cdf", "fit_corr_param")
+const _M_FrankCopula_rvs = _Method("FrankCopula", "rvs", :none, Dict{String,String}("args" => "tuple|None"); call = :result, outputs = String["samples"])
+rvs(model::FrankCopula; kwargs...) = _apply(model, _M_FrankCopula_rvs, nothing, nothing, nothing, kwargs)
+const _M_FrankCopula_logpdf = _Method("FrankCopula", "logpdf", :one, Dict{String,String}("args" => "tuple|None"))
+logpdf(model::FrankCopula, X; kwargs...) = _apply(model, _M_FrankCopula_logpdf, X, nothing, nothing, kwargs)
+const _M_FrankCopula_pdf = _Method("FrankCopula", "pdf", :one, Dict{String,String}("args" => "tuple|None"))
+pdf(model::FrankCopula, X; kwargs...) = _apply(model, _M_FrankCopula_pdf, X, nothing, nothing, kwargs)
+const _M_FrankCopula_cdf = _Method("FrankCopula", "cdf", :one, Dict{String,String}("args" => "tuple|None"))
+cdf(model::FrankCopula, X; kwargs...) = _apply(model, _M_FrankCopula_cdf, X, nothing, nothing, kwargs)
+const _M_FrankCopula_fit_corr_param = _Method("FrankCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+fit_corr_param(model::FrankCopula, X; kwargs...) = _apply(model, _M_FrankCopula_fit_corr_param, X, nothing, nothing, kwargs)
+export FrankCopula
+
+"""
+    EmpiricalCovariance(; store_precision, assume_centered, numeric_mode, device)
+
+Maximum likelihood covariance estimator.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `store_precision` (default `true`): Whether `precision_` is published (the precision is always computed: `mahalanobis`, `score` and `get_precision` read it).
+- `assume_centered` (default `false`): True: the data are taken as centred (`location_` is zero and the covariance is X'X / n).
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `score`, `mahalanobis`, `error_norm`, `get_precision`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `location_` ([d]): The estimated location (zero with assume_centered).
+- `covariance_` ([d,d]): The estimated covariance.
+- `precision_` ([d,d]): The pseudo-inverse of covariance_ (None when store_precision is False).
+- `n_features_in_` (scalar): Number of features seen during `fit`.
+"""
+const EmpiricalCovariance = Estimator{:EmpiricalCovariance}
+(::Type{Estimator{:EmpiricalCovariance}})(; store_precision = _UNSET, assume_centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:EmpiricalCovariance}, (store_precision = store_precision, assume_centered = assume_centered, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:EmpiricalCovariance}}) = false
+_param_names(::Type{Estimator{:EmpiricalCovariance}}) = ("store_precision", "assume_centered", "numeric_mode", "device")
+const _A_EmpiricalCovariance = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "covariance_" => (2, -1), "precision_" => (2, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:EmpiricalCovariance}}) = _A_EmpiricalCovariance
+_attribute_names(::Type{Estimator{:EmpiricalCovariance}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:EmpiricalCovariance}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
+const _M_EmpiricalCovariance_fit = _Method("EmpiricalCovariance", "fit", :none, _NO_TYPES)
+fit!(model::EmpiricalCovariance, X, y = nothing; kwargs...) = _fit!(model, _M_EmpiricalCovariance_fit, X, y, nothing, kwargs)
+const _M_EmpiricalCovariance_score = _Method("EmpiricalCovariance", "score", :none, _NO_TYPES)
+score(model::EmpiricalCovariance, X, y = nothing; kwargs...) = _apply(model, _M_EmpiricalCovariance_score, X, y, nothing, kwargs)
+const _M_EmpiricalCovariance_mahalanobis = _Method("EmpiricalCovariance", "mahalanobis", :one, _NO_TYPES)
+mahalanobis(model::EmpiricalCovariance, X; kwargs...) = _apply(model, _M_EmpiricalCovariance_mahalanobis, X, nothing, nothing, kwargs)
+const _M_EmpiricalCovariance_error_norm = _Method("EmpiricalCovariance", "error_norm", :none, _NO_TYPES)
+error_norm(model::EmpiricalCovariance, X; kwargs...) = _apply(model, _M_EmpiricalCovariance_error_norm, X, nothing, nothing, kwargs)
+const _M_EmpiricalCovariance_get_precision = _Method("EmpiricalCovariance", "get_precision", :d, _NO_TYPES; call = :result)
+get_precision(model::EmpiricalCovariance; kwargs...) = _apply(model, _M_EmpiricalCovariance_get_precision, nothing, nothing, nothing, kwargs)
+export EmpiricalCovariance
+
+"""
+    ShrunkCovariance(; store_precision, assume_centered, shrinkage, numeric_mode, device)
+
+Covariance estimator with shrinkage towards a scaled identity.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `store_precision` (default `true`): Whether `precision_` is published.
+- `assume_centered` (default `false`): True: the data are taken as centred.
+- `shrinkage` (default `0.1`): The shrinkage coefficient lambda in [0, 1]: (1 - lambda) S + lambda trace(S) / d I.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `score`, `mahalanobis`, `error_norm`, `get_precision`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `location_` ([d]): The estimated location.
+- `covariance_` ([d,d]): The shrunk covariance.
+- `precision_` ([d,d]): The pseudo-inverse of covariance_ (None when store_precision is False).
+- `n_features_in_` (scalar): Number of features seen during `fit`.
+"""
+const ShrunkCovariance = Estimator{:ShrunkCovariance}
+(::Type{Estimator{:ShrunkCovariance}})(; store_precision = _UNSET, assume_centered = _UNSET, shrinkage = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ShrunkCovariance}, (store_precision = store_precision, assume_centered = assume_centered, shrinkage = shrinkage, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:ShrunkCovariance}}) = false
+_param_names(::Type{Estimator{:ShrunkCovariance}}) = ("store_precision", "assume_centered", "shrinkage", "numeric_mode", "device")
+const _A_ShrunkCovariance = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "covariance_" => (2, -1), "precision_" => (2, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:ShrunkCovariance}}) = _A_ShrunkCovariance
+_attribute_names(::Type{Estimator{:ShrunkCovariance}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:ShrunkCovariance}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
+const _M_ShrunkCovariance_fit = _Method("ShrunkCovariance", "fit", :none, _NO_TYPES)
+fit!(model::ShrunkCovariance, X, y = nothing; kwargs...) = _fit!(model, _M_ShrunkCovariance_fit, X, y, nothing, kwargs)
+const _M_ShrunkCovariance_score = _Method("ShrunkCovariance", "score", :none, _NO_TYPES)
+score(model::ShrunkCovariance, X, y = nothing; kwargs...) = _apply(model, _M_ShrunkCovariance_score, X, y, nothing, kwargs)
+const _M_ShrunkCovariance_mahalanobis = _Method("ShrunkCovariance", "mahalanobis", :one, _NO_TYPES)
+mahalanobis(model::ShrunkCovariance, X; kwargs...) = _apply(model, _M_ShrunkCovariance_mahalanobis, X, nothing, nothing, kwargs)
+const _M_ShrunkCovariance_error_norm = _Method("ShrunkCovariance", "error_norm", :none, _NO_TYPES)
+error_norm(model::ShrunkCovariance, X; kwargs...) = _apply(model, _M_ShrunkCovariance_error_norm, X, nothing, nothing, kwargs)
+const _M_ShrunkCovariance_get_precision = _Method("ShrunkCovariance", "get_precision", :d, _NO_TYPES; call = :result)
+get_precision(model::ShrunkCovariance; kwargs...) = _apply(model, _M_ShrunkCovariance_get_precision, nothing, nothing, nothing, kwargs)
+export ShrunkCovariance
+
+"""
+    LedoitWolf(; store_precision, assume_centered, block_size, numeric_mode, device)
+
+Ledoit-Wolf shrinkage covariance estimator.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `store_precision` (default `true`): Whether `precision_` is published.
+- `assume_centered` (default `false`): True: the data are taken as centred.
+- `block_size` (default `1000`): Accepted for scikit-learn compatibility: scikit-learn splits its feature-by-feature sums into blocks of this size only to bound memory; Mojolearn forms no such block, so the value changes nothing.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `score`, `mahalanobis`, `error_norm`, `get_precision`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `location_` ([d]): The estimated location.
+- `covariance_` ([d,d]): The shrunk covariance.
+- `precision_` ([d,d]): The pseudo-inverse of covariance_ (None when store_precision is False).
+- `shrinkage_` (scalar): The Ledoit-Wolf shrinkage coefficient in [0, 1].
+- `n_features_in_` (scalar): Number of features seen during `fit`.
+"""
+const LedoitWolf = Estimator{:LedoitWolf}
+(::Type{Estimator{:LedoitWolf}})(; store_precision = _UNSET, assume_centered = _UNSET, block_size = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LedoitWolf}, (store_precision = store_precision, assume_centered = assume_centered, block_size = block_size, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:LedoitWolf}}) = false
+_param_names(::Type{Estimator{:LedoitWolf}}) = ("store_precision", "assume_centered", "block_size", "numeric_mode", "device")
+const _A_LedoitWolf = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "covariance_" => (2, -1), "precision_" => (2, -1), "shrinkage_" => (0, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:LedoitWolf}}) = _A_LedoitWolf
+_attribute_names(::Type{Estimator{:LedoitWolf}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("shrinkage_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:LedoitWolf}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
+const _M_LedoitWolf_fit = _Method("LedoitWolf", "fit", :none, _NO_TYPES)
+fit!(model::LedoitWolf, X, y = nothing; kwargs...) = _fit!(model, _M_LedoitWolf_fit, X, y, nothing, kwargs)
+const _M_LedoitWolf_score = _Method("LedoitWolf", "score", :none, _NO_TYPES)
+score(model::LedoitWolf, X, y = nothing; kwargs...) = _apply(model, _M_LedoitWolf_score, X, y, nothing, kwargs)
+const _M_LedoitWolf_mahalanobis = _Method("LedoitWolf", "mahalanobis", :one, _NO_TYPES)
+mahalanobis(model::LedoitWolf, X; kwargs...) = _apply(model, _M_LedoitWolf_mahalanobis, X, nothing, nothing, kwargs)
+const _M_LedoitWolf_error_norm = _Method("LedoitWolf", "error_norm", :none, _NO_TYPES)
+error_norm(model::LedoitWolf, X; kwargs...) = _apply(model, _M_LedoitWolf_error_norm, X, nothing, nothing, kwargs)
+const _M_LedoitWolf_get_precision = _Method("LedoitWolf", "get_precision", :d, _NO_TYPES; call = :result)
+get_precision(model::LedoitWolf; kwargs...) = _apply(model, _M_LedoitWolf_get_precision, nothing, nothing, nothing, kwargs)
+export LedoitWolf
+
+"""
+    OAS(; store_precision, assume_centered, numeric_mode, device)
+
+Oracle Approximating Shrinkage covariance estimator.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `store_precision` (default `true`): Whether `precision_` is published.
+- `assume_centered` (default `false`): True: the data are taken as centred.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `score`, `mahalanobis`, `error_norm`, `get_precision`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `location_` ([d]): The estimated location.
+- `covariance_` ([d,d]): The shrunk covariance.
+- `precision_` ([d,d]): The pseudo-inverse of covariance_ (None when store_precision is False).
+- `shrinkage_` (scalar): The OAS shrinkage coefficient in [0, 1].
+- `n_features_in_` (scalar): Number of features seen during `fit`.
+"""
+const OAS = Estimator{:OAS}
+(::Type{Estimator{:OAS}})(; store_precision = _UNSET, assume_centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OAS}, (store_precision = store_precision, assume_centered = assume_centered, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:OAS}}) = false
+_param_names(::Type{Estimator{:OAS}}) = ("store_precision", "assume_centered", "numeric_mode", "device")
+const _A_OAS = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "covariance_" => (2, -1), "precision_" => (2, -1), "shrinkage_" => (0, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:OAS}}) = _A_OAS
+_attribute_names(::Type{Estimator{:OAS}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("shrinkage_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:OAS}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
+const _M_OAS_fit = _Method("OAS", "fit", :none, _NO_TYPES)
+fit!(model::OAS, X, y = nothing; kwargs...) = _fit!(model, _M_OAS_fit, X, y, nothing, kwargs)
+const _M_OAS_score = _Method("OAS", "score", :none, _NO_TYPES)
+score(model::OAS, X, y = nothing; kwargs...) = _apply(model, _M_OAS_score, X, y, nothing, kwargs)
+const _M_OAS_mahalanobis = _Method("OAS", "mahalanobis", :one, _NO_TYPES)
+mahalanobis(model::OAS, X; kwargs...) = _apply(model, _M_OAS_mahalanobis, X, nothing, nothing, kwargs)
+const _M_OAS_error_norm = _Method("OAS", "error_norm", :none, _NO_TYPES)
+error_norm(model::OAS, X; kwargs...) = _apply(model, _M_OAS_error_norm, X, nothing, nothing, kwargs)
+const _M_OAS_get_precision = _Method("OAS", "get_precision", :d, _NO_TYPES; call = :result)
+get_precision(model::OAS; kwargs...) = _apply(model, _M_OAS_get_precision, nothing, nothing, nothing, kwargs)
+export OAS
+
+const _T_CSP = Dict{String,String}("cov_method_params" => "dict|None", "rank" => "int|str|dict|None")
+"""
+    CSP(; n_components, reg, log, cov_est, transform_into, norm_trace, cov_method_params, rank, component_order, numeric_mode, device)
+
+Common spatial patterns: spatial filters (combinations of EEG / MEG channels) whose signals' power best separates the classes of the epochs.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `n_components` (default `4`): The number of filters (components) used by `transform` and in `mean_` / `std_`; at most the data rank.
+- `reg` (default `nothing`): Covariance regularization (scikit-learn's estimators with assume_centered=True): None or 'empirical' the empirical covariance; a float in [0, 1] the shrinkage (1 - reg) S + reg mu I ('shrinkage': 0.1); 'ledoit_wolf' and 'oas' their data-driven shrinkage; 'shrunk' the shrinkage of np.logspace(-4, 0, 30) with the best held-out log-likelihood (5-fold). One of: "empirical", "ledoit_wolf", "oas", "shrunk", "shrinkage", "diagonal_fixed", "factor_analysis", "pca".
+- `log` (default `nothing`): With 'average_power': True or None take the log of the band power, False standardizes it by `mean_` and `std_`. Must be None with 'csp_space'.
+- `cov_est` (default `"concat"`): 'concat': one covariance per class over its concatenated epochs; 'epoch': the mean of the class's per-epoch covariances. One of: "concat", "epoch".
+- `transform_into` (default `"average_power"`): 'average_power': each epoch's mean band power per filter (epochs x n_components); 'csp_space': the filtered signals (epochs x n_components x times, returned flattened to epochs x (n_components times) through C). One of: "average_power", "csp_space".
+- `norm_trace` (default `false`): Divide each class covariance by its trace.
+- `cov_method_params` (default `nothing`): MNE's estimator arguments; only None is served.
+- `rank` (default `nothing`): The data rank: None estimates it from the data, 'full' and 'info' take the channel count (no projectors), an int is taken as given (a Mojolearn addition; MNE's dict {channel type: rank} is the same number). With a rank r below the channel count the decomposition runs in the top-r eigenspace of the classes' mean covariance and gives r filters. One of: "full", "info".
+- `component_order` (default `"mutual_info"`): 'mutual_info': filters ordered by the mutual information with the classes (two classes: by |eigenvalue - 0.5|); 'alternate' (two classes): the largest eigenvalue, the smallest, the second largest, ... One of: "mutual_info", "alternate".
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `filters_` ([r,c]): The spatial filters, one per row (rank r rows of the channels), ordered by component_order.
+- `patterns_` ([r,c]): The spatial patterns (the pseudo-inverse of the filters), one per row: the field each component projects to the sensors.
+- `mean_` ([k]): The mean of the training epochs' band power per component.
+- `std_` ([k]): The standard deviation of the training epochs' band power per component.
+- `eigenvalues_` ([r]): With two classes, the generalized eigenvalues of the filters, in their order (the fraction of the first class's variance each filter captures); empty with more classes. A Mojolearn addition.
+- `rank_` (scalar): The data rank the decomposition used (the number of filters). A Mojolearn addition.
+- `classes_` ([m]): The class labels, sorted.
+"""
+const CSP = Estimator{:CSP}
+(::Type{Estimator{:CSP}})(; n_components = _UNSET, reg = _UNSET, log = _UNSET, cov_est = _UNSET, transform_into = _UNSET, norm_trace = _UNSET, cov_method_params = _UNSET, rank = _UNSET, component_order = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CSP}, (n_components = n_components, reg = reg, log = log, cov_est = cov_est, transform_into = transform_into, norm_trace = norm_trace, cov_method_params = cov_method_params, rank = rank, component_order = component_order, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:CSP}}) = false
+_param_types(::Type{Estimator{:CSP}}) = _T_CSP
+_param_names(::Type{Estimator{:CSP}}) = ("n_components", "reg", "log", "cov_est", "transform_into", "norm_trace", "cov_method_params", "rank", "component_order", "numeric_mode", "device")
+const _A_CSP = Dict{String,Tuple{Int64,Int64}}("filters_" => (2, -1), "patterns_" => (2, -1), "mean_" => (1, -1), "std_" => (1, -1), "eigenvalues_" => (1, -1), "rank_" => (0, 3), "classes_" => (1, -1))
+_attributes(::Type{Estimator{:CSP}}) = _A_CSP
+_attribute_names(::Type{Estimator{:CSP}}) = (Symbol("filters_"), Symbol("patterns_"), Symbol("mean_"), Symbol("std_"), Symbol("eigenvalues_"), Symbol("rank_"), Symbol("classes_"))
+_methods(::Type{Estimator{:CSP}}) = ("fit", "transform", "fit_transform", "inverse_transform")
+const _M_CSP_fit = _Method("CSP", "fit", :none, _NO_TYPES)
+fit!(model::CSP, X, y = nothing; kwargs...) = _fit!(model, _M_CSP_fit, X, y, nothing, kwargs)
+const _M_CSP_transform = _Method("CSP", "transform", :k, _NO_TYPES)
+transform(model::CSP, X; kwargs...) = _apply(model, _M_CSP_transform, X, nothing, nothing, kwargs)
+const _M_CSP_fit_transform = _Method("CSP", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::CSP, X, y = nothing; kwargs...) = _fit!(model, _M_CSP_fit_transform, X, y, nothing, kwargs)
+const _M_CSP_inverse_transform = _Method("CSP", "inverse_transform", :k, _NO_TYPES)
+inverse_transform(model::CSP, X; kwargs...) = _apply(model, _M_CSP_inverse_transform, X, nothing, nothing, kwargs)
+export CSP
+
+const _T_SPoC = Dict{String,String}("cov_method_params" => "dict|None", "rank" => "int|str|dict|None")
+"""
+    SPoC(; n_components, reg, log, transform_into, cov_method_params, rank, numeric_mode, device)
+
+Source power comodulation: spatial filters whose signals' power co-varies most with a continuous target.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `n_components` (default `4`): The number of filters used by `transform` and in `mean_` / `std_`.
+- `reg` (default `nothing`): The regularization of every epoch's covariance, as CSP. One of: "empirical", "ledoit_wolf", "oas", "shrunk", "shrinkage", "diagonal_fixed", "factor_analysis", "pca".
+- `log` (default `nothing`): As CSP.
+- `transform_into` (default `"average_power"`): 'average_power' or 'csp_space', as CSP. One of: "average_power", "csp_space".
+- `cov_method_params` (default `nothing`): MNE's estimator arguments; only None is served.
+- `rank` (default `nothing`): The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space). One of: "full", "info".
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `filters_` ([r,c]): The spatial filters, one per row, ordered by |eigenvalue| descending.
+- `patterns_` ([r,c]): The spatial patterns, one per row.
+- `mean_` ([k]): The mean of the training epochs' band power per component.
+- `std_` ([k]): The standard deviation of the training epochs' band power per component.
+- `eigenvalues_` ([r]): The generalized eigenvalues of the filters (the covariance of each filter's power with the target), in their order. A Mojolearn addition.
+"""
+const SPoC = Estimator{:SPoC}
+(::Type{Estimator{:SPoC}})(; n_components = _UNSET, reg = _UNSET, log = _UNSET, transform_into = _UNSET, cov_method_params = _UNSET, rank = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SPoC}, (n_components = n_components, reg = reg, log = log, transform_into = transform_into, cov_method_params = cov_method_params, rank = rank, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:SPoC}}) = false
+_param_types(::Type{Estimator{:SPoC}}) = _T_SPoC
+_param_names(::Type{Estimator{:SPoC}}) = ("n_components", "reg", "log", "transform_into", "cov_method_params", "rank", "numeric_mode", "device")
+const _A_SPoC = Dict{String,Tuple{Int64,Int64}}("filters_" => (2, -1), "patterns_" => (2, -1), "mean_" => (1, -1), "std_" => (1, -1), "eigenvalues_" => (1, -1))
+_attributes(::Type{Estimator{:SPoC}}) = _A_SPoC
+_attribute_names(::Type{Estimator{:SPoC}}) = (Symbol("filters_"), Symbol("patterns_"), Symbol("mean_"), Symbol("std_"), Symbol("eigenvalues_"))
+_methods(::Type{Estimator{:SPoC}}) = ("fit", "transform", "fit_transform", "inverse_transform")
+const _M_SPoC_fit = _Method("SPoC", "fit", :none, _NO_TYPES)
+fit!(model::SPoC, X, y = nothing; kwargs...) = _fit!(model, _M_SPoC_fit, X, y, nothing, kwargs)
+const _M_SPoC_transform = _Method("SPoC", "transform", :k, _NO_TYPES)
+transform(model::SPoC, X; kwargs...) = _apply(model, _M_SPoC_transform, X, nothing, nothing, kwargs)
+const _M_SPoC_fit_transform = _Method("SPoC", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::SPoC, X, y = nothing; kwargs...) = _fit!(model, _M_SPoC_fit_transform, X, y, nothing, kwargs)
+const _M_SPoC_inverse_transform = _Method("SPoC", "inverse_transform", :k, _NO_TYPES)
+inverse_transform(model::SPoC, X; kwargs...) = _apply(model, _M_SPoC_inverse_transform, X, nothing, nothing, kwargs)
+export SPoC
+
+const _T_Xdawn = Dict{String,String}("classes" => "list|None", "baseline_cov" => "array|None")
+"""
+    Xdawn(; nfilter, classes, estimator, baseline_cov, numeric_mode, device)
+
+xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `nfilter` (default `4`): The number of filters per class (at most the channel count).
+- `classes` (default `nothing`): The classes to filter; only None (every class) through C.
+- `estimator` (default `"scm"`): The covariance estimator: 'scm' (X X' / times, not centred) through C. One of: "scm".
+- `baseline_cov` (default `nothing`): The baseline covariance; only None (the covariance of all the epochs) through C.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `transform`, `fit_transform!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `filters_` ([k,c]): The spatial filters, one per row: every class's nfilter filters, classes in label order.
+- `patterns_` ([k,c]): The spatial patterns (pinv of each class's filters), one per row.
+- `evokeds_` ([k,t]): Each class's average evoked response through its filters, one per row.
+- `classes_` ([m]): The class labels, sorted.
+"""
+const Xdawn = Estimator{:Xdawn}
+(::Type{Estimator{:Xdawn}})(; nfilter = _UNSET, classes = _UNSET, estimator = _UNSET, baseline_cov = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Xdawn}, (nfilter = nfilter, classes = classes, estimator = estimator, baseline_cov = baseline_cov, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:Xdawn}}) = false
+_param_types(::Type{Estimator{:Xdawn}}) = _T_Xdawn
+_param_names(::Type{Estimator{:Xdawn}}) = ("nfilter", "classes", "estimator", "baseline_cov", "numeric_mode", "device")
+const _A_Xdawn = Dict{String,Tuple{Int64,Int64}}("filters_" => (2, -1), "patterns_" => (2, -1), "evokeds_" => (2, -1), "classes_" => (1, -1))
+_attributes(::Type{Estimator{:Xdawn}}) = _A_Xdawn
+_attribute_names(::Type{Estimator{:Xdawn}}) = (Symbol("filters_"), Symbol("patterns_"), Symbol("evokeds_"), Symbol("classes_"))
+_methods(::Type{Estimator{:Xdawn}}) = ("fit", "transform", "fit_transform")
+const _M_Xdawn_fit = _Method("Xdawn", "fit", :none, _NO_TYPES)
+fit!(model::Xdawn, X, y = nothing; kwargs...) = _fit!(model, _M_Xdawn_fit, X, y, nothing, kwargs)
+const _M_Xdawn_transform = _Method("Xdawn", "transform", :k, _NO_TYPES)
+transform(model::Xdawn, X; kwargs...) = _apply(model, _M_Xdawn_transform, X, nothing, nothing, kwargs)
+const _M_Xdawn_fit_transform = _Method("Xdawn", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::Xdawn, X, y = nothing; kwargs...) = _fit!(model, _M_Xdawn_fit_transform, X, y, nothing, kwargs)
+export Xdawn
 
 """
     DARTRegressor(; n_estimators, learning_rate, num_leaves, max_depth, min_child_samples, reg_lambda, max_bin, drop_rate, max_drop, skip_drop, xgboost_dart_mode, uniform_drop, drop_seed, random_state, reg_alpha, max_delta_step, colsample_bytree, subsample, subsample_freq, feature_fraction_seed, bagging_seed, numeric_mode, device)
@@ -746,6 +2117,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const DARTRegressor = Estimator{:DARTRegressor}
 (::Type{Estimator{:DARTRegressor}})(; n_estimators = _UNSET, learning_rate = _UNSET, num_leaves = _UNSET, max_depth = _UNSET, min_child_samples = _UNSET, reg_lambda = _UNSET, max_bin = _UNSET, drop_rate = _UNSET, max_drop = _UNSET, skip_drop = _UNSET, xgboost_dart_mode = _UNSET, uniform_drop = _UNSET, drop_seed = _UNSET, random_state = _UNSET, reg_alpha = _UNSET, max_delta_step = _UNSET, colsample_bytree = _UNSET, subsample = _UNSET, subsample_freq = _UNSET, feature_fraction_seed = _UNSET, bagging_seed = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DARTRegressor}, (n_estimators = n_estimators, learning_rate = learning_rate, num_leaves = num_leaves, max_depth = max_depth, min_child_samples = min_child_samples, reg_lambda = reg_lambda, max_bin = max_bin, drop_rate = drop_rate, max_drop = max_drop, skip_drop = skip_drop, xgboost_dart_mode = xgboost_dart_mode, uniform_drop = uniform_drop, drop_seed = drop_seed, random_state = random_state, reg_alpha = reg_alpha, max_delta_step = max_delta_step, colsample_bytree = colsample_bytree, subsample = subsample, subsample_freq = subsample_freq, feature_fraction_seed = feature_fraction_seed, bagging_seed = bagging_seed, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:DARTRegressor}}) = false
 _param_names(::Type{Estimator{:DARTRegressor}}) = ("n_estimators", "learning_rate", "num_leaves", "max_depth", "min_child_samples", "reg_lambda", "max_bin", "drop_rate", "max_drop", "skip_drop", "xgboost_dart_mode", "uniform_drop", "drop_seed", "random_state", "reg_alpha", "max_delta_step", "colsample_bytree", "subsample", "subsample_freq", "feature_fraction_seed", "bagging_seed", "numeric_mode", "device")
 const _A_DARTRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "init_score_" => (0, -1), "tree_weights_" => (1, -1))
 _attributes(::Type{Estimator{:DARTRegressor}}) = _A_DARTRegressor
@@ -803,6 +2175,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const DARTClassifier = Estimator{:DARTClassifier}
 (::Type{Estimator{:DARTClassifier}})(; n_estimators = _UNSET, learning_rate = _UNSET, num_leaves = _UNSET, max_depth = _UNSET, min_child_samples = _UNSET, reg_lambda = _UNSET, max_bin = _UNSET, drop_rate = _UNSET, max_drop = _UNSET, skip_drop = _UNSET, xgboost_dart_mode = _UNSET, uniform_drop = _UNSET, drop_seed = _UNSET, random_state = _UNSET, reg_alpha = _UNSET, max_delta_step = _UNSET, colsample_bytree = _UNSET, subsample = _UNSET, subsample_freq = _UNSET, feature_fraction_seed = _UNSET, bagging_seed = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DARTClassifier}, (n_estimators = n_estimators, learning_rate = learning_rate, num_leaves = num_leaves, max_depth = max_depth, min_child_samples = min_child_samples, reg_lambda = reg_lambda, max_bin = max_bin, drop_rate = drop_rate, max_drop = max_drop, skip_drop = skip_drop, xgboost_dart_mode = xgboost_dart_mode, uniform_drop = uniform_drop, drop_seed = drop_seed, random_state = random_state, reg_alpha = reg_alpha, max_delta_step = max_delta_step, colsample_bytree = colsample_bytree, subsample = subsample, subsample_freq = subsample_freq, feature_fraction_seed = feature_fraction_seed, bagging_seed = bagging_seed, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:DARTClassifier}}) = false
 _param_names(::Type{Estimator{:DARTClassifier}}) = ("n_estimators", "learning_rate", "num_leaves", "max_depth", "min_child_samples", "reg_lambda", "max_bin", "drop_rate", "max_drop", "skip_drop", "xgboost_dart_mode", "uniform_drop", "drop_seed", "random_state", "reg_alpha", "max_delta_step", "colsample_bytree", "subsample", "subsample_freq", "feature_fraction_seed", "bagging_seed", "numeric_mode", "device")
 const _A_DARTClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_classes_" => (0, -1), "classes_" => (1, -1), "init_score_" => (1, -1), "tree_weights_" => (1, -1))
 _attributes(::Type{Estimator{:DARTClassifier}}) = _A_DARTClassifier
@@ -841,7 +2214,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `fit_transform!`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `input_copied_` (scalar): Whether X had to be copied to C-order float32.
@@ -861,7 +2234,7 @@ _param_names(::Type{Estimator{:PCA}}) = ("n_components", "copy", "whiten", "svd_
 const _A_PCA = Dict{String,Tuple{Int64,Int64}}("input_copied_" => (0, -1), "components_" => (2, -1), "mean_" => (1, -1), "explained_variance_" => (1, -1), "explained_variance_ratio_" => (1, -1), "singular_values_" => (1, -1), "noise_variance_" => (0, -1), "n_components_" => (0, -1), "n_samples_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:PCA}}) = _A_PCA
 _attribute_names(::Type{Estimator{:PCA}}) = (Symbol("input_copied_"), Symbol("components_"), Symbol("mean_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("singular_values_"), Symbol("noise_variance_"), Symbol("n_components_"), Symbol("n_samples_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:PCA}}) = ("fit", "transform", "fit_transform", "inverse_transform")
+_methods(::Type{Estimator{:PCA}}) = ("fit", "transform", "fit_transform", "inverse_transform", "get_feature_names_out")
 const _M_PCA_fit = _Method("PCA", "fit", :none, _NO_TYPES)
 fit!(model::PCA, X, y = nothing; kwargs...) = _fit!(model, _M_PCA_fit, X, y, nothing, kwargs)
 const _M_PCA_transform = _Method("PCA", "transform", :k, _NO_TYPES)
@@ -870,6 +2243,8 @@ const _M_PCA_fit_transform = _Method("PCA", "fit_transform", :k, _NO_TYPES)
 fit_transform!(model::PCA, X, y = nothing; kwargs...) = _fit!(model, _M_PCA_fit_transform, X, y, nothing, kwargs)
 const _M_PCA_inverse_transform = _Method("PCA", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::PCA, X; kwargs...) = _apply(model, _M_PCA_inverse_transform, X, nothing, nothing, kwargs)
+const _M_PCA_get_feature_names_out = _Method("PCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::PCA; kwargs...) = _apply(model, _M_PCA_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export PCA
 
 """
@@ -891,7 +2266,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `fit_transform!`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `input_copied_` (scalar): Whether X had to be copied to C-order float32.
@@ -908,7 +2283,7 @@ _param_names(::Type{Estimator{:TruncatedSVD}}) = ("n_components", "algorithm", "
 const _A_TruncatedSVD = Dict{String,Tuple{Int64,Int64}}("input_copied_" => (0, -1), "components_" => (2, -1), "explained_variance_" => (1, -1), "explained_variance_ratio_" => (1, -1), "singular_values_" => (1, -1), "n_components_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:TruncatedSVD}}) = _A_TruncatedSVD
 _attribute_names(::Type{Estimator{:TruncatedSVD}}) = (Symbol("input_copied_"), Symbol("components_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("singular_values_"), Symbol("n_components_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:TruncatedSVD}}) = ("fit", "transform", "fit_transform", "inverse_transform")
+_methods(::Type{Estimator{:TruncatedSVD}}) = ("fit", "transform", "fit_transform", "inverse_transform", "get_feature_names_out")
 const _M_TruncatedSVD_fit = _Method("TruncatedSVD", "fit", :none, _NO_TYPES)
 fit!(model::TruncatedSVD, X, y = nothing; kwargs...) = _fit!(model, _M_TruncatedSVD_fit, X, y, nothing, kwargs)
 const _M_TruncatedSVD_transform = _Method("TruncatedSVD", "transform", :k, _NO_TYPES)
@@ -917,6 +2292,8 @@ const _M_TruncatedSVD_fit_transform = _Method("TruncatedSVD", "fit_transform", :
 fit_transform!(model::TruncatedSVD, X, y = nothing; kwargs...) = _fit!(model, _M_TruncatedSVD_fit_transform, X, y, nothing, kwargs)
 const _M_TruncatedSVD_inverse_transform = _Method("TruncatedSVD", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::TruncatedSVD, X; kwargs...) = _apply(model, _M_TruncatedSVD_inverse_transform, X, nothing, nothing, kwargs)
+const _M_TruncatedSVD_get_feature_names_out = _Method("TruncatedSVD", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::TruncatedSVD; kwargs...) = _apply(model, _M_TruncatedSVD_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export TruncatedSVD
 
 const _T_KernelDensity = Dict{String,String}("metric_params" => "dict|None")
@@ -941,7 +2318,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and scored: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `score_samples`, `score`
+`fit!`, `score_samples`, `score`, `sample`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_samples_fit_` (scalar): Number of training rows.
@@ -954,13 +2331,15 @@ _param_names(::Type{Estimator{:KernelDensity}}) = ("bandwidth", "algorithm", "ke
 const _A_KernelDensity = Dict{String,Tuple{Int64,Int64}}("n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:KernelDensity}}) = _A_KernelDensity
 _attribute_names(::Type{Estimator{:KernelDensity}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:KernelDensity}}) = ("fit", "score_samples", "score")
+_methods(::Type{Estimator{:KernelDensity}}) = ("fit", "score_samples", "score", "sample")
 const _M_KernelDensity_fit = _Method("KernelDensity", "fit", :none, _NO_TYPES)
 fit!(model::KernelDensity, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KernelDensity_fit, X, y, sample_weight, kwargs)
 const _M_KernelDensity_score_samples = _Method("KernelDensity", "score_samples", :one, _NO_TYPES)
 score_samples(model::KernelDensity, X; kwargs...) = _apply(model, _M_KernelDensity_score_samples, X, nothing, nothing, kwargs)
 const _M_KernelDensity_score = _Method("KernelDensity", "score", :none, _NO_TYPES)
 score(model::KernelDensity, X, y = nothing; kwargs...) = _apply(model, _M_KernelDensity_score, X, y, nothing, kwargs)
+const _M_KernelDensity_sample = _Method("KernelDensity", "sample", :d, _NO_TYPES; call = :result)
+sample(model::KernelDensity; kwargs...) = _apply(model, _M_KernelDensity_sample, nothing, nothing, nothing, kwargs)
 export KernelDensity
 
 """
@@ -994,6 +2373,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const DBSCAN = Estimator{:DBSCAN}
 (::Type{Estimator{:DBSCAN}})(; eps = _UNSET, min_samples = _UNSET, metric = _UNSET, algorithm = _UNSET, max_mbytes_per_batch = _UNSET, max_iterations = _UNSET, prediction_data = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DBSCAN}, (eps = eps, min_samples = min_samples, metric = metric, algorithm = algorithm, max_mbytes_per_batch = max_mbytes_per_batch, max_iterations = max_iterations, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device), kwargs)
+_positions(::Type{Estimator{:DBSCAN}}) = ("core_sample_indices_",)
 _param_names(::Type{Estimator{:DBSCAN}}) = ("eps", "min_samples", "metric", "algorithm", "max_mbytes_per_batch", "max_iterations", "prediction_data", "numeric_mode", "device")
 const _A_DBSCAN = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "core_sample_indices_" => (1, -1), "components_" => (2, -1), "n_iter_" => (0, 3), "n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:DBSCAN}}) = _A_DBSCAN
@@ -1043,6 +2423,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LinearDiscriminantAnalysis = Estimator{:LinearDiscriminantAnalysis}
 (::Type{Estimator{:LinearDiscriminantAnalysis}})(; solver = _UNSET, shrinkage = _UNSET, priors = _UNSET, n_components = _UNSET, store_covariance = _UNSET, tol = _UNSET, covariance_estimator = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LinearDiscriminantAnalysis}, (solver = solver, shrinkage = shrinkage, priors = priors, n_components = n_components, store_covariance = store_covariance, tol = tol, covariance_estimator = covariance_estimator, device = device), kwargs)
+_model_file(::Type{Estimator{:LinearDiscriminantAnalysis}}) = false
 _param_types(::Type{Estimator{:LinearDiscriminantAnalysis}}) = _T_LinearDiscriminantAnalysis
 _param_names(::Type{Estimator{:LinearDiscriminantAnalysis}}) = ("solver", "shrinkage", "priors", "n_components", "store_covariance", "tol", "covariance_estimator", "device")
 const _A_LinearDiscriminantAnalysis = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "coef_" => (2, -1), "intercept_" => (1, -1), "means_" => (2, -1), "priors_" => (1, -1), "xbar_" => (1, -1), "scalings_" => (2, -1), "explained_variance_ratio_" => (1, -1), "covariance_" => (2, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
@@ -1102,6 +2483,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const QuadraticDiscriminantAnalysis = Estimator{:QuadraticDiscriminantAnalysis}
 (::Type{Estimator{:QuadraticDiscriminantAnalysis}})(; solver = _UNSET, shrinkage = _UNSET, priors = _UNSET, reg_param = _UNSET, store_covariance = _UNSET, tol = _UNSET, covariance_estimator = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:QuadraticDiscriminantAnalysis}, (solver = solver, shrinkage = shrinkage, priors = priors, reg_param = reg_param, store_covariance = store_covariance, tol = tol, covariance_estimator = covariance_estimator, device = device), kwargs)
+_model_file(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = false
 _param_types(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = _T_QuadraticDiscriminantAnalysis
 _param_names(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = ("solver", "shrinkage", "priors", "reg_param", "store_covariance", "tol", "covariance_estimator", "device")
 const _A_QuadraticDiscriminantAnalysis = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "means_" => (2, -1), "priors_" => (1, -1), "rotations_" => (3, -1), "scalings_" => (2, -1), "covariance_" => (3, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
@@ -1123,6 +2505,748 @@ decision_function(model::QuadraticDiscriminantAnalysis, X; kwargs...) = _apply(m
 const _M_QuadraticDiscriminantAnalysis_score = _Method("QuadraticDiscriminantAnalysis", "score", :none, _NO_TYPES)
 score(model::QuadraticDiscriminantAnalysis, X, y = nothing; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_score, X, y, nothing, kwargs)
 export QuadraticDiscriminantAnalysis
+
+"""
+    BaggingClassifier(; estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device)
+
+A bagging ensemble of classifiers.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (default `nothing`): The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
+- `n_estimators` (default `10`): Number of members; must be at least 1.
+- `max_samples` (default `nothing`): Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given.
+- `max_features` (default `1.0`): Features drawn for each member: an int count, or a fraction in (0, 1] of the features.
+- `bootstrap` (default `true`): Draw rows with replacement.
+- `bootstrap_features` (default `false`): Draw features with replacement.
+- `oob_score` (default `false`): Score the ensemble on the rows each member did not draw. Requires bootstrap=True.
+- `warm_start` (default `false`): Only False is accepted; True raises NotImplementedError.
+- `n_jobs` (default `nothing`): The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
+- `random_state` (default `nothing`): Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same.
+- `verbose` (default `0`): Only 0 is accepted.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_proba`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([c]): Class labels seen in fit.
+- `n_classes_` (scalar): Number of classes.
+- `n_features_in_` (scalar): Number of features seen in fit.
+- `oob_score_` (scalar): Out-of-bag accuracy; present when oob_score=True.
+- `oob_decision_function_` ([n,c]): Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes.
+- `estimators_features_` ([f]): The feature indices each member was fitted on.
+- `fit_loop_` ([2]): The number of members the last fit built and the time in milliseconds its member loop took.
+"""
+const BaggingClassifier = Estimator{:BaggingClassifier}
+(::Type{Estimator{:BaggingClassifier}})(; estimator = _UNSET, n_estimators = _UNSET, max_samples = _UNSET, max_features = _UNSET, bootstrap = _UNSET, bootstrap_features = _UNSET, oob_score = _UNSET, warm_start = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BaggingClassifier}, (estimator = estimator, n_estimators = n_estimators, max_samples = max_samples, max_features = max_features, bootstrap = bootstrap, bootstrap_features = bootstrap_features, oob_score = oob_score, warm_start = warm_start, n_jobs = n_jobs, random_state = random_state, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:BaggingClassifier}}) = false
+_readings(::Type{Estimator{:BaggingClassifier}}) = Dict{String,String}("estimator" => "estimator")
+_param_names(::Type{Estimator{:BaggingClassifier}}) = ("estimator", "n_estimators", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device")
+const _A_BaggingClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "n_features_in_" => (0, -1), "oob_score_" => (0, -1), "oob_decision_function_" => (2, -1), "estimators_features_" => (-1, -1), "fit_loop_" => (1, -1))
+_attributes(::Type{Estimator{:BaggingClassifier}}) = _A_BaggingClassifier
+_attribute_names(::Type{Estimator{:BaggingClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("n_features_in_"), Symbol("oob_score_"), Symbol("oob_decision_function_"), Symbol("estimators_features_"), Symbol("fit_loop_"))
+_methods(::Type{Estimator{:BaggingClassifier}}) = ("fit", "predict", "predict_proba", "score")
+const _M_BaggingClassifier_fit = _Method("BaggingClassifier", "fit", :none, _NO_TYPES)
+fit!(model::BaggingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BaggingClassifier_fit, X, y, sample_weight, kwargs)
+const _M_BaggingClassifier_predict = _Method("BaggingClassifier", "predict", :one, _NO_TYPES)
+predict(model::BaggingClassifier, X; kwargs...) = _apply(model, _M_BaggingClassifier_predict, X, nothing, nothing, kwargs)
+const _M_BaggingClassifier_predict_proba = _Method("BaggingClassifier", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::BaggingClassifier, X; kwargs...) = _apply(model, _M_BaggingClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_BaggingClassifier_score = _Method("BaggingClassifier", "score", :none, _NO_TYPES)
+score(model::BaggingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_BaggingClassifier_score, X, y, sample_weight, kwargs)
+export BaggingClassifier
+
+"""
+    BaggingRegressor(; estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device)
+
+A bagging ensemble of regressors.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (default `nothing`): The member to clone. None uses DecisionTreeRegressor(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
+- `n_estimators` (default `10`): Number of members; must be at least 1.
+- `max_samples` (default `nothing`): Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given.
+- `max_features` (default `1.0`): Features drawn for each member: an int count, or a fraction in (0, 1] of the features.
+- `bootstrap` (default `true`): Draw rows with replacement.
+- `bootstrap_features` (default `false`): Draw features with replacement.
+- `oob_score` (default `false`): Score the ensemble on the rows each member did not draw. Requires bootstrap=True.
+- `warm_start` (default `false`): Only False is accepted; True raises NotImplementedError.
+- `n_jobs` (default `nothing`): The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
+- `random_state` (default `nothing`): Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same.
+- `verbose` (default `0`): Only 0 is accepted.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_in_` (scalar): Number of features seen in fit.
+- `oob_score_` (scalar): Out-of-bag R^2; present when oob_score=True.
+- `oob_prediction_` ([n]): Out-of-bag prediction of each row; present when oob_score=True.
+- `estimators_features_` ([f]): The feature indices each member was fitted on.
+- `fit_loop_` ([2]): The number of members the last fit built and the time in milliseconds its member loop took.
+"""
+const BaggingRegressor = Estimator{:BaggingRegressor}
+(::Type{Estimator{:BaggingRegressor}})(; estimator = _UNSET, n_estimators = _UNSET, max_samples = _UNSET, max_features = _UNSET, bootstrap = _UNSET, bootstrap_features = _UNSET, oob_score = _UNSET, warm_start = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BaggingRegressor}, (estimator = estimator, n_estimators = n_estimators, max_samples = max_samples, max_features = max_features, bootstrap = bootstrap, bootstrap_features = bootstrap_features, oob_score = oob_score, warm_start = warm_start, n_jobs = n_jobs, random_state = random_state, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:BaggingRegressor}}) = false
+_readings(::Type{Estimator{:BaggingRegressor}}) = Dict{String,String}("estimator" => "estimator")
+_param_names(::Type{Estimator{:BaggingRegressor}}) = ("estimator", "n_estimators", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device")
+const _A_BaggingRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "oob_score_" => (0, -1), "oob_prediction_" => (1, -1), "estimators_features_" => (-1, -1), "fit_loop_" => (1, -1))
+_attributes(::Type{Estimator{:BaggingRegressor}}) = _A_BaggingRegressor
+_attribute_names(::Type{Estimator{:BaggingRegressor}}) = (Symbol("n_features_in_"), Symbol("oob_score_"), Symbol("oob_prediction_"), Symbol("estimators_features_"), Symbol("fit_loop_"))
+_methods(::Type{Estimator{:BaggingRegressor}}) = ("fit", "predict", "score")
+const _M_BaggingRegressor_fit = _Method("BaggingRegressor", "fit", :none, _NO_TYPES)
+fit!(model::BaggingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BaggingRegressor_fit, X, y, sample_weight, kwargs)
+const _M_BaggingRegressor_predict = _Method("BaggingRegressor", "predict", :one, _NO_TYPES)
+predict(model::BaggingRegressor, X; kwargs...) = _apply(model, _M_BaggingRegressor_predict, X, nothing, nothing, kwargs)
+const _M_BaggingRegressor_score = _Method("BaggingRegressor", "score", :none, _NO_TYPES)
+score(model::BaggingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_BaggingRegressor_score, X, y, sample_weight, kwargs)
+export BaggingRegressor
+
+"""
+    AdaBoostClassifier(; estimator, n_estimators, learning_rate, algorithm, random_state, numeric_mode, device)
+
+An AdaBoost classifier (SAMME).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (default `nothing`): The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
+- `n_estimators` (default `50`): Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier.
+- `learning_rate` (default `1.0`): Shrinks each member's weight; must be > 0.
+- `algorithm` (default `"SAMME"`): Only SAMME is supported; 'SAMME.R' raises NotImplementedError.
+- `random_state` (default `nothing`): Seed for the members' seeds. None means seed 0, so repeated fits are the same.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `decision_function`, `predict_proba`, `predict`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([c]): Class labels seen in fit.
+- `n_classes_` (scalar): Number of classes.
+- `n_features_in_` (scalar): Number of features seen in fit.
+- `estimator_weights_` ([k]): Weight of each member.
+- `estimator_errors_` ([k]): Weighted training error of each member.
+- `fit_loop_` ([2]): The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
+"""
+const AdaBoostClassifier = Estimator{:AdaBoostClassifier}
+(::Type{Estimator{:AdaBoostClassifier}})(; estimator = _UNSET, n_estimators = _UNSET, learning_rate = _UNSET, algorithm = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdaBoostClassifier}, (estimator = estimator, n_estimators = n_estimators, learning_rate = learning_rate, algorithm = algorithm, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:AdaBoostClassifier}}) = false
+_readings(::Type{Estimator{:AdaBoostClassifier}}) = Dict{String,String}("estimator" => "estimator")
+_param_names(::Type{Estimator{:AdaBoostClassifier}}) = ("estimator", "n_estimators", "learning_rate", "algorithm", "random_state", "numeric_mode", "device")
+const _A_AdaBoostClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "n_features_in_" => (0, -1), "estimator_weights_" => (1, -1), "estimator_errors_" => (1, -1), "fit_loop_" => (1, -1))
+_attributes(::Type{Estimator{:AdaBoostClassifier}}) = _A_AdaBoostClassifier
+_attribute_names(::Type{Estimator{:AdaBoostClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("n_features_in_"), Symbol("estimator_weights_"), Symbol("estimator_errors_"), Symbol("fit_loop_"))
+_methods(::Type{Estimator{:AdaBoostClassifier}}) = ("fit", "decision_function", "predict_proba", "predict", "score")
+const _M_AdaBoostClassifier_fit = _Method("AdaBoostClassifier", "fit", :none, _NO_TYPES)
+fit!(model::AdaBoostClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_AdaBoostClassifier_fit, X, y, sample_weight, kwargs)
+const _M_AdaBoostClassifier_decision_function = _Method("AdaBoostClassifier", "decision_function", :k, _NO_TYPES)
+decision_function(model::AdaBoostClassifier, X; kwargs...) = _apply(model, _M_AdaBoostClassifier_decision_function, X, nothing, nothing, kwargs)
+const _M_AdaBoostClassifier_predict_proba = _Method("AdaBoostClassifier", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::AdaBoostClassifier, X; kwargs...) = _apply(model, _M_AdaBoostClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_AdaBoostClassifier_predict = _Method("AdaBoostClassifier", "predict", :one, _NO_TYPES)
+predict(model::AdaBoostClassifier, X; kwargs...) = _apply(model, _M_AdaBoostClassifier_predict, X, nothing, nothing, kwargs)
+const _M_AdaBoostClassifier_score = _Method("AdaBoostClassifier", "score", :none, _NO_TYPES)
+score(model::AdaBoostClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_AdaBoostClassifier_score, X, y, sample_weight, kwargs)
+export AdaBoostClassifier
+
+"""
+    AdaBoostRegressor(; estimator, n_estimators, learning_rate, loss, random_state, numeric_mode, device)
+
+An AdaBoost regressor (AdaBoost.R2).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (default `nothing`): The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
+- `n_estimators` (default `50`): Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier.
+- `learning_rate` (default `1.0`): Shrinks each member's weight; must be > 0.
+- `loss` (default `"linear"`): Loss used to update the row weights after each round: 'linear', 'square' or 'exponential'.
+- `random_state` (default `nothing`): Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_in_` (scalar): Number of features seen in fit.
+- `estimator_weights_` ([k]): Weight of each member.
+- `estimator_errors_` ([k]): Weighted average loss of each member.
+- `fit_loop_` ([2]): The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
+"""
+const AdaBoostRegressor = Estimator{:AdaBoostRegressor}
+(::Type{Estimator{:AdaBoostRegressor}})(; estimator = _UNSET, n_estimators = _UNSET, learning_rate = _UNSET, loss = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdaBoostRegressor}, (estimator = estimator, n_estimators = n_estimators, learning_rate = learning_rate, loss = loss, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:AdaBoostRegressor}}) = false
+_readings(::Type{Estimator{:AdaBoostRegressor}}) = Dict{String,String}("estimator" => "estimator")
+_param_names(::Type{Estimator{:AdaBoostRegressor}}) = ("estimator", "n_estimators", "learning_rate", "loss", "random_state", "numeric_mode", "device")
+const _A_AdaBoostRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "estimator_weights_" => (1, -1), "estimator_errors_" => (1, -1), "fit_loop_" => (1, -1))
+_attributes(::Type{Estimator{:AdaBoostRegressor}}) = _A_AdaBoostRegressor
+_attribute_names(::Type{Estimator{:AdaBoostRegressor}}) = (Symbol("n_features_in_"), Symbol("estimator_weights_"), Symbol("estimator_errors_"), Symbol("fit_loop_"))
+_methods(::Type{Estimator{:AdaBoostRegressor}}) = ("fit", "predict", "score")
+const _M_AdaBoostRegressor_fit = _Method("AdaBoostRegressor", "fit", :none, _NO_TYPES)
+fit!(model::AdaBoostRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_AdaBoostRegressor_fit, X, y, sample_weight, kwargs)
+const _M_AdaBoostRegressor_predict = _Method("AdaBoostRegressor", "predict", :one, _NO_TYPES)
+predict(model::AdaBoostRegressor, X; kwargs...) = _apply(model, _M_AdaBoostRegressor_predict, X, nothing, nothing, kwargs)
+const _M_AdaBoostRegressor_score = _Method("AdaBoostRegressor", "score", :none, _NO_TYPES)
+score(model::AdaBoostRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_AdaBoostRegressor_score, X, y, sample_weight, kwargs)
+export AdaBoostRegressor
+
+const _T_GridSearchCV = Dict{String,String}("param_grid" => "dict|list")
+"""
+    GridSearchCV(; estimator, param_grid, scoring, n_jobs, refit, cv, verbose, pre_dispatch, error_score, return_train_score, device)
+
+Exhaustive search over a parameter grid by cross-validation.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (required): The estimator whose parameters are searched: a state made by name (its handle). Each candidate is a clone of it with the candidate's parameters.
+- `param_grid` (required): Parameter names mapped to lists of values, or a list of such dicts. C: one mojolearn_estimator_grid call per (dict index, key) with the key's values.
+- `scoring` (default `nothing`): A scorer name from get_scorer_names, several names (a multi-metric search; C: one text, the names joined by chr(31), a list of one name ending with chr(31)), or None for the estimator's own score.
+- `n_jobs` (default `nothing`): The most fits that run at once: None or -1 every core, -k every core but k - 1. The results do not depend on it.
+- `refit` (default `true`): True refits the best candidate on all the data; False does not; with several metrics, the name of the metric that selects the best.
+- `cv` (default `nothing`): None for five folds (stratified for a classifier), an int fold count, or a splitter made by name (KFold, StratifiedKFold, ...). Explicit (train, test) folds are given with mojolearn_estimator_folds, with cv left None.
+- `verbose` (default `0`): Accepted for compatibility; nothing is printed.
+- `pre_dispatch` (default `"2*n_jobs"`): Accepted for compatibility; not used.
+- `error_score` (default `NaN`): 'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead.
+- `return_train_score` (default `false`): Also record training scores (`mean_train_score`).
+- `device` (default `nothing`): Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_proba`, `decision_function`, `transform`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([c]): The class labels of best_estimator_ (a fit on labels).
+"""
+const GridSearchCV = Estimator{:GridSearchCV}
+(::Type{Estimator{:GridSearchCV}})(; estimator, param_grid, scoring = _UNSET, n_jobs = _UNSET, refit = _UNSET, cv = _UNSET, verbose = _UNSET, pre_dispatch = _UNSET, error_score = _UNSET, return_train_score = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GridSearchCV}, (estimator = estimator, param_grid = param_grid, scoring = scoring, n_jobs = n_jobs, refit = refit, cv = cv, verbose = verbose, pre_dispatch = pre_dispatch, error_score = error_score, return_train_score = return_train_score, device = device), kwargs)
+_model_file(::Type{Estimator{:GridSearchCV}}) = false
+_param_types(::Type{Estimator{:GridSearchCV}}) = _T_GridSearchCV
+_readings(::Type{Estimator{:GridSearchCV}}) = Dict{String,String}("estimator" => "estimator", "param_grid" => "param_grid", "scoring" => "scorer", "cv" => "cv")
+_param_names(::Type{Estimator{:GridSearchCV}}) = ("estimator", "param_grid", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "error_score", "return_train_score", "device")
+const _A_GridSearchCV = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1))
+_attributes(::Type{Estimator{:GridSearchCV}}) = _A_GridSearchCV
+_attribute_names(::Type{Estimator{:GridSearchCV}}) = (Symbol("classes_"),)
+_methods(::Type{Estimator{:GridSearchCV}}) = ("fit", "predict", "predict_proba", "decision_function", "transform", "score")
+const _M_GridSearchCV_fit = _Method("GridSearchCV", "fit", :none, Dict{String,String}("groups" => "array|list|None"))
+fit!(model::GridSearchCV, X, y = nothing; kwargs...) = _fit!(model, _M_GridSearchCV_fit, X, y, nothing, kwargs)
+const _M_GridSearchCV_predict = _Method("GridSearchCV", "predict", :one, _NO_TYPES)
+predict(model::GridSearchCV, X; kwargs...) = _apply(model, _M_GridSearchCV_predict, X, nothing, nothing, kwargs)
+const _M_GridSearchCV_predict_proba = _Method("GridSearchCV", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::GridSearchCV, X; kwargs...) = _apply(model, _M_GridSearchCV_predict_proba, X, nothing, nothing, kwargs)
+const _M_GridSearchCV_decision_function = _Method("GridSearchCV", "decision_function", :k, _NO_TYPES)
+decision_function(model::GridSearchCV, X; kwargs...) = _apply(model, _M_GridSearchCV_decision_function, X, nothing, nothing, kwargs)
+const _M_GridSearchCV_transform = _Method("GridSearchCV", "transform", :k, _NO_TYPES)
+transform(model::GridSearchCV, X; kwargs...) = _apply(model, _M_GridSearchCV_transform, X, nothing, nothing, kwargs)
+const _M_GridSearchCV_score = _Method("GridSearchCV", "score", :none, _NO_TYPES)
+score(model::GridSearchCV, X, y = nothing; kwargs...) = _apply(model, _M_GridSearchCV_score, X, y, nothing, kwargs)
+export GridSearchCV
+
+const _T_RandomizedSearchCV = Dict{String,String}("param_distributions" => "dict|list")
+"""
+    RandomizedSearchCV(; estimator, param_distributions, n_iter, scoring, n_jobs, refit, cv, verbose, pre_dispatch, random_state, error_score, return_train_score, device)
+
+Randomized search over parameter lists by cross-validation.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (required): The estimator whose parameters are searched: a state made by name (its handle).
+- `param_distributions` (required): Parameter names mapped to lists of values, or a list of such dicts (scipy.stats distributions are not accepted). C: one mojolearn_estimator_grid call per (dict index, key) with the key's values.
+- `n_iter` (default `10`): Number of combinations to try.
+- `scoring` (default `nothing`): As in GridSearchCV.
+- `n_jobs` (default `nothing`): As in GridSearchCV.
+- `refit` (default `true`): As in GridSearchCV.
+- `cv` (default `nothing`): As in GridSearchCV.
+- `verbose` (default `0`): Accepted for compatibility; nothing is printed.
+- `pre_dispatch` (default `"2*n_jobs"`): Accepted for compatibility; not used.
+- `random_state` (default `nothing`): Seed for the sampling (Mojolearn's counter-based generator); None draws a fresh seed at each fit.
+- `error_score` (default `NaN`): As in GridSearchCV.
+- `return_train_score` (default `false`): As in GridSearchCV.
+- `device` (default `nothing`): As in GridSearchCV. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_proba`, `decision_function`, `transform`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([c]): The class labels of best_estimator_ (a fit on labels).
+"""
+const RandomizedSearchCV = Estimator{:RandomizedSearchCV}
+(::Type{Estimator{:RandomizedSearchCV}})(; estimator, param_distributions, n_iter = _UNSET, scoring = _UNSET, n_jobs = _UNSET, refit = _UNSET, cv = _UNSET, verbose = _UNSET, pre_dispatch = _UNSET, random_state = _UNSET, error_score = _UNSET, return_train_score = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RandomizedSearchCV}, (estimator = estimator, param_distributions = param_distributions, n_iter = n_iter, scoring = scoring, n_jobs = n_jobs, refit = refit, cv = cv, verbose = verbose, pre_dispatch = pre_dispatch, random_state = random_state, error_score = error_score, return_train_score = return_train_score, device = device), kwargs)
+_model_file(::Type{Estimator{:RandomizedSearchCV}}) = false
+_param_types(::Type{Estimator{:RandomizedSearchCV}}) = _T_RandomizedSearchCV
+_readings(::Type{Estimator{:RandomizedSearchCV}}) = Dict{String,String}("estimator" => "estimator", "param_distributions" => "param_grid", "scoring" => "scorer", "cv" => "cv")
+_param_names(::Type{Estimator{:RandomizedSearchCV}}) = ("estimator", "param_distributions", "n_iter", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "random_state", "error_score", "return_train_score", "device")
+const _A_RandomizedSearchCV = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1))
+_attributes(::Type{Estimator{:RandomizedSearchCV}}) = _A_RandomizedSearchCV
+_attribute_names(::Type{Estimator{:RandomizedSearchCV}}) = (Symbol("classes_"),)
+_methods(::Type{Estimator{:RandomizedSearchCV}}) = ("fit", "predict", "predict_proba", "decision_function", "transform", "score")
+const _M_RandomizedSearchCV_fit = _Method("RandomizedSearchCV", "fit", :none, Dict{String,String}("groups" => "array|list|None"))
+fit!(model::RandomizedSearchCV, X, y = nothing; kwargs...) = _fit!(model, _M_RandomizedSearchCV_fit, X, y, nothing, kwargs)
+const _M_RandomizedSearchCV_predict = _Method("RandomizedSearchCV", "predict", :one, _NO_TYPES)
+predict(model::RandomizedSearchCV, X; kwargs...) = _apply(model, _M_RandomizedSearchCV_predict, X, nothing, nothing, kwargs)
+const _M_RandomizedSearchCV_predict_proba = _Method("RandomizedSearchCV", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::RandomizedSearchCV, X; kwargs...) = _apply(model, _M_RandomizedSearchCV_predict_proba, X, nothing, nothing, kwargs)
+const _M_RandomizedSearchCV_decision_function = _Method("RandomizedSearchCV", "decision_function", :k, _NO_TYPES)
+decision_function(model::RandomizedSearchCV, X; kwargs...) = _apply(model, _M_RandomizedSearchCV_decision_function, X, nothing, nothing, kwargs)
+const _M_RandomizedSearchCV_transform = _Method("RandomizedSearchCV", "transform", :k, _NO_TYPES)
+transform(model::RandomizedSearchCV, X; kwargs...) = _apply(model, _M_RandomizedSearchCV_transform, X, nothing, nothing, kwargs)
+const _M_RandomizedSearchCV_score = _Method("RandomizedSearchCV", "score", :none, _NO_TYPES)
+score(model::RandomizedSearchCV, X, y = nothing; kwargs...) = _apply(model, _M_RandomizedSearchCV_score, X, y, nothing, kwargs)
+export RandomizedSearchCV
+
+"""
+    RFE(; estimator, n_features_to_select, step, verbose, importance_getter, device)
+
+Feature ranking with recursive feature elimination.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (required): A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``, such as Ridge, BayesianRidge or SVR with a linear kernel.
+- `n_features_to_select` (default `nothing`): Number of features to keep, or a fraction of them when a float in ``(0, 1)``. None keeps half.
+- `step` (default `1`): Number of features removed per iteration, or a fraction of the features when a float in ``(0, 1)``. Must be greater than 0.
+- `verbose` (default `0`): Accepted for scikit-learn compatibility.
+- `importance_getter` (default `"auto"`): ``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead (they are squared).
+- `device` (default `nothing`): Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_proba`, `decision_function`, `score`, `transform`, `fit_transform!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_in_` (scalar): Number of columns seen in fit.
+- `n_features_` (scalar): Number of selected features.
+- `support_` ([d]): Mask of selected features.
+- `ranking_` ([d]): Rank of each feature; selected features have rank 1.
+"""
+const RFE = Estimator{:RFE}
+(::Type{Estimator{:RFE}})(; estimator, n_features_to_select = _UNSET, step = _UNSET, verbose = _UNSET, importance_getter = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RFE}, (estimator = estimator, n_features_to_select = n_features_to_select, step = step, verbose = verbose, importance_getter = importance_getter, device = device), kwargs)
+_model_file(::Type{Estimator{:RFE}}) = false
+_readings(::Type{Estimator{:RFE}}) = Dict{String,String}("estimator" => "estimator")
+_param_names(::Type{Estimator{:RFE}}) = ("estimator", "n_features_to_select", "step", "verbose", "importance_getter", "device")
+const _A_RFE = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, 3), "n_features_" => (0, 3), "support_" => (1, -1), "ranking_" => (1, 3))
+_attributes(::Type{Estimator{:RFE}}) = _A_RFE
+_attribute_names(::Type{Estimator{:RFE}}) = (Symbol("n_features_in_"), Symbol("n_features_"), Symbol("support_"), Symbol("ranking_"))
+_methods(::Type{Estimator{:RFE}}) = ("fit", "predict", "predict_proba", "decision_function", "score", "transform", "fit_transform")
+const _M_RFE_fit = _Method("RFE", "fit", :none, _NO_TYPES)
+fit!(model::RFE, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RFE_fit, X, y, sample_weight, kwargs)
+const _M_RFE_predict = _Method("RFE", "predict", :one, _NO_TYPES)
+predict(model::RFE, X; kwargs...) = _apply(model, _M_RFE_predict, X, nothing, nothing, kwargs)
+const _M_RFE_predict_proba = _Method("RFE", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::RFE, X; kwargs...) = _apply(model, _M_RFE_predict_proba, X, nothing, nothing, kwargs)
+const _M_RFE_decision_function = _Method("RFE", "decision_function", :k, _NO_TYPES)
+decision_function(model::RFE, X; kwargs...) = _apply(model, _M_RFE_decision_function, X, nothing, nothing, kwargs)
+const _M_RFE_score = _Method("RFE", "score", :none, _NO_TYPES)
+score(model::RFE, X, y = nothing; kwargs...) = _apply(model, _M_RFE_score, X, y, nothing, kwargs)
+const _M_RFE_transform = _Method("RFE", "transform", :k, _NO_TYPES)
+transform(model::RFE, X; kwargs...) = _apply(model, _M_RFE_transform, X, nothing, nothing, kwargs)
+const _M_RFE_fit_transform = _Method("RFE", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::RFE, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RFE_fit_transform, X, y, sample_weight, kwargs)
+export RFE
+
+const _T_IterativeImputer = Dict{String,String}("min_value" => "float|array", "max_value" => "float|array")
+"""
+    IterativeImputer(; estimator, missing_values, sample_posterior, max_iter, tol, n_nearest_features, initial_strategy, fill_value, imputation_order, skip_complete, min_value, max_value, verbose, random_state, add_indicator, keep_empty_features, device)
+
+Impute missing values by modeling each feature from the others, round by round.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (default `nothing`): A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression.
+- `missing_values` (default `NaN`): Value that marks a missing entry.
+- `sample_posterior` (default `false`): Draw each imputed value from the predictive normal distribution, truncated to ``[min_value, max_value]``, instead of using its mean.
+- `max_iter` (default `10`): Maximum number of imputation rounds.
+- `tol` (default `0.001`): Stopping tolerance, relative to the largest absolute observed value.
+- `n_nearest_features` (default `nothing`): Number of other features used to predict each feature. None uses all of them. Must be an int ``>= 1``.
+- `initial_strategy` (default `"mean"`): Strategy of the initial SimpleImputer. One of: "mean", "median", "most_frequent", "constant".
+- `fill_value` (default `nothing`): Constant for ``initial_strategy='constant'``.
+- `imputation_order` (default `"ascending"`): Order in which features are imputed in each round. One of: "ascending", "descending", "roman", "arabic", "random".
+- `skip_complete` (default `false`): Skip features with no missing values in fit.
+- `min_value` (default `-Inf`): Lower bound for imputed values: one value, or one per feature.
+- `max_value` (default `Inf`): Upper bound for imputed values: one value, or one per feature.
+- `verbose` (default `0`): Accepted for scikit-learn compatibility.
+- `random_state` (default `nothing`): Seed for the random order, the feature draws and the posterior samples. None uses seed 0.
+- `add_indicator` (default `false`): Append missing-indicator columns (1.0 where missing).
+- `keep_empty_features` (default `false`): Keep columns that had no observed values in fit.
+- `device` (default `nothing`): Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `transform`, `fit_transform!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_in_` (scalar): Number of columns seen in fit.
+- `n_iter_` (scalar): Number of rounds run.
+- `n_features_with_missing_` (scalar): Number of features with missing values in fit.
+"""
+const IterativeImputer = Estimator{:IterativeImputer}
+(::Type{Estimator{:IterativeImputer}})(; estimator = _UNSET, missing_values = _UNSET, sample_posterior = _UNSET, max_iter = _UNSET, tol = _UNSET, n_nearest_features = _UNSET, initial_strategy = _UNSET, fill_value = _UNSET, imputation_order = _UNSET, skip_complete = _UNSET, min_value = _UNSET, max_value = _UNSET, verbose = _UNSET, random_state = _UNSET, add_indicator = _UNSET, keep_empty_features = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IterativeImputer}, (estimator = estimator, missing_values = missing_values, sample_posterior = sample_posterior, max_iter = max_iter, tol = tol, n_nearest_features = n_nearest_features, initial_strategy = initial_strategy, fill_value = fill_value, imputation_order = imputation_order, skip_complete = skip_complete, min_value = min_value, max_value = max_value, verbose = verbose, random_state = random_state, add_indicator = add_indicator, keep_empty_features = keep_empty_features, device = device), kwargs)
+_model_file(::Type{Estimator{:IterativeImputer}}) = false
+_param_types(::Type{Estimator{:IterativeImputer}}) = _T_IterativeImputer
+_readings(::Type{Estimator{:IterativeImputer}}) = Dict{String,String}("estimator" => "estimator")
+_param_names(::Type{Estimator{:IterativeImputer}}) = ("estimator", "missing_values", "sample_posterior", "max_iter", "tol", "n_nearest_features", "initial_strategy", "fill_value", "imputation_order", "skip_complete", "min_value", "max_value", "verbose", "random_state", "add_indicator", "keep_empty_features", "device")
+const _A_IterativeImputer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, 3), "n_iter_" => (0, 3), "n_features_with_missing_" => (0, 3))
+_attributes(::Type{Estimator{:IterativeImputer}}) = _A_IterativeImputer
+_attribute_names(::Type{Estimator{:IterativeImputer}}) = (Symbol("n_features_in_"), Symbol("n_iter_"), Symbol("n_features_with_missing_"))
+_methods(::Type{Estimator{:IterativeImputer}}) = ("fit", "transform", "fit_transform")
+const _M_IterativeImputer_fit = _Method("IterativeImputer", "fit", :none, _NO_TYPES)
+fit!(model::IterativeImputer, X, y = nothing; kwargs...) = _fit!(model, _M_IterativeImputer_fit, X, y, nothing, kwargs)
+const _M_IterativeImputer_transform = _Method("IterativeImputer", "transform", :k, _NO_TYPES)
+transform(model::IterativeImputer, X; kwargs...) = _apply(model, _M_IterativeImputer_transform, X, nothing, nothing, kwargs)
+const _M_IterativeImputer_fit_transform = _Method("IterativeImputer", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::IterativeImputer, X, y = nothing; kwargs...) = _fit!(model, _M_IterativeImputer_fit_transform, X, y, nothing, kwargs)
+export IterativeImputer
+
+const _T_VotingClassifier = Dict{String,String}("weights" => "list|None")
+"""
+    VotingClassifier(; estimators, voting, weights, n_jobs, flatten_transform, verbose, numeric_mode, device)
+
+Combine classifiers by a weighted majority vote or averaged probabilities.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimators` (required): Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
+- `voting` (default `"hard"`): 'hard' predicts the weighted majority of the members' predicted labels; 'soft' the argmax of the weighted average of their predict_proba (every member then needs predict_proba). One of: "hard", "soft".
+- `weights` (default `nothing`): One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted.
+- `n_jobs` (default `nothing`): The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
+- `flatten_transform` (default `true`): Kept for scikit-learn compatibility; transform always returns a 2-D array.
+- `verbose` (default `false`): Only False is accepted.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_proba`, `score`, `transform`, `fit_transform!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([k]): The class labels seen in fit, sorted.
+- `n_classes_` (scalar): Number of classes.
+- `n_features_in_` (scalar): Number of features seen in fit.
+"""
+const VotingClassifier = Estimator{:VotingClassifier}
+(::Type{Estimator{:VotingClassifier}})(; estimators, voting = _UNSET, weights = _UNSET, n_jobs = _UNSET, flatten_transform = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:VotingClassifier}, (estimators = estimators, voting = voting, weights = weights, n_jobs = n_jobs, flatten_transform = flatten_transform, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:VotingClassifier}}) = false
+_param_types(::Type{Estimator{:VotingClassifier}}) = _T_VotingClassifier
+_readings(::Type{Estimator{:VotingClassifier}}) = Dict{String,String}("estimators" => "estimator_list")
+_param_names(::Type{Estimator{:VotingClassifier}}) = ("estimators", "voting", "weights", "n_jobs", "flatten_transform", "verbose", "numeric_mode", "device")
+const _A_VotingClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:VotingClassifier}}) = _A_VotingClassifier
+_attribute_names(::Type{Estimator{:VotingClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:VotingClassifier}}) = ("fit", "predict", "predict_proba", "score", "transform", "fit_transform")
+const _M_VotingClassifier_fit = _Method("VotingClassifier", "fit", :none, _NO_TYPES)
+fit!(model::VotingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VotingClassifier_fit, X, y, sample_weight, kwargs)
+const _M_VotingClassifier_predict = _Method("VotingClassifier", "predict", :one, _NO_TYPES)
+predict(model::VotingClassifier, X; kwargs...) = _apply(model, _M_VotingClassifier_predict, X, nothing, nothing, kwargs)
+const _M_VotingClassifier_predict_proba = _Method("VotingClassifier", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::VotingClassifier, X; kwargs...) = _apply(model, _M_VotingClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_VotingClassifier_score = _Method("VotingClassifier", "score", :none, _NO_TYPES)
+score(model::VotingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_VotingClassifier_score, X, y, sample_weight, kwargs)
+const _M_VotingClassifier_transform = _Method("VotingClassifier", "transform", :k, _NO_TYPES)
+transform(model::VotingClassifier, X; kwargs...) = _apply(model, _M_VotingClassifier_transform, X, nothing, nothing, kwargs)
+const _M_VotingClassifier_fit_transform = _Method("VotingClassifier", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::VotingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VotingClassifier_fit_transform, X, y, sample_weight, kwargs)
+export VotingClassifier
+
+const _T_VotingRegressor = Dict{String,String}("weights" => "list|None")
+"""
+    VotingRegressor(; estimators, weights, n_jobs, verbose, numeric_mode, device)
+
+Average the predictions of several regressors.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimators` (required): Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
+- `weights` (default `nothing`): One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted.
+- `n_jobs` (default `nothing`): The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
+- `verbose` (default `false`): Only False is accepted.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `score`, `transform`, `fit_transform!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_in_` (scalar): Number of features seen in fit.
+"""
+const VotingRegressor = Estimator{:VotingRegressor}
+(::Type{Estimator{:VotingRegressor}})(; estimators, weights = _UNSET, n_jobs = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:VotingRegressor}, (estimators = estimators, weights = weights, n_jobs = n_jobs, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:VotingRegressor}}) = false
+_param_types(::Type{Estimator{:VotingRegressor}}) = _T_VotingRegressor
+_readings(::Type{Estimator{:VotingRegressor}}) = Dict{String,String}("estimators" => "estimator_list")
+_param_names(::Type{Estimator{:VotingRegressor}}) = ("estimators", "weights", "n_jobs", "verbose", "numeric_mode", "device")
+const _A_VotingRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:VotingRegressor}}) = _A_VotingRegressor
+_attribute_names(::Type{Estimator{:VotingRegressor}}) = (Symbol("n_features_in_"),)
+_methods(::Type{Estimator{:VotingRegressor}}) = ("fit", "predict", "score", "transform", "fit_transform")
+const _M_VotingRegressor_fit = _Method("VotingRegressor", "fit", :none, _NO_TYPES)
+fit!(model::VotingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VotingRegressor_fit, X, y, sample_weight, kwargs)
+const _M_VotingRegressor_predict = _Method("VotingRegressor", "predict", :one, _NO_TYPES)
+predict(model::VotingRegressor, X; kwargs...) = _apply(model, _M_VotingRegressor_predict, X, nothing, nothing, kwargs)
+const _M_VotingRegressor_score = _Method("VotingRegressor", "score", :none, _NO_TYPES)
+score(model::VotingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_VotingRegressor_score, X, y, sample_weight, kwargs)
+const _M_VotingRegressor_transform = _Method("VotingRegressor", "transform", :k, _NO_TYPES)
+transform(model::VotingRegressor, X; kwargs...) = _apply(model, _M_VotingRegressor_transform, X, nothing, nothing, kwargs)
+const _M_VotingRegressor_fit_transform = _Method("VotingRegressor", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::VotingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VotingRegressor_fit_transform, X, y, sample_weight, kwargs)
+export VotingRegressor
+
+"""
+    StackingClassifier(; estimators, final_estimator, cv, stack_method, n_jobs, passthrough, verbose, numeric_mode, device)
+
+Stack classifiers and train a final classifier on their cross-validated outputs.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimators` (required): Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
+- `final_estimator` (default `nothing`): The classifier fitted on the meta features; None uses LogisticRegression().
+- `cv` (default `nothing`): An int is the number of unshuffled stratified folds (>= 2); None means 5.
+- `stack_method` (default `"auto"`): The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has. One of: "auto", "predict_proba", "decision_function", "predict".
+- `n_jobs` (default `nothing`): The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
+- `passthrough` (default `false`): Also give the final estimator the original features.
+- `verbose` (default `0`): Only 0 is accepted.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_proba`, `score`, `transform`, `fit_transform!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([k]): The class labels seen in fit, sorted.
+- `n_features_in_` (scalar): Number of features seen in fit.
+- `stack_method_` ([m]): The method stacked for each member.
+"""
+const StackingClassifier = Estimator{:StackingClassifier}
+(::Type{Estimator{:StackingClassifier}})(; estimators, final_estimator = _UNSET, cv = _UNSET, stack_method = _UNSET, n_jobs = _UNSET, passthrough = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StackingClassifier}, (estimators = estimators, final_estimator = final_estimator, cv = cv, stack_method = stack_method, n_jobs = n_jobs, passthrough = passthrough, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:StackingClassifier}}) = false
+_readings(::Type{Estimator{:StackingClassifier}}) = Dict{String,String}("estimators" => "estimator_list", "final_estimator" => "estimator", "cv" => "cv")
+_param_names(::Type{Estimator{:StackingClassifier}}) = ("estimators", "final_estimator", "cv", "stack_method", "n_jobs", "passthrough", "verbose", "numeric_mode", "device")
+const _A_StackingClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_features_in_" => (0, -1), "stack_method_" => (1, -1))
+_attributes(::Type{Estimator{:StackingClassifier}}) = _A_StackingClassifier
+_attribute_names(::Type{Estimator{:StackingClassifier}}) = (Symbol("classes_"), Symbol("n_features_in_"), Symbol("stack_method_"))
+_methods(::Type{Estimator{:StackingClassifier}}) = ("fit", "predict", "predict_proba", "score", "transform", "fit_transform")
+const _M_StackingClassifier_fit = _Method("StackingClassifier", "fit", :none, _NO_TYPES)
+fit!(model::StackingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StackingClassifier_fit, X, y, sample_weight, kwargs)
+const _M_StackingClassifier_predict = _Method("StackingClassifier", "predict", :one, _NO_TYPES)
+predict(model::StackingClassifier, X; kwargs...) = _apply(model, _M_StackingClassifier_predict, X, nothing, nothing, kwargs)
+const _M_StackingClassifier_predict_proba = _Method("StackingClassifier", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::StackingClassifier, X; kwargs...) = _apply(model, _M_StackingClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_StackingClassifier_score = _Method("StackingClassifier", "score", :none, _NO_TYPES)
+score(model::StackingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_StackingClassifier_score, X, y, sample_weight, kwargs)
+const _M_StackingClassifier_transform = _Method("StackingClassifier", "transform", :k, _NO_TYPES)
+transform(model::StackingClassifier, X; kwargs...) = _apply(model, _M_StackingClassifier_transform, X, nothing, nothing, kwargs)
+const _M_StackingClassifier_fit_transform = _Method("StackingClassifier", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::StackingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StackingClassifier_fit_transform, X, y, sample_weight, kwargs)
+export StackingClassifier
+
+"""
+    StackingRegressor(; estimators, final_estimator, cv, n_jobs, passthrough, verbose, numeric_mode, device)
+
+Stack regressors and train a final regressor on their cross-validated outputs.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimators` (required): Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
+- `final_estimator` (default `nothing`): The regressor fitted on the meta features; None uses Ridge().
+- `cv` (default `nothing`): An int is the number of unshuffled folds (>= 2); None means 5.
+- `n_jobs` (default `nothing`): The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
+- `passthrough` (default `false`): Also give the final estimator the original features.
+- `verbose` (default `0`): Only 0 is accepted.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `score`, `transform`, `fit_transform!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_in_` (scalar): Number of features seen in fit.
+- `stack_method_` ([m]): The method stacked for each member.
+"""
+const StackingRegressor = Estimator{:StackingRegressor}
+(::Type{Estimator{:StackingRegressor}})(; estimators, final_estimator = _UNSET, cv = _UNSET, n_jobs = _UNSET, passthrough = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StackingRegressor}, (estimators = estimators, final_estimator = final_estimator, cv = cv, n_jobs = n_jobs, passthrough = passthrough, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:StackingRegressor}}) = false
+_readings(::Type{Estimator{:StackingRegressor}}) = Dict{String,String}("estimators" => "estimator_list", "final_estimator" => "estimator", "cv" => "cv")
+_param_names(::Type{Estimator{:StackingRegressor}}) = ("estimators", "final_estimator", "cv", "n_jobs", "passthrough", "verbose", "numeric_mode", "device")
+const _A_StackingRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "stack_method_" => (1, -1))
+_attributes(::Type{Estimator{:StackingRegressor}}) = _A_StackingRegressor
+_attribute_names(::Type{Estimator{:StackingRegressor}}) = (Symbol("n_features_in_"), Symbol("stack_method_"))
+_methods(::Type{Estimator{:StackingRegressor}}) = ("fit", "predict", "score", "transform", "fit_transform")
+const _M_StackingRegressor_fit = _Method("StackingRegressor", "fit", :none, _NO_TYPES)
+fit!(model::StackingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StackingRegressor_fit, X, y, sample_weight, kwargs)
+const _M_StackingRegressor_predict = _Method("StackingRegressor", "predict", :one, _NO_TYPES)
+predict(model::StackingRegressor, X; kwargs...) = _apply(model, _M_StackingRegressor_predict, X, nothing, nothing, kwargs)
+const _M_StackingRegressor_score = _Method("StackingRegressor", "score", :none, _NO_TYPES)
+score(model::StackingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_StackingRegressor_score, X, y, sample_weight, kwargs)
+const _M_StackingRegressor_transform = _Method("StackingRegressor", "transform", :k, _NO_TYPES)
+transform(model::StackingRegressor, X; kwargs...) = _apply(model, _M_StackingRegressor_transform, X, nothing, nothing, kwargs)
+const _M_StackingRegressor_fit_transform = _Method("StackingRegressor", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::StackingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StackingRegressor_fit_transform, X, y, sample_weight, kwargs)
+export StackingRegressor
+
+"""
+    OneVsRestClassifier(; estimator, n_jobs, verbose, numeric_mode, device)
+
+Multiclass classification with one binary classifier per class.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (required): A binary classifier, cloned at construction (the handle may be freed at once).
+- `n_jobs` (default `nothing`): The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
+- `verbose` (default `0`): Only 0 is accepted.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_proba`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([k]): The class labels seen in fit, sorted.
+- `n_features_in_` (scalar): Number of features seen in fit.
+"""
+const OneVsRestClassifier = Estimator{:OneVsRestClassifier}
+(::Type{Estimator{:OneVsRestClassifier}})(; estimator, n_jobs = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OneVsRestClassifier}, (estimator = estimator, n_jobs = n_jobs, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:OneVsRestClassifier}}) = false
+_readings(::Type{Estimator{:OneVsRestClassifier}}) = Dict{String,String}("estimator" => "estimator")
+_param_names(::Type{Estimator{:OneVsRestClassifier}}) = ("estimator", "n_jobs", "verbose", "numeric_mode", "device")
+const _A_OneVsRestClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:OneVsRestClassifier}}) = _A_OneVsRestClassifier
+_attribute_names(::Type{Estimator{:OneVsRestClassifier}}) = (Symbol("classes_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:OneVsRestClassifier}}) = ("fit", "predict", "predict_proba", "score")
+const _M_OneVsRestClassifier_fit = _Method("OneVsRestClassifier", "fit", :none, _NO_TYPES)
+fit!(model::OneVsRestClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_OneVsRestClassifier_fit, X, y, nothing, kwargs)
+const _M_OneVsRestClassifier_predict = _Method("OneVsRestClassifier", "predict", :one, _NO_TYPES)
+predict(model::OneVsRestClassifier, X; kwargs...) = _apply(model, _M_OneVsRestClassifier_predict, X, nothing, nothing, kwargs)
+const _M_OneVsRestClassifier_predict_proba = _Method("OneVsRestClassifier", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::OneVsRestClassifier, X; kwargs...) = _apply(model, _M_OneVsRestClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_OneVsRestClassifier_score = _Method("OneVsRestClassifier", "score", :none, _NO_TYPES)
+score(model::OneVsRestClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_OneVsRestClassifier_score, X, y, sample_weight, kwargs)
+export OneVsRestClassifier
+
+"""
+    CalibratedClassifierCV(; estimator, method, cv, n_jobs, ensemble, numeric_mode, device)
+
+Calibrate a classifier's probabilities with cross-validation.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (default `nothing`): The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses LinearSVC().
+- `method` (default `"sigmoid"`): Platt's sigmoid or isotonic regression. One of: "sigmoid", "isotonic".
+- `cv` (default `nothing`): An int is the number of unshuffled stratified folds (>= 2); None means 5.
+- `n_jobs` (default `nothing`): The most folds fitted at once. None uses every core; -1 every core, -k every core but k - 1. The result does not depend on it.
+- `ensemble` (default `true`): True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_proba`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([k]): The class labels seen in fit, sorted.
+- `n_features_in_` (scalar): Number of features seen in fit.
+"""
+const CalibratedClassifierCV = Estimator{:CalibratedClassifierCV}
+(::Type{Estimator{:CalibratedClassifierCV}})(; estimator = _UNSET, method = _UNSET, cv = _UNSET, n_jobs = _UNSET, ensemble = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CalibratedClassifierCV}, (estimator = estimator, method = method, cv = cv, n_jobs = n_jobs, ensemble = ensemble, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:CalibratedClassifierCV}}) = false
+_readings(::Type{Estimator{:CalibratedClassifierCV}}) = Dict{String,String}("estimator" => "estimator", "cv" => "cv")
+_param_names(::Type{Estimator{:CalibratedClassifierCV}}) = ("estimator", "method", "cv", "n_jobs", "ensemble", "numeric_mode", "device")
+const _A_CalibratedClassifierCV = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:CalibratedClassifierCV}}) = _A_CalibratedClassifierCV
+_attribute_names(::Type{Estimator{:CalibratedClassifierCV}}) = (Symbol("classes_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:CalibratedClassifierCV}}) = ("fit", "predict", "predict_proba", "score")
+const _M_CalibratedClassifierCV_fit = _Method("CalibratedClassifierCV", "fit", :none, _NO_TYPES)
+fit!(model::CalibratedClassifierCV, X, y = nothing; kwargs...) = _fit!(model, _M_CalibratedClassifierCV_fit, X, y, nothing, kwargs)
+const _M_CalibratedClassifierCV_predict = _Method("CalibratedClassifierCV", "predict", :one, _NO_TYPES)
+predict(model::CalibratedClassifierCV, X; kwargs...) = _apply(model, _M_CalibratedClassifierCV_predict, X, nothing, nothing, kwargs)
+const _M_CalibratedClassifierCV_predict_proba = _Method("CalibratedClassifierCV", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::CalibratedClassifierCV, X; kwargs...) = _apply(model, _M_CalibratedClassifierCV_predict_proba, X, nothing, nothing, kwargs)
+const _M_CalibratedClassifierCV_score = _Method("CalibratedClassifierCV", "score", :none, _NO_TYPES)
+score(model::CalibratedClassifierCV, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_CalibratedClassifierCV_score, X, y, sample_weight, kwargs)
+export CalibratedClassifierCV
+
+"""
+    MultiOutputRegressor(; estimator, n_jobs, numeric_mode, device)
+
+Fit one regressor per target column.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (required): A regressor, cloned at construction (the handle may be freed at once).
+- `n_jobs` (default `nothing`): The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_in_` (scalar): Number of features seen in fit.
+"""
+const MultiOutputRegressor = Estimator{:MultiOutputRegressor}
+(::Type{Estimator{:MultiOutputRegressor}})(; estimator, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MultiOutputRegressor}, (estimator = estimator, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MultiOutputRegressor}}) = false
+_readings(::Type{Estimator{:MultiOutputRegressor}}) = Dict{String,String}("estimator" => "estimator")
+_param_names(::Type{Estimator{:MultiOutputRegressor}}) = ("estimator", "n_jobs", "numeric_mode", "device")
+const _A_MultiOutputRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:MultiOutputRegressor}}) = _A_MultiOutputRegressor
+_attribute_names(::Type{Estimator{:MultiOutputRegressor}}) = (Symbol("n_features_in_"),)
+_methods(::Type{Estimator{:MultiOutputRegressor}}) = ("fit", "predict", "score")
+const _M_MultiOutputRegressor_fit = _Method("MultiOutputRegressor", "fit", :none, _NO_TYPES)
+fit!(model::MultiOutputRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultiOutputRegressor_fit, X, y, sample_weight, kwargs)
+const _M_MultiOutputRegressor_predict = _Method("MultiOutputRegressor", "predict", :t, _NO_TYPES)
+predict(model::MultiOutputRegressor, X; kwargs...) = _apply(model, _M_MultiOutputRegressor_predict, X, nothing, nothing, kwargs)
+const _M_MultiOutputRegressor_score = _Method("MultiOutputRegressor", "score", :none, _NO_TYPES)
+score(model::MultiOutputRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MultiOutputRegressor_score, X, y, sample_weight, kwargs)
+export MultiOutputRegressor
+
+"""
+    MultiOutputClassifier(; estimator, n_jobs, numeric_mode, device)
+
+Fit one classifier per label column.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `estimator` (required): A classifier, cloned at construction (the handle may be freed at once).
+- `n_jobs` (default `nothing`): The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_proba`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_features_in_` (scalar): Number of features seen in fit.
+"""
+const MultiOutputClassifier = Estimator{:MultiOutputClassifier}
+(::Type{Estimator{:MultiOutputClassifier}})(; estimator, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MultiOutputClassifier}, (estimator = estimator, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MultiOutputClassifier}}) = false
+_readings(::Type{Estimator{:MultiOutputClassifier}}) = Dict{String,String}("estimator" => "estimator")
+_param_names(::Type{Estimator{:MultiOutputClassifier}}) = ("estimator", "n_jobs", "numeric_mode", "device")
+const _A_MultiOutputClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:MultiOutputClassifier}}) = _A_MultiOutputClassifier
+_attribute_names(::Type{Estimator{:MultiOutputClassifier}}) = (Symbol("n_features_in_"),)
+_methods(::Type{Estimator{:MultiOutputClassifier}}) = ("fit", "predict", "predict_proba", "score")
+const _M_MultiOutputClassifier_fit = _Method("MultiOutputClassifier", "fit", :none, _NO_TYPES)
+fit!(model::MultiOutputClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultiOutputClassifier_fit, X, y, sample_weight, kwargs)
+const _M_MultiOutputClassifier_predict = _Method("MultiOutputClassifier", "predict", :t, _NO_TYPES)
+predict(model::MultiOutputClassifier, X; kwargs...) = _apply(model, _M_MultiOutputClassifier_predict, X, nothing, nothing, kwargs)
+const _M_MultiOutputClassifier_predict_proba = _Method("MultiOutputClassifier", "predict_proba", :k, _NO_TYPES)
+predict_proba(model::MultiOutputClassifier, X; kwargs...) = _apply(model, _M_MultiOutputClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_MultiOutputClassifier_score = _Method("MultiOutputClassifier", "score", :none, _NO_TYPES)
+score(model::MultiOutputClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MultiOutputClassifier_score, X, y, sample_weight, kwargs)
+export MultiOutputClassifier
 
 const _T_ExtraTreesClassifier = Dict{String,String}("class_weight" => "str|dict|None")
 """
@@ -1157,7 +3281,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `score`, `apply`, `staged_predict`
+`fit!`, `predict`, `predict_proba`, `score`, `apply`, `staged_predict`, `predict_with_leaves`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen in `fit`.
@@ -1173,7 +3297,7 @@ _param_names(::Type{Estimator{:ExtraTreesClassifier}}) = ("n_estimators", "crite
 const _A_ExtraTreesClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "n_classes_" => (0, -1), "classes_" => (1, -1))
 _attributes(::Type{Estimator{:ExtraTreesClassifier}}) = _A_ExtraTreesClassifier
 _attribute_names(::Type{Estimator{:ExtraTreesClassifier}}) = (Symbol("n_features_in_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_classes_"), Symbol("classes_"))
-_methods(::Type{Estimator{:ExtraTreesClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict")
+_methods(::Type{Estimator{:ExtraTreesClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_ExtraTreesClassifier_fit = _Method("ExtraTreesClassifier", "fit", :none, _NO_TYPES)
 fit!(model::ExtraTreesClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExtraTreesClassifier_fit, X, y, sample_weight, kwargs)
 const _M_ExtraTreesClassifier_predict = _Method("ExtraTreesClassifier", "predict", :one, _NO_TYPES)
@@ -1182,10 +3306,12 @@ const _M_ExtraTreesClassifier_predict_proba = _Method("ExtraTreesClassifier", "p
 predict_proba(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_ExtraTreesClassifier_score = _Method("ExtraTreesClassifier", "score", :none, _NO_TYPES)
 score(model::ExtraTreesClassifier, X, y = nothing; kwargs...) = _apply(model, _M_ExtraTreesClassifier_score, X, y, nothing, kwargs)
-const _M_ExtraTreesClassifier_apply = _Method("ExtraTreesClassifier", "apply", :t, _NO_TYPES)
+const _M_ExtraTreesClassifier_apply = _Method("ExtraTreesClassifier", "apply", :t, _NO_TYPES; positions = String["apply"])
 apply(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_apply, X, nothing, nothing, kwargs)
 const _M_ExtraTreesClassifier_staged_predict = _Method("ExtraTreesClassifier", "staged_predict", :k, _NO_TYPES)
 staged_predict(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_staged_predict, X, nothing, nothing, kwargs)
+const _M_ExtraTreesClassifier_predict_with_leaves = _Method("ExtraTreesClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+predict_with_leaves(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_predict_with_leaves, X, nothing, nothing, kwargs)
 export ExtraTreesClassifier
 
 """
@@ -1219,7 +3345,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `score`, `apply`, `staged_predict`
+`fit!`, `predict`, `score`, `apply`, `staged_predict`, `predict_with_leaves`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen in `fit`.
@@ -1232,18 +3358,900 @@ _param_names(::Type{Estimator{:ExtraTreesRegressor}}) = ("n_estimators", "criter
 const _A_ExtraTreesRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "fit_loop_" => (1, -1), "inference_engine_" => (0, -1))
 _attributes(::Type{Estimator{:ExtraTreesRegressor}}) = _A_ExtraTreesRegressor
 _attribute_names(::Type{Estimator{:ExtraTreesRegressor}}) = (Symbol("n_features_in_"), Symbol("fit_loop_"), Symbol("inference_engine_"))
-_methods(::Type{Estimator{:ExtraTreesRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict")
+_methods(::Type{Estimator{:ExtraTreesRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_ExtraTreesRegressor_fit = _Method("ExtraTreesRegressor", "fit", :none, _NO_TYPES)
 fit!(model::ExtraTreesRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExtraTreesRegressor_fit, X, y, sample_weight, kwargs)
 const _M_ExtraTreesRegressor_predict = _Method("ExtraTreesRegressor", "predict", :one, _NO_TYPES)
 predict(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_predict, X, nothing, nothing, kwargs)
 const _M_ExtraTreesRegressor_score = _Method("ExtraTreesRegressor", "score", :none, _NO_TYPES)
 score(model::ExtraTreesRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_ExtraTreesRegressor_score, X, y, sample_weight, kwargs)
-const _M_ExtraTreesRegressor_apply = _Method("ExtraTreesRegressor", "apply", :t, _NO_TYPES)
+const _M_ExtraTreesRegressor_apply = _Method("ExtraTreesRegressor", "apply", :t, _NO_TYPES; positions = String["apply"])
 apply(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_apply, X, nothing, nothing, kwargs)
 const _M_ExtraTreesRegressor_staged_predict = _Method("ExtraTreesRegressor", "staged_predict", :k, _NO_TYPES)
 staged_predict(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_staged_predict, X, nothing, nothing, kwargs)
+const _M_ExtraTreesRegressor_predict_with_leaves = _Method("ExtraTreesRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+predict_with_leaves(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_predict_with_leaves, X, nothing, nothing, kwargs)
 export ExtraTreesRegressor
+
+"""
+    RealSHT(; nlat, nlon, lmax, mmax, grid, norm, csphase, device)
+
+Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `nlat` (required): Number of latitudes of the grid.
+- `nlon` (required): Number of equally spaced longitudes of the grid.
+- `lmax` (default `nothing`): Number of degrees; None or 0 is nlat (nlat - 1 on the 'lobatto' grid).
+- `mmax` (default `nothing`): Number of orders, at most nlon // 2 + 1 (the default).
+- `grid` (default `"equiangular"`): Latitudes: 'equiangular' (with the poles), 'legendre-gauss' or 'lobatto'. One of: "equiangular", "legendre-gauss", "lobatto".
+- `norm` (default `"ortho"`): Normalization of the spherical harmonics. One of: "ortho", "four-pi", "schmidt".
+- `csphase` (default `true`): Include the Condon-Shortley phase (-1)**m.
+- `device` (default `nothing`): Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `nlat` (scalar): Number of latitudes.
+- `nlon` (scalar): Number of longitudes.
+- `lmax` (scalar): Number of degrees (resolved).
+- `mmax` (scalar): Number of orders (resolved).
+- `csphase` (scalar): Whether the Condon-Shortley phase is included.
+- `norm` (scalar): The normalization.
+"""
+const RealSHT = Estimator{:RealSHT}
+(::Type{Estimator{:RealSHT}})(; nlat, nlon, lmax = _UNSET, mmax = _UNSET, grid = _UNSET, norm = _UNSET, csphase = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RealSHT}, (nlat = nlat, nlon = nlon, lmax = lmax, mmax = mmax, grid = grid, norm = norm, csphase = csphase, device = device), kwargs)
+_model_file(::Type{Estimator{:RealSHT}}) = false
+_param_names(::Type{Estimator{:RealSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
+const _A_RealSHT = Dict{String,Tuple{Int64,Int64}}("nlat" => (0, 3), "nlon" => (0, 3), "lmax" => (0, 3), "mmax" => (0, 3), "csphase" => (0, -1), "norm" => (0, -1))
+_attributes(::Type{Estimator{:RealSHT}}) = _A_RealSHT
+_attribute_names(::Type{Estimator{:RealSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
+_methods(::Type{Estimator{:RealSHT}}) = ()
+export RealSHT
+
+"""
+    InverseRealSHT(; nlat, nlon, lmax, mmax, grid, norm, csphase, device)
+
+Inverse scalar spherical harmonic transform to real fields, as torch-harmonics' InverseRealSHT.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `nlat` (required): Number of latitudes of the grid.
+- `nlon` (required): Number of equally spaced longitudes of the grid.
+- `lmax` (default `nothing`): Number of degrees; None or 0 is nlat (nlat - 1 on the 'lobatto' grid).
+- `mmax` (default `nothing`): Number of orders, at most nlon // 2 + 1 (the default).
+- `grid` (default `"equiangular"`): Latitudes: 'equiangular' (with the poles), 'legendre-gauss' or 'lobatto'. One of: "equiangular", "legendre-gauss", "lobatto".
+- `norm` (default `"ortho"`): Normalization of the spherical harmonics. One of: "ortho", "four-pi", "schmidt".
+- `csphase` (default `true`): Include the Condon-Shortley phase (-1)**m.
+- `device` (default `nothing`): Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`(model)`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `nlat` (scalar): Number of latitudes.
+- `nlon` (scalar): Number of longitudes.
+- `lmax` (scalar): Number of degrees (resolved).
+- `mmax` (scalar): Number of orders (resolved).
+- `csphase` (scalar): Whether the Condon-Shortley phase is included.
+- `norm` (scalar): The normalization.
+"""
+const InverseRealSHT = Estimator{:InverseRealSHT}
+(::Type{Estimator{:InverseRealSHT}})(; nlat, nlon, lmax = _UNSET, mmax = _UNSET, grid = _UNSET, norm = _UNSET, csphase = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:InverseRealSHT}, (nlat = nlat, nlon = nlon, lmax = lmax, mmax = mmax, grid = grid, norm = norm, csphase = csphase, device = device), kwargs)
+_model_file(::Type{Estimator{:InverseRealSHT}}) = false
+_param_names(::Type{Estimator{:InverseRealSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
+const _A_InverseRealSHT = Dict{String,Tuple{Int64,Int64}}("nlat" => (0, 3), "nlon" => (0, 3), "lmax" => (0, 3), "mmax" => (0, 3), "csphase" => (0, -1), "norm" => (0, -1))
+_attributes(::Type{Estimator{:InverseRealSHT}}) = _A_InverseRealSHT
+_attribute_names(::Type{Estimator{:InverseRealSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
+_methods(::Type{Estimator{:InverseRealSHT}}) = ("__call__",)
+const _M_InverseRealSHT___call__ = _Method("InverseRealSHT", "__call__", :k, _NO_TYPES; x_dtype = :C64)
+(model::InverseRealSHT)(X = nothing; kwargs...) = _apply(model, _M_InverseRealSHT___call__, X, nothing, nothing, kwargs)
+export InverseRealSHT
+
+"""
+    RealVectorSHT(; nlat, nlon, lmax, mmax, grid, norm, csphase, device)
+
+Forward vector spherical harmonic transform of real tangent fields, as torch-harmonics' RealVectorSHT.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `nlat` (required): Number of latitudes of the grid.
+- `nlon` (required): Number of equally spaced longitudes of the grid.
+- `lmax` (default `nothing`): Number of degrees; None or 0 is nlat (nlat - 1 on the 'lobatto' grid).
+- `mmax` (default `nothing`): Number of orders, at most nlon // 2 + 1 (the default).
+- `grid` (default `"equiangular"`): Latitudes, as in RealSHT. One of: "equiangular", "legendre-gauss", "lobatto".
+- `norm` (default `"ortho"`): Normalization of the spherical harmonics. One of: "ortho", "four-pi", "schmidt".
+- `csphase` (default `true`): Include the Condon-Shortley phase (-1)**m.
+- `device` (default `nothing`): Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `nlat` (scalar): Number of latitudes.
+- `nlon` (scalar): Number of longitudes.
+- `lmax` (scalar): Number of degrees (resolved).
+- `mmax` (scalar): Number of orders (resolved).
+- `csphase` (scalar): Whether the Condon-Shortley phase is included.
+- `norm` (scalar): The normalization.
+"""
+const RealVectorSHT = Estimator{:RealVectorSHT}
+(::Type{Estimator{:RealVectorSHT}})(; nlat, nlon, lmax = _UNSET, mmax = _UNSET, grid = _UNSET, norm = _UNSET, csphase = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RealVectorSHT}, (nlat = nlat, nlon = nlon, lmax = lmax, mmax = mmax, grid = grid, norm = norm, csphase = csphase, device = device), kwargs)
+_model_file(::Type{Estimator{:RealVectorSHT}}) = false
+_param_names(::Type{Estimator{:RealVectorSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
+const _A_RealVectorSHT = Dict{String,Tuple{Int64,Int64}}("nlat" => (0, 3), "nlon" => (0, 3), "lmax" => (0, 3), "mmax" => (0, 3), "csphase" => (0, -1), "norm" => (0, -1))
+_attributes(::Type{Estimator{:RealVectorSHT}}) = _A_RealVectorSHT
+_attribute_names(::Type{Estimator{:RealVectorSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
+_methods(::Type{Estimator{:RealVectorSHT}}) = ()
+export RealVectorSHT
+
+"""
+    InverseRealVectorSHT(; nlat, nlon, lmax, mmax, grid, norm, csphase, device)
+
+Inverse vector spherical harmonic transform to real tangent fields, as torch-harmonics' InverseRealVectorSHT.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `nlat` (required): Number of latitudes of the grid.
+- `nlon` (required): Number of equally spaced longitudes of the grid.
+- `lmax` (default `nothing`): Number of degrees; None or 0 is nlat (nlat - 1 on the 'lobatto' grid).
+- `mmax` (default `nothing`): Number of orders, at most nlon // 2 + 1 (the default).
+- `grid` (default `"equiangular"`): Latitudes, as in RealSHT. One of: "equiangular", "legendre-gauss", "lobatto".
+- `norm` (default `"ortho"`): Normalization of the spherical harmonics. One of: "ortho", "four-pi", "schmidt".
+- `csphase` (default `true`): Include the Condon-Shortley phase (-1)**m.
+- `device` (default `nothing`): Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`(model)`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `nlat` (scalar): Number of latitudes.
+- `nlon` (scalar): Number of longitudes.
+- `lmax` (scalar): Number of degrees (resolved).
+- `mmax` (scalar): Number of orders (resolved).
+- `csphase` (scalar): Whether the Condon-Shortley phase is included.
+- `norm` (scalar): The normalization.
+"""
+const InverseRealVectorSHT = Estimator{:InverseRealVectorSHT}
+(::Type{Estimator{:InverseRealVectorSHT}})(; nlat, nlon, lmax = _UNSET, mmax = _UNSET, grid = _UNSET, norm = _UNSET, csphase = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:InverseRealVectorSHT}, (nlat = nlat, nlon = nlon, lmax = lmax, mmax = mmax, grid = grid, norm = norm, csphase = csphase, device = device), kwargs)
+_model_file(::Type{Estimator{:InverseRealVectorSHT}}) = false
+_param_names(::Type{Estimator{:InverseRealVectorSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
+const _A_InverseRealVectorSHT = Dict{String,Tuple{Int64,Int64}}("nlat" => (0, 3), "nlon" => (0, 3), "lmax" => (0, 3), "mmax" => (0, 3), "csphase" => (0, -1), "norm" => (0, -1))
+_attributes(::Type{Estimator{:InverseRealVectorSHT}}) = _A_InverseRealVectorSHT
+_attribute_names(::Type{Estimator{:InverseRealVectorSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
+_methods(::Type{Estimator{:InverseRealVectorSHT}}) = ("__call__",)
+const _M_InverseRealVectorSHT___call__ = _Method("InverseRealVectorSHT", "__call__", :k, _NO_TYPES; x_dtype = :C64)
+(model::InverseRealVectorSHT)(X = nothing; kwargs...) = _apply(model, _M_InverseRealVectorSHT___call__, X, nothing, nothing, kwargs)
+export InverseRealVectorSHT
+
+const _T_ARIMA = Dict{String,String}("order" => "tuple", "seasonal_order" => "tuple")
+"""
+    ARIMA(; order, seasonal_order, trend, method, maxiter, verbose, output_type, numeric_mode, device)
+
+Batched ARIMA and seasonal ARIMA fitted by maximum likelihood.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `order` (default `[1, 0, 0]`): Non-seasonal AR order, differencing and MA order.
+- `seasonal_order` (default `[0, 0, 0, 0]`): Seasonal AR order, differencing, MA order and period.
+- `trend` (default `nothing`): 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0).
+- `method` (default `"ml"`): Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit. One of: "ml", "css", "css-ml".
+- `maxiter` (default `1000`): L-BFGS iteration cap, at least 1.
+- `verbose` (default `false`): Must be False; True raises NotImplementedError.
+- `output_type` (default `nothing`): Must be None (cuML's array-type selector is not supported).
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `forecast`, `predict`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `params_` ([s,p]): Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2.
+- `x_` ([s,p]): The unconstrained optimum, in the same packing.
+- `x0_` ([s,p]): The starting point, in the same packing.
+- `llf_` ([s]): Log-likelihood at the fitted parameters (float64 in Python; stored as float32 words: FINDING).
+- `n_iter_` ([s]): L-BFGS iterations per series.
+- `retcode_` ([s]): 0 when the series converged.
+- `aic_` ([s]): 2 N - 2 llf.
+- `bic_` ([s]): log(T) N - 2 llf.
+- `n_exog_` (scalar): Number of exogenous regressors (0 without exog).
+- `n_obs_` (scalar): Number of observations of the fitted y.
+- `batch_size_` (scalar): Number of series of the fitted y.
+- `complexity_` (scalar): N, the parameter count per series.
+- `fx_` ([s]): The objective at the optimum, per series.
+- `mu_` ([s]): Intercepts. Raises AttributeError when the model has no intercept.
+- `beta_` ([s,e]): Regression coefficients. Raises AttributeError when the fit had no exog.
+- `ar_` ([s,p]): AR coefficients (zero-width when p is 0).
+- `ma_` ([s,q]): MA coefficients (zero-width when q is 0).
+- `sar_` ([s,sp]): Seasonal AR coefficients (zero-width when P is 0).
+- `sma_` ([s,sq]): Seasonal MA coefficients (zero-width when Q is 0).
+- `sigma2_` ([s]): Innovation variance.
+- `k_` (scalar): 1 with an intercept, 0 without.
+"""
+const ARIMA = Estimator{:ARIMA}
+(::Type{Estimator{:ARIMA}})(; order = _UNSET, seasonal_order = _UNSET, trend = _UNSET, method = _UNSET, maxiter = _UNSET, verbose = _UNSET, output_type = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ARIMA}, (order = order, seasonal_order = seasonal_order, trend = trend, method = method, maxiter = maxiter, verbose = verbose, output_type = output_type, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:ARIMA}}) = false
+_param_types(::Type{Estimator{:ARIMA}}) = _T_ARIMA
+_param_names(::Type{Estimator{:ARIMA}}) = ("order", "seasonal_order", "trend", "method", "maxiter", "verbose", "output_type", "numeric_mode", "device")
+const _A_ARIMA = Dict{String,Tuple{Int64,Int64}}("params_" => (2, -1), "x_" => (2, -1), "x0_" => (2, -1), "llf_" => (1, -1), "n_iter_" => (1, -1), "retcode_" => (1, -1), "aic_" => (1, -1), "bic_" => (1, -1), "n_exog_" => (0, -1), "n_obs_" => (0, -1), "batch_size_" => (0, -1), "complexity_" => (0, -1), "fx_" => (1, -1), "mu_" => (1, -1), "beta_" => (2, -1), "ar_" => (2, -1), "ma_" => (2, -1), "sar_" => (2, -1), "sma_" => (2, -1), "sigma2_" => (1, -1), "k_" => (0, 3))
+_attributes(::Type{Estimator{:ARIMA}}) = _A_ARIMA
+_attribute_names(::Type{Estimator{:ARIMA}}) = (Symbol("params_"), Symbol("x_"), Symbol("x0_"), Symbol("llf_"), Symbol("n_iter_"), Symbol("retcode_"), Symbol("aic_"), Symbol("bic_"), Symbol("n_exog_"), Symbol("n_obs_"), Symbol("batch_size_"), Symbol("complexity_"), Symbol("fx_"), Symbol("mu_"), Symbol("beta_"), Symbol("ar_"), Symbol("ma_"), Symbol("sar_"), Symbol("sma_"), Symbol("sigma2_"), Symbol("k_"))
+_methods(::Type{Estimator{:ARIMA}}) = ("fit", "forecast", "predict")
+const _M_ARIMA_fit = _Method("ARIMA", "fit", :none, Dict{String,String}("exog" => "array"))
+fit!(model::ARIMA, y = nothing; kwargs...) = _fit!(model, _M_ARIMA_fit, nothing, y, nothing, kwargs)
+const _M_ARIMA_forecast = _Method("ARIMA", "forecast", :k, Dict{String,String}("exog" => "array"); call = :result)
+forecast(model::ARIMA; kwargs...) = _apply(model, _M_ARIMA_forecast, nothing, nothing, nothing, kwargs)
+const _M_ARIMA_predict = _Method("ARIMA", "predict", :k, Dict{String,String}("exog" => "array"); call = :result)
+predict(model::ARIMA; kwargs...) = _apply(model, _M_ARIMA_predict, nothing, nothing, nothing, kwargs)
+export ARIMA
+
+"""
+    AutoTheta(; season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device)
+
+Automatic theta model selection.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `season_length` (default `1`): Number of observations per season.
+- `decomposition_type` (default `"multiplicative"`): Seasonal decomposition used when the series tests as seasonal. One of: "multiplicative", "additive".
+- `model` (default `nothing`): The theta model to fit. One of: "STM", "OTM", "DSTM", "DOTM".
+- `initial_smoothed` (default `nothing`): Fixes the initial smoothed level; None estimates it.
+- `alpha` (default `nothing`): Fixes the smoothing parameter; None estimates it.
+- `theta` (default `nothing`): Fixes the theta coefficient; None estimates it.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `info_` ([s,8]): Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+- `model_` ([s]): The theta model used for each series.
+"""
+const AutoTheta = Estimator{:AutoTheta}
+(::Type{Estimator{:AutoTheta}})(; season_length = _UNSET, decomposition_type = _UNSET, model = _UNSET, initial_smoothed = _UNSET, alpha = _UNSET, theta = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AutoTheta}, (season_length = season_length, decomposition_type = decomposition_type, model = model, initial_smoothed = initial_smoothed, alpha = alpha, theta = theta, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:AutoTheta}}) = false
+_param_names(::Type{Estimator{:AutoTheta}}) = ("season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device")
+const _A_AutoTheta = Dict{String,Tuple{Int64,Int64}}("info_" => (2, -1), "model_" => (1, -1))
+_attributes(::Type{Estimator{:AutoTheta}}) = _A_AutoTheta
+_attribute_names(::Type{Estimator{:AutoTheta}}) = (Symbol("info_"), Symbol("model_"))
+_methods(::Type{Estimator{:AutoTheta}}) = ("fit", "predict", "forecast")
+const _M_AutoTheta_fit = _Method("AutoTheta", "fit", :none, _NO_TYPES)
+fit!(model::AutoTheta, y = nothing; kwargs...) = _fit!(model, _M_AutoTheta_fit, nothing, y, nothing, kwargs)
+const _M_AutoTheta_predict = _Method("AutoTheta", "predict", :k, _NO_TYPES; call = :result)
+predict(model::AutoTheta; kwargs...) = _apply(model, _M_AutoTheta_predict, nothing, nothing, nothing, kwargs)
+const _M_AutoTheta_forecast = _Method("AutoTheta", "forecast", :k, _NO_TYPES)
+forecast!(model::AutoTheta, y = nothing; kwargs...) = _fit!(model, _M_AutoTheta_forecast, nothing, y, nothing, kwargs)
+export AutoTheta
+
+"""
+    Theta(; season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device)
+
+The standard theta model (STM).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `season_length` (default `1`): Number of observations per season.
+- `decomposition_type` (default `"multiplicative"`): Seasonal decomposition used when the series tests as seasonal. One of: "multiplicative", "additive".
+- `model` (default `nothing`): Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of: "STM", "OTM", "DSTM", "DOTM".
+- `initial_smoothed` (default `nothing`): Fixes the initial smoothed level; None estimates it.
+- `alpha` (default `nothing`): Fixes the smoothing parameter; None estimates it.
+- `theta` (default `nothing`): Fixes the theta coefficient; None estimates it.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `info_` ([s,8]): Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+- `model_` ([s]): The theta model used for each series.
+"""
+const Theta = Estimator{:Theta}
+(::Type{Estimator{:Theta}})(; season_length = _UNSET, decomposition_type = _UNSET, model = _UNSET, initial_smoothed = _UNSET, alpha = _UNSET, theta = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Theta}, (season_length = season_length, decomposition_type = decomposition_type, model = model, initial_smoothed = initial_smoothed, alpha = alpha, theta = theta, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:Theta}}) = false
+_param_names(::Type{Estimator{:Theta}}) = ("season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device")
+const _A_Theta = Dict{String,Tuple{Int64,Int64}}("info_" => (2, -1), "model_" => (1, -1))
+_attributes(::Type{Estimator{:Theta}}) = _A_Theta
+_attribute_names(::Type{Estimator{:Theta}}) = (Symbol("info_"), Symbol("model_"))
+_methods(::Type{Estimator{:Theta}}) = ("fit", "predict", "forecast")
+const _M_Theta_fit = _Method("Theta", "fit", :none, _NO_TYPES)
+fit!(model::Theta, y = nothing; kwargs...) = _fit!(model, _M_Theta_fit, nothing, y, nothing, kwargs)
+const _M_Theta_predict = _Method("Theta", "predict", :k, _NO_TYPES; call = :result)
+predict(model::Theta; kwargs...) = _apply(model, _M_Theta_predict, nothing, nothing, nothing, kwargs)
+const _M_Theta_forecast = _Method("Theta", "forecast", :k, _NO_TYPES)
+forecast!(model::Theta, y = nothing; kwargs...) = _fit!(model, _M_Theta_forecast, nothing, y, nothing, kwargs)
+export Theta
+
+"""
+    OptimizedTheta(; season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device)
+
+The optimized theta model (OTM).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `season_length` (default `1`): Number of observations per season.
+- `decomposition_type` (default `"multiplicative"`): Seasonal decomposition used when the series tests as seasonal. One of: "multiplicative", "additive".
+- `model` (default `nothing`): Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of: "STM", "OTM", "DSTM", "DOTM".
+- `initial_smoothed` (default `nothing`): Fixes the initial smoothed level; None estimates it.
+- `alpha` (default `nothing`): Fixes the smoothing parameter; None estimates it.
+- `theta` (default `nothing`): Fixes the theta coefficient; None estimates it.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `info_` ([s,8]): Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+- `model_` ([s]): The theta model used for each series.
+"""
+const OptimizedTheta = Estimator{:OptimizedTheta}
+(::Type{Estimator{:OptimizedTheta}})(; season_length = _UNSET, decomposition_type = _UNSET, model = _UNSET, initial_smoothed = _UNSET, alpha = _UNSET, theta = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OptimizedTheta}, (season_length = season_length, decomposition_type = decomposition_type, model = model, initial_smoothed = initial_smoothed, alpha = alpha, theta = theta, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:OptimizedTheta}}) = false
+_param_names(::Type{Estimator{:OptimizedTheta}}) = ("season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device")
+const _A_OptimizedTheta = Dict{String,Tuple{Int64,Int64}}("info_" => (2, -1), "model_" => (1, -1))
+_attributes(::Type{Estimator{:OptimizedTheta}}) = _A_OptimizedTheta
+_attribute_names(::Type{Estimator{:OptimizedTheta}}) = (Symbol("info_"), Symbol("model_"))
+_methods(::Type{Estimator{:OptimizedTheta}}) = ("fit", "predict", "forecast")
+const _M_OptimizedTheta_fit = _Method("OptimizedTheta", "fit", :none, _NO_TYPES)
+fit!(model::OptimizedTheta, y = nothing; kwargs...) = _fit!(model, _M_OptimizedTheta_fit, nothing, y, nothing, kwargs)
+const _M_OptimizedTheta_predict = _Method("OptimizedTheta", "predict", :k, _NO_TYPES; call = :result)
+predict(model::OptimizedTheta; kwargs...) = _apply(model, _M_OptimizedTheta_predict, nothing, nothing, nothing, kwargs)
+const _M_OptimizedTheta_forecast = _Method("OptimizedTheta", "forecast", :k, _NO_TYPES)
+forecast!(model::OptimizedTheta, y = nothing; kwargs...) = _fit!(model, _M_OptimizedTheta_forecast, nothing, y, nothing, kwargs)
+export OptimizedTheta
+
+"""
+    DynamicTheta(; season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device)
+
+The dynamic standard theta model (DSTM).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `season_length` (default `1`): Number of observations per season.
+- `decomposition_type` (default `"multiplicative"`): Seasonal decomposition used when the series tests as seasonal. One of: "multiplicative", "additive".
+- `model` (default `nothing`): Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of: "STM", "OTM", "DSTM", "DOTM".
+- `initial_smoothed` (default `nothing`): Fixes the initial smoothed level; None estimates it.
+- `alpha` (default `nothing`): Fixes the smoothing parameter; None estimates it.
+- `theta` (default `nothing`): Fixes the theta coefficient; None estimates it.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `info_` ([s,8]): Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+- `model_` ([s]): The theta model used for each series.
+"""
+const DynamicTheta = Estimator{:DynamicTheta}
+(::Type{Estimator{:DynamicTheta}})(; season_length = _UNSET, decomposition_type = _UNSET, model = _UNSET, initial_smoothed = _UNSET, alpha = _UNSET, theta = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DynamicTheta}, (season_length = season_length, decomposition_type = decomposition_type, model = model, initial_smoothed = initial_smoothed, alpha = alpha, theta = theta, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:DynamicTheta}}) = false
+_param_names(::Type{Estimator{:DynamicTheta}}) = ("season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device")
+const _A_DynamicTheta = Dict{String,Tuple{Int64,Int64}}("info_" => (2, -1), "model_" => (1, -1))
+_attributes(::Type{Estimator{:DynamicTheta}}) = _A_DynamicTheta
+_attribute_names(::Type{Estimator{:DynamicTheta}}) = (Symbol("info_"), Symbol("model_"))
+_methods(::Type{Estimator{:DynamicTheta}}) = ("fit", "predict", "forecast")
+const _M_DynamicTheta_fit = _Method("DynamicTheta", "fit", :none, _NO_TYPES)
+fit!(model::DynamicTheta, y = nothing; kwargs...) = _fit!(model, _M_DynamicTheta_fit, nothing, y, nothing, kwargs)
+const _M_DynamicTheta_predict = _Method("DynamicTheta", "predict", :k, _NO_TYPES; call = :result)
+predict(model::DynamicTheta; kwargs...) = _apply(model, _M_DynamicTheta_predict, nothing, nothing, nothing, kwargs)
+const _M_DynamicTheta_forecast = _Method("DynamicTheta", "forecast", :k, _NO_TYPES)
+forecast!(model::DynamicTheta, y = nothing; kwargs...) = _fit!(model, _M_DynamicTheta_forecast, nothing, y, nothing, kwargs)
+export DynamicTheta
+
+"""
+    DynamicOptimizedTheta(; season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device)
+
+The dynamic optimized theta model (DOTM).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `season_length` (default `1`): Number of observations per season.
+- `decomposition_type` (default `"multiplicative"`): Seasonal decomposition used when the series tests as seasonal. One of: "multiplicative", "additive".
+- `model` (default `nothing`): Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta. One of: "STM", "OTM", "DSTM", "DOTM".
+- `initial_smoothed` (default `nothing`): Fixes the initial smoothed level; None estimates it.
+- `alpha` (default `nothing`): Fixes the smoothing parameter; None estimates it.
+- `theta` (default `nothing`): Fixes the theta coefficient; None estimates it.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `info_` ([s,8]): Per-series fit summary; column 4 is the index of the chosen model in ("STM", "OTM", "DSTM", "DOTM").
+- `model_` ([s]): The theta model used for each series.
+"""
+const DynamicOptimizedTheta = Estimator{:DynamicOptimizedTheta}
+(::Type{Estimator{:DynamicOptimizedTheta}})(; season_length = _UNSET, decomposition_type = _UNSET, model = _UNSET, initial_smoothed = _UNSET, alpha = _UNSET, theta = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DynamicOptimizedTheta}, (season_length = season_length, decomposition_type = decomposition_type, model = model, initial_smoothed = initial_smoothed, alpha = alpha, theta = theta, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:DynamicOptimizedTheta}}) = false
+_param_names(::Type{Estimator{:DynamicOptimizedTheta}}) = ("season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device")
+const _A_DynamicOptimizedTheta = Dict{String,Tuple{Int64,Int64}}("info_" => (2, -1), "model_" => (1, -1))
+_attributes(::Type{Estimator{:DynamicOptimizedTheta}}) = _A_DynamicOptimizedTheta
+_attribute_names(::Type{Estimator{:DynamicOptimizedTheta}}) = (Symbol("info_"), Symbol("model_"))
+_methods(::Type{Estimator{:DynamicOptimizedTheta}}) = ("fit", "predict", "forecast")
+const _M_DynamicOptimizedTheta_fit = _Method("DynamicOptimizedTheta", "fit", :none, _NO_TYPES)
+fit!(model::DynamicOptimizedTheta, y = nothing; kwargs...) = _fit!(model, _M_DynamicOptimizedTheta_fit, nothing, y, nothing, kwargs)
+const _M_DynamicOptimizedTheta_predict = _Method("DynamicOptimizedTheta", "predict", :k, _NO_TYPES; call = :result)
+predict(model::DynamicOptimizedTheta; kwargs...) = _apply(model, _M_DynamicOptimizedTheta_predict, nothing, nothing, nothing, kwargs)
+const _M_DynamicOptimizedTheta_forecast = _Method("DynamicOptimizedTheta", "forecast", :k, _NO_TYPES)
+forecast!(model::DynamicOptimizedTheta, y = nothing; kwargs...) = _fit!(model, _M_DynamicOptimizedTheta_forecast, nothing, y, nothing, kwargs)
+export DynamicOptimizedTheta
+
+"""
+    ETS(; season_length, model, damped, alpha, beta, phi, gamma, numeric_mode, device)
+
+Exponential smoothing (ETS) with a fixed model.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `season_length` (default `1`): Number of observations per season; must be greater than 1 for a seasonal model and at most 58.
+- `model` (default `"AAN"`): Three letters: error (``A``/``M``), trend (``N``/``A``) and season (``N``/``A``/``M``).
+- `damped` (default `true`): Damp the trend. Requires a trend (``model[1] == "A"``).
+- `alpha` (default `nothing`): Fix the level smoothing parameter; None estimates it.
+- `beta` (default `nothing`): Fix the trend smoothing parameter; None estimates it.
+- `phi` (default `nothing`): Fix the damping parameter; None estimates it.
+- `gamma` (default `nothing`): Fix the seasonal smoothing parameter; None estimates it.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `info_` ([s,10]): Per-series fit summary.
+- `seasonal_states_` ([s,m]): Final seasonal states, for seasonal models only.
+"""
+const ETS = Estimator{:ETS}
+(::Type{Estimator{:ETS}})(; season_length = _UNSET, model = _UNSET, damped = _UNSET, alpha = _UNSET, beta = _UNSET, phi = _UNSET, gamma = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ETS}, (season_length = season_length, model = model, damped = damped, alpha = alpha, beta = beta, phi = phi, gamma = gamma, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:ETS}}) = false
+_param_names(::Type{Estimator{:ETS}}) = ("season_length", "model", "damped", "alpha", "beta", "phi", "gamma", "numeric_mode", "device")
+const _A_ETS = Dict{String,Tuple{Int64,Int64}}("info_" => (2, -1), "seasonal_states_" => (2, -1))
+_attributes(::Type{Estimator{:ETS}}) = _A_ETS
+_attribute_names(::Type{Estimator{:ETS}}) = (Symbol("info_"), Symbol("seasonal_states_"))
+_methods(::Type{Estimator{:ETS}}) = ("fit", "predict", "forecast")
+const _M_ETS_fit = _Method("ETS", "fit", :none, _NO_TYPES)
+fit!(model::ETS, y = nothing; kwargs...) = _fit!(model, _M_ETS_fit, nothing, y, nothing, kwargs)
+const _M_ETS_predict = _Method("ETS", "predict", :k, _NO_TYPES; call = :result)
+predict(model::ETS; kwargs...) = _apply(model, _M_ETS_predict, nothing, nothing, nothing, kwargs)
+const _M_ETS_forecast = _Method("ETS", "forecast", :k, _NO_TYPES)
+forecast!(model::ETS, y = nothing; kwargs...) = _fit!(model, _M_ETS_forecast, nothing, y, nothing, kwargs)
+export ETS
+
+"""
+    DampedETS(; season_length, error, alpha, beta, phi, numeric_mode, device)
+
+Holt's damped additive trend model, ETS(A,Ad,N).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `season_length` (default `1`): Number of observations per season (no season is fitted).
+- `error` (default `"A"`): Additive or multiplicative errors.
+- `alpha` (default `nothing`): Fix the level smoothing parameter; None estimates it.
+- `beta` (default `nothing`): Fix the trend smoothing parameter; None estimates it.
+- `phi` (default `nothing`): Fix the damping parameter; None estimates it.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `info_` ([s,10]): Per-series fit summary.
+"""
+const DampedETS = Estimator{:DampedETS}
+(::Type{Estimator{:DampedETS}})(; season_length = _UNSET, error = _UNSET, alpha = _UNSET, beta = _UNSET, phi = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DampedETS}, (season_length = season_length, error = error, alpha = alpha, beta = beta, phi = phi, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:DampedETS}}) = false
+_param_names(::Type{Estimator{:DampedETS}}) = ("season_length", "error", "alpha", "beta", "phi", "numeric_mode", "device")
+const _A_DampedETS = Dict{String,Tuple{Int64,Int64}}("info_" => (2, -1))
+_attributes(::Type{Estimator{:DampedETS}}) = _A_DampedETS
+_attribute_names(::Type{Estimator{:DampedETS}}) = (Symbol("info_"),)
+_methods(::Type{Estimator{:DampedETS}}) = ("fit", "predict", "forecast")
+const _M_DampedETS_fit = _Method("DampedETS", "fit", :none, _NO_TYPES)
+fit!(model::DampedETS, y = nothing; kwargs...) = _fit!(model, _M_DampedETS_fit, nothing, y, nothing, kwargs)
+const _M_DampedETS_predict = _Method("DampedETS", "predict", :k, _NO_TYPES; call = :result)
+predict(model::DampedETS; kwargs...) = _apply(model, _M_DampedETS_predict, nothing, nothing, nothing, kwargs)
+const _M_DampedETS_forecast = _Method("DampedETS", "forecast", :k, _NO_TYPES)
+forecast!(model::DampedETS, y = nothing; kwargs...) = _fit!(model, _M_DampedETS_forecast, nothing, y, nothing, kwargs)
+export DampedETS
+
+"""
+    CrostonClassic(; alias, numeric_mode)
+
+Croston's method for intermittent demand.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alias` (default `nothing`): A display name for the model, stored as ``alias``.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `mean_` ([s]): The fitted demand rate of each series; the point forecast.
+"""
+const CrostonClassic = Estimator{:CrostonClassic}
+(::Type{Estimator{:CrostonClassic}})(; alias = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:CrostonClassic}, (alias = alias, numeric_mode = numeric_mode), kwargs)
+_model_file(::Type{Estimator{:CrostonClassic}}) = false
+_param_names(::Type{Estimator{:CrostonClassic}}) = ("alias", "numeric_mode")
+const _A_CrostonClassic = Dict{String,Tuple{Int64,Int64}}("mean_" => (1, -1))
+_attributes(::Type{Estimator{:CrostonClassic}}) = _A_CrostonClassic
+_attribute_names(::Type{Estimator{:CrostonClassic}}) = (Symbol("mean_"),)
+_methods(::Type{Estimator{:CrostonClassic}}) = ("fit", "predict", "forecast")
+const _M_CrostonClassic_fit = _Method("CrostonClassic", "fit", :none, _NO_TYPES)
+fit!(model::CrostonClassic, y = nothing; kwargs...) = _fit!(model, _M_CrostonClassic_fit, nothing, y, nothing, kwargs)
+const _M_CrostonClassic_predict = _Method("CrostonClassic", "predict", :k, _NO_TYPES; call = :result)
+predict(model::CrostonClassic; kwargs...) = _apply(model, _M_CrostonClassic_predict, nothing, nothing, nothing, kwargs)
+const _M_CrostonClassic_forecast = _Method("CrostonClassic", "forecast", :k, _NO_TYPES)
+forecast!(model::CrostonClassic, y = nothing; kwargs...) = _fit!(model, _M_CrostonClassic_forecast, nothing, y, nothing, kwargs)
+export CrostonClassic
+
+"""
+    CrostonOptimized(; alias, numeric_mode)
+
+Croston's method with optimized smoothing parameters.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alias` (default `nothing`): A display name for the model, stored as ``alias``.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `mean_` ([s]): The fitted demand rate of each series; the point forecast.
+"""
+const CrostonOptimized = Estimator{:CrostonOptimized}
+(::Type{Estimator{:CrostonOptimized}})(; alias = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:CrostonOptimized}, (alias = alias, numeric_mode = numeric_mode), kwargs)
+_model_file(::Type{Estimator{:CrostonOptimized}}) = false
+_param_names(::Type{Estimator{:CrostonOptimized}}) = ("alias", "numeric_mode")
+const _A_CrostonOptimized = Dict{String,Tuple{Int64,Int64}}("mean_" => (1, -1))
+_attributes(::Type{Estimator{:CrostonOptimized}}) = _A_CrostonOptimized
+_attribute_names(::Type{Estimator{:CrostonOptimized}}) = (Symbol("mean_"),)
+_methods(::Type{Estimator{:CrostonOptimized}}) = ("fit", "predict", "forecast")
+const _M_CrostonOptimized_fit = _Method("CrostonOptimized", "fit", :none, _NO_TYPES)
+fit!(model::CrostonOptimized, y = nothing; kwargs...) = _fit!(model, _M_CrostonOptimized_fit, nothing, y, nothing, kwargs)
+const _M_CrostonOptimized_predict = _Method("CrostonOptimized", "predict", :k, _NO_TYPES; call = :result)
+predict(model::CrostonOptimized; kwargs...) = _apply(model, _M_CrostonOptimized_predict, nothing, nothing, nothing, kwargs)
+const _M_CrostonOptimized_forecast = _Method("CrostonOptimized", "forecast", :k, _NO_TYPES)
+forecast!(model::CrostonOptimized, y = nothing; kwargs...) = _fit!(model, _M_CrostonOptimized_forecast, nothing, y, nothing, kwargs)
+export CrostonOptimized
+
+"""
+    CrostonSBA(; alias, numeric_mode)
+
+Syntetos-Boylan approximation (SBA) of Croston's method.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alias` (default `nothing`): A display name for the model, stored as ``alias``.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `mean_` ([s]): The fitted demand rate of each series; the point forecast.
+"""
+const CrostonSBA = Estimator{:CrostonSBA}
+(::Type{Estimator{:CrostonSBA}})(; alias = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:CrostonSBA}, (alias = alias, numeric_mode = numeric_mode), kwargs)
+_model_file(::Type{Estimator{:CrostonSBA}}) = false
+_param_names(::Type{Estimator{:CrostonSBA}}) = ("alias", "numeric_mode")
+const _A_CrostonSBA = Dict{String,Tuple{Int64,Int64}}("mean_" => (1, -1))
+_attributes(::Type{Estimator{:CrostonSBA}}) = _A_CrostonSBA
+_attribute_names(::Type{Estimator{:CrostonSBA}}) = (Symbol("mean_"),)
+_methods(::Type{Estimator{:CrostonSBA}}) = ("fit", "predict", "forecast")
+const _M_CrostonSBA_fit = _Method("CrostonSBA", "fit", :none, _NO_TYPES)
+fit!(model::CrostonSBA, y = nothing; kwargs...) = _fit!(model, _M_CrostonSBA_fit, nothing, y, nothing, kwargs)
+const _M_CrostonSBA_predict = _Method("CrostonSBA", "predict", :k, _NO_TYPES; call = :result)
+predict(model::CrostonSBA; kwargs...) = _apply(model, _M_CrostonSBA_predict, nothing, nothing, nothing, kwargs)
+const _M_CrostonSBA_forecast = _Method("CrostonSBA", "forecast", :k, _NO_TYPES)
+forecast!(model::CrostonSBA, y = nothing; kwargs...) = _fit!(model, _M_CrostonSBA_forecast, nothing, y, nothing, kwargs)
+export CrostonSBA
+
+"""
+    GARCH(; p, o, q, mean, dist, power, numeric_mode, device)
+
+GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `p` (default `1`): Order of the lagged squared innovations (ARCH terms).
+- `o` (default `0`): Order of the asymmetric innovations; needs ``p > 0``.
+- `q` (default `1`): Order of the lagged conditional variance (GARCH terms).
+- `mean` (default `"Constant"`): Mean model: ``"Constant"`` or ``"Zero"``. Other arch mean models raise NotImplementedError. One of: "Constant", "Zero".
+- `dist` (default `"normal"`): Error distribution: ``"normal"`` (or ``"gaussian"``) or Student's t, ``"t"`` (or ``"studentst"``), whose degrees of freedom are estimated with the other parameters. Case is ignored. arch's skewed t and GED raise NotImplementedError. One of: "normal", "gaussian", "t", "studentst".
+- `power` (default `2.0`): Only 2.0 is supported (TARCH / APARCH powers raise NotImplementedError).
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `forecast`, `simulate`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `params_` ([s,c]): ``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then ``nu`` (the degrees of freedom) with Student's t errors.
+- `conditional_volatility_` ([s,o]): Fitted conditional volatility.
+- `loglikelihood_` ([s]): Maximized log-likelihood per series (Gaussian, or Student's t).
+- `n_iter_` ([s]): Nelder-Mead iterations used per series.
+"""
+const GARCH = Estimator{:GARCH}
+(::Type{Estimator{:GARCH}})(; p = _UNSET, o = _UNSET, q = _UNSET, mean = _UNSET, dist = _UNSET, power = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GARCH}, (p = p, o = o, q = q, mean = mean, dist = dist, power = power, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:GARCH}}) = false
+_param_names(::Type{Estimator{:GARCH}}) = ("p", "o", "q", "mean", "dist", "power", "numeric_mode", "device")
+const _A_GARCH = Dict{String,Tuple{Int64,Int64}}("params_" => (2, -1), "conditional_volatility_" => (2, -1), "loglikelihood_" => (1, -1), "n_iter_" => (1, -1))
+_attributes(::Type{Estimator{:GARCH}}) = _A_GARCH
+_attribute_names(::Type{Estimator{:GARCH}}) = (Symbol("params_"), Symbol("conditional_volatility_"), Symbol("loglikelihood_"), Symbol("n_iter_"))
+_methods(::Type{Estimator{:GARCH}}) = ("fit", "forecast", "simulate")
+const _M_GARCH_fit = _Method("GARCH", "fit", :none, _NO_TYPES)
+fit!(model::GARCH, y = nothing; kwargs...) = _fit!(model, _M_GARCH_fit, nothing, y, nothing, kwargs)
+const _M_GARCH_forecast = _Method("GARCH", "forecast", :k, _NO_TYPES; call = :result)
+forecast(model::GARCH; kwargs...) = _apply(model, _M_GARCH_forecast, nothing, nothing, nothing, kwargs)
+const _M_GARCH_simulate = _Method("GARCH", "simulate", :t, _NO_TYPES; call = :result, outputs = String["values", "volatility"])
+simulate(model::GARCH; kwargs...) = _apply(model, _M_GARCH_simulate, nothing, nothing, nothing, kwargs)
+export GARCH
+
+const _T_VAR = Dict{String,String}("endog" => "array")
+"""
+    VAR(; endog, exog, numeric_mode, device)
+
+Vector autoregression estimated by OLS.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `endog` (required): The multivariate series, (n_obs, n_variables), converted to float32 once.
+- `exog` (default `nothing`): Exogenous variables are not supported; anything other than None raises NotImplementedError.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `forecast`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `coefs` ([q,k]): Lag coefficient matrices stacked: rows ``i * neqs .. (i + 1) * neqs - 1`` are ``coefs[i]``, which multiplies ``y[t - i - 1]``.
+- `intercept` ([k]): Intercepts (zeros when ``trend="n"``).
+- `sigma_u` ([k,k]): Residual covariance.
+- `resid` ([t,k]): Residuals.
+- `fittedvalues` ([t,k]): In-sample fitted values.
+- `k_ar` (scalar): Lag order.
+- `k_trend` (scalar): 1 with an intercept, 0 without.
+- `neqs` (scalar): Number of variables.
+- `nobs` (scalar): Number of observations used, ``n_obs - k_ar``.
+- `df_resid` (scalar): Residual degrees of freedom.
+"""
+const VAR = Estimator{:VAR}
+(::Type{Estimator{:VAR}})(; endog, exog = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:VAR}, (endog = endog, exog = exog, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:VAR}}) = false
+_param_types(::Type{Estimator{:VAR}}) = _T_VAR
+_param_names(::Type{Estimator{:VAR}}) = ("endog", "exog", "numeric_mode", "device")
+const _A_VAR = Dict{String,Tuple{Int64,Int64}}("coefs" => (2, -1), "intercept" => (1, -1), "sigma_u" => (2, -1), "resid" => (2, -1), "fittedvalues" => (2, -1), "k_ar" => (0, 3), "k_trend" => (0, 3), "neqs" => (0, -1), "nobs" => (0, 3), "df_resid" => (0, 3))
+_attributes(::Type{Estimator{:VAR}}) = _A_VAR
+_attribute_names(::Type{Estimator{:VAR}}) = (Symbol("coefs"), Symbol("intercept"), Symbol("sigma_u"), Symbol("resid"), Symbol("fittedvalues"), Symbol("k_ar"), Symbol("k_trend"), Symbol("neqs"), Symbol("nobs"), Symbol("df_resid"))
+_methods(::Type{Estimator{:VAR}}) = ("fit", "forecast")
+const _M_VAR_fit = _Method("VAR", "fit", :none, _NO_TYPES)
+fit!(model::VAR; kwargs...) = _fit!(model, _M_VAR_fit, nothing, nothing, nothing, kwargs)
+const _M_VAR_forecast = _Method("VAR", "forecast", :k, _NO_TYPES)
+forecast(model::VAR, X; kwargs...) = _apply(model, _M_VAR_forecast, X, nothing, nothing, kwargs)
+export VAR
+
+const _T_STL = Dict{String,String}("endog" => "array")
+"""
+    STL(; endog, period, seasonal, trend, low_pass, seasonal_deg, trend_deg, low_pass_deg, robust, seasonal_jump, trend_jump, low_pass_jump, numeric_mode, device)
+
+Season-Trend decomposition using Loess.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `endog` (required): The series, (n_obs,) or (batch_size, n_obs), converted to float32 once.
+- `period` (default `nothing`): Periodicity of the season, at least 2. Required: None raises ValueError.
+- `seasonal` (default `7`): Length of the seasonal smoother (odd).
+- `trend` (default `nothing`): Length of the trend smoother. None uses statsmodels' default, the smallest odd integer at least ``1.5 * period / (1 - 1.5 / seasonal)``.
+- `low_pass` (default `nothing`): Length of the low-pass filter. None uses the smallest odd integer greater than ``period``.
+- `seasonal_deg` (default `1`): Degree of the seasonal Loess fit (0 constant, 1 linear).
+- `trend_deg` (default `1`): Degree of the trend Loess fit (0 constant, 1 linear).
+- `low_pass_deg` (default `1`): Degree of the low-pass Loess fit (0 constant, 1 linear).
+- `robust` (default `false`): Use robust fitting with outer iterations and robustness weights.
+- `seasonal_jump` (default `1`): Evaluate the seasonal smoother every ``seasonal_jump`` points and interpolate between.
+- `trend_jump` (default `1`): Evaluate the trend smoother every ``trend_jump`` points and interpolate between.
+- `low_pass_jump` (default `1`): Evaluate the low-pass filter every ``low_pass_jump`` points and interpolate between.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the decomposition runs. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `observed` ([s,o]): The input series (DecomposeResult.observed).
+- `seasonal` ([s,o]): The seasonal component (DecomposeResult.seasonal).
+- `trend` ([s,o]): The trend component (DecomposeResult.trend).
+- `resid` ([s,o]): The residual component (DecomposeResult.resid).
+- `weights` ([s,o]): The robustness weights (DecomposeResult.weights).
+- `config` ([c]): The decomposition settings, in this order: period, seasonal, seasonal_deg, seasonal_jump, trend, trend_deg, trend_jump, low_pass, low_pass_deg, low_pass_jump, robust (1 or 0). trend and low_pass are the lengths used (statsmodels' defaults when None was given).
+"""
+const STL = Estimator{:STL}
+(::Type{Estimator{:STL}})(; endog, period = _UNSET, seasonal = _UNSET, trend = _UNSET, low_pass = _UNSET, seasonal_deg = _UNSET, trend_deg = _UNSET, low_pass_deg = _UNSET, robust = _UNSET, seasonal_jump = _UNSET, trend_jump = _UNSET, low_pass_jump = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:STL}, (endog = endog, period = period, seasonal = seasonal, trend = trend, low_pass = low_pass, seasonal_deg = seasonal_deg, trend_deg = trend_deg, low_pass_deg = low_pass_deg, robust = robust, seasonal_jump = seasonal_jump, trend_jump = trend_jump, low_pass_jump = low_pass_jump, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:STL}}) = false
+_param_types(::Type{Estimator{:STL}}) = _T_STL
+_param_names(::Type{Estimator{:STL}}) = ("endog", "period", "seasonal", "trend", "low_pass", "seasonal_deg", "trend_deg", "low_pass_deg", "robust", "seasonal_jump", "trend_jump", "low_pass_jump", "numeric_mode", "device")
+const _A_STL = Dict{String,Tuple{Int64,Int64}}("observed" => (2, -1), "seasonal" => (2, -1), "trend" => (2, -1), "resid" => (2, -1), "weights" => (2, -1), "config" => (1, -1))
+_attributes(::Type{Estimator{:STL}}) = _A_STL
+_attribute_names(::Type{Estimator{:STL}}) = (Symbol("observed"), Symbol("seasonal"), Symbol("trend"), Symbol("resid"), Symbol("weights"), Symbol("config"))
+_methods(::Type{Estimator{:STL}}) = ("fit",)
+const _M_STL_fit = _Method("STL", "fit", :none, _NO_TYPES; result_object = String["observed", "seasonal", "trend", "resid", "weights"])
+fit!(model::STL; kwargs...) = _result_object(model, _M_STL_fit, _fit!(model, _M_STL_fit, nothing, nothing, nothing, kwargs))
+export STL
+
+const _T_ExponentialSmoothing = Dict{String,String}("endog" => "array")
+"""
+    ExponentialSmoothing(; endog, seasonal, seasonal_periods, start_periods, ts_num, eps, initialization_method, device)
+
+Holt-Winters exponential smoothing for a batch of seasonal series.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `endog` (required): The series, one per row; 1-D is one series. Its length must be at least ``start_periods * seasonal_periods``.
+- `seasonal` (default `"additive"`): Seasonal component type. One of: "additive", "add", "multiplicative", "mul".
+- `seasonal_periods` (default `2`): Season length, at least 2.
+- `start_periods` (default `2`): Seasons used to seed the initial states, between 2 and ``seasonal_periods``.
+- `ts_num` (default `1`): Number of series; must match ``endog``.
+- `eps` (default `0.00224`): Optimizer tolerance, greater than 0 (cuML's default).
+- `initialization_method` (default `"estimated"`): How initial states are found: ``"estimated"`` (jointly with the smoothing parameters) or ``"heuristic"`` / ``"cuml"`` (cuML's moving-average start). One of: "estimated", "heuristic", "cuml".
+- `device` (default `nothing`): Where the model is fitted and forecasts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `forecast`, `score`, `get_level`, `get_trend`, `get_season`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `level_` ([s,t]): Fitted level component, one row per series.
+- `trend_` ([s,t]): Fitted trend component, one row per series.
+- `season_` ([s,t]): Fitted season component, one row per series.
+- `sse_` ([s]): Sum of squared errors per series.
+- `alpha_` ([s]): Fitted level smoothing parameter per series.
+- `beta_` ([s]): Fitted trend smoothing parameter per series.
+- `gamma_` ([s]): Fitted season smoothing parameter per series.
+- `n_iter_` ([s]): Optimizer iterations per series.
+- `criterion_` ([s]): Why the optimizer stopped, per series.
+"""
+const ExponentialSmoothing = Estimator{:ExponentialSmoothing}
+(::Type{Estimator{:ExponentialSmoothing}})(; endog, seasonal = _UNSET, seasonal_periods = _UNSET, start_periods = _UNSET, ts_num = _UNSET, eps = _UNSET, initialization_method = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ExponentialSmoothing}, (endog = endog, seasonal = seasonal, seasonal_periods = seasonal_periods, start_periods = start_periods, ts_num = ts_num, eps = eps, initialization_method = initialization_method, device = device), kwargs)
+_model_file(::Type{Estimator{:ExponentialSmoothing}}) = false
+_param_types(::Type{Estimator{:ExponentialSmoothing}}) = _T_ExponentialSmoothing
+_param_names(::Type{Estimator{:ExponentialSmoothing}}) = ("endog", "seasonal", "seasonal_periods", "start_periods", "ts_num", "eps", "initialization_method", "device")
+const _A_ExponentialSmoothing = Dict{String,Tuple{Int64,Int64}}("level_" => (2, -1), "trend_" => (2, -1), "season_" => (2, -1), "sse_" => (1, -1), "alpha_" => (1, -1), "beta_" => (1, -1), "gamma_" => (1, -1), "n_iter_" => (1, -1), "criterion_" => (1, -1))
+_attributes(::Type{Estimator{:ExponentialSmoothing}}) = _A_ExponentialSmoothing
+_attribute_names(::Type{Estimator{:ExponentialSmoothing}}) = (Symbol("level_"), Symbol("trend_"), Symbol("season_"), Symbol("sse_"), Symbol("alpha_"), Symbol("beta_"), Symbol("gamma_"), Symbol("n_iter_"), Symbol("criterion_"))
+_methods(::Type{Estimator{:ExponentialSmoothing}}) = ("fit", "predict", "forecast", "score", "get_level", "get_trend", "get_season")
+const _M_ExponentialSmoothing_fit = _Method("ExponentialSmoothing", "fit", :none, _NO_TYPES)
+fit!(model::ExponentialSmoothing; kwargs...) = _fit!(model, _M_ExponentialSmoothing_fit, nothing, nothing, nothing, kwargs)
+const _M_ExponentialSmoothing_predict = _Method("ExponentialSmoothing", "predict", :k, _NO_TYPES; call = :result)
+predict(model::ExponentialSmoothing; kwargs...) = _apply(model, _M_ExponentialSmoothing_predict, nothing, nothing, nothing, kwargs)
+const _M_ExponentialSmoothing_forecast = _Method("ExponentialSmoothing", "forecast", :k, _NO_TYPES; call = :result)
+forecast(model::ExponentialSmoothing; kwargs...) = _apply(model, _M_ExponentialSmoothing_forecast, nothing, nothing, nothing, kwargs)
+const _M_ExponentialSmoothing_score = _Method("ExponentialSmoothing", "score", :one, _NO_TYPES; call = :result)
+score(model::ExponentialSmoothing; kwargs...) = _apply(model, _M_ExponentialSmoothing_score, nothing, nothing, nothing, kwargs)
+const _M_ExponentialSmoothing_get_level = _Method("ExponentialSmoothing", "get_level", :k, _NO_TYPES; call = :result)
+get_level(model::ExponentialSmoothing; kwargs...) = _apply(model, _M_ExponentialSmoothing_get_level, nothing, nothing, nothing, kwargs)
+const _M_ExponentialSmoothing_get_trend = _Method("ExponentialSmoothing", "get_trend", :k, _NO_TYPES; call = :result)
+get_trend(model::ExponentialSmoothing; kwargs...) = _apply(model, _M_ExponentialSmoothing_get_trend, nothing, nothing, nothing, kwargs)
+const _M_ExponentialSmoothing_get_season = _Method("ExponentialSmoothing", "get_season", :k, _NO_TYPES; call = :result)
+get_season(model::ExponentialSmoothing; kwargs...) = _apply(model, _M_ExponentialSmoothing_get_season, nothing, nothing, nothing, kwargs)
+export ExponentialSmoothing
+
+const _T_AutoARIMA = Dict{String,String}("endog" => "array")
+"""
+    AutoARIMA(; endog, device)
+
+Automatic ARIMA order selection for a batch of series.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `endog` (required): The series, (batch_size, n_obs) or (n_obs,), converted to float32 once.
+- `device` (default `nothing`): Where the search, fits and forecasts run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`search!`, `fit!`, `predict`, `forecast`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `d_` ([s]): Differencing order chosen for each series. Set by search.
+- `order_` ([s,c]): Chosen (p, d, q, P, D, Q, s, k) per series, k 1 with an intercept. Set by search.
+- `ic_` ([s]): Information criterion of the chosen order. Set by search.
+- `models` ([m,c]): Distinct chosen models, one row (p, d, q, P, D, Q, s, k) each, in the order they were tried.
+"""
+const AutoARIMA = Estimator{:AutoARIMA}
+(::Type{Estimator{:AutoARIMA}})(; endog, device = _UNSET, kwargs...) = _construct(Estimator{:AutoARIMA}, (endog = endog, device = device), kwargs)
+_model_file(::Type{Estimator{:AutoARIMA}}) = false
+_param_types(::Type{Estimator{:AutoARIMA}}) = _T_AutoARIMA
+_param_names(::Type{Estimator{:AutoARIMA}}) = ("endog", "device")
+const _A_AutoARIMA = Dict{String,Tuple{Int64,Int64}}("d_" => (1, -1), "order_" => (2, -1), "ic_" => (1, -1), "models" => (2, -1))
+_attributes(::Type{Estimator{:AutoARIMA}}) = _A_AutoARIMA
+_attribute_names(::Type{Estimator{:AutoARIMA}}) = (Symbol("d_"), Symbol("order_"), Symbol("ic_"), Symbol("models"))
+_methods(::Type{Estimator{:AutoARIMA}}) = ("search", "fit", "predict", "forecast")
+const _M_AutoARIMA_search = _Method("AutoARIMA", "search", :none, Dict{String,String}("d" => "int|list", "D" => "int|list", "p" => "int|list", "q" => "int|list", "P" => "int|list", "Q" => "int|list", "fit_intercept" => "bool|str|list"))
+search!(model::AutoARIMA; kwargs...) = _fit!(model, _M_AutoARIMA_search, nothing, nothing, nothing, kwargs)
+const _M_AutoARIMA_fit = _Method("AutoARIMA", "fit", :none, _NO_TYPES)
+fit!(model::AutoARIMA; kwargs...) = _fit!(model, _M_AutoARIMA_fit, nothing, nothing, nothing, kwargs)
+const _M_AutoARIMA_predict = _Method("AutoARIMA", "predict", :t, _NO_TYPES; call = :result)
+predict(model::AutoARIMA; kwargs...) = _apply(model, _M_AutoARIMA_predict, nothing, nothing, nothing, kwargs)
+const _M_AutoARIMA_forecast = _Method("AutoARIMA", "forecast", :k, _NO_TYPES; call = :result)
+forecast(model::AutoARIMA; kwargs...) = _apply(model, _M_AutoARIMA_forecast, nothing, nothing, nothing, kwargs)
+export AutoARIMA
+
+const _T_ProphetForecaster = Dict{String,String}("changepoints" => "array|list|None")
+"""
+    ProphetForecaster(; growth, changepoints, n_changepoints, changepoint_range, yearly_seasonality, weekly_seasonality, daily_seasonality, seasonality_mode, seasonality_prior_scale, holidays_prior_scale, changepoint_prior_scale, max_iter, numeric_mode, device)
+
+Prophet-style additive or multiplicative forecaster with linear growth.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `growth` (default `"linear"`): Trend type; only ``"linear"`` (``"logistic"`` and ``"flat"`` raise NotImplementedError). One of: "linear".
+- `changepoints` (default `nothing`): Explicit changepoint times (same units as ``t``); they must fall within the training data. None places ``n_changepoints`` automatically.
+- `n_changepoints` (default `25`): Number of automatic changepoints.
+- `changepoint_range` (default `0.8`): Fraction of the history in which automatic changepoints are placed.
+- `yearly_seasonality` (default `"auto"`): ``"auto"`` applies Prophet's rule (on when the history spans two years), True forces it on with order 10, False turns it off, and an int turns it on with that Fourier order. One of: "auto".
+- `weekly_seasonality` (default `"auto"`): ``"auto"`` applies Prophet's rule (on when the history spans two weeks at sub-weekly spacing), True forces it on with order 3, False turns it off, and an int turns it on with that Fourier order. One of: "auto".
+- `daily_seasonality` (default `"auto"`): ``"auto"`` applies Prophet's rule (on when the history spans two days at sub-daily spacing), True forces it on with order 4, False turns it off, and an int turns it on with that Fourier order. One of: "auto".
+- `seasonality_mode` (default `"additive"`): How seasonalities and holidays combine with the trend: ``"additive"`` or ``"multiplicative"``. One of: "additive", "multiplicative".
+- `seasonality_prior_scale` (default `10.0`): Prior scale of the seasonal coefficients.
+- `holidays_prior_scale` (default `10.0`): Prior scale of the holiday coefficients.
+- `changepoint_prior_scale` (default `0.05`): Prior scale of the trend changes (smaller is smoother).
+- `max_iter` (default `2000`): Maximum L-BFGS iterations.
+- `numeric_mode` (default `nothing`): Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted and forecasts. None uses this installation's device, ``"cpu"`` runs on the CPU and ``"gpu"`` requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `seasonalities` ([3]): Seasonalities in use, by name, in the model's order: the items alternate a name and its period, Fourier order and prior scale.
+- `changepoints_t_` ([c]): Changepoint times on the scaled [0, 1] time axis.
+- `params_` ([s,p]): Fitted parameters per series: growth, offset, noise, one per changepoint, one per seasonal and holiday column.
+- `objective_` ([s]): Final objective value per series.
+- `n_iter_` ([s]): L-BFGS iterations per series.
+- `trend_` ([s,m]): Trend component at the times of the last predict call.
+- `info_` ([s,4]): Fit diagnostics per series: y scale, objective, iterations and 0.
+- `start_` (scalar): First time of the history, in days.
+- `t_scale_` (scalar): Span of the history in days (1 for a single instant).
+"""
+const ProphetForecaster = Estimator{:ProphetForecaster}
+(::Type{Estimator{:ProphetForecaster}})(; growth = _UNSET, changepoints = _UNSET, n_changepoints = _UNSET, changepoint_range = _UNSET, yearly_seasonality = _UNSET, weekly_seasonality = _UNSET, daily_seasonality = _UNSET, seasonality_mode = _UNSET, seasonality_prior_scale = _UNSET, holidays_prior_scale = _UNSET, changepoint_prior_scale = _UNSET, max_iter = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ProphetForecaster}, (growth = growth, changepoints = changepoints, n_changepoints = n_changepoints, changepoint_range = changepoint_range, yearly_seasonality = yearly_seasonality, weekly_seasonality = weekly_seasonality, daily_seasonality = daily_seasonality, seasonality_mode = seasonality_mode, seasonality_prior_scale = seasonality_prior_scale, holidays_prior_scale = holidays_prior_scale, changepoint_prior_scale = changepoint_prior_scale, max_iter = max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:ProphetForecaster}}) = false
+_param_types(::Type{Estimator{:ProphetForecaster}}) = _T_ProphetForecaster
+_param_names(::Type{Estimator{:ProphetForecaster}}) = ("growth", "changepoints", "n_changepoints", "changepoint_range", "yearly_seasonality", "weekly_seasonality", "daily_seasonality", "seasonality_mode", "seasonality_prior_scale", "holidays_prior_scale", "changepoint_prior_scale", "max_iter", "numeric_mode", "device")
+const _A_ProphetForecaster = Dict{String,Tuple{Int64,Int64}}("seasonalities" => (-1, -1), "changepoints_t_" => (1, -1), "params_" => (2, -1), "objective_" => (1, -1), "n_iter_" => (1, -1), "trend_" => (2, -1), "info_" => (2, -1), "start_" => (0, -1), "t_scale_" => (0, -1))
+_attributes(::Type{Estimator{:ProphetForecaster}}) = _A_ProphetForecaster
+_attribute_names(::Type{Estimator{:ProphetForecaster}}) = (Symbol("seasonalities"), Symbol("changepoints_t_"), Symbol("params_"), Symbol("objective_"), Symbol("n_iter_"), Symbol("trend_"), Symbol("info_"), Symbol("start_"), Symbol("t_scale_"))
+_methods(::Type{Estimator{:ProphetForecaster}}) = ("fit", "predict")
+const _M_ProphetForecaster_fit = _Method("ProphetForecaster", "fit", :none, Dict{String,String}("holidays" => "array|list|None"); x_dtype = :given)
+fit!(model::ProphetForecaster, X, y = nothing; kwargs...) = _fit!(model, _M_ProphetForecaster_fit, X, y, nothing, kwargs)
+const _M_ProphetForecaster_predict = _Method("ProphetForecaster", "predict", :k, Dict{String,String}("holidays" => "array|list|None"); x_dtype = :given)
+predict(model::ProphetForecaster, X; kwargs...) = _apply(model, _M_ProphetForecaster_predict, X, nothing, nothing, kwargs)
+export ProphetForecaster
 
 const _T_RandomForestClassifier = Dict{String,String}("class_weight" => "str|dict|None")
 """
@@ -1281,7 +4289,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `inference_engine` (default `"auto"`): How `predict` reduces over trees. One of: "auto", "sequential", "parallel_groves".
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `score`, `apply`, `staged_predict`
+`fit!`, `predict`, `predict_proba`, `score`, `apply`, `staged_predict`, `predict_with_leaves`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `fit_loop_` ([2]): The number of trees the last fit's loop built and the time in milliseconds the loop took.
@@ -1300,7 +4308,7 @@ _param_names(::Type{Estimator{:RandomForestClassifier}}) = ("n_estimators", "cri
 const _A_RandomForestClassifier = Dict{String,Tuple{Int64,Int64}}("fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "n_classes_" => (0, -1), "classes_" => (1, -1), "oob_score_" => (0, -1), "oob_decision_function_" => (2, -1))
 _attributes(::Type{Estimator{:RandomForestClassifier}}) = _A_RandomForestClassifier
 _attribute_names(::Type{Estimator{:RandomForestClassifier}}) = (Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
-_methods(::Type{Estimator{:RandomForestClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict")
+_methods(::Type{Estimator{:RandomForestClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_RandomForestClassifier_fit = _Method("RandomForestClassifier", "fit", :none, _NO_TYPES)
 fit!(model::RandomForestClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestClassifier_fit, X, y, sample_weight, kwargs)
 const _M_RandomForestClassifier_predict = _Method("RandomForestClassifier", "predict", :one, _NO_TYPES)
@@ -1309,10 +4317,12 @@ const _M_RandomForestClassifier_predict_proba = _Method("RandomForestClassifier"
 predict_proba(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_RandomForestClassifier_score = _Method("RandomForestClassifier", "score", :none, _NO_TYPES)
 score(model::RandomForestClassifier, X, y = nothing; kwargs...) = _apply(model, _M_RandomForestClassifier_score, X, y, nothing, kwargs)
-const _M_RandomForestClassifier_apply = _Method("RandomForestClassifier", "apply", :t, _NO_TYPES)
+const _M_RandomForestClassifier_apply = _Method("RandomForestClassifier", "apply", :t, _NO_TYPES; positions = String["apply"])
 apply(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_apply, X, nothing, nothing, kwargs)
 const _M_RandomForestClassifier_staged_predict = _Method("RandomForestClassifier", "staged_predict", :k, _NO_TYPES)
 staged_predict(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_staged_predict, X, nothing, nothing, kwargs)
+const _M_RandomForestClassifier_predict_with_leaves = _Method("RandomForestClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+predict_with_leaves(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict_with_leaves, X, nothing, nothing, kwargs)
 export RandomForestClassifier
 
 """
@@ -1349,7 +4359,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `inference_engine` (default `"auto"`): How `predict` reduces over trees. One of: "auto", "sequential", "parallel_groves".
 
 # Methods
-`fit!`, `predict`, `score`, `apply`, `staged_predict`
+`fit!`, `predict`, `score`, `apply`, `staged_predict`, `predict_with_leaves`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `fit_loop_` ([2]): The number of trees the last fit's loop built and the time in milliseconds the loop took.
@@ -1365,17 +4375,19 @@ _param_names(::Type{Estimator{:RandomForestRegressor}}) = ("n_estimators", "crit
 const _A_RandomForestRegressor = Dict{String,Tuple{Int64,Int64}}("fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "oob_score_" => (0, -1), "oob_prediction_" => (1, -1))
 _attributes(::Type{Estimator{:RandomForestRegressor}}) = _A_RandomForestRegressor
 _attribute_names(::Type{Estimator{:RandomForestRegressor}}) = (Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_prediction_"))
-_methods(::Type{Estimator{:RandomForestRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict")
+_methods(::Type{Estimator{:RandomForestRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_RandomForestRegressor_fit = _Method("RandomForestRegressor", "fit", :none, _NO_TYPES)
 fit!(model::RandomForestRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestRegressor_fit, X, y, sample_weight, kwargs)
 const _M_RandomForestRegressor_predict = _Method("RandomForestRegressor", "predict", :one, _NO_TYPES)
 predict(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_predict, X, nothing, nothing, kwargs)
 const _M_RandomForestRegressor_score = _Method("RandomForestRegressor", "score", :none, _NO_TYPES)
 score(model::RandomForestRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RandomForestRegressor_score, X, y, sample_weight, kwargs)
-const _M_RandomForestRegressor_apply = _Method("RandomForestRegressor", "apply", :t, _NO_TYPES)
+const _M_RandomForestRegressor_apply = _Method("RandomForestRegressor", "apply", :t, _NO_TYPES; positions = String["apply"])
 apply(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_apply, X, nothing, nothing, kwargs)
 const _M_RandomForestRegressor_staged_predict = _Method("RandomForestRegressor", "staged_predict", :k, _NO_TYPES)
 staged_predict(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_staged_predict, X, nothing, nothing, kwargs)
+const _M_RandomForestRegressor_predict_with_leaves = _Method("RandomForestRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+predict_with_leaves(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_predict_with_leaves, X, nothing, nothing, kwargs)
 export RandomForestRegressor
 
 const _T_GradientBoosting = Dict{String,String}("cat_features" => "array|tuple|None", "one_hot_features" => "array|tuple|None", "class_weights" => "array|tuple|None", "monotone_constraints" => "array|tuple|dict|str|None", "interaction_constraints" => "array|str|None")
@@ -1442,7 +4454,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `predict_classes`
+`fit!`, `predict`, `predict_proba`, `predict_classes`, `get_tree_leaf_counts`, `get_leaf_values`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen in `fit`.
@@ -1457,12 +4469,15 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GradientBoosting = Estimator{:GradientBoosting}
 (::Type{Estimator{:GradientBoosting}})(; loss = _UNSET, n_estimators = _UNSET, max_depth = _UNSET, learning_rate = _UNSET, l2_leaf_reg = _UNSET, border_count = _UNSET, random_state = _UNSET, loss_alpha = _UNSET, loss_q = _UNSET, loss_delta = _UNSET, loss_variance_power = _UNSET, loss_border = _UNSET, leaf_estimation_method = _UNSET, leaf_estimation_iterations = _UNSET, bootstrap_type = _UNSET, bagging_temperature = _UNSET, subsample = _UNSET, cat_features = _UNSET, one_hot_features = _UNSET, od_type = _UNSET, od_pvalue = _UNSET, od_wait = _UNSET, use_best_model = _UNSET, best_model_min_trees = _UNSET, score_function = _UNSET, nan_mode = _UNSET, random_strength = _UNSET, use_pointwise_searcher = _UNSET, boost_from_average = _UNSET, border_build_max_samples = _UNSET, class_weights = _UNSET, permutation_count = _UNSET, ctr_estimation_permutation_id = _UNSET, grow_policy = _UNSET, max_leaves = _UNSET, min_data_in_leaf = _UNSET, min_split_gain = _UNSET, min_child_hessian = _UNSET, feature_fraction = _UNSET, feature_border_type = _UNSET, boosting_type = _UNSET, fold_len_multiplier = _UNSET, fold_permutation_block = _UNSET, max_ctr_complexity = _UNSET, monotone_constraints = _UNSET, interaction_constraints = _UNSET, reg_alpha = _UNSET, max_delta_step = _UNSET, scale_pos_weight = _UNSET, monotone_constraints_method = _UNSET, monotone_penalty = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GradientBoosting}, (loss = loss, n_estimators = n_estimators, max_depth = max_depth, learning_rate = learning_rate, l2_leaf_reg = l2_leaf_reg, border_count = border_count, random_state = random_state, loss_alpha = loss_alpha, loss_q = loss_q, loss_delta = loss_delta, loss_variance_power = loss_variance_power, loss_border = loss_border, leaf_estimation_method = leaf_estimation_method, leaf_estimation_iterations = leaf_estimation_iterations, bootstrap_type = bootstrap_type, bagging_temperature = bagging_temperature, subsample = subsample, cat_features = cat_features, one_hot_features = one_hot_features, od_type = od_type, od_pvalue = od_pvalue, od_wait = od_wait, use_best_model = use_best_model, best_model_min_trees = best_model_min_trees, score_function = score_function, nan_mode = nan_mode, random_strength = random_strength, use_pointwise_searcher = use_pointwise_searcher, boost_from_average = boost_from_average, border_build_max_samples = border_build_max_samples, class_weights = class_weights, permutation_count = permutation_count, ctr_estimation_permutation_id = ctr_estimation_permutation_id, grow_policy = grow_policy, max_leaves = max_leaves, min_data_in_leaf = min_data_in_leaf, min_split_gain = min_split_gain, min_child_hessian = min_child_hessian, feature_fraction = feature_fraction, feature_border_type = feature_border_type, boosting_type = boosting_type, fold_len_multiplier = fold_len_multiplier, fold_permutation_block = fold_permutation_block, max_ctr_complexity = max_ctr_complexity, monotone_constraints = monotone_constraints, interaction_constraints = interaction_constraints, reg_alpha = reg_alpha, max_delta_step = max_delta_step, scale_pos_weight = scale_pos_weight, monotone_constraints_method = monotone_constraints_method, monotone_penalty = monotone_penalty, numeric_mode = numeric_mode, device = device), kwargs)
+_positions(::Type{Estimator{:GradientBoosting}}) = ("best_iteration_",)
+_position_params(::Type{Estimator{:GradientBoosting}}) = ("cat_features", "one_hot_features",)
+_model_file(::Type{Estimator{:GradientBoosting}}) = false
 _param_types(::Type{Estimator{:GradientBoosting}}) = _T_GradientBoosting
 _param_names(::Type{Estimator{:GradientBoosting}}) = ("loss", "n_estimators", "max_depth", "learning_rate", "l2_leaf_reg", "border_count", "random_state", "loss_alpha", "loss_q", "loss_delta", "loss_variance_power", "loss_border", "leaf_estimation_method", "leaf_estimation_iterations", "bootstrap_type", "bagging_temperature", "subsample", "cat_features", "one_hot_features", "od_type", "od_pvalue", "od_wait", "use_best_model", "best_model_min_trees", "score_function", "nan_mode", "random_strength", "use_pointwise_searcher", "boost_from_average", "border_build_max_samples", "class_weights", "permutation_count", "ctr_estimation_permutation_id", "grow_policy", "max_leaves", "min_data_in_leaf", "min_split_gain", "min_child_hessian", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier", "fold_permutation_block", "max_ctr_complexity", "monotone_constraints", "interaction_constraints", "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty", "numeric_mode", "device")
 const _A_GradientBoosting = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "bias_" => (0, -1), "best_iteration_" => (0, -1), "stopped_early_" => (0, -1), "learning_rate_" => (0, -1), "loss_curve_" => (1, -1), "test_loss_curve_" => (1, -1), "boosting_type_" => (0, -1))
 _attributes(::Type{Estimator{:GradientBoosting}}) = _A_GradientBoosting
 _attribute_names(::Type{Estimator{:GradientBoosting}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("bias_"), Symbol("best_iteration_"), Symbol("stopped_early_"), Symbol("learning_rate_"), Symbol("loss_curve_"), Symbol("test_loss_curve_"), Symbol("boosting_type_"))
-_methods(::Type{Estimator{:GradientBoosting}}) = ("fit", "predict", "predict_proba", "predict_classes")
+_methods(::Type{Estimator{:GradientBoosting}}) = ("fit", "predict", "predict_proba", "predict_classes", "get_tree_leaf_counts", "get_leaf_values")
 const _M_GradientBoosting_fit = _Method("GradientBoosting", "fit", :none, _NO_TYPES)
 fit!(model::GradientBoosting, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GradientBoosting_fit, X, y, sample_weight, kwargs)
 const _M_GradientBoosting_predict = _Method("GradientBoosting", "predict", :k, _NO_TYPES)
@@ -1471,6 +4486,10 @@ const _M_GradientBoosting_predict_proba = _Method("GradientBoosting", "predict_p
 predict_proba(model::GradientBoosting, X; kwargs...) = _apply(model, _M_GradientBoosting_predict_proba, X, nothing, nothing, kwargs)
 const _M_GradientBoosting_predict_classes = _Method("GradientBoosting", "predict_classes", :one, _NO_TYPES)
 predict_classes(model::GradientBoosting, X; kwargs...) = _apply(model, _M_GradientBoosting_predict_classes, X, nothing, nothing, kwargs)
+const _M_GradientBoosting_get_tree_leaf_counts = _Method("GradientBoosting", "get_tree_leaf_counts", :none, _NO_TYPES; call = :result, outputs = String["leaf_counts"])
+get_tree_leaf_counts(model::GradientBoosting; kwargs...) = _apply(model, _M_GradientBoosting_get_tree_leaf_counts, nothing, nothing, nothing, kwargs)
+const _M_GradientBoosting_get_leaf_values = _Method("GradientBoosting", "get_leaf_values", :none, _NO_TYPES; call = :result, outputs = String["leaf_values"])
+get_leaf_values(model::GradientBoosting; kwargs...) = _apply(model, _M_GradientBoosting_get_leaf_values, nothing, nothing, nothing, kwargs)
 export GradientBoosting
 
 const _T_GradientBoostingClassifier = Dict{String,String}("class_weights" => "array|tuple|None", "monotone_constraints" => "array|tuple|dict|str|None", "interaction_constraints" => "array|str|None")
@@ -1541,6 +4560,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GradientBoostingClassifier = Estimator{:GradientBoostingClassifier}
 (::Type{Estimator{:GradientBoostingClassifier}})(; n_estimators = _UNSET, max_depth = _UNSET, learning_rate = _UNSET, l2_leaf_reg = _UNSET, border_count = _UNSET, random_state = _UNSET, leaf_estimation_method = _UNSET, leaf_estimation_iterations = _UNSET, bootstrap_type = _UNSET, bagging_temperature = _UNSET, subsample = _UNSET, od_type = _UNSET, od_pvalue = _UNSET, od_wait = _UNSET, use_best_model = _UNSET, best_model_min_trees = _UNSET, score_function = _UNSET, nan_mode = _UNSET, random_strength = _UNSET, use_pointwise_searcher = _UNSET, boost_from_average = _UNSET, border_build_max_samples = _UNSET, class_weights = _UNSET, grow_policy = _UNSET, max_leaves = _UNSET, min_data_in_leaf = _UNSET, min_split_gain = _UNSET, min_child_hessian = _UNSET, feature_fraction = _UNSET, feature_border_type = _UNSET, boosting_type = _UNSET, fold_len_multiplier = _UNSET, fold_permutation_block = _UNSET, monotone_constraints = _UNSET, interaction_constraints = _UNSET, reg_alpha = _UNSET, max_delta_step = _UNSET, scale_pos_weight = _UNSET, monotone_constraints_method = _UNSET, monotone_penalty = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GradientBoostingClassifier}, (n_estimators = n_estimators, max_depth = max_depth, learning_rate = learning_rate, l2_leaf_reg = l2_leaf_reg, border_count = border_count, random_state = random_state, leaf_estimation_method = leaf_estimation_method, leaf_estimation_iterations = leaf_estimation_iterations, bootstrap_type = bootstrap_type, bagging_temperature = bagging_temperature, subsample = subsample, od_type = od_type, od_pvalue = od_pvalue, od_wait = od_wait, use_best_model = use_best_model, best_model_min_trees = best_model_min_trees, score_function = score_function, nan_mode = nan_mode, random_strength = random_strength, use_pointwise_searcher = use_pointwise_searcher, boost_from_average = boost_from_average, border_build_max_samples = border_build_max_samples, class_weights = class_weights, grow_policy = grow_policy, max_leaves = max_leaves, min_data_in_leaf = min_data_in_leaf, min_split_gain = min_split_gain, min_child_hessian = min_child_hessian, feature_fraction = feature_fraction, feature_border_type = feature_border_type, boosting_type = boosting_type, fold_len_multiplier = fold_len_multiplier, fold_permutation_block = fold_permutation_block, monotone_constraints = monotone_constraints, interaction_constraints = interaction_constraints, reg_alpha = reg_alpha, max_delta_step = max_delta_step, scale_pos_weight = scale_pos_weight, monotone_constraints_method = monotone_constraints_method, monotone_penalty = monotone_penalty, numeric_mode = numeric_mode, device = device), kwargs)
+_positions(::Type{Estimator{:GradientBoostingClassifier}}) = ("best_iteration_",)
+_model_file(::Type{Estimator{:GradientBoostingClassifier}}) = false
 _param_types(::Type{Estimator{:GradientBoostingClassifier}}) = _T_GradientBoostingClassifier
 _param_names(::Type{Estimator{:GradientBoostingClassifier}}) = ("n_estimators", "max_depth", "learning_rate", "l2_leaf_reg", "border_count", "random_state", "leaf_estimation_method", "leaf_estimation_iterations", "bootstrap_type", "bagging_temperature", "subsample", "od_type", "od_pvalue", "od_wait", "use_best_model", "best_model_min_trees", "score_function", "nan_mode", "random_strength", "use_pointwise_searcher", "boost_from_average", "border_build_max_samples", "class_weights", "grow_policy", "max_leaves", "min_data_in_leaf", "min_split_gain", "min_child_hessian", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier", "fold_permutation_block", "monotone_constraints", "interaction_constraints", "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty", "numeric_mode", "device")
 const _A_GradientBoostingClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_classes_" => (0, -1), "classes_" => (1, -1), "feature_importances_" => (1, -1), "best_iteration_" => (0, -1), "stopped_early_" => (0, -1), "learning_rate_" => (0, -1), "loss_curve_" => (1, -1), "test_loss_curve_" => (1, -1))
@@ -1625,6 +4646,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GradientBoostingRegressor = Estimator{:GradientBoostingRegressor}
 (::Type{Estimator{:GradientBoostingRegressor}})(; n_estimators = _UNSET, max_depth = _UNSET, learning_rate = _UNSET, l2_leaf_reg = _UNSET, border_count = _UNSET, random_state = _UNSET, leaf_estimation_method = _UNSET, leaf_estimation_iterations = _UNSET, bootstrap_type = _UNSET, bagging_temperature = _UNSET, subsample = _UNSET, od_type = _UNSET, od_pvalue = _UNSET, od_wait = _UNSET, use_best_model = _UNSET, best_model_min_trees = _UNSET, score_function = _UNSET, nan_mode = _UNSET, random_strength = _UNSET, use_pointwise_searcher = _UNSET, boost_from_average = _UNSET, border_build_max_samples = _UNSET, class_weights = _UNSET, grow_policy = _UNSET, max_leaves = _UNSET, min_data_in_leaf = _UNSET, min_split_gain = _UNSET, min_child_hessian = _UNSET, feature_fraction = _UNSET, feature_border_type = _UNSET, boosting_type = _UNSET, fold_len_multiplier = _UNSET, fold_permutation_block = _UNSET, monotone_constraints = _UNSET, interaction_constraints = _UNSET, reg_alpha = _UNSET, max_delta_step = _UNSET, scale_pos_weight = _UNSET, monotone_constraints_method = _UNSET, monotone_penalty = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GradientBoostingRegressor}, (n_estimators = n_estimators, max_depth = max_depth, learning_rate = learning_rate, l2_leaf_reg = l2_leaf_reg, border_count = border_count, random_state = random_state, leaf_estimation_method = leaf_estimation_method, leaf_estimation_iterations = leaf_estimation_iterations, bootstrap_type = bootstrap_type, bagging_temperature = bagging_temperature, subsample = subsample, od_type = od_type, od_pvalue = od_pvalue, od_wait = od_wait, use_best_model = use_best_model, best_model_min_trees = best_model_min_trees, score_function = score_function, nan_mode = nan_mode, random_strength = random_strength, use_pointwise_searcher = use_pointwise_searcher, boost_from_average = boost_from_average, border_build_max_samples = border_build_max_samples, class_weights = class_weights, grow_policy = grow_policy, max_leaves = max_leaves, min_data_in_leaf = min_data_in_leaf, min_split_gain = min_split_gain, min_child_hessian = min_child_hessian, feature_fraction = feature_fraction, feature_border_type = feature_border_type, boosting_type = boosting_type, fold_len_multiplier = fold_len_multiplier, fold_permutation_block = fold_permutation_block, monotone_constraints = monotone_constraints, interaction_constraints = interaction_constraints, reg_alpha = reg_alpha, max_delta_step = max_delta_step, scale_pos_weight = scale_pos_weight, monotone_constraints_method = monotone_constraints_method, monotone_penalty = monotone_penalty, numeric_mode = numeric_mode, device = device), kwargs)
+_positions(::Type{Estimator{:GradientBoostingRegressor}}) = ("best_iteration_",)
+_model_file(::Type{Estimator{:GradientBoostingRegressor}}) = false
 _param_types(::Type{Estimator{:GradientBoostingRegressor}}) = _T_GradientBoostingRegressor
 _param_names(::Type{Estimator{:GradientBoostingRegressor}}) = ("n_estimators", "max_depth", "learning_rate", "l2_leaf_reg", "border_count", "random_state", "leaf_estimation_method", "leaf_estimation_iterations", "bootstrap_type", "bagging_temperature", "subsample", "od_type", "od_pvalue", "od_wait", "use_best_model", "best_model_min_trees", "score_function", "nan_mode", "random_strength", "use_pointwise_searcher", "boost_from_average", "border_build_max_samples", "class_weights", "grow_policy", "max_leaves", "min_data_in_leaf", "min_split_gain", "min_child_hessian", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier", "fold_permutation_block", "monotone_constraints", "interaction_constraints", "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty", "numeric_mode", "device")
 const _A_GradientBoostingRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "best_iteration_" => (0, -1), "stopped_early_" => (0, -1), "learning_rate_" => (0, -1), "loss_curve_" => (1, -1), "test_loss_curve_" => (1, -1))
@@ -1656,7 +4679,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `predict_classes`
+`fit!`, `predict`, `predict_proba`, `predict_classes`, `get_tree_leaf_counts`, `get_leaf_values`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen in `fit`.
@@ -1666,11 +4689,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const OrderedRMSE = Estimator{:OrderedRMSE}
 (::Type{Estimator{:OrderedRMSE}})(; n_estimators = _UNSET, max_depth = _UNSET, learning_rate = _UNSET, l2_leaf_reg = _UNSET, border_count = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OrderedRMSE}, (n_estimators = n_estimators, max_depth = max_depth, learning_rate = learning_rate, l2_leaf_reg = l2_leaf_reg, border_count = border_count, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:OrderedRMSE}}) = false
 _param_names(::Type{Estimator{:OrderedRMSE}}) = ("n_estimators", "max_depth", "learning_rate", "l2_leaf_reg", "border_count", "numeric_mode", "device")
 const _A_OrderedRMSE = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "bias_" => (0, -1), "stopped_early_" => (0, -1))
 _attributes(::Type{Estimator{:OrderedRMSE}}) = _A_OrderedRMSE
 _attribute_names(::Type{Estimator{:OrderedRMSE}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("bias_"), Symbol("stopped_early_"))
-_methods(::Type{Estimator{:OrderedRMSE}}) = ("fit", "predict", "predict_proba", "predict_classes")
+_methods(::Type{Estimator{:OrderedRMSE}}) = ("fit", "predict", "predict_proba", "predict_classes", "get_tree_leaf_counts", "get_leaf_values")
 const _M_OrderedRMSE_fit = _Method("OrderedRMSE", "fit", :none, Dict{String,String}("permutation" => "array|list|None"))
 fit!(model::OrderedRMSE, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_OrderedRMSE_fit, X, y, sample_weight, kwargs)
 const _M_OrderedRMSE_predict = _Method("OrderedRMSE", "predict", :one, _NO_TYPES)
@@ -1679,6 +4703,10 @@ const _M_OrderedRMSE_predict_proba = _Method("OrderedRMSE", "predict_proba", :k,
 predict_proba(model::OrderedRMSE, X; kwargs...) = _apply(model, _M_OrderedRMSE_predict_proba, X, nothing, nothing, kwargs)
 const _M_OrderedRMSE_predict_classes = _Method("OrderedRMSE", "predict_classes", :one, _NO_TYPES)
 predict_classes(model::OrderedRMSE, X; kwargs...) = _apply(model, _M_OrderedRMSE_predict_classes, X, nothing, nothing, kwargs)
+const _M_OrderedRMSE_get_tree_leaf_counts = _Method("OrderedRMSE", "get_tree_leaf_counts", :none, _NO_TYPES; call = :result, outputs = String["leaf_counts"])
+get_tree_leaf_counts(model::OrderedRMSE; kwargs...) = _apply(model, _M_OrderedRMSE_get_tree_leaf_counts, nothing, nothing, nothing, kwargs)
+const _M_OrderedRMSE_get_leaf_values = _Method("OrderedRMSE", "get_leaf_values", :none, _NO_TYPES; call = :result, outputs = String["leaf_values"])
+get_leaf_values(model::OrderedRMSE; kwargs...) = _apply(model, _M_OrderedRMSE_get_leaf_values, nothing, nothing, nothing, kwargs)
 export OrderedRMSE
 
 const _T_ExperimentalTwoLevelFeatureFreq = Dict{String,String}("sources" => "array|tuple")
@@ -1698,7 +4726,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `predict_classes`
+`fit!`, `predict`, `predict_proba`, `predict_classes`, `get_tree_leaf_counts`, `get_leaf_values`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen in `fit`.
@@ -1709,12 +4737,15 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ExperimentalTwoLevelFeatureFreq = Estimator{:ExperimentalTwoLevelFeatureFreq}
 (::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}})(; sources, learning_rate = _UNSET, l2_leaf_reg = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ExperimentalTwoLevelFeatureFreq}, (sources = sources, learning_rate = learning_rate, l2_leaf_reg = l2_leaf_reg, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_positions(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("best_iteration_",)
+_position_params(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("sources",)
+_model_file(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = false
 _param_types(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = _T_ExperimentalTwoLevelFeatureFreq
 _param_names(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("sources", "learning_rate", "l2_leaf_reg", "random_state", "numeric_mode", "device")
 const _A_ExperimentalTwoLevelFeatureFreq = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "bias_" => (0, -1), "best_iteration_" => (0, -1), "stopped_early_" => (0, -1))
 _attributes(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = _A_ExperimentalTwoLevelFeatureFreq
 _attribute_names(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("bias_"), Symbol("best_iteration_"), Symbol("stopped_early_"))
-_methods(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("fit", "predict", "predict_proba", "predict_classes")
+_methods(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("fit", "predict", "predict_proba", "predict_classes", "get_tree_leaf_counts", "get_leaf_values")
 const _M_ExperimentalTwoLevelFeatureFreq_fit = _Method("ExperimentalTwoLevelFeatureFreq", "fit", :none, _NO_TYPES)
 fit!(model::ExperimentalTwoLevelFeatureFreq, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExperimentalTwoLevelFeatureFreq_fit, X, y, sample_weight, kwargs)
 const _M_ExperimentalTwoLevelFeatureFreq_predict = _Method("ExperimentalTwoLevelFeatureFreq", "predict", :one, _NO_TYPES)
@@ -1723,7 +4754,297 @@ const _M_ExperimentalTwoLevelFeatureFreq_predict_proba = _Method("ExperimentalTw
 predict_proba(model::ExperimentalTwoLevelFeatureFreq, X; kwargs...) = _apply(model, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, X, nothing, nothing, kwargs)
 const _M_ExperimentalTwoLevelFeatureFreq_predict_classes = _Method("ExperimentalTwoLevelFeatureFreq", "predict_classes", :one, _NO_TYPES)
 predict_classes(model::ExperimentalTwoLevelFeatureFreq, X; kwargs...) = _apply(model, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, X, nothing, nothing, kwargs)
+const _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts = _Method("ExperimentalTwoLevelFeatureFreq", "get_tree_leaf_counts", :none, _NO_TYPES; call = :result, outputs = String["leaf_counts"])
+get_tree_leaf_counts(model::ExperimentalTwoLevelFeatureFreq; kwargs...) = _apply(model, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, nothing, nothing, nothing, kwargs)
+const _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values = _Method("ExperimentalTwoLevelFeatureFreq", "get_leaf_values", :none, _NO_TYPES; call = :result, outputs = String["leaf_values"])
+get_leaf_values(model::ExperimentalTwoLevelFeatureFreq; kwargs...) = _apply(model, _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values, nothing, nothing, nothing, kwargs)
 export ExperimentalTwoLevelFeatureFreq
+
+"""
+    VariogramModel(; model, psill, range, nugget, nu, weight, loss, device)
+
+A variogram model, its least-squares fit to an empirical variogram and its evaluation.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `model` (default `"spherical"`): 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'.
+- `psill` (default `1.0`): Partial sill used before `fit`.
+- `range` (default `1.0`): Range used before `fit`.
+- `nugget` (default `0.0`): Nugget used before `fit`.
+- `nu` (default `1.5`): Smoothness of the Matern model: 0.5, 1.5 or 2.5.
+- `weight` (default `false`): Fit with PyKrige's logistic weights, which favour the short lags.
+- `loss` (default `"soft_l1"`): The fit's loss: 'soft_l1' (robust) or 'linear' (least squares). One of: "linear", "soft_l1".
+- `device` (default `nothing`): Where `fit`, `variogram` and `covariance` run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `variogram`, `covariance`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `psill_` (scalar): The fitted partial sill.
+- `range_` (scalar): The fitted range.
+- `nugget_` (scalar): The fitted nugget.
+- `sill_` (scalar): The fitted sill, psill_ + nugget_.
+- `n_iter_` (scalar): Iterations of the fit.
+- `converged_` (scalar): Whether the fit's stopping test held.
+- `variogram_model_parameters_` ([p]): [psill, range, nugget] as float32.
+"""
+const VariogramModel = Estimator{:VariogramModel}
+(::Type{Estimator{:VariogramModel}})(; model = _UNSET, psill = _UNSET, range = _UNSET, nugget = _UNSET, nu = _UNSET, weight = _UNSET, loss = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:VariogramModel}, (model = model, psill = psill, range = range, nugget = nugget, nu = nu, weight = weight, loss = loss, device = device), kwargs)
+_model_file(::Type{Estimator{:VariogramModel}}) = false
+_param_names(::Type{Estimator{:VariogramModel}}) = ("model", "psill", "range", "nugget", "nu", "weight", "loss", "device")
+const _A_VariogramModel = Dict{String,Tuple{Int64,Int64}}("psill_" => (0, -1), "range_" => (0, -1), "nugget_" => (0, -1), "sill_" => (0, -1), "n_iter_" => (0, 3), "converged_" => (0, -1), "variogram_model_parameters_" => (1, -1))
+_attributes(::Type{Estimator{:VariogramModel}}) = _A_VariogramModel
+_attribute_names(::Type{Estimator{:VariogramModel}}) = (Symbol("psill_"), Symbol("range_"), Symbol("nugget_"), Symbol("sill_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("variogram_model_parameters_"))
+_methods(::Type{Estimator{:VariogramModel}}) = ("fit", "variogram", "covariance")
+const _M_VariogramModel_fit = _Method("VariogramModel", "fit", :none, _NO_TYPES)
+fit!(model::VariogramModel, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VariogramModel_fit, X, y, sample_weight, kwargs)
+const _M_VariogramModel_variogram = _Method("VariogramModel", "variogram", :d, _NO_TYPES)
+variogram(model::VariogramModel, X; kwargs...) = _apply(model, _M_VariogramModel_variogram, X, nothing, nothing, kwargs)
+const _M_VariogramModel_covariance = _Method("VariogramModel", "covariance", :d, _NO_TYPES)
+covariance(model::VariogramModel, X; kwargs...) = _apply(model, _M_VariogramModel_covariance, X, nothing, nothing, kwargs)
+export VariogramModel
+
+const _T_SimpleKriging = Dict{String,String}("x" => "array|list", "y" => "array|list", "z" => "array|list", "variogram_parameters" => "list|dict|str|None")
+"""
+    SimpleKriging(; x, y, z, mean, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, verbose, enable_plotting, enable_statistics, coordinates_type, exact_values, pseudo_inv, pseudo_inv_type, device)
+
+Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `x` (required): x coordinates of the data.
+- `y` (required): y coordinates of the data.
+- `z` (required): Values of the data.
+- `mean` (default `0.0`): The known mean of the field.
+- `variogram_model` (default `"spherical"`): 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form).
+- `variogram_parameters` (default `nothing`): [psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them.
+- `variogram_function` (default `nothing`): Custom Python variogram functions are not available; must be None.
+- `nlags` (default `6`): Bins of the experimental variogram (at least 1, checked with the data).
+- `weight` (default `false`): Fit with PyKrige's logistic weights.
+- `anisotropy_scaling` (default `1.0`): Anisotropy scaling (its rule, positive, is checked with the data).
+- `anisotropy_angle` (default `0.0`): Anisotropy angle in degrees, counterclockwise.
+- `verbose` (default `false`): Must be False.
+- `enable_plotting` (default `false`): Must be False.
+- `enable_statistics` (default `false`): Must be False.
+- `coordinates_type` (default `"euclidean"`): 'euclidean' (geographic coordinates are not available). One of: "euclidean".
+- `exact_values` (default `true`): Whether the estimate honours the data at the data points.
+- `pseudo_inv` (default `false`): Must be False.
+- `pseudo_inv_type` (default `"pinv"`): Accepted for PyKrige compatibility; unused.
+- `device` (default `nothing`): Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `execute`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `lags` ([l]): The lags of the experimental variogram (the mean distance of each bin with pairs).
+- `semivariance` ([l]): The semivariances of the experimental variogram.
+- `variogram_model_parameters` ([p]): [psill, range, nugget] as float32.
+- `XCENTER` (scalar): x of the anisotropy centre (0 without anisotropy).
+- `YCENTER` (scalar): y of the anisotropy centre (0 without anisotropy).
+- `X_ADJUSTED` ([n]): x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy).
+- `Y_ADJUSTED` ([n]): y of the data after PyKrige's anisotropy adjustment (the data's y without anisotropy).
+- `Z` ([n]): The values of the data, as given.
+- `n_iter_` (scalar): Iterations of the variogram fit (set only when variogram_parameters is None).
+- `converged_` (scalar): Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
+"""
+const SimpleKriging = Estimator{:SimpleKriging}
+(::Type{Estimator{:SimpleKriging}})(; x, y, z, mean = _UNSET, variogram_model = _UNSET, variogram_parameters = _UNSET, variogram_function = _UNSET, nlags = _UNSET, weight = _UNSET, anisotropy_scaling = _UNSET, anisotropy_angle = _UNSET, verbose = _UNSET, enable_plotting = _UNSET, enable_statistics = _UNSET, coordinates_type = _UNSET, exact_values = _UNSET, pseudo_inv = _UNSET, pseudo_inv_type = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SimpleKriging}, (x = x, y = y, z = z, mean = mean, variogram_model = variogram_model, variogram_parameters = variogram_parameters, variogram_function = variogram_function, nlags = nlags, weight = weight, anisotropy_scaling = anisotropy_scaling, anisotropy_angle = anisotropy_angle, verbose = verbose, enable_plotting = enable_plotting, enable_statistics = enable_statistics, coordinates_type = coordinates_type, exact_values = exact_values, pseudo_inv = pseudo_inv, pseudo_inv_type = pseudo_inv_type, device = device), kwargs)
+_model_file(::Type{Estimator{:SimpleKriging}}) = false
+_param_types(::Type{Estimator{:SimpleKriging}}) = _T_SimpleKriging
+_param_names(::Type{Estimator{:SimpleKriging}}) = ("x", "y", "z", "mean", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
+const _A_SimpleKriging = Dict{String,Tuple{Int64,Int64}}("lags" => (1, -1), "semivariance" => (1, -1), "variogram_model_parameters" => (1, -1), "XCENTER" => (0, -1), "YCENTER" => (0, -1), "X_ADJUSTED" => (1, -1), "Y_ADJUSTED" => (1, -1), "Z" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1))
+_attributes(::Type{Estimator{:SimpleKriging}}) = _A_SimpleKriging
+_attribute_names(::Type{Estimator{:SimpleKriging}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z"), Symbol("n_iter_"), Symbol("converged_"))
+_methods(::Type{Estimator{:SimpleKriging}}) = ("fit", "execute")
+const _M_SimpleKriging_fit = _Method("SimpleKriging", "fit", :none, _NO_TYPES)
+fit!(model::SimpleKriging, X, y = nothing; kwargs...) = _fit!(model, _M_SimpleKriging_fit, X, y, nothing, kwargs)
+const _M_SimpleKriging_execute = _Method("SimpleKriging", "execute", :none, Dict{String,String}("xpoints" => "array|list", "ypoints" => "array|list", "mask" => "array|None"); call = :result, outputs = String["zvalues", "sigmasq"])
+execute(model::SimpleKriging; kwargs...) = _apply(model, _M_SimpleKriging_execute, nothing, nothing, nothing, kwargs)
+export SimpleKriging
+
+const _T_OrdinaryKriging = Dict{String,String}("x" => "array|list", "y" => "array|list", "z" => "array|list", "variogram_parameters" => "list|dict|str|None")
+"""
+    OrdinaryKriging(; x, y, z, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, verbose, enable_plotting, enable_statistics, coordinates_type, exact_values, pseudo_inv, pseudo_inv_type, device)
+
+Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `x` (required): x coordinates of the data.
+- `y` (required): y coordinates of the data.
+- `z` (required): Values of the data.
+- `variogram_model` (default `"spherical"`): 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form).
+- `variogram_parameters` (default `nothing`): [psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them.
+- `variogram_function` (default `nothing`): Custom Python variogram functions are not available; must be None.
+- `nlags` (default `6`): Bins of the experimental variogram (at least 1, checked with the data).
+- `weight` (default `false`): Fit with PyKrige's logistic weights.
+- `anisotropy_scaling` (default `1.0`): Anisotropy scaling (its rule, positive, is checked with the data).
+- `anisotropy_angle` (default `0.0`): Anisotropy angle in degrees, counterclockwise.
+- `verbose` (default `false`): Must be False.
+- `enable_plotting` (default `false`): Must be False.
+- `enable_statistics` (default `false`): Must be False.
+- `coordinates_type` (default `"euclidean"`): 'euclidean' (geographic coordinates are not available). One of: "euclidean".
+- `exact_values` (default `true`): Whether the estimate honours the data at the data points.
+- `pseudo_inv` (default `false`): Must be False.
+- `pseudo_inv_type` (default `"pinv"`): Accepted for PyKrige compatibility; unused.
+- `device` (default `nothing`): Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `execute`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `lags` ([l]): The lags of the experimental variogram (the mean distance of each bin with pairs).
+- `semivariance` ([l]): The semivariances of the experimental variogram.
+- `variogram_model_parameters` ([p]): [psill, range, nugget] as float32.
+- `XCENTER` (scalar): x of the anisotropy centre (0 without anisotropy).
+- `YCENTER` (scalar): y of the anisotropy centre (0 without anisotropy).
+- `X_ADJUSTED` ([n]): x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy).
+- `Y_ADJUSTED` ([n]): y of the data after PyKrige's anisotropy adjustment (the data's y without anisotropy).
+- `Z` ([n]): The values of the data, as given.
+- `n_iter_` (scalar): Iterations of the variogram fit (set only when variogram_parameters is None).
+- `converged_` (scalar): Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
+"""
+const OrdinaryKriging = Estimator{:OrdinaryKriging}
+(::Type{Estimator{:OrdinaryKriging}})(; x, y, z, variogram_model = _UNSET, variogram_parameters = _UNSET, variogram_function = _UNSET, nlags = _UNSET, weight = _UNSET, anisotropy_scaling = _UNSET, anisotropy_angle = _UNSET, verbose = _UNSET, enable_plotting = _UNSET, enable_statistics = _UNSET, coordinates_type = _UNSET, exact_values = _UNSET, pseudo_inv = _UNSET, pseudo_inv_type = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OrdinaryKriging}, (x = x, y = y, z = z, variogram_model = variogram_model, variogram_parameters = variogram_parameters, variogram_function = variogram_function, nlags = nlags, weight = weight, anisotropy_scaling = anisotropy_scaling, anisotropy_angle = anisotropy_angle, verbose = verbose, enable_plotting = enable_plotting, enable_statistics = enable_statistics, coordinates_type = coordinates_type, exact_values = exact_values, pseudo_inv = pseudo_inv, pseudo_inv_type = pseudo_inv_type, device = device), kwargs)
+_model_file(::Type{Estimator{:OrdinaryKriging}}) = false
+_param_types(::Type{Estimator{:OrdinaryKriging}}) = _T_OrdinaryKriging
+_param_names(::Type{Estimator{:OrdinaryKriging}}) = ("x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
+const _A_OrdinaryKriging = Dict{String,Tuple{Int64,Int64}}("lags" => (1, -1), "semivariance" => (1, -1), "variogram_model_parameters" => (1, -1), "XCENTER" => (0, -1), "YCENTER" => (0, -1), "X_ADJUSTED" => (1, -1), "Y_ADJUSTED" => (1, -1), "Z" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1))
+_attributes(::Type{Estimator{:OrdinaryKriging}}) = _A_OrdinaryKriging
+_attribute_names(::Type{Estimator{:OrdinaryKriging}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z"), Symbol("n_iter_"), Symbol("converged_"))
+_methods(::Type{Estimator{:OrdinaryKriging}}) = ("fit", "execute")
+const _M_OrdinaryKriging_fit = _Method("OrdinaryKriging", "fit", :none, _NO_TYPES)
+fit!(model::OrdinaryKriging, X, y = nothing; kwargs...) = _fit!(model, _M_OrdinaryKriging_fit, X, y, nothing, kwargs)
+const _M_OrdinaryKriging_execute = _Method("OrdinaryKriging", "execute", :none, Dict{String,String}("xpoints" => "array|list", "ypoints" => "array|list", "mask" => "array|None"); call = :result, outputs = String["zvalues", "sigmasq"])
+execute(model::OrdinaryKriging; kwargs...) = _apply(model, _M_OrdinaryKriging_execute, nothing, nothing, nothing, kwargs)
+export OrdinaryKriging
+
+const _T_UniversalKriging = Dict{String,String}("x" => "array|list", "y" => "array|list", "z" => "array|list", "variogram_parameters" => "list|dict|str|None", "drift_terms" => "str|list|dict|None", "point_drift" => "array|None", "external_drift" => "array|None", "external_drift_x" => "array|None", "external_drift_y" => "array|None", "specified_drift" => "array|list|None", "functional_drift" => "list|None")
+"""
+    UniversalKriging(; x, y, z, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, drift_terms, point_drift, external_drift, external_drift_x, external_drift_y, specified_drift, functional_drift, verbose, enable_plotting, exact_values, pseudo_inv, pseudo_inv_type, device)
+
+Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `x` (required): x coordinates of the data.
+- `y` (required): y coordinates of the data.
+- `z` (required): Values of the data.
+- `variogram_model` (default `"spherical"`): 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form).
+- `variogram_parameters` (default `nothing`): [psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them.
+- `variogram_function` (default `nothing`): Custom Python variogram functions are not available; must be None.
+- `nlags` (default `6`): Bins of the experimental variogram (at least 1, checked with the data).
+- `weight` (default `false`): Fit with PyKrige's logistic weights.
+- `anisotropy_scaling` (default `1.0`): Anisotropy scaling (its rule, positive, is checked with the data).
+- `anisotropy_angle` (default `0.0`): Anisotropy angle in degrees, counterclockwise.
+- `drift_terms` (default `nothing`): 'regional_linear' (a mean linear in x and y) and 'specified' (the arrays of specified_drift); in C one name or several joined by the unit separator (\\x1f).
+- `point_drift` (default `nothing`): Parameter of the unavailable 'point_log' drift; must be None.
+- `external_drift` (default `nothing`): Parameter of the unavailable 'external_Z' drift; must be None.
+- `external_drift_x` (default `nothing`): Parameter of the unavailable 'external_Z' drift; must be None.
+- `external_drift_y` (default `nothing`): Parameter of the unavailable 'external_Z' drift; must be None.
+- `specified_drift` (default `nothing`): Values of each specified drift at the data: one row of len(x) values per drift (a vector: one drift).
+- `functional_drift` (default `nothing`): Python drift functions are not available; must be None.
+- `verbose` (default `false`): Must be False.
+- `enable_plotting` (default `false`): Must be False.
+- `exact_values` (default `true`): Whether the estimate honours the data at the data points.
+- `pseudo_inv` (default `false`): Must be False.
+- `pseudo_inv_type` (default `"pinv"`): Accepted for PyKrige compatibility; unused.
+- `device` (default `nothing`): Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `execute`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `lags` ([l]): The lags of the experimental variogram (the mean distance of each bin with pairs).
+- `semivariance` ([l]): The semivariances of the experimental variogram.
+- `variogram_model_parameters` ([p]): [psill, range, nugget] as float32.
+- `XCENTER` (scalar): x of the anisotropy centre (0 without anisotropy).
+- `YCENTER` (scalar): y of the anisotropy centre (0 without anisotropy).
+- `X_ADJUSTED` ([n]): x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy).
+- `Y_ADJUSTED` ([n]): y of the data after PyKrige's anisotropy adjustment (the data's y without anisotropy).
+- `Z` ([n]): The values of the data, as given.
+- `n_iter_` (scalar): Iterations of the variogram fit (set only when variogram_parameters is None).
+- `converged_` (scalar): Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
+"""
+const UniversalKriging = Estimator{:UniversalKriging}
+(::Type{Estimator{:UniversalKriging}})(; x, y, z, variogram_model = _UNSET, variogram_parameters = _UNSET, variogram_function = _UNSET, nlags = _UNSET, weight = _UNSET, anisotropy_scaling = _UNSET, anisotropy_angle = _UNSET, drift_terms = _UNSET, point_drift = _UNSET, external_drift = _UNSET, external_drift_x = _UNSET, external_drift_y = _UNSET, specified_drift = _UNSET, functional_drift = _UNSET, verbose = _UNSET, enable_plotting = _UNSET, exact_values = _UNSET, pseudo_inv = _UNSET, pseudo_inv_type = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:UniversalKriging}, (x = x, y = y, z = z, variogram_model = variogram_model, variogram_parameters = variogram_parameters, variogram_function = variogram_function, nlags = nlags, weight = weight, anisotropy_scaling = anisotropy_scaling, anisotropy_angle = anisotropy_angle, drift_terms = drift_terms, point_drift = point_drift, external_drift = external_drift, external_drift_x = external_drift_x, external_drift_y = external_drift_y, specified_drift = specified_drift, functional_drift = functional_drift, verbose = verbose, enable_plotting = enable_plotting, exact_values = exact_values, pseudo_inv = pseudo_inv, pseudo_inv_type = pseudo_inv_type, device = device), kwargs)
+_model_file(::Type{Estimator{:UniversalKriging}}) = false
+_param_types(::Type{Estimator{:UniversalKriging}}) = _T_UniversalKriging
+_param_names(::Type{Estimator{:UniversalKriging}}) = ("x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "drift_terms", "point_drift", "external_drift", "external_drift_x", "external_drift_y", "specified_drift", "functional_drift", "verbose", "enable_plotting", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
+const _A_UniversalKriging = Dict{String,Tuple{Int64,Int64}}("lags" => (1, -1), "semivariance" => (1, -1), "variogram_model_parameters" => (1, -1), "XCENTER" => (0, -1), "YCENTER" => (0, -1), "X_ADJUSTED" => (1, -1), "Y_ADJUSTED" => (1, -1), "Z" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1))
+_attributes(::Type{Estimator{:UniversalKriging}}) = _A_UniversalKriging
+_attribute_names(::Type{Estimator{:UniversalKriging}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z"), Symbol("n_iter_"), Symbol("converged_"))
+_methods(::Type{Estimator{:UniversalKriging}}) = ("fit", "execute")
+const _M_UniversalKriging_fit = _Method("UniversalKriging", "fit", :none, _NO_TYPES)
+fit!(model::UniversalKriging, X, y = nothing; kwargs...) = _fit!(model, _M_UniversalKriging_fit, X, y, nothing, kwargs)
+const _M_UniversalKriging_execute = _Method("UniversalKriging", "execute", :none, Dict{String,String}("xpoints" => "array|list", "ypoints" => "array|list", "mask" => "array|None", "specified_drift_arrays" => "array|list|None"); call = :result, outputs = String["zvalues", "sigmasq"])
+execute(model::UniversalKriging; kwargs...) = _apply(model, _M_UniversalKriging_execute, nothing, nothing, nothing, kwargs)
+export UniversalKriging
+
+const _T_OrdinaryKriging3D = Dict{String,String}("x" => "array|list", "y" => "array|list", "z" => "array|list", "val" => "array|list", "variogram_parameters" => "list|dict|str|None")
+"""
+    OrdinaryKriging3D(; x, y, z, val, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling_y, anisotropy_scaling_z, anisotropy_angle_x, anisotropy_angle_y, anisotropy_angle_z, verbose, enable_plotting, exact_values, pseudo_inv, pseudo_inv_type, device)
+
+Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `x` (required): x coordinates of the data.
+- `y` (required): y coordinates of the data.
+- `z` (required): z coordinates of the data.
+- `val` (required): Values of the data.
+- `variogram_model` (default `"spherical"`): 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form).
+- `variogram_parameters` (default `nothing`): [psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them.
+- `variogram_function` (default `nothing`): Custom Python variogram functions are not available; must be None.
+- `nlags` (default `6`): Bins of the experimental variogram (at least 1, checked with the data).
+- `weight` (default `false`): Fit with PyKrige's logistic weights.
+- `anisotropy_scaling_y` (default `1.0`): Three-dimensional anisotropy is not available; must be 1.0.
+- `anisotropy_scaling_z` (default `1.0`): Three-dimensional anisotropy is not available; must be 1.0.
+- `anisotropy_angle_x` (default `0.0`): Three-dimensional anisotropy is not available; must be 0.0.
+- `anisotropy_angle_y` (default `0.0`): Three-dimensional anisotropy is not available; must be 0.0.
+- `anisotropy_angle_z` (default `0.0`): Three-dimensional anisotropy is not available; must be 0.0.
+- `verbose` (default `false`): Must be False.
+- `enable_plotting` (default `false`): Must be False.
+- `exact_values` (default `true`): Whether the estimate honours the data at the data points.
+- `pseudo_inv` (default `false`): Must be False.
+- `pseudo_inv_type` (default `"pinv"`): Accepted for PyKrige compatibility; unused.
+- `device` (default `nothing`): Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `execute`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `lags` ([l]): The lags of the experimental variogram (the mean distance of each bin with pairs).
+- `semivariance` ([l]): The semivariances of the experimental variogram.
+- `variogram_model_parameters` ([p]): [psill, range, nugget] as float32.
+- `XCENTER` (scalar): 0 (three-dimensional anisotropy is not available).
+- `YCENTER` (scalar): 0 (three-dimensional anisotropy is not available).
+- `X_ADJUSTED` ([n]): x of the data (three-dimensional anisotropy is not available: the data's x).
+- `Y_ADJUSTED` ([n]): y of the data.
+- `Z_ADJUSTED` ([n]): z of the data.
+- `VALUES` ([n]): The values of the data, as given.
+- `n_iter_` (scalar): Iterations of the variogram fit (set only when variogram_parameters is None).
+- `converged_` (scalar): Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
+"""
+const OrdinaryKriging3D = Estimator{:OrdinaryKriging3D}
+(::Type{Estimator{:OrdinaryKriging3D}})(; x, y, z, val, variogram_model = _UNSET, variogram_parameters = _UNSET, variogram_function = _UNSET, nlags = _UNSET, weight = _UNSET, anisotropy_scaling_y = _UNSET, anisotropy_scaling_z = _UNSET, anisotropy_angle_x = _UNSET, anisotropy_angle_y = _UNSET, anisotropy_angle_z = _UNSET, verbose = _UNSET, enable_plotting = _UNSET, exact_values = _UNSET, pseudo_inv = _UNSET, pseudo_inv_type = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OrdinaryKriging3D}, (x = x, y = y, z = z, val = val, variogram_model = variogram_model, variogram_parameters = variogram_parameters, variogram_function = variogram_function, nlags = nlags, weight = weight, anisotropy_scaling_y = anisotropy_scaling_y, anisotropy_scaling_z = anisotropy_scaling_z, anisotropy_angle_x = anisotropy_angle_x, anisotropy_angle_y = anisotropy_angle_y, anisotropy_angle_z = anisotropy_angle_z, verbose = verbose, enable_plotting = enable_plotting, exact_values = exact_values, pseudo_inv = pseudo_inv, pseudo_inv_type = pseudo_inv_type, device = device), kwargs)
+_model_file(::Type{Estimator{:OrdinaryKriging3D}}) = false
+_param_types(::Type{Estimator{:OrdinaryKriging3D}}) = _T_OrdinaryKriging3D
+_param_names(::Type{Estimator{:OrdinaryKriging3D}}) = ("x", "y", "z", "val", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling_y", "anisotropy_scaling_z", "anisotropy_angle_x", "anisotropy_angle_y", "anisotropy_angle_z", "verbose", "enable_plotting", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
+const _A_OrdinaryKriging3D = Dict{String,Tuple{Int64,Int64}}("lags" => (1, -1), "semivariance" => (1, -1), "variogram_model_parameters" => (1, -1), "XCENTER" => (0, -1), "YCENTER" => (0, -1), "X_ADJUSTED" => (1, -1), "Y_ADJUSTED" => (1, -1), "Z_ADJUSTED" => (1, -1), "VALUES" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1))
+_attributes(::Type{Estimator{:OrdinaryKriging3D}}) = _A_OrdinaryKriging3D
+_attribute_names(::Type{Estimator{:OrdinaryKriging3D}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z_ADJUSTED"), Symbol("VALUES"), Symbol("n_iter_"), Symbol("converged_"))
+_methods(::Type{Estimator{:OrdinaryKriging3D}}) = ("fit", "execute")
+const _M_OrdinaryKriging3D_fit = _Method("OrdinaryKriging3D", "fit", :none, _NO_TYPES)
+fit!(model::OrdinaryKriging3D, X, y = nothing; kwargs...) = _fit!(model, _M_OrdinaryKriging3D_fit, X, y, nothing, kwargs)
+const _M_OrdinaryKriging3D_execute = _Method("OrdinaryKriging3D", "execute", :none, Dict{String,String}("xpoints" => "array|list", "ypoints" => "array|list", "zpoints" => "array|list", "mask" => "array|None"); call = :result, outputs = String["kvalues", "sigmasq"])
+execute(model::OrdinaryKriging3D; kwargs...) = _apply(model, _M_OrdinaryKriging3D_execute, nothing, nothing, nothing, kwargs)
+export OrdinaryKriging3D
 
 """
     GaussianProcessRegressor(; kernel, alpha, optimizer, n_restarts_optimizer, normalize_y, copy_X_train, n_targets, random_state, numeric_mode, device)
@@ -1745,7 +5066,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_std`, `sample_y`, `score`
+`fit!`, `predict`, `predict_std`, `predict_cov`, `sample_y`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `X_train_` ([n,d]): The training inputs.
@@ -1763,18 +5084,21 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GaussianProcessRegressor = Estimator{:GaussianProcessRegressor}
 (::Type{Estimator{:GaussianProcessRegressor}})(; kernel = _UNSET, alpha = _UNSET, optimizer = _UNSET, n_restarts_optimizer = _UNSET, normalize_y = _UNSET, copy_X_train = _UNSET, n_targets = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianProcessRegressor}, (kernel = kernel, alpha = alpha, optimizer = optimizer, n_restarts_optimizer = n_restarts_optimizer, normalize_y = normalize_y, copy_X_train = copy_X_train, n_targets = n_targets, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:GaussianProcessRegressor}}) = false
 _readings(::Type{Estimator{:GaussianProcessRegressor}}) = Dict{String,String}("kernel" => "estimator")
 _param_names(::Type{Estimator{:GaussianProcessRegressor}}) = ("kernel", "alpha", "optimizer", "n_restarts_optimizer", "normalize_y", "copy_X_train", "n_targets", "random_state", "numeric_mode", "device")
 const _A_GaussianProcessRegressor = Dict{String,Tuple{Int64,Int64}}("X_train_" => (2, -1), "y_train_" => (1, -1), "L_" => (2, -1), "alpha_" => (1, -1), "log_marginal_likelihood_value_" => (0, -1), "info_" => (0, 3), "nb_" => (0, 3), "optimizer_runs_" => (2, -1), "n_features_in_" => (0, -1), "clamped_" => (1, -1), "n_clamped_" => (0, 3), "input_copied_" => (0, -1))
 _attributes(::Type{Estimator{:GaussianProcessRegressor}}) = _A_GaussianProcessRegressor
 _attribute_names(::Type{Estimator{:GaussianProcessRegressor}}) = (Symbol("X_train_"), Symbol("y_train_"), Symbol("L_"), Symbol("alpha_"), Symbol("log_marginal_likelihood_value_"), Symbol("info_"), Symbol("nb_"), Symbol("optimizer_runs_"), Symbol("n_features_in_"), Symbol("clamped_"), Symbol("n_clamped_"), Symbol("input_copied_"))
-_methods(::Type{Estimator{:GaussianProcessRegressor}}) = ("fit", "predict", "predict_std", "sample_y", "score")
+_methods(::Type{Estimator{:GaussianProcessRegressor}}) = ("fit", "predict", "predict_std", "predict_cov", "sample_y", "score")
 const _M_GaussianProcessRegressor_fit = _Method("GaussianProcessRegressor", "fit", :none, _NO_TYPES)
 fit!(model::GaussianProcessRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianProcessRegressor_fit, X, y, nothing, kwargs)
 const _M_GaussianProcessRegressor_predict = _Method("GaussianProcessRegressor", "predict", :one, _NO_TYPES)
 predict(model::GaussianProcessRegressor, X; kwargs...) = _apply(model, _M_GaussianProcessRegressor_predict, X, nothing, nothing, kwargs)
 const _M_GaussianProcessRegressor_predict_std = _Method("GaussianProcessRegressor", "predict_std", :one, _NO_TYPES)
 predict_std(model::GaussianProcessRegressor, X; kwargs...) = _apply(model, _M_GaussianProcessRegressor_predict_std, X, nothing, nothing, kwargs)
+const _M_GaussianProcessRegressor_predict_cov = _Method("GaussianProcessRegressor", "predict_cov", :k, _NO_TYPES; call = :result, outputs = String["cov", "mean"])
+predict_cov(model::GaussianProcessRegressor, X; kwargs...) = _apply(model, _M_GaussianProcessRegressor_predict_cov, X, nothing, nothing, kwargs)
 const _M_GaussianProcessRegressor_sample_y = _Method("GaussianProcessRegressor", "sample_y", :k, _NO_TYPES)
 sample_y(model::GaussianProcessRegressor, X; kwargs...) = _apply(model, _M_GaussianProcessRegressor_sample_y, X, nothing, nothing, kwargs)
 const _M_GaussianProcessRegressor_score = _Method("GaussianProcessRegressor", "score", :none, _NO_TYPES)
@@ -1802,7 +5126,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `score`
+`fit!`, `predict`, `predict_proba`, `latent_mean_and_variance`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `classes_` ([k]): The class labels, in sorted order.
@@ -1819,18 +5143,21 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GaussianProcessClassifier = Estimator{:GaussianProcessClassifier}
 (::Type{Estimator{:GaussianProcessClassifier}})(; kernel = _UNSET, optimizer = _UNSET, n_restarts_optimizer = _UNSET, max_iter_predict = _UNSET, warm_start = _UNSET, copy_X_train = _UNSET, random_state = _UNSET, multi_class = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianProcessClassifier}, (kernel = kernel, optimizer = optimizer, n_restarts_optimizer = n_restarts_optimizer, max_iter_predict = max_iter_predict, warm_start = warm_start, copy_X_train = copy_X_train, random_state = random_state, multi_class = multi_class, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:GaussianProcessClassifier}}) = false
 _readings(::Type{Estimator{:GaussianProcessClassifier}}) = Dict{String,String}("kernel" => "estimator")
 _param_names(::Type{Estimator{:GaussianProcessClassifier}}) = ("kernel", "optimizer", "n_restarts_optimizer", "max_iter_predict", "warm_start", "copy_X_train", "random_state", "multi_class", "n_jobs", "numeric_mode", "device")
 const _A_GaussianProcessClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "X_train_" => (2, -1), "log_marginal_likelihood_value_" => (0, -1), "n_iter_" => (1, 3), "n_features_in_" => (0, -1), "y_train_" => (1, -1), "L_" => (2, -1), "pi_" => (1, -1), "W_sr_" => (1, -1), "input_copied_" => (0, -1))
 _attributes(::Type{Estimator{:GaussianProcessClassifier}}) = _A_GaussianProcessClassifier
 _attribute_names(::Type{Estimator{:GaussianProcessClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("X_train_"), Symbol("log_marginal_likelihood_value_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("y_train_"), Symbol("L_"), Symbol("pi_"), Symbol("W_sr_"), Symbol("input_copied_"))
-_methods(::Type{Estimator{:GaussianProcessClassifier}}) = ("fit", "predict", "predict_proba", "score")
+_methods(::Type{Estimator{:GaussianProcessClassifier}}) = ("fit", "predict", "predict_proba", "latent_mean_and_variance", "score")
 const _M_GaussianProcessClassifier_fit = _Method("GaussianProcessClassifier", "fit", :none, _NO_TYPES)
 fit!(model::GaussianProcessClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianProcessClassifier_fit, X, y, nothing, kwargs)
 const _M_GaussianProcessClassifier_predict = _Method("GaussianProcessClassifier", "predict", :one, _NO_TYPES)
 predict(model::GaussianProcessClassifier, X; kwargs...) = _apply(model, _M_GaussianProcessClassifier_predict, X, nothing, nothing, kwargs)
 const _M_GaussianProcessClassifier_predict_proba = _Method("GaussianProcessClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::GaussianProcessClassifier, X; kwargs...) = _apply(model, _M_GaussianProcessClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_GaussianProcessClassifier_latent_mean_and_variance = _Method("GaussianProcessClassifier", "latent_mean_and_variance", :one, _NO_TYPES; call = :result, outputs = String["mean", "var"])
+latent_mean_and_variance(model::GaussianProcessClassifier, X; kwargs...) = _apply(model, _M_GaussianProcessClassifier_latent_mean_and_variance, X, nothing, nothing, kwargs)
 const _M_GaussianProcessClassifier_score = _Method("GaussianProcessClassifier", "score", :none, _NO_TYPES)
 score(model::GaussianProcessClassifier, X, y = nothing; kwargs...) = _apply(model, _M_GaussianProcessClassifier_score, X, y, nothing, kwargs)
 export GaussianProcessClassifier
@@ -1857,6 +5184,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ConstantKernel = Estimator{:ConstantKernel}
 (::Type{Estimator{:ConstantKernel}})(; constant_value = _UNSET, constant_value_bounds = _UNSET, kwargs...) = _construct(Estimator{:ConstantKernel}, (constant_value = constant_value, constant_value_bounds = constant_value_bounds), kwargs)
+_model_file(::Type{Estimator{:ConstantKernel}}) = false
 _param_types(::Type{Estimator{:ConstantKernel}}) = _T_ConstantKernel
 _param_names(::Type{Estimator{:ConstantKernel}}) = ("constant_value", "constant_value_bounds")
 const _A_ConstantKernel = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
@@ -1887,6 +5215,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const WhiteKernel = Estimator{:WhiteKernel}
 (::Type{Estimator{:WhiteKernel}})(; noise_level = _UNSET, noise_level_bounds = _UNSET, kwargs...) = _construct(Estimator{:WhiteKernel}, (noise_level = noise_level, noise_level_bounds = noise_level_bounds), kwargs)
+_model_file(::Type{Estimator{:WhiteKernel}}) = false
 _param_types(::Type{Estimator{:WhiteKernel}}) = _T_WhiteKernel
 _param_names(::Type{Estimator{:WhiteKernel}}) = ("noise_level", "noise_level_bounds")
 const _A_WhiteKernel = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
@@ -1917,6 +5246,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RBF = Estimator{:RBF}
 (::Type{Estimator{:RBF}})(; length_scale = _UNSET, length_scale_bounds = _UNSET, kwargs...) = _construct(Estimator{:RBF}, (length_scale = length_scale, length_scale_bounds = length_scale_bounds), kwargs)
+_model_file(::Type{Estimator{:RBF}}) = false
 _param_types(::Type{Estimator{:RBF}}) = _T_RBF
 _param_names(::Type{Estimator{:RBF}}) = ("length_scale", "length_scale_bounds")
 const _A_RBF = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
@@ -1948,6 +5278,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Matern = Estimator{:Matern}
 (::Type{Estimator{:Matern}})(; length_scale = _UNSET, length_scale_bounds = _UNSET, nu = _UNSET, kwargs...) = _construct(Estimator{:Matern}, (length_scale = length_scale, length_scale_bounds = length_scale_bounds, nu = nu), kwargs)
+_model_file(::Type{Estimator{:Matern}}) = false
 _param_types(::Type{Estimator{:Matern}}) = _T_Matern
 _param_names(::Type{Estimator{:Matern}}) = ("length_scale", "length_scale_bounds", "nu")
 const _A_Matern = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
@@ -1978,6 +5309,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const TanimotoKernel = Estimator{:TanimotoKernel}
 (::Type{Estimator{:TanimotoKernel}})(; variance = _UNSET, variance_bounds = _UNSET, kwargs...) = _construct(Estimator{:TanimotoKernel}, (variance = variance, variance_bounds = variance_bounds), kwargs)
+_model_file(::Type{Estimator{:TanimotoKernel}}) = false
 _param_types(::Type{Estimator{:TanimotoKernel}}) = _T_TanimotoKernel
 _param_names(::Type{Estimator{:TanimotoKernel}}) = ("variance", "variance_bounds")
 const _A_TanimotoKernel = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
@@ -2008,6 +5340,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MinMaxKernel = Estimator{:MinMaxKernel}
 (::Type{Estimator{:MinMaxKernel}})(; variance = _UNSET, variance_bounds = _UNSET, kwargs...) = _construct(Estimator{:MinMaxKernel}, (variance = variance, variance_bounds = variance_bounds), kwargs)
+_model_file(::Type{Estimator{:MinMaxKernel}}) = false
 _param_types(::Type{Estimator{:MinMaxKernel}}) = _T_MinMaxKernel
 _param_names(::Type{Estimator{:MinMaxKernel}}) = ("variance", "variance_bounds")
 const _A_MinMaxKernel = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
@@ -2037,6 +5370,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Sum = Estimator{:Sum}
 (::Type{Estimator{:Sum}})(; k1, k2, kwargs...) = _construct(Estimator{:Sum}, (k1 = k1, k2 = k2), kwargs)
+_model_file(::Type{Estimator{:Sum}}) = false
 _readings(::Type{Estimator{:Sum}}) = Dict{String,String}("k1" => "estimator", "k2" => "estimator")
 _param_names(::Type{Estimator{:Sum}}) = ("k1", "k2")
 const _A_Sum = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
@@ -2066,6 +5400,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Product = Estimator{:Product}
 (::Type{Estimator{:Product}})(; k1, k2, kwargs...) = _construct(Estimator{:Product}, (k1 = k1, k2 = k2), kwargs)
+_model_file(::Type{Estimator{:Product}}) = false
 _readings(::Type{Estimator{:Product}}) = Dict{String,String}("k1" => "estimator", "k2" => "estimator")
 _param_names(::Type{Estimator{:Product}}) = ("k1", "k2")
 const _A_Product = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
@@ -2073,6 +5408,262 @@ _attributes(::Type{Estimator{:Product}}) = _A_Product
 _attribute_names(::Type{Estimator{:Product}}) = (Symbol("n_dims"), Symbol("theta"), Symbol("bounds"))
 _methods(::Type{Estimator{:Product}}) = ()
 export Product
+
+const _T_PageRank = Dict{String,String}("personalization" => "list|array|None", "nstart" => "list|array|None", "dangling" => "list|array|None")
+"""
+    PageRank(; alpha, personalization, max_iter, tol, nstart, weight, dangling, numeric_mode, device)
+
+PageRank scores of a directed graph by power iteration.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alpha` (default `0.85`): Damping factor.
+- `personalization` (default `nothing`): Teleport distribution, normalized to sum to one; None is uniform.
+- `max_iter` (default `100`): Maximum number of iterations. Not converging raises RuntimeError.
+- `tol` (default `1e-06`): Per-node convergence tolerance.
+- `nstart` (default `nothing`): Starting vector, normalized to sum to one; None is uniform.
+- `weight` (default `true`): Use the edge weights. False or None treats every edge as weight 1.
+- `dangling` (default `nothing`): Where the mass of nodes without out-edges goes, normalized to sum to one; None uses the personalization.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `pagerank_` ([n]): PageRank score of each node.
+- `n_iter_` (scalar): Number of iterations run.
+"""
+const PageRank = Estimator{:PageRank}
+(::Type{Estimator{:PageRank}})(; alpha = _UNSET, personalization = _UNSET, max_iter = _UNSET, tol = _UNSET, nstart = _UNSET, weight = _UNSET, dangling = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PageRank}, (alpha = alpha, personalization = personalization, max_iter = max_iter, tol = tol, nstart = nstart, weight = weight, dangling = dangling, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:PageRank}}) = false
+_param_types(::Type{Estimator{:PageRank}}) = _T_PageRank
+_param_names(::Type{Estimator{:PageRank}}) = ("alpha", "personalization", "max_iter", "tol", "nstart", "weight", "dangling", "numeric_mode", "device")
+const _A_PageRank = Dict{String,Tuple{Int64,Int64}}("pagerank_" => (1, -1), "n_iter_" => (0, 3))
+_attributes(::Type{Estimator{:PageRank}}) = _A_PageRank
+_attribute_names(::Type{Estimator{:PageRank}}) = (Symbol("pagerank_"), Symbol("n_iter_"))
+_methods(::Type{Estimator{:PageRank}}) = ("fit",)
+const _M_PageRank_fit = _Method("PageRank", "fit", :none, _NO_TYPES)
+fit!(model::PageRank, X, y = nothing; kwargs...) = _fit!(model, _M_PageRank_fit, X, y, nothing, kwargs)
+export PageRank
+
+"""
+    Louvain(; resolution, threshold, max_level, seed, label_order, numeric_mode, device)
+
+Louvain community detection on an undirected weighted graph.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `resolution` (default `1.0`): Resolution of the modularity; larger values favor smaller communities.
+- `threshold` (default `1e-07`): Minimum modularity gain for another level.
+- `max_level` (default `nothing`): Maximum number of levels (a positive integer); None means no limit.
+- `seed` (default `nothing`): Accepted for networkx compatibility; unused.
+- `label_order` (default `"first"`): How communities are numbered: 'first' in order of each community's lowest node, 'size' from the largest community (label 0) down. One of: "first", "size".
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `fit_predict!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `labels_` ([n]): Community of each node, numbered as label_order says.
+- `n_communities_` (scalar): Number of communities.
+- `modularity_` (scalar): Modularity of the partition (computed in float32).
+- `n_levels_` (scalar): Number of levels run.
+"""
+const Louvain = Estimator{:Louvain}
+(::Type{Estimator{:Louvain}})(; resolution = _UNSET, threshold = _UNSET, max_level = _UNSET, seed = _UNSET, label_order = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Louvain}, (resolution = resolution, threshold = threshold, max_level = max_level, seed = seed, label_order = label_order, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:Louvain}}) = false
+_param_names(::Type{Estimator{:Louvain}}) = ("resolution", "threshold", "max_level", "seed", "label_order", "numeric_mode", "device")
+const _A_Louvain = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "n_communities_" => (0, 3), "modularity_" => (0, -1), "n_levels_" => (0, 3))
+_attributes(::Type{Estimator{:Louvain}}) = _A_Louvain
+_attribute_names(::Type{Estimator{:Louvain}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("modularity_"), Symbol("n_levels_"))
+_methods(::Type{Estimator{:Louvain}}) = ("fit", "fit_predict")
+const _M_Louvain_fit = _Method("Louvain", "fit", :none, _NO_TYPES)
+fit!(model::Louvain, X, y = nothing; kwargs...) = _fit!(model, _M_Louvain_fit, X, y, nothing, kwargs)
+const _M_Louvain_fit_predict = _Method("Louvain", "fit_predict", :one, _NO_TYPES)
+fit_predict!(model::Louvain, X, y = nothing; kwargs...) = _fit!(model, _M_Louvain_fit_predict, X, y, nothing, kwargs)
+export Louvain
+
+"""
+    Leiden(; resolution, objective_function, n_iterations, random_state, label_order, directed, use_weights, numeric_mode, device)
+
+Leiden community detection on an undirected weighted graph.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `resolution` (default `1.0`): Resolution of the quality function; None is 1.0.
+- `objective_function` (default `"modularity"`): Quality to optimize: 'modularity', 'CPM', 'RBER', 'Significance' or 'Surprise', or a leidenalg partition-type name. One of: "modularity", "cpm", "rbconfigurationvertexpartition", "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber", "significancevertexpartition", "significance", "surprisevertexpartition", "surprise".
+- `n_iterations` (default `-1`): Number of iterations of the whole algorithm; a negative value runs until the quality stops improving.
+- `random_state` (default `0`): Seed of the node coloring that fixes the order of the moves.
+- `label_order` (default `"first"`): How communities are numbered: 'first' or 'size' (Scanpy's order). One of: "first", "size".
+- `directed` (default `nothing`): Scanpy's directed: on the symmetric graph every value gives the same partition.
+- `use_weights` (default `true`): Cluster the weighted graph; False gives every stored edge weight 1.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `fit_predict!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `labels_` ([n]): Community of each node, numbered as label_order says.
+- `n_communities_` (scalar): Number of communities.
+- `quality_` (scalar): Value of the objective function for the partition (computed in float32).
+- `n_iterations_` (scalar): Number of iterations run.
+"""
+const Leiden = Estimator{:Leiden}
+(::Type{Estimator{:Leiden}})(; resolution = _UNSET, objective_function = _UNSET, n_iterations = _UNSET, random_state = _UNSET, label_order = _UNSET, directed = _UNSET, use_weights = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Leiden}, (resolution = resolution, objective_function = objective_function, n_iterations = n_iterations, random_state = random_state, label_order = label_order, directed = directed, use_weights = use_weights, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:Leiden}}) = false
+_param_names(::Type{Estimator{:Leiden}}) = ("resolution", "objective_function", "n_iterations", "random_state", "label_order", "directed", "use_weights", "numeric_mode", "device")
+const _A_Leiden = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "n_communities_" => (0, 3), "quality_" => (0, -1), "n_iterations_" => (0, 3))
+_attributes(::Type{Estimator{:Leiden}}) = _A_Leiden
+_attribute_names(::Type{Estimator{:Leiden}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("quality_"), Symbol("n_iterations_"))
+_methods(::Type{Estimator{:Leiden}}) = ("fit", "fit_predict")
+const _M_Leiden_fit = _Method("Leiden", "fit", :none, _NO_TYPES)
+fit!(model::Leiden, X, y = nothing; kwargs...) = _fit!(model, _M_Leiden_fit, X, y, nothing, kwargs)
+const _M_Leiden_fit_predict = _Method("Leiden", "fit_predict", :one, _NO_TYPES)
+fit_predict!(model::Leiden, X, y = nothing; kwargs...) = _fit!(model, _M_Leiden_fit_predict, X, y, nothing, kwargs)
+export Leiden
+
+"""
+    PAGA(; model, numeric_mode, device)
+
+Partition-based graph abstraction of a neighbor graph and its groups.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `model` (default `"v1.2"`): The PAGA connectivity model. One of: "v1.2".
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `connectivities_` ([k]): Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty.
+- `connectivities_tree_` ([k]): The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data).
+- `group_sizes_` ([c]): Number of nodes in each group.
+- `n_groups_` (scalar): Number of groups: the largest label plus one.
+"""
+const PAGA = Estimator{:PAGA}
+(::Type{Estimator{:PAGA}})(; model = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PAGA}, (model = model, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:PAGA}}) = false
+_param_names(::Type{Estimator{:PAGA}}) = ("model", "numeric_mode", "device")
+const _A_PAGA = Dict{String,Tuple{Int64,Int64}}("connectivities_" => (-1, -1), "connectivities_tree_" => (-1, -1), "group_sizes_" => (1, -1), "n_groups_" => (0, -1))
+_attributes(::Type{Estimator{:PAGA}}) = _A_PAGA
+_attribute_names(::Type{Estimator{:PAGA}}) = (Symbol("connectivities_"), Symbol("connectivities_tree_"), Symbol("group_sizes_"), Symbol("n_groups_"))
+_methods(::Type{Estimator{:PAGA}}) = ("fit",)
+const _M_PAGA_fit = _Method("PAGA", "fit", :none, _NO_TYPES)
+fit!(model::PAGA, X, y = nothing; kwargs...) = _fit!(model, _M_PAGA_fit, X, y, nothing, kwargs)
+export PAGA
+
+"""
+    PhenoGraph(; clustering_algo, k, directed, prune, min_cluster_size, jaccard, primary_metric, n_jobs, q_tol, louvain_time_limit, nn_method, partition_type, resolution_parameter, n_iterations, use_weights, seed, numeric_mode, device)
+
+PhenoGraph clustering of single-cell or cytometry data.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `clustering_algo` (default `"louvain"`): Community detection on the graph: 'louvain' or 'leiden'. One of: "louvain", "leiden".
+- `k` (default `30`): Number of nearest neighbors of each sample, at least 1 and fewer than the number of samples. Not read for a precomputed kNN graph.
+- `directed` (default `false`): Only False: the graph is made symmetric before clustering.
+- `prune` (default `false`): False keeps every edge of either direction at the mean of its two weights; True keeps only mutual edges at the product of the two weights.
+- `min_cluster_size` (default `10`): Samples in a community of this many samples or fewer are labelled -1.
+- `jaccard` (default `true`): Only True: the edge weights are Jaccard indices.
+- `primary_metric` (default `"euclidean"`): Distance of the nearest-neighbor search: 'euclidean'. One of: "euclidean".
+- `n_jobs` (default `-1`): Accepted for compatibility; the computation always uses the whole device (or every core of the CPU).
+- `q_tol` (default `0.001`): Louvain: the minimum modularity gain for another level.
+- `louvain_time_limit` (default `2000`): Accepted for compatibility; Louvain runs until it converges.
+- `nn_method` (default `"kdtree"`): Accepted for compatibility: 'kdtree' and 'brute' both name the one exact search. One of: "kdtree", "brute".
+- `partition_type` (default `nothing`): Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). One of: "modularity", "cpm", "rbconfigurationvertexpartition", "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber", "significancevertexpartition", "significance", "surprisevertexpartition", "surprise".
+- `resolution_parameter` (default `1`): Leiden: the resolution of the quality function; None is 1.
+- `n_iterations` (default `-1`): Leiden: iterations of the whole algorithm; a negative value runs until the quality stops improving.
+- `use_weights` (default `true`): Leiden: cluster the weighted graph; False gives every edge weight 1.
+- `seed` (default `nothing`): Leiden: seed of the node coloring that fixes the order of the moves (None is 0).
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `fit_predict!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `labels_` ([n]): Community of each sample, numbered by size; -1 for a sample of a community of min_cluster_size samples or fewer.
+- `n_communities_` (scalar): Number of communities kept (labelled 0 and up).
+- `Q_` (scalar): Modularity (Louvain) or quality (Leiden) of the partition before the cut, computed in float32.
+- `n_iterations_` (scalar): Louvain levels or Leiden iterations run.
+- `graph_` ([k]): The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row.
+"""
+const PhenoGraph = Estimator{:PhenoGraph}
+(::Type{Estimator{:PhenoGraph}})(; clustering_algo = _UNSET, k = _UNSET, directed = _UNSET, prune = _UNSET, min_cluster_size = _UNSET, jaccard = _UNSET, primary_metric = _UNSET, n_jobs = _UNSET, q_tol = _UNSET, louvain_time_limit = _UNSET, nn_method = _UNSET, partition_type = _UNSET, resolution_parameter = _UNSET, n_iterations = _UNSET, use_weights = _UNSET, seed = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PhenoGraph}, (clustering_algo = clustering_algo, k = k, directed = directed, prune = prune, min_cluster_size = min_cluster_size, jaccard = jaccard, primary_metric = primary_metric, n_jobs = n_jobs, q_tol = q_tol, louvain_time_limit = louvain_time_limit, nn_method = nn_method, partition_type = partition_type, resolution_parameter = resolution_parameter, n_iterations = n_iterations, use_weights = use_weights, seed = seed, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:PhenoGraph}}) = false
+_param_names(::Type{Estimator{:PhenoGraph}}) = ("clustering_algo", "k", "directed", "prune", "min_cluster_size", "jaccard", "primary_metric", "n_jobs", "q_tol", "louvain_time_limit", "nn_method", "partition_type", "resolution_parameter", "n_iterations", "use_weights", "seed", "numeric_mode", "device")
+const _A_PhenoGraph = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "n_communities_" => (0, 3), "Q_" => (0, -1), "n_iterations_" => (0, 3), "graph_" => (-1, -1))
+_attributes(::Type{Estimator{:PhenoGraph}}) = _A_PhenoGraph
+_attribute_names(::Type{Estimator{:PhenoGraph}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("Q_"), Symbol("n_iterations_"), Symbol("graph_"))
+_methods(::Type{Estimator{:PhenoGraph}}) = ("fit", "fit_predict")
+const _M_PhenoGraph_fit = _Method("PhenoGraph", "fit", :none, _NO_TYPES)
+fit!(model::PhenoGraph, X, y = nothing; kwargs...) = _fit!(model, _M_PhenoGraph_fit, X, y, nothing, kwargs)
+const _M_PhenoGraph_fit_predict = _Method("PhenoGraph", "fit_predict", :one, _NO_TYPES)
+fit_predict!(model::PhenoGraph, X, y = nothing; kwargs...) = _fit!(model, _M_PhenoGraph_fit_predict, X, y, nothing, kwargs)
+export PhenoGraph
+
+"""
+    HDBSCAN(; min_cluster_size, min_samples, cluster_selection_epsilon, max_cluster_size, metric, alpha, cluster_selection_method, allow_single_cluster, prediction_data, numeric_mode, device)
+
+Hierarchical density-based clustering (HDBSCAN).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `min_cluster_size` (default `5`): Smallest group of points that counts as a cluster.
+- `min_samples` (default `nothing`): Number of neighbors used for the core distance; None means `min_cluster_size`.
+- `cluster_selection_epsilon` (default `0.0`): A selected cluster born below this distance is merged into its first parent above it.
+- `max_cluster_size` (default `0`): Largest cluster the excess-of-mass selection may return; 0 means no limit.
+- `metric` (default `"euclidean"`): Distance metric; only 'euclidean' (or 'l2'). One of: "euclidean", "l2".
+- `alpha` (default `1.0`): Distance scaling in the robust single linkage.
+- `cluster_selection_method` (default `"eom"`): 'eom' selects by excess of mass; 'leaf' selects the leaves of the condensed tree. One of: "eom", "leaf".
+- `allow_single_cluster` (default `false`): Allow the result to be a single cluster.
+- `prediction_data` (default `false`): Keep the condensed tree and build prediction data during `fit`.
+- `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `device` (default `nothing`): Where the model is fitted: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `fit_predict!`, `approximate_predict`, `membership_vector`, `all_points_membership_vectors`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `labels_` ([n]): Cluster of each training point, or -1 for noise.
+- `core_distances_` ([n]): Distance from each point to its min_samples-th nearest neighbor.
+- `probabilities_` ([n]): Strength of each point's membership in its cluster, 0 for noise.
+- `n_clusters_` (scalar): Number of clusters found.
+- `n_outliers_` (scalar): Number of noise points.
+- `n_boruvka_rounds_` (scalar): Number of Boruvka rounds the minimum spanning tree took.
+- `n_condensed_clusters_` (scalar): Number of clusters in the condensed tree.
+- `n_features_in_` (scalar): Number of features seen during `fit`.
+"""
+const HDBSCAN = Estimator{:HDBSCAN}
+(::Type{Estimator{:HDBSCAN}})(; min_cluster_size = _UNSET, min_samples = _UNSET, cluster_selection_epsilon = _UNSET, max_cluster_size = _UNSET, metric = _UNSET, alpha = _UNSET, cluster_selection_method = _UNSET, allow_single_cluster = _UNSET, prediction_data = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:HDBSCAN}, (min_cluster_size = min_cluster_size, min_samples = min_samples, cluster_selection_epsilon = cluster_selection_epsilon, max_cluster_size = max_cluster_size, metric = metric, alpha = alpha, cluster_selection_method = cluster_selection_method, allow_single_cluster = allow_single_cluster, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:HDBSCAN}}) = false
+_param_names(::Type{Estimator{:HDBSCAN}}) = ("min_cluster_size", "min_samples", "cluster_selection_epsilon", "max_cluster_size", "metric", "alpha", "cluster_selection_method", "allow_single_cluster", "prediction_data", "numeric_mode", "device")
+const _A_HDBSCAN = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "core_distances_" => (1, -1), "probabilities_" => (1, -1), "n_clusters_" => (0, 3), "n_outliers_" => (0, 3), "n_boruvka_rounds_" => (0, 3), "n_condensed_clusters_" => (0, 3), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:HDBSCAN}}) = _A_HDBSCAN
+_attribute_names(::Type{Estimator{:HDBSCAN}}) = (Symbol("labels_"), Symbol("core_distances_"), Symbol("probabilities_"), Symbol("n_clusters_"), Symbol("n_outliers_"), Symbol("n_boruvka_rounds_"), Symbol("n_condensed_clusters_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:HDBSCAN}}) = ("fit", "fit_predict", "approximate_predict", "membership_vector", "all_points_membership_vectors")
+const _M_HDBSCAN_fit = _Method("HDBSCAN", "fit", :none, _NO_TYPES)
+fit!(model::HDBSCAN, X, y = nothing; kwargs...) = _fit!(model, _M_HDBSCAN_fit, X, y, nothing, kwargs)
+const _M_HDBSCAN_fit_predict = _Method("HDBSCAN", "fit_predict", :one, _NO_TYPES)
+fit_predict!(model::HDBSCAN, X, y = nothing; kwargs...) = _fit!(model, _M_HDBSCAN_fit_predict, X, y, nothing, kwargs)
+const _M_HDBSCAN_approximate_predict = _Method("HDBSCAN", "approximate_predict", :one, _NO_TYPES; call = :result, outputs = String["labels", "probabilities"])
+approximate_predict(model::HDBSCAN, X; kwargs...) = _apply(model, _M_HDBSCAN_approximate_predict, X, nothing, nothing, kwargs)
+const _M_HDBSCAN_membership_vector = _Method("HDBSCAN", "membership_vector", :k, _NO_TYPES)
+membership_vector(model::HDBSCAN, X; kwargs...) = _apply(model, _M_HDBSCAN_membership_vector, X, nothing, nothing, kwargs)
+const _M_HDBSCAN_all_points_membership_vectors = _Method("HDBSCAN", "all_points_membership_vectors", :k, _NO_TYPES; call = :result)
+all_points_membership_vectors(model::HDBSCAN; kwargs...) = _apply(model, _M_HDBSCAN_all_points_membership_vectors, nothing, nothing, nothing, kwargs)
+export HDBSCAN
 
 const _T_AgglomerativeClustering = Dict{String,String}("connectivity" => "str|array|None")
 """
@@ -2109,6 +5700,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const AgglomerativeClustering = Estimator{:AgglomerativeClustering}
 (::Type{Estimator{:AgglomerativeClustering}})(; n_clusters = _UNSET, metric = _UNSET, connectivity = _UNSET, linkage = _UNSET, c = _UNSET, memory = _UNSET, compute_full_tree = _UNSET, distance_threshold = _UNSET, compute_distances = _UNSET, prediction_data = _UNSET, kwargs...) = _construct(Estimator{:AgglomerativeClustering}, (n_clusters = n_clusters, metric = metric, connectivity = connectivity, linkage = linkage, c = c, memory = memory, compute_full_tree = compute_full_tree, distance_threshold = distance_threshold, compute_distances = compute_distances, prediction_data = prediction_data), kwargs)
+_positions(::Type{Estimator{:AgglomerativeClustering}}) = ("children_",)
 _param_types(::Type{Estimator{:AgglomerativeClustering}}) = _T_AgglomerativeClustering
 _param_names(::Type{Estimator{:AgglomerativeClustering}}) = ("n_clusters", "metric", "connectivity", "linkage", "c", "memory", "compute_full_tree", "distance_threshold", "compute_distances", "prediction_data")
 const _A_AgglomerativeClustering = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "children_" => (2, -1), "distances_" => (1, -1), "n_clusters_" => (0, 3), "n_boruvka_rounds_" => (0, 3), "n_connected_components_" => (0, 3), "n_leaves_" => (0, -1), "n_features_in_" => (0, -1))
@@ -2191,7 +5783,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `fit_transform!`
+`fit!`, `transform`, `fit_transform!`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([q,d]): The basis rows.
@@ -2204,17 +5796,20 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Nystroem = Estimator{:Nystroem}
 (::Type{Estimator{:Nystroem}})(; kernel = _UNSET, gamma = _UNSET, degree = _UNSET, coef0 = _UNSET, n_components = _UNSET, random_state = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:Nystroem}, (kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode), kwargs)
+_positions(::Type{Estimator{:Nystroem}}) = ("component_indices_",)
 _param_names(::Type{Estimator{:Nystroem}}) = ("kernel", "gamma", "degree", "coef0", "n_components", "random_state", "n_jobs", "numeric_mode")
 const _A_Nystroem = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "component_indices_" => (1, -1), "normalization_" => (2, -1), "eigenvalues_" => (1, -1), "eigenvectors_" => (2, -1), "sweeps_" => (0, 3), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:Nystroem}}) = _A_Nystroem
 _attribute_names(::Type{Estimator{:Nystroem}}) = (Symbol("components_"), Symbol("component_indices_"), Symbol("normalization_"), Symbol("eigenvalues_"), Symbol("eigenvectors_"), Symbol("sweeps_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:Nystroem}}) = ("fit", "transform", "fit_transform")
+_methods(::Type{Estimator{:Nystroem}}) = ("fit", "transform", "fit_transform", "get_feature_names_out")
 const _M_Nystroem_fit = _Method("Nystroem", "fit", :none, _NO_TYPES)
 fit!(model::Nystroem, X, y = nothing; kwargs...) = _fit!(model, _M_Nystroem_fit, X, y, nothing, kwargs)
 const _M_Nystroem_transform = _Method("Nystroem", "transform", :k, _NO_TYPES)
 transform(model::Nystroem, X; kwargs...) = _apply(model, _M_Nystroem_transform, X, nothing, nothing, kwargs)
 const _M_Nystroem_fit_transform = _Method("Nystroem", "fit_transform", :k, _NO_TYPES)
 fit_transform!(model::Nystroem, X, y = nothing; kwargs...) = _fit!(model, _M_Nystroem_fit_transform, X, y, nothing, kwargs)
+const _M_Nystroem_get_feature_names_out = _Method("Nystroem", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::Nystroem; kwargs...) = _apply(model, _M_Nystroem_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export Nystroem
 
 """
@@ -2231,7 +5826,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `fit_transform!`
+`fit!`, `transform`, `fit_transform!`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `random_weights_` ([d,q]): The random projection weights.
@@ -2246,13 +5841,15 @@ _param_names(::Type{Estimator{:RBFSampler}}) = ("gamma", "n_components", "random
 const _A_RBFSampler = Dict{String,Tuple{Int64,Int64}}("random_weights_" => (2, -1), "random_offset_" => (1, -1), "sigma_" => (0, -1), "scale_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:RBFSampler}}) = _A_RBFSampler
 _attribute_names(::Type{Estimator{:RBFSampler}}) = (Symbol("random_weights_"), Symbol("random_offset_"), Symbol("sigma_"), Symbol("scale_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:RBFSampler}}) = ("fit", "transform", "fit_transform")
+_methods(::Type{Estimator{:RBFSampler}}) = ("fit", "transform", "fit_transform", "get_feature_names_out")
 const _M_RBFSampler_fit = _Method("RBFSampler", "fit", :none, _NO_TYPES)
 fit!(model::RBFSampler, X, y = nothing; kwargs...) = _fit!(model, _M_RBFSampler_fit, X, y, nothing, kwargs)
 const _M_RBFSampler_transform = _Method("RBFSampler", "transform", :k, _NO_TYPES)
 transform(model::RBFSampler, X; kwargs...) = _apply(model, _M_RBFSampler_transform, X, nothing, nothing, kwargs)
 const _M_RBFSampler_fit_transform = _Method("RBFSampler", "fit_transform", :k, _NO_TYPES)
 fit_transform!(model::RBFSampler, X, y = nothing; kwargs...) = _fit!(model, _M_RBFSampler_fit_transform, X, y, nothing, kwargs)
+const _M_RBFSampler_get_feature_names_out = _Method("RBFSampler", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::RBFSampler; kwargs...) = _apply(model, _M_RBFSampler_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export RBFSampler
 
 """
@@ -2340,6 +5937,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SVC = Estimator{:SVC}
 (::Type{Estimator{:SVC}})(; C = _UNSET, kernel = _UNSET, degree = _UNSET, gamma = _UNSET, coef0 = _UNSET, tol = _UNSET, cache_size = _UNSET, max_iter = _UNSET, nochange_steps = _UNSET, verbose = _UNSET, output_type = _UNSET, random_state = _UNSET, class_weight = _UNSET, decision_function_shape = _UNSET, probability = _UNSET, break_ties = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:SVC}, (C = C, kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, cache_size = cache_size, max_iter = max_iter, nochange_steps = nochange_steps, verbose = verbose, output_type = output_type, random_state = random_state, class_weight = class_weight, decision_function_shape = decision_function_shape, probability = probability, break_ties = break_ties, numeric_mode = numeric_mode), kwargs)
+_positions(::Type{Estimator{:SVC}}) = ("support_",)
 _param_types(::Type{Estimator{:SVC}}) = _T_SVC
 _param_names(::Type{Estimator{:SVC}}) = ("C", "kernel", "degree", "gamma", "coef0", "tol", "cache_size", "max_iter", "nochange_steps", "verbose", "output_type", "random_state", "class_weight", "decision_function_shape", "probability", "break_ties", "numeric_mode")
 const _A_SVC = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "support_" => (1, -1), "support_vectors_" => (2, -1), "dual_coef_" => (2, -1), "intercept_" => (1, -1), "coef_" => (2, -1), "n_support_" => (1, -1), "n_iter_" => (1, -1), "probA_" => (1, -1), "probB_" => (1, -1), "n_features_in_" => (0, -1))
@@ -2397,6 +5995,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SVR = Estimator{:SVR}
 (::Type{Estimator{:SVR}})(; kernel = _UNSET, degree = _UNSET, gamma = _UNSET, coef0 = _UNSET, tol = _UNSET, C = _UNSET, epsilon = _UNSET, cache_size = _UNSET, verbose = _UNSET, max_iter = _UNSET, nochange_steps = _UNSET, output_type = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:SVR}, (kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, C = C, epsilon = epsilon, cache_size = cache_size, verbose = verbose, max_iter = max_iter, nochange_steps = nochange_steps, output_type = output_type, numeric_mode = numeric_mode), kwargs)
+_positions(::Type{Estimator{:SVR}}) = ("support_",)
 _param_names(::Type{Estimator{:SVR}}) = ("kernel", "degree", "gamma", "coef0", "tol", "C", "epsilon", "cache_size", "verbose", "max_iter", "nochange_steps", "output_type", "numeric_mode")
 const _A_SVR = Dict{String,Tuple{Int64,Int64}}("support_" => (1, -1), "support_vectors_" => (2, -1), "dual_coef_" => (2, -1), "intercept_" => (1, -1), "coef_" => (2, -1), "n_support_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SVR}}) = _A_SVR
@@ -2434,7 +6033,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `fit_predict!`, `transform`, `fit_transform!`, `score`
+`fit!`, `predict`, `fit_predict!`, `transform`, `fit_transform!`, `score`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `cluster_centers_` ([k,d]): The fitted centers.
@@ -2453,7 +6052,7 @@ _param_names(::Type{Estimator{:KMeans}}) = ("n_clusters", "init", "n_init", "max
 const _A_KMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "n_iter_" => (0, 3), "fit_loop_" => (1, -1), "sum_scale_" => (0, -1), "weight_scale_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:KMeans}}) = _A_KMeans
 _attribute_names(::Type{Estimator{:KMeans}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("sum_scale_"), Symbol("weight_scale_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:KMeans}}) = ("fit", "predict", "fit_predict", "transform", "fit_transform", "score")
+_methods(::Type{Estimator{:KMeans}}) = ("fit", "predict", "fit_predict", "transform", "fit_transform", "score", "get_feature_names_out")
 const _M_KMeans_fit = _Method("KMeans", "fit", :none, _NO_TYPES)
 fit!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit, X, y, sample_weight, kwargs)
 const _M_KMeans_predict = _Method("KMeans", "predict", :one, _NO_TYPES)
@@ -2466,6 +6065,8 @@ const _M_KMeans_fit_transform = _Method("KMeans", "fit_transform", :k, _NO_TYPES
 fit_transform!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit_transform, X, y, sample_weight, kwargs)
 const _M_KMeans_score = _Method("KMeans", "score", :none, _NO_TYPES)
 score(model::KMeans, X, y = nothing; kwargs...) = _apply(model, _M_KMeans_score, X, y, nothing, kwargs)
+const _M_KMeans_get_feature_names_out = _Method("KMeans", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::KMeans; kwargs...) = _apply(model, _M_KMeans_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export KMeans
 
 """
@@ -2582,6 +6183,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LinearSVC = Estimator{:LinearSVC}
 (::Type{Estimator{:LinearSVC}})(; penalty = _UNSET, loss = _UNSET, C = _UNSET, fit_intercept = _UNSET, penalized_intercept = _UNSET, class_weight = _UNSET, tol = _UNSET, max_iter = _UNSET, linesearch_max_iter = _UNSET, lbfgs_memory = _UNSET, multi_class = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:LinearSVC}, (penalty = penalty, loss = loss, C = C, fit_intercept = fit_intercept, penalized_intercept = penalized_intercept, class_weight = class_weight, tol = tol, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, multi_class = multi_class, verbose = verbose, numeric_mode = numeric_mode), kwargs)
+_model_file(::Type{Estimator{:LinearSVC}}) = false
 _param_types(::Type{Estimator{:LinearSVC}}) = _T_LinearSVC
 _param_names(::Type{Estimator{:LinearSVC}}) = ("penalty", "loss", "C", "fit_intercept", "penalized_intercept", "class_weight", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "multi_class", "verbose", "numeric_mode")
 const _A_LinearSVC = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "objective_" => (0, -1), "retcode_" => (0, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
@@ -2633,6 +6235,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LinearSVR = Estimator{:LinearSVR}
 (::Type{Estimator{:LinearSVR}})(; epsilon = _UNSET, penalty = _UNSET, loss = _UNSET, C = _UNSET, fit_intercept = _UNSET, penalized_intercept = _UNSET, tol = _UNSET, max_iter = _UNSET, linesearch_max_iter = _UNSET, lbfgs_memory = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:LinearSVR}, (epsilon = epsilon, penalty = penalty, loss = loss, C = C, fit_intercept = fit_intercept, penalized_intercept = penalized_intercept, tol = tol, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, verbose = verbose, numeric_mode = numeric_mode), kwargs)
+_model_file(::Type{Estimator{:LinearSVR}}) = false
 _param_names(::Type{Estimator{:LinearSVR}}) = ("epsilon", "penalty", "loss", "C", "fit_intercept", "penalized_intercept", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "verbose", "numeric_mode")
 const _A_LinearSVR = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "objective_" => (0, -1), "retcode_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
 _attributes(::Type{Estimator{:LinearSVR}}) = _A_LinearSVR
@@ -2738,6 +6341,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const QNRegressor = Estimator{:QNRegressor}
 (::Type{Estimator{:QNRegressor}})(; loss = _UNSET, fit_intercept = _UNSET, l1_strength = _UNSET, l2_strength = _UNSET, max_iter = _UNSET, tol = _UNSET, delta = _UNSET, linesearch_max_iter = _UNSET, lbfgs_memory = _UNSET, warm_start = _UNSET, penalty_normalized = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:QNRegressor}, (loss = loss, fit_intercept = fit_intercept, l1_strength = l1_strength, l2_strength = l2_strength, max_iter = max_iter, tol = tol, delta = delta, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, warm_start = warm_start, penalty_normalized = penalty_normalized, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:QNRegressor}}) = false
 _param_names(::Type{Estimator{:QNRegressor}}) = ("loss", "fit_intercept", "l1_strength", "l2_strength", "max_iter", "tol", "delta", "linesearch_max_iter", "lbfgs_memory", "warm_start", "penalty_normalized", "numeric_mode", "device")
 const _A_QNRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "objective_" => (0, -1), "retcode_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
 _attributes(::Type{Estimator{:QNRegressor}}) = _A_QNRegressor
@@ -2813,6 +6417,144 @@ const _M_UMAP_transform = _Method("UMAP", "transform", :k, _NO_TYPES)
 transform(model::UMAP, X; kwargs...) = _apply(model, _M_UMAP_transform, X, nothing, nothing, kwargs)
 export UMAP
 
+const _T_Gaussian = Dict{String,String}("link" => "str|None|int|float|bool|tuple|array|dict")
+"""
+    Gaussian(; link)
+
+The Gaussian family with the identity link (a specification: pass it as GEE's family).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `link` (default `nothing`): The link function; only the canonical identity link is available.
+
+# Methods
+
+"""
+const Gaussian = Estimator{:Gaussian}
+(::Type{Estimator{:Gaussian}})(; link = _UNSET, kwargs...) = _construct(Estimator{:Gaussian}, (link = link,), kwargs)
+_model_file(::Type{Estimator{:Gaussian}}) = false
+_param_types(::Type{Estimator{:Gaussian}}) = _T_Gaussian
+_param_names(::Type{Estimator{:Gaussian}}) = ("link",)
+const _A_Gaussian = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:Gaussian}}) = _A_Gaussian
+_attribute_names(::Type{Estimator{:Gaussian}}) = ()
+_methods(::Type{Estimator{:Gaussian}}) = ()
+export Gaussian
+
+const _T_Binomial = Dict{String,String}("link" => "str|None|int|float|bool|tuple|array|dict")
+"""
+    Binomial(; link)
+
+The binomial family with the logit link (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `link` (default `nothing`): The link function; only the canonical logit link is available.
+
+# Methods
+
+"""
+const Binomial = Estimator{:Binomial}
+(::Type{Estimator{:Binomial}})(; link = _UNSET, kwargs...) = _construct(Estimator{:Binomial}, (link = link,), kwargs)
+_model_file(::Type{Estimator{:Binomial}}) = false
+_param_types(::Type{Estimator{:Binomial}}) = _T_Binomial
+_param_names(::Type{Estimator{:Binomial}}) = ("link",)
+const _A_Binomial = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:Binomial}}) = _A_Binomial
+_attribute_names(::Type{Estimator{:Binomial}}) = ()
+_methods(::Type{Estimator{:Binomial}}) = ()
+export Binomial
+
+const _T_Poisson = Dict{String,String}("link" => "str|None|int|float|bool|tuple|array|dict")
+"""
+    Poisson(; link)
+
+The Poisson family with the log link (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `link` (default `nothing`): The link function; only the canonical log link is available.
+
+# Methods
+
+"""
+const Poisson = Estimator{:Poisson}
+(::Type{Estimator{:Poisson}})(; link = _UNSET, kwargs...) = _construct(Estimator{:Poisson}, (link = link,), kwargs)
+_model_file(::Type{Estimator{:Poisson}}) = false
+_param_types(::Type{Estimator{:Poisson}}) = _T_Poisson
+_param_names(::Type{Estimator{:Poisson}}) = ("link",)
+const _A_Poisson = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:Poisson}}) = _A_Poisson
+_attribute_names(::Type{Estimator{:Poisson}}) = ()
+_methods(::Type{Estimator{:Poisson}}) = ()
+export Poisson
+
+"""
+    Independence(; )
+
+Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Methods
+
+"""
+const Independence = Estimator{:Independence}
+(::Type{Estimator{:Independence}})(; kwargs...) = _construct(Estimator{:Independence}, NamedTuple(), kwargs)
+_model_file(::Type{Estimator{:Independence}}) = false
+_param_names(::Type{Estimator{:Independence}}) = ()
+const _A_Independence = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:Independence}}) = _A_Independence
+_attribute_names(::Type{Estimator{:Independence}}) = ()
+_methods(::Type{Estimator{:Independence}}) = ()
+export Independence
+
+"""
+    Exchangeable(; )
+
+Exchangeable working correlation: every pair of observations in a group has the same correlation (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Methods
+
+"""
+const Exchangeable = Estimator{:Exchangeable}
+(::Type{Estimator{:Exchangeable}})(; kwargs...) = _construct(Estimator{:Exchangeable}, NamedTuple(), kwargs)
+_model_file(::Type{Estimator{:Exchangeable}}) = false
+_param_names(::Type{Estimator{:Exchangeable}}) = ()
+const _A_Exchangeable = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:Exchangeable}}) = _A_Exchangeable
+_attribute_names(::Type{Estimator{:Exchangeable}}) = ()
+_methods(::Type{Estimator{:Exchangeable}}) = ()
+export Exchangeable
+
+"""
+    Autoregressive(; grid)
+
+First-order autoregressive working correlation (a specification).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `grid` (default `true`): Must be True: the moment estimator of the autoregressive parameter.
+
+# Methods
+
+"""
+const Autoregressive = Estimator{:Autoregressive}
+(::Type{Estimator{:Autoregressive}})(; grid = _UNSET, kwargs...) = _construct(Estimator{:Autoregressive}, (grid = grid,), kwargs)
+_model_file(::Type{Estimator{:Autoregressive}}) = false
+_param_names(::Type{Estimator{:Autoregressive}}) = ("grid",)
+const _A_Autoregressive = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:Autoregressive}}) = _A_Autoregressive
+_attribute_names(::Type{Estimator{:Autoregressive}}) = ()
+_methods(::Type{Estimator{:Autoregressive}}) = ()
+export Autoregressive
+
 const _T_GaussianMixture = Dict{String,String}("means_init" => "array|None", "weights_init" => "array|None", "precisions_init" => "array|None")
 """
     GaussianMixture(; n_components, covariance_type, tol, reg_covar, max_iter, init_params, random_state, n_init, warm_start, means_init, weights_init, precisions_init, numeric_mode, device)
@@ -2838,7 +6580,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_predict!`, `predict`, `predict_proba`, `score_samples`, `score`, `bic`, `aic`
+`fit!`, `fit_predict!`, `predict`, `predict_proba`, `score_samples`, `score`, `bic`, `aic`, `sample`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `weights_` ([k]): Weight of each component.
@@ -2855,10 +6597,10 @@ const GaussianMixture = Estimator{:GaussianMixture}
 (::Type{Estimator{:GaussianMixture}})(; n_components = _UNSET, covariance_type = _UNSET, tol = _UNSET, reg_covar = _UNSET, max_iter = _UNSET, init_params = _UNSET, random_state = _UNSET, n_init = _UNSET, warm_start = _UNSET, means_init = _UNSET, weights_init = _UNSET, precisions_init = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianMixture}, (n_components = n_components, covariance_type = covariance_type, tol = tol, reg_covar = reg_covar, max_iter = max_iter, init_params = init_params, random_state = random_state, n_init = n_init, warm_start = warm_start, means_init = means_init, weights_init = weights_init, precisions_init = precisions_init, numeric_mode = numeric_mode, device = device), kwargs)
 _param_types(::Type{Estimator{:GaussianMixture}}) = _T_GaussianMixture
 _param_names(::Type{Estimator{:GaussianMixture}}) = ("n_components", "covariance_type", "tol", "reg_covar", "max_iter", "init_params", "random_state", "n_init", "warm_start", "means_init", "weights_init", "precisions_init", "numeric_mode", "device")
-const _A_GaussianMixture = Dict{String,Tuple{Int64,Int64}}("weights_" => (1, -1), "means_" => (2, -1), "covariances_" => (3, -1), "precisions_cholesky_" => (3, -1), "log_det_chol_" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1), "lower_bound_" => (0, -1), "n_features_in_" => (0, -1))
+const _A_GaussianMixture = Dict{String,Tuple{Int64,Int64}}("weights_" => (1, -1), "means_" => (2, -1), "covariances_" => (-2, -1), "precisions_cholesky_" => (-2, -1), "log_det_chol_" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1), "lower_bound_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:GaussianMixture}}) = _A_GaussianMixture
 _attribute_names(::Type{Estimator{:GaussianMixture}}) = (Symbol("weights_"), Symbol("means_"), Symbol("covariances_"), Symbol("precisions_cholesky_"), Symbol("log_det_chol_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("lower_bound_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:GaussianMixture}}) = ("fit", "fit_predict", "predict", "predict_proba", "score_samples", "score", "bic", "aic")
+_methods(::Type{Estimator{:GaussianMixture}}) = ("fit", "fit_predict", "predict", "predict_proba", "score_samples", "score", "bic", "aic", "sample")
 const _M_GaussianMixture_fit = _Method("GaussianMixture", "fit", :none, _NO_TYPES)
 fit!(model::GaussianMixture, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianMixture_fit, X, y, nothing, kwargs)
 const _M_GaussianMixture_fit_predict = _Method("GaussianMixture", "fit_predict", :one, _NO_TYPES)
@@ -2875,6 +6617,8 @@ const _M_GaussianMixture_bic = _Method("GaussianMixture", "bic", :none, _NO_TYPE
 bic(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_bic, X, nothing, nothing, kwargs)
 const _M_GaussianMixture_aic = _Method("GaussianMixture", "aic", :none, _NO_TYPES)
 aic(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_aic, X, nothing, nothing, kwargs)
+const _M_GaussianMixture_sample = _Method("GaussianMixture", "sample", :d, _NO_TYPES; call = :result, outputs = String["x", "y"])
+sample(model::GaussianMixture; kwargs...) = _apply(model, _M_GaussianMixture_sample, nothing, nothing, nothing, kwargs)
 export GaussianMixture
 
 const _T_MLPRegressor = Dict{String,String}("hidden_layer_sizes" => "int|tuple")
@@ -2931,6 +6675,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MLPRegressor = Estimator{:MLPRegressor}
 (::Type{Estimator{:MLPRegressor}})(; hidden_layer_sizes = _UNSET, activation = _UNSET, solver = _UNSET, alpha = _UNSET, batch_size = _UNSET, learning_rate = _UNSET, learning_rate_init = _UNSET, power_t = _UNSET, max_iter = _UNSET, shuffle = _UNSET, random_state = _UNSET, tol = _UNSET, verbose = _UNSET, warm_start = _UNSET, momentum = _UNSET, nesterovs_momentum = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, beta_1 = _UNSET, beta_2 = _UNSET, epsilon = _UNSET, n_iter_no_change = _UNSET, max_fun = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MLPRegressor}, (hidden_layer_sizes = hidden_layer_sizes, activation = activation, solver = solver, alpha = alpha, batch_size = batch_size, learning_rate = learning_rate, learning_rate_init = learning_rate_init, power_t = power_t, max_iter = max_iter, shuffle = shuffle, random_state = random_state, tol = tol, verbose = verbose, warm_start = warm_start, momentum = momentum, nesterovs_momentum = nesterovs_momentum, early_stopping = early_stopping, validation_fraction = validation_fraction, beta_1 = beta_1, beta_2 = beta_2, epsilon = epsilon, n_iter_no_change = n_iter_no_change, max_fun = max_fun, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MLPRegressor}}) = false
 _param_types(::Type{Estimator{:MLPRegressor}}) = _T_MLPRegressor
 _param_names(::Type{Estimator{:MLPRegressor}}) = ("hidden_layer_sizes", "activation", "solver", "alpha", "batch_size", "learning_rate", "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start", "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon", "n_iter_no_change", "max_fun", "numeric_mode", "device")
 const _A_MLPRegressor = Dict{String,Tuple{Int64,Int64}}("n_iter_" => (0, -1), "loss_" => (0, -1), "best_loss_" => (0, -1), "t_" => (0, -1), "loss_curve_" => (1, -1), "coefs_" => (-1, -1), "intercepts_" => (-1, -1), "n_layers_" => (0, -1), "out_activation_" => (0, -1), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
@@ -2983,7 +6728,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `score`
+`fit!`, `partial_fit!`, `predict`, `predict_proba`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `classes_` ([c]): Sorted class labels.
@@ -3002,14 +6747,17 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MLPClassifier = Estimator{:MLPClassifier}
 (::Type{Estimator{:MLPClassifier}})(; hidden_layer_sizes = _UNSET, activation = _UNSET, solver = _UNSET, alpha = _UNSET, batch_size = _UNSET, learning_rate = _UNSET, learning_rate_init = _UNSET, power_t = _UNSET, max_iter = _UNSET, shuffle = _UNSET, random_state = _UNSET, tol = _UNSET, verbose = _UNSET, warm_start = _UNSET, momentum = _UNSET, nesterovs_momentum = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, beta_1 = _UNSET, beta_2 = _UNSET, epsilon = _UNSET, n_iter_no_change = _UNSET, max_fun = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MLPClassifier}, (hidden_layer_sizes = hidden_layer_sizes, activation = activation, solver = solver, alpha = alpha, batch_size = batch_size, learning_rate = learning_rate, learning_rate_init = learning_rate_init, power_t = power_t, max_iter = max_iter, shuffle = shuffle, random_state = random_state, tol = tol, verbose = verbose, warm_start = warm_start, momentum = momentum, nesterovs_momentum = nesterovs_momentum, early_stopping = early_stopping, validation_fraction = validation_fraction, beta_1 = beta_1, beta_2 = beta_2, epsilon = epsilon, n_iter_no_change = n_iter_no_change, max_fun = max_fun, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MLPClassifier}}) = false
 _param_types(::Type{Estimator{:MLPClassifier}}) = _T_MLPClassifier
 _param_names(::Type{Estimator{:MLPClassifier}}) = ("hidden_layer_sizes", "activation", "solver", "alpha", "batch_size", "learning_rate", "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start", "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon", "n_iter_no_change", "max_fun", "numeric_mode", "device")
 const _A_MLPClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_iter_" => (0, -1), "loss_" => (0, -1), "best_loss_" => (0, -1), "t_" => (0, -1), "loss_curve_" => (1, -1), "coefs_" => (-1, -1), "intercepts_" => (-1, -1), "n_layers_" => (0, -1), "out_activation_" => (0, -1), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:MLPClassifier}}) = _A_MLPClassifier
 _attribute_names(::Type{Estimator{:MLPClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("loss_"), Symbol("best_loss_"), Symbol("t_"), Symbol("loss_curve_"), Symbol("coefs_"), Symbol("intercepts_"), Symbol("n_layers_"), Symbol("out_activation_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:MLPClassifier}}) = ("fit", "predict", "predict_proba", "score")
+_methods(::Type{Estimator{:MLPClassifier}}) = ("fit", "partial_fit", "predict", "predict_proba", "score")
 const _M_MLPClassifier_fit = _Method("MLPClassifier", "fit", :none, _NO_TYPES)
 fit!(model::MLPClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_MLPClassifier_fit, X, y, nothing, kwargs)
+const _M_MLPClassifier_partial_fit = _Method("MLPClassifier", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+partial_fit!(model::MLPClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_MLPClassifier_partial_fit, X, y, nothing, kwargs)
 const _M_MLPClassifier_predict = _Method("MLPClassifier", "predict", :one, _NO_TYPES)
 predict(model::MLPClassifier, X; kwargs...) = _apply(model, _M_MLPClassifier_predict, X, nothing, nothing, kwargs)
 const _M_MLPClassifier_predict_proba = _Method("MLPClassifier", "predict_proba", :k, _NO_TYPES)
@@ -3033,7 +6781,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
+`fit!`, `partial_fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `classes_` ([k]): Class labels.
@@ -3047,14 +6795,17 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GaussianNB = Estimator{:GaussianNB}
 (::Type{Estimator{:GaussianNB}})(; priors = _UNSET, var_smoothing = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianNB}, (priors = priors, var_smoothing = var_smoothing, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:GaussianNB}}) = false
 _param_types(::Type{Estimator{:GaussianNB}}) = _T_GaussianNB
 _param_names(::Type{Estimator{:GaussianNB}}) = ("priors", "var_smoothing", "numeric_mode", "device")
 const _A_GaussianNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_prior_" => (1, -1), "theta_" => (2, -1), "var_" => (2, -1), "epsilon_" => (0, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
 _attributes(::Type{Estimator{:GaussianNB}}) = _A_GaussianNB
 _attribute_names(::Type{Estimator{:GaussianNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_prior_"), Symbol("theta_"), Symbol("var_"), Symbol("epsilon_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
-_methods(::Type{Estimator{:GaussianNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
+_methods(::Type{Estimator{:GaussianNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_GaussianNB_fit = _Method("GaussianNB", "fit", :none, _NO_TYPES)
 fit!(model::GaussianNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GaussianNB_fit, X, y, sample_weight, kwargs)
+const _M_GaussianNB_partial_fit = _Method("GaussianNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+partial_fit!(model::GaussianNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GaussianNB_partial_fit, X, y, sample_weight, kwargs)
 const _M_GaussianNB_predict = _Method("GaussianNB", "predict", :one, _NO_TYPES)
 predict(model::GaussianNB, X; kwargs...) = _apply(model, _M_GaussianNB_predict, X, nothing, nothing, kwargs)
 const _M_GaussianNB_predict_proba = _Method("GaussianNB", "predict_proba", :k, _NO_TYPES)
@@ -3083,7 +6834,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
+`fit!`, `partial_fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `classes_` ([k]): Class labels.
@@ -3096,14 +6847,17 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MultinomialNB = Estimator{:MultinomialNB}
 (::Type{Estimator{:MultinomialNB}})(; alpha = _UNSET, force_alpha = _UNSET, fit_prior = _UNSET, class_prior = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MultinomialNB}, (alpha = alpha, force_alpha = force_alpha, fit_prior = fit_prior, class_prior = class_prior, device = device), kwargs)
+_model_file(::Type{Estimator{:MultinomialNB}}) = false
 _param_types(::Type{Estimator{:MultinomialNB}}) = _T_MultinomialNB
 _param_names(::Type{Estimator{:MultinomialNB}}) = ("alpha", "force_alpha", "fit_prior", "class_prior", "device")
 const _A_MultinomialNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_log_prior_" => (1, -1), "feature_count_" => (2, -1), "feature_log_prob_" => (2, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
 _attributes(::Type{Estimator{:MultinomialNB}}) = _A_MultinomialNB
 _attribute_names(::Type{Estimator{:MultinomialNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
-_methods(::Type{Estimator{:MultinomialNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
+_methods(::Type{Estimator{:MultinomialNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_MultinomialNB_fit = _Method("MultinomialNB", "fit", :none, _NO_TYPES)
 fit!(model::MultinomialNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultinomialNB_fit, X, y, sample_weight, kwargs)
+const _M_MultinomialNB_partial_fit = _Method("MultinomialNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+partial_fit!(model::MultinomialNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultinomialNB_partial_fit, X, y, sample_weight, kwargs)
 const _M_MultinomialNB_predict = _Method("MultinomialNB", "predict", :one, _NO_TYPES)
 predict(model::MultinomialNB, X; kwargs...) = _apply(model, _M_MultinomialNB_predict, X, nothing, nothing, kwargs)
 const _M_MultinomialNB_predict_proba = _Method("MultinomialNB", "predict_proba", :k, _NO_TYPES)
@@ -3133,7 +6887,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
+`fit!`, `partial_fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `classes_` ([k]): Class labels.
@@ -3146,14 +6900,17 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const BernoulliNB = Estimator{:BernoulliNB}
 (::Type{Estimator{:BernoulliNB}})(; alpha = _UNSET, force_alpha = _UNSET, binarize = _UNSET, fit_prior = _UNSET, class_prior = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BernoulliNB}, (alpha = alpha, force_alpha = force_alpha, binarize = binarize, fit_prior = fit_prior, class_prior = class_prior, device = device), kwargs)
+_model_file(::Type{Estimator{:BernoulliNB}}) = false
 _param_types(::Type{Estimator{:BernoulliNB}}) = _T_BernoulliNB
 _param_names(::Type{Estimator{:BernoulliNB}}) = ("alpha", "force_alpha", "binarize", "fit_prior", "class_prior", "device")
 const _A_BernoulliNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_log_prior_" => (1, -1), "feature_count_" => (2, -1), "feature_log_prob_" => (2, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
 _attributes(::Type{Estimator{:BernoulliNB}}) = _A_BernoulliNB
 _attribute_names(::Type{Estimator{:BernoulliNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
-_methods(::Type{Estimator{:BernoulliNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
+_methods(::Type{Estimator{:BernoulliNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_BernoulliNB_fit = _Method("BernoulliNB", "fit", :none, _NO_TYPES)
 fit!(model::BernoulliNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BernoulliNB_fit, X, y, sample_weight, kwargs)
+const _M_BernoulliNB_partial_fit = _Method("BernoulliNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+partial_fit!(model::BernoulliNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BernoulliNB_partial_fit, X, y, sample_weight, kwargs)
 const _M_BernoulliNB_predict = _Method("BernoulliNB", "predict", :one, _NO_TYPES)
 predict(model::BernoulliNB, X; kwargs...) = _apply(model, _M_BernoulliNB_predict, X, nothing, nothing, kwargs)
 const _M_BernoulliNB_predict_proba = _Method("BernoulliNB", "predict_proba", :k, _NO_TYPES)
@@ -3183,7 +6940,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
+`fit!`, `partial_fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `classes_` ([k]): Class labels.
@@ -3196,14 +6953,17 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ComplementNB = Estimator{:ComplementNB}
 (::Type{Estimator{:ComplementNB}})(; alpha = _UNSET, force_alpha = _UNSET, fit_prior = _UNSET, class_prior = _UNSET, norm = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ComplementNB}, (alpha = alpha, force_alpha = force_alpha, fit_prior = fit_prior, class_prior = class_prior, norm = norm, device = device), kwargs)
+_model_file(::Type{Estimator{:ComplementNB}}) = false
 _param_types(::Type{Estimator{:ComplementNB}}) = _T_ComplementNB
 _param_names(::Type{Estimator{:ComplementNB}}) = ("alpha", "force_alpha", "fit_prior", "class_prior", "norm", "device")
 const _A_ComplementNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_log_prior_" => (1, -1), "feature_count_" => (2, -1), "feature_log_prob_" => (2, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
 _attributes(::Type{Estimator{:ComplementNB}}) = _A_ComplementNB
 _attribute_names(::Type{Estimator{:ComplementNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
-_methods(::Type{Estimator{:ComplementNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
+_methods(::Type{Estimator{:ComplementNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_ComplementNB_fit = _Method("ComplementNB", "fit", :none, _NO_TYPES)
 fit!(model::ComplementNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ComplementNB_fit, X, y, sample_weight, kwargs)
+const _M_ComplementNB_partial_fit = _Method("ComplementNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+partial_fit!(model::ComplementNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ComplementNB_partial_fit, X, y, sample_weight, kwargs)
 const _M_ComplementNB_predict = _Method("ComplementNB", "predict", :one, _NO_TYPES)
 predict(model::ComplementNB, X; kwargs...) = _apply(model, _M_ComplementNB_predict, X, nothing, nothing, kwargs)
 const _M_ComplementNB_predict_proba = _Method("ComplementNB", "predict_proba", :k, _NO_TYPES)
@@ -3233,7 +6993,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
+`fit!`, `partial_fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `classes_` ([k]): Class labels.
@@ -3247,14 +7007,17 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const CategoricalNB = Estimator{:CategoricalNB}
 (::Type{Estimator{:CategoricalNB}})(; alpha = _UNSET, force_alpha = _UNSET, fit_prior = _UNSET, class_prior = _UNSET, min_categories = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CategoricalNB}, (alpha = alpha, force_alpha = force_alpha, fit_prior = fit_prior, class_prior = class_prior, min_categories = min_categories, device = device), kwargs)
+_model_file(::Type{Estimator{:CategoricalNB}}) = false
 _param_types(::Type{Estimator{:CategoricalNB}}) = _T_CategoricalNB
 _param_names(::Type{Estimator{:CategoricalNB}}) = ("alpha", "force_alpha", "fit_prior", "class_prior", "min_categories", "device")
 const _A_CategoricalNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_log_prior_" => (1, -1), "category_count_" => (-1, -1), "feature_log_prob_" => (-1, -1), "n_categories_" => (1, 3), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
 _attributes(::Type{Estimator{:CategoricalNB}}) = _A_CategoricalNB
 _attribute_names(::Type{Estimator{:CategoricalNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("category_count_"), Symbol("feature_log_prob_"), Symbol("n_categories_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
-_methods(::Type{Estimator{:CategoricalNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
+_methods(::Type{Estimator{:CategoricalNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_CategoricalNB_fit = _Method("CategoricalNB", "fit", :none, _NO_TYPES)
 fit!(model::CategoricalNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_CategoricalNB_fit, X, y, sample_weight, kwargs)
+const _M_CategoricalNB_partial_fit = _Method("CategoricalNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+partial_fit!(model::CategoricalNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_CategoricalNB_partial_fit, X, y, sample_weight, kwargs)
 const _M_CategoricalNB_predict = _Method("CategoricalNB", "predict", :one, _NO_TYPES)
 predict(model::CategoricalNB, X; kwargs...) = _apply(model, _M_CategoricalNB_predict, X, nothing, nothing, kwargs)
 const _M_CategoricalNB_predict_proba = _Method("CategoricalNB", "predict_proba", :k, _NO_TYPES)
@@ -3415,6 +7178,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RadiusNeighbors = Estimator{:RadiusNeighbors}
 (::Type{Estimator{:RadiusNeighbors}})(; radius = _UNSET, metric = _UNSET, algorithm = _UNSET, p = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RadiusNeighbors}, (radius = radius, metric = metric, algorithm = algorithm, p = p, device = device), kwargs)
+_model_file(::Type{Estimator{:RadiusNeighbors}}) = false
 _param_names(::Type{Estimator{:RadiusNeighbors}}) = ("radius", "metric", "algorithm", "p", "device")
 const _A_RadiusNeighbors = Dict{String,Tuple{Int64,Int64}}("n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:RadiusNeighbors}}) = _A_RadiusNeighbors
@@ -3455,6 +7219,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RadiusNeighborsClassifier = Estimator{:RadiusNeighborsClassifier}
 (::Type{Estimator{:RadiusNeighborsClassifier}})(; radius = _UNSET, weights = _UNSET, algorithm = _UNSET, leaf_size = _UNSET, p = _UNSET, metric = _UNSET, outlier_label = _UNSET, metric_params = _UNSET, n_jobs = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RadiusNeighborsClassifier}, (radius = radius, weights = weights, algorithm = algorithm, leaf_size = leaf_size, p = p, metric = metric, outlier_label = outlier_label, metric_params = metric_params, n_jobs = n_jobs, device = device), kwargs)
+_model_file(::Type{Estimator{:RadiusNeighborsClassifier}}) = false
 _param_types(::Type{Estimator{:RadiusNeighborsClassifier}}) = _T_RadiusNeighborsClassifier
 _param_names(::Type{Estimator{:RadiusNeighborsClassifier}}) = ("radius", "weights", "algorithm", "leaf_size", "p", "metric", "outlier_label", "metric_params", "n_jobs", "device")
 const _A_RadiusNeighborsClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1), "effective_metric_" => (0, -1))
@@ -3500,6 +7265,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RadiusNeighborsRegressor = Estimator{:RadiusNeighborsRegressor}
 (::Type{Estimator{:RadiusNeighborsRegressor}})(; radius = _UNSET, weights = _UNSET, algorithm = _UNSET, leaf_size = _UNSET, p = _UNSET, metric = _UNSET, metric_params = _UNSET, n_jobs = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RadiusNeighborsRegressor}, (radius = radius, weights = weights, algorithm = algorithm, leaf_size = leaf_size, p = p, metric = metric, metric_params = metric_params, n_jobs = n_jobs, device = device), kwargs)
+_model_file(::Type{Estimator{:RadiusNeighborsRegressor}}) = false
 _param_types(::Type{Estimator{:RadiusNeighborsRegressor}}) = _T_RadiusNeighborsRegressor
 _param_names(::Type{Estimator{:RadiusNeighborsRegressor}}) = ("radius", "weights", "algorithm", "leaf_size", "p", "metric", "metric_params", "n_jobs", "device")
 const _A_RadiusNeighborsRegressor = Dict{String,Tuple{Int64,Int64}}("n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1), "effective_metric_" => (0, -1))
@@ -3531,7 +7297,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `extend!`
+`fit!`, `search`, `extend!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen at `fit`.
@@ -3548,16 +7314,139 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const IVFIndex = Estimator{:IVFIndex}
 (::Type{Estimator{:IVFIndex}})(; n_lists, n_probes, n_neighbors = _UNSET, kmeans_n_iters = _UNSET, metric = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IVFIndex}, (n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, metric = metric, random_state = random_state, device = device), kwargs)
+_positions(::Type{Estimator{:IVFIndex}}) = ("list_indices_",)
+_model_file(::Type{Estimator{:IVFIndex}}) = false
 _param_names(::Type{Estimator{:IVFIndex}}) = ("n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "metric", "random_state", "device")
 const _A_IVFIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "centers_" => (2, -1), "center_norms_" => (1, -1), "list_offsets_" => (1, -1), "list_indices_" => (1, -1), "list_data_" => (2, -1), "n_rows_" => (0, 3), "n_lists_" => (0, 3), "metric_code_" => (0, 3), "n_candidates_" => (1, -1), "extend_labels_" => (1, -1))
 _attributes(::Type{Estimator{:IVFIndex}}) = _A_IVFIndex
 _attribute_names(::Type{Estimator{:IVFIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("center_norms_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("list_data_"), Symbol("n_rows_"), Symbol("n_lists_"), Symbol("metric_code_"), Symbol("n_candidates_"), Symbol("extend_labels_"))
-_methods(::Type{Estimator{:IVFIndex}}) = ("fit", "extend")
+_methods(::Type{Estimator{:IVFIndex}}) = ("fit", "search", "extend")
 const _M_IVFIndex_fit = _Method("IVFIndex", "fit", :none, _NO_TYPES)
 fit!(model::IVFIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFIndex_fit, X, y, nothing, kwargs)
+const _M_IVFIndex_search = _Method("IVFIndex", "search", :k, Dict{String,String}("filter" => "array|None"); call = :result, outputs = String["distances", "indices"], positions = String["indices"])
+search(model::IVFIndex, X; kwargs...) = _apply(model, _M_IVFIndex_search, X, nothing, nothing, kwargs)
 const _M_IVFIndex_extend = _Method("IVFIndex", "extend", :none, _NO_TYPES)
 extend!(model::IVFIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFIndex_extend, X, y, nothing, kwargs)
 export IVFIndex
+
+const _T_NonlinearMixedEffects = Dict{String,String}("theta" => "list|array|float|None", "omega" => "list|array|None", "sigma" => "list|array|None", "n_kernel_iter" => "tuple", "theta_bounds" => "array|None", "theta_fixed" => "list|None", "covariate_bounds" => "array|None", "covariate_fixed" => "list|None", "omega_fixed" => "bool|list|None", "sigma_fixed" => "bool|list|None")
+"""
+    NonlinearMixedEffects(; model, method, theta, omega, sigma, eta, eta_model, error, covariates, max_iter, tol, max_inner_iter, covariance, covariance_matrix, device, n_burn, n_exploratory, n_smoothing, exploratory_alpha, smoothing_alpha, simulated_annealing, n_annealing, annealing_factor, n_chains, n_kernel_iter, target_acceptance, rw_step, rw_init, optimization_iter, optimization_tol, n_fim_iter, n_is_samples, is_df, seed, theta_bounds, theta_fixed, covariate_bounds, covariate_fixed, omega_fixed, sigma_fixed, parameterization, dose_parameters)
+
+Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `model` (default `"one_compartment"`): The structural model: 'one_compartment', 'one_compartment_oral', 'two_compartment', 'two_compartment_oral', 'three_compartment' or 'three_compartment_oral'.
+- `method` (default `"focei"`): 'focei', 'foce', 'fo', 'laplace' or 'saem'.
+- `theta` (default `nothing`): Initial typical values of the model's parameters, in order; each positive. Required.
+- `omega` (default `nothing`): Initial OMEGA: one variance per random effect, or a full q x q block (an array). Required.
+- `sigma` (default `nothing`): Initial residual variances (two for a combined error). Required.
+- `eta` (default `nothing`): The parameters that carry a random effect, in OMEGA's order: their names joined by the unit separator (U+001F); None gives every parameter one.
+- `eta_model` (default `"exponential"`): 'exponential', 'additive' or 'proportional' for every random effect, or one name per random effect joined by the unit separator (U+001F).
+- `error` (default `"proportional"`): 'proportional', 'additive', 'combined' (or 'combined2') or 'combined1'.
+- `covariates` (default `nothing`): Covariate effects, each 'parameter, column, kind, reference, initial' with the fields joined by the unit separator (U+001F) and the effects by the record separator (U+001E); at most eight.
+- `max_iter` (default `200`): Maximum outer iterations.
+- `tol` (default `1e-06`): Relative change of the OFV at which estimation stops.
+- `max_inner_iter` (default `50`): Maximum Newton steps of each subject's random-effect search.
+- `covariance` (default `true`): Run the covariance step.
+- `covariance_matrix` (default `"sandwich"`): 'sandwich' (or 'r,s'), 'R' or 'S'.
+- `device` (default `nothing`): Where fit, predict and simulate run: None this library's column; 'gpu' or 'cpu' must name this library's column (the other column's library serves the other). One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+- `n_burn` (default `5`): SAEM: burn-in iterations.
+- `n_exploratory` (default `300`): SAEM: exploratory iterations.
+- `n_smoothing` (default `100`): SAEM: smoothing iterations.
+- `exploratory_alpha` (default `0.0`): SAEM: step size exponent of the exploratory iterations.
+- `smoothing_alpha` (default `1.0`): SAEM: step size exponent of the smoothing iterations.
+- `simulated_annealing` (default `true`): SAEM: keep the variances large in the first iterations.
+- `n_annealing` (default `nothing`): SAEM: iterations with simulated annealing; None is half of n_exploratory.
+- `annealing_factor` (default `0.97`): SAEM: the annealing decay factor.
+- `n_chains` (default `1`): SAEM: MCMC chains per subject.
+- `n_kernel_iter` (default `[2, 2, 2]`): SAEM: draws from the prior, component and block random-walk passes per iteration.
+- `target_acceptance` (default `0.4`): SAEM: acceptance rate the random-walk scales adapt to.
+- `rw_step` (default `0.4`): SAEM: adaptation rate of the random-walk scales.
+- `rw_init` (default `0.5`): SAEM: initial random-walk scale.
+- `optimization_iter` (default `20`): SAEM: iterations of the numerical M-step.
+- `optimization_tol` (default `0.0001`): SAEM: tolerance of the numerical M-step.
+- `n_fim_iter` (default `200`): SAEM: simulation steps for the Fisher information.
+- `n_is_samples` (default `5000`): SAEM: importance samples per subject.
+- `is_df` (default `4`): SAEM: degrees of freedom of the importance-sampling proposal.
+- `seed` (default `23456`): SAEM: seed of every random draw of the fit.
+- `theta_bounds` (default `nothing`): Bounds of each THETA: an n x 2 array (lower, upper), NaN for no bound.
+- `theta_fixed` (default `nothing`): Which THETAs are fixed (one 0 / 1 per THETA).
+- `covariate_bounds` (default `nothing`): Bounds of each covariate effect's THETA, as theta_bounds.
+- `covariate_fixed` (default `nothing`): Which covariate effects' THETAs are fixed.
+- `omega_fixed` (default `nothing`): True fixes the whole OMEGA; or one 0 / 1 per random effect of a diagonal OMEGA.
+- `sigma_fixed` (default `nothing`): True fixes every residual variance; or one 0 / 1 per variance.
+- `parameterization` (default `"clearance"`): 'clearance', 'rate' or 'rate_clearance'.
+- `dose_parameters` (default `nothing`): 'ALAG1' and / or 'F1' (joined by the unit separator U+001F): the lag time and bioavailability of doses into compartment 1, estimated.
+
+# Methods
+`fit!`, `predict`, `simulate`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `theta_` ([k]): Final THETA estimates.
+- `theta_se_` ([k]): Standard errors of THETA (NaN when the covariance step fails or is off).
+- `covariate_theta_` ([c]): Final covariate-effect THETAs.
+- `covariate_theta_se_` ([c]): Their standard errors.
+- `omega_` ([q,q]): Final OMEGA.
+- `omega_se_` ([q,q]): Standard errors of OMEGA (NaN off its parameters).
+- `sigma_` ([s]): Final SIGMA (variances).
+- `sigma_se_` ([s]): Standard errors of SIGMA.
+- `covariance_` ([p,p]): Covariance of the estimates (THETA, covariate THETAs, OMEGA's parameters, SIGMA).
+- `correlation_` ([p,p]): Correlation matrix of the estimates.
+- `covariance_eigenvalues_` ([e]): Eigenvalues of correlation_, ascending.
+- `gradient_` ([p]): Gradient of the OFV at the estimates.
+- `eta_shrinkage_` ([q]): ETA shrinkage by standard deviation (ETASHRINKSD).
+- `eta_shrinkage_vr_` ([q]): ETA shrinkage by variance (ETASHRINKVR).
+- `ebv_shrinkage_` ([q]): EBV shrinkage (EBVSHRINKSD).
+- `ebv_shrinkage_vr_` ([q]): EBV shrinkage by variance (EBVSHRINKVR).
+- `eta_` ([u,q]): Empirical Bayes estimates, one row per subject in ascending ID order.
+- `subject_ids_` ([u]): The subjects' IDs, ascending.
+- `pred_` ([n]): Population predictions, one per record in input order.
+- `ipred_` ([n]): Individual predictions.
+- `iwres_` ([n]): Individual weighted residuals (NaN on non-observation records).
+- `cwres_` ([n]): Conditional weighted residuals (NaN on non-observation records).
+- `covariance_lin_` ([p,p]): SAEM only: the covariance by linearisation.
+- `se_lin_` ([p]): SAEM only: the standard errors by linearisation.
+- `cond_mean_eta_` ([u,q]): SAEM only: the conditional mean of each subject's random effects.
+- `cond_var_eta_` ([u,q]): SAEM only: their conditional variance.
+- `history_` ([i,p]): SAEM only: the estimates after each iteration.
+- `covariance_message_` (scalar): Why the covariance step failed (NONMEM's words), or ''.
+- `covariance_ok_` (scalar): Whether the covariance step succeeded.
+- `condition_number_` (scalar): Largest over smallest eigenvalue of correlation_.
+- `ofv_` (scalar): Objective function value at the estimates.
+- `loglik_` (scalar): Log-likelihood with its constant.
+- `aic_` (scalar): AIC.
+- `bic_` (scalar): BIC.
+- `n_iter_` (scalar): Outer iterations run.
+- `n_evaluations_` (scalar): Objective evaluations.
+- `converged_` (scalar): Whether estimation converged.
+- `n_subjects_` (scalar): Subjects in the fit.
+- `n_observations_` (scalar): Observation records in the fit.
+- `eps_shrinkage_` (scalar): EPS shrinkage by standard deviation (EPSSHRINKSD).
+- `eps_shrinkage_vr_` (scalar): EPS shrinkage by variance (EPSSHRINKVR).
+- `loglik_is_` (scalar): SAEM only: the log-likelihood by importance sampling.
+- `loglik_lin_` (scalar): SAEM only: the log-likelihood by linearisation.
+- `ofv_lin_` (scalar): SAEM only: the FOCEI objective at the SAEM estimates.
+- `covariance_lin_ok_` (scalar): SAEM only: whether the linearised covariance succeeded.
+"""
+const NonlinearMixedEffects = Estimator{:NonlinearMixedEffects}
+(::Type{Estimator{:NonlinearMixedEffects}})(; model = _UNSET, method = _UNSET, theta = _UNSET, omega = _UNSET, sigma = _UNSET, eta = _UNSET, eta_model = _UNSET, error = _UNSET, covariates = _UNSET, max_iter = _UNSET, tol = _UNSET, max_inner_iter = _UNSET, covariance = _UNSET, covariance_matrix = _UNSET, device = _UNSET, n_burn = _UNSET, n_exploratory = _UNSET, n_smoothing = _UNSET, exploratory_alpha = _UNSET, smoothing_alpha = _UNSET, simulated_annealing = _UNSET, n_annealing = _UNSET, annealing_factor = _UNSET, n_chains = _UNSET, n_kernel_iter = _UNSET, target_acceptance = _UNSET, rw_step = _UNSET, rw_init = _UNSET, optimization_iter = _UNSET, optimization_tol = _UNSET, n_fim_iter = _UNSET, n_is_samples = _UNSET, is_df = _UNSET, seed = _UNSET, theta_bounds = _UNSET, theta_fixed = _UNSET, covariate_bounds = _UNSET, covariate_fixed = _UNSET, omega_fixed = _UNSET, sigma_fixed = _UNSET, parameterization = _UNSET, dose_parameters = _UNSET, kwargs...) = _construct(Estimator{:NonlinearMixedEffects}, (model = model, method = method, theta = theta, omega = omega, sigma = sigma, eta = eta, eta_model = eta_model, error = error, covariates = covariates, max_iter = max_iter, tol = tol, max_inner_iter = max_inner_iter, covariance = covariance, covariance_matrix = covariance_matrix, device = device, n_burn = n_burn, n_exploratory = n_exploratory, n_smoothing = n_smoothing, exploratory_alpha = exploratory_alpha, smoothing_alpha = smoothing_alpha, simulated_annealing = simulated_annealing, n_annealing = n_annealing, annealing_factor = annealing_factor, n_chains = n_chains, n_kernel_iter = n_kernel_iter, target_acceptance = target_acceptance, rw_step = rw_step, rw_init = rw_init, optimization_iter = optimization_iter, optimization_tol = optimization_tol, n_fim_iter = n_fim_iter, n_is_samples = n_is_samples, is_df = is_df, seed = seed, theta_bounds = theta_bounds, theta_fixed = theta_fixed, covariate_bounds = covariate_bounds, covariate_fixed = covariate_fixed, omega_fixed = omega_fixed, sigma_fixed = sigma_fixed, parameterization = parameterization, dose_parameters = dose_parameters), kwargs)
+_model_file(::Type{Estimator{:NonlinearMixedEffects}}) = false
+_param_types(::Type{Estimator{:NonlinearMixedEffects}}) = _T_NonlinearMixedEffects
+_param_names(::Type{Estimator{:NonlinearMixedEffects}}) = ("model", "method", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates", "max_iter", "tol", "max_inner_iter", "covariance", "covariance_matrix", "device", "n_burn", "n_exploratory", "n_smoothing", "exploratory_alpha", "smoothing_alpha", "simulated_annealing", "n_annealing", "annealing_factor", "n_chains", "n_kernel_iter", "target_acceptance", "rw_step", "rw_init", "optimization_iter", "optimization_tol", "n_fim_iter", "n_is_samples", "is_df", "seed", "theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed", "sigma_fixed", "parameterization", "dose_parameters")
+const _A_NonlinearMixedEffects = Dict{String,Tuple{Int64,Int64}}("theta_" => (1, -1), "theta_se_" => (1, -1), "covariate_theta_" => (1, -1), "covariate_theta_se_" => (1, -1), "omega_" => (2, -1), "omega_se_" => (2, -1), "sigma_" => (1, -1), "sigma_se_" => (1, -1), "covariance_" => (2, -1), "correlation_" => (2, -1), "covariance_eigenvalues_" => (1, -1), "gradient_" => (1, -1), "eta_shrinkage_" => (1, -1), "eta_shrinkage_vr_" => (1, -1), "ebv_shrinkage_" => (1, -1), "ebv_shrinkage_vr_" => (1, -1), "eta_" => (2, -1), "subject_ids_" => (1, -1), "pred_" => (1, -1), "ipred_" => (1, -1), "iwres_" => (1, -1), "cwres_" => (1, -1), "covariance_lin_" => (2, -1), "se_lin_" => (1, -1), "cond_mean_eta_" => (2, -1), "cond_var_eta_" => (2, -1), "history_" => (2, -1), "covariance_message_" => (0, -1), "covariance_ok_" => (0, -1), "condition_number_" => (0, -1), "ofv_" => (0, -1), "loglik_" => (0, -1), "aic_" => (0, -1), "bic_" => (0, -1), "n_iter_" => (0, 3), "n_evaluations_" => (0, 3), "converged_" => (0, -1), "n_subjects_" => (0, 3), "n_observations_" => (0, 3), "eps_shrinkage_" => (0, -1), "eps_shrinkage_vr_" => (0, -1), "loglik_is_" => (0, -1), "loglik_lin_" => (0, -1), "ofv_lin_" => (0, -1), "covariance_lin_ok_" => (0, -1))
+_attributes(::Type{Estimator{:NonlinearMixedEffects}}) = _A_NonlinearMixedEffects
+_attribute_names(::Type{Estimator{:NonlinearMixedEffects}}) = (Symbol("theta_"), Symbol("theta_se_"), Symbol("covariate_theta_"), Symbol("covariate_theta_se_"), Symbol("omega_"), Symbol("omega_se_"), Symbol("sigma_"), Symbol("sigma_se_"), Symbol("covariance_"), Symbol("correlation_"), Symbol("covariance_eigenvalues_"), Symbol("gradient_"), Symbol("eta_shrinkage_"), Symbol("eta_shrinkage_vr_"), Symbol("ebv_shrinkage_"), Symbol("ebv_shrinkage_vr_"), Symbol("eta_"), Symbol("subject_ids_"), Symbol("pred_"), Symbol("ipred_"), Symbol("iwres_"), Symbol("cwres_"), Symbol("covariance_lin_"), Symbol("se_lin_"), Symbol("cond_mean_eta_"), Symbol("cond_var_eta_"), Symbol("history_"), Symbol("covariance_message_"), Symbol("covariance_ok_"), Symbol("condition_number_"), Symbol("ofv_"), Symbol("loglik_"), Symbol("aic_"), Symbol("bic_"), Symbol("n_iter_"), Symbol("n_evaluations_"), Symbol("converged_"), Symbol("n_subjects_"), Symbol("n_observations_"), Symbol("eps_shrinkage_"), Symbol("eps_shrinkage_vr_"), Symbol("loglik_is_"), Symbol("loglik_lin_"), Symbol("ofv_lin_"), Symbol("covariance_lin_ok_"))
+_methods(::Type{Estimator{:NonlinearMixedEffects}}) = ("fit", "predict", "simulate")
+const _M_NonlinearMixedEffects_fit = _Method("NonlinearMixedEffects", "fit", :none, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"))
+fit!(model::NonlinearMixedEffects, X, y = nothing; kwargs...) = _fit!(model, _M_NonlinearMixedEffects_fit, X, y, nothing, kwargs)
+const _M_NonlinearMixedEffects_predict = _Method("NonlinearMixedEffects", "predict", :one, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"))
+predict(model::NonlinearMixedEffects, X; kwargs...) = _apply(model, _M_NonlinearMixedEffects_predict, X, nothing, nothing, kwargs)
+const _M_NonlinearMixedEffects_simulate = _Method("NonlinearMixedEffects", "simulate", :k, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"))
+simulate(model::NonlinearMixedEffects, X; kwargs...) = _apply(model, _M_NonlinearMixedEffects_simulate, X, nothing, nothing, kwargs)
+export NonlinearMixedEffects
 
 """
     PLSRegression(; n_components, scale, max_iter, tol, copy, numeric_mode, device)
@@ -3576,7 +7465,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `score`
+`fit!`, `predict`, `transform`, `inverse_transform`, `score`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `coef_` ([t,d]): The fitted coefficients, one row per target.
@@ -3594,17 +7483,24 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PLSRegression = Estimator{:PLSRegression}
 (::Type{Estimator{:PLSRegression}})(; n_components = _UNSET, scale = _UNSET, max_iter = _UNSET, tol = _UNSET, copy = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PLSRegression}, (n_components = n_components, scale = scale, max_iter = max_iter, tol = tol, copy = copy, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:PLSRegression}}) = false
 _param_names(::Type{Estimator{:PLSRegression}}) = ("n_components", "scale", "max_iter", "tol", "copy", "numeric_mode", "device")
 const _A_PLSRegression = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "x_weights_" => (2, -1), "y_weights_" => (2, -1), "x_loadings_" => (2, -1), "y_loadings_" => (2, -1), "x_rotations_" => (2, -1), "y_rotations_" => (2, -1), "x_scores_" => (2, -1), "y_scores_" => (2, -1), "n_iter_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:PLSRegression}}) = _A_PLSRegression
 _attribute_names(::Type{Estimator{:PLSRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("x_scores_"), Symbol("y_scores_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:PLSRegression}}) = ("fit", "predict", "score")
+_methods(::Type{Estimator{:PLSRegression}}) = ("fit", "predict", "transform", "inverse_transform", "score", "get_feature_names_out")
 const _M_PLSRegression_fit = _Method("PLSRegression", "fit", :none, _NO_TYPES)
 fit!(model::PLSRegression, X, y = nothing; kwargs...) = _fit!(model, _M_PLSRegression_fit, X, y, nothing, kwargs)
 const _M_PLSRegression_predict = _Method("PLSRegression", "predict", :t, _NO_TYPES)
 predict(model::PLSRegression, X; kwargs...) = _apply(model, _M_PLSRegression_predict, X, nothing, nothing, kwargs)
+const _M_PLSRegression_transform = _Method("PLSRegression", "transform", :k, _NO_TYPES; call = :result, outputs = String["x_scores", "y_scores"])
+transform(model::PLSRegression, X, y = nothing; kwargs...) = _apply(model, _M_PLSRegression_transform, X, y, nothing, kwargs)
+const _M_PLSRegression_inverse_transform = _Method("PLSRegression", "inverse_transform", :d, _NO_TYPES; call = :result, outputs = String["x_reconstructed", "y_reconstructed"])
+inverse_transform(model::PLSRegression, X, y = nothing; kwargs...) = _apply(model, _M_PLSRegression_inverse_transform, X, nothing, nothing, kwargs)
 const _M_PLSRegression_score = _Method("PLSRegression", "score", :none, _NO_TYPES)
 score(model::PLSRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_PLSRegression_score, X, y, sample_weight, kwargs)
+const _M_PLSRegression_get_feature_names_out = _Method("PLSRegression", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::PLSRegression; kwargs...) = _apply(model, _M_PLSRegression_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export PLSRegression
 
 """
@@ -3625,7 +7521,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `score`
+`fit!`, `predict`, `transform`, `inverse_transform`, `score`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `coef_` ([t,d]): The fitted coefficients, one row per target.
@@ -3641,17 +7537,24 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PLSCanonical = Estimator{:PLSCanonical}
 (::Type{Estimator{:PLSCanonical}})(; n_components = _UNSET, scale = _UNSET, algorithm = _UNSET, max_iter = _UNSET, tol = _UNSET, copy = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PLSCanonical}, (n_components = n_components, scale = scale, algorithm = algorithm, max_iter = max_iter, tol = tol, copy = copy, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:PLSCanonical}}) = false
 _param_names(::Type{Estimator{:PLSCanonical}}) = ("n_components", "scale", "algorithm", "max_iter", "tol", "copy", "numeric_mode", "device")
 const _A_PLSCanonical = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "x_weights_" => (2, -1), "y_weights_" => (2, -1), "x_loadings_" => (2, -1), "y_loadings_" => (2, -1), "x_rotations_" => (2, -1), "y_rotations_" => (2, -1), "n_iter_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:PLSCanonical}}) = _A_PLSCanonical
 _attribute_names(::Type{Estimator{:PLSCanonical}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:PLSCanonical}}) = ("fit", "predict", "score")
+_methods(::Type{Estimator{:PLSCanonical}}) = ("fit", "predict", "transform", "inverse_transform", "score", "get_feature_names_out")
 const _M_PLSCanonical_fit = _Method("PLSCanonical", "fit", :none, _NO_TYPES)
 fit!(model::PLSCanonical, X, y = nothing; kwargs...) = _fit!(model, _M_PLSCanonical_fit, X, y, nothing, kwargs)
 const _M_PLSCanonical_predict = _Method("PLSCanonical", "predict", :t, _NO_TYPES)
 predict(model::PLSCanonical, X; kwargs...) = _apply(model, _M_PLSCanonical_predict, X, nothing, nothing, kwargs)
+const _M_PLSCanonical_transform = _Method("PLSCanonical", "transform", :k, _NO_TYPES; call = :result, outputs = String["x_scores", "y_scores"])
+transform(model::PLSCanonical, X, y = nothing; kwargs...) = _apply(model, _M_PLSCanonical_transform, X, y, nothing, kwargs)
+const _M_PLSCanonical_inverse_transform = _Method("PLSCanonical", "inverse_transform", :d, _NO_TYPES; call = :result, outputs = String["x_reconstructed", "y_reconstructed"])
+inverse_transform(model::PLSCanonical, X, y = nothing; kwargs...) = _apply(model, _M_PLSCanonical_inverse_transform, X, nothing, nothing, kwargs)
 const _M_PLSCanonical_score = _Method("PLSCanonical", "score", :none, _NO_TYPES)
 score(model::PLSCanonical, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_PLSCanonical_score, X, y, sample_weight, kwargs)
+const _M_PLSCanonical_get_feature_names_out = _Method("PLSCanonical", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::PLSCanonical; kwargs...) = _apply(model, _M_PLSCanonical_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export PLSCanonical
 
 """
@@ -3671,7 +7574,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `score`
+`fit!`, `predict`, `transform`, `inverse_transform`, `score`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `coef_` ([t,d]): The fitted coefficients, one row per target.
@@ -3687,17 +7590,24 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const CCA = Estimator{:CCA}
 (::Type{Estimator{:CCA}})(; n_components = _UNSET, scale = _UNSET, max_iter = _UNSET, tol = _UNSET, copy = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CCA}, (n_components = n_components, scale = scale, max_iter = max_iter, tol = tol, copy = copy, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:CCA}}) = false
 _param_names(::Type{Estimator{:CCA}}) = ("n_components", "scale", "max_iter", "tol", "copy", "numeric_mode", "device")
 const _A_CCA = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "x_weights_" => (2, -1), "y_weights_" => (2, -1), "x_loadings_" => (2, -1), "y_loadings_" => (2, -1), "x_rotations_" => (2, -1), "y_rotations_" => (2, -1), "n_iter_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:CCA}}) = _A_CCA
 _attribute_names(::Type{Estimator{:CCA}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:CCA}}) = ("fit", "predict", "score")
+_methods(::Type{Estimator{:CCA}}) = ("fit", "predict", "transform", "inverse_transform", "score", "get_feature_names_out")
 const _M_CCA_fit = _Method("CCA", "fit", :none, _NO_TYPES)
 fit!(model::CCA, X, y = nothing; kwargs...) = _fit!(model, _M_CCA_fit, X, y, nothing, kwargs)
 const _M_CCA_predict = _Method("CCA", "predict", :t, _NO_TYPES)
 predict(model::CCA, X; kwargs...) = _apply(model, _M_CCA_predict, X, nothing, nothing, kwargs)
+const _M_CCA_transform = _Method("CCA", "transform", :k, _NO_TYPES; call = :result, outputs = String["x_scores", "y_scores"])
+transform(model::CCA, X, y = nothing; kwargs...) = _apply(model, _M_CCA_transform, X, y, nothing, kwargs)
+const _M_CCA_inverse_transform = _Method("CCA", "inverse_transform", :d, _NO_TYPES; call = :result, outputs = String["x_reconstructed", "y_reconstructed"])
+inverse_transform(model::CCA, X, y = nothing; kwargs...) = _apply(model, _M_CCA_inverse_transform, X, nothing, nothing, kwargs)
 const _M_CCA_score = _Method("CCA", "score", :none, _NO_TYPES)
 score(model::CCA, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_CCA_score, X, y, sample_weight, kwargs)
+const _M_CCA_get_feature_names_out = _Method("CCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::CCA; kwargs...) = _apply(model, _M_CCA_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export CCA
 
 const _T_RobustScaler = Dict{String,String}("quantile_range" => "tuple")
@@ -3727,6 +7637,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RobustScaler = Estimator{:RobustScaler}
 (::Type{Estimator{:RobustScaler}})(; with_centering = _UNSET, with_scaling = _UNSET, quantile_range = _UNSET, copy = _UNSET, unit_variance = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RobustScaler}, (with_centering = with_centering, with_scaling = with_scaling, quantile_range = quantile_range, copy = copy, unit_variance = unit_variance, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:RobustScaler}}) = false
 _param_types(::Type{Estimator{:RobustScaler}}) = _T_RobustScaler
 _param_names(::Type{Estimator{:RobustScaler}}) = ("with_centering", "with_scaling", "quantile_range", "copy", "unit_variance", "numeric_mode", "device")
 const _A_RobustScaler = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "center_" => (1, -1), "scale_" => (1, -1))
@@ -3764,6 +7675,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MaxAbsScaler = Estimator{:MaxAbsScaler}
 (::Type{Estimator{:MaxAbsScaler}})(; copy = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MaxAbsScaler}, (copy = copy, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MaxAbsScaler}}) = false
 _param_names(::Type{Estimator{:MaxAbsScaler}}) = ("copy", "numeric_mode", "device")
 const _A_MaxAbsScaler = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_samples_seen_" => (0, -1), "max_abs_" => (1, -1), "scale_" => (1, -1))
 _attributes(::Type{Estimator{:MaxAbsScaler}}) = _A_MaxAbsScaler
@@ -3797,6 +7709,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Binarizer = Estimator{:Binarizer}
 (::Type{Estimator{:Binarizer}})(; threshold = _UNSET, copy = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Binarizer}, (threshold = threshold, copy = copy, device = device), kwargs)
+_model_file(::Type{Estimator{:Binarizer}}) = false
 _param_names(::Type{Estimator{:Binarizer}}) = ("threshold", "copy", "device")
 const _A_Binarizer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:Binarizer}}) = _A_Binarizer
@@ -3830,6 +7743,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Normalizer = Estimator{:Normalizer}
 (::Type{Estimator{:Normalizer}})(; norm = _UNSET, copy = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Normalizer}, (norm = norm, copy = copy, device = device), kwargs)
+_model_file(::Type{Estimator{:Normalizer}}) = false
 _param_names(::Type{Estimator{:Normalizer}}) = ("norm", "copy", "device")
 const _A_Normalizer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:Normalizer}}) = _A_Normalizer
@@ -3867,6 +7781,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PolynomialFeatures = Estimator{:PolynomialFeatures}
 (::Type{Estimator{:PolynomialFeatures}})(; degree = _UNSET, interaction_only = _UNSET, include_bias = _UNSET, order = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PolynomialFeatures}, (degree = degree, interaction_only = interaction_only, include_bias = include_bias, order = order, device = device), kwargs)
+_model_file(::Type{Estimator{:PolynomialFeatures}}) = false
 _param_types(::Type{Estimator{:PolynomialFeatures}}) = _T_PolynomialFeatures
 _param_names(::Type{Estimator{:PolynomialFeatures}}) = ("degree", "interaction_only", "include_bias", "order", "device")
 const _A_PolynomialFeatures = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_output_features_" => (0, -1))
@@ -3908,6 +7823,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const QuantileTransformer = Estimator{:QuantileTransformer}
 (::Type{Estimator{:QuantileTransformer}})(; n_quantiles = _UNSET, output_distribution = _UNSET, ignore_implicit_zeros = _UNSET, subsample = _UNSET, random_state = _UNSET, copy = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:QuantileTransformer}, (n_quantiles = n_quantiles, output_distribution = output_distribution, ignore_implicit_zeros = ignore_implicit_zeros, subsample = subsample, random_state = random_state, copy = copy, device = device), kwargs)
+_model_file(::Type{Estimator{:QuantileTransformer}}) = false
 _param_names(::Type{Estimator{:QuantileTransformer}}) = ("n_quantiles", "output_distribution", "ignore_implicit_zeros", "subsample", "random_state", "copy", "device")
 const _A_QuantileTransformer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_quantiles_" => (0, -1), "quantiles_" => (2, -1), "references_" => (1, -1))
 _attributes(::Type{Estimator{:QuantileTransformer}}) = _A_QuantileTransformer
@@ -3945,6 +7861,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PowerTransformer = Estimator{:PowerTransformer}
 (::Type{Estimator{:PowerTransformer}})(; method = _UNSET, standardize = _UNSET, copy = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PowerTransformer}, (method = method, standardize = standardize, copy = copy, device = device), kwargs)
+_model_file(::Type{Estimator{:PowerTransformer}}) = false
 _param_names(::Type{Estimator{:PowerTransformer}}) = ("method", "standardize", "copy", "device")
 const _A_PowerTransformer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "lambdas_" => (1, -1))
 _attributes(::Type{Estimator{:PowerTransformer}}) = _A_PowerTransformer
@@ -3985,6 +7902,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SimpleImputer = Estimator{:SimpleImputer}
 (::Type{Estimator{:SimpleImputer}})(; missing_values = _UNSET, strategy = _UNSET, fill_value = _UNSET, copy = _UNSET, add_indicator = _UNSET, keep_empty_features = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SimpleImputer}, (missing_values = missing_values, strategy = strategy, fill_value = fill_value, copy = copy, add_indicator = add_indicator, keep_empty_features = keep_empty_features, device = device), kwargs)
+_model_file(::Type{Estimator{:SimpleImputer}}) = false
 _param_names(::Type{Estimator{:SimpleImputer}}) = ("missing_values", "strategy", "fill_value", "copy", "add_indicator", "keep_empty_features", "device")
 const _A_SimpleImputer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "statistics_" => (1, -1))
 _attributes(::Type{Estimator{:SimpleImputer}}) = _A_SimpleImputer
@@ -4024,6 +7942,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const KBinsDiscretizer = Estimator{:KBinsDiscretizer}
 (::Type{Estimator{:KBinsDiscretizer}})(; n_bins = _UNSET, encode = _UNSET, strategy = _UNSET, quantile_method = _UNSET, dtype = _UNSET, subsample = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KBinsDiscretizer}, (n_bins = n_bins, encode = encode, strategy = strategy, quantile_method = quantile_method, dtype = dtype, subsample = subsample, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:KBinsDiscretizer}}) = false
 _param_types(::Type{Estimator{:KBinsDiscretizer}}) = _T_KBinsDiscretizer
 _param_names(::Type{Estimator{:KBinsDiscretizer}}) = ("n_bins", "encode", "strategy", "quantile_method", "dtype", "subsample", "random_state", "device")
 const _A_KBinsDiscretizer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
@@ -4068,6 +7987,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SplineTransformer = Estimator{:SplineTransformer}
 (::Type{Estimator{:SplineTransformer}})(; n_knots = _UNSET, degree = _UNSET, knots = _UNSET, extrapolation = _UNSET, include_bias = _UNSET, order = _UNSET, handle_missing = _UNSET, sparse_output = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SplineTransformer}, (n_knots = n_knots, degree = degree, knots = knots, extrapolation = extrapolation, include_bias = include_bias, order = order, handle_missing = handle_missing, sparse_output = sparse_output, device = device), kwargs)
+_model_file(::Type{Estimator{:SplineTransformer}}) = false
 _param_types(::Type{Estimator{:SplineTransformer}}) = _T_SplineTransformer
 _param_names(::Type{Estimator{:SplineTransformer}}) = ("n_knots", "degree", "knots", "extrapolation", "include_bias", "order", "handle_missing", "sparse_output", "device")
 const _A_SplineTransformer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_features_out_" => (0, -1))
@@ -4108,6 +8028,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const OrdinalEncoder = Estimator{:OrdinalEncoder}
 (::Type{Estimator{:OrdinalEncoder}})(; categories = _UNSET, dtype = _UNSET, handle_unknown = _UNSET, unknown_value = _UNSET, encoded_missing_value = _UNSET, min_frequency = _UNSET, max_categories = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OrdinalEncoder}, (categories = categories, dtype = dtype, handle_unknown = handle_unknown, unknown_value = unknown_value, encoded_missing_value = encoded_missing_value, min_frequency = min_frequency, max_categories = max_categories, device = device), kwargs)
+_model_file(::Type{Estimator{:OrdinalEncoder}}) = false
 _param_types(::Type{Estimator{:OrdinalEncoder}}) = _T_OrdinalEncoder
 _param_names(::Type{Estimator{:OrdinalEncoder}}) = ("categories", "dtype", "handle_unknown", "unknown_value", "encoded_missing_value", "min_frequency", "max_categories", "device")
 const _A_OrdinalEncoder = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
@@ -4151,6 +8072,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const OneHotEncoder = Estimator{:OneHotEncoder}
 (::Type{Estimator{:OneHotEncoder}})(; categories = _UNSET, drop = _UNSET, sparse_output = _UNSET, dtype = _UNSET, handle_unknown = _UNSET, min_frequency = _UNSET, max_categories = _UNSET, feature_name_combiner = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OneHotEncoder}, (categories = categories, drop = drop, sparse_output = sparse_output, dtype = dtype, handle_unknown = handle_unknown, min_frequency = min_frequency, max_categories = max_categories, feature_name_combiner = feature_name_combiner, device = device), kwargs)
+_model_file(::Type{Estimator{:OneHotEncoder}}) = false
 _param_types(::Type{Estimator{:OneHotEncoder}}) = _T_OneHotEncoder
 _param_names(::Type{Estimator{:OneHotEncoder}}) = ("categories", "drop", "sparse_output", "dtype", "handle_unknown", "min_frequency", "max_categories", "feature_name_combiner", "device")
 const _A_OneHotEncoder = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
@@ -4197,6 +8119,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const TargetEncoder = Estimator{:TargetEncoder}
 (::Type{Estimator{:TargetEncoder}})(; categories = _UNSET, target_type = _UNSET, smooth = _UNSET, cv = _UNSET, shuffle = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TargetEncoder}, (categories = categories, target_type = target_type, smooth = smooth, cv = cv, shuffle = shuffle, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:TargetEncoder}}) = false
 _param_types(::Type{Estimator{:TargetEncoder}}) = _T_TargetEncoder
 _param_names(::Type{Estimator{:TargetEncoder}}) = ("categories", "target_type", "smooth", "cv", "shuffle", "random_state", "device")
 const _A_TargetEncoder = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "classes_" => (1, -1), "target_type_" => (0, -1), "target_mean_" => (1, -1), "categories_" => (-1, -1), "encodings_" => (-1, -1))
@@ -4230,6 +8153,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Log1pTransformer = Estimator{:Log1pTransformer}
 (::Type{Estimator{:Log1pTransformer}})(; base = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Log1pTransformer}, (base = base, device = device), kwargs)
+_model_file(::Type{Estimator{:Log1pTransformer}}) = false
 _param_names(::Type{Estimator{:Log1pTransformer}}) = ("base", "device")
 const _A_Log1pTransformer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:Log1pTransformer}}) = _A_Log1pTransformer
@@ -4262,6 +8186,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ArcsinhTransformer = Estimator{:ArcsinhTransformer}
 (::Type{Estimator{:ArcsinhTransformer}})(; cofactor = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ArcsinhTransformer}, (cofactor = cofactor, device = device), kwargs)
+_model_file(::Type{Estimator{:ArcsinhTransformer}}) = false
 _param_names(::Type{Estimator{:ArcsinhTransformer}}) = ("cofactor", "device")
 const _A_ArcsinhTransformer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:ArcsinhTransformer}}) = _A_ArcsinhTransformer
@@ -4302,6 +8227,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const TotalCountNormalizer = Estimator{:TotalCountNormalizer}
 (::Type{Estimator{:TotalCountNormalizer}})(; target_sum = _UNSET, columns = _UNSET, exclude_highly_expressed = _UNSET, max_fraction = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TotalCountNormalizer}, (target_sum = target_sum, columns = columns, exclude_highly_expressed = exclude_highly_expressed, max_fraction = max_fraction, device = device), kwargs)
+_position_params(::Type{Estimator{:TotalCountNormalizer}}) = ("columns",)
+_model_file(::Type{Estimator{:TotalCountNormalizer}}) = false
 _param_types(::Type{Estimator{:TotalCountNormalizer}}) = _T_TotalCountNormalizer
 _param_names(::Type{Estimator{:TotalCountNormalizer}}) = ("target_sum", "columns", "exclude_highly_expressed", "max_fraction", "device")
 const _A_TotalCountNormalizer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "target_sum_" => (0, -1), "excluded_" => (1, -1))
@@ -4341,6 +8268,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ClippedStandardScaler = Estimator{:ClippedStandardScaler}
 (::Type{Estimator{:ClippedStandardScaler}})(; zero_center = _UNSET, max_value = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ClippedStandardScaler}, (zero_center = zero_center, max_value = max_value, device = device), kwargs)
+_model_file(::Type{Estimator{:ClippedStandardScaler}}) = false
 _param_names(::Type{Estimator{:ClippedStandardScaler}}) = ("zero_center", "max_value", "device")
 const _A_ClippedStandardScaler = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_samples_seen_" => (0, -1), "mean_" => (1, -1), "scale_" => (1, -1), "std_" => (1, -1), "var_" => (1, -1))
 _attributes(::Type{Estimator{:ClippedStandardScaler}}) = _A_ClippedStandardScaler
@@ -4365,7 +8293,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of columns seen in fit.
@@ -4377,13 +8305,16 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RegressOut = Estimator{:RegressOut}
 (::Type{Estimator{:RegressOut}})(; device = _UNSET, kwargs...) = _construct(Estimator{:RegressOut}, (device = device,), kwargs)
+_model_file(::Type{Estimator{:RegressOut}}) = false
 _param_names(::Type{Estimator{:RegressOut}}) = ("device",)
 const _A_RegressOut = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_covariates_" => (0, -1), "covariate_mean_" => (1, -1), "covariate_scale_" => (1, -1), "mean_" => (1, -1), "coef_" => (2, -1))
 _attributes(::Type{Estimator{:RegressOut}}) = _A_RegressOut
 _attribute_names(::Type{Estimator{:RegressOut}}) = (Symbol("n_features_in_"), Symbol("n_covariates_"), Symbol("covariate_mean_"), Symbol("covariate_scale_"), Symbol("mean_"), Symbol("coef_"))
-_methods(::Type{Estimator{:RegressOut}}) = ("fit", "fit_transform")
+_methods(::Type{Estimator{:RegressOut}}) = ("fit", "transform", "fit_transform")
 const _M_RegressOut_fit = _Method("RegressOut", "fit", :none, _NO_TYPES)
 fit!(model::RegressOut, X, y = nothing; kwargs...) = _fit!(model, _M_RegressOut_fit, X, y, nothing, kwargs)
+const _M_RegressOut_transform = _Method("RegressOut", "transform", :d, _NO_TYPES)
+transform(model::RegressOut, X, y = nothing; kwargs...) = _apply(model, _M_RegressOut_transform, X, y, nothing, kwargs)
 const _M_RegressOut_fit_transform = _Method("RegressOut", "fit_transform", :d, _NO_TYPES)
 fit_transform!(model::RegressOut, X, y = nothing; kwargs...) = _fit!(model, _M_RegressOut_fit_transform, X, y, nothing, kwargs)
 export RegressOut
@@ -4423,6 +8354,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const HighlyVariableGenes = Estimator{:HighlyVariableGenes}
 (::Type{Estimator{:HighlyVariableGenes}})(; flavor = _UNSET, n_top_genes = _UNSET, min_mean = _UNSET, max_mean = _UNSET, min_disp = _UNSET, max_disp = _UNSET, span = _UNSET, n_bins = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:HighlyVariableGenes}, (flavor = flavor, n_top_genes = n_top_genes, min_mean = min_mean, max_mean = max_mean, min_disp = min_disp, max_disp = max_disp, span = span, n_bins = n_bins, device = device), kwargs)
+_model_file(::Type{Estimator{:HighlyVariableGenes}}) = false
 _param_names(::Type{Estimator{:HighlyVariableGenes}}) = ("flavor", "n_top_genes", "min_mean", "max_mean", "min_disp", "max_disp", "span", "n_bins", "device")
 const _A_HighlyVariableGenes = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_highly_variable_" => (0, -1), "means_" => (1, -1), "dispersions_" => (1, -1), "dispersions_norm_" => (1, -1), "variances_" => (1, -1), "variances_norm_" => (1, -1), "highly_variable_rank_" => (1, -1), "highly_variable_" => (1, 2), "highly_variable_nbatches_" => (1, 2))
 _attributes(::Type{Estimator{:HighlyVariableGenes}}) = _A_HighlyVariableGenes
@@ -4435,6 +8367,76 @@ transform(model::HighlyVariableGenes, X; kwargs...) = _apply(model, _M_HighlyVar
 const _M_HighlyVariableGenes_fit_transform = _Method("HighlyVariableGenes", "fit_transform", :k, _NO_TYPES)
 fit_transform!(model::HighlyVariableGenes, X, y = nothing; kwargs...) = _fit!(model, _M_HighlyVariableGenes_fit_transform, X, y, nothing, kwargs)
 export HighlyVariableGenes
+
+"""
+    LabelEncoder(; device)
+
+Encode target labels as integers ``0`` to ``n_classes - 1``.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `transform`, `fit_transform!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([k]): Sorted distinct labels.
+"""
+const LabelEncoder = Estimator{:LabelEncoder}
+(::Type{Estimator{:LabelEncoder}})(; device = _UNSET, kwargs...) = _construct(Estimator{:LabelEncoder}, (device = device,), kwargs)
+_model_file(::Type{Estimator{:LabelEncoder}}) = false
+_param_names(::Type{Estimator{:LabelEncoder}}) = ("device",)
+const _A_LabelEncoder = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1))
+_attributes(::Type{Estimator{:LabelEncoder}}) = _A_LabelEncoder
+_attribute_names(::Type{Estimator{:LabelEncoder}}) = (Symbol("classes_"),)
+_methods(::Type{Estimator{:LabelEncoder}}) = ("fit", "transform", "fit_transform")
+const _M_LabelEncoder_fit = _Method("LabelEncoder", "fit", :none, _NO_TYPES)
+fit!(model::LabelEncoder, y = nothing; kwargs...) = _fit!(model, _M_LabelEncoder_fit, nothing, y, nothing, kwargs)
+const _M_LabelEncoder_transform = _Method("LabelEncoder", "transform", :one, _NO_TYPES; call = :result)
+transform(model::LabelEncoder, y = nothing; kwargs...) = _apply(model, _M_LabelEncoder_transform, nothing, y, nothing, kwargs)
+const _M_LabelEncoder_fit_transform = _Method("LabelEncoder", "fit_transform", :one, _NO_TYPES)
+fit_transform!(model::LabelEncoder, y = nothing; kwargs...) = _fit!(model, _M_LabelEncoder_fit_transform, nothing, y, nothing, kwargs)
+export LabelEncoder
+
+"""
+    LabelBinarizer(; neg_label, pos_label, sparse_output, device)
+
+Binarize labels in a one-vs-all fashion.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `neg_label` (default `0`): Value for negative entries.
+- `pos_label` (default `1`): Value for positive entries; must be greater than ``neg_label`` (``ValueError`` otherwise).
+- `sparse_output` (default `false`): Must be False; True raises ``NotImplementedError``.
+- `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([k]): Class labels.
+- `y_type_` (scalar): ``'binary'`` for at most two classes, else ``'multiclass'``.
+"""
+const LabelBinarizer = Estimator{:LabelBinarizer}
+(::Type{Estimator{:LabelBinarizer}})(; neg_label = _UNSET, pos_label = _UNSET, sparse_output = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LabelBinarizer}, (neg_label = neg_label, pos_label = pos_label, sparse_output = sparse_output, device = device), kwargs)
+_model_file(::Type{Estimator{:LabelBinarizer}}) = false
+_param_names(::Type{Estimator{:LabelBinarizer}}) = ("neg_label", "pos_label", "sparse_output", "device")
+const _A_LabelBinarizer = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "y_type_" => (0, -1))
+_attributes(::Type{Estimator{:LabelBinarizer}}) = _A_LabelBinarizer
+_attribute_names(::Type{Estimator{:LabelBinarizer}}) = (Symbol("classes_"), Symbol("y_type_"))
+_methods(::Type{Estimator{:LabelBinarizer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
+const _M_LabelBinarizer_fit = _Method("LabelBinarizer", "fit", :none, _NO_TYPES)
+fit!(model::LabelBinarizer, y = nothing; kwargs...) = _fit!(model, _M_LabelBinarizer_fit, nothing, y, nothing, kwargs)
+const _M_LabelBinarizer_transform = _Method("LabelBinarizer", "transform", :k, _NO_TYPES; call = :result)
+transform(model::LabelBinarizer, y = nothing; kwargs...) = _apply(model, _M_LabelBinarizer_transform, nothing, y, nothing, kwargs)
+const _M_LabelBinarizer_fit_transform = _Method("LabelBinarizer", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::LabelBinarizer, y = nothing; kwargs...) = _fit!(model, _M_LabelBinarizer_fit_transform, nothing, y, nothing, kwargs)
+const _M_LabelBinarizer_inverse_transform = _Method("LabelBinarizer", "inverse_transform", :one, _NO_TYPES)
+inverse_transform(model::LabelBinarizer, X; kwargs...) = _apply(model, _M_LabelBinarizer_inverse_transform, X, nothing, nothing, kwargs)
+export LabelBinarizer
 
 const _T_MultiLabelBinarizer = Dict{String,String}("classes" => "array|None")
 """
@@ -4450,21 +8452,24 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `classes_` ([k]): Class labels: the sorted union of the labels seen in fit.
 """
 const MultiLabelBinarizer = Estimator{:MultiLabelBinarizer}
 (::Type{Estimator{:MultiLabelBinarizer}})(; classes = _UNSET, sparse_output = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MultiLabelBinarizer}, (classes = classes, sparse_output = sparse_output, device = device), kwargs)
+_model_file(::Type{Estimator{:MultiLabelBinarizer}}) = false
 _param_types(::Type{Estimator{:MultiLabelBinarizer}}) = _T_MultiLabelBinarizer
 _param_names(::Type{Estimator{:MultiLabelBinarizer}}) = ("classes", "sparse_output", "device")
 const _A_MultiLabelBinarizer = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1))
 _attributes(::Type{Estimator{:MultiLabelBinarizer}}) = _A_MultiLabelBinarizer
 _attribute_names(::Type{Estimator{:MultiLabelBinarizer}}) = (Symbol("classes_"),)
-_methods(::Type{Estimator{:MultiLabelBinarizer}}) = ("fit", "fit_transform")
+_methods(::Type{Estimator{:MultiLabelBinarizer}}) = ("fit", "transform", "fit_transform")
 const _M_MultiLabelBinarizer_fit = _Method("MultiLabelBinarizer", "fit", :none, _NO_TYPES)
 fit!(model::MultiLabelBinarizer, X, y = nothing; kwargs...) = _fit!(model, _M_MultiLabelBinarizer_fit, X, y, nothing, kwargs)
+const _M_MultiLabelBinarizer_transform = _Method("MultiLabelBinarizer", "transform", :k, _NO_TYPES)
+transform(model::MultiLabelBinarizer, X, y = nothing; kwargs...) = _apply(model, _M_MultiLabelBinarizer_transform, X, y, nothing, kwargs)
 const _M_MultiLabelBinarizer_fit_transform = _Method("MultiLabelBinarizer", "fit_transform", :k, _NO_TYPES)
 fit_transform!(model::MultiLabelBinarizer, X, y = nothing; kwargs...) = _fit!(model, _M_MultiLabelBinarizer_fit_transform, X, y, nothing, kwargs)
 export MultiLabelBinarizer
@@ -4509,6 +8514,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Scrublet = Estimator{:Scrublet}
 (::Type{Estimator{:Scrublet}})(; sim_doublet_ratio = _UNSET, n_neighbors = _UNSET, expected_doublet_rate = _UNSET, stdev_doublet_rate = _UNSET, n_prin_comps = _UNSET, gene_mask = _UNSET, log_transform = _UNSET, threshold = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Scrublet}, (sim_doublet_ratio = sim_doublet_ratio, n_neighbors = n_neighbors, expected_doublet_rate = expected_doublet_rate, stdev_doublet_rate = stdev_doublet_rate, n_prin_comps = n_prin_comps, gene_mask = gene_mask, log_transform = log_transform, threshold = threshold, random_state = random_state, device = device), kwargs)
+_positions(::Type{Estimator{:Scrublet}}) = ("doublet_parents_",)
+_model_file(::Type{Estimator{:Scrublet}}) = false
 _param_types(::Type{Estimator{:Scrublet}}) = _T_Scrublet
 _param_names(::Type{Estimator{:Scrublet}}) = ("sim_doublet_ratio", "n_neighbors", "expected_doublet_rate", "stdev_doublet_rate", "n_prin_comps", "gene_mask", "log_transform", "threshold", "random_state", "device")
 const _A_Scrublet = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "threshold_" => (0, -1), "detected_doublet_rate_" => (0, -1), "detectable_doublet_fraction_" => (0, -1), "overall_doublet_rate_" => (0, -1), "n_neighbors_" => (0, 3), "doublet_scores_" => (1, -1), "doublet_errors_" => (1, -1), "doublet_scores_sim_" => (1, -1), "doublet_errors_sim_" => (1, -1), "z_scores_" => (1, -1), "doublet_parents_" => (2, -1), "predicted_doublets_" => (1, 2))
@@ -4520,6 +8527,130 @@ fit!(model::Scrublet, X, y = nothing; kwargs...) = _fit!(model, _M_Scrublet_fit,
 const _M_Scrublet_fit_predict = _Method("Scrublet", "fit_predict", :one, _NO_TYPES)
 fit_predict!(model::Scrublet, X, y = nothing; kwargs...) = _fit!(model, _M_Scrublet_fit_predict, X, y, nothing, kwargs)
 export Scrublet
+
+"""
+    RandomStream(; seed, stream, device)
+
+A seeded counter-based random stream with NumPy Generator methods.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `seed` (default `0`): Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text.
+- `stream` (default `0`): Stream id in [0, 2**32): streams with the same seed are independent.
+- `device` (default `nothing`): Where the draws run: None on this library's device; every device returns the same values. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`random`, `uniform`, `normal`, `standard_normal`, `exponential`, `standard_exponential`, `gamma`, `standard_gamma`, `integers`, `permutation`, `state_dict`, `load_state_dict`
+"""
+const RandomStream = Estimator{:RandomStream}
+(::Type{Estimator{:RandomStream}})(; seed = _UNSET, stream = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RandomStream}, (seed = seed, stream = stream, device = device), kwargs)
+_model_file(::Type{Estimator{:RandomStream}}) = false
+_param_names(::Type{Estimator{:RandomStream}}) = ("seed", "stream", "device")
+const _A_RandomStream = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:RandomStream}}) = _A_RandomStream
+_attribute_names(::Type{Estimator{:RandomStream}}) = ()
+_methods(::Type{Estimator{:RandomStream}}) = ("random", "uniform", "normal", "standard_normal", "exponential", "standard_exponential", "gamma", "standard_gamma", "integers", "permutation", "state_dict", "load_state_dict")
+const _M_RandomStream_random = _Method("RandomStream", "random", :none, Dict{String,String}("size" => "int|tuple|None"); call = :result, outputs = String["values", "shape"])
+random(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_random, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_uniform = _Method("RandomStream", "uniform", :none, Dict{String,String}("size" => "int|tuple|None"); call = :result, outputs = String["values", "shape"])
+uniform(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_uniform, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_normal = _Method("RandomStream", "normal", :none, Dict{String,String}("size" => "int|tuple|None"); call = :result, outputs = String["values", "shape"])
+normal(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_normal, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_standard_normal = _Method("RandomStream", "standard_normal", :none, Dict{String,String}("size" => "int|tuple|None"); call = :result, outputs = String["values", "shape"])
+standard_normal(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_standard_normal, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_exponential = _Method("RandomStream", "exponential", :none, Dict{String,String}("size" => "int|tuple|None"); call = :result, outputs = String["values", "shape"])
+exponential(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_exponential, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_standard_exponential = _Method("RandomStream", "standard_exponential", :none, Dict{String,String}("size" => "int|tuple|None"); call = :result, outputs = String["values", "shape"])
+standard_exponential(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_standard_exponential, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_gamma = _Method("RandomStream", "gamma", :none, Dict{String,String}("size" => "int|tuple|None"); call = :result, outputs = String["values", "shape"])
+gamma(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_gamma, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_standard_gamma = _Method("RandomStream", "standard_gamma", :none, Dict{String,String}("size" => "int|tuple|None"); call = :result, outputs = String["values", "shape"])
+standard_gamma(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_standard_gamma, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_integers = _Method("RandomStream", "integers", :none, Dict{String,String}("size" => "int|tuple|None"); call = :result, outputs = String["values", "shape"])
+integers(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_integers, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_permutation = _Method("RandomStream", "permutation", :none, _NO_TYPES; call = :result, outputs = String["values", "shape"])
+permutation(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_permutation, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_state_dict = _Method("RandomStream", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["seed", "stream", "counter"])
+state_dict(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_state_dict, nothing, nothing, nothing, kwargs)
+const _M_RandomStream_load_state_dict = _Method("RandomStream", "load_state_dict", :none, Dict{String,String}("state" => "dict|tuple"); call = :result, outputs = String["counter"])
+load_state_dict(model::RandomStream; kwargs...) = _apply(model, _M_RandomStream_load_state_dict, nothing, nothing, nothing, kwargs)
+export RandomStream
+
+"""
+    Sobol(; d, scramble, bits, optimization, seed, device)
+
+Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `d` (required): Dimension, 1 to 37.
+- `scramble` (default `true`): Scramble the points (a random linear matrix scramble and a digital shift drawn from seed).
+- `bits` (default `nothing`): 32 (None means 32).
+- `optimization` (default `nothing`): Only None.
+- `seed` (default `nothing`): Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text.
+- `device` (default `nothing`): Where the points are computed. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`random`, `random_base2`, `Base.reset`, `fast_forward`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `num_generated` (scalar): The number of points drawn or skipped so far.
+"""
+const Sobol = Estimator{:Sobol}
+(::Type{Estimator{:Sobol}})(; d, scramble = _UNSET, bits = _UNSET, optimization = _UNSET, seed = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Sobol}, (d = d, scramble = scramble, bits = bits, optimization = optimization, seed = seed, device = device), kwargs)
+_model_file(::Type{Estimator{:Sobol}}) = false
+_param_names(::Type{Estimator{:Sobol}}) = ("d", "scramble", "bits", "optimization", "seed", "device")
+const _A_Sobol = Dict{String,Tuple{Int64,Int64}}("num_generated" => (0, 3))
+_attributes(::Type{Estimator{:Sobol}}) = _A_Sobol
+_attribute_names(::Type{Estimator{:Sobol}}) = (Symbol("num_generated"),)
+_methods(::Type{Estimator{:Sobol}}) = ("random", "random_base2", "reset", "fast_forward")
+const _M_Sobol_random = _Method("Sobol", "random", :none, _NO_TYPES; call = :result, outputs = String["points"])
+random(model::Sobol; kwargs...) = _apply(model, _M_Sobol_random, nothing, nothing, nothing, kwargs)
+const _M_Sobol_random_base2 = _Method("Sobol", "random_base2", :none, _NO_TYPES; call = :result, outputs = String["points"])
+random_base2(model::Sobol; kwargs...) = _apply(model, _M_Sobol_random_base2, nothing, nothing, nothing, kwargs)
+const _M_Sobol_reset = _Method("Sobol", "reset", :none, _NO_TYPES; call = :result, outputs = String["num_generated"])
+Base.reset(model::Sobol; kwargs...) = _apply(model, _M_Sobol_reset, nothing, nothing, nothing, kwargs)
+const _M_Sobol_fast_forward = _Method("Sobol", "fast_forward", :none, _NO_TYPES; call = :result, outputs = String["num_generated"])
+fast_forward(model::Sobol; kwargs...) = _apply(model, _M_Sobol_fast_forward, nothing, nothing, nothing, kwargs)
+export Sobol
+
+"""
+    Halton(; d, scramble, optimization, seed, device)
+
+Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `d` (required): Dimension, 1 to 10000.
+- `scramble` (default `true`): Scramble each digit by a random linear map drawn from seed.
+- `optimization` (default `nothing`): Only None.
+- `seed` (default `nothing`): Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text.
+- `device` (default `nothing`): Where the points are computed. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`random`, `Base.reset`, `fast_forward`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `num_generated` (scalar): The number of points drawn or skipped so far.
+"""
+const Halton = Estimator{:Halton}
+(::Type{Estimator{:Halton}})(; d, scramble = _UNSET, optimization = _UNSET, seed = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Halton}, (d = d, scramble = scramble, optimization = optimization, seed = seed, device = device), kwargs)
+_model_file(::Type{Estimator{:Halton}}) = false
+_param_names(::Type{Estimator{:Halton}}) = ("d", "scramble", "optimization", "seed", "device")
+const _A_Halton = Dict{String,Tuple{Int64,Int64}}("num_generated" => (0, 3))
+_attributes(::Type{Estimator{:Halton}}) = _A_Halton
+_attribute_names(::Type{Estimator{:Halton}}) = (Symbol("num_generated"),)
+_methods(::Type{Estimator{:Halton}}) = ("random", "reset", "fast_forward")
+const _M_Halton_random = _Method("Halton", "random", :none, _NO_TYPES; call = :result, outputs = String["points"])
+random(model::Halton; kwargs...) = _apply(model, _M_Halton_random, nothing, nothing, nothing, kwargs)
+const _M_Halton_reset = _Method("Halton", "reset", :none, _NO_TYPES; call = :result, outputs = String["num_generated"])
+Base.reset(model::Halton; kwargs...) = _apply(model, _M_Halton_reset, nothing, nothing, nothing, kwargs)
+const _M_Halton_fast_forward = _Method("Halton", "fast_forward", :none, _NO_TYPES; call = :result, outputs = String["num_generated"])
+fast_forward(model::Halton; kwargs...) = _apply(model, _M_Halton_fast_forward, nothing, nothing, nothing, kwargs)
+export Halton
 
 """
     StandardScaler(; copy, with_mean, with_std, numeric_mode, device)
@@ -4536,7 +8667,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `fit_transform!`, `inverse_transform`, `partial_fit!`
+`fit!`, `fit_transform!`, `partial_fit!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen during `fit`.
@@ -4552,15 +8683,11 @@ _param_names(::Type{Estimator{:StandardScaler}}) = ("copy", "with_mean", "with_s
 const _A_StandardScaler = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "mean_" => (1, -1), "var_" => (1, -1), "scale_" => (1, -1), "n_samples_seen_" => (0, 3), "numeric_mode_" => (0, -1))
 _attributes(::Type{Estimator{:StandardScaler}}) = _A_StandardScaler
 _attribute_names(::Type{Estimator{:StandardScaler}}) = (Symbol("n_features_in_"), Symbol("mean_"), Symbol("var_"), Symbol("scale_"), Symbol("n_samples_seen_"), Symbol("numeric_mode_"))
-_methods(::Type{Estimator{:StandardScaler}}) = ("fit", "transform", "fit_transform", "inverse_transform", "partial_fit")
+_methods(::Type{Estimator{:StandardScaler}}) = ("fit", "fit_transform", "partial_fit")
 const _M_StandardScaler_fit = _Method("StandardScaler", "fit", :none, _NO_TYPES)
 fit!(model::StandardScaler, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_fit, X, y, sample_weight, kwargs)
-const _M_StandardScaler_transform = _Method("StandardScaler", "transform", :d, _NO_TYPES)
-transform(model::StandardScaler, X; kwargs...) = _apply(model, _M_StandardScaler_transform, X, nothing, nothing, kwargs)
 const _M_StandardScaler_fit_transform = _Method("StandardScaler", "fit_transform", :d, _NO_TYPES)
 fit_transform!(model::StandardScaler, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_fit_transform, X, y, sample_weight, kwargs)
-const _M_StandardScaler_inverse_transform = _Method("StandardScaler", "inverse_transform", :d, _NO_TYPES)
-inverse_transform(model::StandardScaler, X; kwargs...) = _apply(model, _M_StandardScaler_inverse_transform, X, nothing, nothing, kwargs)
 const _M_StandardScaler_partial_fit = _Method("StandardScaler", "partial_fit", :none, _NO_TYPES)
 partial_fit!(model::StandardScaler, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_partial_fit, X, y, sample_weight, kwargs)
 export StandardScaler
@@ -4615,6 +8742,51 @@ const _M_MinMaxScaler_partial_fit = _Method("MinMaxScaler", "partial_fit", :none
 partial_fit!(model::MinMaxScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MinMaxScaler_partial_fit, X, y, nothing, kwargs)
 export MinMaxScaler
 
+const _T_make_scorer = Dict{String,String}("response_method" => "str|tuple", "sample_weight" => "array|None", "labels" => "array|list|None", "multioutput" => "str|array")
+"""
+    make_scorer(; score_func, response_method, greater_is_better, average, multi_class, normalize, k, zero_division, beta, pos_label, numeric_mode, sample_weight, labels, multioutput, alpha, power, force_finite, scale_by_half, adjusted, weights, replace_undefined_by)
+
+Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `score_func` (required): The Mojolearn metric the scorer computes, by its public name in mojolearn.metrics (for example 'mean_absolute_error'); called as score_func(y, predictions, **kwargs). One of: "accuracy_score", "adjusted_mutual_info_score", "adjusted_rand_score", "auc", "average_precision_score", "balanced_accuracy_score", "brier_score_loss", "calinski_harabasz_score", "class_likelihood_ratios", "classification_report", "cohen_kappa_score", "completeness_score", "confusion_matrix", "contingency_matrix", "coverage_error", "d2_absolute_error_score", "d2_brier_score", "d2_log_loss_score", "d2_pinball_score", "d2_tweedie_score", "davies_bouldin_score", "dcg_score", "det_curve", "explained_variance_score", "f1_score", "fbeta_score", "fowlkes_mallows_score", "hamming_loss", "hinge_loss", "homogeneity_completeness_v_measure", "homogeneity_score", "jaccard_score", "kl_divergence", "label_ranking_average_precision_score", "label_ranking_loss", "log_loss", "matthews_corrcoef", "max_error", "mean_absolute_error", "mean_absolute_percentage_error", "mean_gamma_deviance", "mean_pinball_loss", "mean_poisson_deviance", "mean_squared_error", "mean_squared_log_error", "mean_tweedie_deviance", "median_absolute_error", "multilabel_confusion_matrix", "mutual_info_score", "ndcg_score", "negative_likelihood_ratio", "normalized_mutual_info_score", "pair_confusion_matrix", "positive_likelihood_ratio", "precision_recall_curve", "precision_recall_fscore_support", "precision_score", "r2_score", "rand_score", "recall_score", "roc_auc_score", "roc_curve", "root_mean_squared_error", "root_mean_squared_log_error", "silhouette_samples", "silhouette_score", "top_k_accuracy_score", "trustworthiness", "v_measure_score", "zero_one_loss".
+- `response_method` (default `"predict"`): The estimator method that produces the predictions; several names joined by chr(31) are a tuple, tried in order.
+- `greater_is_better` (default `true`): False for a loss: the scorer returns the negated value.
+- `average` (default `nothing`): Passed to score_func (its averaging rule).
+- `multi_class` (default `nothing`): Passed to score_func (roc_auc_score's multiclass rule).
+- `normalize` (default `nothing`): Passed to score_func.
+- `k` (default `nothing`): Passed to score_func (top_k_accuracy_score's k).
+- `zero_division` (default `nothing`): Passed to score_func.
+- `beta` (default `nothing`): Passed to score_func (fbeta_score's beta).
+- `pos_label` (default `nothing`): Passed to score_func.
+- `numeric_mode` (default `nothing`): Passed to score_func. Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `sample_weight` (default `nothing`): Passed to score_func.
+- `labels` (default `nothing`): Passed to score_func.
+- `multioutput` (default `nothing`): Passed to score_func.
+- `alpha` (default `nothing`): Passed to score_func.
+- `power` (default `nothing`): Passed to score_func.
+- `force_finite` (default `nothing`): Passed to score_func.
+- `scale_by_half` (default `nothing`): Passed to score_func.
+- `adjusted` (default `nothing`): Passed to score_func.
+- `weights` (default `nothing`): Passed to score_func.
+- `replace_undefined_by` (default `nothing`): Passed to score_func.
+
+# Methods
+
+"""
+const make_scorer = Estimator{:make_scorer}
+(::Type{Estimator{:make_scorer}})(; score_func, response_method = _UNSET, greater_is_better = _UNSET, average = _UNSET, multi_class = _UNSET, normalize = _UNSET, k = _UNSET, zero_division = _UNSET, beta = _UNSET, pos_label = _UNSET, numeric_mode = _UNSET, sample_weight = _UNSET, labels = _UNSET, multioutput = _UNSET, alpha = _UNSET, power = _UNSET, force_finite = _UNSET, scale_by_half = _UNSET, adjusted = _UNSET, weights = _UNSET, replace_undefined_by = _UNSET, kwargs...) = _construct(Estimator{:make_scorer}, (score_func = score_func, response_method = response_method, greater_is_better = greater_is_better, average = average, multi_class = multi_class, normalize = normalize, k = k, zero_division = zero_division, beta = beta, pos_label = pos_label, numeric_mode = numeric_mode, sample_weight = sample_weight, labels = labels, multioutput = multioutput, alpha = alpha, power = power, force_finite = force_finite, scale_by_half = scale_by_half, adjusted = adjusted, weights = weights, replace_undefined_by = replace_undefined_by), kwargs)
+_model_file(::Type{Estimator{:make_scorer}}) = false
+_param_types(::Type{Estimator{:make_scorer}}) = _T_make_scorer
+_param_names(::Type{Estimator{:make_scorer}}) = ("score_func", "response_method", "greater_is_better", "average", "multi_class", "normalize", "k", "zero_division", "beta", "pos_label", "numeric_mode", "sample_weight", "labels", "multioutput", "alpha", "power", "force_finite", "scale_by_half", "adjusted", "weights", "replace_undefined_by")
+const _A_make_scorer = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:make_scorer}}) = _A_make_scorer
+_attribute_names(::Type{Estimator{:make_scorer}}) = ()
+_methods(::Type{Estimator{:make_scorer}}) = ()
+export make_scorer
+
 """
     VarianceThreshold(; threshold, device)
 
@@ -4636,6 +8808,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const VarianceThreshold = Estimator{:VarianceThreshold}
 (::Type{Estimator{:VarianceThreshold}})(; threshold = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:VarianceThreshold}, (threshold = threshold, device = device), kwargs)
+_model_file(::Type{Estimator{:VarianceThreshold}}) = false
 _param_names(::Type{Estimator{:VarianceThreshold}}) = ("threshold", "device")
 const _A_VarianceThreshold = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "numeric_mode_" => (0, -1), "variances_" => (1, -1))
 _attributes(::Type{Estimator{:VarianceThreshold}}) = _A_VarianceThreshold
@@ -4672,6 +8845,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SelectKBest = Estimator{:SelectKBest}
 (::Type{Estimator{:SelectKBest}})(; score_func = _UNSET, k = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SelectKBest}, (score_func = score_func, k = k, device = device), kwargs)
+_model_file(::Type{Estimator{:SelectKBest}}) = false
 _param_names(::Type{Estimator{:SelectKBest}}) = ("score_func", "k", "device")
 const _A_SelectKBest = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "numeric_mode_" => (0, -1), "scores_" => (1, -1), "pvalues_" => (1, -1))
 _attributes(::Type{Estimator{:SelectKBest}}) = _A_SelectKBest
@@ -4684,6 +8858,727 @@ transform(model::SelectKBest, X; kwargs...) = _apply(model, _M_SelectKBest_trans
 const _M_SelectKBest_fit_transform = _Method("SelectKBest", "fit_transform", :k, _NO_TYPES)
 fit_transform!(model::SelectKBest, X, y = nothing; kwargs...) = _fit!(model, _M_SelectKBest_fit_transform, X, y, nothing, kwargs)
 export SelectKBest
+
+"""
+    CategoricalHMM(; n_components, startprob_prior, transmat_prior, emissionprob_prior, n_features, algorithm, random_state, n_iter, tol, verbose, params, init_params, implementation, device)
+
+Hidden Markov model with categorical (discrete) emissions.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `n_components` (default `1`): Number of hidden states.
+- `startprob_prior` (default `1.0`): Dirichlet concentration of the start probabilities (1.0: maximum likelihood); arrays are not accepted.
+- `transmat_prior` (default `1.0`): Dirichlet concentration of the transition probabilities.
+- `emissionprob_prior` (default `1.0`): Dirichlet concentration of the emission probabilities.
+- `n_features` (default `nothing`): Number of symbols; None takes the largest symbol of the first fit plus one.
+- `algorithm` (default `"viterbi"`): Decoder used by predict and decode: 'viterbi' or 'map'. One of: "viterbi", "map".
+- `random_state` (default `nothing`): Seed of the initial emission probabilities (None is 0); a counter-based stream, the same on every device.
+- `n_iter` (default `10`): Largest number of Baum-Welch iterations.
+- `tol` (default `0.01`): The fit stops when the log-likelihood gains less than this.
+- `verbose` (default `false`): Must be False; read the monitor attributes after the fit.
+- `params` (default `"ste"`): Letters of the parameters the fit updates: 's' start, 't' transitions, 'e' emissions.
+- `init_params` (default `"ste"`): Letters of the parameters initialized before the fit (uniform start and transitions, random emissions).
+- `implementation` (default `"log"`): Accepted for hmmlearn compatibility: both give the same result here. One of: "log", "scaling".
+- `device` (default `nothing`): Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `score`, `score_samples`, `predict_proba`, `predict`, `decode`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `startprob_` ([k]): The start probabilities.
+- `transmat_` ([k,k]): Row i is the distribution of the next state after state i.
+- `emissionprob_` ([k,m]): The emission probabilities of each state.
+- `monitor_history_` ([h]): ConvergenceMonitor.history: the log-likelihoods of the last two iterations (two or fewer).
+- `monitor_iter_` (scalar): ConvergenceMonitor.iter: iterations made.
+- `monitor_converged_` (scalar): ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.
+"""
+const CategoricalHMM = Estimator{:CategoricalHMM}
+(::Type{Estimator{:CategoricalHMM}})(; n_components = _UNSET, startprob_prior = _UNSET, transmat_prior = _UNSET, emissionprob_prior = _UNSET, n_features = _UNSET, algorithm = _UNSET, random_state = _UNSET, n_iter = _UNSET, tol = _UNSET, verbose = _UNSET, params = _UNSET, init_params = _UNSET, implementation = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CategoricalHMM}, (n_components = n_components, startprob_prior = startprob_prior, transmat_prior = transmat_prior, emissionprob_prior = emissionprob_prior, n_features = n_features, algorithm = algorithm, random_state = random_state, n_iter = n_iter, tol = tol, verbose = verbose, params = params, init_params = init_params, implementation = implementation, device = device), kwargs)
+_model_file(::Type{Estimator{:CategoricalHMM}}) = false
+_param_names(::Type{Estimator{:CategoricalHMM}}) = ("n_components", "startprob_prior", "transmat_prior", "emissionprob_prior", "n_features", "algorithm", "random_state", "n_iter", "tol", "verbose", "params", "init_params", "implementation", "device")
+const _A_CategoricalHMM = Dict{String,Tuple{Int64,Int64}}("startprob_" => (1, -1), "transmat_" => (2, -1), "emissionprob_" => (2, -1), "monitor_history_" => (1, -1), "monitor_iter_" => (0, 3), "monitor_converged_" => (0, -1))
+_attributes(::Type{Estimator{:CategoricalHMM}}) = _A_CategoricalHMM
+_attribute_names(::Type{Estimator{:CategoricalHMM}}) = (Symbol("startprob_"), Symbol("transmat_"), Symbol("emissionprob_"), Symbol("monitor_history_"), Symbol("monitor_iter_"), Symbol("monitor_converged_"))
+_methods(::Type{Estimator{:CategoricalHMM}}) = ("fit", "score", "score_samples", "predict_proba", "predict", "decode")
+const _M_CategoricalHMM_fit = _Method("CategoricalHMM", "fit", :none, Dict{String,String}("lengths" => "list|None"))
+fit!(model::CategoricalHMM, X, y = nothing; kwargs...) = _fit!(model, _M_CategoricalHMM_fit, X, y, nothing, kwargs)
+const _M_CategoricalHMM_score = _Method("CategoricalHMM", "score", :none, Dict{String,String}("lengths" => "list|None"))
+score(model::CategoricalHMM, X, y = nothing; kwargs...) = _apply(model, _M_CategoricalHMM_score, X, y, nothing, kwargs)
+const _M_CategoricalHMM_score_samples = _Method("CategoricalHMM", "score_samples", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["log_prob", "posteriors"])
+score_samples(model::CategoricalHMM, X; kwargs...) = _apply(model, _M_CategoricalHMM_score_samples, X, nothing, nothing, kwargs)
+const _M_CategoricalHMM_predict_proba = _Method("CategoricalHMM", "predict_proba", :k, Dict{String,String}("lengths" => "list|None"))
+predict_proba(model::CategoricalHMM, X; kwargs...) = _apply(model, _M_CategoricalHMM_predict_proba, X, nothing, nothing, kwargs)
+const _M_CategoricalHMM_predict = _Method("CategoricalHMM", "predict", :one, Dict{String,String}("lengths" => "list|None"))
+predict(model::CategoricalHMM, X; kwargs...) = _apply(model, _M_CategoricalHMM_predict, X, nothing, nothing, kwargs)
+const _M_CategoricalHMM_decode = _Method("CategoricalHMM", "decode", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["log_prob", "state_sequence"])
+decode(model::CategoricalHMM, X; kwargs...) = _apply(model, _M_CategoricalHMM_decode, X, nothing, nothing, kwargs)
+export CategoricalHMM
+
+"""
+    GaussianHMM(; n_components, covariance_type, min_covar, startprob_prior, transmat_prior, means_prior, means_weight, covars_prior, covars_weight, algorithm, random_state, n_iter, tol, verbose, params, init_params, implementation, device)
+
+Hidden Markov model with Gaussian emissions (diagonal or spherical covariances).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `n_components` (default `1`): Number of hidden states.
+- `covariance_type` (default `"diag"`): 'diag' (one variance per state and feature) or 'spherical' (one per state); 'full' and 'tied' raise ValueError. One of: "diag", "spherical".
+- `min_covar` (default `0.001`): Added to the data's variances when the covariances are initialized.
+- `startprob_prior` (default `1.0`): Dirichlet concentration of the start probabilities.
+- `transmat_prior` (default `1.0`): Dirichlet concentration of the transition probabilities.
+- `means_prior` (default `0`): Mean of the normal prior on the means.
+- `means_weight` (default `0`): Weight of the normal prior on the means.
+- `covars_prior` (default `0.01`): Inverse-gamma prior on the variances (hmmlearn's MAP update).
+- `covars_weight` (default `1`): Weight of the inverse-gamma prior on the variances.
+- `algorithm` (default `"viterbi"`): Decoder used by predict and decode: 'viterbi' or 'map'. One of: "viterbi", "map".
+- `random_state` (default `nothing`): Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing.
+- `n_iter` (default `10`): Largest number of Baum-Welch iterations.
+- `tol` (default `0.01`): The fit stops when the log-likelihood gains less than this.
+- `verbose` (default `false`): Must be False; read the monitor attributes after the fit.
+- `params` (default `"stmc"`): Letters of the parameters the fit updates: 's' start, 't' transitions, 'm' means, 'c' covariances.
+- `init_params` (default `"stmc"`): Letters of the parameters initialized before the fit.
+- `implementation` (default `"log"`): Accepted for hmmlearn compatibility: both give the same result here. One of: "log", "scaling".
+- `device` (default `nothing`): Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `score`, `score_samples`, `predict_proba`, `predict`, `decode`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `startprob_` ([k]): The start probabilities.
+- `transmat_` ([k,k]): Row i is the distribution of the next state after state i.
+- `means_` ([k,d]): The mean of each state.
+- `covars_` ([k,q]): The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major.
+- `n_features` (scalar): The number of features the model emits.
+- `monitor_history_` ([h]): ConvergenceMonitor.history: the log-likelihoods of the last two iterations (two or fewer).
+- `monitor_iter_` (scalar): ConvergenceMonitor.iter: iterations made.
+- `monitor_converged_` (scalar): ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.
+"""
+const GaussianHMM = Estimator{:GaussianHMM}
+(::Type{Estimator{:GaussianHMM}})(; n_components = _UNSET, covariance_type = _UNSET, min_covar = _UNSET, startprob_prior = _UNSET, transmat_prior = _UNSET, means_prior = _UNSET, means_weight = _UNSET, covars_prior = _UNSET, covars_weight = _UNSET, algorithm = _UNSET, random_state = _UNSET, n_iter = _UNSET, tol = _UNSET, verbose = _UNSET, params = _UNSET, init_params = _UNSET, implementation = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianHMM}, (n_components = n_components, covariance_type = covariance_type, min_covar = min_covar, startprob_prior = startprob_prior, transmat_prior = transmat_prior, means_prior = means_prior, means_weight = means_weight, covars_prior = covars_prior, covars_weight = covars_weight, algorithm = algorithm, random_state = random_state, n_iter = n_iter, tol = tol, verbose = verbose, params = params, init_params = init_params, implementation = implementation, device = device), kwargs)
+_model_file(::Type{Estimator{:GaussianHMM}}) = false
+_param_names(::Type{Estimator{:GaussianHMM}}) = ("n_components", "covariance_type", "min_covar", "startprob_prior", "transmat_prior", "means_prior", "means_weight", "covars_prior", "covars_weight", "algorithm", "random_state", "n_iter", "tol", "verbose", "params", "init_params", "implementation", "device")
+const _A_GaussianHMM = Dict{String,Tuple{Int64,Int64}}("startprob_" => (1, -1), "transmat_" => (2, -1), "means_" => (2, -1), "covars_" => (2, -1), "n_features" => (0, 3), "monitor_history_" => (1, -1), "monitor_iter_" => (0, 3), "monitor_converged_" => (0, -1))
+_attributes(::Type{Estimator{:GaussianHMM}}) = _A_GaussianHMM
+_attribute_names(::Type{Estimator{:GaussianHMM}}) = (Symbol("startprob_"), Symbol("transmat_"), Symbol("means_"), Symbol("covars_"), Symbol("n_features"), Symbol("monitor_history_"), Symbol("monitor_iter_"), Symbol("monitor_converged_"))
+_methods(::Type{Estimator{:GaussianHMM}}) = ("fit", "score", "score_samples", "predict_proba", "predict", "decode")
+const _M_GaussianHMM_fit = _Method("GaussianHMM", "fit", :none, Dict{String,String}("lengths" => "list|None"))
+fit!(model::GaussianHMM, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianHMM_fit, X, y, nothing, kwargs)
+const _M_GaussianHMM_score = _Method("GaussianHMM", "score", :none, Dict{String,String}("lengths" => "list|None"))
+score(model::GaussianHMM, X, y = nothing; kwargs...) = _apply(model, _M_GaussianHMM_score, X, y, nothing, kwargs)
+const _M_GaussianHMM_score_samples = _Method("GaussianHMM", "score_samples", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["log_prob", "posteriors"])
+score_samples(model::GaussianHMM, X; kwargs...) = _apply(model, _M_GaussianHMM_score_samples, X, nothing, nothing, kwargs)
+const _M_GaussianHMM_predict_proba = _Method("GaussianHMM", "predict_proba", :k, Dict{String,String}("lengths" => "list|None"))
+predict_proba(model::GaussianHMM, X; kwargs...) = _apply(model, _M_GaussianHMM_predict_proba, X, nothing, nothing, kwargs)
+const _M_GaussianHMM_predict = _Method("GaussianHMM", "predict", :one, Dict{String,String}("lengths" => "list|None"))
+predict(model::GaussianHMM, X; kwargs...) = _apply(model, _M_GaussianHMM_predict, X, nothing, nothing, kwargs)
+const _M_GaussianHMM_decode = _Method("GaussianHMM", "decode", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["log_prob", "state_sequence"])
+decode(model::GaussianHMM, X; kwargs...) = _apply(model, _M_GaussianHMM_decode, X, nothing, nothing, kwargs)
+export GaussianHMM
+
+"""
+    ParticleFilter(; model, N, resampling, ESSrmin, auxiliary, store_history, verbose, qmc, collect, random_state, device)
+
+Bootstrap or auxiliary particle filter on a built-in state-space model.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `model` (default `nothing`): The state-space model: a LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace specification.
+- `N` (default `100`): Particles per filter.
+- `resampling` (default `"systematic"`): 'systematic' or 'stratified'. One of: "systematic", "stratified".
+- `ESSrmin` (default `0.5`): Resample when the effective sample size is below ESSrmin * N (1.0: every step; 0: never).
+- `auxiliary` (default `false`): Run the auxiliary particle filter.
+- `store_history` (default `false`): Must be False.
+- `verbose` (default `false`): Must be False.
+- `qmc` (default `false`): Must be False.
+- `collect` (default `nothing`): Must be None: the weighted means and variances are always kept.
+- `random_state` (default `nothing`): Seed of the random stream (None is 0).
+- `device` (default `nothing`): Where the computation runs. Every device returns the same result. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`Base.filter!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `logLt_` ([b]): Estimate of the log-likelihood of each filter's data (a float in Python for one filter).
+- `logLts_` ([b,t]): The estimate after each step, one row per filter.
+- `ESSs_` ([b,t]): Effective sample size of the weights each step's resampling decision used.
+- `rs_flags_` ([b,t]): 1 where the filter resampled.
+- `means_` ([r,x]): Weighted mean of the state after each step, (n_filters * T) x dx.
+- `vars_` ([r,x]): Weighted variance of the state after each step, (n_filters * T) x dx.
+- `X_` ([p,x]): The final particles, (n_filters * N) x dx.
+- `lw_` ([b,n]): Their log-weights, normalized so that their exponentials sum to one, one row per filter.
+"""
+const ParticleFilter = Estimator{:ParticleFilter}
+(::Type{Estimator{:ParticleFilter}})(; model = _UNSET, N = _UNSET, resampling = _UNSET, ESSrmin = _UNSET, auxiliary = _UNSET, store_history = _UNSET, verbose = _UNSET, qmc = _UNSET, collect = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ParticleFilter}, (model = model, N = N, resampling = resampling, ESSrmin = ESSrmin, auxiliary = auxiliary, store_history = store_history, verbose = verbose, qmc = qmc, collect = collect, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:ParticleFilter}}) = false
+_readings(::Type{Estimator{:ParticleFilter}}) = Dict{String,String}("model" => "estimator")
+_param_names(::Type{Estimator{:ParticleFilter}}) = ("model", "N", "resampling", "ESSrmin", "auxiliary", "store_history", "verbose", "qmc", "collect", "random_state", "device")
+const _A_ParticleFilter = Dict{String,Tuple{Int64,Int64}}("logLt_" => (1, -1), "logLts_" => (2, -1), "ESSs_" => (2, -1), "rs_flags_" => (2, -1), "means_" => (2, -1), "vars_" => (2, -1), "X_" => (2, -1), "lw_" => (2, -1))
+_attributes(::Type{Estimator{:ParticleFilter}}) = _A_ParticleFilter
+_attribute_names(::Type{Estimator{:ParticleFilter}}) = (Symbol("logLt_"), Symbol("logLts_"), Symbol("ESSs_"), Symbol("rs_flags_"), Symbol("means_"), Symbol("vars_"), Symbol("X_"), Symbol("lw_"))
+_methods(::Type{Estimator{:ParticleFilter}}) = ("filter",)
+const _M_ParticleFilter_filter = _Method("ParticleFilter", "filter", :none, _NO_TYPES)
+Base.filter!(model::ParticleFilter, X, y = nothing; kwargs...) = _fit!(model, _M_ParticleFilter_filter, X, y, nothing, kwargs)
+export ParticleFilter
+
+"""
+    LinearGauss(; sigmaX, sigmaY, rho, sigma0)
+
+The univariate linear Gaussian state-space model, as particles.state_space_models.LinearGauss.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `sigmaX` (default `1.0`): Scale of the state noise.
+- `sigmaY` (default `0.2`): Scale of the observation noise.
+- `rho` (default `0.9`): The state's autoregression.
+- `sigma0` (default `nothing`): Scale of the initial state; None uses the stationary scale sigmaX / sqrt(1 - rho^2) (|rho| must be below 1).
+
+# Methods
+
+"""
+const LinearGauss = Estimator{:LinearGauss}
+(::Type{Estimator{:LinearGauss}})(; sigmaX = _UNSET, sigmaY = _UNSET, rho = _UNSET, sigma0 = _UNSET, kwargs...) = _construct(Estimator{:LinearGauss}, (sigmaX = sigmaX, sigmaY = sigmaY, rho = rho, sigma0 = sigma0), kwargs)
+_model_file(::Type{Estimator{:LinearGauss}}) = false
+_param_names(::Type{Estimator{:LinearGauss}}) = ("sigmaX", "sigmaY", "rho", "sigma0")
+const _A_LinearGauss = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:LinearGauss}}) = _A_LinearGauss
+_attribute_names(::Type{Estimator{:LinearGauss}}) = ()
+_methods(::Type{Estimator{:LinearGauss}}) = ()
+export LinearGauss
+
+const _T_MVLinearGauss = Dict{String,String}("F" => "array|None", "G" => "array|None", "covX" => "array|None", "covY" => "array|None", "mu0" => "array|None", "cov0" => "array|None")
+"""
+    MVLinearGauss(; F, G, covX, covY, mu0, cov0)
+
+The multivariate linear Gaussian state-space model, as particles.state_space_models.MVLinearGauss.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `F` (default `nothing`): The transition matrix, (dx, dx).
+- `G` (default `nothing`): The observation matrix, (dy, dx).
+- `covX` (default `nothing`): The state noise covariance, (dx, dx); only its lower triangle is read.
+- `covY` (default `nothing`): The observation noise covariance, (dy, dy); positive definite.
+- `mu0` (default `nothing`): The initial mean, (dx,); None is zeros.
+- `cov0` (default `nothing`): The initial covariance, (dx, dx); None is covX.
+
+# Methods
+
+"""
+const MVLinearGauss = Estimator{:MVLinearGauss}
+(::Type{Estimator{:MVLinearGauss}})(; F = _UNSET, G = _UNSET, covX = _UNSET, covY = _UNSET, mu0 = _UNSET, cov0 = _UNSET, kwargs...) = _construct(Estimator{:MVLinearGauss}, (F = F, G = G, covX = covX, covY = covY, mu0 = mu0, cov0 = cov0), kwargs)
+_model_file(::Type{Estimator{:MVLinearGauss}}) = false
+_param_types(::Type{Estimator{:MVLinearGauss}}) = _T_MVLinearGauss
+_param_names(::Type{Estimator{:MVLinearGauss}}) = ("F", "G", "covX", "covY", "mu0", "cov0")
+const _A_MVLinearGauss = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:MVLinearGauss}}) = _A_MVLinearGauss
+_attribute_names(::Type{Estimator{:MVLinearGauss}}) = ()
+_methods(::Type{Estimator{:MVLinearGauss}}) = ()
+export MVLinearGauss
+
+"""
+    StochVol(; mu, rho, sigma)
+
+The stochastic volatility model, as particles.state_space_models.StochVol.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `mu` (default `-1.02`): The mean log-variance.
+- `rho` (default `0.9702`): The autoregression; strictly between -1 and 1.
+- `sigma` (default `0.178`): The scale of the log-variance's noise.
+
+# Methods
+
+"""
+const StochVol = Estimator{:StochVol}
+(::Type{Estimator{:StochVol}})(; mu = _UNSET, rho = _UNSET, sigma = _UNSET, kwargs...) = _construct(Estimator{:StochVol}, (mu = mu, rho = rho, sigma = sigma), kwargs)
+_model_file(::Type{Estimator{:StochVol}}) = false
+_param_names(::Type{Estimator{:StochVol}}) = ("mu", "rho", "sigma")
+const _A_StochVol = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:StochVol}}) = _A_StochVol
+_attribute_names(::Type{Estimator{:StochVol}}) = ()
+_methods(::Type{Estimator{:StochVol}}) = ()
+export StochVol
+
+const _T_BearingsOnly = Dict{String,String}("x0" => "tuple", "sigma0" => "float|tuple", "sensor" => "tuple")
+"""
+    BearingsOnly(; sigmaX, sigmaY, dt, x0, sigma0, sensor)
+
+Bearings-only tracking of a target moving at nearly constant velocity in the plane.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `sigmaX` (default `0.001`): Scale of the random acceleration.
+- `sigmaY` (default `0.005`): Scale of the bearing noise (radians).
+- `dt` (default `1.0`): The length of a step.
+- `x0` (default `[0.0, 0.4, 0.0, -0.05]`): Mean of the initial state (x, y, vx, vy).
+- `sigma0` (default `[0.5, 0.3, 0.005, 0.01]`): Standard deviations of the initial state (independent coordinates): one number or four.
+- `sensor` (default `[0.0, 0.0]`): Position of the sensor.
+
+# Methods
+
+"""
+const BearingsOnly = Estimator{:BearingsOnly}
+(::Type{Estimator{:BearingsOnly}})(; sigmaX = _UNSET, sigmaY = _UNSET, dt = _UNSET, x0 = _UNSET, sigma0 = _UNSET, sensor = _UNSET, kwargs...) = _construct(Estimator{:BearingsOnly}, (sigmaX = sigmaX, sigmaY = sigmaY, dt = dt, x0 = x0, sigma0 = sigma0, sensor = sensor), kwargs)
+_model_file(::Type{Estimator{:BearingsOnly}}) = false
+_param_types(::Type{Estimator{:BearingsOnly}}) = _T_BearingsOnly
+_param_names(::Type{Estimator{:BearingsOnly}}) = ("sigmaX", "sigmaY", "dt", "x0", "sigma0", "sensor")
+const _A_BearingsOnly = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:BearingsOnly}}) = _A_BearingsOnly
+_attribute_names(::Type{Estimator{:BearingsOnly}}) = ()
+_methods(::Type{Estimator{:BearingsOnly}}) = ()
+export BearingsOnly
+
+const _T_UserStateSpace = Dict{String,String}("mu0" => "array|None", "cov0" => "array|None")
+"""
+    UserStateSpace(; transition, observation, mu0, cov0)
+
+A state-space model whose transition and observation are your own captured programs.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `transition` (default `nothing`): The transition program's saved path: two inputs (the state and standard normal noise, dx numbers each), the next state out.
+- `observation` (default `nothing`): The observation log-density program's saved path: two inputs (the state, dx numbers, and the observation, dy numbers), one number out.
+- `mu0` (default `nothing`): The initial mean, (dx,); None is zeros.
+- `cov0` (default `nothing`): The initial covariance, (dx, dx); None is the identity.
+
+# Methods
+
+"""
+const UserStateSpace = Estimator{:UserStateSpace}
+(::Type{Estimator{:UserStateSpace}})(; transition = _UNSET, observation = _UNSET, mu0 = _UNSET, cov0 = _UNSET, kwargs...) = _construct(Estimator{:UserStateSpace}, (transition = transition, observation = observation, mu0 = mu0, cov0 = cov0), kwargs)
+_model_file(::Type{Estimator{:UserStateSpace}}) = false
+_param_types(::Type{Estimator{:UserStateSpace}}) = _T_UserStateSpace
+_readings(::Type{Estimator{:UserStateSpace}}) = Dict{String,String}("transition" => "program", "observation" => "program")
+_param_names(::Type{Estimator{:UserStateSpace}}) = ("transition", "observation", "mu0", "cov0")
+const _A_UserStateSpace = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:UserStateSpace}}) = _A_UserStateSpace
+_attribute_names(::Type{Estimator{:UserStateSpace}}) = ()
+_methods(::Type{Estimator{:UserStateSpace}}) = ()
+export UserStateSpace
+
+const _T_LSTMRegressor = Dict{String,String}("optimizer_options" => "dict|None", "class_weight" => "dict|str|None")
+"""
+    LSTMRegressor(; hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device)
+
+LSTM sequence regressor: recurrent layers under a linear head.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
+- `num_layers` (default `1`): Number of stacked recurrent layers.
+- `optimizer` (default `"adam"`): Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad", "lion", "adamax", "nadam".
+- `learning_rate` (default `0.001`): Learning rate, used when `lr_schedule` is None.
+- `batch_size` (default `32`): Minibatch size (capped at n_samples).
+- `max_epochs` (default `10`): Number of passes over the data.
+- `shuffle` (default `true`): Reshuffle the rows every epoch.
+- `random_state` (default `0`): Seed of the weight initialization and the shuffle.
+- `optimizer_options` (default `nothing`): Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+- `nonlinearity` (default `"tanh"`): Unused by this model; accepted for a common signature.
+- `numeric_mode` (default `nothing`): Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `predict_chunk` (default `4096`): Rows processed per chunk at prediction time.
+- `lr_schedule` (default `nothing`): A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+- `output` (default `"final"`): 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of: "final", "sequence".
+- `bidirectional` (default `false`): Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+- `dropout` (default `0.0`): Dropout on the output of every layer but the last, during fit only.
+- `bias` (default `true`): False: the recurrent layers have no biases (the head keeps its own).
+- `clip_grad_norm` (default `nothing`): Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+- `class_weight` (default `nothing`): Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``).
+- `early_stopping` (default `false`): Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+- `validation_fraction` (default `0.1`): Share of the sequences held out by ``early_stopping``.
+- `n_iter_no_change` (default `10`): Epochs without improvement before ``early_stopping`` stops.
+- `tol` (default `0.0001`): The improvement of the validation loss that counts for ``early_stopping``.
+- `warm_start` (default `false`): Start `fit` from the fitted parameters when the shapes allow.
+- `device` (default `nothing`): Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `partial_fit!`, `predict`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_iter_` (scalar): Number of optimizer steps taken.
+- `n_timesteps_` (scalar): Sequence length seen in `fit`.
+- `params_` ([p]): All parameters as one flat float32 array.
+- `loss_curve_` ([i]): Training loss at every optimizer step.
+- `validation_loss_` ([e]): With validation, the validation loss after every epoch.
+- `best_epoch_` (scalar): With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+- `fit_loop_` ([2]): The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+- `n_outputs_` (scalar): Number of head outputs.
+- `n_features_in_` (scalar): Number of input features.
+"""
+const LSTMRegressor = Estimator{:LSTMRegressor}
+(::Type{Estimator{:LSTMRegressor}})(; hidden_size = _UNSET, num_layers = _UNSET, optimizer = _UNSET, learning_rate = _UNSET, batch_size = _UNSET, max_epochs = _UNSET, shuffle = _UNSET, random_state = _UNSET, optimizer_options = _UNSET, nonlinearity = _UNSET, numeric_mode = _UNSET, predict_chunk = _UNSET, lr_schedule = _UNSET, output = _UNSET, bidirectional = _UNSET, dropout = _UNSET, bias = _UNSET, clip_grad_norm = _UNSET, class_weight = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, tol = _UNSET, warm_start = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LSTMRegressor}, (hidden_size = hidden_size, num_layers = num_layers, optimizer = optimizer, learning_rate = learning_rate, batch_size = batch_size, max_epochs = max_epochs, shuffle = shuffle, random_state = random_state, optimizer_options = optimizer_options, nonlinearity = nonlinearity, numeric_mode = numeric_mode, predict_chunk = predict_chunk, lr_schedule = lr_schedule, output = output, bidirectional = bidirectional, dropout = dropout, bias = bias, clip_grad_norm = clip_grad_norm, class_weight = class_weight, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, tol = tol, warm_start = warm_start, device = device), kwargs)
+_model_file(::Type{Estimator{:LSTMRegressor}}) = false
+_param_types(::Type{Estimator{:LSTMRegressor}}) = _T_LSTMRegressor
+_param_names(::Type{Estimator{:LSTMRegressor}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
+const _A_LSTMRegressor = Dict{String,Tuple{Int64,Int64}}("n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:LSTMRegressor}}) = _A_LSTMRegressor
+_attribute_names(::Type{Estimator{:LSTMRegressor}}) = (Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:LSTMRegressor}}) = ("fit", "partial_fit", "predict", "score")
+const _M_LSTMRegressor_fit = _Method("LSTMRegressor", "fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+fit!(model::LSTMRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LSTMRegressor_fit, X, y, sample_weight, kwargs)
+const _M_LSTMRegressor_partial_fit = _Method("LSTMRegressor", "partial_fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+partial_fit!(model::LSTMRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LSTMRegressor_partial_fit, X, y, sample_weight, kwargs)
+const _M_LSTMRegressor_predict = _Method("LSTMRegressor", "predict", :k, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None"))
+predict(model::LSTMRegressor, X; kwargs...) = _apply(model, _M_LSTMRegressor_predict, X, nothing, nothing, kwargs)
+const _M_LSTMRegressor_score = _Method("LSTMRegressor", "score", :none, Dict{String,String}("lengths" => "array|None"))
+score(model::LSTMRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_LSTMRegressor_score, X, y, sample_weight, kwargs)
+export LSTMRegressor
+
+const _T_LSTMClassifier = Dict{String,String}("optimizer_options" => "dict|None", "class_weight" => "dict|str|None")
+"""
+    LSTMClassifier(; hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device)
+
+LSTM sequence classifier: recurrent layers under a linear head.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
+- `num_layers` (default `1`): Number of stacked recurrent layers.
+- `optimizer` (default `"adam"`): Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad", "lion", "adamax", "nadam".
+- `learning_rate` (default `0.001`): Learning rate, used when `lr_schedule` is None.
+- `batch_size` (default `32`): Minibatch size (capped at n_samples).
+- `max_epochs` (default `10`): Number of passes over the data.
+- `shuffle` (default `true`): Reshuffle the rows every epoch.
+- `random_state` (default `0`): Seed of the weight initialization and the shuffle.
+- `optimizer_options` (default `nothing`): Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+- `nonlinearity` (default `"tanh"`): Unused by this model; accepted for a common signature.
+- `numeric_mode` (default `nothing`): Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `predict_chunk` (default `4096`): Rows processed per chunk at prediction time.
+- `lr_schedule` (default `nothing`): A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+- `output` (default `"final"`): 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of: "final", "sequence".
+- `bidirectional` (default `false`): Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+- `dropout` (default `0.0`): Dropout on the output of every layer but the last, during fit only.
+- `bias` (default `true`): False: the recurrent layers have no biases (the head keeps its own).
+- `clip_grad_norm` (default `nothing`): Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+- `class_weight` (default `nothing`): Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``). One of: "balanced".
+- `early_stopping` (default `false`): Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+- `validation_fraction` (default `0.1`): Share of the sequences held out by ``early_stopping``.
+- `n_iter_no_change` (default `10`): Epochs without improvement before ``early_stopping`` stops.
+- `tol` (default `0.0001`): The improvement of the validation loss that counts for ``early_stopping``.
+- `warm_start` (default `false`): Start `fit` from the fitted parameters when the shapes allow.
+- `device` (default `nothing`): Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `partial_fit!`, `predict`, `predict_proba`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([c]): Sorted class labels.
+- `n_iter_` (scalar): Number of optimizer steps taken.
+- `n_timesteps_` (scalar): Sequence length seen in `fit`.
+- `params_` ([p]): All parameters as one flat float32 array.
+- `loss_curve_` ([i]): Training loss at every optimizer step.
+- `validation_loss_` ([e]): With validation, the validation loss after every epoch.
+- `best_epoch_` (scalar): With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+- `fit_loop_` ([2]): The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+- `n_outputs_` (scalar): Number of head outputs.
+- `n_features_in_` (scalar): Number of input features.
+"""
+const LSTMClassifier = Estimator{:LSTMClassifier}
+(::Type{Estimator{:LSTMClassifier}})(; hidden_size = _UNSET, num_layers = _UNSET, optimizer = _UNSET, learning_rate = _UNSET, batch_size = _UNSET, max_epochs = _UNSET, shuffle = _UNSET, random_state = _UNSET, optimizer_options = _UNSET, nonlinearity = _UNSET, numeric_mode = _UNSET, predict_chunk = _UNSET, lr_schedule = _UNSET, output = _UNSET, bidirectional = _UNSET, dropout = _UNSET, bias = _UNSET, clip_grad_norm = _UNSET, class_weight = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, tol = _UNSET, warm_start = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LSTMClassifier}, (hidden_size = hidden_size, num_layers = num_layers, optimizer = optimizer, learning_rate = learning_rate, batch_size = batch_size, max_epochs = max_epochs, shuffle = shuffle, random_state = random_state, optimizer_options = optimizer_options, nonlinearity = nonlinearity, numeric_mode = numeric_mode, predict_chunk = predict_chunk, lr_schedule = lr_schedule, output = output, bidirectional = bidirectional, dropout = dropout, bias = bias, clip_grad_norm = clip_grad_norm, class_weight = class_weight, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, tol = tol, warm_start = warm_start, device = device), kwargs)
+_model_file(::Type{Estimator{:LSTMClassifier}}) = false
+_param_types(::Type{Estimator{:LSTMClassifier}}) = _T_LSTMClassifier
+_param_names(::Type{Estimator{:LSTMClassifier}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
+const _A_LSTMClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:LSTMClassifier}}) = _A_LSTMClassifier
+_attribute_names(::Type{Estimator{:LSTMClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:LSTMClassifier}}) = ("fit", "partial_fit", "predict", "predict_proba", "score")
+const _M_LSTMClassifier_fit = _Method("LSTMClassifier", "fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+fit!(model::LSTMClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LSTMClassifier_fit, X, y, sample_weight, kwargs)
+const _M_LSTMClassifier_partial_fit = _Method("LSTMClassifier", "partial_fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+partial_fit!(model::LSTMClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LSTMClassifier_partial_fit, X, y, sample_weight, kwargs)
+const _M_LSTMClassifier_predict = _Method("LSTMClassifier", "predict", :one, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None"))
+predict(model::LSTMClassifier, X; kwargs...) = _apply(model, _M_LSTMClassifier_predict, X, nothing, nothing, kwargs)
+const _M_LSTMClassifier_predict_proba = _Method("LSTMClassifier", "predict_proba", :k, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None"))
+predict_proba(model::LSTMClassifier, X; kwargs...) = _apply(model, _M_LSTMClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_LSTMClassifier_score = _Method("LSTMClassifier", "score", :none, Dict{String,String}("lengths" => "array|None"))
+score(model::LSTMClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_LSTMClassifier_score, X, y, sample_weight, kwargs)
+export LSTMClassifier
+
+const _T_GRURegressor = Dict{String,String}("optimizer_options" => "dict|None", "class_weight" => "dict|str|None")
+"""
+    GRURegressor(; hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device)
+
+GRU sequence regressor: recurrent layers under a linear head.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
+- `num_layers` (default `1`): Number of stacked recurrent layers.
+- `optimizer` (default `"adam"`): Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad", "lion", "adamax", "nadam".
+- `learning_rate` (default `0.001`): Learning rate, used when `lr_schedule` is None.
+- `batch_size` (default `32`): Minibatch size (capped at n_samples).
+- `max_epochs` (default `10`): Number of passes over the data.
+- `shuffle` (default `true`): Reshuffle the rows every epoch.
+- `random_state` (default `0`): Seed of the weight initialization and the shuffle.
+- `optimizer_options` (default `nothing`): Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+- `nonlinearity` (default `"tanh"`): Unused by this model; accepted for a common signature.
+- `numeric_mode` (default `nothing`): Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `predict_chunk` (default `4096`): Rows processed per chunk at prediction time.
+- `lr_schedule` (default `nothing`): A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+- `output` (default `"final"`): 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of: "final", "sequence".
+- `bidirectional` (default `false`): Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+- `dropout` (default `0.0`): Dropout on the output of every layer but the last, during fit only.
+- `bias` (default `true`): False: the recurrent layers have no biases (the head keeps its own).
+- `clip_grad_norm` (default `nothing`): Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+- `class_weight` (default `nothing`): Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``).
+- `early_stopping` (default `false`): Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+- `validation_fraction` (default `0.1`): Share of the sequences held out by ``early_stopping``.
+- `n_iter_no_change` (default `10`): Epochs without improvement before ``early_stopping`` stops.
+- `tol` (default `0.0001`): The improvement of the validation loss that counts for ``early_stopping``.
+- `warm_start` (default `false`): Start `fit` from the fitted parameters when the shapes allow.
+- `device` (default `nothing`): Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `partial_fit!`, `predict`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_iter_` (scalar): Number of optimizer steps taken.
+- `n_timesteps_` (scalar): Sequence length seen in `fit`.
+- `params_` ([p]): All parameters as one flat float32 array.
+- `loss_curve_` ([i]): Training loss at every optimizer step.
+- `validation_loss_` ([e]): With validation, the validation loss after every epoch.
+- `best_epoch_` (scalar): With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+- `fit_loop_` ([2]): The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+- `n_outputs_` (scalar): Number of head outputs.
+- `n_features_in_` (scalar): Number of input features.
+"""
+const GRURegressor = Estimator{:GRURegressor}
+(::Type{Estimator{:GRURegressor}})(; hidden_size = _UNSET, num_layers = _UNSET, optimizer = _UNSET, learning_rate = _UNSET, batch_size = _UNSET, max_epochs = _UNSET, shuffle = _UNSET, random_state = _UNSET, optimizer_options = _UNSET, nonlinearity = _UNSET, numeric_mode = _UNSET, predict_chunk = _UNSET, lr_schedule = _UNSET, output = _UNSET, bidirectional = _UNSET, dropout = _UNSET, bias = _UNSET, clip_grad_norm = _UNSET, class_weight = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, tol = _UNSET, warm_start = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GRURegressor}, (hidden_size = hidden_size, num_layers = num_layers, optimizer = optimizer, learning_rate = learning_rate, batch_size = batch_size, max_epochs = max_epochs, shuffle = shuffle, random_state = random_state, optimizer_options = optimizer_options, nonlinearity = nonlinearity, numeric_mode = numeric_mode, predict_chunk = predict_chunk, lr_schedule = lr_schedule, output = output, bidirectional = bidirectional, dropout = dropout, bias = bias, clip_grad_norm = clip_grad_norm, class_weight = class_weight, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, tol = tol, warm_start = warm_start, device = device), kwargs)
+_model_file(::Type{Estimator{:GRURegressor}}) = false
+_param_types(::Type{Estimator{:GRURegressor}}) = _T_GRURegressor
+_param_names(::Type{Estimator{:GRURegressor}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
+const _A_GRURegressor = Dict{String,Tuple{Int64,Int64}}("n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:GRURegressor}}) = _A_GRURegressor
+_attribute_names(::Type{Estimator{:GRURegressor}}) = (Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:GRURegressor}}) = ("fit", "partial_fit", "predict", "score")
+const _M_GRURegressor_fit = _Method("GRURegressor", "fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+fit!(model::GRURegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GRURegressor_fit, X, y, sample_weight, kwargs)
+const _M_GRURegressor_partial_fit = _Method("GRURegressor", "partial_fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+partial_fit!(model::GRURegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GRURegressor_partial_fit, X, y, sample_weight, kwargs)
+const _M_GRURegressor_predict = _Method("GRURegressor", "predict", :k, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None"))
+predict(model::GRURegressor, X; kwargs...) = _apply(model, _M_GRURegressor_predict, X, nothing, nothing, kwargs)
+const _M_GRURegressor_score = _Method("GRURegressor", "score", :none, Dict{String,String}("lengths" => "array|None"))
+score(model::GRURegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_GRURegressor_score, X, y, sample_weight, kwargs)
+export GRURegressor
+
+const _T_GRUClassifier = Dict{String,String}("optimizer_options" => "dict|None", "class_weight" => "dict|str|None")
+"""
+    GRUClassifier(; hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device)
+
+GRU sequence classifier: recurrent layers under a linear head.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
+- `num_layers` (default `1`): Number of stacked recurrent layers.
+- `optimizer` (default `"adam"`): Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad", "lion", "adamax", "nadam".
+- `learning_rate` (default `0.001`): Learning rate, used when `lr_schedule` is None.
+- `batch_size` (default `32`): Minibatch size (capped at n_samples).
+- `max_epochs` (default `10`): Number of passes over the data.
+- `shuffle` (default `true`): Reshuffle the rows every epoch.
+- `random_state` (default `0`): Seed of the weight initialization and the shuffle.
+- `optimizer_options` (default `nothing`): Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+- `nonlinearity` (default `"tanh"`): Unused by this model; accepted for a common signature.
+- `numeric_mode` (default `nothing`): Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `predict_chunk` (default `4096`): Rows processed per chunk at prediction time.
+- `lr_schedule` (default `nothing`): A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+- `output` (default `"final"`): 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of: "final", "sequence".
+- `bidirectional` (default `false`): Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+- `dropout` (default `0.0`): Dropout on the output of every layer but the last, during fit only.
+- `bias` (default `true`): False: the recurrent layers have no biases (the head keeps its own).
+- `clip_grad_norm` (default `nothing`): Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+- `class_weight` (default `nothing`): Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``). One of: "balanced".
+- `early_stopping` (default `false`): Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+- `validation_fraction` (default `0.1`): Share of the sequences held out by ``early_stopping``.
+- `n_iter_no_change` (default `10`): Epochs without improvement before ``early_stopping`` stops.
+- `tol` (default `0.0001`): The improvement of the validation loss that counts for ``early_stopping``.
+- `warm_start` (default `false`): Start `fit` from the fitted parameters when the shapes allow.
+- `device` (default `nothing`): Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `partial_fit!`, `predict`, `predict_proba`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([c]): Sorted class labels.
+- `n_iter_` (scalar): Number of optimizer steps taken.
+- `n_timesteps_` (scalar): Sequence length seen in `fit`.
+- `params_` ([p]): All parameters as one flat float32 array.
+- `loss_curve_` ([i]): Training loss at every optimizer step.
+- `validation_loss_` ([e]): With validation, the validation loss after every epoch.
+- `best_epoch_` (scalar): With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+- `fit_loop_` ([2]): The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+- `n_outputs_` (scalar): Number of head outputs.
+- `n_features_in_` (scalar): Number of input features.
+"""
+const GRUClassifier = Estimator{:GRUClassifier}
+(::Type{Estimator{:GRUClassifier}})(; hidden_size = _UNSET, num_layers = _UNSET, optimizer = _UNSET, learning_rate = _UNSET, batch_size = _UNSET, max_epochs = _UNSET, shuffle = _UNSET, random_state = _UNSET, optimizer_options = _UNSET, nonlinearity = _UNSET, numeric_mode = _UNSET, predict_chunk = _UNSET, lr_schedule = _UNSET, output = _UNSET, bidirectional = _UNSET, dropout = _UNSET, bias = _UNSET, clip_grad_norm = _UNSET, class_weight = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, tol = _UNSET, warm_start = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GRUClassifier}, (hidden_size = hidden_size, num_layers = num_layers, optimizer = optimizer, learning_rate = learning_rate, batch_size = batch_size, max_epochs = max_epochs, shuffle = shuffle, random_state = random_state, optimizer_options = optimizer_options, nonlinearity = nonlinearity, numeric_mode = numeric_mode, predict_chunk = predict_chunk, lr_schedule = lr_schedule, output = output, bidirectional = bidirectional, dropout = dropout, bias = bias, clip_grad_norm = clip_grad_norm, class_weight = class_weight, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, tol = tol, warm_start = warm_start, device = device), kwargs)
+_model_file(::Type{Estimator{:GRUClassifier}}) = false
+_param_types(::Type{Estimator{:GRUClassifier}}) = _T_GRUClassifier
+_param_names(::Type{Estimator{:GRUClassifier}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
+const _A_GRUClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:GRUClassifier}}) = _A_GRUClassifier
+_attribute_names(::Type{Estimator{:GRUClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:GRUClassifier}}) = ("fit", "partial_fit", "predict", "predict_proba", "score")
+const _M_GRUClassifier_fit = _Method("GRUClassifier", "fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+fit!(model::GRUClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GRUClassifier_fit, X, y, sample_weight, kwargs)
+const _M_GRUClassifier_partial_fit = _Method("GRUClassifier", "partial_fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+partial_fit!(model::GRUClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GRUClassifier_partial_fit, X, y, sample_weight, kwargs)
+const _M_GRUClassifier_predict = _Method("GRUClassifier", "predict", :one, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None"))
+predict(model::GRUClassifier, X; kwargs...) = _apply(model, _M_GRUClassifier_predict, X, nothing, nothing, kwargs)
+const _M_GRUClassifier_predict_proba = _Method("GRUClassifier", "predict_proba", :k, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None"))
+predict_proba(model::GRUClassifier, X; kwargs...) = _apply(model, _M_GRUClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_GRUClassifier_score = _Method("GRUClassifier", "score", :none, Dict{String,String}("lengths" => "array|None"))
+score(model::GRUClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_GRUClassifier_score, X, y, sample_weight, kwargs)
+export GRUClassifier
+
+const _T_RNNRegressor = Dict{String,String}("optimizer_options" => "dict|None", "class_weight" => "dict|str|None")
+"""
+    RNNRegressor(; hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device)
+
+Elman RNN sequence regressor: recurrent layers under a linear head.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
+- `num_layers` (default `1`): Number of stacked recurrent layers.
+- `optimizer` (default `"adam"`): Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad", "lion", "adamax", "nadam".
+- `learning_rate` (default `0.001`): Learning rate, used when `lr_schedule` is None.
+- `batch_size` (default `32`): Minibatch size (capped at n_samples).
+- `max_epochs` (default `10`): Number of passes over the data.
+- `shuffle` (default `true`): Reshuffle the rows every epoch.
+- `random_state` (default `0`): Seed of the weight initialization and the shuffle.
+- `optimizer_options` (default `nothing`): Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+- `nonlinearity` (default `"tanh"`): Activation of the recurrence, as `nn.RNN`. One of: "tanh", "relu".
+- `numeric_mode` (default `nothing`): Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `predict_chunk` (default `4096`): Rows processed per chunk at prediction time.
+- `lr_schedule` (default `nothing`): A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+- `output` (default `"final"`): 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of: "final", "sequence".
+- `bidirectional` (default `false`): Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+- `dropout` (default `0.0`): Dropout on the output of every layer but the last, during fit only.
+- `bias` (default `true`): False: the recurrent layers have no biases (the head keeps its own).
+- `clip_grad_norm` (default `nothing`): Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+- `class_weight` (default `nothing`): Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``).
+- `early_stopping` (default `false`): Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+- `validation_fraction` (default `0.1`): Share of the sequences held out by ``early_stopping``.
+- `n_iter_no_change` (default `10`): Epochs without improvement before ``early_stopping`` stops.
+- `tol` (default `0.0001`): The improvement of the validation loss that counts for ``early_stopping``.
+- `warm_start` (default `false`): Start `fit` from the fitted parameters when the shapes allow.
+- `device` (default `nothing`): Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `partial_fit!`, `predict`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `n_iter_` (scalar): Number of optimizer steps taken.
+- `n_timesteps_` (scalar): Sequence length seen in `fit`.
+- `params_` ([p]): All parameters as one flat float32 array.
+- `loss_curve_` ([i]): Training loss at every optimizer step.
+- `validation_loss_` ([e]): With validation, the validation loss after every epoch.
+- `best_epoch_` (scalar): With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+- `fit_loop_` ([2]): The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+- `n_outputs_` (scalar): Number of head outputs.
+- `n_features_in_` (scalar): Number of input features.
+"""
+const RNNRegressor = Estimator{:RNNRegressor}
+(::Type{Estimator{:RNNRegressor}})(; hidden_size = _UNSET, num_layers = _UNSET, optimizer = _UNSET, learning_rate = _UNSET, batch_size = _UNSET, max_epochs = _UNSET, shuffle = _UNSET, random_state = _UNSET, optimizer_options = _UNSET, nonlinearity = _UNSET, numeric_mode = _UNSET, predict_chunk = _UNSET, lr_schedule = _UNSET, output = _UNSET, bidirectional = _UNSET, dropout = _UNSET, bias = _UNSET, clip_grad_norm = _UNSET, class_weight = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, tol = _UNSET, warm_start = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RNNRegressor}, (hidden_size = hidden_size, num_layers = num_layers, optimizer = optimizer, learning_rate = learning_rate, batch_size = batch_size, max_epochs = max_epochs, shuffle = shuffle, random_state = random_state, optimizer_options = optimizer_options, nonlinearity = nonlinearity, numeric_mode = numeric_mode, predict_chunk = predict_chunk, lr_schedule = lr_schedule, output = output, bidirectional = bidirectional, dropout = dropout, bias = bias, clip_grad_norm = clip_grad_norm, class_weight = class_weight, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, tol = tol, warm_start = warm_start, device = device), kwargs)
+_model_file(::Type{Estimator{:RNNRegressor}}) = false
+_param_types(::Type{Estimator{:RNNRegressor}}) = _T_RNNRegressor
+_param_names(::Type{Estimator{:RNNRegressor}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
+const _A_RNNRegressor = Dict{String,Tuple{Int64,Int64}}("n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:RNNRegressor}}) = _A_RNNRegressor
+_attribute_names(::Type{Estimator{:RNNRegressor}}) = (Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:RNNRegressor}}) = ("fit", "partial_fit", "predict", "score")
+const _M_RNNRegressor_fit = _Method("RNNRegressor", "fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+fit!(model::RNNRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RNNRegressor_fit, X, y, sample_weight, kwargs)
+const _M_RNNRegressor_partial_fit = _Method("RNNRegressor", "partial_fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+partial_fit!(model::RNNRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RNNRegressor_partial_fit, X, y, sample_weight, kwargs)
+const _M_RNNRegressor_predict = _Method("RNNRegressor", "predict", :k, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None"))
+predict(model::RNNRegressor, X; kwargs...) = _apply(model, _M_RNNRegressor_predict, X, nothing, nothing, kwargs)
+const _M_RNNRegressor_score = _Method("RNNRegressor", "score", :none, Dict{String,String}("lengths" => "array|None"))
+score(model::RNNRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RNNRegressor_score, X, y, sample_weight, kwargs)
+export RNNRegressor
+
+const _T_RNNClassifier = Dict{String,String}("optimizer_options" => "dict|None", "class_weight" => "dict|str|None")
+"""
+    RNNClassifier(; hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device)
+
+Elman RNN sequence classifier: recurrent layers under a linear head.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
+- `num_layers` (default `1`): Number of stacked recurrent layers.
+- `optimizer` (default `"adam"`): Optimizer, with PyTorch's update rule and defaults. One of: "sgd", "adam", "adamw", "rmsprop", "adagrad", "lion", "adamax", "nadam".
+- `learning_rate` (default `0.001`): Learning rate, used when `lr_schedule` is None.
+- `batch_size` (default `32`): Minibatch size (capped at n_samples).
+- `max_epochs` (default `10`): Number of passes over the data.
+- `shuffle` (default `true`): Reshuffle the rows every epoch.
+- `random_state` (default `0`): Seed of the weight initialization and the shuffle.
+- `optimizer_options` (default `nothing`): Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
+- `nonlinearity` (default `"tanh"`): Activation of the recurrence, as `nn.RNN`. One of: "tanh", "relu".
+- `numeric_mode` (default `nothing`): Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
+- `predict_chunk` (default `4096`): Rows processed per chunk at prediction time.
+- `lr_schedule` (default `nothing`): A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step.
+- `output` (default `"final"`): 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). One of: "final", "sequence".
+- `bidirectional` (default `false`): Add a reverse direction to every layer, as ``nn.GRU(bidirectional=True)``.
+- `dropout` (default `0.0`): Dropout on the output of every layer but the last, during fit only.
+- `bias` (default `true`): False: the recurrent layers have no biases (the head keeps its own).
+- `clip_grad_norm` (default `nothing`): Scale the gradients so their total 2-norm is at most this before every update, as ``torch.nn.utils.clip_grad_norm_``.
+- `class_weight` (default `nothing`): Classifiers: weight of each class in the loss, ``{label: weight}`` (missing labels weigh 1) or ``'balanced'`` (``n / (n_classes * count)``). One of: "balanced".
+- `early_stopping` (default `false`): Stop when the validation loss has not improved by ``tol`` for ``n_iter_no_change`` epochs and keep the best epoch.
+- `validation_fraction` (default `0.1`): Share of the sequences held out by ``early_stopping``.
+- `n_iter_no_change` (default `10`): Epochs without improvement before ``early_stopping`` stops.
+- `tol` (default `0.0001`): The improvement of the validation loss that counts for ``early_stopping``.
+- `warm_start` (default `false`): Start `fit` from the fitted parameters when the shapes allow.
+- `device` (default `nothing`): Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `partial_fit!`, `predict`, `predict_proba`, `score`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `classes_` ([c]): Sorted class labels.
+- `n_iter_` (scalar): Number of optimizer steps taken.
+- `n_timesteps_` (scalar): Sequence length seen in `fit`.
+- `params_` ([p]): All parameters as one flat float32 array.
+- `loss_curve_` ([i]): Training loss at every optimizer step.
+- `validation_loss_` ([e]): With validation, the validation loss after every epoch.
+- `best_epoch_` (scalar): With validation, the epoch whose validation loss was lowest (the parameters restored to it).
+- `fit_loop_` ([2]): The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
+- `n_outputs_` (scalar): Number of head outputs.
+- `n_features_in_` (scalar): Number of input features.
+"""
+const RNNClassifier = Estimator{:RNNClassifier}
+(::Type{Estimator{:RNNClassifier}})(; hidden_size = _UNSET, num_layers = _UNSET, optimizer = _UNSET, learning_rate = _UNSET, batch_size = _UNSET, max_epochs = _UNSET, shuffle = _UNSET, random_state = _UNSET, optimizer_options = _UNSET, nonlinearity = _UNSET, numeric_mode = _UNSET, predict_chunk = _UNSET, lr_schedule = _UNSET, output = _UNSET, bidirectional = _UNSET, dropout = _UNSET, bias = _UNSET, clip_grad_norm = _UNSET, class_weight = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, tol = _UNSET, warm_start = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RNNClassifier}, (hidden_size = hidden_size, num_layers = num_layers, optimizer = optimizer, learning_rate = learning_rate, batch_size = batch_size, max_epochs = max_epochs, shuffle = shuffle, random_state = random_state, optimizer_options = optimizer_options, nonlinearity = nonlinearity, numeric_mode = numeric_mode, predict_chunk = predict_chunk, lr_schedule = lr_schedule, output = output, bidirectional = bidirectional, dropout = dropout, bias = bias, clip_grad_norm = clip_grad_norm, class_weight = class_weight, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, tol = tol, warm_start = warm_start, device = device), kwargs)
+_model_file(::Type{Estimator{:RNNClassifier}}) = false
+_param_types(::Type{Estimator{:RNNClassifier}}) = _T_RNNClassifier
+_param_names(::Type{Estimator{:RNNClassifier}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
+const _A_RNNClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:RNNClassifier}}) = _A_RNNClassifier
+_attribute_names(::Type{Estimator{:RNNClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:RNNClassifier}}) = ("fit", "partial_fit", "predict", "predict_proba", "score")
+const _M_RNNClassifier_fit = _Method("RNNClassifier", "fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+fit!(model::RNNClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RNNClassifier_fit, X, y, sample_weight, kwargs)
+const _M_RNNClassifier_partial_fit = _Method("RNNClassifier", "partial_fit", :none, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None", "validation_data" => "tuple|None"))
+partial_fit!(model::RNNClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RNNClassifier_partial_fit, X, y, sample_weight, kwargs)
+const _M_RNNClassifier_predict = _Method("RNNClassifier", "predict", :one, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None"))
+predict(model::RNNClassifier, X; kwargs...) = _apply(model, _M_RNNClassifier_predict, X, nothing, nothing, kwargs)
+const _M_RNNClassifier_predict_proba = _Method("RNNClassifier", "predict_proba", :k, Dict{String,String}("lengths" => "array|None", "h_0" => "array|None", "c_0" => "array|None"))
+predict_proba(model::RNNClassifier, X; kwargs...) = _apply(model, _M_RNNClassifier_predict_proba, X, nothing, nothing, kwargs)
+const _M_RNNClassifier_score = _Method("RNNClassifier", "score", :none, Dict{String,String}("lengths" => "array|None"))
+score(model::RNNClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RNNClassifier_score, X, y, sample_weight, kwargs)
+export RNNClassifier
 
 const _T_SGDClassifier = Dict{String,String}("class_weight" => "dict|str|None")
 """
@@ -4732,6 +9627,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SGDClassifier = Estimator{:SGDClassifier}
 (::Type{Estimator{:SGDClassifier}})(; loss = _UNSET, penalty = _UNSET, alpha = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, shuffle = _UNSET, epsilon = _UNSET, random_state = _UNSET, learning_rate = _UNSET, eta0 = _UNSET, power_t = _UNSET, early_stopping = _UNSET, n_iter_no_change = _UNSET, class_weight = _UNSET, average = _UNSET, warm_start = _UNSET, batch_size = _UNSET, verbose = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SGDClassifier}, (loss = loss, penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, epsilon = epsilon, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, early_stopping = early_stopping, n_iter_no_change = n_iter_no_change, class_weight = class_weight, average = average, warm_start = warm_start, batch_size = batch_size, verbose = verbose, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:SGDClassifier}}) = false
 _param_types(::Type{Estimator{:SGDClassifier}}) = _T_SGDClassifier
 _param_names(::Type{Estimator{:SGDClassifier}}) = ("loss", "penalty", "alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "shuffle", "epsilon", "random_state", "learning_rate", "eta0", "power_t", "early_stopping", "n_iter_no_change", "class_weight", "average", "warm_start", "batch_size", "verbose", "n_jobs", "numeric_mode", "device")
 const _A_SGDClassifier = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1))
@@ -4793,6 +9689,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SGDRegressor = Estimator{:SGDRegressor}
 (::Type{Estimator{:SGDRegressor}})(; loss = _UNSET, penalty = _UNSET, alpha = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, shuffle = _UNSET, epsilon = _UNSET, random_state = _UNSET, learning_rate = _UNSET, eta0 = _UNSET, power_t = _UNSET, early_stopping = _UNSET, n_iter_no_change = _UNSET, average = _UNSET, warm_start = _UNSET, batch_size = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SGDRegressor}, (loss = loss, penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, epsilon = epsilon, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, early_stopping = early_stopping, n_iter_no_change = n_iter_no_change, average = average, warm_start = warm_start, batch_size = batch_size, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:SGDRegressor}}) = false
 _param_names(::Type{Estimator{:SGDRegressor}}) = ("loss", "penalty", "alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "shuffle", "epsilon", "random_state", "learning_rate", "eta0", "power_t", "early_stopping", "n_iter_no_change", "average", "warm_start", "batch_size", "verbose", "numeric_mode", "device")
 const _A_SGDRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SGDRegressor}}) = _A_SGDRegressor
@@ -4849,6 +9746,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Perceptron = Estimator{:Perceptron}
 (::Type{Estimator{:Perceptron}})(; penalty = _UNSET, alpha = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, shuffle = _UNSET, verbose = _UNSET, eta0 = _UNSET, n_jobs = _UNSET, random_state = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, class_weight = _UNSET, warm_start = _UNSET, batch_size = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Perceptron}, (penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, verbose = verbose, eta0 = eta0, n_jobs = n_jobs, random_state = random_state, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, class_weight = class_weight, warm_start = warm_start, batch_size = batch_size, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:Perceptron}}) = false
 _param_types(::Type{Estimator{:Perceptron}}) = _T_Perceptron
 _param_names(::Type{Estimator{:Perceptron}}) = ("penalty", "alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "shuffle", "verbose", "eta0", "n_jobs", "random_state", "early_stopping", "validation_fraction", "n_iter_no_change", "class_weight", "warm_start", "batch_size", "numeric_mode", "device")
 const _A_Perceptron = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1))
@@ -4907,6 +9805,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PassiveAggressiveClassifier = Estimator{:PassiveAggressiveClassifier}
 (::Type{Estimator{:PassiveAggressiveClassifier}})(; C = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, shuffle = _UNSET, verbose = _UNSET, loss = _UNSET, n_jobs = _UNSET, random_state = _UNSET, warm_start = _UNSET, class_weight = _UNSET, average = _UNSET, batch_size = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PassiveAggressiveClassifier}, (C = C, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, shuffle = shuffle, verbose = verbose, loss = loss, n_jobs = n_jobs, random_state = random_state, warm_start = warm_start, class_weight = class_weight, average = average, batch_size = batch_size, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:PassiveAggressiveClassifier}}) = false
 _param_types(::Type{Estimator{:PassiveAggressiveClassifier}}) = _T_PassiveAggressiveClassifier
 _param_names(::Type{Estimator{:PassiveAggressiveClassifier}}) = ("C", "fit_intercept", "max_iter", "tol", "early_stopping", "validation_fraction", "n_iter_no_change", "shuffle", "verbose", "loss", "n_jobs", "random_state", "warm_start", "class_weight", "average", "batch_size", "numeric_mode", "device")
 const _A_PassiveAggressiveClassifier = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1))
@@ -4962,6 +9861,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PassiveAggressiveRegressor = Estimator{:PassiveAggressiveRegressor}
 (::Type{Estimator{:PassiveAggressiveRegressor}})(; C = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, shuffle = _UNSET, verbose = _UNSET, loss = _UNSET, epsilon = _UNSET, random_state = _UNSET, warm_start = _UNSET, average = _UNSET, batch_size = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PassiveAggressiveRegressor}, (C = C, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, shuffle = shuffle, verbose = verbose, loss = loss, epsilon = epsilon, random_state = random_state, warm_start = warm_start, average = average, batch_size = batch_size, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:PassiveAggressiveRegressor}}) = false
 _param_names(::Type{Estimator{:PassiveAggressiveRegressor}}) = ("C", "fit_intercept", "max_iter", "tol", "early_stopping", "validation_fraction", "n_iter_no_change", "shuffle", "verbose", "loss", "epsilon", "random_state", "warm_start", "average", "batch_size", "numeric_mode", "device")
 const _A_PassiveAggressiveRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:PassiveAggressiveRegressor}}) = _A_PassiveAggressiveRegressor
@@ -5011,6 +9911,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SGDOneClassSVM = Estimator{:SGDOneClassSVM}
 (::Type{Estimator{:SGDOneClassSVM}})(; nu = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, shuffle = _UNSET, verbose = _UNSET, random_state = _UNSET, learning_rate = _UNSET, eta0 = _UNSET, power_t = _UNSET, warm_start = _UNSET, average = _UNSET, batch_size = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:SGDOneClassSVM}, (nu = nu, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, verbose = verbose, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, warm_start = warm_start, average = average, batch_size = batch_size, numeric_mode = numeric_mode), kwargs)
+_model_file(::Type{Estimator{:SGDOneClassSVM}}) = false
 _param_names(::Type{Estimator{:SGDOneClassSVM}}) = ("nu", "fit_intercept", "max_iter", "tol", "shuffle", "verbose", "random_state", "learning_rate", "eta0", "power_t", "warm_start", "average", "batch_size", "numeric_mode")
 const _A_SGDOneClassSVM = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "offset_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SGDOneClassSVM}}) = _A_SGDOneClassSVM
@@ -5025,6 +9926,85 @@ score_samples(model::SGDOneClassSVM, X; kwargs...) = _apply(model, _M_SGDOneClas
 const _M_SGDOneClassSVM_predict = _Method("SGDOneClassSVM", "predict", :one, _NO_TYPES)
 predict(model::SGDOneClassSVM, X; kwargs...) = _apply(model, _M_SGDOneClassSVM_predict, X, nothing, nothing, kwargs)
 export SGDOneClassSVM
+
+"""
+    Pelt(; model, custom_cost, min_size, jump, params, device)
+
+Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `model` (default `"l2"`): The segment cost: 'l2', the sum of squared deviations from the segment's mean.
+- `custom_cost` (default `nothing`): Must be None.
+- `min_size` (default `2`): Minimum segment length.
+- `jump` (default `5`): Change points are searched among the multiples of jump.
+- `params` (default `nothing`): Must be None.
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `fit_predict!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `_signal` ([n,d]): The signal kept by fit, float64.
+"""
+const Pelt = Estimator{:Pelt}
+(::Type{Estimator{:Pelt}})(; model = _UNSET, custom_cost = _UNSET, min_size = _UNSET, jump = _UNSET, params = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Pelt}, (model = model, custom_cost = custom_cost, min_size = min_size, jump = jump, params = params, device = device), kwargs)
+_model_file(::Type{Estimator{:Pelt}}) = false
+_param_names(::Type{Estimator{:Pelt}}) = ("model", "custom_cost", "min_size", "jump", "params", "device")
+const _A_Pelt = Dict{String,Tuple{Int64,Int64}}("_signal" => (2, -1))
+_attributes(::Type{Estimator{:Pelt}}) = _A_Pelt
+_attribute_names(::Type{Estimator{:Pelt}}) = (Symbol("_signal"),)
+_methods(::Type{Estimator{:Pelt}}) = ("fit", "predict", "fit_predict")
+const _M_Pelt_fit = _Method("Pelt", "fit", :none, _NO_TYPES; x_dtype = :given)
+fit!(model::Pelt, X, y = nothing; kwargs...) = _fit!(model, _M_Pelt_fit, X, y, nothing, kwargs)
+const _M_Pelt_predict = _Method("Pelt", "predict", :none, _NO_TYPES; call = :result, outputs = String["breakpoints"])
+predict(model::Pelt; kwargs...) = _apply(model, _M_Pelt_predict, nothing, nothing, nothing, kwargs)
+const _M_Pelt_fit_predict = _Method("Pelt", "fit_predict", :none, _NO_TYPES; call = :result, outputs = String["breakpoints"], x_dtype = :given)
+fit_predict!(model::Pelt, X, y = nothing; kwargs...) = _fit!(model, _M_Pelt_fit_predict, X, y, nothing, kwargs)
+export Pelt
+
+"""
+    WaveletPacket(data; wavelet, mode, maxlevel, axis, device)
+
+Wavelet packet decomposition tree, as pywt.WaveletPacket.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+The model is made from `data` (a matrix, or a Vector for one signal) at construction: there is no `fit!` to call.
+
+# Keywords
+- `wavelet` (required): The discrete wavelet: 'haar', 'db1' .. 'db8', 'sym2' or 'sym3'.
+- `mode` (default `"symmetric"`): The signal extension mode, as in dwt.
+- `maxlevel` (default `nothing`): Depth of the tree; None is the largest useful one.
+- `axis` (default `-1`): Axis of the signal: -1 or 1 (each row a signal), -2 or 0 (each column).
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`get_level`, `Base.getindex`, `reconstruct`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `maxlevel` (scalar): Depth of the tree (the given maxlevel, or the largest useful one).
+- `data` ([n,d]): The data (after reconstruct(update=True): the reconstruction).
+"""
+const WaveletPacket = Estimator{:WaveletPacket}
+(::Type{Estimator{:WaveletPacket}})(; wavelet, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs)
+(::Type{Estimator{:WaveletPacket}})(data; wavelet, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _fit!(_construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs), _M_WaveletPacket_fit, data isa AbstractVector ? reshape(data, 1, :) : data, nothing, nothing, NamedTuple())
+_model_file(::Type{Estimator{:WaveletPacket}}) = false
+_param_names(::Type{Estimator{:WaveletPacket}}) = ("wavelet", "mode", "maxlevel", "axis", "device")
+const _A_WaveletPacket = Dict{String,Tuple{Int64,Int64}}("maxlevel" => (0, 3), "data" => (2, -1))
+_attributes(::Type{Estimator{:WaveletPacket}}) = _A_WaveletPacket
+_attribute_names(::Type{Estimator{:WaveletPacket}}) = (Symbol("maxlevel"), Symbol("data"))
+_methods(::Type{Estimator{:WaveletPacket}}) = ("fit", "get_level", "__getitem__", "reconstruct")
+const _M_WaveletPacket_fit = _Method("WaveletPacket", "fit", :none, _NO_TYPES)
+const _M_WaveletPacket_get_level = _Method("WaveletPacket", "get_level", :none, _NO_TYPES; call = :result, outputs = String["data", "natural_index"])
+get_level(model::WaveletPacket; kwargs...) = _apply(model, _M_WaveletPacket_get_level, nothing, nothing, nothing, kwargs)
+const _M_WaveletPacket___getitem__ = _Method("WaveletPacket", "__getitem__", :none, _NO_TYPES; call = :result, outputs = String["data"])
+Base.getindex(model::WaveletPacket, i::Integer) = _protocol_getindex(model, _M_WaveletPacket___getitem__, i)
+Base.firstindex(model::WaveletPacket) = 1
+const _M_WaveletPacket_reconstruct = _Method("WaveletPacket", "reconstruct", :none, _NO_TYPES; call = :result, outputs = String["data"])
+reconstruct(model::WaveletPacket; kwargs...) = _apply(model, _M_WaveletPacket_reconstruct, nothing, nothing, nothing, kwargs)
+export WaveletPacket
 
 const _T_SpectralClustering = Dict{String,String}("kernel_params" => "dict|None")
 """
@@ -5109,6 +10089,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SpectralEmbedding = Estimator{:SpectralEmbedding}
 (::Type{Estimator{:SpectralEmbedding}})(; n_components = _UNSET, affinity = _UNSET, random_state = _UNSET, n_neighbors = _UNSET, gamma = _UNSET, eigen_solver = _UNSET, eigen_tol = _UNSET, n_jobs = _UNSET, verbose = _UNSET, kwargs...) = _construct(Estimator{:SpectralEmbedding}, (n_components = n_components, affinity = affinity, random_state = random_state, n_neighbors = n_neighbors, gamma = gamma, eigen_solver = eigen_solver, eigen_tol = eigen_tol, n_jobs = n_jobs, verbose = verbose), kwargs)
+_model_file(::Type{Estimator{:SpectralEmbedding}}) = false
 _param_names(::Type{Estimator{:SpectralEmbedding}}) = ("n_components", "affinity", "random_state", "n_neighbors", "gamma", "eigen_solver", "eigen_tol", "n_jobs", "verbose")
 const _A_SpectralEmbedding = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "affinity_matrix_" => (2, -1), "n_neighbors_" => (0, 3), "gamma_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SpectralEmbedding}}) = _A_SpectralEmbedding
@@ -5119,6 +10100,41 @@ fit!(model::SpectralEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_Spec
 const _M_SpectralEmbedding_fit_transform = _Method("SpectralEmbedding", "fit_transform", :k, _NO_TYPES)
 fit_transform!(model::SpectralEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_SpectralEmbedding_fit_transform, X, y, nothing, kwargs)
 export SpectralEmbedding
+
+"""
+    DiffusionMap(; n_comps, random_state)
+
+Diffusion map embedding of a weighted neighbor graph.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `n_comps` (default `15`): Number of eigenvectors to compute; at least 1 and fewer than the number of nodes.
+- `random_state` (default `0`): Seed of the Lanczos start vector, in [0, 2**32); None means 0.
+
+# Methods
+`fit!`, `fit_transform!`, `pseudotime`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `embedding_` ([n,c]): The diffusion components (Scanpy's X_diffmap).
+- `eigenvalues_` ([c]): Their eigenvalues, decreasing (Scanpy's diffmap_evals).
+- `n_features_in_` (scalar): Number of nodes of the graph.
+"""
+const DiffusionMap = Estimator{:DiffusionMap}
+(::Type{Estimator{:DiffusionMap}})(; n_comps = _UNSET, random_state = _UNSET, kwargs...) = _construct(Estimator{:DiffusionMap}, (n_comps = n_comps, random_state = random_state), kwargs)
+_model_file(::Type{Estimator{:DiffusionMap}}) = false
+_param_names(::Type{Estimator{:DiffusionMap}}) = ("n_comps", "random_state")
+const _A_DiffusionMap = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "eigenvalues_" => (1, -1), "n_features_in_" => (0, -1))
+_attributes(::Type{Estimator{:DiffusionMap}}) = _A_DiffusionMap
+_attribute_names(::Type{Estimator{:DiffusionMap}}) = (Symbol("embedding_"), Symbol("eigenvalues_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:DiffusionMap}}) = ("fit", "fit_transform", "pseudotime")
+const _M_DiffusionMap_fit = _Method("DiffusionMap", "fit", :none, _NO_TYPES)
+fit!(model::DiffusionMap, X, y = nothing; kwargs...) = _fit!(model, _M_DiffusionMap_fit, X, y, nothing, kwargs)
+const _M_DiffusionMap_fit_transform = _Method("DiffusionMap", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::DiffusionMap, X, y = nothing; kwargs...) = _fit!(model, _M_DiffusionMap_fit_transform, X, y, nothing, kwargs)
+const _M_DiffusionMap_pseudotime = _Method("DiffusionMap", "pseudotime", :one, _NO_TYPES; call = :result)
+pseudotime(model::DiffusionMap; kwargs...) = _apply(model, _M_DiffusionMap_pseudotime, nothing, nothing, nothing, kwargs)
+export DiffusionMap
 
 """
     KFold(; n_splits, shuffle, random_state, device)
@@ -5138,6 +10154,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const KFold = Estimator{:KFold}
 (::Type{Estimator{:KFold}})(; n_splits = _UNSET, shuffle = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KFold}, (n_splits = n_splits, shuffle = shuffle, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:KFold}}) = false
 _param_names(::Type{Estimator{:KFold}}) = ("n_splits", "shuffle", "random_state", "device")
 const _A_KFold = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:KFold}}) = _A_KFold
@@ -5163,6 +10180,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const StratifiedKFold = Estimator{:StratifiedKFold}
 (::Type{Estimator{:StratifiedKFold}})(; n_splits = _UNSET, shuffle = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StratifiedKFold}, (n_splits = n_splits, shuffle = shuffle, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:StratifiedKFold}}) = false
 _param_names(::Type{Estimator{:StratifiedKFold}}) = ("n_splits", "shuffle", "random_state", "device")
 const _A_StratifiedKFold = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:StratifiedKFold}}) = _A_StratifiedKFold
@@ -5188,6 +10206,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GroupKFold = Estimator{:GroupKFold}
 (::Type{Estimator{:GroupKFold}})(; n_splits = _UNSET, shuffle = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GroupKFold}, (n_splits = n_splits, shuffle = shuffle, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:GroupKFold}}) = false
 _param_names(::Type{Estimator{:GroupKFold}}) = ("n_splits", "shuffle", "random_state", "device")
 const _A_GroupKFold = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:GroupKFold}}) = _A_GroupKFold
@@ -5213,6 +10232,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const StratifiedGroupKFold = Estimator{:StratifiedGroupKFold}
 (::Type{Estimator{:StratifiedGroupKFold}})(; n_splits = _UNSET, shuffle = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StratifiedGroupKFold}, (n_splits = n_splits, shuffle = shuffle, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:StratifiedGroupKFold}}) = false
 _param_names(::Type{Estimator{:StratifiedGroupKFold}}) = ("n_splits", "shuffle", "random_state", "device")
 const _A_StratifiedGroupKFold = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:StratifiedGroupKFold}}) = _A_StratifiedGroupKFold
@@ -5239,6 +10259,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const TimeSeriesSplit = Estimator{:TimeSeriesSplit}
 (::Type{Estimator{:TimeSeriesSplit}})(; n_splits = _UNSET, max_train_size = _UNSET, test_size = _UNSET, gap = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TimeSeriesSplit}, (n_splits = n_splits, max_train_size = max_train_size, test_size = test_size, gap = gap, device = device), kwargs)
+_model_file(::Type{Estimator{:TimeSeriesSplit}}) = false
 _param_names(::Type{Estimator{:TimeSeriesSplit}}) = ("n_splits", "max_train_size", "test_size", "gap", "device")
 const _A_TimeSeriesSplit = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:TimeSeriesSplit}}) = _A_TimeSeriesSplit
@@ -5261,6 +10282,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LeaveOneOut = Estimator{:LeaveOneOut}
 (::Type{Estimator{:LeaveOneOut}})(; device = _UNSET, kwargs...) = _construct(Estimator{:LeaveOneOut}, (device = device,), kwargs)
+_model_file(::Type{Estimator{:LeaveOneOut}}) = false
 _param_names(::Type{Estimator{:LeaveOneOut}}) = ("device",)
 const _A_LeaveOneOut = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:LeaveOneOut}}) = _A_LeaveOneOut
@@ -5284,6 +10306,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LeavePOut = Estimator{:LeavePOut}
 (::Type{Estimator{:LeavePOut}})(; p, device = _UNSET, kwargs...) = _construct(Estimator{:LeavePOut}, (p = p, device = device), kwargs)
+_model_file(::Type{Estimator{:LeavePOut}}) = false
 _param_names(::Type{Estimator{:LeavePOut}}) = ("p", "device")
 const _A_LeavePOut = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:LeavePOut}}) = _A_LeavePOut
@@ -5306,6 +10329,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LeaveOneGroupOut = Estimator{:LeaveOneGroupOut}
 (::Type{Estimator{:LeaveOneGroupOut}})(; device = _UNSET, kwargs...) = _construct(Estimator{:LeaveOneGroupOut}, (device = device,), kwargs)
+_model_file(::Type{Estimator{:LeaveOneGroupOut}}) = false
 _param_names(::Type{Estimator{:LeaveOneGroupOut}}) = ("device",)
 const _A_LeaveOneGroupOut = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:LeaveOneGroupOut}}) = _A_LeaveOneGroupOut
@@ -5329,6 +10353,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LeavePGroupsOut = Estimator{:LeavePGroupsOut}
 (::Type{Estimator{:LeavePGroupsOut}})(; n_groups, device = _UNSET, kwargs...) = _construct(Estimator{:LeavePGroupsOut}, (n_groups = n_groups, device = device), kwargs)
+_model_file(::Type{Estimator{:LeavePGroupsOut}}) = false
 _param_names(::Type{Estimator{:LeavePGroupsOut}}) = ("n_groups", "device")
 const _A_LeavePGroupsOut = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:LeavePGroupsOut}}) = _A_LeavePGroupsOut
@@ -5353,6 +10378,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PredefinedSplit = Estimator{:PredefinedSplit}
 (::Type{Estimator{:PredefinedSplit}})(; test_fold, device = _UNSET, kwargs...) = _construct(Estimator{:PredefinedSplit}, (test_fold = test_fold, device = device), kwargs)
+_model_file(::Type{Estimator{:PredefinedSplit}}) = false
 _param_types(::Type{Estimator{:PredefinedSplit}}) = _T_PredefinedSplit
 _param_names(::Type{Estimator{:PredefinedSplit}}) = ("test_fold", "device")
 const _A_PredefinedSplit = Dict{String,Tuple{Int64,Int64}}()
@@ -5380,6 +10406,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ShuffleSplit = Estimator{:ShuffleSplit}
 (::Type{Estimator{:ShuffleSplit}})(; n_splits = _UNSET, test_size = _UNSET, train_size = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ShuffleSplit}, (n_splits = n_splits, test_size = test_size, train_size = train_size, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:ShuffleSplit}}) = false
 _param_names(::Type{Estimator{:ShuffleSplit}}) = ("n_splits", "test_size", "train_size", "random_state", "device")
 const _A_ShuffleSplit = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:ShuffleSplit}}) = _A_ShuffleSplit
@@ -5406,6 +10433,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GroupShuffleSplit = Estimator{:GroupShuffleSplit}
 (::Type{Estimator{:GroupShuffleSplit}})(; n_splits = _UNSET, test_size = _UNSET, train_size = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GroupShuffleSplit}, (n_splits = n_splits, test_size = test_size, train_size = train_size, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:GroupShuffleSplit}}) = false
 _param_names(::Type{Estimator{:GroupShuffleSplit}}) = ("n_splits", "test_size", "train_size", "random_state", "device")
 const _A_GroupShuffleSplit = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:GroupShuffleSplit}}) = _A_GroupShuffleSplit
@@ -5432,6 +10460,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const StratifiedShuffleSplit = Estimator{:StratifiedShuffleSplit}
 (::Type{Estimator{:StratifiedShuffleSplit}})(; n_splits = _UNSET, test_size = _UNSET, train_size = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StratifiedShuffleSplit}, (n_splits = n_splits, test_size = test_size, train_size = train_size, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:StratifiedShuffleSplit}}) = false
 _param_names(::Type{Estimator{:StratifiedShuffleSplit}}) = ("n_splits", "test_size", "train_size", "random_state", "device")
 const _A_StratifiedShuffleSplit = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:StratifiedShuffleSplit}}) = _A_StratifiedShuffleSplit
@@ -5457,6 +10486,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RepeatedKFold = Estimator{:RepeatedKFold}
 (::Type{Estimator{:RepeatedKFold}})(; n_splits = _UNSET, n_repeats = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RepeatedKFold}, (n_splits = n_splits, n_repeats = n_repeats, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:RepeatedKFold}}) = false
 _param_names(::Type{Estimator{:RepeatedKFold}}) = ("n_splits", "n_repeats", "random_state", "device")
 const _A_RepeatedKFold = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:RepeatedKFold}}) = _A_RepeatedKFold
@@ -5482,6 +10512,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RepeatedStratifiedKFold = Estimator{:RepeatedStratifiedKFold}
 (::Type{Estimator{:RepeatedStratifiedKFold}})(; n_splits = _UNSET, n_repeats = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RepeatedStratifiedKFold}, (n_splits = n_splits, n_repeats = n_repeats, random_state = random_state, device = device), kwargs)
+_model_file(::Type{Estimator{:RepeatedStratifiedKFold}}) = false
 _param_names(::Type{Estimator{:RepeatedStratifiedKFold}}) = ("n_splits", "n_repeats", "random_state", "device")
 const _A_RepeatedStratifiedKFold = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:RepeatedStratifiedKFold}}) = _A_RepeatedStratifiedKFold
@@ -5501,17 +10532,26 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `param_grid` (required): Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values).
 
 # Methods
-
+`Base.length`, `Base.iterate`, `Base.getindex`
 """
 const ParameterGrid = Estimator{:ParameterGrid}
 (::Type{Estimator{:ParameterGrid}})(; param_grid, kwargs...) = _construct(Estimator{:ParameterGrid}, (param_grid = param_grid,), kwargs)
+_model_file(::Type{Estimator{:ParameterGrid}}) = false
 _param_types(::Type{Estimator{:ParameterGrid}}) = _T_ParameterGrid
 _readings(::Type{Estimator{:ParameterGrid}}) = Dict{String,String}("param_grid" => "param_grid")
 _param_names(::Type{Estimator{:ParameterGrid}}) = ("param_grid",)
 const _A_ParameterGrid = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:ParameterGrid}}) = _A_ParameterGrid
 _attribute_names(::Type{Estimator{:ParameterGrid}}) = ()
-_methods(::Type{Estimator{:ParameterGrid}}) = ()
+_methods(::Type{Estimator{:ParameterGrid}}) = ("__len__", "__iter__", "__getitem__")
+const _M_ParameterGrid___len__ = _Method("ParameterGrid", "__len__", :none, _NO_TYPES)
+Base.length(model::ParameterGrid) = _protocol_length(model, _M_ParameterGrid___len__)
+const _M_ParameterGrid___iter__ = _Method("ParameterGrid", "__iter__", :none, _NO_TYPES; call = :result, outputs = String["dict", "choices"])
+Base.iterate(model::ParameterGrid, st = nothing) = _protocol_iterate(model, _M_ParameterGrid___iter__, st)
+const _M_ParameterGrid___getitem__ = _Method("ParameterGrid", "__getitem__", :none, _NO_TYPES; call = :result, outputs = String["dict", "choices"])
+Base.getindex(model::ParameterGrid, i::Integer) = _protocol_getindex(model, _M_ParameterGrid___getitem__, i)
+Base.firstindex(model::ParameterGrid) = 1
+Base.lastindex(model::ParameterGrid) = length(model)
 export ParameterGrid
 
 const _T_ParameterSampler = Dict{String,String}("param_distributions" => "dict|list")
@@ -5528,17 +10568,22 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `random_state` (default `nothing`): Seed for the sampling.
 
 # Methods
-
+`Base.length`, `Base.iterate`
 """
 const ParameterSampler = Estimator{:ParameterSampler}
 (::Type{Estimator{:ParameterSampler}})(; param_distributions, n_iter, random_state = _UNSET, kwargs...) = _construct(Estimator{:ParameterSampler}, (param_distributions = param_distributions, n_iter = n_iter, random_state = random_state), kwargs)
+_model_file(::Type{Estimator{:ParameterSampler}}) = false
 _param_types(::Type{Estimator{:ParameterSampler}}) = _T_ParameterSampler
 _readings(::Type{Estimator{:ParameterSampler}}) = Dict{String,String}("param_distributions" => "param_grid")
 _param_names(::Type{Estimator{:ParameterSampler}}) = ("param_distributions", "n_iter", "random_state")
 const _A_ParameterSampler = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:ParameterSampler}}) = _A_ParameterSampler
 _attribute_names(::Type{Estimator{:ParameterSampler}}) = ()
-_methods(::Type{Estimator{:ParameterSampler}}) = ()
+_methods(::Type{Estimator{:ParameterSampler}}) = ("__len__", "__iter__")
+const _M_ParameterSampler___len__ = _Method("ParameterSampler", "__len__", :none, _NO_TYPES)
+Base.length(model::ParameterSampler) = _protocol_length(model, _M_ParameterSampler___len__)
+const _M_ParameterSampler___iter__ = _Method("ParameterSampler", "__iter__", :none, _NO_TYPES; call = :result, outputs = String["dict", "choices"])
+Base.iterate(model::ParameterSampler, st = nothing) = _protocol_iterate(model, _M_ParameterSampler___iter__, st)
 export ParameterSampler
 
 """
@@ -5559,6 +10604,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PermutationMethod = Estimator{:PermutationMethod}
 (::Type{Estimator{:PermutationMethod}})(; n_resamples = _UNSET, batch = _UNSET, random_state = _UNSET, rng = _UNSET, kwargs...) = _construct(Estimator{:PermutationMethod}, (n_resamples = n_resamples, batch = batch, random_state = random_state, rng = rng), kwargs)
+_model_file(::Type{Estimator{:PermutationMethod}}) = false
 _param_names(::Type{Estimator{:PermutationMethod}}) = ("n_resamples", "batch", "random_state", "rng")
 const _A_PermutationMethod = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:PermutationMethod}}) = _A_PermutationMethod
@@ -5584,12 +10630,769 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MonteCarloMethod = Estimator{:MonteCarloMethod}
 (::Type{Estimator{:MonteCarloMethod}})(; n_resamples = _UNSET, batch = _UNSET, rvs = _UNSET, rng = _UNSET, kwargs...) = _construct(Estimator{:MonteCarloMethod}, (n_resamples = n_resamples, batch = batch, rvs = rvs, rng = rng), kwargs)
+_model_file(::Type{Estimator{:MonteCarloMethod}}) = false
 _param_names(::Type{Estimator{:MonteCarloMethod}}) = ("n_resamples", "batch", "rvs", "rng")
 const _A_MonteCarloMethod = Dict{String,Tuple{Int64,Int64}}()
 _attributes(::Type{Estimator{:MonteCarloMethod}}) = _A_MonteCarloMethod
 _attribute_names(::Type{Estimator{:MonteCarloMethod}}) = ()
 _methods(::Type{Estimator{:MonteCarloMethod}}) = ()
 export MonteCarloMethod
+
+const _T_KalmanFilter = Dict{String,String}("transition_matrices" => "array|None", "observation_matrices" => "array|None", "transition_covariance" => "array|None", "observation_covariance" => "array|None", "transition_offsets" => "array|None", "observation_offsets" => "array|None", "initial_state_mean" => "array|None", "initial_state_covariance" => "array|None", "em_vars" => "list|str|None")
+"""
+    KalmanFilter(; transition_matrices, observation_matrices, transition_covariance, observation_covariance, transition_offsets, observation_offsets, initial_state_mean, initial_state_covariance, random_state, em_vars, n_dim_state, n_dim_obs, device)
+
+Kalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space model.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `transition_matrices` (default `nothing`): The transition matrix, (n_dim_state, n_dim_state); None is the identity.
+- `observation_matrices` (default `nothing`): The observation matrix, (n_dim_obs, n_dim_state); None is the identity.
+- `transition_covariance` (default `nothing`): The covariance of the transition noise; None is the identity.
+- `observation_covariance` (default `nothing`): The covariance of the observation noise; None is the identity.
+- `transition_offsets` (default `nothing`): Added to every transition, (n_dim_state,); None is zeros.
+- `observation_offsets` (default `nothing`): Added to every observation, (n_dim_obs,); None is zeros.
+- `initial_state_mean` (default `nothing`): The mean of the state at the first observation, (n_dim_state,); None is zeros.
+- `initial_state_covariance` (default `nothing`): The covariance of the state at the first observation; None is the identity.
+- `random_state` (default `nothing`): Kept for pykalman compatibility; no method here draws random numbers.
+- `em_vars` (default `nothing`): Kept for pykalman compatibility; expectation-maximization fitting is not available.
+- `n_dim_state` (default `nothing`): The state dimension when no model array gives it.
+- `n_dim_obs` (default `nothing`): The observation dimension; it must match the observations.
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`Base.filter`, `smooth`, `loglikelihood`, `filter_information`
+"""
+const KalmanFilter = Estimator{:KalmanFilter}
+(::Type{Estimator{:KalmanFilter}})(; transition_matrices = _UNSET, observation_matrices = _UNSET, transition_covariance = _UNSET, observation_covariance = _UNSET, transition_offsets = _UNSET, observation_offsets = _UNSET, initial_state_mean = _UNSET, initial_state_covariance = _UNSET, random_state = _UNSET, em_vars = _UNSET, n_dim_state = _UNSET, n_dim_obs = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KalmanFilter}, (transition_matrices = transition_matrices, observation_matrices = observation_matrices, transition_covariance = transition_covariance, observation_covariance = observation_covariance, transition_offsets = transition_offsets, observation_offsets = observation_offsets, initial_state_mean = initial_state_mean, initial_state_covariance = initial_state_covariance, random_state = random_state, em_vars = em_vars, n_dim_state = n_dim_state, n_dim_obs = n_dim_obs, device = device), kwargs)
+_model_file(::Type{Estimator{:KalmanFilter}}) = false
+_param_types(::Type{Estimator{:KalmanFilter}}) = _T_KalmanFilter
+_param_names(::Type{Estimator{:KalmanFilter}}) = ("transition_matrices", "observation_matrices", "transition_covariance", "observation_covariance", "transition_offsets", "observation_offsets", "initial_state_mean", "initial_state_covariance", "random_state", "em_vars", "n_dim_state", "n_dim_obs", "device")
+const _A_KalmanFilter = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:KalmanFilter}}) = _A_KalmanFilter
+_attribute_names(::Type{Estimator{:KalmanFilter}}) = ()
+_methods(::Type{Estimator{:KalmanFilter}}) = ("filter", "smooth", "loglikelihood", "filter_information")
+const _M_KalmanFilter_filter = _Method("KalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"])
+Base.filter(model::KalmanFilter, X; kwargs...) = _apply(model, _M_KalmanFilter_filter, X, nothing, nothing, kwargs)
+const _M_KalmanFilter_smooth = _Method("KalmanFilter", "smooth", :none, _NO_TYPES; call = :result, outputs = String["smoothed_state_means", "smoothed_state_covariances"])
+smooth(model::KalmanFilter, X; kwargs...) = _apply(model, _M_KalmanFilter_smooth, X, nothing, nothing, kwargs)
+const _M_KalmanFilter_loglikelihood = _Method("KalmanFilter", "loglikelihood", :none, _NO_TYPES; call = :result, outputs = String["loglikelihood"])
+loglikelihood(model::KalmanFilter, X; kwargs...) = _apply(model, _M_KalmanFilter_loglikelihood, X, nothing, nothing, kwargs)
+const _M_KalmanFilter_filter_information = _Method("KalmanFilter", "filter_information", :none, Dict{String,String}("initial_information_vector" => "array|None", "initial_information_matrix" => "array|None"); call = :result, outputs = String["information_vectors", "information_matrices"])
+filter_information(model::KalmanFilter, X; kwargs...) = _apply(model, _M_KalmanFilter_filter_information, X, nothing, nothing, kwargs)
+export KalmanFilter
+
+const _T_ExtendedKalmanFilter = Dict{String,String}("sensor_position" => "tuple|None", "transition_covariance" => "array|None", "observation_covariance" => "array|None", "initial_state_mean" => "array|None", "initial_state_covariance" => "array|None")
+"""
+    ExtendedKalmanFilter(; transition_model, observation_model, dt, sensor_position, transition_covariance, observation_covariance, initial_state_mean, initial_state_covariance, square_root, device)
+
+Extended Kalman filter for the built-in tracking models.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `transition_model` (default `"constant_velocity"`): 'constant_velocity' (state px, py, vx, vy) or 'constant_turn' (px, py, vx, vy, omega). One of: "constant_velocity", "constant_turn".
+- `observation_model` (default `"position"`): 'position' observes (px, py); 'range_bearing' the range and bearing from sensor_position. One of: "position", "range_bearing".
+- `dt` (default `1.0`): The time between steps.
+- `sensor_position` (default `[0.0, 0.0]`): Where the range and bearing are measured from; None is (0, 0).
+- `transition_covariance` (default `nothing`): The transition noise covariance; None is the identity.
+- `observation_covariance` (default `nothing`): The observation noise covariance (2 x 2); None is the identity.
+- `initial_state_mean` (default `nothing`): The state at the first observation; None is zeros.
+- `initial_state_covariance` (default `nothing`): Its covariance; None is the identity.
+- `square_root` (default `false`): Carry the Cholesky factor of the covariance (the square-root form).
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`Base.filter`, `loglikelihood`
+"""
+const ExtendedKalmanFilter = Estimator{:ExtendedKalmanFilter}
+(::Type{Estimator{:ExtendedKalmanFilter}})(; transition_model = _UNSET, observation_model = _UNSET, dt = _UNSET, sensor_position = _UNSET, transition_covariance = _UNSET, observation_covariance = _UNSET, initial_state_mean = _UNSET, initial_state_covariance = _UNSET, square_root = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ExtendedKalmanFilter}, (transition_model = transition_model, observation_model = observation_model, dt = dt, sensor_position = sensor_position, transition_covariance = transition_covariance, observation_covariance = observation_covariance, initial_state_mean = initial_state_mean, initial_state_covariance = initial_state_covariance, square_root = square_root, device = device), kwargs)
+_model_file(::Type{Estimator{:ExtendedKalmanFilter}}) = false
+_param_types(::Type{Estimator{:ExtendedKalmanFilter}}) = _T_ExtendedKalmanFilter
+_param_names(::Type{Estimator{:ExtendedKalmanFilter}}) = ("transition_model", "observation_model", "dt", "sensor_position", "transition_covariance", "observation_covariance", "initial_state_mean", "initial_state_covariance", "square_root", "device")
+const _A_ExtendedKalmanFilter = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:ExtendedKalmanFilter}}) = _A_ExtendedKalmanFilter
+_attribute_names(::Type{Estimator{:ExtendedKalmanFilter}}) = ()
+_methods(::Type{Estimator{:ExtendedKalmanFilter}}) = ("filter", "loglikelihood")
+const _M_ExtendedKalmanFilter_filter = _Method("ExtendedKalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"])
+Base.filter(model::ExtendedKalmanFilter, X; kwargs...) = _apply(model, _M_ExtendedKalmanFilter_filter, X, nothing, nothing, kwargs)
+const _M_ExtendedKalmanFilter_loglikelihood = _Method("ExtendedKalmanFilter", "loglikelihood", :none, _NO_TYPES; call = :result, outputs = String["loglikelihood"])
+loglikelihood(model::ExtendedKalmanFilter, X; kwargs...) = _apply(model, _M_ExtendedKalmanFilter_loglikelihood, X, nothing, nothing, kwargs)
+export ExtendedKalmanFilter
+
+const _T_UnscentedKalmanFilter = Dict{String,String}("sensor_position" => "tuple|None", "transition_covariance" => "array|None", "observation_covariance" => "array|None", "initial_state_mean" => "array|None", "initial_state_covariance" => "array|None")
+"""
+    UnscentedKalmanFilter(; transition_model, observation_model, dt, sensor_position, transition_covariance, observation_covariance, initial_state_mean, initial_state_covariance, square_root, alpha, beta, kappa, transition_functions, observation_functions, device)
+
+Unscented Kalman filter for the built-in tracking models.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `transition_model` (default `"constant_velocity"`): 'constant_velocity' (state px, py, vx, vy) or 'constant_turn' (px, py, vx, vy, omega). One of: "constant_velocity", "constant_turn".
+- `observation_model` (default `"position"`): 'position' observes (px, py); 'range_bearing' the range and bearing from sensor_position. One of: "position", "range_bearing".
+- `dt` (default `1.0`): The time between steps.
+- `sensor_position` (default `[0.0, 0.0]`): Where the range and bearing are measured from; None is (0, 0).
+- `transition_covariance` (default `nothing`): The transition noise covariance; None is the identity.
+- `observation_covariance` (default `nothing`): The observation noise covariance (2 x 2); None is the identity.
+- `initial_state_mean` (default `nothing`): The state at the first observation; None is zeros.
+- `initial_state_covariance` (default `nothing`): Its covariance; None is the identity.
+- `square_root` (default `false`): Carry the Cholesky factor of the covariance (the square-root form).
+- `alpha` (default `1.0`): The spread of the sigma points; keep it near 1 in float32.
+- `beta` (default `2.0`): Prior knowledge of the distribution (2 is optimal for a Gaussian).
+- `kappa` (default `0.0`): The secondary scaling parameter; n_dim_state + kappa must be positive.
+- `transition_functions` (default `nothing`): Accepted for pykalman compatibility; anything but None raises TypeError.
+- `observation_functions` (default `nothing`): Accepted for pykalman compatibility; anything but None raises TypeError.
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`Base.filter`, `loglikelihood`
+"""
+const UnscentedKalmanFilter = Estimator{:UnscentedKalmanFilter}
+(::Type{Estimator{:UnscentedKalmanFilter}})(; transition_model = _UNSET, observation_model = _UNSET, dt = _UNSET, sensor_position = _UNSET, transition_covariance = _UNSET, observation_covariance = _UNSET, initial_state_mean = _UNSET, initial_state_covariance = _UNSET, square_root = _UNSET, alpha = _UNSET, beta = _UNSET, kappa = _UNSET, transition_functions = _UNSET, observation_functions = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:UnscentedKalmanFilter}, (transition_model = transition_model, observation_model = observation_model, dt = dt, sensor_position = sensor_position, transition_covariance = transition_covariance, observation_covariance = observation_covariance, initial_state_mean = initial_state_mean, initial_state_covariance = initial_state_covariance, square_root = square_root, alpha = alpha, beta = beta, kappa = kappa, transition_functions = transition_functions, observation_functions = observation_functions, device = device), kwargs)
+_model_file(::Type{Estimator{:UnscentedKalmanFilter}}) = false
+_param_types(::Type{Estimator{:UnscentedKalmanFilter}}) = _T_UnscentedKalmanFilter
+_param_names(::Type{Estimator{:UnscentedKalmanFilter}}) = ("transition_model", "observation_model", "dt", "sensor_position", "transition_covariance", "observation_covariance", "initial_state_mean", "initial_state_covariance", "square_root", "alpha", "beta", "kappa", "transition_functions", "observation_functions", "device")
+const _A_UnscentedKalmanFilter = Dict{String,Tuple{Int64,Int64}}()
+_attributes(::Type{Estimator{:UnscentedKalmanFilter}}) = _A_UnscentedKalmanFilter
+_attribute_names(::Type{Estimator{:UnscentedKalmanFilter}}) = ()
+_methods(::Type{Estimator{:UnscentedKalmanFilter}}) = ("filter", "loglikelihood")
+const _M_UnscentedKalmanFilter_filter = _Method("UnscentedKalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"])
+Base.filter(model::UnscentedKalmanFilter, X; kwargs...) = _apply(model, _M_UnscentedKalmanFilter_filter, X, nothing, nothing, kwargs)
+const _M_UnscentedKalmanFilter_loglikelihood = _Method("UnscentedKalmanFilter", "loglikelihood", :none, _NO_TYPES; call = :result, outputs = String["loglikelihood"])
+loglikelihood(model::UnscentedKalmanFilter, X; kwargs...) = _apply(model, _M_UnscentedKalmanFilter_loglikelihood, X, nothing, nothing, kwargs)
+export UnscentedKalmanFilter
+
+const _T_UnobservedComponents = Dict{String,String}("endog" => "array", "freq_seasonal" => "list|None", "exog" => "array|None", "stochastic_freq_seasonal" => "list|None", "cycle_period_bounds" => "tuple|None")
+"""
+    UnobservedComponents(; endog, level, trend, seasonal, freq_seasonal, cycle, autoregressive, exog, irregular, stochastic_level, stochastic_trend, stochastic_seasonal, stochastic_freq_seasonal, stochastic_cycle, damped_cycle, cycle_period_bounds, mle_regression, use_exact_diffuse, device)
+
+Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `endog` (required): The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation.
+- `level` (default `false`): A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. One of: "local level", "llevel", "local linear trend", "lltrend", "smooth trend", "strend", "deterministic constant", "dconstant", "deterministic trend", "dtrend", "local linear deterministic trend", "lldtrend", "random walk", "rwalk", "random trend", "rtrend", "fixed intercept", "fixed slope", "random walk with drift", "rwdrift", "ntrend", "irregular".
+- `trend` (default `false`): Include a trend (with level=True).
+- `seasonal` (default `nothing`): The seasonal period (at least 2); the state has at most 16 entries.
+- `freq_seasonal` (default `nothing`): statsmodels' frequency-domain seasonal; not supported (leave None).
+- `cycle` (default `false`): statsmodels' cycle component; not supported (leave False).
+- `autoregressive` (default `nothing`): statsmodels' autoregressive component; not supported (leave None).
+- `exog` (default `nothing`): Exogenous regressors; not supported (leave None).
+- `irregular` (default `false`): Include the irregular term (with level=True; it is required).
+- `stochastic_level` (default `false`): Whether the level has its own noise (with level=True).
+- `stochastic_trend` (default `false`): Whether the trend has its own noise (with level=True).
+- `stochastic_seasonal` (default `true`): Whether the seasonal has its own noise.
+- `stochastic_freq_seasonal` (default `nothing`): statsmodels' switch for freq_seasonal; not supported (leave None).
+- `stochastic_cycle` (default `false`): statsmodels' switch for cycle; not supported (leave False).
+- `damped_cycle` (default `false`): statsmodels' switch for cycle; not supported (leave False).
+- `cycle_period_bounds` (default `nothing`): statsmodels' bounds of the cycle's period; not supported (leave None).
+- `mle_regression` (default `true`): Accepted for statsmodels compatibility (it applies to exog, which is not supported).
+- `use_exact_diffuse` (default `false`): Accepted for statsmodels compatibility; the log-likelihood is always the exact diffuse one.
+- `device` (default `nothing`): Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `param_names` ([k]): The names of the variances: sigma2.irregular, sigma2.level, sigma2.trend, sigma2.seasonal (those in the model).
+- `llf` ([s]): The exact diffuse log-likelihood at params, per series (a float in Python for one series).
+- `aic` ([s]): -2 llf + 2 n_params, per series.
+- `bic` ([s]): -2 llf + n_params log(nobs_effective), per series.
+- `nobs_effective` ([s]): The observed steps after the diffuse burn-in, per series.
+- `mle_retvals` ([s,2]): The optimizer's record per series, the dict {'iterations', 'converged'} of Python as two columns: iterations, then converged (1.0 when the simplex met its tolerance).
+- `nobs` (scalar): The observations per series.
+- `smoothed_state` ([r,o]): The smoothed states, (n_series * k_states) x nobs row-major as Python's (k_states, nobs) or (n_series, k_states, nobs): the level, then the trend, then the seasonal states.
+- `smoothed_state_cov` ([r,o]): Their covariances, (n_series * k_states * k_states) x nobs row-major as Python's (k_states, k_states, nobs) or (n_series, k_states, k_states, nobs).
+"""
+const UnobservedComponents = Estimator{:UnobservedComponents}
+(::Type{Estimator{:UnobservedComponents}})(; endog, level = _UNSET, trend = _UNSET, seasonal = _UNSET, freq_seasonal = _UNSET, cycle = _UNSET, autoregressive = _UNSET, exog = _UNSET, irregular = _UNSET, stochastic_level = _UNSET, stochastic_trend = _UNSET, stochastic_seasonal = _UNSET, stochastic_freq_seasonal = _UNSET, stochastic_cycle = _UNSET, damped_cycle = _UNSET, cycle_period_bounds = _UNSET, mle_regression = _UNSET, use_exact_diffuse = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:UnobservedComponents}, (endog = endog, level = level, trend = trend, seasonal = seasonal, freq_seasonal = freq_seasonal, cycle = cycle, autoregressive = autoregressive, exog = exog, irregular = irregular, stochastic_level = stochastic_level, stochastic_trend = stochastic_trend, stochastic_seasonal = stochastic_seasonal, stochastic_freq_seasonal = stochastic_freq_seasonal, stochastic_cycle = stochastic_cycle, damped_cycle = damped_cycle, cycle_period_bounds = cycle_period_bounds, mle_regression = mle_regression, use_exact_diffuse = use_exact_diffuse, device = device), kwargs)
+_model_file(::Type{Estimator{:UnobservedComponents}}) = false
+_param_types(::Type{Estimator{:UnobservedComponents}}) = _T_UnobservedComponents
+_param_names(::Type{Estimator{:UnobservedComponents}}) = ("endog", "level", "trend", "seasonal", "freq_seasonal", "cycle", "autoregressive", "exog", "irregular", "stochastic_level", "stochastic_trend", "stochastic_seasonal", "stochastic_freq_seasonal", "stochastic_cycle", "damped_cycle", "cycle_period_bounds", "mle_regression", "use_exact_diffuse", "device")
+const _A_UnobservedComponents = Dict{String,Tuple{Int64,Int64}}("param_names" => (1, -1), "llf" => (1, -1), "aic" => (1, -1), "bic" => (1, -1), "nobs_effective" => (1, -1), "mle_retvals" => (2, -1), "nobs" => (0, 3), "smoothed_state" => (2, -1), "smoothed_state_cov" => (2, -1))
+_attributes(::Type{Estimator{:UnobservedComponents}}) = _A_UnobservedComponents
+_attribute_names(::Type{Estimator{:UnobservedComponents}}) = (Symbol("param_names"), Symbol("llf"), Symbol("aic"), Symbol("bic"), Symbol("nobs_effective"), Symbol("mle_retvals"), Symbol("nobs"), Symbol("smoothed_state"), Symbol("smoothed_state_cov"))
+_methods(::Type{Estimator{:UnobservedComponents}}) = ("fit",)
+const _M_UnobservedComponents_fit = _Method("UnobservedComponents", "fit", :none, Dict{String,String}("start_params" => "array|None"))
+fit!(model::UnobservedComponents; kwargs...) = _fit!(model, _M_UnobservedComponents_fit, nothing, nothing, nothing, kwargs)
+export UnobservedComponents
+
+"""
+    KaplanMeierFitter(; alpha, label, ci_transform, device)
+
+Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alpha` (default `0.05`): The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data, as the door).
+- `label` (default `nothing`): Name of the estimate (label_; 'KM_estimate' when None), kept by the state.
+- `ci_transform` (default `"log-log"`): Scale of the band: 'log-log' (lifelines' exponential Greenwood band), 'log' or 'plain' (clipped to [0, 1]). One of: "log-log", "log", "plain".
+- `device` (default `nothing`): Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `fit_right_censoring!`, `predict`, `survival_function_at_times`, `cumulative_density_at_times`, `percentile`, `at_risk_counts`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `timeline_` ([m]): Times at which the estimate is given.
+- `timeline` ([m]): lifelines' name for timeline_.
+- `survival_function_` ([m]): Estimated probability of surviving past each time.
+- `cumulative_density_` ([m]): One minus the survival function.
+- `variance_` ([m]): Greenwood's sum at each time.
+- `confidence_interval_` ([m,2]): Lower and upper band at each time.
+- `confidence_interval_survival_function_` ([m,2]): lifelines' second name for confidence_interval_.
+- `confidence_interval_cumulative_density_` ([m,2]): The band of the cumulative density.
+- `event_table_` ([r,6]): One row per unique time: time, removed, observed, censored, entering, at risk (weighted).
+- `event_table` ([r,6]): lifelines' name for event_table_.
+- `median_confidence_interval_` ([2]): The median read on the lower and on the upper band.
+- `median_survival_time_` (scalar): First time at which the survival function is at most 0.5 (inf if never).
+- `alpha_` (scalar): Level used by the last fit.
+- `n_samples_` (scalar): Number of subjects in the fit.
+- `label_` (scalar): Name of the estimate.
+- `ci_labels_` ([c]): The ci_labels passed to fit.
+"""
+const KaplanMeierFitter = Estimator{:KaplanMeierFitter}
+(::Type{Estimator{:KaplanMeierFitter}})(; alpha = _UNSET, label = _UNSET, ci_transform = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KaplanMeierFitter}, (alpha = alpha, label = label, ci_transform = ci_transform, device = device), kwargs)
+_model_file(::Type{Estimator{:KaplanMeierFitter}}) = false
+_param_names(::Type{Estimator{:KaplanMeierFitter}}) = ("alpha", "label", "ci_transform", "device")
+const _A_KaplanMeierFitter = Dict{String,Tuple{Int64,Int64}}("timeline_" => (1, -1), "timeline" => (1, -1), "survival_function_" => (1, -1), "cumulative_density_" => (1, -1), "variance_" => (1, -1), "confidence_interval_" => (2, -1), "confidence_interval_survival_function_" => (2, -1), "confidence_interval_cumulative_density_" => (2, -1), "event_table_" => (2, -1), "event_table" => (2, -1), "median_confidence_interval_" => (1, -1), "median_survival_time_" => (0, -1), "alpha_" => (0, -1), "n_samples_" => (0, 3), "label_" => (0, -1), "ci_labels_" => (1, -1))
+_attributes(::Type{Estimator{:KaplanMeierFitter}}) = _A_KaplanMeierFitter
+_attribute_names(::Type{Estimator{:KaplanMeierFitter}}) = (Symbol("timeline_"), Symbol("timeline"), Symbol("survival_function_"), Symbol("cumulative_density_"), Symbol("variance_"), Symbol("confidence_interval_"), Symbol("confidence_interval_survival_function_"), Symbol("confidence_interval_cumulative_density_"), Symbol("event_table_"), Symbol("event_table"), Symbol("median_confidence_interval_"), Symbol("median_survival_time_"), Symbol("alpha_"), Symbol("n_samples_"), Symbol("label_"), Symbol("ci_labels_"))
+_methods(::Type{Estimator{:KaplanMeierFitter}}) = ("fit", "fit_right_censoring", "predict", "survival_function_at_times", "cumulative_density_at_times", "percentile", "at_risk_counts")
+const _M_KaplanMeierFitter_fit = _Method("KaplanMeierFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "timeline" => "array|None", "entry" => "array|None", "ci_labels" => "tuple|None", "weights" => "array|None"); y_rows = true)
+fit!(model::KaplanMeierFitter, y = nothing; kwargs...) = _fit!(model, _M_KaplanMeierFitter_fit, nothing, y, nothing, kwargs)
+const _M_KaplanMeierFitter_fit_right_censoring = _Method("KaplanMeierFitter", "fit_right_censoring", :none, _NO_TYPES; y_rows = true)
+fit_right_censoring!(model::KaplanMeierFitter, y = nothing; kwargs...) = _fit!(model, _M_KaplanMeierFitter_fit_right_censoring, nothing, y, nothing, kwargs)
+const _M_KaplanMeierFitter_predict = _Method("KaplanMeierFitter", "predict", :none, _NO_TYPES; call = :result, outputs = String["survival"])
+predict(model::KaplanMeierFitter, X; kwargs...) = _apply(model, _M_KaplanMeierFitter_predict, X, nothing, nothing, kwargs)
+const _M_KaplanMeierFitter_survival_function_at_times = _Method("KaplanMeierFitter", "survival_function_at_times", :none, _NO_TYPES; call = :result, outputs = String["survival"])
+survival_function_at_times(model::KaplanMeierFitter, X; kwargs...) = _apply(model, _M_KaplanMeierFitter_survival_function_at_times, X, nothing, nothing, kwargs)
+const _M_KaplanMeierFitter_cumulative_density_at_times = _Method("KaplanMeierFitter", "cumulative_density_at_times", :none, _NO_TYPES; call = :result, outputs = String["cumulative_density"])
+cumulative_density_at_times(model::KaplanMeierFitter, X; kwargs...) = _apply(model, _M_KaplanMeierFitter_cumulative_density_at_times, X, nothing, nothing, kwargs)
+const _M_KaplanMeierFitter_percentile = _Method("KaplanMeierFitter", "percentile", :none, _NO_TYPES; call = :result, outputs = String["time"])
+percentile(model::KaplanMeierFitter, X; kwargs...) = _apply(model, _M_KaplanMeierFitter_percentile, X, nothing, nothing, kwargs)
+const _M_KaplanMeierFitter_at_risk_counts = _Method("KaplanMeierFitter", "at_risk_counts", :none, _NO_TYPES; call = :result, outputs = String["counts"])
+at_risk_counts(model::KaplanMeierFitter, X; kwargs...) = _apply(model, _M_KaplanMeierFitter_at_risk_counts, X, nothing, nothing, kwargs)
+export KaplanMeierFitter
+
+const _T_CoxPHFitter = Dict{String,String}("penalizer" => "float|array", "strata" => "array|None", "knots" => "array|None", "breakpoints" => "array|None")
+"""
+    CoxPHFitter(; baseline_estimation_method, penalizer, strata, l1_ratio, n_baseline_knots, knots, breakpoints, alpha, ties, device)
+
+Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `baseline_estimation_method` (default `"breslow"`): The baseline hazard estimator; only 'breslow'. One of: "breslow".
+- `penalizer` (default `0.0`): Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data, as the door).
+- `strata` (default `nothing`): Stratum label of each training subject (each stratum has its own baseline), as an alternative to fit(strata=...); giving both raises ValueError.
+- `l1_ratio` (default `0.0`): Share of the penalty that is the L1 term (elastic net); 0 is ridge.
+- `n_baseline_knots` (default `nothing`): Must be None (spline baseline).
+- `knots` (default `nothing`): Must be None (spline baseline).
+- `breakpoints` (default `nothing`): Must be None (piecewise baseline).
+- `alpha` (default `0.05`): Confidence intervals cover each coefficient with level 1 - alpha.
+- `ties` (default `"efron"`): Handling of tied event times in the partial likelihood. One of: "efron", "breslow".
+- `device` (default `nothing`): Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict_partial_hazard`, `predict_log_partial_hazard`, `predict_cumulative_hazard`, `predict_survival_function`, `predict_median`, `predict_percentile`, `predict_expectation`, `log_likelihood_ratio_test`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `params_` ([p]): The coefficients.
+- `hazard_ratios_` ([p]): exp(params_).
+- `standard_errors_` ([p]): Standard errors (robust when asked).
+- `variance_matrix_` ([p,p]): The inverse of the negative Hessian in the covariates' units.
+- `confidence_intervals_` ([p,2]): The coefficients' intervals.
+- `summary` ([p,11]): lifelines' summary columns, one row per coefficient: coef, exp(coef), se(coef), coef lower, coef upper, exp(coef) lower, exp(coef) upper, cmp to, z, p, -log2(p) (Python's dict of arrays keyed by those names; the bounds' keys carry the level).
+- `baseline_timeline_` ([u]): The unique durations, ascending.
+- `baseline_hazard_` ([u,k]): Breslow's baseline hazard at each unique duration (a vector without strata).
+- `baseline_cumulative_hazard_` ([u,k]): Its cumulative sum.
+- `baseline_survival_` ([u,k]): exp(-baseline_cumulative_hazard_).
+- `timeline_` ([t]): Times at which predictions are given.
+- `strata_` ([k]): The stratum labels in the column order of the baseline (empty when fitted without strata: Python's None).
+- `norm_mean_` ([p]): Column means used to standardize the covariates.
+- `norm_std_` ([p]): Column standard deviations used to standardize the covariates.
+- `score_` ([p]): Gradient of the penalized log partial likelihood at the fit (standardized units).
+- `log_likelihood_` (scalar): Log partial likelihood of the fit (penalty subtracted).
+- `log_likelihood_null_` (scalar): Log partial likelihood with every coefficient zero.
+- `AIC_partial_` (scalar): -2 log_likelihood_ + 2 n_features.
+- `concordance_index_` (scalar): Harrell's concordance of the partial hazards with the durations.
+- `iterations_` (scalar): Newton-Raphson iterations.
+- `converged_` (scalar): Whether a convergence rule stopped the iterations.
+- `n_samples_` (scalar): Subjects of the fit.
+- `n_features_in_` (scalar): Covariates of the fit.
+- `n_events_` (scalar): Observed events of the fit.
+- `alpha_` (scalar): Level of the intervals.
+- `robust_` (scalar): Whether the standard errors are the robust (sandwich) ones.
+"""
+const CoxPHFitter = Estimator{:CoxPHFitter}
+(::Type{Estimator{:CoxPHFitter}})(; baseline_estimation_method = _UNSET, penalizer = _UNSET, strata = _UNSET, l1_ratio = _UNSET, n_baseline_knots = _UNSET, knots = _UNSET, breakpoints = _UNSET, alpha = _UNSET, ties = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CoxPHFitter}, (baseline_estimation_method = baseline_estimation_method, penalizer = penalizer, strata = strata, l1_ratio = l1_ratio, n_baseline_knots = n_baseline_knots, knots = knots, breakpoints = breakpoints, alpha = alpha, ties = ties, device = device), kwargs)
+_model_file(::Type{Estimator{:CoxPHFitter}}) = false
+_param_types(::Type{Estimator{:CoxPHFitter}}) = _T_CoxPHFitter
+_param_names(::Type{Estimator{:CoxPHFitter}}) = ("baseline_estimation_method", "penalizer", "strata", "l1_ratio", "n_baseline_knots", "knots", "breakpoints", "alpha", "ties", "device")
+const _A_CoxPHFitter = Dict{String,Tuple{Int64,Int64}}("params_" => (1, -1), "hazard_ratios_" => (1, -1), "standard_errors_" => (1, -1), "variance_matrix_" => (2, -1), "confidence_intervals_" => (2, -1), "summary" => (2, -1), "baseline_timeline_" => (1, -1), "baseline_hazard_" => (2, -1), "baseline_cumulative_hazard_" => (2, -1), "baseline_survival_" => (2, -1), "timeline_" => (1, -1), "strata_" => (1, -1), "norm_mean_" => (1, -1), "norm_std_" => (1, -1), "score_" => (1, -1), "log_likelihood_" => (0, -1), "log_likelihood_null_" => (0, -1), "AIC_partial_" => (0, -1), "concordance_index_" => (0, -1), "iterations_" => (0, 3), "converged_" => (0, -1), "n_samples_" => (0, 3), "n_features_in_" => (0, 3), "n_events_" => (0, 3), "alpha_" => (0, -1), "robust_" => (0, -1))
+_attributes(::Type{Estimator{:CoxPHFitter}}) = _A_CoxPHFitter
+_attribute_names(::Type{Estimator{:CoxPHFitter}}) = (Symbol("params_"), Symbol("hazard_ratios_"), Symbol("standard_errors_"), Symbol("variance_matrix_"), Symbol("confidence_intervals_"), Symbol("summary"), Symbol("baseline_timeline_"), Symbol("baseline_hazard_"), Symbol("baseline_cumulative_hazard_"), Symbol("baseline_survival_"), Symbol("timeline_"), Symbol("strata_"), Symbol("norm_mean_"), Symbol("norm_std_"), Symbol("score_"), Symbol("log_likelihood_"), Symbol("log_likelihood_null_"), Symbol("AIC_partial_"), Symbol("concordance_index_"), Symbol("iterations_"), Symbol("converged_"), Symbol("n_samples_"), Symbol("n_features_in_"), Symbol("n_events_"), Symbol("alpha_"), Symbol("robust_"))
+_methods(::Type{Estimator{:CoxPHFitter}}) = ("fit", "predict_partial_hazard", "predict_log_partial_hazard", "predict_cumulative_hazard", "predict_survival_function", "predict_median", "predict_percentile", "predict_expectation", "log_likelihood_ratio_test")
+const _M_CoxPHFitter_fit = _Method("CoxPHFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "strata" => "array|None", "weights" => "array|None", "cluster" => "array|None", "initial_point" => "array|None", "timeline" => "array|None", "entry" => "array|None", "fit_options" => "dict|None"))
+fit!(model::CoxPHFitter, X, y = nothing; kwargs...) = _fit!(model, _M_CoxPHFitter_fit, X, y, nothing, kwargs)
+const _M_CoxPHFitter_predict_partial_hazard = _Method("CoxPHFitter", "predict_partial_hazard", :none, Dict{String,String}("strata" => "array|None"); call = :result, outputs = String["partial_hazard"])
+predict_partial_hazard(model::CoxPHFitter, X; kwargs...) = _apply(model, _M_CoxPHFitter_predict_partial_hazard, X, nothing, nothing, kwargs)
+const _M_CoxPHFitter_predict_log_partial_hazard = _Method("CoxPHFitter", "predict_log_partial_hazard", :none, Dict{String,String}("strata" => "array|None"); call = :result, outputs = String["log_partial_hazard"])
+predict_log_partial_hazard(model::CoxPHFitter, X; kwargs...) = _apply(model, _M_CoxPHFitter_predict_log_partial_hazard, X, nothing, nothing, kwargs)
+const _M_CoxPHFitter_predict_cumulative_hazard = _Method("CoxPHFitter", "predict_cumulative_hazard", :none, Dict{String,String}("times" => "float|array|None", "strata" => "array|None"); call = :result, outputs = String["cumulative_hazard"])
+predict_cumulative_hazard(model::CoxPHFitter, X; kwargs...) = _apply(model, _M_CoxPHFitter_predict_cumulative_hazard, X, nothing, nothing, kwargs)
+const _M_CoxPHFitter_predict_survival_function = _Method("CoxPHFitter", "predict_survival_function", :none, Dict{String,String}("times" => "float|array|None", "strata" => "array|None"); call = :result, outputs = String["survival"])
+predict_survival_function(model::CoxPHFitter, X; kwargs...) = _apply(model, _M_CoxPHFitter_predict_survival_function, X, nothing, nothing, kwargs)
+const _M_CoxPHFitter_predict_median = _Method("CoxPHFitter", "predict_median", :none, Dict{String,String}("strata" => "array|None"); call = :result, outputs = String["median"])
+predict_median(model::CoxPHFitter, X; kwargs...) = _apply(model, _M_CoxPHFitter_predict_median, X, nothing, nothing, kwargs)
+const _M_CoxPHFitter_predict_percentile = _Method("CoxPHFitter", "predict_percentile", :none, Dict{String,String}("strata" => "array|None"); call = :result, outputs = String["percentile"])
+predict_percentile(model::CoxPHFitter, X; kwargs...) = _apply(model, _M_CoxPHFitter_predict_percentile, X, nothing, nothing, kwargs)
+const _M_CoxPHFitter_predict_expectation = _Method("CoxPHFitter", "predict_expectation", :none, Dict{String,String}("strata" => "array|None"); call = :result, outputs = String["expectation"])
+predict_expectation(model::CoxPHFitter, X; kwargs...) = _apply(model, _M_CoxPHFitter_predict_expectation, X, nothing, nothing, kwargs)
+const _M_CoxPHFitter_log_likelihood_ratio_test = _Method("CoxPHFitter", "log_likelihood_ratio_test", :none, _NO_TYPES; call = :result, outputs = String["test_statistic", "p_value", "degrees_of_freedom"])
+log_likelihood_ratio_test(model::CoxPHFitter; kwargs...) = _apply(model, _M_CoxPHFitter_log_likelihood_ratio_test, nothing, nothing, nothing, kwargs)
+export CoxPHFitter
+
+"""
+    AalenJohansenFitter(; alpha, jitter_level, seed, calculate_variance, device)
+
+Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alpha` (default `0.05`): The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked after the data, as the door).
+- `jitter_level` (default `0.0001`): Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be non-negative.
+- `seed` (default `nothing`): Accepted for lifelines compatibility and fixed: nothing is drawn.
+- `calculate_variance` (default `true`): Compute variance_ and confidence_interval_ (empty arrays when False: Python then has no such attributes).
+- `device` (default `nothing`): Where the computation runs: the installation's device (None), the GPU or the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `cumulative_density_at_times`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `timeline_` ([m]): Times at which the estimate is given.
+- `timeline` ([m]): lifelines' name for timeline_.
+- `cumulative_density_` ([m]): Estimated cumulative incidence of the cause of interest.
+- `variance_` ([m]): Delta-method variance (empty when calculate_variance=False).
+- `confidence_interval_` ([m,2]): Lower and upper band on the log(-log) scale (empty when calculate_variance=False).
+- `event_table_` ([r,7]): One row per unique time: time, removed, events of any cause, events of the cause, censored, entering, at risk.
+- `event_table` ([r,7]): lifelines' name for event_table_.
+- `event_of_interest_` (scalar): The cause the estimate is for.
+- `alpha_` (scalar): Level used by the last fit.
+- `n_samples_` (scalar): Number of subjects.
+- `label_` (scalar): Name of the estimate.
+- `ci_labels_` ([c]): The ci_labels passed to fit.
+"""
+const AalenJohansenFitter = Estimator{:AalenJohansenFitter}
+(::Type{Estimator{:AalenJohansenFitter}})(; alpha = _UNSET, jitter_level = _UNSET, seed = _UNSET, calculate_variance = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AalenJohansenFitter}, (alpha = alpha, jitter_level = jitter_level, seed = seed, calculate_variance = calculate_variance, device = device), kwargs)
+_model_file(::Type{Estimator{:AalenJohansenFitter}}) = false
+_param_names(::Type{Estimator{:AalenJohansenFitter}}) = ("alpha", "jitter_level", "seed", "calculate_variance", "device")
+const _A_AalenJohansenFitter = Dict{String,Tuple{Int64,Int64}}("timeline_" => (1, -1), "timeline" => (1, -1), "cumulative_density_" => (1, -1), "variance_" => (1, -1), "confidence_interval_" => (2, -1), "event_table_" => (2, -1), "event_table" => (2, -1), "event_of_interest_" => (0, 3), "alpha_" => (0, -1), "n_samples_" => (0, 3), "label_" => (0, -1), "ci_labels_" => (1, -1))
+_attributes(::Type{Estimator{:AalenJohansenFitter}}) = _A_AalenJohansenFitter
+_attribute_names(::Type{Estimator{:AalenJohansenFitter}}) = (Symbol("timeline_"), Symbol("timeline"), Symbol("cumulative_density_"), Symbol("variance_"), Symbol("confidence_interval_"), Symbol("event_table_"), Symbol("event_table"), Symbol("event_of_interest_"), Symbol("alpha_"), Symbol("n_samples_"), Symbol("label_"), Symbol("ci_labels_"))
+_methods(::Type{Estimator{:AalenJohansenFitter}}) = ("fit", "cumulative_density_at_times")
+const _M_AalenJohansenFitter_fit = _Method("AalenJohansenFitter", "fit", :none, Dict{String,String}("event_observed" => "array", "timeline" => "array|None", "entry" => "array|None", "ci_labels" => "tuple|None", "weights" => "array|None"); y_rows = true)
+fit!(model::AalenJohansenFitter, y = nothing; kwargs...) = _fit!(model, _M_AalenJohansenFitter_fit, nothing, y, nothing, kwargs)
+const _M_AalenJohansenFitter_cumulative_density_at_times = _Method("AalenJohansenFitter", "cumulative_density_at_times", :none, _NO_TYPES; call = :result, outputs = String["cumulative_density"])
+cumulative_density_at_times(model::AalenJohansenFitter, X; kwargs...) = _apply(model, _M_AalenJohansenFitter_cumulative_density_at_times, X, nothing, nothing, kwargs)
+export AalenJohansenFitter
+
+const _T_FineGrayFitter = Dict{String,String}("penalizer" => "float|array")
+"""
+    FineGrayFitter(; penalizer, l1_ratio, alpha, ties, device)
+
+Fine-Gray proportional subdistribution hazards regression for one cause among competing risks.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `penalizer` (default `0.0`): Elastic-net penalty on the standardized coefficients, as in CoxPHFitter.
+- `l1_ratio` (default `0.0`): Share of the penalty that is L1.
+- `alpha` (default `0.05`): Confidence level of the intervals is 1 - alpha.
+- `ties` (default `"breslow"`): Handling of tied event times; Breslow is the original Fine-Gray estimator's. One of: "efron", "breslow".
+- `device` (default `nothing`): Where the computation runs: the installation's device (None), the GPU or the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict_cumulative_incidence`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `params_` ([p]): Coefficients (log subdistribution hazard ratios).
+- `hazard_ratios_` ([p]): exp(params_).
+- `standard_errors_` ([p]): Standard errors (the sandwich over subjects with robust=True).
+- `variance_matrix_` ([p,p]): The naive variance in the covariates' units.
+- `confidence_intervals_` ([p,2]): The coefficients' intervals.
+- `summary` ([p,11]): lifelines' summary columns, one row per coefficient (as CoxPHFitter.summary).
+- `baseline_timeline_` ([u]): The rows' unique stop times.
+- `baseline_hazard_` ([u]): Breslow baseline of the subdistribution hazard (at the covariate means).
+- `baseline_cumulative_hazard_` ([u]): Its cumulative sum.
+- `baseline_survival_` ([u]): exp(-baseline_cumulative_hazard_).
+- `timeline_` ([u]): The default times of predict_cumulative_incidence.
+- `strata_` ([0]): Empty (the model has no strata: Python's None).
+- `norm_mean_` ([p]): Column means of the rows.
+- `norm_std_` ([p]): Column standard deviations of the rows.
+- `score_` ([p]): Gradient at the fit (standardized units).
+- `causes_` ([c]): The distinct causes in the data.
+- `log_likelihood_` (scalar): Weighted partial log-likelihood at the fit.
+- `log_likelihood_null_` (scalar): Weighted partial log-likelihood with every coefficient zero.
+- `AIC_partial_` (scalar): -2 log_likelihood_ + 2 n_features.
+- `iterations_` (scalar): Newton-Raphson iterations.
+- `converged_` (scalar): Whether a convergence rule stopped the iterations.
+- `n_samples_` (scalar): Number of subjects.
+- `n_features_in_` (scalar): Covariates.
+- `n_events_` (scalar): Event rows of the expansion.
+- `alpha_` (scalar): Level of the intervals.
+- `robust_` (scalar): Whether the standard errors are the sandwich ones.
+- `n_rows_` (scalar): Number of weighted rows the subjects were written as.
+- `event_of_interest_` (scalar): The cause the model is for.
+- `censoring_jumps_` (scalar): Jumps of the censoring distribution the weights follow.
+"""
+const FineGrayFitter = Estimator{:FineGrayFitter}
+(::Type{Estimator{:FineGrayFitter}})(; penalizer = _UNSET, l1_ratio = _UNSET, alpha = _UNSET, ties = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:FineGrayFitter}, (penalizer = penalizer, l1_ratio = l1_ratio, alpha = alpha, ties = ties, device = device), kwargs)
+_model_file(::Type{Estimator{:FineGrayFitter}}) = false
+_param_types(::Type{Estimator{:FineGrayFitter}}) = _T_FineGrayFitter
+_param_names(::Type{Estimator{:FineGrayFitter}}) = ("penalizer", "l1_ratio", "alpha", "ties", "device")
+const _A_FineGrayFitter = Dict{String,Tuple{Int64,Int64}}("params_" => (1, -1), "hazard_ratios_" => (1, -1), "standard_errors_" => (1, -1), "variance_matrix_" => (2, -1), "confidence_intervals_" => (2, -1), "summary" => (2, -1), "baseline_timeline_" => (1, -1), "baseline_hazard_" => (1, -1), "baseline_cumulative_hazard_" => (1, -1), "baseline_survival_" => (1, -1), "timeline_" => (1, -1), "strata_" => (1, -1), "norm_mean_" => (1, -1), "norm_std_" => (1, -1), "score_" => (1, -1), "causes_" => (1, -1), "log_likelihood_" => (0, -1), "log_likelihood_null_" => (0, -1), "AIC_partial_" => (0, -1), "iterations_" => (0, 3), "converged_" => (0, -1), "n_samples_" => (0, 3), "n_features_in_" => (0, 3), "n_events_" => (0, 3), "alpha_" => (0, -1), "robust_" => (0, -1), "n_rows_" => (0, 3), "event_of_interest_" => (0, 3), "censoring_jumps_" => (0, 3))
+_attributes(::Type{Estimator{:FineGrayFitter}}) = _A_FineGrayFitter
+_attribute_names(::Type{Estimator{:FineGrayFitter}}) = (Symbol("params_"), Symbol("hazard_ratios_"), Symbol("standard_errors_"), Symbol("variance_matrix_"), Symbol("confidence_intervals_"), Symbol("summary"), Symbol("baseline_timeline_"), Symbol("baseline_hazard_"), Symbol("baseline_cumulative_hazard_"), Symbol("baseline_survival_"), Symbol("timeline_"), Symbol("strata_"), Symbol("norm_mean_"), Symbol("norm_std_"), Symbol("score_"), Symbol("causes_"), Symbol("log_likelihood_"), Symbol("log_likelihood_null_"), Symbol("AIC_partial_"), Symbol("iterations_"), Symbol("converged_"), Symbol("n_samples_"), Symbol("n_features_in_"), Symbol("n_events_"), Symbol("alpha_"), Symbol("robust_"), Symbol("n_rows_"), Symbol("event_of_interest_"), Symbol("censoring_jumps_"))
+_methods(::Type{Estimator{:FineGrayFitter}}) = ("fit", "predict_cumulative_incidence")
+const _M_FineGrayFitter_fit = _Method("FineGrayFitter", "fit", :none, Dict{String,String}("event_observed" => "array", "weights" => "array|None", "fit_options" => "dict|None"))
+fit!(model::FineGrayFitter, X, y = nothing; kwargs...) = _fit!(model, _M_FineGrayFitter_fit, X, y, nothing, kwargs)
+const _M_FineGrayFitter_predict_cumulative_incidence = _Method("FineGrayFitter", "predict_cumulative_incidence", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["incidence"])
+predict_cumulative_incidence(model::FineGrayFitter, X; kwargs...) = _apply(model, _M_FineGrayFitter_predict_cumulative_incidence, X, nothing, nothing, kwargs)
+export FineGrayFitter
+
+const _T_CauseSpecificCoxFitter = Dict{String,String}("penalizer" => "float|array")
+"""
+    CauseSpecificCoxFitter(; penalizer, l1_ratio, alpha, ties, device)
+
+Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `penalizer` (default `0.0`): Elastic-net penalty on the standardized coefficients of every model.
+- `l1_ratio` (default `0.0`): Share of the penalty that is L1.
+- `alpha` (default `0.05`): Confidence level of the intervals is 1 - alpha.
+- `ties` (default `"efron"`): Handling of tied event times. One of: "efron", "breslow".
+- `device` (default `nothing`): Where the computation runs: the installation's device (None), the GPU or the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict_cumulative_incidence`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `causes_` ([c]): The distinct causes, ascending.
+- `params_` ([c,p]): Coefficients of every cause's model.
+- `standard_errors_` ([c,p]): Their standard errors.
+- `n_samples_` (scalar): Number of subjects.
+- `n_features_in_` (scalar): Covariates.
+- `fitters_` (scalar): Cause -> its fitted Cox model.
+"""
+const CauseSpecificCoxFitter = Estimator{:CauseSpecificCoxFitter}
+(::Type{Estimator{:CauseSpecificCoxFitter}})(; penalizer = _UNSET, l1_ratio = _UNSET, alpha = _UNSET, ties = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CauseSpecificCoxFitter}, (penalizer = penalizer, l1_ratio = l1_ratio, alpha = alpha, ties = ties, device = device), kwargs)
+_model_file(::Type{Estimator{:CauseSpecificCoxFitter}}) = false
+_param_types(::Type{Estimator{:CauseSpecificCoxFitter}}) = _T_CauseSpecificCoxFitter
+_param_names(::Type{Estimator{:CauseSpecificCoxFitter}}) = ("penalizer", "l1_ratio", "alpha", "ties", "device")
+const _A_CauseSpecificCoxFitter = Dict{String,Tuple{Int64,Int64}}("causes_" => (1, -1), "params_" => (2, -1), "standard_errors_" => (2, -1), "n_samples_" => (0, 3), "n_features_in_" => (0, 3), "fitters_" => (-3, -1))
+_attributes(::Type{Estimator{:CauseSpecificCoxFitter}}) = _A_CauseSpecificCoxFitter
+_attribute_names(::Type{Estimator{:CauseSpecificCoxFitter}}) = (Symbol("causes_"), Symbol("params_"), Symbol("standard_errors_"), Symbol("n_samples_"), Symbol("n_features_in_"), Symbol("fitters_"))
+_methods(::Type{Estimator{:CauseSpecificCoxFitter}}) = ("fit", "predict_cumulative_incidence")
+const _M_CauseSpecificCoxFitter_fit = _Method("CauseSpecificCoxFitter", "fit", :none, Dict{String,String}("event_observed" => "array", "weights" => "array|None", "entry" => "array|None", "fit_options" => "dict|None"))
+fit!(model::CauseSpecificCoxFitter, X, y = nothing; kwargs...) = _fit!(model, _M_CauseSpecificCoxFitter_fit, X, y, nothing, kwargs)
+const _M_CauseSpecificCoxFitter_predict_cumulative_incidence = _Method("CauseSpecificCoxFitter", "predict_cumulative_incidence", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["incidence"])
+predict_cumulative_incidence(model::CauseSpecificCoxFitter, X; kwargs...) = _apply(model, _M_CauseSpecificCoxFitter_predict_cumulative_incidence, X, nothing, nothing, kwargs)
+export CauseSpecificCoxFitter
+
+"""
+    WeibullAFTFitter(; alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device)
+
+Weibull accelerated failure time regression.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alpha` (default `0.05`): Confidence level of the intervals is 1 - alpha.
+- `penalizer` (default `0.0`): L2 penalty on the standardized coefficients (not on the intercepts).
+- `l1_ratio` (default `0.0`): Must be 0: the parametric models take an L2 penalty only.
+- `fit_intercept` (default `true`): Must be True.
+- `model_ancillary` (default `false`): Must be False.
+- `device` (default `nothing`): Where the computation runs: the installation's device (None), the GPU or the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict_survival_function`, `predict_cumulative_hazard`, `predict_percentile`, `predict_median`, `predict_expectation`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `params_` ([k]): Coefficients: the covariates' and the intercept of the location, then the ancillary intercept.
+- `standard_errors_` ([k]): Standard errors.
+- `variance_matrix_` ([k,k]): Variance matrix of params_.
+- `confidence_intervals_` ([k,2]): Intervals of params_.
+- `summary` ([k,11]): lifelines' summary columns, one row per parameter (as CoxPHFitter.summary).
+- `score_` ([k]): Gradient at the fit.
+- `norm_mean_` ([p]): Column means of X.
+- `norm_std_` ([p]): Column standard deviations of X.
+- `timeline_` ([t]): The unique durations, the default times of the curves.
+- `log_likelihood_` (scalar): Log-likelihood at the fit.
+- `AIC_` (scalar): Akaike information criterion.
+- `BIC_` (scalar): Bayesian information criterion.
+- `iterations_` (scalar): Newton iterations taken.
+- `converged_` (scalar): Whether a convergence test stopped the iterations.
+- `alpha_` (scalar): Level of the intervals.
+- `n_samples_` (scalar): Number of subjects.
+- `n_features_in_` (scalar): Covariates.
+- `param_names_` ([q]): lifelines' (parameter, covariate) names of params_.
+"""
+const WeibullAFTFitter = Estimator{:WeibullAFTFitter}
+(::Type{Estimator{:WeibullAFTFitter}})(; alpha = _UNSET, penalizer = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, model_ancillary = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WeibullAFTFitter}, (alpha = alpha, penalizer = penalizer, l1_ratio = l1_ratio, fit_intercept = fit_intercept, model_ancillary = model_ancillary, device = device), kwargs)
+_model_file(::Type{Estimator{:WeibullAFTFitter}}) = false
+_param_names(::Type{Estimator{:WeibullAFTFitter}}) = ("alpha", "penalizer", "l1_ratio", "fit_intercept", "model_ancillary", "device")
+const _A_WeibullAFTFitter = Dict{String,Tuple{Int64,Int64}}("params_" => (1, -1), "standard_errors_" => (1, -1), "variance_matrix_" => (2, -1), "confidence_intervals_" => (2, -1), "summary" => (2, -1), "score_" => (1, -1), "norm_mean_" => (1, -1), "norm_std_" => (1, -1), "timeline_" => (1, -1), "log_likelihood_" => (0, -1), "AIC_" => (0, -1), "BIC_" => (0, -1), "iterations_" => (0, 3), "converged_" => (0, -1), "alpha_" => (0, -1), "n_samples_" => (0, 3), "n_features_in_" => (0, 3), "param_names_" => (1, -1))
+_attributes(::Type{Estimator{:WeibullAFTFitter}}) = _A_WeibullAFTFitter
+_attribute_names(::Type{Estimator{:WeibullAFTFitter}}) = (Symbol("params_"), Symbol("standard_errors_"), Symbol("variance_matrix_"), Symbol("confidence_intervals_"), Symbol("summary"), Symbol("score_"), Symbol("norm_mean_"), Symbol("norm_std_"), Symbol("timeline_"), Symbol("log_likelihood_"), Symbol("AIC_"), Symbol("BIC_"), Symbol("iterations_"), Symbol("converged_"), Symbol("alpha_"), Symbol("n_samples_"), Symbol("n_features_in_"), Symbol("param_names_"))
+_methods(::Type{Estimator{:WeibullAFTFitter}}) = ("fit", "predict_survival_function", "predict_cumulative_hazard", "predict_percentile", "predict_median", "predict_expectation")
+const _M_WeibullAFTFitter_fit = _Method("WeibullAFTFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "weights" => "array|None", "fit_options" => "dict|None", "initial_point" => "array|None"))
+fit!(model::WeibullAFTFitter, X = nothing, y = nothing; kwargs...) = _fit!(model, _M_WeibullAFTFitter_fit, X, y, nothing, kwargs)
+const _M_WeibullAFTFitter_predict_survival_function = _Method("WeibullAFTFitter", "predict_survival_function", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["survival"])
+predict_survival_function(model::WeibullAFTFitter, X; kwargs...) = _apply(model, _M_WeibullAFTFitter_predict_survival_function, X, nothing, nothing, kwargs)
+const _M_WeibullAFTFitter_predict_cumulative_hazard = _Method("WeibullAFTFitter", "predict_cumulative_hazard", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["cumulative_hazard"])
+predict_cumulative_hazard(model::WeibullAFTFitter, X; kwargs...) = _apply(model, _M_WeibullAFTFitter_predict_cumulative_hazard, X, nothing, nothing, kwargs)
+const _M_WeibullAFTFitter_predict_percentile = _Method("WeibullAFTFitter", "predict_percentile", :none, _NO_TYPES; call = :result, outputs = String["percentile"])
+predict_percentile(model::WeibullAFTFitter, X; kwargs...) = _apply(model, _M_WeibullAFTFitter_predict_percentile, X, nothing, nothing, kwargs)
+const _M_WeibullAFTFitter_predict_median = _Method("WeibullAFTFitter", "predict_median", :none, _NO_TYPES; call = :result, outputs = String["median"])
+predict_median(model::WeibullAFTFitter, X; kwargs...) = _apply(model, _M_WeibullAFTFitter_predict_median, X, nothing, nothing, kwargs)
+const _M_WeibullAFTFitter_predict_expectation = _Method("WeibullAFTFitter", "predict_expectation", :none, _NO_TYPES; call = :result, outputs = String["expectation"])
+predict_expectation(model::WeibullAFTFitter, X; kwargs...) = _apply(model, _M_WeibullAFTFitter_predict_expectation, X, nothing, nothing, kwargs)
+export WeibullAFTFitter
+
+"""
+    ExponentialAFTFitter(; alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device)
+
+Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alpha` (default `0.05`): Confidence level of the intervals is 1 - alpha.
+- `penalizer` (default `0.0`): L2 penalty on the standardized coefficients (not on the intercepts).
+- `l1_ratio` (default `0.0`): Must be 0.
+- `fit_intercept` (default `true`): Must be True.
+- `model_ancillary` (default `false`): Must be False.
+- `device` (default `nothing`): Where the computation runs: the installation's device (None), the GPU or the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict_survival_function`, `predict_cumulative_hazard`, `predict_percentile`, `predict_median`, `predict_expectation`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `params_` ([k]): Coefficients: the covariates' and the intercept of the location.
+- `standard_errors_` ([k]): Standard errors.
+- `variance_matrix_` ([k,k]): Variance matrix of params_.
+- `confidence_intervals_` ([k,2]): Intervals of params_.
+- `summary` ([k,11]): lifelines' summary columns, one row per parameter.
+- `score_` ([k]): Gradient at the fit.
+- `norm_mean_` ([p]): Column means of X.
+- `norm_std_` ([p]): Column standard deviations of X.
+- `timeline_` ([t]): The unique durations.
+- `log_likelihood_` (scalar): Log-likelihood at the fit.
+- `AIC_` (scalar): Akaike information criterion.
+- `BIC_` (scalar): Bayesian information criterion.
+- `iterations_` (scalar): Newton iterations taken.
+- `converged_` (scalar): Whether a convergence test stopped the iterations.
+- `alpha_` (scalar): Level of the intervals.
+- `n_samples_` (scalar): Number of subjects.
+- `n_features_in_` (scalar): Covariates.
+- `param_names_` ([q]): lifelines' (parameter, covariate) names of params_.
+"""
+const ExponentialAFTFitter = Estimator{:ExponentialAFTFitter}
+(::Type{Estimator{:ExponentialAFTFitter}})(; alpha = _UNSET, penalizer = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, model_ancillary = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ExponentialAFTFitter}, (alpha = alpha, penalizer = penalizer, l1_ratio = l1_ratio, fit_intercept = fit_intercept, model_ancillary = model_ancillary, device = device), kwargs)
+_model_file(::Type{Estimator{:ExponentialAFTFitter}}) = false
+_param_names(::Type{Estimator{:ExponentialAFTFitter}}) = ("alpha", "penalizer", "l1_ratio", "fit_intercept", "model_ancillary", "device")
+const _A_ExponentialAFTFitter = Dict{String,Tuple{Int64,Int64}}("params_" => (1, -1), "standard_errors_" => (1, -1), "variance_matrix_" => (2, -1), "confidence_intervals_" => (2, -1), "summary" => (2, -1), "score_" => (1, -1), "norm_mean_" => (1, -1), "norm_std_" => (1, -1), "timeline_" => (1, -1), "log_likelihood_" => (0, -1), "AIC_" => (0, -1), "BIC_" => (0, -1), "iterations_" => (0, 3), "converged_" => (0, -1), "alpha_" => (0, -1), "n_samples_" => (0, 3), "n_features_in_" => (0, 3), "param_names_" => (1, -1))
+_attributes(::Type{Estimator{:ExponentialAFTFitter}}) = _A_ExponentialAFTFitter
+_attribute_names(::Type{Estimator{:ExponentialAFTFitter}}) = (Symbol("params_"), Symbol("standard_errors_"), Symbol("variance_matrix_"), Symbol("confidence_intervals_"), Symbol("summary"), Symbol("score_"), Symbol("norm_mean_"), Symbol("norm_std_"), Symbol("timeline_"), Symbol("log_likelihood_"), Symbol("AIC_"), Symbol("BIC_"), Symbol("iterations_"), Symbol("converged_"), Symbol("alpha_"), Symbol("n_samples_"), Symbol("n_features_in_"), Symbol("param_names_"))
+_methods(::Type{Estimator{:ExponentialAFTFitter}}) = ("fit", "predict_survival_function", "predict_cumulative_hazard", "predict_percentile", "predict_median", "predict_expectation")
+const _M_ExponentialAFTFitter_fit = _Method("ExponentialAFTFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "weights" => "array|None", "fit_options" => "dict|None", "initial_point" => "array|None"))
+fit!(model::ExponentialAFTFitter, X = nothing, y = nothing; kwargs...) = _fit!(model, _M_ExponentialAFTFitter_fit, X, y, nothing, kwargs)
+const _M_ExponentialAFTFitter_predict_survival_function = _Method("ExponentialAFTFitter", "predict_survival_function", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["survival"])
+predict_survival_function(model::ExponentialAFTFitter, X; kwargs...) = _apply(model, _M_ExponentialAFTFitter_predict_survival_function, X, nothing, nothing, kwargs)
+const _M_ExponentialAFTFitter_predict_cumulative_hazard = _Method("ExponentialAFTFitter", "predict_cumulative_hazard", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["cumulative_hazard"])
+predict_cumulative_hazard(model::ExponentialAFTFitter, X; kwargs...) = _apply(model, _M_ExponentialAFTFitter_predict_cumulative_hazard, X, nothing, nothing, kwargs)
+const _M_ExponentialAFTFitter_predict_percentile = _Method("ExponentialAFTFitter", "predict_percentile", :none, _NO_TYPES; call = :result, outputs = String["percentile"])
+predict_percentile(model::ExponentialAFTFitter, X; kwargs...) = _apply(model, _M_ExponentialAFTFitter_predict_percentile, X, nothing, nothing, kwargs)
+const _M_ExponentialAFTFitter_predict_median = _Method("ExponentialAFTFitter", "predict_median", :none, _NO_TYPES; call = :result, outputs = String["median"])
+predict_median(model::ExponentialAFTFitter, X; kwargs...) = _apply(model, _M_ExponentialAFTFitter_predict_median, X, nothing, nothing, kwargs)
+const _M_ExponentialAFTFitter_predict_expectation = _Method("ExponentialAFTFitter", "predict_expectation", :none, _NO_TYPES; call = :result, outputs = String["expectation"])
+predict_expectation(model::ExponentialAFTFitter, X; kwargs...) = _apply(model, _M_ExponentialAFTFitter_predict_expectation, X, nothing, nothing, kwargs)
+export ExponentialAFTFitter
+
+"""
+    LogNormalAFTFitter(; alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device)
+
+Log-normal accelerated failure time regression.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alpha` (default `0.05`): Confidence level of the intervals is 1 - alpha.
+- `penalizer` (default `0.0`): L2 penalty on the standardized coefficients (not on the intercepts).
+- `l1_ratio` (default `0.0`): Must be 0.
+- `fit_intercept` (default `true`): Must be True.
+- `model_ancillary` (default `false`): Must be False.
+- `device` (default `nothing`): Where the computation runs: the installation's device (None), the GPU or the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict_survival_function`, `predict_cumulative_hazard`, `predict_percentile`, `predict_median`, `predict_expectation`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `params_` ([k]): Coefficients: the covariates' and the intercept of mu_, then sigma_'s intercept.
+- `standard_errors_` ([k]): Standard errors.
+- `variance_matrix_` ([k,k]): Variance matrix of params_.
+- `confidence_intervals_` ([k,2]): Intervals of params_.
+- `summary` ([k,11]): lifelines' summary columns, one row per parameter.
+- `score_` ([k]): Gradient at the fit.
+- `norm_mean_` ([p]): Column means of X.
+- `norm_std_` ([p]): Column standard deviations of X.
+- `timeline_` ([t]): The unique durations.
+- `log_likelihood_` (scalar): Log-likelihood at the fit.
+- `AIC_` (scalar): Akaike information criterion.
+- `BIC_` (scalar): Bayesian information criterion.
+- `iterations_` (scalar): Newton iterations taken.
+- `converged_` (scalar): Whether a convergence test stopped the iterations.
+- `alpha_` (scalar): Level of the intervals.
+- `n_samples_` (scalar): Number of subjects.
+- `n_features_in_` (scalar): Covariates.
+- `param_names_` ([q]): lifelines' (parameter, covariate) names of params_.
+"""
+const LogNormalAFTFitter = Estimator{:LogNormalAFTFitter}
+(::Type{Estimator{:LogNormalAFTFitter}})(; alpha = _UNSET, penalizer = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, model_ancillary = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LogNormalAFTFitter}, (alpha = alpha, penalizer = penalizer, l1_ratio = l1_ratio, fit_intercept = fit_intercept, model_ancillary = model_ancillary, device = device), kwargs)
+_model_file(::Type{Estimator{:LogNormalAFTFitter}}) = false
+_param_names(::Type{Estimator{:LogNormalAFTFitter}}) = ("alpha", "penalizer", "l1_ratio", "fit_intercept", "model_ancillary", "device")
+const _A_LogNormalAFTFitter = Dict{String,Tuple{Int64,Int64}}("params_" => (1, -1), "standard_errors_" => (1, -1), "variance_matrix_" => (2, -1), "confidence_intervals_" => (2, -1), "summary" => (2, -1), "score_" => (1, -1), "norm_mean_" => (1, -1), "norm_std_" => (1, -1), "timeline_" => (1, -1), "log_likelihood_" => (0, -1), "AIC_" => (0, -1), "BIC_" => (0, -1), "iterations_" => (0, 3), "converged_" => (0, -1), "alpha_" => (0, -1), "n_samples_" => (0, 3), "n_features_in_" => (0, 3), "param_names_" => (1, -1))
+_attributes(::Type{Estimator{:LogNormalAFTFitter}}) = _A_LogNormalAFTFitter
+_attribute_names(::Type{Estimator{:LogNormalAFTFitter}}) = (Symbol("params_"), Symbol("standard_errors_"), Symbol("variance_matrix_"), Symbol("confidence_intervals_"), Symbol("summary"), Symbol("score_"), Symbol("norm_mean_"), Symbol("norm_std_"), Symbol("timeline_"), Symbol("log_likelihood_"), Symbol("AIC_"), Symbol("BIC_"), Symbol("iterations_"), Symbol("converged_"), Symbol("alpha_"), Symbol("n_samples_"), Symbol("n_features_in_"), Symbol("param_names_"))
+_methods(::Type{Estimator{:LogNormalAFTFitter}}) = ("fit", "predict_survival_function", "predict_cumulative_hazard", "predict_percentile", "predict_median", "predict_expectation")
+const _M_LogNormalAFTFitter_fit = _Method("LogNormalAFTFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "weights" => "array|None", "fit_options" => "dict|None", "initial_point" => "array|None"))
+fit!(model::LogNormalAFTFitter, X = nothing, y = nothing; kwargs...) = _fit!(model, _M_LogNormalAFTFitter_fit, X, y, nothing, kwargs)
+const _M_LogNormalAFTFitter_predict_survival_function = _Method("LogNormalAFTFitter", "predict_survival_function", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["survival"])
+predict_survival_function(model::LogNormalAFTFitter, X; kwargs...) = _apply(model, _M_LogNormalAFTFitter_predict_survival_function, X, nothing, nothing, kwargs)
+const _M_LogNormalAFTFitter_predict_cumulative_hazard = _Method("LogNormalAFTFitter", "predict_cumulative_hazard", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["cumulative_hazard"])
+predict_cumulative_hazard(model::LogNormalAFTFitter, X; kwargs...) = _apply(model, _M_LogNormalAFTFitter_predict_cumulative_hazard, X, nothing, nothing, kwargs)
+const _M_LogNormalAFTFitter_predict_percentile = _Method("LogNormalAFTFitter", "predict_percentile", :none, _NO_TYPES; call = :result, outputs = String["percentile"])
+predict_percentile(model::LogNormalAFTFitter, X; kwargs...) = _apply(model, _M_LogNormalAFTFitter_predict_percentile, X, nothing, nothing, kwargs)
+const _M_LogNormalAFTFitter_predict_median = _Method("LogNormalAFTFitter", "predict_median", :none, _NO_TYPES; call = :result, outputs = String["median"])
+predict_median(model::LogNormalAFTFitter, X; kwargs...) = _apply(model, _M_LogNormalAFTFitter_predict_median, X, nothing, nothing, kwargs)
+const _M_LogNormalAFTFitter_predict_expectation = _Method("LogNormalAFTFitter", "predict_expectation", :none, _NO_TYPES; call = :result, outputs = String["expectation"])
+predict_expectation(model::LogNormalAFTFitter, X; kwargs...) = _apply(model, _M_LogNormalAFTFitter_predict_expectation, X, nothing, nothing, kwargs)
+export LogNormalAFTFitter
+
+"""
+    LogLogisticAFTFitter(; alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device)
+
+Log-logistic accelerated failure time regression.
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `alpha` (default `0.05`): Confidence level of the intervals is 1 - alpha.
+- `penalizer` (default `0.0`): L2 penalty on the standardized coefficients (not on the intercepts).
+- `l1_ratio` (default `0.0`): Must be 0.
+- `fit_intercept` (default `true`): Must be True.
+- `model_ancillary` (default `false`): Must be False.
+- `device` (default `nothing`): Where the computation runs: the installation's device (None), the GPU or the CPU. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict_survival_function`, `predict_cumulative_hazard`, `predict_percentile`, `predict_median`, `predict_expectation`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `params_` ([k]): Coefficients: the covariates' and the intercept of alpha_, then beta_'s intercept.
+- `standard_errors_` ([k]): Standard errors.
+- `variance_matrix_` ([k,k]): Variance matrix of params_.
+- `confidence_intervals_` ([k,2]): Intervals of params_.
+- `summary` ([k,11]): lifelines' summary columns, one row per parameter.
+- `score_` ([k]): Gradient at the fit.
+- `norm_mean_` ([p]): Column means of X.
+- `norm_std_` ([p]): Column standard deviations of X.
+- `timeline_` ([t]): The unique durations.
+- `log_likelihood_` (scalar): Log-likelihood at the fit.
+- `AIC_` (scalar): Akaike information criterion.
+- `BIC_` (scalar): Bayesian information criterion.
+- `iterations_` (scalar): Newton iterations taken.
+- `converged_` (scalar): Whether a convergence test stopped the iterations.
+- `alpha_` (scalar): Level of the intervals.
+- `n_samples_` (scalar): Number of subjects.
+- `n_features_in_` (scalar): Covariates.
+- `param_names_` ([q]): lifelines' (parameter, covariate) names of params_.
+"""
+const LogLogisticAFTFitter = Estimator{:LogLogisticAFTFitter}
+(::Type{Estimator{:LogLogisticAFTFitter}})(; alpha = _UNSET, penalizer = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, model_ancillary = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LogLogisticAFTFitter}, (alpha = alpha, penalizer = penalizer, l1_ratio = l1_ratio, fit_intercept = fit_intercept, model_ancillary = model_ancillary, device = device), kwargs)
+_model_file(::Type{Estimator{:LogLogisticAFTFitter}}) = false
+_param_names(::Type{Estimator{:LogLogisticAFTFitter}}) = ("alpha", "penalizer", "l1_ratio", "fit_intercept", "model_ancillary", "device")
+const _A_LogLogisticAFTFitter = Dict{String,Tuple{Int64,Int64}}("params_" => (1, -1), "standard_errors_" => (1, -1), "variance_matrix_" => (2, -1), "confidence_intervals_" => (2, -1), "summary" => (2, -1), "score_" => (1, -1), "norm_mean_" => (1, -1), "norm_std_" => (1, -1), "timeline_" => (1, -1), "log_likelihood_" => (0, -1), "AIC_" => (0, -1), "BIC_" => (0, -1), "iterations_" => (0, 3), "converged_" => (0, -1), "alpha_" => (0, -1), "n_samples_" => (0, 3), "n_features_in_" => (0, 3), "param_names_" => (1, -1))
+_attributes(::Type{Estimator{:LogLogisticAFTFitter}}) = _A_LogLogisticAFTFitter
+_attribute_names(::Type{Estimator{:LogLogisticAFTFitter}}) = (Symbol("params_"), Symbol("standard_errors_"), Symbol("variance_matrix_"), Symbol("confidence_intervals_"), Symbol("summary"), Symbol("score_"), Symbol("norm_mean_"), Symbol("norm_std_"), Symbol("timeline_"), Symbol("log_likelihood_"), Symbol("AIC_"), Symbol("BIC_"), Symbol("iterations_"), Symbol("converged_"), Symbol("alpha_"), Symbol("n_samples_"), Symbol("n_features_in_"), Symbol("param_names_"))
+_methods(::Type{Estimator{:LogLogisticAFTFitter}}) = ("fit", "predict_survival_function", "predict_cumulative_hazard", "predict_percentile", "predict_median", "predict_expectation")
+const _M_LogLogisticAFTFitter_fit = _Method("LogLogisticAFTFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "weights" => "array|None", "fit_options" => "dict|None", "initial_point" => "array|None"))
+fit!(model::LogLogisticAFTFitter, X = nothing, y = nothing; kwargs...) = _fit!(model, _M_LogLogisticAFTFitter_fit, X, y, nothing, kwargs)
+const _M_LogLogisticAFTFitter_predict_survival_function = _Method("LogLogisticAFTFitter", "predict_survival_function", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["survival"])
+predict_survival_function(model::LogLogisticAFTFitter, X; kwargs...) = _apply(model, _M_LogLogisticAFTFitter_predict_survival_function, X, nothing, nothing, kwargs)
+const _M_LogLogisticAFTFitter_predict_cumulative_hazard = _Method("LogLogisticAFTFitter", "predict_cumulative_hazard", :none, Dict{String,String}("times" => "float|array|None"); call = :result, outputs = String["cumulative_hazard"])
+predict_cumulative_hazard(model::LogLogisticAFTFitter, X; kwargs...) = _apply(model, _M_LogLogisticAFTFitter_predict_cumulative_hazard, X, nothing, nothing, kwargs)
+const _M_LogLogisticAFTFitter_predict_percentile = _Method("LogLogisticAFTFitter", "predict_percentile", :none, _NO_TYPES; call = :result, outputs = String["percentile"])
+predict_percentile(model::LogLogisticAFTFitter, X; kwargs...) = _apply(model, _M_LogLogisticAFTFitter_predict_percentile, X, nothing, nothing, kwargs)
+const _M_LogLogisticAFTFitter_predict_median = _Method("LogLogisticAFTFitter", "predict_median", :none, _NO_TYPES; call = :result, outputs = String["median"])
+predict_median(model::LogLogisticAFTFitter, X; kwargs...) = _apply(model, _M_LogLogisticAFTFitter_predict_median, X, nothing, nothing, kwargs)
+const _M_LogLogisticAFTFitter_predict_expectation = _Method("LogLogisticAFTFitter", "predict_expectation", :none, _NO_TYPES; call = :result, outputs = String["expectation"])
+predict_expectation(model::LogLogisticAFTFitter, X; kwargs...) = _apply(model, _M_LogLogisticAFTFitter_predict_expectation, X, nothing, nothing, kwargs)
+export LogLogisticAFTFitter
+
+"""
+    RandomSurvivalForest(; n_estimators, max_depth, min_samples_split, min_samples_leaf, max_features, bootstrap, max_samples, random_state, n_bins, max_leaf_nodes, min_impurity_decrease, device)
+
+A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
+
+A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+# Keywords
+- `n_estimators` (default `100`): The number of trees (1 to 100000, checked by the member).
+- `max_depth` (default `nothing`): The deepest a tree grows; None is unlimited.
+- `min_samples_split` (default `6`): The fewest samples a node needs to be split.
+- `min_samples_leaf` (default `3`): The fewest samples each child of a split must hold.
+- `max_features` (default `"sqrt"`): The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None). One of: "sqrt", "log2".
+- `bootstrap` (default `true`): Grow each tree on a bootstrap sample.
+- `max_samples` (default `nothing`): The size of each bootstrap sample: a count, a fraction of the samples, or all of them (None).
+- `random_state` (default `nothing`): The seed of the bootstrap and feature draws. None is 0, so a fit is reproducible.
+- `n_bins` (default `128`): The most candidate thresholds per feature (its quantiles).
+- `max_leaf_nodes` (default `nothing`): The most leaves a tree grows; None is unlimited.
+- `min_impurity_decrease` (default `0.0`): A split is made only when its log-rank statistic exceeds this value.
+- `device` (default `nothing`): Where the computation runs. None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
+
+# Methods
+`fit!`, `predict`, `predict_cumulative_hazard_function`, `predict_survival_function`
+
+# Fitted attributes (`model.name`, or `attribute(model, :name)`)
+- `unique_times_` ([t]): The distinct event times of the training data, ascending.
+- `n_features_in_` (scalar): The number of features seen during fit.
+"""
+const RandomSurvivalForest = Estimator{:RandomSurvivalForest}
+(::Type{Estimator{:RandomSurvivalForest}})(; n_estimators = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, max_features = _UNSET, bootstrap = _UNSET, max_samples = _UNSET, random_state = _UNSET, n_bins = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RandomSurvivalForest}, (n_estimators = n_estimators, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, max_features = max_features, bootstrap = bootstrap, max_samples = max_samples, random_state = random_state, n_bins = n_bins, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, device = device), kwargs)
+_model_file(::Type{Estimator{:RandomSurvivalForest}}) = false
+_param_names(::Type{Estimator{:RandomSurvivalForest}}) = ("n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "bootstrap", "max_samples", "random_state", "n_bins", "max_leaf_nodes", "min_impurity_decrease", "device")
+const _A_RandomSurvivalForest = Dict{String,Tuple{Int64,Int64}}("unique_times_" => (1, -1), "n_features_in_" => (0, 3))
+_attributes(::Type{Estimator{:RandomSurvivalForest}}) = _A_RandomSurvivalForest
+_attribute_names(::Type{Estimator{:RandomSurvivalForest}}) = (Symbol("unique_times_"), Symbol("n_features_in_"))
+_methods(::Type{Estimator{:RandomSurvivalForest}}) = ("fit", "predict", "predict_cumulative_hazard_function", "predict_survival_function")
+const _M_RandomSurvivalForest_fit = _Method("RandomSurvivalForest", "fit", :none, _NO_TYPES)
+fit!(model::RandomSurvivalForest, X, y = nothing; kwargs...) = _fit!(model, _M_RandomSurvivalForest_fit, X, y, nothing, kwargs)
+const _M_RandomSurvivalForest_predict = _Method("RandomSurvivalForest", "predict", :none, _NO_TYPES; call = :result, outputs = String["risk"])
+predict(model::RandomSurvivalForest, X; kwargs...) = _apply(model, _M_RandomSurvivalForest_predict, X, nothing, nothing, kwargs)
+const _M_RandomSurvivalForest_predict_cumulative_hazard_function = _Method("RandomSurvivalForest", "predict_cumulative_hazard_function", :none, _NO_TYPES; call = :result, outputs = String["cumulative_hazard"])
+predict_cumulative_hazard_function(model::RandomSurvivalForest, X; kwargs...) = _apply(model, _M_RandomSurvivalForest_predict_cumulative_hazard_function, X, nothing, nothing, kwargs)
+const _M_RandomSurvivalForest_predict_survival_function = _Method("RandomSurvivalForest", "predict_survival_function", :none, _NO_TYPES; call = :result, outputs = String["survival"])
+predict_survival_function(model::RandomSurvivalForest, X; kwargs...) = _apply(model, _M_RandomSurvivalForest_predict_survival_function, X, nothing, nothing, kwargs)
+export RandomSurvivalForest
 
 const _T_DecisionTreeClassifier = Dict{String,String}("class_weight" => "str|dict|None")
 """
@@ -5619,7 +11422,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `score`, `apply`, `staged_predict`
+`fit!`, `predict`, `predict_proba`, `score`, `apply`, `staged_predict`, `predict_with_leaves`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen in `fit`.
@@ -5638,7 +11441,7 @@ _param_names(::Type{Estimator{:DecisionTreeClassifier}}) = ("criterion", "splitt
 const _A_DecisionTreeClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_classes_" => (0, -1), "classes_" => (1, -1), "fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "feature_importances_" => (1, -1), "oob_score_" => (0, -1), "oob_decision_function_" => (2, -1))
 _attributes(::Type{Estimator{:DecisionTreeClassifier}}) = _A_DecisionTreeClassifier
 _attribute_names(::Type{Estimator{:DecisionTreeClassifier}}) = (Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
-_methods(::Type{Estimator{:DecisionTreeClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict")
+_methods(::Type{Estimator{:DecisionTreeClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_DecisionTreeClassifier_fit = _Method("DecisionTreeClassifier", "fit", :none, _NO_TYPES)
 fit!(model::DecisionTreeClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeClassifier_fit, X, y, sample_weight, kwargs)
 const _M_DecisionTreeClassifier_predict = _Method("DecisionTreeClassifier", "predict", :one, _NO_TYPES)
@@ -5647,10 +11450,12 @@ const _M_DecisionTreeClassifier_predict_proba = _Method("DecisionTreeClassifier"
 predict_proba(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_DecisionTreeClassifier_score = _Method("DecisionTreeClassifier", "score", :none, _NO_TYPES)
 score(model::DecisionTreeClassifier, X, y = nothing; kwargs...) = _apply(model, _M_DecisionTreeClassifier_score, X, y, nothing, kwargs)
-const _M_DecisionTreeClassifier_apply = _Method("DecisionTreeClassifier", "apply", :t, _NO_TYPES)
+const _M_DecisionTreeClassifier_apply = _Method("DecisionTreeClassifier", "apply", :t, _NO_TYPES; positions = String["apply"])
 apply(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_apply, X, nothing, nothing, kwargs)
 const _M_DecisionTreeClassifier_staged_predict = _Method("DecisionTreeClassifier", "staged_predict", :k, _NO_TYPES)
 staged_predict(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_staged_predict, X, nothing, nothing, kwargs)
+const _M_DecisionTreeClassifier_predict_with_leaves = _Method("DecisionTreeClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+predict_with_leaves(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_predict_with_leaves, X, nothing, nothing, kwargs)
 export DecisionTreeClassifier
 
 """
@@ -5679,7 +11484,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `score`, `apply`, `staged_predict`
+`fit!`, `predict`, `score`, `apply`, `staged_predict`, `predict_with_leaves`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen in `fit`.
@@ -5695,17 +11500,19 @@ _param_names(::Type{Estimator{:DecisionTreeRegressor}}) = ("criterion", "splitte
 const _A_DecisionTreeRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "feature_importances_" => (1, -1), "oob_score_" => (0, -1), "oob_prediction_" => (1, -1))
 _attributes(::Type{Estimator{:DecisionTreeRegressor}}) = _A_DecisionTreeRegressor
 _attribute_names(::Type{Estimator{:DecisionTreeRegressor}}) = (Symbol("n_features_in_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_prediction_"))
-_methods(::Type{Estimator{:DecisionTreeRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict")
+_methods(::Type{Estimator{:DecisionTreeRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_DecisionTreeRegressor_fit = _Method("DecisionTreeRegressor", "fit", :none, _NO_TYPES)
 fit!(model::DecisionTreeRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeRegressor_fit, X, y, sample_weight, kwargs)
 const _M_DecisionTreeRegressor_predict = _Method("DecisionTreeRegressor", "predict", :one, _NO_TYPES)
 predict(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_predict, X, nothing, nothing, kwargs)
 const _M_DecisionTreeRegressor_score = _Method("DecisionTreeRegressor", "score", :none, _NO_TYPES)
 score(model::DecisionTreeRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_DecisionTreeRegressor_score, X, y, sample_weight, kwargs)
-const _M_DecisionTreeRegressor_apply = _Method("DecisionTreeRegressor", "apply", :t, _NO_TYPES)
+const _M_DecisionTreeRegressor_apply = _Method("DecisionTreeRegressor", "apply", :t, _NO_TYPES; positions = String["apply"])
 apply(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_apply, X, nothing, nothing, kwargs)
 const _M_DecisionTreeRegressor_staged_predict = _Method("DecisionTreeRegressor", "staged_predict", :k, _NO_TYPES)
 staged_predict(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_staged_predict, X, nothing, nothing, kwargs)
+const _M_DecisionTreeRegressor_predict_with_leaves = _Method("DecisionTreeRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+predict_with_leaves(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_predict_with_leaves, X, nothing, nothing, kwargs)
 export DecisionTreeRegressor
 
 """
@@ -5732,7 +11539,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and transforms. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `apply`
+`fit!`, `transform`, `fit_transform!`, `apply`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen in `fit`.
@@ -5741,16 +11548,19 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RandomTreesEmbedding = Estimator{:RandomTreesEmbedding}
 (::Type{Estimator{:RandomTreesEmbedding}})(; n_estimators = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, sparse_output = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, warm_start = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RandomTreesEmbedding}, (n_estimators = n_estimators, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, sparse_output = sparse_output, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:RandomTreesEmbedding}}) = false
 _param_names(::Type{Estimator{:RandomTreesEmbedding}}) = ("n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_leaf_nodes", "min_impurity_decrease", "sparse_output", "n_jobs", "random_state", "verbose", "warm_start", "numeric_mode", "device")
 const _A_RandomTreesEmbedding = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_trees_" => (0, 3), "n_output_features_" => (0, 3))
 _attributes(::Type{Estimator{:RandomTreesEmbedding}}) = _A_RandomTreesEmbedding
 _attribute_names(::Type{Estimator{:RandomTreesEmbedding}}) = (Symbol("n_features_in_"), Symbol("n_trees_"), Symbol("n_output_features_"))
-_methods(::Type{Estimator{:RandomTreesEmbedding}}) = ("fit", "transform", "apply")
+_methods(::Type{Estimator{:RandomTreesEmbedding}}) = ("fit", "transform", "fit_transform", "apply")
 const _M_RandomTreesEmbedding_fit = _Method("RandomTreesEmbedding", "fit", :none, _NO_TYPES)
 fit!(model::RandomTreesEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_RandomTreesEmbedding_fit, X, y, nothing, kwargs)
 const _M_RandomTreesEmbedding_transform = _Method("RandomTreesEmbedding", "transform", :k, _NO_TYPES)
 transform(model::RandomTreesEmbedding, X; kwargs...) = _apply(model, _M_RandomTreesEmbedding_transform, X, nothing, nothing, kwargs)
-const _M_RandomTreesEmbedding_apply = _Method("RandomTreesEmbedding", "apply", :t, _NO_TYPES)
+const _M_RandomTreesEmbedding_fit_transform = _Method("RandomTreesEmbedding", "fit_transform", :none, _NO_TYPES; call = :result, outputs = String["embedding"])
+fit_transform!(model::RandomTreesEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_RandomTreesEmbedding_fit_transform, X, y, nothing, kwargs)
+const _M_RandomTreesEmbedding_apply = _Method("RandomTreesEmbedding", "apply", :t, _NO_TYPES; positions = String["apply"])
 apply(model::RandomTreesEmbedding, X; kwargs...) = _apply(model, _M_RandomTreesEmbedding_apply, X, nothing, nothing, kwargs)
 export RandomTreesEmbedding
 
@@ -5789,6 +11599,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const TSNE = Estimator{:TSNE}
 (::Type{Estimator{:TSNE}})(; n_components = _UNSET, perplexity = _UNSET, early_exaggeration = _UNSET, learning_rate = _UNSET, max_iter = _UNSET, init = _UNSET, random_state = _UNSET, post_exaggeration_learning_rate_factor = _UNSET, verbose = _UNSET, n_jobs = _UNSET, device = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:TSNE}, (n_components = n_components, perplexity = perplexity, early_exaggeration = early_exaggeration, learning_rate = learning_rate, max_iter = max_iter, init = init, random_state = random_state, post_exaggeration_learning_rate_factor = post_exaggeration_learning_rate_factor, verbose = verbose, n_jobs = n_jobs, device = device, numeric_mode = numeric_mode), kwargs)
+_model_file(::Type{Estimator{:TSNE}}) = false
 _param_types(::Type{Estimator{:TSNE}}) = _T_TSNE
 _param_names(::Type{Estimator{:TSNE}}) = ("n_components", "perplexity", "early_exaggeration", "learning_rate", "max_iter", "init", "random_state", "post_exaggeration_learning_rate_factor", "verbose", "n_jobs", "device", "numeric_mode")
 const _A_TSNE = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "kl_divergence_" => (0, -1), "learning_rate_" => (0, -1), "n_iter_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
@@ -5826,7 +11637,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `partial_fit!`, `fit_predict!`, `fit_transform!`, `predict`, `transform`, `score`
+`fit!`, `partial_fit!`, `get_feature_names_out`, `fit_predict!`, `fit_transform!`, `predict`, `transform`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `cluster_centers_` ([k,d]): Cluster centers.
@@ -5840,16 +11651,19 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MiniBatchKMeans = Estimator{:MiniBatchKMeans}
 (::Type{Estimator{:MiniBatchKMeans}})(; n_clusters = _UNSET, init = _UNSET, max_iter = _UNSET, batch_size = _UNSET, verbose = _UNSET, compute_labels = _UNSET, random_state = _UNSET, tol = _UNSET, max_no_improvement = _UNSET, init_size = _UNSET, n_init = _UNSET, reassignment_ratio = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MiniBatchKMeans}, (n_clusters = n_clusters, init = init, max_iter = max_iter, batch_size = batch_size, verbose = verbose, compute_labels = compute_labels, random_state = random_state, tol = tol, max_no_improvement = max_no_improvement, init_size = init_size, n_init = n_init, reassignment_ratio = reassignment_ratio, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MiniBatchKMeans}}) = false
 _param_types(::Type{Estimator{:MiniBatchKMeans}}) = _T_MiniBatchKMeans
 _param_names(::Type{Estimator{:MiniBatchKMeans}}) = ("n_clusters", "init", "max_iter", "batch_size", "verbose", "compute_labels", "random_state", "tol", "max_no_improvement", "init_size", "n_init", "reassignment_ratio", "numeric_mode", "device")
 const _A_MiniBatchKMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "counts_" => (1, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "n_steps_" => (0, 3), "n_iter_" => (0, 3), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:MiniBatchKMeans}}) = _A_MiniBatchKMeans
 _attribute_names(::Type{Estimator{:MiniBatchKMeans}}) = (Symbol("cluster_centers_"), Symbol("counts_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_steps_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:MiniBatchKMeans}}) = ("fit", "partial_fit", "fit_predict", "fit_transform", "predict", "transform", "score")
+_methods(::Type{Estimator{:MiniBatchKMeans}}) = ("fit", "partial_fit", "get_feature_names_out", "fit_predict", "fit_transform", "predict", "transform", "score")
 const _M_MiniBatchKMeans_fit = _Method("MiniBatchKMeans", "fit", :none, _NO_TYPES)
 fit!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit, X, y, sample_weight, kwargs)
 const _M_MiniBatchKMeans_partial_fit = _Method("MiniBatchKMeans", "partial_fit", :none, _NO_TYPES)
 partial_fit!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_partial_fit, X, y, sample_weight, kwargs)
+const _M_MiniBatchKMeans_get_feature_names_out = _Method("MiniBatchKMeans", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::MiniBatchKMeans; kwargs...) = _apply(model, _M_MiniBatchKMeans_get_feature_names_out, nothing, nothing, nothing, kwargs)
 const _M_MiniBatchKMeans_fit_predict = _Method("MiniBatchKMeans", "fit_predict", :one, _NO_TYPES)
 fit_predict!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit_predict, X, y, sample_weight, kwargs)
 const _M_MiniBatchKMeans_fit_transform = _Method("MiniBatchKMeans", "fit_transform", :k, _NO_TYPES)
@@ -5884,7 +11698,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_predict!`, `fit_transform!`, `predict`, `transform`, `score`
+`fit!`, `fit_predict!`, `fit_transform!`, `predict`, `transform`, `score`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `cluster_centers_` ([k,d]): Leaf cluster centers.
@@ -5895,11 +11709,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const BisectingKMeans = Estimator{:BisectingKMeans}
 (::Type{Estimator{:BisectingKMeans}})(; n_clusters = _UNSET, init = _UNSET, n_init = _UNSET, random_state = _UNSET, max_iter = _UNSET, verbose = _UNSET, tol = _UNSET, copy_x = _UNSET, algorithm = _UNSET, bisecting_strategy = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BisectingKMeans}, (n_clusters = n_clusters, init = init, n_init = n_init, random_state = random_state, max_iter = max_iter, verbose = verbose, tol = tol, copy_x = copy_x, algorithm = algorithm, bisecting_strategy = bisecting_strategy, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:BisectingKMeans}}) = false
 _param_names(::Type{Estimator{:BisectingKMeans}}) = ("n_clusters", "init", "n_init", "random_state", "max_iter", "verbose", "tol", "copy_x", "algorithm", "bisecting_strategy", "numeric_mode", "device")
 const _A_BisectingKMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "tree_nodes_" => (2, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:BisectingKMeans}}) = _A_BisectingKMeans
 _attribute_names(::Type{Estimator{:BisectingKMeans}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("inertia_"), Symbol("tree_nodes_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:BisectingKMeans}}) = ("fit", "fit_predict", "fit_transform", "predict", "transform", "score")
+_methods(::Type{Estimator{:BisectingKMeans}}) = ("fit", "fit_predict", "fit_transform", "predict", "transform", "score", "get_feature_names_out")
 const _M_BisectingKMeans_fit = _Method("BisectingKMeans", "fit", :none, _NO_TYPES)
 fit!(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BisectingKMeans_fit, X, y, sample_weight, kwargs)
 const _M_BisectingKMeans_fit_predict = _Method("BisectingKMeans", "fit_predict", :one, _NO_TYPES)
@@ -5912,6 +11727,8 @@ const _M_BisectingKMeans_transform = _Method("BisectingKMeans", "transform", :k,
 transform(model::BisectingKMeans, X; kwargs...) = _apply(model, _M_BisectingKMeans_transform, X, nothing, nothing, kwargs)
 const _M_BisectingKMeans_score = _Method("BisectingKMeans", "score", :none, _NO_TYPES)
 score(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_BisectingKMeans_score, X, y, sample_weight, kwargs)
+const _M_BisectingKMeans_get_feature_names_out = _Method("BisectingKMeans", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::BisectingKMeans; kwargs...) = _apply(model, _M_BisectingKMeans_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export BisectingKMeans
 
 const _T_MeanShift = Dict{String,String}("seeds" => "array|None")
@@ -5945,6 +11762,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MeanShift = Estimator{:MeanShift}
 (::Type{Estimator{:MeanShift}})(; bandwidth = _UNSET, seeds = _UNSET, bin_seeding = _UNSET, min_bin_freq = _UNSET, cluster_all = _UNSET, n_jobs = _UNSET, max_iter = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MeanShift}, (bandwidth = bandwidth, seeds = seeds, bin_seeding = bin_seeding, min_bin_freq = min_bin_freq, cluster_all = cluster_all, n_jobs = n_jobs, max_iter = max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MeanShift}}) = false
 _param_types(::Type{Estimator{:MeanShift}}) = _T_MeanShift
 _param_names(::Type{Estimator{:MeanShift}}) = ("bandwidth", "seeds", "bin_seeding", "min_bin_freq", "cluster_all", "n_jobs", "max_iter", "numeric_mode", "device")
 const _A_MeanShift = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "labels_" => (1, -1), "bandwidth_" => (0, -1), "n_iter_" => (0, 3), "n_features_in_" => (0, -1))
@@ -5999,6 +11817,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const OPTICS = Estimator{:OPTICS}
 (::Type{Estimator{:OPTICS}})(; min_samples = _UNSET, max_eps = _UNSET, metric = _UNSET, p = _UNSET, metric_params = _UNSET, cluster_method = _UNSET, eps = _UNSET, xi = _UNSET, predecessor_correction = _UNSET, min_cluster_size = _UNSET, algorithm = _UNSET, leaf_size = _UNSET, memory = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OPTICS}, (min_samples = min_samples, max_eps = max_eps, metric = metric, p = p, metric_params = metric_params, cluster_method = cluster_method, eps = eps, xi = xi, predecessor_correction = predecessor_correction, min_cluster_size = min_cluster_size, algorithm = algorithm, leaf_size = leaf_size, memory = memory, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+_positions(::Type{Estimator{:OPTICS}}) = ("ordering_", "predecessor_",)
+_model_file(::Type{Estimator{:OPTICS}}) = false
 _param_types(::Type{Estimator{:OPTICS}}) = _T_OPTICS
 _param_names(::Type{Estimator{:OPTICS}}) = ("min_samples", "max_eps", "metric", "p", "metric_params", "cluster_method", "eps", "xi", "predecessor_correction", "min_cluster_size", "algorithm", "leaf_size", "memory", "n_jobs", "numeric_mode", "device")
 const _A_OPTICS = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "core_distances_" => (1, -1), "reachability_" => (1, -1), "ordering_" => (1, -1), "predecessor_" => (1, -1), "cluster_hierarchy_" => (2, -1), "n_features_in_" => (0, -1))
@@ -6045,6 +11865,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const AffinityPropagation = Estimator{:AffinityPropagation}
 (::Type{Estimator{:AffinityPropagation}})(; damping = _UNSET, max_iter = _UNSET, convergence_iter = _UNSET, copy = _UNSET, preference = _UNSET, affinity = _UNSET, verbose = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AffinityPropagation}, (damping = damping, max_iter = max_iter, convergence_iter = convergence_iter, copy = copy, preference = preference, affinity = affinity, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_positions(::Type{Estimator{:AffinityPropagation}}) = ("cluster_centers_indices_",)
+_model_file(::Type{Estimator{:AffinityPropagation}}) = false
 _param_types(::Type{Estimator{:AffinityPropagation}}) = _T_AffinityPropagation
 _param_names(::Type{Estimator{:AffinityPropagation}}) = ("damping", "max_iter", "convergence_iter", "copy", "preference", "affinity", "verbose", "random_state", "numeric_mode", "device")
 const _A_AffinityPropagation = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "cluster_centers_indices_" => (1, -1), "labels_" => (1, -1), "affinity_matrix_" => (2, -1), "message_diag_" => (1, -1), "n_iter_" => (0, 3), "n_features_in_" => (0, -1))
@@ -6112,6 +11934,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const BayesianGaussianMixture = Estimator{:BayesianGaussianMixture}
 (::Type{Estimator{:BayesianGaussianMixture}})(; n_components = _UNSET, covariance_type = _UNSET, tol = _UNSET, reg_covar = _UNSET, max_iter = _UNSET, n_init = _UNSET, init_params = _UNSET, weight_concentration_prior_type = _UNSET, weight_concentration_prior = _UNSET, mean_precision_prior = _UNSET, mean_prior = _UNSET, degrees_of_freedom_prior = _UNSET, covariance_prior = _UNSET, random_state = _UNSET, warm_start = _UNSET, verbose = _UNSET, verbose_interval = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BayesianGaussianMixture}, (n_components = n_components, covariance_type = covariance_type, tol = tol, reg_covar = reg_covar, max_iter = max_iter, n_init = n_init, init_params = init_params, weight_concentration_prior_type = weight_concentration_prior_type, weight_concentration_prior = weight_concentration_prior, mean_precision_prior = mean_precision_prior, mean_prior = mean_prior, degrees_of_freedom_prior = degrees_of_freedom_prior, covariance_prior = covariance_prior, random_state = random_state, warm_start = warm_start, verbose = verbose, verbose_interval = verbose_interval, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:BayesianGaussianMixture}}) = false
 _param_types(::Type{Estimator{:BayesianGaussianMixture}}) = _T_BayesianGaussianMixture
 _param_names(::Type{Estimator{:BayesianGaussianMixture}}) = ("n_components", "covariance_type", "tol", "reg_covar", "max_iter", "n_init", "init_params", "weight_concentration_prior_type", "weight_concentration_prior", "mean_precision_prior", "mean_prior", "degrees_of_freedom_prior", "covariance_prior", "random_state", "warm_start", "verbose", "verbose_interval", "numeric_mode", "device")
 const _A_BayesianGaussianMixture = Dict{String,Tuple{Int64,Int64}}("weights_" => (1, -1), "means_" => (2, -1), "mean_precision_" => (1, -1), "mean_prior_" => (1, -1), "weight_concentration_prior_" => (0, -1), "mean_precision_prior_" => (0, -1), "degrees_of_freedom_prior_" => (0, -1), "covariances_" => (3, -1), "precisions_cholesky_" => (3, -1), "weight_concentration_" => (2, -1), "degrees_of_freedom_" => (1, -1), "covariance_prior_" => (2, -1), "lower_bound_" => (0, -1), "n_iter_" => (0, 3), "converged_" => (0, -1), "labels_" => (1, -1), "n_features_in_" => (0, -1))
@@ -6172,6 +11995,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Harmony = Estimator{:Harmony}
 (::Type{Estimator{:Harmony}})(; n_clusters = _UNSET, theta = _UNSET, sigma = _UNSET, lamb = _UNSET, alpha = _UNSET, tau = _UNSET, block_size = _UNSET, max_iter_harmony = _UNSET, max_iter_kmeans = _UNSET, epsilon_cluster = _UNSET, epsilon_harmony = _UNSET, reference_values = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Harmony}, (n_clusters = n_clusters, theta = theta, sigma = sigma, lamb = lamb, alpha = alpha, tau = tau, block_size = block_size, max_iter_harmony = max_iter_harmony, max_iter_kmeans = max_iter_kmeans, epsilon_cluster = epsilon_cluster, epsilon_harmony = epsilon_harmony, reference_values = reference_values, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:Harmony}}) = false
 _param_types(::Type{Estimator{:Harmony}}) = _T_Harmony
 _param_names(::Type{Estimator{:Harmony}}) = ("n_clusters", "theta", "sigma", "lamb", "alpha", "tau", "block_size", "max_iter_harmony", "max_iter_kmeans", "epsilon_cluster", "epsilon_harmony", "reference_values", "random_state", "numeric_mode", "device")
 const _A_Harmony = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "R_" => (2, -1), "cluster_centers_" => (2, -1), "objective_" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1), "n_clusters_" => (0, 3), "n_features_in_" => (0, -1))
@@ -6225,6 +12049,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SelfOrganizingMap = Estimator{:SelfOrganizingMap}
 (::Type{Estimator{:SelfOrganizingMap}})(; xdim = _UNSET, ydim = _UNSET, rlen = _UNSET, mst = _UNSET, alpha = _UNSET, radius = _UNSET, distf = _UNSET, neighborhood = _UNSET, training = _UNSET, init = _UNSET, initf = _UNSET, map = _UNSET, codes = _UNSET, importance = _UNSET, seed = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SelfOrganizingMap}, (xdim = xdim, ydim = ydim, rlen = rlen, mst = mst, alpha = alpha, radius = radius, distf = distf, neighborhood = neighborhood, training = training, init = init, initf = initf, map = map, codes = codes, importance = importance, seed = seed, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_positions(::Type{Estimator{:SelfOrganizingMap}}) = ("cluster_labels_",)
+_model_file(::Type{Estimator{:SelfOrganizingMap}}) = false
 _param_types(::Type{Estimator{:SelfOrganizingMap}}) = _T_SelfOrganizingMap
 _param_names(::Type{Estimator{:SelfOrganizingMap}}) = ("xdim", "ydim", "rlen", "mst", "alpha", "radius", "distf", "neighborhood", "training", "init", "initf", "map", "codes", "importance", "seed", "random_state", "numeric_mode", "device")
 const _A_SelfOrganizingMap = Dict{String,Tuple{Int64,Int64}}("codes_" => (2, -1), "cluster_labels_" => (1, -1), "labels_" => (1, -1), "distances_" => (1, -1), "radius_" => (0, -1), "n_features_in_" => (0, -1))
@@ -6290,6 +12116,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const FlowSOM = Estimator{:FlowSOM}
 (::Type{Estimator{:FlowSOM}})(; n_clusters = _UNSET, xdim = _UNSET, ydim = _UNSET, rlen = _UNSET, mst = _UNSET, alpha = _UNSET, radius = _UNSET, distf = _UNSET, neighborhood = _UNSET, training = _UNSET, init = _UNSET, initf = _UNSET, codes = _UNSET, importance = _UNSET, K = _UNSET, H = _UNSET, resample_proportion = _UNSET, linkage = _UNSET, seed = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:FlowSOM}, (n_clusters = n_clusters, xdim = xdim, ydim = ydim, rlen = rlen, mst = mst, alpha = alpha, radius = radius, distf = distf, neighborhood = neighborhood, training = training, init = init, initf = initf, codes = codes, importance = importance, K = K, H = H, resample_proportion = resample_proportion, linkage = linkage, seed = seed, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_positions(::Type{Estimator{:FlowSOM}}) = ("cluster_labels_",)
+_model_file(::Type{Estimator{:FlowSOM}}) = false
 _param_types(::Type{Estimator{:FlowSOM}}) = _T_FlowSOM
 _param_names(::Type{Estimator{:FlowSOM}}) = ("n_clusters", "xdim", "ydim", "rlen", "mst", "alpha", "radius", "distf", "neighborhood", "training", "init", "initf", "codes", "importance", "K", "H", "resample_proportion", "linkage", "seed", "random_state", "numeric_mode", "device")
 const _A_FlowSOM = Dict{String,Tuple{Int64,Int64}}("codes_" => (2, -1), "cluster_labels_" => (1, -1), "distances_" => (1, -1), "metaclustering_" => (1, -1), "metacluster_labels_" => (1, -1), "labels_" => (1, -1), "consensus_matrix_" => (2, -1), "mst_edges_" => (2, -1), "mst_lengths_" => (1, -1), "radius_" => (0, -1), "n_clusters_" => (0, 3), "n_features_in_" => (0, -1))
@@ -6320,7 +12148,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `partial_fit!`, `transform`, `fit_transform!`, `inverse_transform`
+`fit!`, `partial_fit!`, `transform`, `fit_transform!`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): Principal axes, sorted by decreasing explained variance.
@@ -6337,11 +12165,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const IncrementalPCA = Estimator{:IncrementalPCA}
 (::Type{Estimator{:IncrementalPCA}})(; n_components = _UNSET, whiten = _UNSET, copy = _UNSET, batch_size = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IncrementalPCA}, (n_components = n_components, whiten = whiten, copy = copy, batch_size = batch_size, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:IncrementalPCA}}) = false
 _param_names(::Type{Estimator{:IncrementalPCA}}) = ("n_components", "whiten", "copy", "batch_size", "numeric_mode", "device")
 const _A_IncrementalPCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "singular_values_" => (1, -1), "mean_" => (1, -1), "var_" => (1, -1), "explained_variance_" => (1, -1), "explained_variance_ratio_" => (1, -1), "n_components_" => (0, -1), "n_samples_seen_" => (0, -1), "noise_variance_" => (0, -1), "batch_size_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:IncrementalPCA}}) = _A_IncrementalPCA
 _attribute_names(::Type{Estimator{:IncrementalPCA}}) = (Symbol("components_"), Symbol("singular_values_"), Symbol("mean_"), Symbol("var_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("n_components_"), Symbol("n_samples_seen_"), Symbol("noise_variance_"), Symbol("batch_size_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:IncrementalPCA}}) = ("fit", "partial_fit", "transform", "fit_transform", "inverse_transform")
+_methods(::Type{Estimator{:IncrementalPCA}}) = ("fit", "partial_fit", "transform", "fit_transform", "inverse_transform", "get_feature_names_out")
 const _M_IncrementalPCA_fit = _Method("IncrementalPCA", "fit", :none, _NO_TYPES)
 fit!(model::IncrementalPCA, X, y = nothing; kwargs...) = _fit!(model, _M_IncrementalPCA_fit, X, y, nothing, kwargs)
 const _M_IncrementalPCA_partial_fit = _Method("IncrementalPCA", "partial_fit", :none, _NO_TYPES)
@@ -6352,6 +12181,8 @@ const _M_IncrementalPCA_fit_transform = _Method("IncrementalPCA", "fit_transform
 fit_transform!(model::IncrementalPCA, X, y = nothing; kwargs...) = _fit!(model, _M_IncrementalPCA_fit_transform, X, y, nothing, kwargs)
 const _M_IncrementalPCA_inverse_transform = _Method("IncrementalPCA", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::IncrementalPCA, X; kwargs...) = _apply(model, _M_IncrementalPCA_inverse_transform, X, nothing, nothing, kwargs)
+const _M_IncrementalPCA_get_feature_names_out = _Method("IncrementalPCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::IncrementalPCA; kwargs...) = _apply(model, _M_IncrementalPCA_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export IncrementalPCA
 
 """
@@ -6378,7 +12209,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The factorization matrix H.
@@ -6390,11 +12221,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const NMF = Estimator{:NMF}
 (::Type{Estimator{:NMF}})(; n_components = _UNSET, init = _UNSET, solver = _UNSET, beta_loss = _UNSET, tol = _UNSET, max_iter = _UNSET, random_state = _UNSET, alpha_W = _UNSET, alpha_H = _UNSET, l1_ratio = _UNSET, verbose = _UNSET, shuffle = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:NMF}, (n_components = n_components, init = init, solver = solver, beta_loss = beta_loss, tol = tol, max_iter = max_iter, random_state = random_state, alpha_W = alpha_W, alpha_H = alpha_H, l1_ratio = l1_ratio, verbose = verbose, shuffle = shuffle, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:NMF}}) = false
 _param_names(::Type{Estimator{:NMF}}) = ("n_components", "init", "solver", "beta_loss", "tol", "max_iter", "random_state", "alpha_W", "alpha_H", "l1_ratio", "verbose", "shuffle", "numeric_mode", "device")
 const _A_NMF = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "n_components_" => (0, -1), "n_iter_" => (0, -1), "reconstruction_err_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:NMF}}) = _A_NMF
 _attribute_names(::Type{Estimator{:NMF}}) = (Symbol("components_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("reconstruction_err_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:NMF}}) = ("fit", "fit_transform", "transform", "inverse_transform")
+_methods(::Type{Estimator{:NMF}}) = ("fit", "fit_transform", "transform", "inverse_transform", "get_feature_names_out")
 const _M_NMF_fit = _Method("NMF", "fit", :none, Dict{String,String}("W" => "array|None", "H" => "array|None"))
 fit!(model::NMF, X, y = nothing; kwargs...) = _fit!(model, _M_NMF_fit, X, y, nothing, kwargs)
 const _M_NMF_fit_transform = _Method("NMF", "fit_transform", :k, Dict{String,String}("W" => "array|None", "H" => "array|None"))
@@ -6403,6 +12235,8 @@ const _M_NMF_transform = _Method("NMF", "transform", :k, _NO_TYPES)
 transform(model::NMF, X; kwargs...) = _apply(model, _M_NMF_transform, X, nothing, nothing, kwargs)
 const _M_NMF_inverse_transform = _Method("NMF", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::NMF, X; kwargs...) = _apply(model, _M_NMF_inverse_transform, X, nothing, nothing, kwargs)
+const _M_NMF_get_feature_names_out = _Method("NMF", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::NMF; kwargs...) = _apply(model, _M_NMF_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export NMF
 
 """
@@ -6421,7 +12255,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `fit_transform!`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The random projection matrix.
@@ -6431,11 +12265,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GaussianRandomProjection = Estimator{:GaussianRandomProjection}
 (::Type{Estimator{:GaussianRandomProjection}})(; n_components = _UNSET, eps = _UNSET, compute_inverse_components = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianRandomProjection}, (n_components = n_components, eps = eps, compute_inverse_components = compute_inverse_components, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:GaussianRandomProjection}}) = false
 _param_names(::Type{Estimator{:GaussianRandomProjection}}) = ("n_components", "eps", "compute_inverse_components", "random_state", "numeric_mode", "device")
 const _A_GaussianRandomProjection = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "inverse_components_" => (2, -1), "n_components_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:GaussianRandomProjection}}) = _A_GaussianRandomProjection
 _attribute_names(::Type{Estimator{:GaussianRandomProjection}}) = (Symbol("components_"), Symbol("inverse_components_"), Symbol("n_components_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:GaussianRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform")
+_methods(::Type{Estimator{:GaussianRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform", "get_feature_names_out")
 const _M_GaussianRandomProjection_fit = _Method("GaussianRandomProjection", "fit", :none, _NO_TYPES)
 fit!(model::GaussianRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianRandomProjection_fit, X, y, nothing, kwargs)
 const _M_GaussianRandomProjection_transform = _Method("GaussianRandomProjection", "transform", :k, _NO_TYPES)
@@ -6444,6 +12279,8 @@ const _M_GaussianRandomProjection_fit_transform = _Method("GaussianRandomProject
 fit_transform!(model::GaussianRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianRandomProjection_fit_transform, X, y, nothing, kwargs)
 const _M_GaussianRandomProjection_inverse_transform = _Method("GaussianRandomProjection", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::GaussianRandomProjection, X; kwargs...) = _apply(model, _M_GaussianRandomProjection_inverse_transform, X, nothing, nothing, kwargs)
+const _M_GaussianRandomProjection_get_feature_names_out = _Method("GaussianRandomProjection", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::GaussianRandomProjection; kwargs...) = _apply(model, _M_GaussianRandomProjection_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export GaussianRandomProjection
 
 """
@@ -6464,7 +12301,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `fit_transform!`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The random projection matrix.
@@ -6475,11 +12312,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SparseRandomProjection = Estimator{:SparseRandomProjection}
 (::Type{Estimator{:SparseRandomProjection}})(; n_components = _UNSET, density = _UNSET, eps = _UNSET, dense_output = _UNSET, compute_inverse_components = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SparseRandomProjection}, (n_components = n_components, density = density, eps = eps, dense_output = dense_output, compute_inverse_components = compute_inverse_components, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:SparseRandomProjection}}) = false
 _param_names(::Type{Estimator{:SparseRandomProjection}}) = ("n_components", "density", "eps", "dense_output", "compute_inverse_components", "random_state", "numeric_mode", "device")
 const _A_SparseRandomProjection = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "inverse_components_" => (2, -1), "n_components_" => (0, -1), "density_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SparseRandomProjection}}) = _A_SparseRandomProjection
 _attribute_names(::Type{Estimator{:SparseRandomProjection}}) = (Symbol("components_"), Symbol("inverse_components_"), Symbol("n_components_"), Symbol("density_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:SparseRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform")
+_methods(::Type{Estimator{:SparseRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform", "get_feature_names_out")
 const _M_SparseRandomProjection_fit = _Method("SparseRandomProjection", "fit", :none, _NO_TYPES)
 fit!(model::SparseRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_SparseRandomProjection_fit, X, y, nothing, kwargs)
 const _M_SparseRandomProjection_transform = _Method("SparseRandomProjection", "transform", :k, _NO_TYPES)
@@ -6488,6 +12326,8 @@ const _M_SparseRandomProjection_fit_transform = _Method("SparseRandomProjection"
 fit_transform!(model::SparseRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_SparseRandomProjection_fit_transform, X, y, nothing, kwargs)
 const _M_SparseRandomProjection_inverse_transform = _Method("SparseRandomProjection", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::SparseRandomProjection, X; kwargs...) = _apply(model, _M_SparseRandomProjection_inverse_transform, X, nothing, nothing, kwargs)
+const _M_SparseRandomProjection_get_feature_names_out = _Method("SparseRandomProjection", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::SparseRandomProjection; kwargs...) = _apply(model, _M_SparseRandomProjection_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export SparseRandomProjection
 
 const _T_FastICA = Dict{String,String}("fun_args" => "dict|None", "w_init" => "array|None")
@@ -6513,7 +12353,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The unmixing matrix.
@@ -6526,12 +12366,13 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const FastICA = Estimator{:FastICA}
 (::Type{Estimator{:FastICA}})(; n_components = _UNSET, algorithm = _UNSET, whiten = _UNSET, fun = _UNSET, fun_args = _UNSET, max_iter = _UNSET, tol = _UNSET, w_init = _UNSET, whiten_solver = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:FastICA}, (n_components = n_components, algorithm = algorithm, whiten = whiten, fun = fun, fun_args = fun_args, max_iter = max_iter, tol = tol, w_init = w_init, whiten_solver = whiten_solver, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:FastICA}}) = false
 _param_types(::Type{Estimator{:FastICA}}) = _T_FastICA
 _param_names(::Type{Estimator{:FastICA}}) = ("n_components", "algorithm", "whiten", "fun", "fun_args", "max_iter", "tol", "w_init", "whiten_solver", "random_state", "numeric_mode", "device")
 const _A_FastICA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mixing_" => (2, -1), "whitening_" => (2, -1), "mean_" => (1, -1), "n_iter_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:FastICA}}) = _A_FastICA
 _attribute_names(::Type{Estimator{:FastICA}}) = (Symbol("components_"), Symbol("mixing_"), Symbol("whitening_"), Symbol("mean_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:FastICA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
+_methods(::Type{Estimator{:FastICA}}) = ("fit", "fit_transform", "transform", "inverse_transform", "get_feature_names_out")
 const _M_FastICA_fit = _Method("FastICA", "fit", :none, _NO_TYPES)
 fit!(model::FastICA, X, y = nothing; kwargs...) = _fit!(model, _M_FastICA_fit, X, y, nothing, kwargs)
 const _M_FastICA_fit_transform = _Method("FastICA", "fit_transform", :k, _NO_TYPES)
@@ -6540,6 +12381,8 @@ const _M_FastICA_transform = _Method("FastICA", "transform", :k, _NO_TYPES)
 transform(model::FastICA, X; kwargs...) = _apply(model, _M_FastICA_transform, X, nothing, nothing, kwargs)
 const _M_FastICA_inverse_transform = _Method("FastICA", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::FastICA, X; kwargs...) = _apply(model, _M_FastICA_inverse_transform, X, nothing, nothing, kwargs)
+const _M_FastICA_get_feature_names_out = _Method("FastICA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::FastICA; kwargs...) = _apply(model, _M_FastICA_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export FastICA
 
 const _T_FactorAnalysis = Dict{String,String}("noise_variance_init" => "array|None")
@@ -6564,7 +12407,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`, `transform`, `score_samples`, `score`
+`fit!`, `fit_transform!`, `transform`, `score_samples`, `score`, `get_covariance`, `get_precision`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): Components with maximum variance.
@@ -6577,12 +12420,13 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const FactorAnalysis = Estimator{:FactorAnalysis}
 (::Type{Estimator{:FactorAnalysis}})(; n_components = _UNSET, tol = _UNSET, copy = _UNSET, max_iter = _UNSET, noise_variance_init = _UNSET, svd_method = _UNSET, iterated_power = _UNSET, rotation = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:FactorAnalysis}, (n_components = n_components, tol = tol, copy = copy, max_iter = max_iter, noise_variance_init = noise_variance_init, svd_method = svd_method, iterated_power = iterated_power, rotation = rotation, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:FactorAnalysis}}) = false
 _param_types(::Type{Estimator{:FactorAnalysis}}) = _T_FactorAnalysis
 _param_names(::Type{Estimator{:FactorAnalysis}}) = ("n_components", "tol", "copy", "max_iter", "noise_variance_init", "svd_method", "iterated_power", "rotation", "random_state", "numeric_mode", "device")
 const _A_FactorAnalysis = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "noise_variance_" => (1, -1), "mean_" => (1, -1), "n_iter_" => (0, -1), "loglike_" => (1, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:FactorAnalysis}}) = _A_FactorAnalysis
 _attribute_names(::Type{Estimator{:FactorAnalysis}}) = (Symbol("components_"), Symbol("noise_variance_"), Symbol("mean_"), Symbol("n_iter_"), Symbol("loglike_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:FactorAnalysis}}) = ("fit", "fit_transform", "transform", "score_samples", "score")
+_methods(::Type{Estimator{:FactorAnalysis}}) = ("fit", "fit_transform", "transform", "score_samples", "score", "get_covariance", "get_precision", "get_feature_names_out")
 const _M_FactorAnalysis_fit = _Method("FactorAnalysis", "fit", :none, _NO_TYPES)
 fit!(model::FactorAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_FactorAnalysis_fit, X, y, nothing, kwargs)
 const _M_FactorAnalysis_fit_transform = _Method("FactorAnalysis", "fit_transform", :k, _NO_TYPES)
@@ -6593,6 +12437,12 @@ const _M_FactorAnalysis_score_samples = _Method("FactorAnalysis", "score_samples
 score_samples(model::FactorAnalysis, X; kwargs...) = _apply(model, _M_FactorAnalysis_score_samples, X, nothing, nothing, kwargs)
 const _M_FactorAnalysis_score = _Method("FactorAnalysis", "score", :none, _NO_TYPES)
 score(model::FactorAnalysis, X, y = nothing; kwargs...) = _apply(model, _M_FactorAnalysis_score, X, y, nothing, kwargs)
+const _M_FactorAnalysis_get_covariance = _Method("FactorAnalysis", "get_covariance", :d, _NO_TYPES; call = :result)
+get_covariance(model::FactorAnalysis; kwargs...) = _apply(model, _M_FactorAnalysis_get_covariance, nothing, nothing, nothing, kwargs)
+const _M_FactorAnalysis_get_precision = _Method("FactorAnalysis", "get_precision", :d, _NO_TYPES; call = :result)
+get_precision(model::FactorAnalysis; kwargs...) = _apply(model, _M_FactorAnalysis_get_precision, nothing, nothing, nothing, kwargs)
+const _M_FactorAnalysis_get_feature_names_out = _Method("FactorAnalysis", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::FactorAnalysis; kwargs...) = _apply(model, _M_FactorAnalysis_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export FactorAnalysis
 
 const _T_DictionaryLearning = Dict{String,String}("code_init" => "array|None", "dict_init" => "array|None")
@@ -6626,7 +12476,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The dictionary atoms.
@@ -6636,12 +12486,13 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const DictionaryLearning = Estimator{:DictionaryLearning}
 (::Type{Estimator{:DictionaryLearning}})(; n_components = _UNSET, alpha = _UNSET, max_iter = _UNSET, tol = _UNSET, fit_algorithm = _UNSET, transform_algorithm = _UNSET, transform_n_nonzero_coefs = _UNSET, transform_alpha = _UNSET, n_jobs = _UNSET, code_init = _UNSET, dict_init = _UNSET, callback = _UNSET, verbose = _UNSET, split_sign = _UNSET, random_state = _UNSET, positive_code = _UNSET, positive_dict = _UNSET, transform_max_iter = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DictionaryLearning}, (n_components = n_components, alpha = alpha, max_iter = max_iter, tol = tol, fit_algorithm = fit_algorithm, transform_algorithm = transform_algorithm, transform_n_nonzero_coefs = transform_n_nonzero_coefs, transform_alpha = transform_alpha, n_jobs = n_jobs, code_init = code_init, dict_init = dict_init, callback = callback, verbose = verbose, split_sign = split_sign, random_state = random_state, positive_code = positive_code, positive_dict = positive_dict, transform_max_iter = transform_max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:DictionaryLearning}}) = false
 _param_types(::Type{Estimator{:DictionaryLearning}}) = _T_DictionaryLearning
 _param_names(::Type{Estimator{:DictionaryLearning}}) = ("n_components", "alpha", "max_iter", "tol", "fit_algorithm", "transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "n_jobs", "code_init", "dict_init", "callback", "verbose", "split_sign", "random_state", "positive_code", "positive_dict", "transform_max_iter", "numeric_mode", "device")
 const _A_DictionaryLearning = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "error_" => (1, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:DictionaryLearning}}) = _A_DictionaryLearning
 _attribute_names(::Type{Estimator{:DictionaryLearning}}) = (Symbol("components_"), Symbol("error_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:DictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform")
+_methods(::Type{Estimator{:DictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform", "get_feature_names_out")
 const _M_DictionaryLearning_fit = _Method("DictionaryLearning", "fit", :none, _NO_TYPES)
 fit!(model::DictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_DictionaryLearning_fit, X, y, nothing, kwargs)
 const _M_DictionaryLearning_fit_transform = _Method("DictionaryLearning", "fit_transform", :k, _NO_TYPES)
@@ -6650,6 +12501,8 @@ const _M_DictionaryLearning_transform = _Method("DictionaryLearning", "transform
 transform(model::DictionaryLearning, X; kwargs...) = _apply(model, _M_DictionaryLearning_transform, X, nothing, nothing, kwargs)
 const _M_DictionaryLearning_inverse_transform = _Method("DictionaryLearning", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::DictionaryLearning, X; kwargs...) = _apply(model, _M_DictionaryLearning_inverse_transform, X, nothing, nothing, kwargs)
+const _M_DictionaryLearning_get_feature_names_out = _Method("DictionaryLearning", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::DictionaryLearning; kwargs...) = _apply(model, _M_DictionaryLearning_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export DictionaryLearning
 
 const _T_MiniBatchDictionaryLearning = Dict{String,String}("dict_init" => "array|None")
@@ -6685,7 +12538,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The dictionary atoms.
@@ -6695,12 +12548,13 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MiniBatchDictionaryLearning = Estimator{:MiniBatchDictionaryLearning}
 (::Type{Estimator{:MiniBatchDictionaryLearning}})(; n_components = _UNSET, alpha = _UNSET, max_iter = _UNSET, fit_algorithm = _UNSET, n_jobs = _UNSET, batch_size = _UNSET, shuffle = _UNSET, dict_init = _UNSET, transform_algorithm = _UNSET, transform_n_nonzero_coefs = _UNSET, transform_alpha = _UNSET, verbose = _UNSET, split_sign = _UNSET, random_state = _UNSET, positive_code = _UNSET, positive_dict = _UNSET, transform_max_iter = _UNSET, callback = _UNSET, tol = _UNSET, max_no_improvement = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MiniBatchDictionaryLearning}, (n_components = n_components, alpha = alpha, max_iter = max_iter, fit_algorithm = fit_algorithm, n_jobs = n_jobs, batch_size = batch_size, shuffle = shuffle, dict_init = dict_init, transform_algorithm = transform_algorithm, transform_n_nonzero_coefs = transform_n_nonzero_coefs, transform_alpha = transform_alpha, verbose = verbose, split_sign = split_sign, random_state = random_state, positive_code = positive_code, positive_dict = positive_dict, transform_max_iter = transform_max_iter, callback = callback, tol = tol, max_no_improvement = max_no_improvement, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MiniBatchDictionaryLearning}}) = false
 _param_types(::Type{Estimator{:MiniBatchDictionaryLearning}}) = _T_MiniBatchDictionaryLearning
 _param_names(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("n_components", "alpha", "max_iter", "fit_algorithm", "n_jobs", "batch_size", "shuffle", "dict_init", "transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "verbose", "split_sign", "random_state", "positive_code", "positive_dict", "transform_max_iter", "callback", "tol", "max_no_improvement", "numeric_mode", "device")
 const _A_MiniBatchDictionaryLearning = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "n_iter_" => (0, -1), "n_steps_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:MiniBatchDictionaryLearning}}) = _A_MiniBatchDictionaryLearning
 _attribute_names(::Type{Estimator{:MiniBatchDictionaryLearning}}) = (Symbol("components_"), Symbol("n_iter_"), Symbol("n_steps_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform")
+_methods(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform", "get_feature_names_out")
 const _M_MiniBatchDictionaryLearning_fit = _Method("MiniBatchDictionaryLearning", "fit", :none, _NO_TYPES)
 fit!(model::MiniBatchDictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchDictionaryLearning_fit, X, y, nothing, kwargs)
 const _M_MiniBatchDictionaryLearning_fit_transform = _Method("MiniBatchDictionaryLearning", "fit_transform", :k, _NO_TYPES)
@@ -6709,6 +12563,8 @@ const _M_MiniBatchDictionaryLearning_transform = _Method("MiniBatchDictionaryLea
 transform(model::MiniBatchDictionaryLearning, X; kwargs...) = _apply(model, _M_MiniBatchDictionaryLearning_transform, X, nothing, nothing, kwargs)
 const _M_MiniBatchDictionaryLearning_inverse_transform = _Method("MiniBatchDictionaryLearning", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::MiniBatchDictionaryLearning, X; kwargs...) = _apply(model, _M_MiniBatchDictionaryLearning_inverse_transform, X, nothing, nothing, kwargs)
+const _M_MiniBatchDictionaryLearning_get_feature_names_out = _Method("MiniBatchDictionaryLearning", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::MiniBatchDictionaryLearning; kwargs...) = _apply(model, _M_MiniBatchDictionaryLearning_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export MiniBatchDictionaryLearning
 
 const _T_SparseCoder = Dict{String,String}("dictionary" => "array")
@@ -6741,6 +12597,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SparseCoder = Estimator{:SparseCoder}
 (::Type{Estimator{:SparseCoder}})(; dictionary, transform_algorithm = _UNSET, transform_n_nonzero_coefs = _UNSET, transform_alpha = _UNSET, split_sign = _UNSET, n_jobs = _UNSET, positive_code = _UNSET, transform_max_iter = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SparseCoder}, (dictionary = dictionary, transform_algorithm = transform_algorithm, transform_n_nonzero_coefs = transform_n_nonzero_coefs, transform_alpha = transform_alpha, split_sign = split_sign, n_jobs = n_jobs, positive_code = positive_code, transform_max_iter = transform_max_iter, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:SparseCoder}}) = false
 _param_types(::Type{Estimator{:SparseCoder}}) = _T_SparseCoder
 _param_names(::Type{Estimator{:SparseCoder}}) = ("dictionary", "transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "split_sign", "n_jobs", "positive_code", "transform_max_iter", "numeric_mode", "device")
 const _A_SparseCoder = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "n_components_" => (0, -1), "n_features_in_" => (0, -1))
@@ -6781,7 +12638,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The sparse components.
@@ -6793,12 +12650,13 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SparsePCA = Estimator{:SparsePCA}
 (::Type{Estimator{:SparsePCA}})(; n_components = _UNSET, alpha = _UNSET, ridge_alpha = _UNSET, max_iter = _UNSET, tol = _UNSET, method = _UNSET, n_jobs = _UNSET, U_init = _UNSET, V_init = _UNSET, verbose = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SparsePCA}, (n_components = n_components, alpha = alpha, ridge_alpha = ridge_alpha, max_iter = max_iter, tol = tol, method = method, n_jobs = n_jobs, U_init = U_init, V_init = V_init, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:SparsePCA}}) = false
 _param_types(::Type{Estimator{:SparsePCA}}) = _T_SparsePCA
 _param_names(::Type{Estimator{:SparsePCA}}) = ("n_components", "alpha", "ridge_alpha", "max_iter", "tol", "method", "n_jobs", "U_init", "V_init", "verbose", "random_state", "numeric_mode", "device")
 const _A_SparsePCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mean_" => (1, -1), "n_components_" => (0, -1), "n_iter_" => (0, -1), "error_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SparsePCA}}) = _A_SparsePCA
 _attribute_names(::Type{Estimator{:SparsePCA}}) = (Symbol("components_"), Symbol("mean_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("error_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:SparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
+_methods(::Type{Estimator{:SparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform", "get_feature_names_out")
 const _M_SparsePCA_fit = _Method("SparsePCA", "fit", :none, _NO_TYPES)
 fit!(model::SparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_SparsePCA_fit, X, y, nothing, kwargs)
 const _M_SparsePCA_fit_transform = _Method("SparsePCA", "fit_transform", :k, _NO_TYPES)
@@ -6807,6 +12665,8 @@ const _M_SparsePCA_transform = _Method("SparsePCA", "transform", :k, _NO_TYPES)
 transform(model::SparsePCA, X; kwargs...) = _apply(model, _M_SparsePCA_transform, X, nothing, nothing, kwargs)
 const _M_SparsePCA_inverse_transform = _Method("SparsePCA", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::SparsePCA, X; kwargs...) = _apply(model, _M_SparsePCA_inverse_transform, X, nothing, nothing, kwargs)
+const _M_SparsePCA_get_feature_names_out = _Method("SparsePCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::SparsePCA; kwargs...) = _apply(model, _M_SparsePCA_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export SparsePCA
 
 """
@@ -6834,7 +12694,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The sparse components.
@@ -6845,11 +12705,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MiniBatchSparsePCA = Estimator{:MiniBatchSparsePCA}
 (::Type{Estimator{:MiniBatchSparsePCA}})(; n_components = _UNSET, alpha = _UNSET, ridge_alpha = _UNSET, max_iter = _UNSET, callback = _UNSET, batch_size = _UNSET, verbose = _UNSET, shuffle = _UNSET, n_jobs = _UNSET, method = _UNSET, random_state = _UNSET, tol = _UNSET, max_no_improvement = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MiniBatchSparsePCA}, (n_components = n_components, alpha = alpha, ridge_alpha = ridge_alpha, max_iter = max_iter, callback = callback, batch_size = batch_size, verbose = verbose, shuffle = shuffle, n_jobs = n_jobs, method = method, random_state = random_state, tol = tol, max_no_improvement = max_no_improvement, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MiniBatchSparsePCA}}) = false
 _param_names(::Type{Estimator{:MiniBatchSparsePCA}}) = ("n_components", "alpha", "ridge_alpha", "max_iter", "callback", "batch_size", "verbose", "shuffle", "n_jobs", "method", "random_state", "tol", "max_no_improvement", "numeric_mode", "device")
 const _A_MiniBatchSparsePCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mean_" => (1, -1), "n_components_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:MiniBatchSparsePCA}}) = _A_MiniBatchSparsePCA
 _attribute_names(::Type{Estimator{:MiniBatchSparsePCA}}) = (Symbol("components_"), Symbol("mean_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:MiniBatchSparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
+_methods(::Type{Estimator{:MiniBatchSparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform", "get_feature_names_out")
 const _M_MiniBatchSparsePCA_fit = _Method("MiniBatchSparsePCA", "fit", :none, _NO_TYPES)
 fit!(model::MiniBatchSparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchSparsePCA_fit, X, y, nothing, kwargs)
 const _M_MiniBatchSparsePCA_fit_transform = _Method("MiniBatchSparsePCA", "fit_transform", :k, _NO_TYPES)
@@ -6858,6 +12719,8 @@ const _M_MiniBatchSparsePCA_transform = _Method("MiniBatchSparsePCA", "transform
 transform(model::MiniBatchSparsePCA, X; kwargs...) = _apply(model, _M_MiniBatchSparsePCA_transform, X, nothing, nothing, kwargs)
 const _M_MiniBatchSparsePCA_inverse_transform = _Method("MiniBatchSparsePCA", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::MiniBatchSparsePCA, X; kwargs...) = _apply(model, _M_MiniBatchSparsePCA_inverse_transform, X, nothing, nothing, kwargs)
+const _M_MiniBatchSparsePCA_get_feature_names_out = _Method("MiniBatchSparsePCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::MiniBatchSparsePCA; kwargs...) = _apply(model, _M_MiniBatchSparsePCA_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export MiniBatchSparsePCA
 
 """
@@ -6876,7 +12739,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `score`, `mahalanobis`
+`fit!`, `score`, `mahalanobis`, `get_precision`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `location_` ([d]): The robust location.
@@ -6891,17 +12754,20 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MinCovDet = Estimator{:MinCovDet}
 (::Type{Estimator{:MinCovDet}})(; store_precision = _UNSET, assume_centered = _UNSET, support_fraction = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MinCovDet}, (store_precision = store_precision, assume_centered = assume_centered, support_fraction = support_fraction, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MinCovDet}}) = false
 _param_names(::Type{Estimator{:MinCovDet}}) = ("store_precision", "assume_centered", "support_fraction", "random_state", "numeric_mode", "device")
 const _A_MinCovDet = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "precision_" => (2, -1), "raw_location_" => (1, -1), "raw_covariance_" => (2, -1), "covariance_" => (2, -1), "dist_" => (1, -1), "raw_support_" => (1, -1), "support_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:MinCovDet}}) = _A_MinCovDet
 _attribute_names(::Type{Estimator{:MinCovDet}}) = (Symbol("location_"), Symbol("precision_"), Symbol("raw_location_"), Symbol("raw_covariance_"), Symbol("covariance_"), Symbol("dist_"), Symbol("raw_support_"), Symbol("support_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:MinCovDet}}) = ("fit", "score", "mahalanobis")
+_methods(::Type{Estimator{:MinCovDet}}) = ("fit", "score", "mahalanobis", "get_precision")
 const _M_MinCovDet_fit = _Method("MinCovDet", "fit", :none, _NO_TYPES)
 fit!(model::MinCovDet, X, y = nothing; kwargs...) = _fit!(model, _M_MinCovDet_fit, X, y, nothing, kwargs)
 const _M_MinCovDet_score = _Method("MinCovDet", "score", :none, _NO_TYPES)
 score(model::MinCovDet, X, y = nothing; kwargs...) = _apply(model, _M_MinCovDet_score, X, y, nothing, kwargs)
 const _M_MinCovDet_mahalanobis = _Method("MinCovDet", "mahalanobis", :one, _NO_TYPES)
 mahalanobis(model::MinCovDet, X; kwargs...) = _apply(model, _M_MinCovDet_mahalanobis, X, nothing, nothing, kwargs)
+const _M_MinCovDet_get_precision = _Method("MinCovDet", "get_precision", :d, _NO_TYPES; call = :result)
+get_precision(model::MinCovDet; kwargs...) = _apply(model, _M_MinCovDet_get_precision, nothing, nothing, nothing, kwargs)
 export MinCovDet
 
 """
@@ -6921,7 +12787,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `fit_predict!`, `decision_function`, `score_samples`, `mahalanobis`
+`fit!`, `predict`, `fit_predict!`, `decision_function`, `score_samples`, `mahalanobis`, `get_precision`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `location_` ([d]): The robust location.
@@ -6937,11 +12803,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const EllipticEnvelope = Estimator{:EllipticEnvelope}
 (::Type{Estimator{:EllipticEnvelope}})(; store_precision = _UNSET, assume_centered = _UNSET, support_fraction = _UNSET, contamination = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:EllipticEnvelope}, (store_precision = store_precision, assume_centered = assume_centered, support_fraction = support_fraction, contamination = contamination, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:EllipticEnvelope}}) = false
 _param_names(::Type{Estimator{:EllipticEnvelope}}) = ("store_precision", "assume_centered", "support_fraction", "contamination", "random_state", "numeric_mode", "device")
 const _A_EllipticEnvelope = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "precision_" => (2, -1), "raw_location_" => (1, -1), "raw_covariance_" => (2, -1), "covariance_" => (2, -1), "dist_" => (1, -1), "raw_support_" => (1, -1), "support_" => (1, -1), "offset_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:EllipticEnvelope}}) = _A_EllipticEnvelope
 _attribute_names(::Type{Estimator{:EllipticEnvelope}}) = (Symbol("location_"), Symbol("precision_"), Symbol("raw_location_"), Symbol("raw_covariance_"), Symbol("covariance_"), Symbol("dist_"), Symbol("raw_support_"), Symbol("support_"), Symbol("offset_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:EllipticEnvelope}}) = ("fit", "predict", "fit_predict", "decision_function", "score_samples", "mahalanobis")
+_methods(::Type{Estimator{:EllipticEnvelope}}) = ("fit", "predict", "fit_predict", "decision_function", "score_samples", "mahalanobis", "get_precision")
 const _M_EllipticEnvelope_fit = _Method("EllipticEnvelope", "fit", :none, _NO_TYPES)
 fit!(model::EllipticEnvelope, X, y = nothing; kwargs...) = _fit!(model, _M_EllipticEnvelope_fit, X, y, nothing, kwargs)
 const _M_EllipticEnvelope_predict = _Method("EllipticEnvelope", "predict", :one, _NO_TYPES)
@@ -6954,6 +12821,8 @@ const _M_EllipticEnvelope_score_samples = _Method("EllipticEnvelope", "score_sam
 score_samples(model::EllipticEnvelope, X; kwargs...) = _apply(model, _M_EllipticEnvelope_score_samples, X, nothing, nothing, kwargs)
 const _M_EllipticEnvelope_mahalanobis = _Method("EllipticEnvelope", "mahalanobis", :one, _NO_TYPES)
 mahalanobis(model::EllipticEnvelope, X; kwargs...) = _apply(model, _M_EllipticEnvelope_mahalanobis, X, nothing, nothing, kwargs)
+const _M_EllipticEnvelope_get_precision = _Method("EllipticEnvelope", "get_precision", :d, _NO_TYPES; call = :result)
+get_precision(model::EllipticEnvelope; kwargs...) = _apply(model, _M_EllipticEnvelope_get_precision, nothing, nothing, nothing, kwargs)
 export EllipticEnvelope
 
 """
@@ -6984,7 +12853,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `partial_fit!`, `transform`, `fit_transform!`, `score`, `perplexity`
+`fit!`, `partial_fit!`, `transform`, `fit_transform!`, `score`, `perplexity`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): Variational parameters of the topic-word distribution.
@@ -6998,11 +12867,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LatentDirichletAllocation = Estimator{:LatentDirichletAllocation}
 (::Type{Estimator{:LatentDirichletAllocation}})(; n_components = _UNSET, doc_topic_prior = _UNSET, topic_word_prior = _UNSET, learning_method = _UNSET, learning_decay = _UNSET, learning_offset = _UNSET, max_iter = _UNSET, batch_size = _UNSET, evaluate_every = _UNSET, total_samples = _UNSET, perp_tol = _UNSET, mean_change_tol = _UNSET, max_doc_update_iter = _UNSET, n_jobs = _UNSET, verbose = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LatentDirichletAllocation}, (n_components = n_components, doc_topic_prior = doc_topic_prior, topic_word_prior = topic_word_prior, learning_method = learning_method, learning_decay = learning_decay, learning_offset = learning_offset, max_iter = max_iter, batch_size = batch_size, evaluate_every = evaluate_every, total_samples = total_samples, perp_tol = perp_tol, mean_change_tol = mean_change_tol, max_doc_update_iter = max_doc_update_iter, n_jobs = n_jobs, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:LatentDirichletAllocation}}) = false
 _param_names(::Type{Estimator{:LatentDirichletAllocation}}) = ("n_components", "doc_topic_prior", "topic_word_prior", "learning_method", "learning_decay", "learning_offset", "max_iter", "batch_size", "evaluate_every", "total_samples", "perp_tol", "mean_change_tol", "max_doc_update_iter", "n_jobs", "verbose", "random_state", "numeric_mode", "device")
 const _A_LatentDirichletAllocation = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "exp_dirichlet_component_" => (2, -1), "n_iter_" => (0, -1), "n_batch_iter_" => (0, -1), "bound_" => (0, -1), "doc_topic_prior_" => (0, -1), "topic_word_prior_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:LatentDirichletAllocation}}) = _A_LatentDirichletAllocation
 _attribute_names(::Type{Estimator{:LatentDirichletAllocation}}) = (Symbol("components_"), Symbol("exp_dirichlet_component_"), Symbol("n_iter_"), Symbol("n_batch_iter_"), Symbol("bound_"), Symbol("doc_topic_prior_"), Symbol("topic_word_prior_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:LatentDirichletAllocation}}) = ("fit", "partial_fit", "transform", "fit_transform", "score", "perplexity")
+_methods(::Type{Estimator{:LatentDirichletAllocation}}) = ("fit", "partial_fit", "transform", "fit_transform", "score", "perplexity", "get_feature_names_out")
 const _M_LatentDirichletAllocation_fit = _Method("LatentDirichletAllocation", "fit", :none, _NO_TYPES)
 fit!(model::LatentDirichletAllocation, X, y = nothing; kwargs...) = _fit!(model, _M_LatentDirichletAllocation_fit, X, y, nothing, kwargs)
 const _M_LatentDirichletAllocation_partial_fit = _Method("LatentDirichletAllocation", "partial_fit", :none, _NO_TYPES)
@@ -7015,6 +12885,8 @@ const _M_LatentDirichletAllocation_score = _Method("LatentDirichletAllocation", 
 score(model::LatentDirichletAllocation, X, y = nothing; kwargs...) = _apply(model, _M_LatentDirichletAllocation_score, X, y, nothing, kwargs)
 const _M_LatentDirichletAllocation_perplexity = _Method("LatentDirichletAllocation", "perplexity", :none, _NO_TYPES)
 perplexity(model::LatentDirichletAllocation, X; kwargs...) = _apply(model, _M_LatentDirichletAllocation_perplexity, X, nothing, nothing, kwargs)
+const _M_LatentDirichletAllocation_get_feature_names_out = _Method("LatentDirichletAllocation", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::LatentDirichletAllocation; kwargs...) = _apply(model, _M_LatentDirichletAllocation_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export LatentDirichletAllocation
 
 const _T_Isomap = Dict{String,String}("metric_params" => "dict|None")
@@ -7042,7 +12914,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`, `transform`
+`fit!`, `fit_transform!`, `transform`, `reconstruction_error`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `embedding_` ([n,c]): The embedding of the training rows.
@@ -7052,18 +12924,23 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Isomap = Estimator{:Isomap}
 (::Type{Estimator{:Isomap}})(; n_neighbors = _UNSET, radius = _UNSET, n_components = _UNSET, eigen_solver = _UNSET, tol = _UNSET, max_iter = _UNSET, path_method = _UNSET, neighbors_algorithm = _UNSET, n_jobs = _UNSET, metric = _UNSET, p = _UNSET, metric_params = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Isomap}, (n_neighbors = n_neighbors, radius = radius, n_components = n_components, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, path_method = path_method, neighbors_algorithm = neighbors_algorithm, n_jobs = n_jobs, metric = metric, p = p, metric_params = metric_params, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:Isomap}}) = false
 _param_types(::Type{Estimator{:Isomap}}) = _T_Isomap
 _param_names(::Type{Estimator{:Isomap}}) = ("n_neighbors", "radius", "n_components", "eigen_solver", "tol", "max_iter", "path_method", "neighbors_algorithm", "n_jobs", "metric", "p", "metric_params", "numeric_mode", "device")
 const _A_Isomap = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "dist_matrix_" => (2, -1), "n_connected_components_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:Isomap}}) = _A_Isomap
 _attribute_names(::Type{Estimator{:Isomap}}) = (Symbol("embedding_"), Symbol("dist_matrix_"), Symbol("n_connected_components_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:Isomap}}) = ("fit", "fit_transform", "transform")
+_methods(::Type{Estimator{:Isomap}}) = ("fit", "fit_transform", "transform", "reconstruction_error", "get_feature_names_out")
 const _M_Isomap_fit = _Method("Isomap", "fit", :none, _NO_TYPES)
 fit!(model::Isomap, X, y = nothing; kwargs...) = _fit!(model, _M_Isomap_fit, X, y, nothing, kwargs)
 const _M_Isomap_fit_transform = _Method("Isomap", "fit_transform", :k, _NO_TYPES)
 fit_transform!(model::Isomap, X, y = nothing; kwargs...) = _fit!(model, _M_Isomap_fit_transform, X, y, nothing, kwargs)
 const _M_Isomap_transform = _Method("Isomap", "transform", :k, _NO_TYPES)
 transform(model::Isomap, X; kwargs...) = _apply(model, _M_Isomap_transform, X, nothing, nothing, kwargs)
+const _M_Isomap_reconstruction_error = _Method("Isomap", "reconstruction_error", :none, _NO_TYPES)
+reconstruction_error(model::Isomap; kwargs...) = _apply(model, _M_Isomap_reconstruction_error, nothing, nothing, nothing, kwargs)
+const _M_Isomap_get_feature_names_out = _Method("Isomap", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::Isomap; kwargs...) = _apply(model, _M_Isomap_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export Isomap
 
 """
@@ -7090,7 +12967,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_transform!`, `transform`
+`fit!`, `fit_transform!`, `transform`, `get_feature_names_out`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `embedding_` ([n,c]): The embedding of the training rows.
@@ -7099,17 +12976,20 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LocallyLinearEmbedding = Estimator{:LocallyLinearEmbedding}
 (::Type{Estimator{:LocallyLinearEmbedding}})(; n_neighbors = _UNSET, n_components = _UNSET, reg = _UNSET, eigen_solver = _UNSET, tol = _UNSET, max_iter = _UNSET, method = _UNSET, hessian_tol = _UNSET, modified_tol = _UNSET, neighbors_algorithm = _UNSET, random_state = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LocallyLinearEmbedding}, (n_neighbors = n_neighbors, n_components = n_components, reg = reg, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, method = method, hessian_tol = hessian_tol, modified_tol = modified_tol, neighbors_algorithm = neighbors_algorithm, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:LocallyLinearEmbedding}}) = false
 _param_names(::Type{Estimator{:LocallyLinearEmbedding}}) = ("n_neighbors", "n_components", "reg", "eigen_solver", "tol", "max_iter", "method", "hessian_tol", "modified_tol", "neighbors_algorithm", "random_state", "n_jobs", "numeric_mode", "device")
 const _A_LocallyLinearEmbedding = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "reconstruction_error_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:LocallyLinearEmbedding}}) = _A_LocallyLinearEmbedding
 _attribute_names(::Type{Estimator{:LocallyLinearEmbedding}}) = (Symbol("embedding_"), Symbol("reconstruction_error_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:LocallyLinearEmbedding}}) = ("fit", "fit_transform", "transform")
+_methods(::Type{Estimator{:LocallyLinearEmbedding}}) = ("fit", "fit_transform", "transform", "get_feature_names_out")
 const _M_LocallyLinearEmbedding_fit = _Method("LocallyLinearEmbedding", "fit", :none, _NO_TYPES)
 fit!(model::LocallyLinearEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_LocallyLinearEmbedding_fit, X, y, nothing, kwargs)
 const _M_LocallyLinearEmbedding_fit_transform = _Method("LocallyLinearEmbedding", "fit_transform", :k, _NO_TYPES)
 fit_transform!(model::LocallyLinearEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_LocallyLinearEmbedding_fit_transform, X, y, nothing, kwargs)
 const _M_LocallyLinearEmbedding_transform = _Method("LocallyLinearEmbedding", "transform", :k, _NO_TYPES)
 transform(model::LocallyLinearEmbedding, X; kwargs...) = _apply(model, _M_LocallyLinearEmbedding_transform, X, nothing, nothing, kwargs)
+const _M_LocallyLinearEmbedding_get_feature_names_out = _Method("LocallyLinearEmbedding", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names, outputs = String["names"])
+get_feature_names_out(model::LocallyLinearEmbedding; kwargs...) = _apply(model, _M_LocallyLinearEmbedding_get_feature_names_out, nothing, nothing, nothing, kwargs)
 export LocallyLinearEmbedding
 
 const _T_MDS = Dict{String,String}("metric_params" => "dict|None")
@@ -7148,6 +13028,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const MDS = Estimator{:MDS}
 (::Type{Estimator{:MDS}})(; n_components = _UNSET, metric_mds = _UNSET, n_init = _UNSET, init = _UNSET, max_iter = _UNSET, verbose = _UNSET, eps = _UNSET, n_jobs = _UNSET, random_state = _UNSET, metric = _UNSET, metric_params = _UNSET, normalized_stress = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MDS}, (n_components = n_components, metric_mds = metric_mds, n_init = n_init, init = init, max_iter = max_iter, verbose = verbose, eps = eps, n_jobs = n_jobs, random_state = random_state, metric = metric, metric_params = metric_params, normalized_stress = normalized_stress, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:MDS}}) = false
 _param_types(::Type{Estimator{:MDS}}) = _T_MDS
 _param_names(::Type{Estimator{:MDS}}) = ("n_components", "metric_mds", "n_init", "init", "max_iter", "verbose", "eps", "n_jobs", "random_state", "metric", "metric_params", "normalized_stress", "numeric_mode", "device")
 const _A_MDS = Dict{String,Tuple{Int64,Int64}}("dissimilarity_matrix_" => (2, -1), "embedding_" => (2, -1), "stress_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
@@ -7186,6 +13067,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ClassicalMDS = Estimator{:ClassicalMDS}
 (::Type{Estimator{:ClassicalMDS}})(; n_components = _UNSET, metric = _UNSET, metric_params = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ClassicalMDS}, (n_components = n_components, metric = metric, metric_params = metric_params, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:ClassicalMDS}}) = false
 _param_types(::Type{Estimator{:ClassicalMDS}}) = _T_ClassicalMDS
 _param_names(::Type{Estimator{:ClassicalMDS}}) = ("n_components", "metric", "metric_params", "numeric_mode", "device")
 const _A_ClassicalMDS = Dict{String,Tuple{Int64,Int64}}("dissimilarity_matrix_" => (2, -1), "eigenvalues_" => (1, -1), "embedding_" => (2, -1), "n_features_in_" => (0, -1))
@@ -7218,7 +13100,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`
+`fit!`, `recommend`, `similar_items`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `user_factors` ([n,f]): The user factors.
@@ -7230,13 +13112,18 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const AlternatingLeastSquares = Estimator{:AlternatingLeastSquares}
 (::Type{Estimator{:AlternatingLeastSquares}})(; factors = _UNSET, regularization = _UNSET, alpha = _UNSET, iterations = _UNSET, use_cg = _UNSET, calculate_training_loss = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, cg_steps = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AlternatingLeastSquares}, (factors = factors, regularization = regularization, alpha = alpha, iterations = iterations, use_cg = use_cg, calculate_training_loss = calculate_training_loss, random_state = random_state, numeric_mode = numeric_mode, cg_steps = cg_steps, device = device), kwargs)
+_model_file(::Type{Estimator{:AlternatingLeastSquares}}) = false
 _param_names(::Type{Estimator{:AlternatingLeastSquares}}) = ("factors", "regularization", "alpha", "iterations", "use_cg", "calculate_training_loss", "random_state", "numeric_mode", "cg_steps", "device")
 const _A_AlternatingLeastSquares = Dict{String,Tuple{Int64,Int64}}("user_factors" => (2, -1), "user_factors_" => (2, -1), "item_factors" => (2, -1), "item_factors_" => (2, -1), "training_loss_" => (1, -1), "fit_loop_" => (1, -1))
 _attributes(::Type{Estimator{:AlternatingLeastSquares}}) = _A_AlternatingLeastSquares
 _attribute_names(::Type{Estimator{:AlternatingLeastSquares}}) = (Symbol("user_factors"), Symbol("user_factors_"), Symbol("item_factors"), Symbol("item_factors_"), Symbol("training_loss_"), Symbol("fit_loop_"))
-_methods(::Type{Estimator{:AlternatingLeastSquares}}) = ("fit",)
+_methods(::Type{Estimator{:AlternatingLeastSquares}}) = ("fit", "recommend", "similar_items")
 const _M_AlternatingLeastSquares_fit = _Method("AlternatingLeastSquares", "fit", :none, _NO_TYPES)
 fit!(model::AlternatingLeastSquares, X, y = nothing; kwargs...) = _fit!(model, _M_AlternatingLeastSquares_fit, X, y, nothing, kwargs)
+const _M_AlternatingLeastSquares_recommend = _Method("AlternatingLeastSquares", "recommend", :none, Dict{String,String}("user_items" => "array|None"); call = :result, outputs = String["ids", "scores"])
+recommend(model::AlternatingLeastSquares; kwargs...) = _apply(model, _M_AlternatingLeastSquares_recommend, nothing, nothing, nothing, kwargs)
+const _M_AlternatingLeastSquares_similar_items = _Method("AlternatingLeastSquares", "similar_items", :none, _NO_TYPES; call = :result, outputs = String["ids", "scores"])
+similar_items(model::AlternatingLeastSquares; kwargs...) = _apply(model, _M_AlternatingLeastSquares_similar_items, nothing, nothing, nothing, kwargs)
 export AlternatingLeastSquares
 
 """
@@ -7268,6 +13155,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PoissonRegressor = Estimator{:PoissonRegressor}
 (::Type{Estimator{:PoissonRegressor}})(; alpha = _UNSET, fit_intercept = _UNSET, solver = _UNSET, max_iter = _UNSET, tol = _UNSET, warm_start = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PoissonRegressor}, (alpha = alpha, fit_intercept = fit_intercept, solver = solver, max_iter = max_iter, tol = tol, warm_start = warm_start, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:PoissonRegressor}}) = false
 _param_names(::Type{Estimator{:PoissonRegressor}}) = ("alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device")
 const _A_PoissonRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:PoissonRegressor}}) = _A_PoissonRegressor
@@ -7310,6 +13198,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const GammaRegressor = Estimator{:GammaRegressor}
 (::Type{Estimator{:GammaRegressor}})(; alpha = _UNSET, fit_intercept = _UNSET, solver = _UNSET, max_iter = _UNSET, tol = _UNSET, warm_start = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GammaRegressor}, (alpha = alpha, fit_intercept = fit_intercept, solver = solver, max_iter = max_iter, tol = tol, warm_start = warm_start, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:GammaRegressor}}) = false
 _param_names(::Type{Estimator{:GammaRegressor}}) = ("alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device")
 const _A_GammaRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:GammaRegressor}}) = _A_GammaRegressor
@@ -7354,6 +13243,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const TweedieRegressor = Estimator{:TweedieRegressor}
 (::Type{Estimator{:TweedieRegressor}})(; power = _UNSET, alpha = _UNSET, fit_intercept = _UNSET, link = _UNSET, solver = _UNSET, max_iter = _UNSET, tol = _UNSET, warm_start = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TweedieRegressor}, (power = power, alpha = alpha, fit_intercept = fit_intercept, link = link, solver = solver, max_iter = max_iter, tol = tol, warm_start = warm_start, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:TweedieRegressor}}) = false
 _param_names(::Type{Estimator{:TweedieRegressor}}) = ("power", "alpha", "fit_intercept", "link", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device")
 const _A_TweedieRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:TweedieRegressor}}) = _A_TweedieRegressor
@@ -7397,6 +13287,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const HuberRegressor = Estimator{:HuberRegressor}
 (::Type{Estimator{:HuberRegressor}})(; epsilon = _UNSET, max_iter = _UNSET, alpha = _UNSET, warm_start = _UNSET, fit_intercept = _UNSET, tol = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:HuberRegressor}, (epsilon = epsilon, max_iter = max_iter, alpha = alpha, warm_start = warm_start, fit_intercept = fit_intercept, tol = tol, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:HuberRegressor}}) = false
 _param_names(::Type{Estimator{:HuberRegressor}}) = ("epsilon", "max_iter", "alpha", "warm_start", "fit_intercept", "tol", "numeric_mode", "device")
 const _A_HuberRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "scale_" => (0, -1), "n_iter_" => (0, -1), "outliers_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:HuberRegressor}}) = _A_HuberRegressor
@@ -7447,6 +13338,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const BayesianRidge = Estimator{:BayesianRidge}
 (::Type{Estimator{:BayesianRidge}})(; max_iter = _UNSET, tol = _UNSET, alpha_1 = _UNSET, alpha_2 = _UNSET, lambda_1 = _UNSET, lambda_2 = _UNSET, alpha_init = _UNSET, lambda_init = _UNSET, compute_score = _UNSET, fit_intercept = _UNSET, copy_X = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BayesianRidge}, (max_iter = max_iter, tol = tol, alpha_1 = alpha_1, alpha_2 = alpha_2, lambda_1 = lambda_1, lambda_2 = lambda_2, alpha_init = alpha_init, lambda_init = lambda_init, compute_score = compute_score, fit_intercept = fit_intercept, copy_X = copy_X, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:BayesianRidge}}) = false
 _param_names(::Type{Estimator{:BayesianRidge}}) = ("max_iter", "tol", "alpha_1", "alpha_2", "lambda_1", "lambda_2", "alpha_init", "lambda_init", "compute_score", "fit_intercept", "copy_X", "verbose", "numeric_mode", "device")
 const _A_BayesianRidge = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "lambda_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "X_offset_" => (1, -1))
 _attributes(::Type{Estimator{:BayesianRidge}}) = _A_BayesianRidge
@@ -7497,6 +13389,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ARDRegression = Estimator{:ARDRegression}
 (::Type{Estimator{:ARDRegression}})(; max_iter = _UNSET, tol = _UNSET, alpha_1 = _UNSET, alpha_2 = _UNSET, lambda_1 = _UNSET, lambda_2 = _UNSET, compute_score = _UNSET, threshold_lambda = _UNSET, fit_intercept = _UNSET, copy_X = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ARDRegression}, (max_iter = max_iter, tol = tol, alpha_1 = alpha_1, alpha_2 = alpha_2, lambda_1 = lambda_1, lambda_2 = lambda_2, compute_score = compute_score, threshold_lambda = threshold_lambda, fit_intercept = fit_intercept, copy_X = copy_X, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:ARDRegression}}) = false
 _param_names(::Type{Estimator{:ARDRegression}}) = ("max_iter", "tol", "alpha_1", "alpha_2", "lambda_1", "lambda_2", "compute_score", "threshold_lambda", "fit_intercept", "copy_X", "verbose", "numeric_mode", "device")
 const _A_ARDRegression = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "lambda_" => (1, -1), "sigma_" => (2, -1), "X_offset_" => (1, -1))
 _attributes(::Type{Estimator{:ARDRegression}}) = _A_ARDRegression
@@ -7543,6 +13436,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Lars = Estimator{:Lars}
 (::Type{Estimator{:Lars}})(; fit_intercept = _UNSET, verbose = _UNSET, precompute = _UNSET, n_nonzero_coefs = _UNSET, eps = _UNSET, copy_X = _UNSET, fit_path = _UNSET, jitter = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Lars}, (fit_intercept = fit_intercept, verbose = verbose, precompute = precompute, n_nonzero_coefs = n_nonzero_coefs, eps = eps, copy_X = copy_X, fit_path = fit_path, jitter = jitter, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:Lars}}) = false
 _param_names(::Type{Estimator{:Lars}}) = ("fit_intercept", "verbose", "precompute", "n_nonzero_coefs", "eps", "copy_X", "fit_path", "jitter", "random_state", "numeric_mode", "device")
 const _A_Lars = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "alpha_" => (0, -1), "n_features_in_" => (0, -1), "active_" => (1, -1))
 _attributes(::Type{Estimator{:Lars}}) = _A_Lars
@@ -7591,6 +13485,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LassoLars = Estimator{:LassoLars}
 (::Type{Estimator{:LassoLars}})(; alpha = _UNSET, fit_intercept = _UNSET, verbose = _UNSET, precompute = _UNSET, max_iter = _UNSET, eps = _UNSET, copy_X = _UNSET, fit_path = _UNSET, positive = _UNSET, jitter = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LassoLars}, (alpha = alpha, fit_intercept = fit_intercept, verbose = verbose, precompute = precompute, max_iter = max_iter, eps = eps, copy_X = copy_X, fit_path = fit_path, positive = positive, jitter = jitter, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:LassoLars}}) = false
 _param_names(::Type{Estimator{:LassoLars}}) = ("alpha", "fit_intercept", "verbose", "precompute", "max_iter", "eps", "copy_X", "fit_path", "positive", "jitter", "random_state", "numeric_mode", "device")
 const _A_LassoLars = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "alpha_" => (0, -1), "n_features_in_" => (0, -1), "active_" => (1, -1))
 _attributes(::Type{Estimator{:LassoLars}}) = _A_LassoLars
@@ -7634,6 +13529,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const QuantileRegressor = Estimator{:QuantileRegressor}
 (::Type{Estimator{:QuantileRegressor}})(; quantile = _UNSET, alpha = _UNSET, fit_intercept = _UNSET, solver = _UNSET, solver_options = _UNSET, max_iter = _UNSET, tol = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:QuantileRegressor}, (quantile = quantile, alpha = alpha, fit_intercept = fit_intercept, solver = solver, solver_options = solver_options, max_iter = max_iter, tol = tol, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:QuantileRegressor}}) = false
 _param_types(::Type{Estimator{:QuantileRegressor}}) = _T_QuantileRegressor
 _param_names(::Type{Estimator{:QuantileRegressor}}) = ("quantile", "alpha", "fit_intercept", "solver", "solver_options", "max_iter", "tol", "numeric_mode", "device")
 const _A_QuantileRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
@@ -7680,6 +13576,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RidgeClassifier = Estimator{:RidgeClassifier}
 (::Type{Estimator{:RidgeClassifier}})(; alpha = _UNSET, fit_intercept = _UNSET, copy_X = _UNSET, max_iter = _UNSET, tol = _UNSET, class_weight = _UNSET, solver = _UNSET, positive = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RidgeClassifier}, (alpha = alpha, fit_intercept = fit_intercept, copy_X = copy_X, max_iter = max_iter, tol = tol, class_weight = class_weight, solver = solver, positive = positive, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:RidgeClassifier}}) = false
 _param_types(::Type{Estimator{:RidgeClassifier}}) = _T_RidgeClassifier
 _param_names(::Type{Estimator{:RidgeClassifier}}) = ("alpha", "fit_intercept", "copy_X", "max_iter", "tol", "class_weight", "solver", "positive", "random_state", "numeric_mode", "device")
 const _A_RidgeClassifier = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1))
@@ -7728,6 +13625,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const RidgeCV = Estimator{:RidgeCV}
 (::Type{Estimator{:RidgeCV}})(; alphas = _UNSET, fit_intercept = _UNSET, scoring = _UNSET, cv = _UNSET, gcv_mode = _UNSET, store_cv_results = _UNSET, alpha_per_target = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RidgeCV}, (alphas = alphas, fit_intercept = fit_intercept, scoring = scoring, cv = cv, gcv_mode = gcv_mode, store_cv_results = store_cv_results, alpha_per_target = alpha_per_target, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:RidgeCV}}) = false
 _param_types(::Type{Estimator{:RidgeCV}}) = _T_RidgeCV
 _param_names(::Type{Estimator{:RidgeCV}}) = ("alphas", "fit_intercept", "scoring", "cv", "gcv_mode", "store_cv_results", "alpha_per_target", "numeric_mode", "device")
 const _A_RidgeCV = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "best_score_" => (0, -1), "n_features_in_" => (0, -1), "cv_results_" => (1, -1))
@@ -7782,6 +13680,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LassoCV = Estimator{:LassoCV}
 (::Type{Estimator{:LassoCV}})(; eps = _UNSET, n_alphas = _UNSET, alphas = _UNSET, fit_intercept = _UNSET, precompute = _UNSET, max_iter = _UNSET, tol = _UNSET, copy_X = _UNSET, cv = _UNSET, verbose = _UNSET, n_jobs = _UNSET, positive = _UNSET, random_state = _UNSET, selection = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LassoCV}, (eps = eps, n_alphas = n_alphas, alphas = alphas, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, tol = tol, copy_X = copy_X, cv = cv, verbose = verbose, n_jobs = n_jobs, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:LassoCV}}) = false
 _param_types(::Type{Estimator{:LassoCV}}) = _T_LassoCV
 _param_names(::Type{Estimator{:LassoCV}}) = ("eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "copy_X", "cv", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device")
 const _A_LassoCV = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "alphas_" => (1, -1), "mse_path_" => (2, -1))
@@ -7838,6 +13737,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ElasticNetCV = Estimator{:ElasticNetCV}
 (::Type{Estimator{:ElasticNetCV}})(; l1_ratio = _UNSET, eps = _UNSET, n_alphas = _UNSET, alphas = _UNSET, fit_intercept = _UNSET, precompute = _UNSET, max_iter = _UNSET, tol = _UNSET, cv = _UNSET, copy_X = _UNSET, verbose = _UNSET, n_jobs = _UNSET, positive = _UNSET, random_state = _UNSET, selection = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ElasticNetCV}, (l1_ratio = l1_ratio, eps = eps, n_alphas = n_alphas, alphas = alphas, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, tol = tol, cv = cv, copy_X = copy_X, verbose = verbose, n_jobs = n_jobs, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:ElasticNetCV}}) = false
 _param_types(::Type{Estimator{:ElasticNetCV}}) = _T_ElasticNetCV
 _param_names(::Type{Estimator{:ElasticNetCV}}) = ("l1_ratio", "eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "cv", "copy_X", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device")
 const _A_ElasticNetCV = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "l1_ratio_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "alphas_" => (2, -1), "mse_path_" => (3, -1))
@@ -7895,6 +13795,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LogisticRegressionCV = Estimator{:LogisticRegressionCV}
 (::Type{Estimator{:LogisticRegressionCV}})(; Cs = _UNSET, fit_intercept = _UNSET, cv = _UNSET, dual = _UNSET, penalty = _UNSET, scoring = _UNSET, solver = _UNSET, tol = _UNSET, max_iter = _UNSET, class_weight = _UNSET, n_jobs = _UNSET, verbose = _UNSET, refit = _UNSET, intercept_scaling = _UNSET, random_state = _UNSET, l1_ratios = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LogisticRegressionCV}, (Cs = Cs, fit_intercept = fit_intercept, cv = cv, dual = dual, penalty = penalty, scoring = scoring, solver = solver, tol = tol, max_iter = max_iter, class_weight = class_weight, n_jobs = n_jobs, verbose = verbose, refit = refit, intercept_scaling = intercept_scaling, random_state = random_state, l1_ratios = l1_ratios, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:LogisticRegressionCV}}) = false
 _param_types(::Type{Estimator{:LogisticRegressionCV}}) = _T_LogisticRegressionCV
 _param_names(::Type{Estimator{:LogisticRegressionCV}}) = ("Cs", "fit_intercept", "cv", "dual", "penalty", "scoring", "solver", "tol", "max_iter", "class_weight", "n_jobs", "verbose", "refit", "intercept_scaling", "random_state", "l1_ratios", "numeric_mode", "device")
 const _A_LogisticRegressionCV = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "C_" => (1, -1), "n_iter_" => (0, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1), "scores_" => (2, -1), "Cs_" => (1, -1))
@@ -7940,6 +13841,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const IsotonicRegression = Estimator{:IsotonicRegression}
 (::Type{Estimator{:IsotonicRegression}})(; y_min = _UNSET, y_max = _UNSET, increasing = _UNSET, out_of_bounds = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:IsotonicRegression}, (y_min = y_min, y_max = y_max, increasing = increasing, out_of_bounds = out_of_bounds, numeric_mode = numeric_mode), kwargs)
+_model_file(::Type{Estimator{:IsotonicRegression}}) = false
 _param_names(::Type{Estimator{:IsotonicRegression}}) = ("y_min", "y_max", "increasing", "out_of_bounds", "numeric_mode")
 const _A_IsotonicRegression = Dict{String,Tuple{Int64,Int64}}("increasing_" => (0, -1), "X_min_" => (0, -1), "X_max_" => (0, -1), "n_features_in_" => (0, -1), "X_thresholds_" => (1, -1), "y_thresholds_" => (1, -1))
 _attributes(::Type{Estimator{:IsotonicRegression}}) = _A_IsotonicRegression
@@ -7984,6 +13886,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const NearestCentroid = Estimator{:NearestCentroid}
 (::Type{Estimator{:NearestCentroid}})(; metric = _UNSET, shrink_threshold = _UNSET, priors = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:NearestCentroid}, (metric = metric, shrink_threshold = shrink_threshold, priors = priors, device = device), kwargs)
+_model_file(::Type{Estimator{:NearestCentroid}}) = false
 _param_types(::Type{Estimator{:NearestCentroid}}) = _T_NearestCentroid
 _param_names(::Type{Estimator{:NearestCentroid}}) = ("metric", "shrink_threshold", "priors", "device")
 const _A_NearestCentroid = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "centroids_" => (2, -1), "deviations_" => (2, -1), "within_class_std_dev_" => (1, -1), "class_prior_" => (1, -1), "n_features_in_" => (0, -1))
@@ -8034,6 +13937,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LocalOutlierFactor = Estimator{:LocalOutlierFactor}
 (::Type{Estimator{:LocalOutlierFactor}})(; n_neighbors = _UNSET, algorithm = _UNSET, leaf_size = _UNSET, metric = _UNSET, p = _UNSET, metric_params = _UNSET, contamination = _UNSET, novelty = _UNSET, n_jobs = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LocalOutlierFactor}, (n_neighbors = n_neighbors, algorithm = algorithm, leaf_size = leaf_size, metric = metric, p = p, metric_params = metric_params, contamination = contamination, novelty = novelty, n_jobs = n_jobs, device = device), kwargs)
+_model_file(::Type{Estimator{:LocalOutlierFactor}}) = false
 _param_types(::Type{Estimator{:LocalOutlierFactor}}) = _T_LocalOutlierFactor
 _param_names(::Type{Estimator{:LocalOutlierFactor}}) = ("n_neighbors", "algorithm", "leaf_size", "metric", "p", "metric_params", "contamination", "novelty", "n_jobs", "device")
 const _A_LocalOutlierFactor = Dict{String,Tuple{Int64,Int64}}("negative_outlier_factor_" => (1, -1), "offset_" => (0, -1), "n_neighbors_" => (0, -1), "n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1))
@@ -8087,6 +13991,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const OneClassSVM = Estimator{:OneClassSVM}
 (::Type{Estimator{:OneClassSVM}})(; kernel = _UNSET, degree = _UNSET, gamma = _UNSET, coef0 = _UNSET, tol = _UNSET, nu = _UNSET, shrinking = _UNSET, cache_size = _UNSET, verbose = _UNSET, max_iter = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:OneClassSVM}, (kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, nu = nu, shrinking = shrinking, cache_size = cache_size, verbose = verbose, max_iter = max_iter, numeric_mode = numeric_mode), kwargs)
+_positions(::Type{Estimator{:OneClassSVM}}) = ("support_",)
+_model_file(::Type{Estimator{:OneClassSVM}}) = false
 _param_names(::Type{Estimator{:OneClassSVM}}) = ("kernel", "degree", "gamma", "coef0", "tol", "nu", "shrinking", "cache_size", "verbose", "max_iter", "numeric_mode")
 const _A_OneClassSVM = Dict{String,Tuple{Int64,Int64}}("support_" => (1, -1), "support_vectors_" => (2, -1), "dual_coef_" => (2, -1), "intercept_" => (1, -1), "offset_" => (0, -1), "n_iter_" => (0, 3), "fit_status_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:OneClassSVM}}) = _A_OneClassSVM
@@ -8141,6 +14047,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const KernelPCA = Estimator{:KernelPCA}
 (::Type{Estimator{:KernelPCA}})(; n_components = _UNSET, kernel = _UNSET, gamma = _UNSET, degree = _UNSET, coef0 = _UNSET, kernel_params = _UNSET, alpha = _UNSET, fit_inverse_transform = _UNSET, eigen_solver = _UNSET, tol = _UNSET, max_iter = _UNSET, iterated_power = _UNSET, remove_zero_eig = _UNSET, random_state = _UNSET, copy_X = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:KernelPCA}, (n_components = n_components, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, kernel_params = kernel_params, alpha = alpha, fit_inverse_transform = fit_inverse_transform, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, iterated_power = iterated_power, remove_zero_eig = remove_zero_eig, random_state = random_state, copy_X = copy_X, n_jobs = n_jobs, numeric_mode = numeric_mode), kwargs)
+_model_file(::Type{Estimator{:KernelPCA}}) = false
 _param_types(::Type{Estimator{:KernelPCA}}) = _T_KernelPCA
 _param_names(::Type{Estimator{:KernelPCA}}) = ("n_components", "kernel", "gamma", "degree", "coef0", "kernel_params", "alpha", "fit_inverse_transform", "eigen_solver", "tol", "max_iter", "iterated_power", "remove_zero_eig", "random_state", "copy_X", "n_jobs", "numeric_mode")
 const _A_KernelPCA = Dict{String,Tuple{Int64,Int64}}("eigenvalues_" => (1, -1), "eigenvectors_" => (2, -1), "n_features_in_" => (0, -1))
@@ -8179,6 +14086,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PolynomialCountSketch = Estimator{:PolynomialCountSketch}
 (::Type{Estimator{:PolynomialCountSketch}})(; gamma = _UNSET, degree = _UNSET, coef0 = _UNSET, n_components = _UNSET, random_state = _UNSET, kwargs...) = _construct(Estimator{:PolynomialCountSketch}, (gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state), kwargs)
+_model_file(::Type{Estimator{:PolynomialCountSketch}}) = false
 _param_names(::Type{Estimator{:PolynomialCountSketch}}) = ("gamma", "degree", "coef0", "n_components", "random_state")
 const _A_PolynomialCountSketch = Dict{String,Tuple{Int64,Int64}}("indexHash_" => (2, -1), "bitHash_" => (2, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:PolynomialCountSketch}}) = _A_PolynomialCountSketch
@@ -8213,6 +14121,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const AdditiveChi2Sampler = Estimator{:AdditiveChi2Sampler}
 (::Type{Estimator{:AdditiveChi2Sampler}})(; sample_steps = _UNSET, sample_interval = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdditiveChi2Sampler}, (sample_steps = sample_steps, sample_interval = sample_interval, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:AdditiveChi2Sampler}}) = false
 _param_names(::Type{Estimator{:AdditiveChi2Sampler}}) = ("sample_steps", "sample_interval", "numeric_mode", "device")
 const _A_AdditiveChi2Sampler = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:AdditiveChi2Sampler}}) = _A_AdditiveChi2Sampler
@@ -8250,6 +14159,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SkewedChi2Sampler = Estimator{:SkewedChi2Sampler}
 (::Type{Estimator{:SkewedChi2Sampler}})(; skewedness = _UNSET, n_components = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SkewedChi2Sampler}, (skewedness = skewedness, n_components = n_components, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:SkewedChi2Sampler}}) = false
 _param_names(::Type{Estimator{:SkewedChi2Sampler}}) = ("skewedness", "n_components", "random_state", "numeric_mode", "device")
 const _A_SkewedChi2Sampler = Dict{String,Tuple{Int64,Int64}}("random_weights_" => (2, -1), "random_offset_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SkewedChi2Sampler}}) = _A_SkewedChi2Sampler
@@ -8294,6 +14204,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LabelPropagation = Estimator{:LabelPropagation}
 (::Type{Estimator{:LabelPropagation}})(; kernel = _UNSET, gamma = _UNSET, n_neighbors = _UNSET, max_iter = _UNSET, tol = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LabelPropagation}, (kernel = kernel, gamma = gamma, n_neighbors = n_neighbors, max_iter = max_iter, tol = tol, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:LabelPropagation}}) = false
 _param_names(::Type{Estimator{:LabelPropagation}}) = ("kernel", "gamma", "n_neighbors", "max_iter", "tol", "n_jobs", "numeric_mode", "device")
 const _A_LabelPropagation = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "X_" => (2, -1), "label_distributions_" => (2, -1), "transduction_" => (1, -1), "n_iter_" => (0, 3), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:LabelPropagation}}) = _A_LabelPropagation
@@ -8341,6 +14252,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LabelSpreading = Estimator{:LabelSpreading}
 (::Type{Estimator{:LabelSpreading}})(; kernel = _UNSET, gamma = _UNSET, n_neighbors = _UNSET, alpha = _UNSET, max_iter = _UNSET, tol = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LabelSpreading}, (kernel = kernel, gamma = gamma, n_neighbors = n_neighbors, alpha = alpha, max_iter = max_iter, tol = tol, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:LabelSpreading}}) = false
 _param_names(::Type{Estimator{:LabelSpreading}}) = ("kernel", "gamma", "n_neighbors", "alpha", "max_iter", "tol", "n_jobs", "numeric_mode", "device")
 const _A_LabelSpreading = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "X_" => (2, -1), "label_distributions_" => (2, -1), "transduction_" => (1, -1), "n_iter_" => (0, 3), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:LabelSpreading}}) = _A_LabelSpreading
@@ -8381,6 +14293,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const KNNImputer = Estimator{:KNNImputer}
 (::Type{Estimator{:KNNImputer}})(; missing_values = _UNSET, n_neighbors = _UNSET, weights = _UNSET, metric = _UNSET, copy = _UNSET, add_indicator = _UNSET, keep_empty_features = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KNNImputer}, (missing_values = missing_values, n_neighbors = n_neighbors, weights = weights, metric = metric, copy = copy, add_indicator = add_indicator, keep_empty_features = keep_empty_features, device = device), kwargs)
+_model_file(::Type{Estimator{:KNNImputer}}) = false
 _param_names(::Type{Estimator{:KNNImputer}}) = ("missing_values", "n_neighbors", "weights", "metric", "copy", "add_indicator", "keep_empty_features", "device")
 const _A_KNNImputer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:KNNImputer}}) = _A_KNNImputer
@@ -8413,7 +14326,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `score`
+`fit!`, `predict`, `predict_f`, `predict_y`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `Z_` ([m,d]): The inducing points.
@@ -8425,22 +14338,27 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SVGP = Estimator{:SVGP}
 (::Type{Estimator{:SVGP}})(; n_inducing = _UNSET, inducing_points = _UNSET, kernel_variance = _UNSET, lengthscale = _UNSET, noise_variance = _UNSET, jitter = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SVGP}, (n_inducing = n_inducing, inducing_points = inducing_points, kernel_variance = kernel_variance, lengthscale = lengthscale, noise_variance = noise_variance, jitter = jitter, numeric_mode = numeric_mode, device = device), kwargs)
+_model_file(::Type{Estimator{:SVGP}}) = false
 _param_types(::Type{Estimator{:SVGP}}) = _T_SVGP
 _param_names(::Type{Estimator{:SVGP}}) = ("n_inducing", "inducing_points", "kernel_variance", "lengthscale", "noise_variance", "jitter", "numeric_mode", "device")
 const _A_SVGP = Dict{String,Tuple{Int64,Int64}}("Z_" => (2, -1), "q_mu_" => (1, -1), "q_sqrt_" => (2, -1), "elbo_" => (0, -1), "precision_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SVGP}}) = _A_SVGP
 _attribute_names(::Type{Estimator{:SVGP}}) = (Symbol("Z_"), Symbol("q_mu_"), Symbol("q_sqrt_"), Symbol("elbo_"), Symbol("precision_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:SVGP}}) = ("fit", "predict", "score")
+_methods(::Type{Estimator{:SVGP}}) = ("fit", "predict", "predict_f", "predict_y", "score")
 const _M_SVGP_fit = _Method("SVGP", "fit", :none, _NO_TYPES)
 fit!(model::SVGP, X, y = nothing; kwargs...) = _fit!(model, _M_SVGP_fit, X, y, nothing, kwargs)
 const _M_SVGP_predict = _Method("SVGP", "predict", :one, _NO_TYPES)
 predict(model::SVGP, X; kwargs...) = _apply(model, _M_SVGP_predict, X, nothing, nothing, kwargs)
+const _M_SVGP_predict_f = _Method("SVGP", "predict_f", :one, _NO_TYPES; call = :result, outputs = String["mean", "var"])
+predict_f(model::SVGP, X; kwargs...) = _apply(model, _M_SVGP_predict_f, X, nothing, nothing, kwargs)
+const _M_SVGP_predict_y = _Method("SVGP", "predict_y", :one, _NO_TYPES; call = :result, outputs = String["mean", "var"])
+predict_y(model::SVGP, X; kwargs...) = _apply(model, _M_SVGP_predict_y, X, nothing, nothing, kwargs)
 const _M_SVGP_score = _Method("SVGP", "score", :none, _NO_TYPES)
 score(model::SVGP, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_SVGP_score, X, y, sample_weight, kwargs)
 export SVGP
 
 # every slot, read once by __init__ (src/Mojolearn.jl)
-const _METHODS = _Method[_M_IVFPQIndex_fit, _M_IVFSQIndex_fit, _M_IVFRaBitQIndex_fit, _M_CagraIndex_fit, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_staged_predict, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_staged_predict, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_staged_predict, _M_GradientBoosting_fit, _M_GradientBoosting_predict, _M_GradientBoosting_predict_proba, _M_GradientBoosting_predict_classes, _M_GradientBoostingClassifier_fit, _M_GradientBoostingClassifier_predict, _M_GradientBoostingClassifier_predict_proba, _M_GradientBoostingClassifier_decision_function, _M_GradientBoostingClassifier_score, _M_GradientBoostingRegressor_fit, _M_GradientBoostingRegressor_predict, _M_GradientBoostingRegressor_score, _M_OrderedRMSE_fit, _M_OrderedRMSE_predict, _M_OrderedRMSE_predict_proba, _M_OrderedRMSE_predict_classes, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_sample_y, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_score, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_RadiusNeighbors_fit, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_IVFIndex_fit, _M_IVFIndex_extend, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_score, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_score, _M_CCA_fit, _M_CCA_predict, _M_CCA_score, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_RegressOut_fit, _M_RegressOut_fit_transform, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_fit_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_staged_predict, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_apply, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_mahalanobis, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_LatentDirichletAllocation_perplexity, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_score]
+const _METHODS = _Method[_M_IVFPQIndex_fit, _M_IVFPQIndex_search, _M_IVFSQIndex_fit, _M_IVFSQIndex_search, _M_IVFRaBitQIndex_fit, _M_IVFRaBitQIndex_search, _M_CagraIndex_fit, _M_CagraIndex_search, _M_CoxTimeVaryingFitter_fit, _M_CoxTimeVaryingFitter_predict_partial_hazard, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, _M_ComBat_fit, _M_ComBat_fit_transform, _M_ComBat_transform, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_GaussianCopula_rvs, _M_GaussianCopula_logpdf, _M_GaussianCopula_pdf, _M_GaussianCopula_fit_corr_param, _M_StudentTCopula_rvs, _M_StudentTCopula_logpdf, _M_StudentTCopula_pdf, _M_StudentTCopula_fit_corr_param, _M_ClaytonCopula_rvs, _M_ClaytonCopula_logpdf, _M_ClaytonCopula_pdf, _M_ClaytonCopula_cdf, _M_ClaytonCopula_fit_corr_param, _M_GumbelCopula_rvs, _M_GumbelCopula_logpdf, _M_GumbelCopula_pdf, _M_GumbelCopula_cdf, _M_GumbelCopula_fit_corr_param, _M_FrankCopula_rvs, _M_FrankCopula_logpdf, _M_FrankCopula_pdf, _M_FrankCopula_cdf, _M_FrankCopula_fit_corr_param, _M_EmpiricalCovariance_fit, _M_EmpiricalCovariance_score, _M_EmpiricalCovariance_mahalanobis, _M_EmpiricalCovariance_error_norm, _M_EmpiricalCovariance_get_precision, _M_ShrunkCovariance_fit, _M_ShrunkCovariance_score, _M_ShrunkCovariance_mahalanobis, _M_ShrunkCovariance_error_norm, _M_ShrunkCovariance_get_precision, _M_LedoitWolf_fit, _M_LedoitWolf_score, _M_LedoitWolf_mahalanobis, _M_LedoitWolf_error_norm, _M_LedoitWolf_get_precision, _M_OAS_fit, _M_OAS_score, _M_OAS_mahalanobis, _M_OAS_error_norm, _M_OAS_get_precision, _M_CSP_fit, _M_CSP_transform, _M_CSP_fit_transform, _M_CSP_inverse_transform, _M_SPoC_fit, _M_SPoC_transform, _M_SPoC_fit_transform, _M_SPoC_inverse_transform, _M_Xdawn_fit, _M_Xdawn_transform, _M_Xdawn_fit_transform, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_PCA_get_feature_names_out, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_TruncatedSVD_get_feature_names_out, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_KernelDensity_sample, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_BaggingClassifier_fit, _M_BaggingClassifier_predict, _M_BaggingClassifier_predict_proba, _M_BaggingClassifier_score, _M_BaggingRegressor_fit, _M_BaggingRegressor_predict, _M_BaggingRegressor_score, _M_AdaBoostClassifier_fit, _M_AdaBoostClassifier_decision_function, _M_AdaBoostClassifier_predict_proba, _M_AdaBoostClassifier_predict, _M_AdaBoostClassifier_score, _M_AdaBoostRegressor_fit, _M_AdaBoostRegressor_predict, _M_AdaBoostRegressor_score, _M_GridSearchCV_fit, _M_GridSearchCV_predict, _M_GridSearchCV_predict_proba, _M_GridSearchCV_decision_function, _M_GridSearchCV_transform, _M_GridSearchCV_score, _M_RandomizedSearchCV_fit, _M_RandomizedSearchCV_predict, _M_RandomizedSearchCV_predict_proba, _M_RandomizedSearchCV_decision_function, _M_RandomizedSearchCV_transform, _M_RandomizedSearchCV_score, _M_RFE_fit, _M_RFE_predict, _M_RFE_predict_proba, _M_RFE_decision_function, _M_RFE_score, _M_RFE_transform, _M_RFE_fit_transform, _M_IterativeImputer_fit, _M_IterativeImputer_transform, _M_IterativeImputer_fit_transform, _M_VotingClassifier_fit, _M_VotingClassifier_predict, _M_VotingClassifier_predict_proba, _M_VotingClassifier_score, _M_VotingClassifier_transform, _M_VotingClassifier_fit_transform, _M_VotingRegressor_fit, _M_VotingRegressor_predict, _M_VotingRegressor_score, _M_VotingRegressor_transform, _M_VotingRegressor_fit_transform, _M_StackingClassifier_fit, _M_StackingClassifier_predict, _M_StackingClassifier_predict_proba, _M_StackingClassifier_score, _M_StackingClassifier_transform, _M_StackingClassifier_fit_transform, _M_StackingRegressor_fit, _M_StackingRegressor_predict, _M_StackingRegressor_score, _M_StackingRegressor_transform, _M_StackingRegressor_fit_transform, _M_OneVsRestClassifier_fit, _M_OneVsRestClassifier_predict, _M_OneVsRestClassifier_predict_proba, _M_OneVsRestClassifier_score, _M_CalibratedClassifierCV_fit, _M_CalibratedClassifierCV_predict, _M_CalibratedClassifierCV_predict_proba, _M_CalibratedClassifierCV_score, _M_MultiOutputRegressor_fit, _M_MultiOutputRegressor_predict, _M_MultiOutputRegressor_score, _M_MultiOutputClassifier_fit, _M_MultiOutputClassifier_predict, _M_MultiOutputClassifier_predict_proba, _M_MultiOutputClassifier_score, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesClassifier_predict_with_leaves, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_staged_predict, _M_ExtraTreesRegressor_predict_with_leaves, _M_InverseRealSHT___call__, _M_InverseRealVectorSHT___call__, _M_ARIMA_fit, _M_ARIMA_forecast, _M_ARIMA_predict, _M_AutoTheta_fit, _M_AutoTheta_predict, _M_AutoTheta_forecast, _M_Theta_fit, _M_Theta_predict, _M_Theta_forecast, _M_OptimizedTheta_fit, _M_OptimizedTheta_predict, _M_OptimizedTheta_forecast, _M_DynamicTheta_fit, _M_DynamicTheta_predict, _M_DynamicTheta_forecast, _M_DynamicOptimizedTheta_fit, _M_DynamicOptimizedTheta_predict, _M_DynamicOptimizedTheta_forecast, _M_ETS_fit, _M_ETS_predict, _M_ETS_forecast, _M_DampedETS_fit, _M_DampedETS_predict, _M_DampedETS_forecast, _M_CrostonClassic_fit, _M_CrostonClassic_predict, _M_CrostonClassic_forecast, _M_CrostonOptimized_fit, _M_CrostonOptimized_predict, _M_CrostonOptimized_forecast, _M_CrostonSBA_fit, _M_CrostonSBA_predict, _M_CrostonSBA_forecast, _M_GARCH_fit, _M_GARCH_forecast, _M_GARCH_simulate, _M_VAR_fit, _M_VAR_forecast, _M_STL_fit, _M_ExponentialSmoothing_fit, _M_ExponentialSmoothing_predict, _M_ExponentialSmoothing_forecast, _M_ExponentialSmoothing_score, _M_ExponentialSmoothing_get_level, _M_ExponentialSmoothing_get_trend, _M_ExponentialSmoothing_get_season, _M_AutoARIMA_search, _M_AutoARIMA_fit, _M_AutoARIMA_predict, _M_AutoARIMA_forecast, _M_ProphetForecaster_fit, _M_ProphetForecaster_predict, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_staged_predict, _M_RandomForestClassifier_predict_with_leaves, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_staged_predict, _M_RandomForestRegressor_predict_with_leaves, _M_GradientBoosting_fit, _M_GradientBoosting_predict, _M_GradientBoosting_predict_proba, _M_GradientBoosting_predict_classes, _M_GradientBoosting_get_tree_leaf_counts, _M_GradientBoosting_get_leaf_values, _M_GradientBoostingClassifier_fit, _M_GradientBoostingClassifier_predict, _M_GradientBoostingClassifier_predict_proba, _M_GradientBoostingClassifier_decision_function, _M_GradientBoostingClassifier_score, _M_GradientBoostingRegressor_fit, _M_GradientBoostingRegressor_predict, _M_GradientBoostingRegressor_score, _M_OrderedRMSE_fit, _M_OrderedRMSE_predict, _M_OrderedRMSE_predict_proba, _M_OrderedRMSE_predict_classes, _M_OrderedRMSE_get_tree_leaf_counts, _M_OrderedRMSE_get_leaf_values, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values, _M_VariogramModel_fit, _M_VariogramModel_variogram, _M_VariogramModel_covariance, _M_SimpleKriging_fit, _M_SimpleKriging_execute, _M_OrdinaryKriging_fit, _M_OrdinaryKriging_execute, _M_UniversalKriging_fit, _M_UniversalKriging_execute, _M_OrdinaryKriging3D_fit, _M_OrdinaryKriging3D_execute, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_predict_cov, _M_GaussianProcessRegressor_sample_y, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_latent_mean_and_variance, _M_GaussianProcessClassifier_score, _M_PageRank_fit, _M_Louvain_fit, _M_Louvain_fit_predict, _M_Leiden_fit, _M_Leiden_fit_predict, _M_PAGA_fit, _M_PhenoGraph_fit, _M_PhenoGraph_fit_predict, _M_HDBSCAN_fit, _M_HDBSCAN_fit_predict, _M_HDBSCAN_approximate_predict, _M_HDBSCAN_membership_vector, _M_HDBSCAN_all_points_membership_vectors, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_Nystroem_get_feature_names_out, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_RBFSampler_get_feature_names_out, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_KMeans_get_feature_names_out, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_GaussianMixture_sample, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_partial_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_partial_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_partial_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_partial_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_partial_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_partial_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_RadiusNeighbors_fit, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_IVFIndex_fit, _M_IVFIndex_search, _M_IVFIndex_extend, _M_NonlinearMixedEffects_fit, _M_NonlinearMixedEffects_predict, _M_NonlinearMixedEffects_simulate, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSRegression_get_feature_names_out, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_PLSCanonical_get_feature_names_out, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_CCA_get_feature_names_out, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_RegressOut_fit, _M_RegressOut_transform, _M_RegressOut_fit_transform, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_LabelEncoder_fit, _M_LabelEncoder_transform, _M_LabelEncoder_fit_transform, _M_LabelBinarizer_fit, _M_LabelBinarizer_transform, _M_LabelBinarizer_fit_transform, _M_LabelBinarizer_inverse_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_transform, _M_MultiLabelBinarizer_fit_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_RandomStream_random, _M_RandomStream_uniform, _M_RandomStream_normal, _M_RandomStream_standard_normal, _M_RandomStream_exponential, _M_RandomStream_standard_exponential, _M_RandomStream_gamma, _M_RandomStream_standard_gamma, _M_RandomStream_integers, _M_RandomStream_permutation, _M_RandomStream_state_dict, _M_RandomStream_load_state_dict, _M_Sobol_random, _M_Sobol_random_base2, _M_Sobol_reset, _M_Sobol_fast_forward, _M_Halton_random, _M_Halton_reset, _M_Halton_fast_forward, _M_StandardScaler_fit, _M_StandardScaler_fit_transform, _M_StandardScaler_partial_fit, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_CategoricalHMM_fit, _M_CategoricalHMM_score, _M_CategoricalHMM_score_samples, _M_CategoricalHMM_predict_proba, _M_CategoricalHMM_predict, _M_CategoricalHMM_decode, _M_GaussianHMM_fit, _M_GaussianHMM_score, _M_GaussianHMM_score_samples, _M_GaussianHMM_predict_proba, _M_GaussianHMM_predict, _M_GaussianHMM_decode, _M_ParticleFilter_filter, _M_LSTMRegressor_fit, _M_LSTMRegressor_partial_fit, _M_LSTMRegressor_predict, _M_LSTMRegressor_score, _M_LSTMClassifier_fit, _M_LSTMClassifier_partial_fit, _M_LSTMClassifier_predict, _M_LSTMClassifier_predict_proba, _M_LSTMClassifier_score, _M_GRURegressor_fit, _M_GRURegressor_partial_fit, _M_GRURegressor_predict, _M_GRURegressor_score, _M_GRUClassifier_fit, _M_GRUClassifier_partial_fit, _M_GRUClassifier_predict, _M_GRUClassifier_predict_proba, _M_GRUClassifier_score, _M_RNNRegressor_fit, _M_RNNRegressor_partial_fit, _M_RNNRegressor_predict, _M_RNNRegressor_score, _M_RNNClassifier_fit, _M_RNNClassifier_partial_fit, _M_RNNClassifier_predict, _M_RNNClassifier_predict_proba, _M_RNNClassifier_score, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_Pelt_fit, _M_Pelt_predict, _M_Pelt_fit_predict, _M_WaveletPacket_fit, _M_WaveletPacket_get_level, _M_WaveletPacket___getitem__, _M_WaveletPacket_reconstruct, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DiffusionMap_fit, _M_DiffusionMap_fit_transform, _M_DiffusionMap_pseudotime, _M_ParameterGrid___len__, _M_ParameterGrid___iter__, _M_ParameterGrid___getitem__, _M_ParameterSampler___len__, _M_ParameterSampler___iter__, _M_KalmanFilter_filter, _M_KalmanFilter_smooth, _M_KalmanFilter_loglikelihood, _M_KalmanFilter_filter_information, _M_ExtendedKalmanFilter_filter, _M_ExtendedKalmanFilter_loglikelihood, _M_UnscentedKalmanFilter_filter, _M_UnscentedKalmanFilter_loglikelihood, _M_UnobservedComponents_fit, _M_KaplanMeierFitter_fit, _M_KaplanMeierFitter_fit_right_censoring, _M_KaplanMeierFitter_predict, _M_KaplanMeierFitter_survival_function_at_times, _M_KaplanMeierFitter_cumulative_density_at_times, _M_KaplanMeierFitter_percentile, _M_KaplanMeierFitter_at_risk_counts, _M_CoxPHFitter_fit, _M_CoxPHFitter_predict_partial_hazard, _M_CoxPHFitter_predict_log_partial_hazard, _M_CoxPHFitter_predict_cumulative_hazard, _M_CoxPHFitter_predict_survival_function, _M_CoxPHFitter_predict_median, _M_CoxPHFitter_predict_percentile, _M_CoxPHFitter_predict_expectation, _M_CoxPHFitter_log_likelihood_ratio_test, _M_AalenJohansenFitter_fit, _M_AalenJohansenFitter_cumulative_density_at_times, _M_FineGrayFitter_fit, _M_FineGrayFitter_predict_cumulative_incidence, _M_CauseSpecificCoxFitter_fit, _M_CauseSpecificCoxFitter_predict_cumulative_incidence, _M_WeibullAFTFitter_fit, _M_WeibullAFTFitter_predict_survival_function, _M_WeibullAFTFitter_predict_cumulative_hazard, _M_WeibullAFTFitter_predict_percentile, _M_WeibullAFTFitter_predict_median, _M_WeibullAFTFitter_predict_expectation, _M_ExponentialAFTFitter_fit, _M_ExponentialAFTFitter_predict_survival_function, _M_ExponentialAFTFitter_predict_cumulative_hazard, _M_ExponentialAFTFitter_predict_percentile, _M_ExponentialAFTFitter_predict_median, _M_ExponentialAFTFitter_predict_expectation, _M_LogNormalAFTFitter_fit, _M_LogNormalAFTFitter_predict_survival_function, _M_LogNormalAFTFitter_predict_cumulative_hazard, _M_LogNormalAFTFitter_predict_percentile, _M_LogNormalAFTFitter_predict_median, _M_LogNormalAFTFitter_predict_expectation, _M_LogLogisticAFTFitter_fit, _M_LogLogisticAFTFitter_predict_survival_function, _M_LogLogisticAFTFitter_predict_cumulative_hazard, _M_LogLogisticAFTFitter_predict_percentile, _M_LogLogisticAFTFitter_predict_median, _M_LogLogisticAFTFitter_predict_expectation, _M_RandomSurvivalForest_fit, _M_RandomSurvivalForest_predict, _M_RandomSurvivalForest_predict_cumulative_hazard_function, _M_RandomSurvivalForest_predict_survival_function, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeClassifier_predict_with_leaves, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_staged_predict, _M_DecisionTreeRegressor_predict_with_leaves, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_fit_transform, _M_RandomTreesEmbedding_apply, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_get_feature_names_out, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_BisectingKMeans_get_feature_names_out, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_IncrementalPCA_get_feature_names_out, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_NMF_get_feature_names_out, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_GaussianRandomProjection_get_feature_names_out, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_SparseRandomProjection_get_feature_names_out, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FastICA_get_feature_names_out, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_FactorAnalysis_get_covariance, _M_FactorAnalysis_get_precision, _M_FactorAnalysis_get_feature_names_out, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_DictionaryLearning_get_feature_names_out, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_get_feature_names_out, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_SparsePCA_get_feature_names_out, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MiniBatchSparsePCA_get_feature_names_out, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_MinCovDet_get_precision, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_mahalanobis, _M_EllipticEnvelope_get_precision, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_LatentDirichletAllocation_perplexity, _M_LatentDirichletAllocation_get_feature_names_out, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_Isomap_reconstruction_error, _M_Isomap_get_feature_names_out, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_LocallyLinearEmbedding_get_feature_names_out, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_AlternatingLeastSquares_recommend, _M_AlternatingLeastSquares_similar_items, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_predict_f, _M_SVGP_predict_y, _M_SVGP_score]
 # the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with
 # the runtime's struct when the package is compiled, so an attribute never hides behind a new field
-const _GENERATED_MODEL_FIELDS = (:handle, :family, :mask, :session, :params, :label_dtype, :y_matrix, :fitted, :text_classes, :state_lock,)
+const _GENERATED_MODEL_FIELDS = (:handle, :family, :mask, :session, :params, :label_dtype, :y_matrix, :fitted, :text_classes, :state_lock, :grid, :lent,)

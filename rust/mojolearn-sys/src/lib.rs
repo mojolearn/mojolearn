@@ -74,19 +74,35 @@ pub const MOJOLEARN_DTYPE_TEXT: i64 = 5;
 pub const MOJOLEARN_DTYPE_F16: i64 = 6;
 /// `#define MOJOLEARN_DTYPE_BF16` of the header.
 pub const MOJOLEARN_DTYPE_BF16: i64 = 7;
-/// ABI 11: an unsigned 32-bit element (8 is reserved, never used).
+/// ABI 11: THE ONE DTYPE TABLE (audit-p3-n-prophet; 8 is reserved and never used: older smoke files named it CSR, which
+/// became MOJOLEARN_LAYOUT_SPARSE). Each is taken only where a call reads it (a function array whose
+/// mojolearn_function_array *dtypes has its bit, a member that takes X as given); everywhere else it is refused in words.
+/// U32          uint32 (Python's counts: a function's output; read into any numeric dst)
+/// I8           int8 codes (the low-bit tensors of linalg_fast)
+/// C64 / C128   COMPLEX: interleaved (re, im) pairs of float32 (C99 float complex, std::complex<float>, numpy complex64)
+/// / float64. rows / cols / rank / extents count ELEMENTS (the logical shape), not parts. A function array
+/// that takes complex64 takes C64 as given and casts C128 once to it (as the Python door converts
+/// complex128). A RESULT field of dtype C64 is read into a C64 dst as is, a C128 dst widened, and an F32 /
+/// F64 dst as its 2 x count parts, (re, im) interleaved.
+/// ESTIMATOR    an attribute or output whose value is a state handle (read it with mojolearn_estimator_result)
+/// NONE         Python's None as an attribute value (Mojolearn's always-None attributes): rows 0, cols 0, nothing
+/// copied (dst may be NULL); mojolearn_estimator_attribute_info answers *rank 0 and this dtype
+/// DATETIME_NS  a TIME column of int64 NANOSECONDS since 1970-01-01 (numpy datetime64[ns]; NaT is INT64_MIN): the
+/// x_dtype of a member that takes X as given (ProphetForecaster's t). Nanoseconds only: an int64 array of
+/// MOJOLEARN_DTYPE_I64 is numbers of days, never ticks; a datetime of another unit is handed as
+/// nanoseconds (numpy astype('datetime64[ns]')).
 pub const MOJOLEARN_DTYPE_U32: i64 = 9;
-/// ABI 11: a signed 8-bit element.
+/// `#define MOJOLEARN_DTYPE_I8` of the header.
 pub const MOJOLEARN_DTYPE_I8: i64 = 10;
-/// ABI 11: a complex64 element (two float32: re, im).
+/// `#define MOJOLEARN_DTYPE_C64` of the header.
 pub const MOJOLEARN_DTYPE_C64: i64 = 11;
-/// ABI 11: a complex128 element (two float64: re, im).
+/// `#define MOJOLEARN_DTYPE_C128` of the header.
 pub const MOJOLEARN_DTYPE_C128: i64 = 12;
-/// ABI 11: an estimator handle (a handle-valued attribute's dtype).
+/// `#define MOJOLEARN_DTYPE_ESTIMATOR` of the header.
 pub const MOJOLEARN_DTYPE_ESTIMATOR: i64 = 13;
-/// ABI 11: a None attribute (mojolearn_estimator_attribute answers rows 0, cols 0 and copies nothing).
+/// `#define MOJOLEARN_DTYPE_NONE` of the header.
 pub const MOJOLEARN_DTYPE_NONE: i64 = 14;
-/// ABI 11: int64 nanoseconds since the epoch (a datetime X of a method whose X is "given").
+/// `#define MOJOLEARN_DTYPE_DATETIME_NS` of the header.
 pub const MOJOLEARN_DTYPE_DATETIME_NS: i64 = 15;
 /// ABI 9: or-ed into an array's dtype word of an array block (the neural surface, wave 2): the core may write the
 /// array in place during the call (an optimizer step's parameters); it must then be float32, row-major.
@@ -232,6 +248,13 @@ pub const MOJOLEARN_CAN_NOTICES: i64 = 134217728;
 pub const MOJOLEARN_BORROWS_FIT: i64 = 67108864;
 /// `#define MOJOLEARN_GIL_FREE` of the header.
 pub const MOJOLEARN_GIL_FREE: i64 = 268435456;
+/// ABI 11 (THE ONE GENERAL PAIR, audit-p3-n-prophet): the kind reads X (Y) AS THE CALLER GAVE IT: its dtype word, layout
+/// and stride reach the member, which admits or converts it itself (no float32 cast by the core): ProphetForecaster's
+/// time column, Pelt's float64 signal, the survival times, the splitters, TargetEncoder's y. An adapter hands such an
+/// input in its own dtype (no conversion of its own).
+pub const MOJOLEARN_Y_AS_GIVEN: i64 = 8589934592;
+/// `#define MOJOLEARN_X_AS_GIVEN` of the header.
+pub const MOJOLEARN_X_AS_GIVEN: i64 = 34359738368;
 /// `#define MOJOLEARN_FAMILY_LINEAR` of the header.
 pub const MOJOLEARN_FAMILY_LINEAR: i64 = 0;
 /// `#define MOJOLEARN_FAMILY_LOGISTIC` of the header.
@@ -357,11 +380,13 @@ pub const MOJOLEARN_FAMILY_GRAPH: i64 = 59;
 pub const MOJOLEARN_FAMILY_SIGNAL: i64 = 60;
 /// `#define MOJOLEARN_FAMILY_FFT` of the header.
 pub const MOJOLEARN_FAMILY_FFT: i64 = 61;
-/// ABI 11: `#define MOJOLEARN_FAMILY_BIOMED` of the header (62 .. 72 reserved).
+/// 62 .. 72: the neural / language-model surface's (docs/plans/C_LIBRARY_NN_SURFACE.md section 8), reserved. ABI 11: the
+/// second batch's families named by its lanes (the time-varying Cox model, the ECG detectors and ComBat; CSP / SPoC /
+/// Xdawn; the covariance estimators); COUNT is the highest number + 1 (a number is never reused).
 pub const MOJOLEARN_FAMILY_BIOMED: i64 = 73;
-/// ABI 11: `#define MOJOLEARN_FAMILY_SIGNAL_SPATIAL` of the header.
+/// `#define MOJOLEARN_FAMILY_SIGNAL_SPATIAL` of the header.
 pub const MOJOLEARN_FAMILY_SIGNAL_SPATIAL: i64 = 74;
-/// ABI 11: `#define MOJOLEARN_FAMILY_COVARIANCE` of the header.
+/// `#define MOJOLEARN_FAMILY_COVARIANCE` of the header.
 pub const MOJOLEARN_FAMILY_COVARIANCE: i64 = 75;
 /// `#define MOJOLEARN_FAMILY_COUNT` of the header.
 pub const MOJOLEARN_FAMILY_COUNT: i64 = 76;
@@ -412,15 +437,44 @@ pub const MOJOLEARN_VALUE_TENSORS: i64 = 10;
 pub const MOJOLEARN_VALUE_INTEGERS: i64 = 11;
 /// `#define MOJOLEARN_VALUE_TEXTS` of the header.
 pub const MOJOLEARN_VALUE_TEXTS: i64 = 12;
-/// ABI 11: datetimes, laid out as INTEGERS (integers[i] the count, numbers[i] the columns, tuples[i] the int64
-/// nanoseconds).
+/// ABI 11: DATETIMES, an int64 array of NANOSECONDS since 1970 (numpy datetime64[ns]), laid out as INTEGERS (integers[i]
+/// its count, numbers[i] its columns, tuples[i] its int64 words); read only by a parameter whose times may be datetimes
+/// (ProphetForecaster's changepoints), refused in the parameter's words elsewhere.
+/// CALLABLE, a value of the caller's language that is a function (a Python callable, an R function, a Go func): texts[i]
+/// its repr (or NULL). No function of the caller is ever called by the core (no callbacks: AGENTS.md "No calls back into
+/// Python"); the core refuses the value in the parameter's own words (the native alternative it names), so an adapter
+/// passes a callable through instead of deciding the refusal itself.
 pub const MOJOLEARN_VALUE_DATETIMES: i64 = 13;
-/// ABI 11: a callable (texts[i] its repr or NULL); the reader refuses it in the parameter's own words.
+/// `#define MOJOLEARN_VALUE_CALLABLE` of the header.
 pub const MOJOLEARN_VALUE_CALLABLE: i64 = 14;
-/// ABI 11: a FLAG or-ed into kinds[i] of an ARRAY, INTEGERS or DATETIMES value: the elements are LENT for the state's
-/// life (until it is freed, set_params replaces the value, or a refit takes a new value); the adapter keeps the buffer
-/// alive and unmodified that long. On a call or function value it means "lent for the call".
+/// ABI 11 (decision (q); lane LENT, core/member_lent.mojo): THE LENT ARRAY. A flag or-ed into kinds[i] of an ARRAY given
+/// to a CONSTRUCTION (mojolearn_estimator_new_named / _new_with_handles, mojolearn_estimator_set_params): the elements
+/// at tuples[i] are LENT TO THE STATE, not copied: the C entry, the core's reader and the state keep only the address.
+/// WHAT IS LENT: integers[i] >= MOJOLEARN_LENT_MIN_ELEMENTS float64 elements, DENSE, C (row-major) order, numbers[i]
+/// columns (0 a vector): the ARRAY encoding exactly. A smaller ARRAY is copied (the flag is ignored: a setting-sized
+/// value); an INTEGERS or DATETIMES value with the flag is converted once into the core's own form (a copy, owned by the
+/// state); another dtype, a strided or a Fortran-order array is the ADAPTER's to make contiguous float64 first (it then
+/// keeps that copy) or to pass without the flag.
+/// WHO OWNS: the caller (its language's array). UNTIL WHEN: until the state is freed (mojolearn_member_free), or until
+/// mojolearn_estimator_set_params gives that parameter a new value, whichever comes first (the parameters set_params
+/// does not give stay borrowed by the remade state). A state made from it (mojolearn_estimator_clone, a meta-estimator's
+/// nested clone, a state an attribute hands back, MixedLM's Results.model) BORROWS THE SAME MEMORY under the same rule,
+/// so the array's life extends to the last such state. WHAT AN ADAPTER MUST KEEP ALIVE: the array object itself,
+/// unmodified and not moved, held by the model object beside the handle (a reference in the R / Python / Julia object,
+/// a pinned slice in Go, an owned Vec / Arc in Rust, an owning member in C++), and copied onto every object made from
+/// it (a clone, a returned model). THE CORE never writes it and reads it where it needs the data: a mixed model reads
+/// its data in place at every fit and predict; a Kalman filter and a kriging model convert their matrices to their
+/// float32 form once, when the state is made; the forecasters' endog (an auxiliary array) is converted once when the
+/// state is made; every other estimator packs the elements into its own settings once (its one copy). THE DIGEST
+/// hashes the elements, read from the caller's memory when it is asked (never the address): a lent and a copied
+/// construction of the same values have the same digest. MOJOLEARN MODEL FILES (mojolearn_model_save) hold the bytes;
+/// a loaded state owns its arrays. Without the flag the value is copied once during the call and owned by the state.
+/// On a fit keyword, a method keyword or a function value the flag means "lent for the call" (the same as without it).
+/// mojolearn_estimator_get_param of a lent value answers the plain kind (ARRAY), its count and columns, and in *handle
+/// THE CALLER'S OWN ADDRESS (0 for a copied value): no copy is made; _get_param_items copies the elements out of it.
 pub const MOJOLEARN_VALUE_LENT: i64 = 256;
+/// `#define MOJOLEARN_LENT_MIN_ELEMENTS` of the header.
+pub const MOJOLEARN_LENT_MIN_ELEMENTS: i64 = 64;
 /// `#define MOJOLEARN_HANDLE_DROP` of the header.
 pub const MOJOLEARN_HANDLE_DROP: i64 = -1;
 /// `#define MOJOLEARN_HANDLE_PASSTHROUGH` of the header.
@@ -436,9 +490,10 @@ pub const MOJOLEARN_INPUT_Y_CODES: i64 = 4;
 pub const MOJOLEARN_INPUT_WEIGHTS: i64 = 8;
 /// y may also be the caller's numeric labels (classes = MOJOLEARN_CLASSES_LABELS); the core encodes them (ABI 6)
 pub const MOJOLEARN_INPUT_Y_LABELS: i64 = 16;
-/// ABI 8: partial_fit's `classes` (labels, optional); a forecaster's exogenous matrix (optional); a sequence fit's
-/// per-row lengths (optional); a method without X (a forecaster's fit, a transformer whose only input is y); X of rank
-/// 3 (rows x steps x features, given as rows x (steps * features)); scalar arguments (steps / h / start / end).
+/// ABI 11 (decision (m)): a forecaster's `exog`, a sequence fit's `lengths` and the per-record columns of a record fit
+/// (NonlinearMixedEffects' AMT, ...) are passed as METHOD KEYWORDS of that name, an ARRAY / INTEGERS value (float64
+/// matrix or vector) on mojolearn_member_fit and mojolearn_member_call_named: lent to the member for the call, not
+/// packed. These two bits say the method takes them.
 pub const MOJOLEARN_INPUT_CLASSES: i64 = 32;
 /// `#define MOJOLEARN_INPUT_EXOG` of the header.
 pub const MOJOLEARN_INPUT_EXOG: i64 = 64;
@@ -518,40 +573,39 @@ pub const MOJOLEARN_FUNCTION_DTYPE_I32: i64 = 4;
 pub const MOJOLEARN_FUNCTION_DTYPE_I64: i64 = 8;
 /// `#define MOJOLEARN_FUNCTION_DTYPE_LABELS` of the header.
 pub const MOJOLEARN_FUNCTION_DTYPE_LABELS: i64 = 64;
-/// ABI 11: the mask bit of a U8 array (1 << MOJOLEARN_DTYPE_U8).
+/// ABI 11 (THE ONE dtype table; the bit is 1 << the dtype code): uint8 (a mask, a fingerprint), TEXT (an array of
+/// labels or names: rank 1 [values] or rank 2 [values, bytes], its NUL-ended UTF-8 values back to back), bfloat16,
+/// uint32, int8, complex64, complex128.
 pub const MOJOLEARN_FUNCTION_DTYPE_U8: i64 = 16;
-/// ABI 11: the mask bit of a TEXT array.
+/// `#define MOJOLEARN_FUNCTION_DTYPE_TEXT` of the header.
 pub const MOJOLEARN_FUNCTION_DTYPE_TEXT: i64 = 32;
-/// ABI 11: the mask bit of a BF16 array.
+/// `#define MOJOLEARN_FUNCTION_DTYPE_BF16` of the header.
 pub const MOJOLEARN_FUNCTION_DTYPE_BF16: i64 = 128;
-/// ABI 11: the mask bit of a U32 array.
+/// `#define MOJOLEARN_FUNCTION_DTYPE_U32` of the header.
 pub const MOJOLEARN_FUNCTION_DTYPE_U32: i64 = 512;
-/// ABI 11: the mask bit of an I8 array.
+/// `#define MOJOLEARN_FUNCTION_DTYPE_I8` of the header.
 pub const MOJOLEARN_FUNCTION_DTYPE_I8: i64 = 1024;
-/// ABI 11: the mask bit of a C64 array.
+/// `#define MOJOLEARN_FUNCTION_DTYPE_C64` of the header.
 pub const MOJOLEARN_FUNCTION_DTYPE_C64: i64 = 2048;
-/// ABI 11: the mask bit of a C128 array.
+/// `#define MOJOLEARN_FUNCTION_DTYPE_C128` of the header.
 pub const MOJOLEARN_FUNCTION_DTYPE_C128: i64 = 4096;
 /// The largest rank of an array, a dst or a result field; an array that may be a vector or a matrix ([n] or [n, k])
-/// answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2.
+/// answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2. ABI 11: an array of ANY rank 0 .. 8 (numpy.fft's `a`; its rank and
+/// extents are read by the entry) answers MOJOLEARN_FUNCTION_RANK_ANY; one of rank 2 or 3 MOJOLEARN_FUNCTION_RANK_2_OR_3.
 pub const MOJOLEARN_FUNCTION_RANK_MAX: i64 = 8;
 /// `#define MOJOLEARN_FUNCTION_RANK_1_OR_2` of the header.
 pub const MOJOLEARN_FUNCTION_RANK_1_OR_2: i64 = 12;
-/// ABI 11: an array of any rank 0 .. 8 ("[...]": the ranked form).
+/// `#define MOJOLEARN_FUNCTION_RANK_ANY` of the header.
 pub const MOJOLEARN_FUNCTION_RANK_ANY: i64 = 13;
-/// ABI 11: an array of rank 2 or 3 ("[a,b] or [a,b,c]").
+/// `#define MOJOLEARN_FUNCTION_RANK_2_OR_3` of the header.
 pub const MOJOLEARN_FUNCTION_RANK_2_OR_3: i64 = 14;
-/// ABI 11: a capability bit: the member takes X in the caller's dtype (pairs MEMBER_X_AS_GIVEN).
-pub const MOJOLEARN_X_AS_GIVEN: i64 = 34359738368;
-/// ABI 11: a capability bit: the member takes y in the caller's dtype (pairs MEMBER_Y_AS_GIVEN).
-pub const MOJOLEARN_Y_AS_GIVEN: i64 = 8589934592;
 /// mojolearn_function_outputs writes, per visible output, its rank, its dtype and MOJOLEARN_FUNCTION_RANK_MAX extents
 /// (the caller passes dst_ranks / dst_dtypes of n_outputs words and dst_shapes of n_outputs * 8 words).
 pub const MOJOLEARN_FUNCTION_SIZE_WORDS: i64 = 10;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 200;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 301;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 729954317546039547;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 801068633305049757;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -656,6 +710,138 @@ pub const MOJOLEARN_EST_CAGRAINDEX_PARAMS: i64 = 9;
 pub const MOJOLEARN_EST_CAGRAINDEX_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_CAGRAINDEX_MODES` of the header.
 pub const MOJOLEARN_EST_CAGRAINDEX_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MCMC` of the header.
+pub const MOJOLEARN_EST_MCMC: &CStr = c"MCMC";
+/// `#define MOJOLEARN_EST_MCMC_FAMILY` of the header.
+pub const MOJOLEARN_EST_MCMC_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_MCMC_KIND` of the header.
+pub const MOJOLEARN_EST_MCMC_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_MCMC_PARAMS` of the header.
+pub const MOJOLEARN_EST_MCMC_PARAMS: i64 = 10;
+/// `#define MOJOLEARN_EST_MCMC_DEVICES` of the header.
+pub const MOJOLEARN_EST_MCMC_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MCMC_MODES` of the header.
+pub const MOJOLEARN_EST_MCMC_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALMODEL` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALMODEL: &CStr = c"MultivariateNormalModel";
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALMODEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALMODEL_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALMODEL_KIND` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALMODEL_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALMODEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALMODEL_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALMODEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALMODEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALMODEL_MODES` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALMODEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LINEARREGRESSIONMODEL` of the header.
+pub const MOJOLEARN_EST_LINEARREGRESSIONMODEL: &CStr = c"LinearRegressionModel";
+/// `#define MOJOLEARN_EST_LINEARREGRESSIONMODEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_LINEARREGRESSIONMODEL_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_LINEARREGRESSIONMODEL_KIND` of the header.
+pub const MOJOLEARN_EST_LINEARREGRESSIONMODEL_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_LINEARREGRESSIONMODEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_LINEARREGRESSIONMODEL_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_LINEARREGRESSIONMODEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_LINEARREGRESSIONMODEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LINEARREGRESSIONMODEL_MODES` of the header.
+pub const MOJOLEARN_EST_LINEARREGRESSIONMODEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LOGISTICREGRESSIONMODEL` of the header.
+pub const MOJOLEARN_EST_LOGISTICREGRESSIONMODEL: &CStr = c"LogisticRegressionModel";
+/// `#define MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_KIND` of the header.
+pub const MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_MODES` of the header.
+pub const MOJOLEARN_EST_LOGISTICREGRESSIONMODEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_HIERARCHICALNORMALMODEL` of the header.
+pub const MOJOLEARN_EST_HIERARCHICALNORMALMODEL: &CStr = c"HierarchicalNormalModel";
+/// `#define MOJOLEARN_EST_HIERARCHICALNORMALMODEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_HIERARCHICALNORMALMODEL_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_HIERARCHICALNORMALMODEL_KIND` of the header.
+pub const MOJOLEARN_EST_HIERARCHICALNORMALMODEL_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_HIERARCHICALNORMALMODEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_HIERARCHICALNORMALMODEL_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_HIERARCHICALNORMALMODEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_HIERARCHICALNORMALMODEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_HIERARCHICALNORMALMODEL_MODES` of the header.
+pub const MOJOLEARN_EST_HIERARCHICALNORMALMODEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_USERMODEL` of the header.
+pub const MOJOLEARN_EST_USERMODEL: &CStr = c"UserModel";
+/// `#define MOJOLEARN_EST_USERMODEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_USERMODEL_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_USERMODEL_KIND` of the header.
+pub const MOJOLEARN_EST_USERMODEL_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_USERMODEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_USERMODEL_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_USERMODEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_USERMODEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_USERMODEL_MODES` of the header.
+pub const MOJOLEARN_EST_USERMODEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMWALKMETROPOLIS` of the header.
+pub const MOJOLEARN_EST_RANDOMWALKMETROPOLIS: &CStr = c"RandomWalkMetropolis";
+/// `#define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_FAMILY` of the header.
+pub const MOJOLEARN_EST_RANDOMWALKMETROPOLIS_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_KIND` of the header.
+pub const MOJOLEARN_EST_RANDOMWALKMETROPOLIS_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_PARAMS` of the header.
+pub const MOJOLEARN_EST_RANDOMWALKMETROPOLIS_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_DEVICES` of the header.
+pub const MOJOLEARN_EST_RANDOMWALKMETROPOLIS_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMWALKMETROPOLIS_MODES` of the header.
+pub const MOJOLEARN_EST_RANDOMWALKMETROPOLIS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_HMC` of the header.
+pub const MOJOLEARN_EST_HMC: &CStr = c"HMC";
+/// `#define MOJOLEARN_EST_HMC_FAMILY` of the header.
+pub const MOJOLEARN_EST_HMC_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_HMC_KIND` of the header.
+pub const MOJOLEARN_EST_HMC_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_HMC_PARAMS` of the header.
+pub const MOJOLEARN_EST_HMC_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_HMC_DEVICES` of the header.
+pub const MOJOLEARN_EST_HMC_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_HMC_MODES` of the header.
+pub const MOJOLEARN_EST_HMC_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_NUTS` of the header.
+pub const MOJOLEARN_EST_NUTS: &CStr = c"NUTS";
+/// `#define MOJOLEARN_EST_NUTS_FAMILY` of the header.
+pub const MOJOLEARN_EST_NUTS_FAMILY: i64 = MOJOLEARN_FAMILY_BAYES;
+/// `#define MOJOLEARN_EST_NUTS_KIND` of the header.
+pub const MOJOLEARN_EST_NUTS_KIND: i64 = 8;
+/// `#define MOJOLEARN_EST_NUTS_PARAMS` of the header.
+pub const MOJOLEARN_EST_NUTS_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_NUTS_DEVICES` of the header.
+pub const MOJOLEARN_EST_NUTS_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_NUTS_MODES` of the header.
+pub const MOJOLEARN_EST_NUTS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_COXTIMEVARYINGFITTER` of the header.
+pub const MOJOLEARN_EST_COXTIMEVARYINGFITTER: &CStr = c"CoxTimeVaryingFitter";
+/// `#define MOJOLEARN_EST_COXTIMEVARYINGFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_COXTIMEVARYINGFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_BIOMED;
+/// `#define MOJOLEARN_EST_COXTIMEVARYINGFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_COXTIMEVARYINGFITTER_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_COXTIMEVARYINGFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_COXTIMEVARYINGFITTER_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_COXTIMEVARYINGFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_COXTIMEVARYINGFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_COXTIMEVARYINGFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_COXTIMEVARYINGFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_COMBAT` of the header.
+pub const MOJOLEARN_EST_COMBAT: &CStr = c"ComBat";
+/// `#define MOJOLEARN_EST_COMBAT_FAMILY` of the header.
+pub const MOJOLEARN_EST_COMBAT_FAMILY: i64 = MOJOLEARN_FAMILY_BIOMED;
+/// `#define MOJOLEARN_EST_COMBAT_KIND` of the header.
+pub const MOJOLEARN_EST_COMBAT_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_COMBAT_PARAMS` of the header.
+pub const MOJOLEARN_EST_COMBAT_PARAMS: i64 = 9;
+/// `#define MOJOLEARN_EST_COMBAT_DEVICES` of the header.
+pub const MOJOLEARN_EST_COMBAT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_COMBAT_MODES` of the header.
+pub const MOJOLEARN_EST_COMBAT_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_ELASTICNET` of the header.
 pub const MOJOLEARN_EST_ELASTICNET: &CStr = c"ElasticNet";
 /// `#define MOJOLEARN_EST_ELASTICNET_FAMILY` of the header.
@@ -704,6 +890,150 @@ pub const MOJOLEARN_EST_CNNCLASSIFIER_PARAMS: i64 = 18;
 pub const MOJOLEARN_EST_CNNCLASSIFIER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_CNNCLASSIFIER_MODES` of the header.
 pub const MOJOLEARN_EST_CNNCLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GAUSSIANCOPULA` of the header.
+pub const MOJOLEARN_EST_GAUSSIANCOPULA: &CStr = c"GaussianCopula";
+/// `#define MOJOLEARN_EST_GAUSSIANCOPULA_FAMILY` of the header.
+pub const MOJOLEARN_EST_GAUSSIANCOPULA_FAMILY: i64 = MOJOLEARN_FAMILY_COPULA;
+/// `#define MOJOLEARN_EST_GAUSSIANCOPULA_KIND` of the header.
+pub const MOJOLEARN_EST_GAUSSIANCOPULA_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_GAUSSIANCOPULA_PARAMS` of the header.
+pub const MOJOLEARN_EST_GAUSSIANCOPULA_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_GAUSSIANCOPULA_DEVICES` of the header.
+pub const MOJOLEARN_EST_GAUSSIANCOPULA_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GAUSSIANCOPULA_MODES` of the header.
+pub const MOJOLEARN_EST_GAUSSIANCOPULA_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_STUDENTTCOPULA` of the header.
+pub const MOJOLEARN_EST_STUDENTTCOPULA: &CStr = c"StudentTCopula";
+/// `#define MOJOLEARN_EST_STUDENTTCOPULA_FAMILY` of the header.
+pub const MOJOLEARN_EST_STUDENTTCOPULA_FAMILY: i64 = MOJOLEARN_FAMILY_COPULA;
+/// `#define MOJOLEARN_EST_STUDENTTCOPULA_KIND` of the header.
+pub const MOJOLEARN_EST_STUDENTTCOPULA_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_STUDENTTCOPULA_PARAMS` of the header.
+pub const MOJOLEARN_EST_STUDENTTCOPULA_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_STUDENTTCOPULA_DEVICES` of the header.
+pub const MOJOLEARN_EST_STUDENTTCOPULA_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_STUDENTTCOPULA_MODES` of the header.
+pub const MOJOLEARN_EST_STUDENTTCOPULA_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CLAYTONCOPULA` of the header.
+pub const MOJOLEARN_EST_CLAYTONCOPULA: &CStr = c"ClaytonCopula";
+/// `#define MOJOLEARN_EST_CLAYTONCOPULA_FAMILY` of the header.
+pub const MOJOLEARN_EST_CLAYTONCOPULA_FAMILY: i64 = MOJOLEARN_FAMILY_COPULA;
+/// `#define MOJOLEARN_EST_CLAYTONCOPULA_KIND` of the header.
+pub const MOJOLEARN_EST_CLAYTONCOPULA_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_CLAYTONCOPULA_PARAMS` of the header.
+pub const MOJOLEARN_EST_CLAYTONCOPULA_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_CLAYTONCOPULA_DEVICES` of the header.
+pub const MOJOLEARN_EST_CLAYTONCOPULA_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CLAYTONCOPULA_MODES` of the header.
+pub const MOJOLEARN_EST_CLAYTONCOPULA_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GUMBELCOPULA` of the header.
+pub const MOJOLEARN_EST_GUMBELCOPULA: &CStr = c"GumbelCopula";
+/// `#define MOJOLEARN_EST_GUMBELCOPULA_FAMILY` of the header.
+pub const MOJOLEARN_EST_GUMBELCOPULA_FAMILY: i64 = MOJOLEARN_FAMILY_COPULA;
+/// `#define MOJOLEARN_EST_GUMBELCOPULA_KIND` of the header.
+pub const MOJOLEARN_EST_GUMBELCOPULA_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_GUMBELCOPULA_PARAMS` of the header.
+pub const MOJOLEARN_EST_GUMBELCOPULA_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_GUMBELCOPULA_DEVICES` of the header.
+pub const MOJOLEARN_EST_GUMBELCOPULA_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GUMBELCOPULA_MODES` of the header.
+pub const MOJOLEARN_EST_GUMBELCOPULA_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_FRANKCOPULA` of the header.
+pub const MOJOLEARN_EST_FRANKCOPULA: &CStr = c"FrankCopula";
+/// `#define MOJOLEARN_EST_FRANKCOPULA_FAMILY` of the header.
+pub const MOJOLEARN_EST_FRANKCOPULA_FAMILY: i64 = MOJOLEARN_FAMILY_COPULA;
+/// `#define MOJOLEARN_EST_FRANKCOPULA_KIND` of the header.
+pub const MOJOLEARN_EST_FRANKCOPULA_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_FRANKCOPULA_PARAMS` of the header.
+pub const MOJOLEARN_EST_FRANKCOPULA_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_FRANKCOPULA_DEVICES` of the header.
+pub const MOJOLEARN_EST_FRANKCOPULA_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_FRANKCOPULA_MODES` of the header.
+pub const MOJOLEARN_EST_FRANKCOPULA_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_EMPIRICALCOVARIANCE` of the header.
+pub const MOJOLEARN_EST_EMPIRICALCOVARIANCE: &CStr = c"EmpiricalCovariance";
+/// `#define MOJOLEARN_EST_EMPIRICALCOVARIANCE_FAMILY` of the header.
+pub const MOJOLEARN_EST_EMPIRICALCOVARIANCE_FAMILY: i64 = MOJOLEARN_FAMILY_COVARIANCE;
+/// `#define MOJOLEARN_EST_EMPIRICALCOVARIANCE_KIND` of the header.
+pub const MOJOLEARN_EST_EMPIRICALCOVARIANCE_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_EMPIRICALCOVARIANCE_PARAMS` of the header.
+pub const MOJOLEARN_EST_EMPIRICALCOVARIANCE_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_EMPIRICALCOVARIANCE_DEVICES` of the header.
+pub const MOJOLEARN_EST_EMPIRICALCOVARIANCE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_EMPIRICALCOVARIANCE_MODES` of the header.
+pub const MOJOLEARN_EST_EMPIRICALCOVARIANCE_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_SHRUNKCOVARIANCE` of the header.
+pub const MOJOLEARN_EST_SHRUNKCOVARIANCE: &CStr = c"ShrunkCovariance";
+/// `#define MOJOLEARN_EST_SHRUNKCOVARIANCE_FAMILY` of the header.
+pub const MOJOLEARN_EST_SHRUNKCOVARIANCE_FAMILY: i64 = MOJOLEARN_FAMILY_COVARIANCE;
+/// `#define MOJOLEARN_EST_SHRUNKCOVARIANCE_KIND` of the header.
+pub const MOJOLEARN_EST_SHRUNKCOVARIANCE_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_SHRUNKCOVARIANCE_PARAMS` of the header.
+pub const MOJOLEARN_EST_SHRUNKCOVARIANCE_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_SHRUNKCOVARIANCE_DEVICES` of the header.
+pub const MOJOLEARN_EST_SHRUNKCOVARIANCE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_SHRUNKCOVARIANCE_MODES` of the header.
+pub const MOJOLEARN_EST_SHRUNKCOVARIANCE_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEDOITWOLF` of the header.
+pub const MOJOLEARN_EST_LEDOITWOLF: &CStr = c"LedoitWolf";
+/// `#define MOJOLEARN_EST_LEDOITWOLF_FAMILY` of the header.
+pub const MOJOLEARN_EST_LEDOITWOLF_FAMILY: i64 = MOJOLEARN_FAMILY_COVARIANCE;
+/// `#define MOJOLEARN_EST_LEDOITWOLF_KIND` of the header.
+pub const MOJOLEARN_EST_LEDOITWOLF_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_LEDOITWOLF_PARAMS` of the header.
+pub const MOJOLEARN_EST_LEDOITWOLF_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_LEDOITWOLF_DEVICES` of the header.
+pub const MOJOLEARN_EST_LEDOITWOLF_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEDOITWOLF_MODES` of the header.
+pub const MOJOLEARN_EST_LEDOITWOLF_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_OAS` of the header.
+pub const MOJOLEARN_EST_OAS: &CStr = c"OAS";
+/// `#define MOJOLEARN_EST_OAS_FAMILY` of the header.
+pub const MOJOLEARN_EST_OAS_FAMILY: i64 = MOJOLEARN_FAMILY_COVARIANCE;
+/// `#define MOJOLEARN_EST_OAS_KIND` of the header.
+pub const MOJOLEARN_EST_OAS_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_OAS_PARAMS` of the header.
+pub const MOJOLEARN_EST_OAS_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_OAS_DEVICES` of the header.
+pub const MOJOLEARN_EST_OAS_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_OAS_MODES` of the header.
+pub const MOJOLEARN_EST_OAS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CSP` of the header.
+pub const MOJOLEARN_EST_CSP: &CStr = c"CSP";
+/// `#define MOJOLEARN_EST_CSP_FAMILY` of the header.
+pub const MOJOLEARN_EST_CSP_FAMILY: i64 = MOJOLEARN_FAMILY_SIGNAL_SPATIAL;
+/// `#define MOJOLEARN_EST_CSP_KIND` of the header.
+pub const MOJOLEARN_EST_CSP_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_CSP_PARAMS` of the header.
+pub const MOJOLEARN_EST_CSP_PARAMS: i64 = 11;
+/// `#define MOJOLEARN_EST_CSP_DEVICES` of the header.
+pub const MOJOLEARN_EST_CSP_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CSP_MODES` of the header.
+pub const MOJOLEARN_EST_CSP_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_SPOC` of the header.
+pub const MOJOLEARN_EST_SPOC: &CStr = c"SPoC";
+/// `#define MOJOLEARN_EST_SPOC_FAMILY` of the header.
+pub const MOJOLEARN_EST_SPOC_FAMILY: i64 = MOJOLEARN_FAMILY_SIGNAL_SPATIAL;
+/// `#define MOJOLEARN_EST_SPOC_KIND` of the header.
+pub const MOJOLEARN_EST_SPOC_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_SPOC_PARAMS` of the header.
+pub const MOJOLEARN_EST_SPOC_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_SPOC_DEVICES` of the header.
+pub const MOJOLEARN_EST_SPOC_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_SPOC_MODES` of the header.
+pub const MOJOLEARN_EST_SPOC_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_XDAWN` of the header.
+pub const MOJOLEARN_EST_XDAWN: &CStr = c"Xdawn";
+/// `#define MOJOLEARN_EST_XDAWN_FAMILY` of the header.
+pub const MOJOLEARN_EST_XDAWN_FAMILY: i64 = MOJOLEARN_FAMILY_SIGNAL_SPATIAL;
+/// `#define MOJOLEARN_EST_XDAWN_KIND` of the header.
+pub const MOJOLEARN_EST_XDAWN_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_XDAWN_PARAMS` of the header.
+pub const MOJOLEARN_EST_XDAWN_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_XDAWN_DEVICES` of the header.
+pub const MOJOLEARN_EST_XDAWN_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_XDAWN_MODES` of the header.
+pub const MOJOLEARN_EST_XDAWN_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_DARTREGRESSOR` of the header.
 pub const MOJOLEARN_EST_DARTREGRESSOR: &CStr = c"DARTRegressor";
 /// `#define MOJOLEARN_EST_DARTREGRESSOR_FAMILY` of the header.
@@ -800,6 +1130,198 @@ pub const MOJOLEARN_EST_QUADRATICDISCRIMINANTANALYSIS_PARAMS: i64 = 8;
 pub const MOJOLEARN_EST_QUADRATICDISCRIMINANTANALYSIS_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_QUADRATICDISCRIMINANTANALYSIS_MODES` of the header.
 pub const MOJOLEARN_EST_QUADRATICDISCRIMINANTANALYSIS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_BAGGINGCLASSIFIER` of the header.
+pub const MOJOLEARN_EST_BAGGINGCLASSIFIER: &CStr = c"BaggingClassifier";
+/// `#define MOJOLEARN_EST_BAGGINGCLASSIFIER_FAMILY` of the header.
+pub const MOJOLEARN_EST_BAGGINGCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_BAGGINGCLASSIFIER_KIND` of the header.
+pub const MOJOLEARN_EST_BAGGINGCLASSIFIER_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_BAGGINGCLASSIFIER_PARAMS` of the header.
+pub const MOJOLEARN_EST_BAGGINGCLASSIFIER_PARAMS: i64 = 13;
+/// `#define MOJOLEARN_EST_BAGGINGCLASSIFIER_DEVICES` of the header.
+pub const MOJOLEARN_EST_BAGGINGCLASSIFIER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_BAGGINGCLASSIFIER_MODES` of the header.
+pub const MOJOLEARN_EST_BAGGINGCLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_BAGGINGREGRESSOR` of the header.
+pub const MOJOLEARN_EST_BAGGINGREGRESSOR: &CStr = c"BaggingRegressor";
+/// `#define MOJOLEARN_EST_BAGGINGREGRESSOR_FAMILY` of the header.
+pub const MOJOLEARN_EST_BAGGINGREGRESSOR_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_BAGGINGREGRESSOR_KIND` of the header.
+pub const MOJOLEARN_EST_BAGGINGREGRESSOR_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_BAGGINGREGRESSOR_PARAMS` of the header.
+pub const MOJOLEARN_EST_BAGGINGREGRESSOR_PARAMS: i64 = 13;
+/// `#define MOJOLEARN_EST_BAGGINGREGRESSOR_DEVICES` of the header.
+pub const MOJOLEARN_EST_BAGGINGREGRESSOR_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_BAGGINGREGRESSOR_MODES` of the header.
+pub const MOJOLEARN_EST_BAGGINGREGRESSOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_ADABOOSTCLASSIFIER` of the header.
+pub const MOJOLEARN_EST_ADABOOSTCLASSIFIER: &CStr = c"AdaBoostClassifier";
+/// `#define MOJOLEARN_EST_ADABOOSTCLASSIFIER_FAMILY` of the header.
+pub const MOJOLEARN_EST_ADABOOSTCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_ADABOOSTCLASSIFIER_KIND` of the header.
+pub const MOJOLEARN_EST_ADABOOSTCLASSIFIER_KIND: i64 = 8;
+/// `#define MOJOLEARN_EST_ADABOOSTCLASSIFIER_PARAMS` of the header.
+pub const MOJOLEARN_EST_ADABOOSTCLASSIFIER_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_ADABOOSTCLASSIFIER_DEVICES` of the header.
+pub const MOJOLEARN_EST_ADABOOSTCLASSIFIER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_ADABOOSTCLASSIFIER_MODES` of the header.
+pub const MOJOLEARN_EST_ADABOOSTCLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_ADABOOSTREGRESSOR` of the header.
+pub const MOJOLEARN_EST_ADABOOSTREGRESSOR: &CStr = c"AdaBoostRegressor";
+/// `#define MOJOLEARN_EST_ADABOOSTREGRESSOR_FAMILY` of the header.
+pub const MOJOLEARN_EST_ADABOOSTREGRESSOR_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_ADABOOSTREGRESSOR_KIND` of the header.
+pub const MOJOLEARN_EST_ADABOOSTREGRESSOR_KIND: i64 = 9;
+/// `#define MOJOLEARN_EST_ADABOOSTREGRESSOR_PARAMS` of the header.
+pub const MOJOLEARN_EST_ADABOOSTREGRESSOR_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_ADABOOSTREGRESSOR_DEVICES` of the header.
+pub const MOJOLEARN_EST_ADABOOSTREGRESSOR_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_ADABOOSTREGRESSOR_MODES` of the header.
+pub const MOJOLEARN_EST_ADABOOSTREGRESSOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GRIDSEARCHCV` of the header.
+pub const MOJOLEARN_EST_GRIDSEARCHCV: &CStr = c"GridSearchCV";
+/// `#define MOJOLEARN_EST_GRIDSEARCHCV_FAMILY` of the header.
+pub const MOJOLEARN_EST_GRIDSEARCHCV_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_GRIDSEARCHCV_KIND` of the header.
+pub const MOJOLEARN_EST_GRIDSEARCHCV_KIND: i64 = 10;
+/// `#define MOJOLEARN_EST_GRIDSEARCHCV_PARAMS` of the header.
+pub const MOJOLEARN_EST_GRIDSEARCHCV_PARAMS: i64 = 11;
+/// `#define MOJOLEARN_EST_GRIDSEARCHCV_DEVICES` of the header.
+pub const MOJOLEARN_EST_GRIDSEARCHCV_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GRIDSEARCHCV_MODES` of the header.
+pub const MOJOLEARN_EST_GRIDSEARCHCV_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMIZEDSEARCHCV` of the header.
+pub const MOJOLEARN_EST_RANDOMIZEDSEARCHCV: &CStr = c"RandomizedSearchCV";
+/// `#define MOJOLEARN_EST_RANDOMIZEDSEARCHCV_FAMILY` of the header.
+pub const MOJOLEARN_EST_RANDOMIZEDSEARCHCV_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_RANDOMIZEDSEARCHCV_KIND` of the header.
+pub const MOJOLEARN_EST_RANDOMIZEDSEARCHCV_KIND: i64 = 10;
+/// `#define MOJOLEARN_EST_RANDOMIZEDSEARCHCV_PARAMS` of the header.
+pub const MOJOLEARN_EST_RANDOMIZEDSEARCHCV_PARAMS: i64 = 13;
+/// `#define MOJOLEARN_EST_RANDOMIZEDSEARCHCV_DEVICES` of the header.
+pub const MOJOLEARN_EST_RANDOMIZEDSEARCHCV_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMIZEDSEARCHCV_MODES` of the header.
+pub const MOJOLEARN_EST_RANDOMIZEDSEARCHCV_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_RFE` of the header.
+pub const MOJOLEARN_EST_RFE: &CStr = c"RFE";
+/// `#define MOJOLEARN_EST_RFE_FAMILY` of the header.
+pub const MOJOLEARN_EST_RFE_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_RFE_KIND` of the header.
+pub const MOJOLEARN_EST_RFE_KIND: i64 = 14;
+/// `#define MOJOLEARN_EST_RFE_PARAMS` of the header.
+pub const MOJOLEARN_EST_RFE_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_RFE_DEVICES` of the header.
+pub const MOJOLEARN_EST_RFE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_RFE_MODES` of the header.
+pub const MOJOLEARN_EST_RFE_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_ITERATIVEIMPUTER` of the header.
+pub const MOJOLEARN_EST_ITERATIVEIMPUTER: &CStr = c"IterativeImputer";
+/// `#define MOJOLEARN_EST_ITERATIVEIMPUTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_ITERATIVEIMPUTER_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_ITERATIVEIMPUTER_KIND` of the header.
+pub const MOJOLEARN_EST_ITERATIVEIMPUTER_KIND: i64 = 16;
+/// `#define MOJOLEARN_EST_ITERATIVEIMPUTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_ITERATIVEIMPUTER_PARAMS: i64 = 17;
+/// `#define MOJOLEARN_EST_ITERATIVEIMPUTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_ITERATIVEIMPUTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_ITERATIVEIMPUTER_MODES` of the header.
+pub const MOJOLEARN_EST_ITERATIVEIMPUTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_VOTINGCLASSIFIER` of the header.
+pub const MOJOLEARN_EST_VOTINGCLASSIFIER: &CStr = c"VotingClassifier";
+/// `#define MOJOLEARN_EST_VOTINGCLASSIFIER_FAMILY` of the header.
+pub const MOJOLEARN_EST_VOTINGCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_VOTINGCLASSIFIER_KIND` of the header.
+pub const MOJOLEARN_EST_VOTINGCLASSIFIER_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_VOTINGCLASSIFIER_PARAMS` of the header.
+pub const MOJOLEARN_EST_VOTINGCLASSIFIER_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_VOTINGCLASSIFIER_DEVICES` of the header.
+pub const MOJOLEARN_EST_VOTINGCLASSIFIER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_VOTINGCLASSIFIER_MODES` of the header.
+pub const MOJOLEARN_EST_VOTINGCLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_VOTINGREGRESSOR` of the header.
+pub const MOJOLEARN_EST_VOTINGREGRESSOR: &CStr = c"VotingRegressor";
+/// `#define MOJOLEARN_EST_VOTINGREGRESSOR_FAMILY` of the header.
+pub const MOJOLEARN_EST_VOTINGREGRESSOR_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_VOTINGREGRESSOR_KIND` of the header.
+pub const MOJOLEARN_EST_VOTINGREGRESSOR_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_VOTINGREGRESSOR_PARAMS` of the header.
+pub const MOJOLEARN_EST_VOTINGREGRESSOR_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_VOTINGREGRESSOR_DEVICES` of the header.
+pub const MOJOLEARN_EST_VOTINGREGRESSOR_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_VOTINGREGRESSOR_MODES` of the header.
+pub const MOJOLEARN_EST_VOTINGREGRESSOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_STACKINGCLASSIFIER` of the header.
+pub const MOJOLEARN_EST_STACKINGCLASSIFIER: &CStr = c"StackingClassifier";
+/// `#define MOJOLEARN_EST_STACKINGCLASSIFIER_FAMILY` of the header.
+pub const MOJOLEARN_EST_STACKINGCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_STACKINGCLASSIFIER_KIND` of the header.
+pub const MOJOLEARN_EST_STACKINGCLASSIFIER_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_STACKINGCLASSIFIER_PARAMS` of the header.
+pub const MOJOLEARN_EST_STACKINGCLASSIFIER_PARAMS: i64 = 9;
+/// `#define MOJOLEARN_EST_STACKINGCLASSIFIER_DEVICES` of the header.
+pub const MOJOLEARN_EST_STACKINGCLASSIFIER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_STACKINGCLASSIFIER_MODES` of the header.
+pub const MOJOLEARN_EST_STACKINGCLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_STACKINGREGRESSOR` of the header.
+pub const MOJOLEARN_EST_STACKINGREGRESSOR: &CStr = c"StackingRegressor";
+/// `#define MOJOLEARN_EST_STACKINGREGRESSOR_FAMILY` of the header.
+pub const MOJOLEARN_EST_STACKINGREGRESSOR_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_STACKINGREGRESSOR_KIND` of the header.
+pub const MOJOLEARN_EST_STACKINGREGRESSOR_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_STACKINGREGRESSOR_PARAMS` of the header.
+pub const MOJOLEARN_EST_STACKINGREGRESSOR_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_STACKINGREGRESSOR_DEVICES` of the header.
+pub const MOJOLEARN_EST_STACKINGREGRESSOR_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_STACKINGREGRESSOR_MODES` of the header.
+pub const MOJOLEARN_EST_STACKINGREGRESSOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_ONEVSRESTCLASSIFIER` of the header.
+pub const MOJOLEARN_EST_ONEVSRESTCLASSIFIER: &CStr = c"OneVsRestClassifier";
+/// `#define MOJOLEARN_EST_ONEVSRESTCLASSIFIER_FAMILY` of the header.
+pub const MOJOLEARN_EST_ONEVSRESTCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_ONEVSRESTCLASSIFIER_KIND` of the header.
+pub const MOJOLEARN_EST_ONEVSRESTCLASSIFIER_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_ONEVSRESTCLASSIFIER_PARAMS` of the header.
+pub const MOJOLEARN_EST_ONEVSRESTCLASSIFIER_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_ONEVSRESTCLASSIFIER_DEVICES` of the header.
+pub const MOJOLEARN_EST_ONEVSRESTCLASSIFIER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_ONEVSRESTCLASSIFIER_MODES` of the header.
+pub const MOJOLEARN_EST_ONEVSRESTCLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV` of the header.
+pub const MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV: &CStr = c"CalibratedClassifierCV";
+/// `#define MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_FAMILY` of the header.
+pub const MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_KIND` of the header.
+pub const MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_PARAMS` of the header.
+pub const MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_DEVICES` of the header.
+pub const MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_MODES` of the header.
+pub const MOJOLEARN_EST_CALIBRATEDCLASSIFIERCV_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTREGRESSOR` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTREGRESSOR: &CStr = c"MultiOutputRegressor";
+/// `#define MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_FAMILY` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_KIND` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_KIND: i64 = 13;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_PARAMS` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_DEVICES` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_MODES` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTREGRESSOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER: &CStr = c"MultiOutputClassifier";
+/// `#define MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_FAMILY` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_ENSEMBLE;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_KIND` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_KIND: i64 = 12;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_PARAMS` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_DEVICES` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_MODES` of the header.
+pub const MOJOLEARN_EST_MULTIOUTPUTCLASSIFIER_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_EXTRATREESCLASSIFIER` of the header.
 pub const MOJOLEARN_EST_EXTRATREESCLASSIFIER: &CStr = c"ExtraTreesClassifier";
 /// `#define MOJOLEARN_EST_EXTRATREESCLASSIFIER_FAMILY` of the header.
@@ -824,6 +1346,54 @@ pub const MOJOLEARN_EST_EXTRATREESREGRESSOR_PARAMS: i64 = 21;
 pub const MOJOLEARN_EST_EXTRATREESREGRESSOR_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_EXTRATREESREGRESSOR_MODES` of the header.
 pub const MOJOLEARN_EST_EXTRATREESREGRESSOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_REALSHT` of the header.
+pub const MOJOLEARN_EST_REALSHT: &CStr = c"RealSHT";
+/// `#define MOJOLEARN_EST_REALSHT_FAMILY` of the header.
+pub const MOJOLEARN_EST_REALSHT_FAMILY: i64 = MOJOLEARN_FAMILY_FFT;
+/// `#define MOJOLEARN_EST_REALSHT_KIND` of the header.
+pub const MOJOLEARN_EST_REALSHT_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_REALSHT_PARAMS` of the header.
+pub const MOJOLEARN_EST_REALSHT_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_REALSHT_DEVICES` of the header.
+pub const MOJOLEARN_EST_REALSHT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_REALSHT_MODES` of the header.
+pub const MOJOLEARN_EST_REALSHT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_INVERSEREALSHT` of the header.
+pub const MOJOLEARN_EST_INVERSEREALSHT: &CStr = c"InverseRealSHT";
+/// `#define MOJOLEARN_EST_INVERSEREALSHT_FAMILY` of the header.
+pub const MOJOLEARN_EST_INVERSEREALSHT_FAMILY: i64 = MOJOLEARN_FAMILY_FFT;
+/// `#define MOJOLEARN_EST_INVERSEREALSHT_KIND` of the header.
+pub const MOJOLEARN_EST_INVERSEREALSHT_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_INVERSEREALSHT_PARAMS` of the header.
+pub const MOJOLEARN_EST_INVERSEREALSHT_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_INVERSEREALSHT_DEVICES` of the header.
+pub const MOJOLEARN_EST_INVERSEREALSHT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_INVERSEREALSHT_MODES` of the header.
+pub const MOJOLEARN_EST_INVERSEREALSHT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_REALVECTORSHT` of the header.
+pub const MOJOLEARN_EST_REALVECTORSHT: &CStr = c"RealVectorSHT";
+/// `#define MOJOLEARN_EST_REALVECTORSHT_FAMILY` of the header.
+pub const MOJOLEARN_EST_REALVECTORSHT_FAMILY: i64 = MOJOLEARN_FAMILY_FFT;
+/// `#define MOJOLEARN_EST_REALVECTORSHT_KIND` of the header.
+pub const MOJOLEARN_EST_REALVECTORSHT_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_REALVECTORSHT_PARAMS` of the header.
+pub const MOJOLEARN_EST_REALVECTORSHT_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_REALVECTORSHT_DEVICES` of the header.
+pub const MOJOLEARN_EST_REALVECTORSHT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_REALVECTORSHT_MODES` of the header.
+pub const MOJOLEARN_EST_REALVECTORSHT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_INVERSEREALVECTORSHT` of the header.
+pub const MOJOLEARN_EST_INVERSEREALVECTORSHT: &CStr = c"InverseRealVectorSHT";
+/// `#define MOJOLEARN_EST_INVERSEREALVECTORSHT_FAMILY` of the header.
+pub const MOJOLEARN_EST_INVERSEREALVECTORSHT_FAMILY: i64 = MOJOLEARN_FAMILY_FFT;
+/// `#define MOJOLEARN_EST_INVERSEREALVECTORSHT_KIND` of the header.
+pub const MOJOLEARN_EST_INVERSEREALVECTORSHT_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_INVERSEREALVECTORSHT_PARAMS` of the header.
+pub const MOJOLEARN_EST_INVERSEREALVECTORSHT_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_INVERSEREALVECTORSHT_DEVICES` of the header.
+pub const MOJOLEARN_EST_INVERSEREALVECTORSHT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_INVERSEREALVECTORSHT_MODES` of the header.
+pub const MOJOLEARN_EST_INVERSEREALVECTORSHT_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_ARIMA` of the header.
 pub const MOJOLEARN_EST_ARIMA: &CStr = c"ARIMA";
 /// `#define MOJOLEARN_EST_ARIMA_FAMILY` of the header.
@@ -920,6 +1490,114 @@ pub const MOJOLEARN_EST_DAMPEDETS_PARAMS: i64 = 7;
 pub const MOJOLEARN_EST_DAMPEDETS_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_DAMPEDETS_MODES` of the header.
 pub const MOJOLEARN_EST_DAMPEDETS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CROSTONCLASSIC` of the header.
+pub const MOJOLEARN_EST_CROSTONCLASSIC: &CStr = c"CrostonClassic";
+/// `#define MOJOLEARN_EST_CROSTONCLASSIC_FAMILY` of the header.
+pub const MOJOLEARN_EST_CROSTONCLASSIC_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
+/// `#define MOJOLEARN_EST_CROSTONCLASSIC_KIND` of the header.
+pub const MOJOLEARN_EST_CROSTONCLASSIC_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_CROSTONCLASSIC_PARAMS` of the header.
+pub const MOJOLEARN_EST_CROSTONCLASSIC_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_CROSTONCLASSIC_DEVICES` of the header.
+pub const MOJOLEARN_EST_CROSTONCLASSIC_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CROSTONCLASSIC_MODES` of the header.
+pub const MOJOLEARN_EST_CROSTONCLASSIC_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CROSTONOPTIMIZED` of the header.
+pub const MOJOLEARN_EST_CROSTONOPTIMIZED: &CStr = c"CrostonOptimized";
+/// `#define MOJOLEARN_EST_CROSTONOPTIMIZED_FAMILY` of the header.
+pub const MOJOLEARN_EST_CROSTONOPTIMIZED_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
+/// `#define MOJOLEARN_EST_CROSTONOPTIMIZED_KIND` of the header.
+pub const MOJOLEARN_EST_CROSTONOPTIMIZED_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_CROSTONOPTIMIZED_PARAMS` of the header.
+pub const MOJOLEARN_EST_CROSTONOPTIMIZED_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_CROSTONOPTIMIZED_DEVICES` of the header.
+pub const MOJOLEARN_EST_CROSTONOPTIMIZED_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CROSTONOPTIMIZED_MODES` of the header.
+pub const MOJOLEARN_EST_CROSTONOPTIMIZED_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CROSTONSBA` of the header.
+pub const MOJOLEARN_EST_CROSTONSBA: &CStr = c"CrostonSBA";
+/// `#define MOJOLEARN_EST_CROSTONSBA_FAMILY` of the header.
+pub const MOJOLEARN_EST_CROSTONSBA_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
+/// `#define MOJOLEARN_EST_CROSTONSBA_KIND` of the header.
+pub const MOJOLEARN_EST_CROSTONSBA_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_CROSTONSBA_PARAMS` of the header.
+pub const MOJOLEARN_EST_CROSTONSBA_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_CROSTONSBA_DEVICES` of the header.
+pub const MOJOLEARN_EST_CROSTONSBA_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CROSTONSBA_MODES` of the header.
+pub const MOJOLEARN_EST_CROSTONSBA_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GARCH` of the header.
+pub const MOJOLEARN_EST_GARCH: &CStr = c"GARCH";
+/// `#define MOJOLEARN_EST_GARCH_FAMILY` of the header.
+pub const MOJOLEARN_EST_GARCH_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
+/// `#define MOJOLEARN_EST_GARCH_KIND` of the header.
+pub const MOJOLEARN_EST_GARCH_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_GARCH_PARAMS` of the header.
+pub const MOJOLEARN_EST_GARCH_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_GARCH_DEVICES` of the header.
+pub const MOJOLEARN_EST_GARCH_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GARCH_MODES` of the header.
+pub const MOJOLEARN_EST_GARCH_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_VAR` of the header.
+pub const MOJOLEARN_EST_VAR: &CStr = c"VAR";
+/// `#define MOJOLEARN_EST_VAR_FAMILY` of the header.
+pub const MOJOLEARN_EST_VAR_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
+/// `#define MOJOLEARN_EST_VAR_KIND` of the header.
+pub const MOJOLEARN_EST_VAR_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_VAR_PARAMS` of the header.
+pub const MOJOLEARN_EST_VAR_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_VAR_DEVICES` of the header.
+pub const MOJOLEARN_EST_VAR_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_VAR_MODES` of the header.
+pub const MOJOLEARN_EST_VAR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_STL` of the header.
+pub const MOJOLEARN_EST_STL: &CStr = c"STL";
+/// `#define MOJOLEARN_EST_STL_FAMILY` of the header.
+pub const MOJOLEARN_EST_STL_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
+/// `#define MOJOLEARN_EST_STL_KIND` of the header.
+pub const MOJOLEARN_EST_STL_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_STL_PARAMS` of the header.
+pub const MOJOLEARN_EST_STL_PARAMS: i64 = 14;
+/// `#define MOJOLEARN_EST_STL_DEVICES` of the header.
+pub const MOJOLEARN_EST_STL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_STL_MODES` of the header.
+pub const MOJOLEARN_EST_STL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXPONENTIALSMOOTHING` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALSMOOTHING: &CStr = c"ExponentialSmoothing";
+/// `#define MOJOLEARN_EST_EXPONENTIALSMOOTHING_FAMILY` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALSMOOTHING_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
+/// `#define MOJOLEARN_EST_EXPONENTIALSMOOTHING_KIND` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALSMOOTHING_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_EXPONENTIALSMOOTHING_PARAMS` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALSMOOTHING_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_EXPONENTIALSMOOTHING_DEVICES` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALSMOOTHING_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXPONENTIALSMOOTHING_MODES` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALSMOOTHING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_AUTOARIMA` of the header.
+pub const MOJOLEARN_EST_AUTOARIMA: &CStr = c"AutoARIMA";
+/// `#define MOJOLEARN_EST_AUTOARIMA_FAMILY` of the header.
+pub const MOJOLEARN_EST_AUTOARIMA_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
+/// `#define MOJOLEARN_EST_AUTOARIMA_KIND` of the header.
+pub const MOJOLEARN_EST_AUTOARIMA_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_AUTOARIMA_PARAMS` of the header.
+pub const MOJOLEARN_EST_AUTOARIMA_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_AUTOARIMA_DEVICES` of the header.
+pub const MOJOLEARN_EST_AUTOARIMA_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_AUTOARIMA_MODES` of the header.
+pub const MOJOLEARN_EST_AUTOARIMA_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PROPHETFORECASTER` of the header.
+pub const MOJOLEARN_EST_PROPHETFORECASTER: &CStr = c"ProphetForecaster";
+/// `#define MOJOLEARN_EST_PROPHETFORECASTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_PROPHETFORECASTER_FAMILY: i64 = MOJOLEARN_FAMILY_FORECAST_X;
+/// `#define MOJOLEARN_EST_PROPHETFORECASTER_KIND` of the header.
+pub const MOJOLEARN_EST_PROPHETFORECASTER_KIND: i64 = 8;
+/// `#define MOJOLEARN_EST_PROPHETFORECASTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_PROPHETFORECASTER_PARAMS: i64 = 14;
+/// `#define MOJOLEARN_EST_PROPHETFORECASTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_PROPHETFORECASTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PROPHETFORECASTER_MODES` of the header.
+pub const MOJOLEARN_EST_PROPHETFORECASTER_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER` of the header.
 pub const MOJOLEARN_EST_RANDOMFORESTCLASSIFIER: &CStr = c"RandomForestClassifier";
 /// `#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_FAMILY` of the header.
@@ -1016,6 +1694,66 @@ pub const MOJOLEARN_EST_HOSTGBDT_PARAMS: i64 = 9;
 pub const MOJOLEARN_EST_HOSTGBDT_DEVICES: i64 = 2;
 /// `#define MOJOLEARN_EST_HOSTGBDT_MODES` of the header.
 pub const MOJOLEARN_EST_HOSTGBDT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_VARIOGRAMMODEL` of the header.
+pub const MOJOLEARN_EST_VARIOGRAMMODEL: &CStr = c"VariogramModel";
+/// `#define MOJOLEARN_EST_VARIOGRAMMODEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_VARIOGRAMMODEL_FAMILY: i64 = MOJOLEARN_FAMILY_GEOSTAT;
+/// `#define MOJOLEARN_EST_VARIOGRAMMODEL_KIND` of the header.
+pub const MOJOLEARN_EST_VARIOGRAMMODEL_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_VARIOGRAMMODEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_VARIOGRAMMODEL_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_VARIOGRAMMODEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_VARIOGRAMMODEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_VARIOGRAMMODEL_MODES` of the header.
+pub const MOJOLEARN_EST_VARIOGRAMMODEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_SIMPLEKRIGING` of the header.
+pub const MOJOLEARN_EST_SIMPLEKRIGING: &CStr = c"SimpleKriging";
+/// `#define MOJOLEARN_EST_SIMPLEKRIGING_FAMILY` of the header.
+pub const MOJOLEARN_EST_SIMPLEKRIGING_FAMILY: i64 = MOJOLEARN_FAMILY_GEOSTAT;
+/// `#define MOJOLEARN_EST_SIMPLEKRIGING_KIND` of the header.
+pub const MOJOLEARN_EST_SIMPLEKRIGING_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_SIMPLEKRIGING_PARAMS` of the header.
+pub const MOJOLEARN_EST_SIMPLEKRIGING_PARAMS: i64 = 19;
+/// `#define MOJOLEARN_EST_SIMPLEKRIGING_DEVICES` of the header.
+pub const MOJOLEARN_EST_SIMPLEKRIGING_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_SIMPLEKRIGING_MODES` of the header.
+pub const MOJOLEARN_EST_SIMPLEKRIGING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING: &CStr = c"OrdinaryKriging";
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING_FAMILY` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING_FAMILY: i64 = MOJOLEARN_FAMILY_GEOSTAT;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING_KIND` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING_PARAMS` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING_PARAMS: i64 = 18;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING_DEVICES` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING_MODES` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_UNIVERSALKRIGING` of the header.
+pub const MOJOLEARN_EST_UNIVERSALKRIGING: &CStr = c"UniversalKriging";
+/// `#define MOJOLEARN_EST_UNIVERSALKRIGING_FAMILY` of the header.
+pub const MOJOLEARN_EST_UNIVERSALKRIGING_FAMILY: i64 = MOJOLEARN_FAMILY_GEOSTAT;
+/// `#define MOJOLEARN_EST_UNIVERSALKRIGING_KIND` of the header.
+pub const MOJOLEARN_EST_UNIVERSALKRIGING_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_UNIVERSALKRIGING_PARAMS` of the header.
+pub const MOJOLEARN_EST_UNIVERSALKRIGING_PARAMS: i64 = 23;
+/// `#define MOJOLEARN_EST_UNIVERSALKRIGING_DEVICES` of the header.
+pub const MOJOLEARN_EST_UNIVERSALKRIGING_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_UNIVERSALKRIGING_MODES` of the header.
+pub const MOJOLEARN_EST_UNIVERSALKRIGING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING3D` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING3D: &CStr = c"OrdinaryKriging3D";
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING3D_FAMILY` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING3D_FAMILY: i64 = MOJOLEARN_FAMILY_GEOSTAT;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING3D_KIND` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING3D_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING3D_PARAMS` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING3D_PARAMS: i64 = 20;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING3D_DEVICES` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING3D_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_ORDINARYKRIGING3D_MODES` of the header.
+pub const MOJOLEARN_EST_ORDINARYKRIGING3D_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR` of the header.
 pub const MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR: &CStr = c"GaussianProcessRegressor";
 /// `#define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_FAMILY` of the header.
@@ -1136,6 +1874,66 @@ pub const MOJOLEARN_EST_PRODUCT_PARAMS: i64 = 2;
 pub const MOJOLEARN_EST_PRODUCT_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_PRODUCT_MODES` of the header.
 pub const MOJOLEARN_EST_PRODUCT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PAGERANK` of the header.
+pub const MOJOLEARN_EST_PAGERANK: &CStr = c"PageRank";
+/// `#define MOJOLEARN_EST_PAGERANK_FAMILY` of the header.
+pub const MOJOLEARN_EST_PAGERANK_FAMILY: i64 = MOJOLEARN_FAMILY_GRAPH;
+/// `#define MOJOLEARN_EST_PAGERANK_KIND` of the header.
+pub const MOJOLEARN_EST_PAGERANK_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_PAGERANK_PARAMS` of the header.
+pub const MOJOLEARN_EST_PAGERANK_PARAMS: i64 = 9;
+/// `#define MOJOLEARN_EST_PAGERANK_DEVICES` of the header.
+pub const MOJOLEARN_EST_PAGERANK_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PAGERANK_MODES` of the header.
+pub const MOJOLEARN_EST_PAGERANK_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LOUVAIN` of the header.
+pub const MOJOLEARN_EST_LOUVAIN: &CStr = c"Louvain";
+/// `#define MOJOLEARN_EST_LOUVAIN_FAMILY` of the header.
+pub const MOJOLEARN_EST_LOUVAIN_FAMILY: i64 = MOJOLEARN_FAMILY_GRAPH;
+/// `#define MOJOLEARN_EST_LOUVAIN_KIND` of the header.
+pub const MOJOLEARN_EST_LOUVAIN_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_LOUVAIN_PARAMS` of the header.
+pub const MOJOLEARN_EST_LOUVAIN_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_LOUVAIN_DEVICES` of the header.
+pub const MOJOLEARN_EST_LOUVAIN_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LOUVAIN_MODES` of the header.
+pub const MOJOLEARN_EST_LOUVAIN_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEIDEN` of the header.
+pub const MOJOLEARN_EST_LEIDEN: &CStr = c"Leiden";
+/// `#define MOJOLEARN_EST_LEIDEN_FAMILY` of the header.
+pub const MOJOLEARN_EST_LEIDEN_FAMILY: i64 = MOJOLEARN_FAMILY_GRAPH;
+/// `#define MOJOLEARN_EST_LEIDEN_KIND` of the header.
+pub const MOJOLEARN_EST_LEIDEN_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_LEIDEN_PARAMS` of the header.
+pub const MOJOLEARN_EST_LEIDEN_PARAMS: i64 = 9;
+/// `#define MOJOLEARN_EST_LEIDEN_DEVICES` of the header.
+pub const MOJOLEARN_EST_LEIDEN_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEIDEN_MODES` of the header.
+pub const MOJOLEARN_EST_LEIDEN_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PAGA` of the header.
+pub const MOJOLEARN_EST_PAGA: &CStr = c"PAGA";
+/// `#define MOJOLEARN_EST_PAGA_FAMILY` of the header.
+pub const MOJOLEARN_EST_PAGA_FAMILY: i64 = MOJOLEARN_FAMILY_GRAPH;
+/// `#define MOJOLEARN_EST_PAGA_KIND` of the header.
+pub const MOJOLEARN_EST_PAGA_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_PAGA_PARAMS` of the header.
+pub const MOJOLEARN_EST_PAGA_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_PAGA_DEVICES` of the header.
+pub const MOJOLEARN_EST_PAGA_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PAGA_MODES` of the header.
+pub const MOJOLEARN_EST_PAGA_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PHENOGRAPH` of the header.
+pub const MOJOLEARN_EST_PHENOGRAPH: &CStr = c"PhenoGraph";
+/// `#define MOJOLEARN_EST_PHENOGRAPH_FAMILY` of the header.
+pub const MOJOLEARN_EST_PHENOGRAPH_FAMILY: i64 = MOJOLEARN_FAMILY_GRAPH;
+/// `#define MOJOLEARN_EST_PHENOGRAPH_KIND` of the header.
+pub const MOJOLEARN_EST_PHENOGRAPH_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_PHENOGRAPH_PARAMS` of the header.
+pub const MOJOLEARN_EST_PHENOGRAPH_PARAMS: i64 = 18;
+/// `#define MOJOLEARN_EST_PHENOGRAPH_DEVICES` of the header.
+pub const MOJOLEARN_EST_PHENOGRAPH_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PHENOGRAPH_MODES` of the header.
+pub const MOJOLEARN_EST_PHENOGRAPH_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_HDBSCAN` of the header.
 pub const MOJOLEARN_EST_HDBSCAN: &CStr = c"HDBSCAN";
 /// `#define MOJOLEARN_EST_HDBSCAN_FAMILY` of the header.
@@ -1328,6 +2126,114 @@ pub const MOJOLEARN_EST_UMAP_PARAMS: i64 = 24;
 pub const MOJOLEARN_EST_UMAP_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_UMAP_MODES` of the header.
 pub const MOJOLEARN_EST_UMAP_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GEE` of the header.
+pub const MOJOLEARN_EST_GEE: &CStr = c"GEE";
+/// `#define MOJOLEARN_EST_GEE_FAMILY` of the header.
+pub const MOJOLEARN_EST_GEE_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_GEE_KIND` of the header.
+pub const MOJOLEARN_EST_GEE_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_GEE_PARAMS` of the header.
+pub const MOJOLEARN_EST_GEE_PARAMS: i64 = 14;
+/// `#define MOJOLEARN_EST_GEE_DEVICES` of the header.
+pub const MOJOLEARN_EST_GEE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GEE_MODES` of the header.
+pub const MOJOLEARN_EST_GEE_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MIXEDLM` of the header.
+pub const MOJOLEARN_EST_MIXEDLM: &CStr = c"MixedLM";
+/// `#define MOJOLEARN_EST_MIXEDLM_FAMILY` of the header.
+pub const MOJOLEARN_EST_MIXEDLM_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_MIXEDLM_KIND` of the header.
+pub const MOJOLEARN_EST_MIXEDLM_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_MIXEDLM_PARAMS` of the header.
+pub const MOJOLEARN_EST_MIXEDLM_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_MIXEDLM_DEVICES` of the header.
+pub const MOJOLEARN_EST_MIXEDLM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MIXEDLM_MODES` of the header.
+pub const MOJOLEARN_EST_MIXEDLM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MIXEDGLM` of the header.
+pub const MOJOLEARN_EST_MIXEDGLM: &CStr = c"MixedGLM";
+/// `#define MOJOLEARN_EST_MIXEDGLM_FAMILY` of the header.
+pub const MOJOLEARN_EST_MIXEDGLM_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_MIXEDGLM_KIND` of the header.
+pub const MOJOLEARN_EST_MIXEDGLM_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_MIXEDGLM_PARAMS` of the header.
+pub const MOJOLEARN_EST_MIXEDGLM_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_MIXEDGLM_DEVICES` of the header.
+pub const MOJOLEARN_EST_MIXEDGLM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MIXEDGLM_MODES` of the header.
+pub const MOJOLEARN_EST_MIXEDGLM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GAUSSIAN` of the header.
+pub const MOJOLEARN_EST_GAUSSIAN: &CStr = c"Gaussian";
+/// `#define MOJOLEARN_EST_GAUSSIAN_FAMILY` of the header.
+pub const MOJOLEARN_EST_GAUSSIAN_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_GAUSSIAN_KIND` of the header.
+pub const MOJOLEARN_EST_GAUSSIAN_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_GAUSSIAN_PARAMS` of the header.
+pub const MOJOLEARN_EST_GAUSSIAN_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_GAUSSIAN_DEVICES` of the header.
+pub const MOJOLEARN_EST_GAUSSIAN_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GAUSSIAN_MODES` of the header.
+pub const MOJOLEARN_EST_GAUSSIAN_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_BINOMIAL` of the header.
+pub const MOJOLEARN_EST_BINOMIAL: &CStr = c"Binomial";
+/// `#define MOJOLEARN_EST_BINOMIAL_FAMILY` of the header.
+pub const MOJOLEARN_EST_BINOMIAL_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_BINOMIAL_KIND` of the header.
+pub const MOJOLEARN_EST_BINOMIAL_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_BINOMIAL_PARAMS` of the header.
+pub const MOJOLEARN_EST_BINOMIAL_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_BINOMIAL_DEVICES` of the header.
+pub const MOJOLEARN_EST_BINOMIAL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_BINOMIAL_MODES` of the header.
+pub const MOJOLEARN_EST_BINOMIAL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_POISSON` of the header.
+pub const MOJOLEARN_EST_POISSON: &CStr = c"Poisson";
+/// `#define MOJOLEARN_EST_POISSON_FAMILY` of the header.
+pub const MOJOLEARN_EST_POISSON_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_POISSON_KIND` of the header.
+pub const MOJOLEARN_EST_POISSON_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_POISSON_PARAMS` of the header.
+pub const MOJOLEARN_EST_POISSON_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_POISSON_DEVICES` of the header.
+pub const MOJOLEARN_EST_POISSON_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_POISSON_MODES` of the header.
+pub const MOJOLEARN_EST_POISSON_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_INDEPENDENCE` of the header.
+pub const MOJOLEARN_EST_INDEPENDENCE: &CStr = c"Independence";
+/// `#define MOJOLEARN_EST_INDEPENDENCE_FAMILY` of the header.
+pub const MOJOLEARN_EST_INDEPENDENCE_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_INDEPENDENCE_KIND` of the header.
+pub const MOJOLEARN_EST_INDEPENDENCE_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_INDEPENDENCE_PARAMS` of the header.
+pub const MOJOLEARN_EST_INDEPENDENCE_PARAMS: i64 = 0;
+/// `#define MOJOLEARN_EST_INDEPENDENCE_DEVICES` of the header.
+pub const MOJOLEARN_EST_INDEPENDENCE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_INDEPENDENCE_MODES` of the header.
+pub const MOJOLEARN_EST_INDEPENDENCE_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXCHANGEABLE` of the header.
+pub const MOJOLEARN_EST_EXCHANGEABLE: &CStr = c"Exchangeable";
+/// `#define MOJOLEARN_EST_EXCHANGEABLE_FAMILY` of the header.
+pub const MOJOLEARN_EST_EXCHANGEABLE_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_EXCHANGEABLE_KIND` of the header.
+pub const MOJOLEARN_EST_EXCHANGEABLE_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_EXCHANGEABLE_PARAMS` of the header.
+pub const MOJOLEARN_EST_EXCHANGEABLE_PARAMS: i64 = 0;
+/// `#define MOJOLEARN_EST_EXCHANGEABLE_DEVICES` of the header.
+pub const MOJOLEARN_EST_EXCHANGEABLE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXCHANGEABLE_MODES` of the header.
+pub const MOJOLEARN_EST_EXCHANGEABLE_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_AUTOREGRESSIVE` of the header.
+pub const MOJOLEARN_EST_AUTOREGRESSIVE: &CStr = c"Autoregressive";
+/// `#define MOJOLEARN_EST_AUTOREGRESSIVE_FAMILY` of the header.
+pub const MOJOLEARN_EST_AUTOREGRESSIVE_FAMILY: i64 = MOJOLEARN_FAMILY_MIXEDMODELS;
+/// `#define MOJOLEARN_EST_AUTOREGRESSIVE_KIND` of the header.
+pub const MOJOLEARN_EST_AUTOREGRESSIVE_KIND: i64 = 8;
+/// `#define MOJOLEARN_EST_AUTOREGRESSIVE_PARAMS` of the header.
+pub const MOJOLEARN_EST_AUTOREGRESSIVE_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_AUTOREGRESSIVE_DEVICES` of the header.
+pub const MOJOLEARN_EST_AUTOREGRESSIVE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_AUTOREGRESSIVE_MODES` of the header.
+pub const MOJOLEARN_EST_AUTOREGRESSIVE_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_GAUSSIANMIXTURE` of the header.
 pub const MOJOLEARN_EST_GAUSSIANMIXTURE: &CStr = c"GaussianMixture";
 /// `#define MOJOLEARN_EST_GAUSSIANMIXTURE_FAMILY` of the header.
@@ -1508,6 +2414,18 @@ pub const MOJOLEARN_EST_IVFINDEX_PARAMS: i64 = 7;
 pub const MOJOLEARN_EST_IVFINDEX_DEVICES: i64 = 1;
 /// `#define MOJOLEARN_EST_IVFINDEX_MODES` of the header.
 pub const MOJOLEARN_EST_IVFINDEX_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_NONLINEARMIXEDEFFECTS` of the header.
+pub const MOJOLEARN_EST_NONLINEARMIXEDEFFECTS: &CStr = c"NonlinearMixedEffects";
+/// `#define MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_FAMILY` of the header.
+pub const MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_FAMILY: i64 = MOJOLEARN_FAMILY_NLME;
+/// `#define MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_KIND` of the header.
+pub const MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_PARAMS` of the header.
+pub const MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_PARAMS: i64 = 42;
+/// `#define MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_DEVICES` of the header.
+pub const MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_MODES` of the header.
+pub const MOJOLEARN_EST_NONLINEARMIXEDEFFECTS_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_PLSREGRESSION` of the header.
 pub const MOJOLEARN_EST_PLSREGRESSION: &CStr = c"PLSRegression";
 /// `#define MOJOLEARN_EST_PLSREGRESSION_FAMILY` of the header.
@@ -1820,6 +2738,42 @@ pub const MOJOLEARN_EST_SCRUBLET_PARAMS: i64 = 10;
 pub const MOJOLEARN_EST_SCRUBLET_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_SCRUBLET_MODES` of the header.
 pub const MOJOLEARN_EST_SCRUBLET_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMSTREAM` of the header.
+pub const MOJOLEARN_EST_RANDOMSTREAM: &CStr = c"RandomStream";
+/// `#define MOJOLEARN_EST_RANDOMSTREAM_FAMILY` of the header.
+pub const MOJOLEARN_EST_RANDOMSTREAM_FAMILY: i64 = MOJOLEARN_FAMILY_RANDSTREAM;
+/// `#define MOJOLEARN_EST_RANDOMSTREAM_KIND` of the header.
+pub const MOJOLEARN_EST_RANDOMSTREAM_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_RANDOMSTREAM_PARAMS` of the header.
+pub const MOJOLEARN_EST_RANDOMSTREAM_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMSTREAM_DEVICES` of the header.
+pub const MOJOLEARN_EST_RANDOMSTREAM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMSTREAM_MODES` of the header.
+pub const MOJOLEARN_EST_RANDOMSTREAM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_SOBOL` of the header.
+pub const MOJOLEARN_EST_SOBOL: &CStr = c"Sobol";
+/// `#define MOJOLEARN_EST_SOBOL_FAMILY` of the header.
+pub const MOJOLEARN_EST_SOBOL_FAMILY: i64 = MOJOLEARN_FAMILY_RANDSTREAM;
+/// `#define MOJOLEARN_EST_SOBOL_KIND` of the header.
+pub const MOJOLEARN_EST_SOBOL_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_SOBOL_PARAMS` of the header.
+pub const MOJOLEARN_EST_SOBOL_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_SOBOL_DEVICES` of the header.
+pub const MOJOLEARN_EST_SOBOL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_SOBOL_MODES` of the header.
+pub const MOJOLEARN_EST_SOBOL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_HALTON` of the header.
+pub const MOJOLEARN_EST_HALTON: &CStr = c"Halton";
+/// `#define MOJOLEARN_EST_HALTON_FAMILY` of the header.
+pub const MOJOLEARN_EST_HALTON_FAMILY: i64 = MOJOLEARN_FAMILY_RANDSTREAM;
+/// `#define MOJOLEARN_EST_HALTON_KIND` of the header.
+pub const MOJOLEARN_EST_HALTON_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_HALTON_PARAMS` of the header.
+pub const MOJOLEARN_EST_HALTON_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_HALTON_DEVICES` of the header.
+pub const MOJOLEARN_EST_HALTON_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_HALTON_MODES` of the header.
+pub const MOJOLEARN_EST_HALTON_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_STANDARDSCALER` of the header.
 pub const MOJOLEARN_EST_STANDARDSCALER: &CStr = c"StandardScaler";
 /// `#define MOJOLEARN_EST_STANDARDSCALER_FAMILY` of the header.
@@ -1868,6 +2822,18 @@ pub const MOJOLEARN_EST_HOSTMINMAXSCALER_PARAMS: i64 = 5;
 pub const MOJOLEARN_EST_HOSTMINMAXSCALER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_HOSTMINMAXSCALER_MODES` of the header.
 pub const MOJOLEARN_EST_HOSTMINMAXSCALER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MAKESCORER` of the header.
+pub const MOJOLEARN_EST_MAKESCORER: &CStr = c"make_scorer";
+/// `#define MOJOLEARN_EST_MAKESCORER_FAMILY` of the header.
+pub const MOJOLEARN_EST_MAKESCORER_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_MAKESCORER_KIND` of the header.
+pub const MOJOLEARN_EST_MAKESCORER_KIND: i64 = 24;
+/// `#define MOJOLEARN_EST_MAKESCORER_PARAMS` of the header.
+pub const MOJOLEARN_EST_MAKESCORER_PARAMS: i64 = 21;
+/// `#define MOJOLEARN_EST_MAKESCORER_DEVICES` of the header.
+pub const MOJOLEARN_EST_MAKESCORER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MAKESCORER_MODES` of the header.
+pub const MOJOLEARN_EST_MAKESCORER_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_VARIANCETHRESHOLD` of the header.
 pub const MOJOLEARN_EST_VARIANCETHRESHOLD: &CStr = c"VarianceThreshold";
 /// `#define MOJOLEARN_EST_VARIANCETHRESHOLD_FAMILY` of the header.
@@ -1892,6 +2858,102 @@ pub const MOJOLEARN_EST_SELECTKBEST_PARAMS: i64 = 3;
 pub const MOJOLEARN_EST_SELECTKBEST_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_SELECTKBEST_MODES` of the header.
 pub const MOJOLEARN_EST_SELECTKBEST_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CATEGORICALHMM` of the header.
+pub const MOJOLEARN_EST_CATEGORICALHMM: &CStr = c"CategoricalHMM";
+/// `#define MOJOLEARN_EST_CATEGORICALHMM_FAMILY` of the header.
+pub const MOJOLEARN_EST_CATEGORICALHMM_FAMILY: i64 = MOJOLEARN_FAMILY_SEQMC;
+/// `#define MOJOLEARN_EST_CATEGORICALHMM_KIND` of the header.
+pub const MOJOLEARN_EST_CATEGORICALHMM_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_CATEGORICALHMM_PARAMS` of the header.
+pub const MOJOLEARN_EST_CATEGORICALHMM_PARAMS: i64 = 14;
+/// `#define MOJOLEARN_EST_CATEGORICALHMM_DEVICES` of the header.
+pub const MOJOLEARN_EST_CATEGORICALHMM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CATEGORICALHMM_MODES` of the header.
+pub const MOJOLEARN_EST_CATEGORICALHMM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GAUSSIANHMM` of the header.
+pub const MOJOLEARN_EST_GAUSSIANHMM: &CStr = c"GaussianHMM";
+/// `#define MOJOLEARN_EST_GAUSSIANHMM_FAMILY` of the header.
+pub const MOJOLEARN_EST_GAUSSIANHMM_FAMILY: i64 = MOJOLEARN_FAMILY_SEQMC;
+/// `#define MOJOLEARN_EST_GAUSSIANHMM_KIND` of the header.
+pub const MOJOLEARN_EST_GAUSSIANHMM_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_GAUSSIANHMM_PARAMS` of the header.
+pub const MOJOLEARN_EST_GAUSSIANHMM_PARAMS: i64 = 18;
+/// `#define MOJOLEARN_EST_GAUSSIANHMM_DEVICES` of the header.
+pub const MOJOLEARN_EST_GAUSSIANHMM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GAUSSIANHMM_MODES` of the header.
+pub const MOJOLEARN_EST_GAUSSIANHMM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PARTICLEFILTER` of the header.
+pub const MOJOLEARN_EST_PARTICLEFILTER: &CStr = c"ParticleFilter";
+/// `#define MOJOLEARN_EST_PARTICLEFILTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_PARTICLEFILTER_FAMILY: i64 = MOJOLEARN_FAMILY_SEQMC;
+/// `#define MOJOLEARN_EST_PARTICLEFILTER_KIND` of the header.
+pub const MOJOLEARN_EST_PARTICLEFILTER_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_PARTICLEFILTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_PARTICLEFILTER_PARAMS: i64 = 11;
+/// `#define MOJOLEARN_EST_PARTICLEFILTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_PARTICLEFILTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PARTICLEFILTER_MODES` of the header.
+pub const MOJOLEARN_EST_PARTICLEFILTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LINEARGAUSS` of the header.
+pub const MOJOLEARN_EST_LINEARGAUSS: &CStr = c"LinearGauss";
+/// `#define MOJOLEARN_EST_LINEARGAUSS_FAMILY` of the header.
+pub const MOJOLEARN_EST_LINEARGAUSS_FAMILY: i64 = MOJOLEARN_FAMILY_SEQMC;
+/// `#define MOJOLEARN_EST_LINEARGAUSS_KIND` of the header.
+pub const MOJOLEARN_EST_LINEARGAUSS_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_LINEARGAUSS_PARAMS` of the header.
+pub const MOJOLEARN_EST_LINEARGAUSS_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_LINEARGAUSS_DEVICES` of the header.
+pub const MOJOLEARN_EST_LINEARGAUSS_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LINEARGAUSS_MODES` of the header.
+pub const MOJOLEARN_EST_LINEARGAUSS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MVLINEARGAUSS` of the header.
+pub const MOJOLEARN_EST_MVLINEARGAUSS: &CStr = c"MVLinearGauss";
+/// `#define MOJOLEARN_EST_MVLINEARGAUSS_FAMILY` of the header.
+pub const MOJOLEARN_EST_MVLINEARGAUSS_FAMILY: i64 = MOJOLEARN_FAMILY_SEQMC;
+/// `#define MOJOLEARN_EST_MVLINEARGAUSS_KIND` of the header.
+pub const MOJOLEARN_EST_MVLINEARGAUSS_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_MVLINEARGAUSS_PARAMS` of the header.
+pub const MOJOLEARN_EST_MVLINEARGAUSS_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_MVLINEARGAUSS_DEVICES` of the header.
+pub const MOJOLEARN_EST_MVLINEARGAUSS_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MVLINEARGAUSS_MODES` of the header.
+pub const MOJOLEARN_EST_MVLINEARGAUSS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_STOCHVOL` of the header.
+pub const MOJOLEARN_EST_STOCHVOL: &CStr = c"StochVol";
+/// `#define MOJOLEARN_EST_STOCHVOL_FAMILY` of the header.
+pub const MOJOLEARN_EST_STOCHVOL_FAMILY: i64 = MOJOLEARN_FAMILY_SEQMC;
+/// `#define MOJOLEARN_EST_STOCHVOL_KIND` of the header.
+pub const MOJOLEARN_EST_STOCHVOL_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_STOCHVOL_PARAMS` of the header.
+pub const MOJOLEARN_EST_STOCHVOL_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_STOCHVOL_DEVICES` of the header.
+pub const MOJOLEARN_EST_STOCHVOL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_STOCHVOL_MODES` of the header.
+pub const MOJOLEARN_EST_STOCHVOL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_BEARINGSONLY` of the header.
+pub const MOJOLEARN_EST_BEARINGSONLY: &CStr = c"BearingsOnly";
+/// `#define MOJOLEARN_EST_BEARINGSONLY_FAMILY` of the header.
+pub const MOJOLEARN_EST_BEARINGSONLY_FAMILY: i64 = MOJOLEARN_FAMILY_SEQMC;
+/// `#define MOJOLEARN_EST_BEARINGSONLY_KIND` of the header.
+pub const MOJOLEARN_EST_BEARINGSONLY_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_BEARINGSONLY_PARAMS` of the header.
+pub const MOJOLEARN_EST_BEARINGSONLY_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_BEARINGSONLY_DEVICES` of the header.
+pub const MOJOLEARN_EST_BEARINGSONLY_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_BEARINGSONLY_MODES` of the header.
+pub const MOJOLEARN_EST_BEARINGSONLY_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_USERSTATESPACE` of the header.
+pub const MOJOLEARN_EST_USERSTATESPACE: &CStr = c"UserStateSpace";
+/// `#define MOJOLEARN_EST_USERSTATESPACE_FAMILY` of the header.
+pub const MOJOLEARN_EST_USERSTATESPACE_FAMILY: i64 = MOJOLEARN_FAMILY_SEQMC;
+/// `#define MOJOLEARN_EST_USERSTATESPACE_KIND` of the header.
+pub const MOJOLEARN_EST_USERSTATESPACE_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_USERSTATESPACE_PARAMS` of the header.
+pub const MOJOLEARN_EST_USERSTATESPACE_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_USERSTATESPACE_DEVICES` of the header.
+pub const MOJOLEARN_EST_USERSTATESPACE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_USERSTATESPACE_MODES` of the header.
+pub const MOJOLEARN_EST_USERSTATESPACE_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_LSTMREGRESSOR` of the header.
 pub const MOJOLEARN_EST_LSTMREGRESSOR: &CStr = c"LSTMRegressor";
 /// `#define MOJOLEARN_EST_LSTMREGRESSOR_FAMILY` of the header.
@@ -2036,6 +3098,30 @@ pub const MOJOLEARN_EST_SGDONECLASSSVM_PARAMS: i64 = 14;
 pub const MOJOLEARN_EST_SGDONECLASSSVM_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_SGDONECLASSSVM_MODES` of the header.
 pub const MOJOLEARN_EST_SGDONECLASSSVM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PELT` of the header.
+pub const MOJOLEARN_EST_PELT: &CStr = c"Pelt";
+/// `#define MOJOLEARN_EST_PELT_FAMILY` of the header.
+pub const MOJOLEARN_EST_PELT_FAMILY: i64 = MOJOLEARN_FAMILY_SIGNAL;
+/// `#define MOJOLEARN_EST_PELT_KIND` of the header.
+pub const MOJOLEARN_EST_PELT_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_PELT_PARAMS` of the header.
+pub const MOJOLEARN_EST_PELT_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_PELT_DEVICES` of the header.
+pub const MOJOLEARN_EST_PELT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PELT_MODES` of the header.
+pub const MOJOLEARN_EST_PELT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_WAVELETPACKET` of the header.
+pub const MOJOLEARN_EST_WAVELETPACKET: &CStr = c"WaveletPacket";
+/// `#define MOJOLEARN_EST_WAVELETPACKET_FAMILY` of the header.
+pub const MOJOLEARN_EST_WAVELETPACKET_FAMILY: i64 = MOJOLEARN_FAMILY_SIGNAL;
+/// `#define MOJOLEARN_EST_WAVELETPACKET_KIND` of the header.
+pub const MOJOLEARN_EST_WAVELETPACKET_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_WAVELETPACKET_PARAMS` of the header.
+pub const MOJOLEARN_EST_WAVELETPACKET_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_WAVELETPACKET_DEVICES` of the header.
+pub const MOJOLEARN_EST_WAVELETPACKET_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_WAVELETPACKET_MODES` of the header.
+pub const MOJOLEARN_EST_WAVELETPACKET_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_SPECTRALCLUSTERING` of the header.
 pub const MOJOLEARN_EST_SPECTRALCLUSTERING: &CStr = c"SpectralClustering";
 /// `#define MOJOLEARN_EST_SPECTRALCLUSTERING_FAMILY` of the header.
@@ -2060,6 +3146,18 @@ pub const MOJOLEARN_EST_SPECTRALEMBEDDING_PARAMS: i64 = 9;
 pub const MOJOLEARN_EST_SPECTRALEMBEDDING_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_SPECTRALEMBEDDING_MODES` of the header.
 pub const MOJOLEARN_EST_SPECTRALEMBEDDING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_DIFFUSIONMAP` of the header.
+pub const MOJOLEARN_EST_DIFFUSIONMAP: &CStr = c"DiffusionMap";
+/// `#define MOJOLEARN_EST_DIFFUSIONMAP_FAMILY` of the header.
+pub const MOJOLEARN_EST_DIFFUSIONMAP_FAMILY: i64 = MOJOLEARN_FAMILY_SPECTRAL;
+/// `#define MOJOLEARN_EST_DIFFUSIONMAP_KIND` of the header.
+pub const MOJOLEARN_EST_DIFFUSIONMAP_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_DIFFUSIONMAP_PARAMS` of the header.
+pub const MOJOLEARN_EST_DIFFUSIONMAP_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_DIFFUSIONMAP_DEVICES` of the header.
+pub const MOJOLEARN_EST_DIFFUSIONMAP_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_DIFFUSIONMAP_MODES` of the header.
+pub const MOJOLEARN_EST_DIFFUSIONMAP_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_KFOLD` of the header.
 pub const MOJOLEARN_EST_KFOLD: &CStr = c"KFold";
 /// `#define MOJOLEARN_EST_KFOLD_FAMILY` of the header.
@@ -2288,6 +3386,174 @@ pub const MOJOLEARN_EST_MONTECARLOMETHOD_PARAMS: i64 = 4;
 pub const MOJOLEARN_EST_MONTECARLOMETHOD_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_MONTECARLOMETHOD_MODES` of the header.
 pub const MOJOLEARN_EST_MONTECARLOMETHOD_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_KALMANFILTER` of the header.
+pub const MOJOLEARN_EST_KALMANFILTER: &CStr = c"KalmanFilter";
+/// `#define MOJOLEARN_EST_KALMANFILTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_KALMANFILTER_FAMILY: i64 = MOJOLEARN_FAMILY_STATESPACE;
+/// `#define MOJOLEARN_EST_KALMANFILTER_KIND` of the header.
+pub const MOJOLEARN_EST_KALMANFILTER_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_KALMANFILTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_KALMANFILTER_PARAMS: i64 = 13;
+/// `#define MOJOLEARN_EST_KALMANFILTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_KALMANFILTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_KALMANFILTER_MODES` of the header.
+pub const MOJOLEARN_EST_KALMANFILTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER` of the header.
+pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER: &CStr = c"ExtendedKalmanFilter";
+/// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_FAMILY: i64 = MOJOLEARN_FAMILY_STATESPACE;
+/// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_KIND` of the header.
+pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_PARAMS: i64 = 10;
+/// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXTENDEDKALMANFILTER_MODES` of the header.
+pub const MOJOLEARN_EST_EXTENDEDKALMANFILTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_UNSCENTEDKALMANFILTER` of the header.
+pub const MOJOLEARN_EST_UNSCENTEDKALMANFILTER: &CStr = c"UnscentedKalmanFilter";
+/// `#define MOJOLEARN_EST_UNSCENTEDKALMANFILTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_UNSCENTEDKALMANFILTER_FAMILY: i64 = MOJOLEARN_FAMILY_STATESPACE;
+/// `#define MOJOLEARN_EST_UNSCENTEDKALMANFILTER_KIND` of the header.
+pub const MOJOLEARN_EST_UNSCENTEDKALMANFILTER_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_UNSCENTEDKALMANFILTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_UNSCENTEDKALMANFILTER_PARAMS: i64 = 15;
+/// `#define MOJOLEARN_EST_UNSCENTEDKALMANFILTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_UNSCENTEDKALMANFILTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_UNSCENTEDKALMANFILTER_MODES` of the header.
+pub const MOJOLEARN_EST_UNSCENTEDKALMANFILTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_UNOBSERVEDCOMPONENTS` of the header.
+pub const MOJOLEARN_EST_UNOBSERVEDCOMPONENTS: &CStr = c"UnobservedComponents";
+/// `#define MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_FAMILY` of the header.
+pub const MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_FAMILY: i64 = MOJOLEARN_FAMILY_STATESPACE;
+/// `#define MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_KIND` of the header.
+pub const MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_PARAMS` of the header.
+pub const MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_PARAMS: i64 = 19;
+/// `#define MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_DEVICES` of the header.
+pub const MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_MODES` of the header.
+pub const MOJOLEARN_EST_UNOBSERVEDCOMPONENTS_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_KAPLANMEIERFITTER` of the header.
+pub const MOJOLEARN_EST_KAPLANMEIERFITTER: &CStr = c"KaplanMeierFitter";
+/// `#define MOJOLEARN_EST_KAPLANMEIERFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_KAPLANMEIERFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_SURVIVAL;
+/// `#define MOJOLEARN_EST_KAPLANMEIERFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_KAPLANMEIERFITTER_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_KAPLANMEIERFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_KAPLANMEIERFITTER_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_KAPLANMEIERFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_KAPLANMEIERFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_KAPLANMEIERFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_KAPLANMEIERFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_COXPHFITTER` of the header.
+pub const MOJOLEARN_EST_COXPHFITTER: &CStr = c"CoxPHFitter";
+/// `#define MOJOLEARN_EST_COXPHFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_COXPHFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_SURVIVAL;
+/// `#define MOJOLEARN_EST_COXPHFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_COXPHFITTER_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_COXPHFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_COXPHFITTER_PARAMS: i64 = 10;
+/// `#define MOJOLEARN_EST_COXPHFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_COXPHFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_COXPHFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_COXPHFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_AALENJOHANSENFITTER` of the header.
+pub const MOJOLEARN_EST_AALENJOHANSENFITTER: &CStr = c"AalenJohansenFitter";
+/// `#define MOJOLEARN_EST_AALENJOHANSENFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_AALENJOHANSENFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_SURVX;
+/// `#define MOJOLEARN_EST_AALENJOHANSENFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_AALENJOHANSENFITTER_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_AALENJOHANSENFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_AALENJOHANSENFITTER_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_AALENJOHANSENFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_AALENJOHANSENFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_AALENJOHANSENFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_AALENJOHANSENFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_FINEGRAYFITTER` of the header.
+pub const MOJOLEARN_EST_FINEGRAYFITTER: &CStr = c"FineGrayFitter";
+/// `#define MOJOLEARN_EST_FINEGRAYFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_FINEGRAYFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_SURVX;
+/// `#define MOJOLEARN_EST_FINEGRAYFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_FINEGRAYFITTER_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_FINEGRAYFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_FINEGRAYFITTER_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_FINEGRAYFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_FINEGRAYFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_FINEGRAYFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_FINEGRAYFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CAUSESPECIFICCOXFITTER` of the header.
+pub const MOJOLEARN_EST_CAUSESPECIFICCOXFITTER: &CStr = c"CauseSpecificCoxFitter";
+/// `#define MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_SURVX;
+/// `#define MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_CAUSESPECIFICCOXFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_WEIBULLAFTFITTER` of the header.
+pub const MOJOLEARN_EST_WEIBULLAFTFITTER: &CStr = c"WeibullAFTFitter";
+/// `#define MOJOLEARN_EST_WEIBULLAFTFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_WEIBULLAFTFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_SURVX;
+/// `#define MOJOLEARN_EST_WEIBULLAFTFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_WEIBULLAFTFITTER_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_WEIBULLAFTFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_WEIBULLAFTFITTER_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_WEIBULLAFTFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_WEIBULLAFTFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_WEIBULLAFTFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_WEIBULLAFTFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXPONENTIALAFTFITTER` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALAFTFITTER: &CStr = c"ExponentialAFTFitter";
+/// `#define MOJOLEARN_EST_EXPONENTIALAFTFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALAFTFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_SURVX;
+/// `#define MOJOLEARN_EST_EXPONENTIALAFTFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALAFTFITTER_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_EXPONENTIALAFTFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALAFTFITTER_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_EXPONENTIALAFTFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALAFTFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXPONENTIALAFTFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_EXPONENTIALAFTFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LOGNORMALAFTFITTER` of the header.
+pub const MOJOLEARN_EST_LOGNORMALAFTFITTER: &CStr = c"LogNormalAFTFitter";
+/// `#define MOJOLEARN_EST_LOGNORMALAFTFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_LOGNORMALAFTFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_SURVX;
+/// `#define MOJOLEARN_EST_LOGNORMALAFTFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_LOGNORMALAFTFITTER_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_LOGNORMALAFTFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_LOGNORMALAFTFITTER_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_LOGNORMALAFTFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_LOGNORMALAFTFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LOGNORMALAFTFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_LOGNORMALAFTFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LOGLOGISTICAFTFITTER` of the header.
+pub const MOJOLEARN_EST_LOGLOGISTICAFTFITTER: &CStr = c"LogLogisticAFTFitter";
+/// `#define MOJOLEARN_EST_LOGLOGISTICAFTFITTER_FAMILY` of the header.
+pub const MOJOLEARN_EST_LOGLOGISTICAFTFITTER_FAMILY: i64 = MOJOLEARN_FAMILY_SURVX;
+/// `#define MOJOLEARN_EST_LOGLOGISTICAFTFITTER_KIND` of the header.
+pub const MOJOLEARN_EST_LOGLOGISTICAFTFITTER_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_LOGLOGISTICAFTFITTER_PARAMS` of the header.
+pub const MOJOLEARN_EST_LOGLOGISTICAFTFITTER_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_LOGLOGISTICAFTFITTER_DEVICES` of the header.
+pub const MOJOLEARN_EST_LOGLOGISTICAFTFITTER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LOGLOGISTICAFTFITTER_MODES` of the header.
+pub const MOJOLEARN_EST_LOGLOGISTICAFTFITTER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMSURVIVALFOREST` of the header.
+pub const MOJOLEARN_EST_RANDOMSURVIVALFOREST: &CStr = c"RandomSurvivalForest";
+/// `#define MOJOLEARN_EST_RANDOMSURVIVALFOREST_FAMILY` of the header.
+pub const MOJOLEARN_EST_RANDOMSURVIVALFOREST_FAMILY: i64 = MOJOLEARN_FAMILY_SURVX;
+/// `#define MOJOLEARN_EST_RANDOMSURVIVALFOREST_KIND` of the header.
+pub const MOJOLEARN_EST_RANDOMSURVIVALFOREST_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_RANDOMSURVIVALFOREST_PARAMS` of the header.
+pub const MOJOLEARN_EST_RANDOMSURVIVALFOREST_PARAMS: i64 = 12;
+/// `#define MOJOLEARN_EST_RANDOMSURVIVALFOREST_DEVICES` of the header.
+pub const MOJOLEARN_EST_RANDOMSURVIVALFOREST_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMSURVIVALFOREST_MODES` of the header.
+pub const MOJOLEARN_EST_RANDOMSURVIVALFOREST_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_DECISIONTREECLASSIFIER` of the header.
 pub const MOJOLEARN_EST_DECISIONTREECLASSIFIER: &CStr = c"DecisionTreeClassifier";
 /// `#define MOJOLEARN_EST_DECISIONTREECLASSIFIER_FAMILY` of the header.
@@ -3009,6 +4275,49 @@ pub const MOJOLEARN_EST_SVGP_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_SVGP_MODES` of the header.
 pub const MOJOLEARN_EST_SVGP_MODES: i64 = 3;
 
+/// ABI 10 (decision (g); docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1): A SPARSE MATRIX is one borrowed descriptor, passed
+/// where the dense pointer goes (x of mojolearn_member_fit / _call / _call_named with x_dtype MOJOLEARN_LAYOUT_SPARSE and
+/// rows / cols the descriptor's; arrays[i] of an array block or a function call with array_dtypes[i]
+/// MOJOLEARN_LAYOUT_SPARSE, ranks[i] 2). Every field is 8 bytes, so it is also MOJOLEARN_SPARSE_WORDS int64 words for a
+/// language whose FFI prefers words. The LOGICAL matrix is rows x cols, samples x features. Taken today by UMAP's fit
+/// with metric='precomputed' (the k-NN distances, CSR only until the core's sparse admission lands); refused in words
+/// elsewhere. The core passes the descriptor through its input cast untouched (core/member_host_door.mojo
+/// `member_host_cast`): the header's words and that passthrough land together.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+#[allow(non_camel_case_types)]
+pub struct mojolearn_sparse {
+    /// MOJOLEARN_SPARSE_CSR 1, _CSC 2, _COO 3
+    pub layout: i64,
+    /// the logical shape
+    pub rows: i64,
+    /// the logical shape
+    pub cols: i64,
+    /// stored entries (CSR / CSC: must equal the last pointer word; COO: the triplet count)
+    pub nnz: i64,
+    /// nnz values of data_dtype; NULL: every stored value is 1 (a pattern matrix, an
+    /// unweighted graph: R's ngCMatrix, Python's (indptr, indices, n) tuple)
+    pub data: *const c_void,
+    /// MOJOLEARN_DTYPE_F32 / _F64 / _I32 / _I64
+    pub data_dtype: i64,
+    /// nnz minor indices: CSR column, CSC row, COO column
+    pub indices: *const c_void,
+    /// MOJOLEARN_DTYPE_I32 / _I64 (unsigned 64-bit indices are passed as I64)
+    pub index_dtype: i64,
+    /// CSR: rows + 1 offsets; CSC: cols + 1 offsets; COO: the nnz row indices
+    pub pointers: *const c_void,
+    /// MOJOLEARN_DTYPE_I32 / _I64
+    pub pointer_dtype: i64,
+    /// MOJOLEARN_SPARSE_ONE_BASED 1 (Julia, Fortran: indices and pointers count from 1);
+    /// MOJOLEARN_SPARSE_CANONICAL 2 (the caller promises strictly ascending minor indices
+    /// within each major line, no duplicates: R's dgCMatrix / dgRMatrix validity, SciPy's
+    /// has_canonical_format; the core then skips its ascending scan, never its bounds check)
+    pub flags: i64,
+    /// 0
+    pub reserved: i64,
+}
+const _: () = assert!(core::mem::size_of::<mojolearn_sparse>() == MOJOLEARN_SPARSE_WORDS as usize * 8);
+
 extern "C" {
     /// MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call.
     pub fn mojolearn_core_abi_version() -> i64;
@@ -3087,6 +4396,10 @@ extern "C" {
     /// mojolearn_estimator_new_named (each array may be NULL when n_keywords is 0; texts / tuples when no value needs
     /// them); an unknown keyword is refused with Python's words ("<Name>.fit() got an unexpected keyword argument ..."),
     /// every value at its stage. Every buffer is borrowed for the call only. A refit replaces the state's fitted words.
+    /// ABI 11 (decision (p)): A REFUSED REFIT (a stage, the admission or the member refusing a fit of a fitted state) leaves
+    /// the state's previous fit as it was, as scikit-learn's fit raising before it sets attributes; only where the existing
+    /// Python package clears the fit on that refusal for that estimator (the core keeps that list, beside its refusal) is
+    /// the state then unfitted.
     pub fn mojolearn_member_fit(family: i64, state: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, weights: *const c_void, weights_len: i64, weights_dtype: i64, classes: i64, flags: i64, fit_output: i64, dst: *mut c_void, dst_rows: i64, dst_cols: i64, dst_dtype: i64, n_keywords: i64, keywords: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64) -> i64;
     /// One operation over a fitted state: op is MOJOLEARN_OP_PREDICT, _PREDICT_PROBA, _DECISION, _SCORE,
     /// _TRANSFORM, _INVERSE_TRANSFORM, _PREDICT_STD or _SCORE_SAMPLES (NEW, FREE, FIT, OUTPUTS, EXPORT and
@@ -3268,7 +4581,9 @@ extern "C" {
     /// Python bool or a bool array, one byte 0 or 1 per element) is copied as stored only (dst_dtype -1, one byte an
     /// element; a converted dtype is refused in the converter's words): the adapter reads each byte as its language's
     /// boolean (nonzero = true), a change of type, not a computation. A held scalar (n_features_in_, ...) is 1 x 1 of
-    /// int64.
+    /// int64. ABI 11 (audit-p3-n-rand N-1): an attribute whose value is Python's None (a copula's always-None theta_, ...)
+    /// answers *rows 0, *cols 0, *dtype MOJOLEARN_DTYPE_NONE, fitted or not, and copies nothing (dst may be NULL): the
+    /// adapter answers its language's null (None, NULL, nothing, nil, std::nullopt).
     pub fn mojolearn_estimator_attribute(estimator: *const c_char, state: i64, attribute: *const c_char, dst: *mut c_void, dst_bytes: i64, dst_dtype: i64, rows: *mut i64, cols: *mut i64, dtype: *mut i64) -> i64;
     /// As mojolearn_estimator_new_named, with `handles` for MOJOLEARN_VALUE_ESTIMATOR / _ESTIMATOR_LIST values (handles[i]
     /// points at the n handles of an ESTIMATOR_LIST value, NULL for every other value; `handles` itself may be NULL when
@@ -3292,6 +4607,12 @@ extern "C" {
     /// dst_shapes[k] its extents and dst_dtypes[k] its dtype and layout ("DTYPES"). A method whose outputs are known only
     /// after the call (radius_neighbors) keeps them in a RESULT: *result receives its handle (0 when the method keeps
     /// none; read it with mojolearn_result_get, free it with mojolearn_result_free).
+    /// ABI 11 (decision (m); audit-a3-rust SHARED NEED 4): with n_dst 0 and result NOT NULL, a method of ROWS outputs (one
+    /// or several, sized by a keyword such as kneighbors' n_neighbors or sample's n_samples, or without X such as a
+    /// forecaster's predict(h), PLS transform with y, get_covariance) keeps EVERY output in the RESULT under its
+    /// mojolearn_estimator_method_output name, sized and allocated by the core during the call (as mojolearn_function_call
+    /// keeps an output whose dst is NULL): no adapter sizes them. A SCORE whose method answers in a RESULT (a splitter's
+    /// get_n_splits) may pass value NULL. get_feature_names_out is op MOJOLEARN_OP_NAMES, n_dst 0, result NOT NULL.
     pub fn mojolearn_member_call_named(family: i64, state: i64, op: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, weights: *const c_void, weights_len: i64, weights_dtype: i64, n_keywords: i64, keywords: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, arrays: *const *const c_void, ranks: *const i64, shapes: *const *const i64, array_dtypes: *const i64, n_dst: i64, dsts: *const *mut c_void, dst_ranks: *const i64, dst_shapes: *const *const i64, dst_dtypes: *const i64, flags: i64, value: *mut f64, result: *mut i64) -> i64;
     /// Output `index` of method `method` of `estimator`: its name into name_buf, *dtype (MOJOLEARN_DTYPE_*) and *rank (0 a
     /// number, 1 a vector, 2 a matrix, -1 the estimator itself); *n_outputs the method's output count (index -1 with
@@ -3320,22 +4641,28 @@ extern "C" {
     /// EVERY HANDLE IS A NEW STATE THE CALLER OWNS: free each with mojolearn_member_free (freeing the result does not). An
     /// attribute that is not handle-valued is refused in words (read it with mojolearn_estimator_attribute); an unknown
     /// one in Python's AttributeError words; an unfitted state in the member's words.
+    /// ABI 11 (audit-p3-e0b SHARED NEED B): A fitted meta-estimator's RESULT attribute (a search's cv_results_, best_params_,
+    /// best_index_, best_score_, best_estimator_, n_splits_, multimetric_; every meta-estimator's estimators_,
+    /// named_estimators_, final_estimator_, calibrated_classifiers_, estimator_, imputation_sequence_, MultiOutputClassifier's
+    /// classes_): *result receives its handle (mojolearn_result_get / mojolearn_result_free). A handle-valued field holds NEW
+    /// state handles the caller owns (free each with mojolearn_member_free) beside a `family` field. Refused in Python's words
+    /// where the attribute does not exist. Name each handed-out state's class with mojolearn_estimator_class.
     pub fn mojolearn_estimator_result(state: i64, name: *const c_char, result: *mut i64) -> i64;
     /// ABI 10 (decision (e)): scikit-learn's clone: a NEW UNFITTED state with the state's parameters (its named values;
     /// nested estimators as the core cloned them at construction), *family its member family, *clone its handle (free it
     /// with mojolearn_member_free). What an adapter sizes a refit on, and remakes a state from.
     pub fn mojolearn_estimator_clone(state: i64, family: *mut i64, clone: *mut i64) -> i64;
-    /// ABI 11: the Python class name of a state made by name, loaded (mojolearn_model_load), cloned or handed out
-    /// (mojolearn_estimator_result), UTF-8 into buf with its NUL; the text buffer protocol (*length always written; a
-    /// short buffer refused, nothing written; buf NULL asks the length). A state of mojolearn_member_new is refused in
-    /// words. Reads the state's record: as a state call (THREADS).
+    /// ABI 11 (decision (m); audit-a3-go / -rust / -cpp / -julia SHARED NEED "the class of a state"): the Python class name
+    /// of a state made by name, loaded (mojolearn_model_load), cloned (mojolearn_estimator_clone) or handed out
+    /// (mojolearn_estimator_result), UTF-8 into buf with its NUL; THE TEXT BUFFER PROTOCOL (*length, the name's bytes without
+    /// the NUL, always written first; a buffer too short refused, nothing written; buf NULL asks the length). A state of
+    /// mojolearn_member_new is refused in words (it has no class). It reads the state's record: one state, one thread.
     pub fn mojolearn_estimator_class(state: i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
-    /// ABI 11: notice `index` (0, 1, ...) of a RESULT (a function's or a method's): its text into buf (the text buffer
-    /// protocol) and *category (1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning); past the end answers
-    /// *category -1 and *length 0 with rc 0 (the loop's end); a negative index refused.
-    pub fn mojolearn_result_notice(result: i64, index: i64, category: *mut i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
-    /// ABI 11: the model file format tag the core writes for class `estimator` ("" with *length 0: no format, a save is
-    /// refused in words); the text buffer protocol.
+    /// ABI 11 (decision (m)): the model file format class `estimator` saves (mojolearn_model_save: "mojolearn-kmeans-1",
+    /// ...), UTF-8 into buf with its NUL by the text buffer protocol; *length 0 and an empty text when the class has no
+    /// model file (its save is refused in words: use the block form, mojolearn_member_export / _import). The same table the
+    /// save and the load read (core/archive_member_entry.mojo), so an adapter's one `save` picks the model file or the
+    /// blocks without trying. A schema read: any time, any thread.
     pub fn mojolearn_estimator_model_format(estimator: *const c_char, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
     /// scikit-learn's set_params on a state made by name: the n named values (as mojolearn_estimator_new_with_handles
     /// takes them) replace or join the state's own and the state is made again from them (its construct-stage checks run
@@ -3356,7 +4683,9 @@ extern "C" {
     /// bytes; text_buf NULL asks the length alone. ABI 9 (amended, lane P3-W1B: text_length added before handle). Every
     /// pointer but key may be NULL. An unknown key is refused with Python's KeyError words. ABI 10: a value given as
     /// MOJOLEARN_VALUE_INTEGERS / _TEXTS answers that kind (*integer its count; a TEXTS value's text its items joined by
-    /// "\x1f").
+    /// "\x1f"). ABI 11 (audit-a3-rust SHARED NEED 2): *number is an ARRAY's (or a matrix INTEGERS value's) COLUMN COUNT, 0
+    /// for a vector, as the value encoding's numbers[i]; a DATETIMES value answers MOJOLEARN_VALUE_DATETIMES; a value given
+    /// LENT answers its plain kind, and *handle THE ADDRESS THE CALLER LENT (no copy; 0 for a value the core copied).
     pub fn mojolearn_estimator_get_param(state: i64, key: *const c_char, kind: *mut i64, number: *mut f64, integer: *mut i64, text_buf: *mut c_char, text_cap: i64, text_length: *mut i64, handle: *mut i64) -> i64;
     /// ABI 10 (a2-go SHARED NEED 1): THE ELEMENTS of get_params()[key]: `numbers` the value's doubles as stored (a NUMBERS
     /// / ARRAY value's elements row-major; a DICT with text keys its n values, with numeric keys its n keys then its n
@@ -3426,6 +4755,15 @@ extern "C" {
     pub fn mojolearn_result_count(result: i64, count: *mut i64) -> i64;
     /// The number of fields, and field `index`'s name.
     pub fn mojolearn_result_name(result: i64, index: i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
+    /// ABI 11 (THE ONE LIST row 2, audit-p3-f1b): the WARNINGS a RESULT carries (a function call's, a method's), in the
+    /// order Python raises them: notice `index` (0, 1, ...) into buf (UTF-8 with its NUL; the text buffer protocol: *length
+    /// first, always; a buffer too short refused, nothing written; buf NULL asks the length) and *category
+    /// (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3 UndefinedMetricWarning).
+    /// PAST THE END (index >= the notice count, or a RESULT with no warning) answers *category -1 and *length 0 and returns
+    /// 0: an adapter reads 0, 1, ... until *category is -1 and raises each as its language's warning. A negative index is
+    /// refused. It reads the RESULT's fields "notices" (TEXT, one value per warning) and "notice_categories" (int64); no
+    /// other field may carry those names. category, length may be NULL. A read: any thread (RESULT HANDLES).
+    pub fn mojolearn_result_notice(result: i64, index: i64, category: *mut i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
     /// Free a result; 0 and a result already freed are nothing to free (a freed handle is refused by every read).
     pub fn mojolearn_result_free(result: i64) -> i64;
 }

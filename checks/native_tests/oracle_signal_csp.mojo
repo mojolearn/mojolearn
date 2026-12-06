@@ -35,6 +35,48 @@ def _canonical(mut f: List[Float32], mut p: List[Float32], rows: Int, cols: Int)
                 p[j * cols + a] = -p[j * cols + a]
 
 
+def _null_row(f: List[Float32], rows: Int, cols: Int) -> Int:
+    """The null component of a NULLDIR case (tools/oracle/gen_signal_csp.py `case_nulldir`): the filter row of the
+    largest norm (its B-normalized filter ~ u / sqrt(u' C u), u'C u rounding-level)."""
+    var best = 0
+    var best_n = -1.0
+    for j in range(rows):  # small-loop(the filters)
+        var s = 0.0
+        for a in range(cols):  # small-loop(the channels)
+            s += Float64(f[j * cols + a]) * Float64(f[j * cols + a])
+        if s > best_n:
+            best_n = s
+            best = j
+    return best
+
+
+def _drop_col(values: List[Float32], rows: Int, cols: Int, which: Int) -> List[Float32]:
+    """The rows x cols row-major matrix without column `which` (a vector is 1 x cols)."""
+    var out = List[Float32](capacity=rows * (cols - 1))
+    for i in range(rows):  # small-loop(the matrix's rows)
+        for a in range(cols):  # small-loop(the columns)
+            if a != which:
+                out.append(values[i * cols + a])
+    return out^
+
+
+def _drop_row(values: List[Float32], rows: Int, cols: Int, which: Int, center: Bool) -> List[Float32]:
+    """The rows x cols row-major matrix without row `which`; center: each kept row minus its mean (a filter row
+    projected off u = ones / sqrt(C), the generator's `f - f.mean(axis=1)`)."""
+    var out = List[Float32](capacity=(rows - 1) * cols)
+    for j in range(rows):  # small-loop(the matrix's rows)
+        if j == which:
+            continue
+        var m = 0.0
+        if center:
+            for a in range(cols):  # small-loop(the channels)
+                m += Float64(values[j * cols + a])
+            m /= Float64(cols)
+        for a in range(cols):  # small-loop(the channels)
+            out.append(Float32(Float64(values[j * cols + a]) - m))
+    return out^
+
+
 def _run_xdawn(c: OracleCase) raises:
     """AUDIT (audit-new-csp): pyriemann's Xdawn: words N, C, T, K, NFILTER; inputs X and the class codes; outputs
     filters_, patterns_, evokeds_ (each row in the generator's canonical sign: the filter row's largest-magnitude
@@ -133,7 +175,22 @@ def _run_case(c: OracleCase) raises:
         var fit = csp_fit_host(req)
         var f = fit.filters.copy()
         var p = fit.patterns.copy()
-        _canonical(f, p, fit.rank, req.c)
+        var fmean = fit.mean.copy()
+        var fstd = fit.std.copy()
+        var rows = fit.rank
+        # a NULLDIR case (csp-fix, 2026-12-06; generator `case_nulldir`): the rounding-determined null component
+        # dropped (its own position here), the other filter rows projected off u, as the generator does with MNE's
+        var null_at = -1
+        if c.word("NULLDIR", 0) != 0:
+            require(fit.k == rows and rows == req.c and req.transform_into != CSP_INTO_SPACE,
+                    c.label() + ": a NULLDIR case keeps every component in average_power")
+            null_at = _null_row(f, rows, req.c)
+            f = _drop_row(f, rows, req.c, null_at, True)
+            p = _drop_row(p, rows, req.c, null_at, False)
+            fmean = _drop_col(fmean, 1, fit.k, null_at)
+            fstd = _drop_col(fstd, 1, fit.k, null_at)
+            rows -= 1
+        _canonical(f, p, rows, req.c)
         var words = req.n * fit.k * (req.t if req.transform_into == CSP_INTO_SPACE else 1)
         var feats = List[Float32](length=max(words, 1), fill=Float32(0))
         var tr = CspTransform()
@@ -147,11 +204,13 @@ def _run_case(c: OracleCase) raises:
         csp_transform_host(tr, req.x, fit.filters, fit.mean, fit.std)
         results.append(widen(f))
         results.append(widen(p))
-        results.append(widen(fit.mean))
-        results.append(widen(fit.std))
+        results.append(widen(fmean))
+        results.append(widen(fstd))
         var used = List[Float32](length=words, fill=Float32(0))
         for i in range(words):  # driver-loop: the transform's cells (a copy for the comparison)
             used[i] = feats[i]
+        if null_at >= 0:
+            used = _drop_col(used, req.n, fit.k, null_at)
         results.append(widen(used))
         _ = x^
         _ = second^

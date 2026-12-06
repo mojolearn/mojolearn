@@ -1178,6 +1178,11 @@ pub struct StateRef {
     /// handle-valued attribute ([`Estimator::attribute_estimators`]; the RESULT carries handles and families only).
     name: Key,
     family: i64,
+    /// THE LENT RULE (ABI 11, decision (q); header MOJOLEARN_VALUE_LENT): "a state made from it (... a meta-estimator's
+    /// nested clone) borrows the same buffer under the same rule, so its life extends to the last such state". The
+    /// state's lent values (shared, no copy), so an estimator made with this ref keeps them alive after the nested
+    /// estimator itself is dropped. Arc clones of a handful of values, once per hand-out (never per call or per row).
+    keep: Vec<Arc<Value>>,
 }
 
 impl PartialEq for StateRef {
@@ -1276,9 +1281,24 @@ pub enum Value {
     /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS: a categories list, a partial_fit's text `classes`); a text
     /// holding a NUL byte cannot be passed and is refused.
     Texts(Vec<String>),
+    /// Time points as int64 NANOSECONDS since 1970 (ABI 11, MOJOLEARN_VALUE_DATETIMES; numpy datetime64[ns]), laid
+    /// out as [`Value::Integers`]: read only by a parameter whose times may be datetimes (ProphetForecaster's
+    /// `changepoints`), refused in that parameter's words elsewhere. Made by [`Value::datetimes`].
+    DateTimes {
+        /// The nanoseconds, row-major.
+        ns: Vec<i64>,
+        /// Its columns (0: a vector).
+        cols: usize,
+    },
 }
 
 impl Value {
+    /// A datetimes value (ABI 11, MOJOLEARN_VALUE_DATETIMES): the [`DateTimes`]' nanoseconds (copied once into the
+    /// value; the conversion from `SystemTime` was made once by [`DateTimes::new`]).
+    pub fn datetimes(times: &DateTimes) -> Value {
+        Value::DateTimes { ns: times.ns.clone(), cols: 0 }
+    }
+
     /// A row-major float64 matrix value (`rows` x `cols`; copied once into the value).
     pub fn array(data: &[f64], rows: usize, cols: usize) -> Result<Value> {
         shape_check(data.len(), rows, cols, "Value::array")?;
@@ -1511,6 +1531,10 @@ struct Packed<'v> {
     _values: PhantomData<&'v Value>,
 }
 
+/// wiring-contracts "## LENT" (1): the fewest float64 elements the core takes lent (MOJOLEARN_LENT_MIN_ELEMENTS of the
+/// header once lane LENT's define lands; the -sys crate is generated from that header, so the constant moves there then).
+const LENT_MIN_ELEMENTS: usize = 64;
+
 fn or_null<T>(v: &[T]) -> *const T {
     if v.is_empty() {
         ptr::null()
@@ -1577,9 +1601,13 @@ impl<'v> Packed<'v> {
         Ok(p)
     }
 
-    /// The kind word of an ARRAY / INTEGERS value: with MOJOLEARN_VALUE_LENT in a lending pack.
-    fn lent_kind(&self, kind: i64) -> i64 {
-        if self.lend {
+    /// The kind word of an ARRAY value: with MOJOLEARN_VALUE_LENT in a lending pack when it has at least
+    /// LENT_MIN_ELEMENTS elements (wiring-contracts "## LENT" (1): the core makes a view only for kind ARRAY | 256 of at
+    /// least 64 contiguous row-major float64 elements, which a Value::Array's Vec<f64> is; a smaller array goes without
+    /// the flag and the core copies it once). INTEGERS / DATETIMES never carry it: the core copies them (their int64
+    /// conversion) whatever the flag says.
+    fn lent_kind(&self, kind: i64, elements: usize) -> i64 {
+        if self.lend && kind == sys::MOJOLEARN_VALUE_ARRAY && elements >= LENT_MIN_ELEMENTS {
             kind | sys::MOJOLEARN_VALUE_LENT
         } else {
             kind
@@ -1620,7 +1648,7 @@ impl<'v> Packed<'v> {
             }
             Value::Numbers(v) => self.row(sys::MOJOLEARN_VALUE_NUMBERS, 0.0, v.len() as i64, none, v.as_ptr(), ptr::null()),
             Value::Array { data, cols } => {
-                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_ARRAY);
+                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_ARRAY, data.len());
                 self.row(kind, *cols as f64, data.len() as i64, none, or_null(data), ptr::null())
             }
             Value::Dict(Dict::Text(entries)) => {
@@ -1668,7 +1696,7 @@ impl<'v> Packed<'v> {
                 // "tuples[i] points at its int64 elements row-major" (header, MOJOLEARN_VALUE_INTEGERS): the tuple
                 // slot is typed `const double *` in the C prototype, so the int64 words travel through it as bytes
                 let p = or_null(data).cast::<f64>();
-                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_INTEGERS);
+                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_INTEGERS, data.len());
                 self.row(kind, *cols as f64, data.len() as i64, none, p, ptr::null());
             }
             Value::Texts(items) => {
@@ -1677,6 +1705,13 @@ impl<'v> Packed<'v> {
                 let p = packed.bytes.as_ptr().cast::<c_char>();
                 self.owned_bytes.push(packed.bytes);
                 self.row(sys::MOJOLEARN_VALUE_TEXTS, 0.0, items.len() as i64, p, ptr::null(), ptr::null());
+            }
+            Value::DateTimes { ns, cols } => {
+                // "laid out as INTEGERS (integers[i] its count, numbers[i] its columns, tuples[i] its int64 words)";
+                // lent as an INTEGERS value is (header MOJOLEARN_VALUE_LENT: "an ARRAY, INTEGERS or DATETIMES value")
+                let p = or_null(ns).cast::<f64>();
+                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_DATETIMES, ns.len());
+                self.row(kind, *cols as f64, ns.len() as i64, none, p, ptr::null());
             }
         }
         Ok(())
@@ -1986,6 +2021,11 @@ pub struct Estimator {
     /// False for a state the core made from data this adapter did not give (a model file, a handle-valued attribute):
     /// its values are the core's, so [`Estimator::save_state`] (which needs them) refuses; [`Estimator::save`] serves it.
     params_known: bool,
+    /// ABI 11 (decision (q), the LENT rule): values lent to ANOTHER state that this state may read through: the nested
+    /// candidates a search was given ([`Estimator::grid`]) and, for a state the core handed out (a handle-valued
+    /// attribute's new state), every value its holder was lent (its fitted clones borrow the same buffers). Shared Arcs,
+    /// no copy; released when this estimator is dropped, after its state is freed.
+    holds: Vec<Arc<Value>>,
     /// The lock its calls take (the process lock; None for a `GIL_FREE` kind), resolved once at construction.
     lock: Option<&'static Lock>,
     /// Its use lock, made when a [`StateRef`] of it is first handed out ([`StateLock`]); empty until then.
@@ -2134,6 +2174,7 @@ impl Estimator {
             mask: 0,
             params,
             params_known,
+            holds: Vec::new(),
             lock: kind_lock(false),
             shared: OnceLock::new(),
             labels: LabelState::Unset,
@@ -2166,7 +2207,19 @@ impl Estimator {
     /// Its handle as a parameter value of another estimator (a nested estimator). From now on this state's calls hold
     /// its use lock ([`StateLock`]), as does every call that passes the [`StateRef`].
     pub fn state_ref(&self) -> StateRef {
-        StateRef { handle: self.state, lock: Arc::clone(self.use_lock()), name: self.name.clone(), family: self.family }
+        StateRef {
+            handle: self.state,
+            lock: Arc::clone(self.use_lock()),
+            name: self.name.clone(),
+            family: self.family,
+            keep: self.lent_values(),
+        }
+    }
+
+    /// Every value whose buffer this state (or a state it holds) may have been lent (ABI 11, decision (q)): its own
+    /// construction and set_params values and what it holds for others ([`Estimator::holds`]), as shared Arcs (no copy).
+    fn lent_values(&self) -> Vec<Arc<Value>> {
+        self.params.entries.iter().map(|(_, v)| Arc::clone(v)).chain(self.holds.iter().cloned()).collect()
     }
 
     fn use_lock(&self) -> &StateLock {
@@ -2459,6 +2512,7 @@ impl Estimator {
         // the clone keeps this one's values SHARED (Arc clones, no copy): its state may keep the pointers this state
         // was lent (ABI 11); its class is the one the core answers for it (mojolearn_estimator_class)
         let mut est = Estimator::adopt(self.name.clone(), family, clone, self.params.clone(), self.params_known)?;
+        est.holds = self.holds.clone();
         est.name = Cow::Owned(est.state_class()?);
         Ok(est)
     }
@@ -3017,6 +3071,21 @@ impl Estimator {
         self.fit_spec(info, View::none(), y, Some(options))
     }
 
+    /// Fits by the FIT or PARTIAL_FIT method `method` by name (`partial_fit`, AutoARIMA's `search`, ...), with X or
+    /// without it (None: x NULL, for an X-less method): the form a generated struct's fit methods take, for a method
+    /// named at run time. Another method is refused in words (call it with [`Estimator::call`]).
+    pub fn fit_method<'a>(&mut self, method: &str, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        let x = x.unwrap_or_else(View::none);
+        let info = self.method_info(method)?;
+        if (info.op != sys::MOJOLEARN_OP_FIT && info.op != sys::MOJOLEARN_OP_PARTIAL_FIT) || info.output != sys::MOJOLEARN_OUTPUT_SELF {
+            return Err(Error::adapter(
+                "TypeError",
+                format!("{}.{method} is not a fit: call it with call() or fit_outputs()", self.name()),
+            ));
+        }
+        self.fit_spec(info, x, y, Some(options))
+    }
+
     /// Calls method `method` by name: rows (by the core's output dtype and role), class labels, one number (a score,
     /// which takes `y`), or the named fields of a method whose outputs are a RESULT. `y` is also a TRANSFORM's where
     /// the method takes one (as given: text labels, numbers).
@@ -3347,9 +3416,15 @@ impl Estimator {
         // refuses frees its own state (adopt drops it); the states after it, not yet owned by any Estimator, are freed
         // here (audit-a3-rust: they leaked before)
         let mut out = Vec::with_capacity(handles.len());
+        // ABI 11 (the LENT rule): a handed-out state is a fitted clone of a nested or base state, which borrows the
+        // buffers this estimator's values were lent: each new estimator holds them (Arc clones, once per read)
+        let keep = self.lent_values();
         for (i, (&h, &f)) in handles.iter().zip(&families).enumerate() {
             match Estimator::adopt(Cow::Borrowed(c""), f, h, Params::new(), false) {
-                Ok(est) => out.push(est),
+                Ok(mut est) => {
+                    est.holds = keep.clone();
+                    out.push(est)
+                }
                 Err(e) => {
                     free_states(handles.get(i + 1..).unwrap_or_default(), families.get(i + 1..).unwrap_or_default());
                     return Err(e);
@@ -3477,10 +3552,8 @@ impl Estimator {
 
     /// The elements of a get_param value of several (mojolearn_estimator_get_param_items, ABI 10): one call for the
     /// counts, one for the parts this kind has (the others NULL: "that part not written"). `number` is get_param's
-    /// *number: an ARRAY's / INTEGERS' columns (its encoding as a value, header MOJOLEARN_VALUE_ARRAY). CORE GAP
-    /// (audit-a3-rust SHARED NEED 2): the core's get_param writes the value's `number` word, which a matrix value
-    /// keeps at 0 (its columns are in `cols`: capi/mojolearn_core_capi.mojo mojolearn_estimator_get_param), so a
-    /// matrix comes back as a vector until the core answers its columns there; nothing is guessed here.
+    /// *number: an ARRAY's / INTEGERS' columns, 0 for a vector (ABI 11, audit-a3-rust SHARED NEED 2: "*number is an
+    /// ARRAY's (or a matrix INTEGERS value's) COLUMN COUNT"), so a matrix comes back as the matrix it was given.
     fn param_items(&self, key: &CStr, kind: i64, number: f64) -> Result<ParamValue> {
         let state = self.state;
         let (mut count, mut texts_len) = (0i64, 0i64);
@@ -3561,7 +3634,15 @@ impl Estimator {
             Value::Estimator(Nested::State(s)) if s.handle == handle => Some(s.clone()),
             _ => None,
         });
-        given.unwrap_or_else(|| StateRef { handle, lock: Arc::clone(self.use_lock()), name: Cow::Borrowed(c""), family: -1 })
+        // a nested state the core made for a default: it lives inside this state, which keeps its own lent values;
+        // the ref keeps them too (the holder may be dropped while a meta-estimator made with the ref lives)
+        given.unwrap_or_else(|| StateRef {
+            handle,
+            lock: Arc::clone(self.use_lock()),
+            name: Cow::Borrowed(c""),
+            family: -1,
+            keep: self.lent_values(),
+        })
     }
 
     /// One entry of a search's `param_grid`: dict `grid` of a list of dicts (0 for one dict), parameter `key`, its
@@ -3589,7 +3670,17 @@ impl Estimator {
                 )
             }
         });
-        check("estimator_grid", rc)
+        check("estimator_grid", rc)?;
+        drop(packed);
+        // ABI 11 (the LENT rule): a candidate estimator's clones (the search's fits) borrow the buffers that candidate
+        // was lent: keep its ref (which holds them) for this state's life. Only estimator values (a StateRef clone,
+        // no array copy); once per (dict, key), before the fit.
+        for v in values {
+            if matches!(v, Value::Estimator(_) | Value::EstimatorList { .. }) {
+                self.holds.push(Arc::new(v.clone()));
+            }
+        }
+        Ok(())
     }
 
     /// Explicit folds of a `cv` parameter: fold `fold` (given in order 0, 1, ...) of train and test row numbers.
@@ -4032,6 +4123,14 @@ fn put_value(w: &mut Vec<u8>, v: &Value) -> Result<()> {
                 put_bytes(w, s.as_bytes());
             }
         }
+        Value::DateTimes { ns, cols } => {
+            w.push(13);
+            put_len(w, *cols);
+            put_len(w, ns.len());
+            for v in ns {
+                put_i64(w, *v);
+            }
+        }
     }
     Ok(())
 }
@@ -4172,6 +4271,15 @@ impl<'b> Reader<'b> {
                     items.push(self.text()?);
                 }
                 Value::Texts(items)
+            }
+            13 => {
+                let cols = usize::try_from(u64::from_le_bytes(self.word()?)).map_err(|_| saved_error("a column count overflows"))?;
+                let n = self.count(8)?;
+                let mut ns = Vec::with_capacity(n);
+                for _ in 0..n {
+                    ns.push(self.i64()?);
+                }
+                Value::DateTimes { ns, cols }
             }
             _ => return Err(saved_error("a value's kind is unknown")),
         })
@@ -4557,9 +4665,17 @@ pub enum FunctionOutput {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Outputs {
     items: Vec<(String, FunctionOutput)>,
+    /// ABI 11 (mojolearn_result_notice): the warnings the RESULT carries, in the order Python raises them.
+    warnings: Vec<Warning>,
 }
 
 impl Outputs {
+    /// The warnings the call raised (a function's or a method's RESULT: UndefinedMetricWarning, ...), in Python's
+    /// order and words; empty when it raised none.
+    pub fn warnings(&self) -> &[Warning] {
+        &self.warnings
+    }
+
     /// Output `name`.
     pub fn get(&self, name: &str) -> Option<&FunctionOutput> {
         self.items.iter().find(|(n, _)| n == name).map(|(_, o)| o)
@@ -4755,21 +4871,58 @@ fn read_fields(result: i64) -> Result<Outputs> {
         let name = CStr::from_bytes_until_nul(&buf)
             .map(CStr::to_owned)
             .map_err(|_| Error::adapter("RuntimeError", "mojolearn core: result_name wrote a name with no NUL"))?;
-        let field = read_field(result, &name)?;
-        items.push((name.to_string_lossy().into_owned(), field));
+        // the warnings' two fields are read as warnings below (header, mojolearn_result_notice: "no other field may
+        // carry those names"), never as outputs
+        if name.as_c_str() == c"notices" || name.as_c_str() == c"notice_categories" {
+            continue;
+        }
+        if let Some(field) = read_field(result, &name)? {
+            items.push((name.to_string_lossy().into_owned(), field));
+        }
     }
-    Ok(Outputs { items })
+    Ok(Outputs { items, warnings: read_notices(result)? })
+}
+
+/// THE WARNINGS OF A RESULT (ABI 11, mojolearn_result_notice): notice 0, 1, ... until *category answers -1, each by the
+/// text buffer protocol (its length, then exactly that buffer). One call for a RESULT without a warning (once per
+/// public call that keeps a RESULT, never per row); a read takes no lock ("A read: any thread").
+fn read_notices(result: i64) -> Result<Vec<Warning>> {
+    let mut out = Vec::new();
+    for index in 0i64.. {
+        let (mut category, mut len) = (0i64, 0i64);
+        // SAFETY: a live result handle; buf NULL asks the length ("buf NULL asks the length"); category and len live
+        // locals ("category, length may be NULL").
+        let rc = ffi(None, || unsafe { sys::mojolearn_result_notice(result, index, &mut category, ptr::null_mut(), 0, &mut len) });
+        check("result_notice", rc)?;
+        if category < 0 {
+            break; // "PAST THE END ... answers *category -1 and *length 0 and returns 0"
+        }
+        let size = text_size(len, "a warning's text")?;
+        let mut buf = zeroed::<u8>(size, "a warning's text")?;
+        let cap = word(size, "a warning's buffer")?;
+        // SAFETY: buf is len + 1 writable bytes and cap says so (a short buffer is refused, nothing written).
+        let rc = ffi(None, || unsafe {
+            sys::mojolearn_result_notice(result, index, ptr::null_mut(), buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut())
+        });
+        check("result_notice", rc)?;
+        out.push(Warning { category: WarningCategory::from_word(category), text: text_until_nul(&buf, "mojolearn_result_notice")? });
+    }
+    Ok(out)
 }
 
 /// One field of a RESULT: a TEXT field (ABI 10, decision (a): *rows values, *cols its byte count, copied as stored) as
-/// its texts, every other as an array.
-fn read_field(result: i64, name: &CStr) -> Result<FunctionOutput> {
+/// its texts, a field whose value is Python's None (ABI 11, MOJOLEARN_DTYPE_NONE: nothing to copy) as None (the output
+/// is then absent, [`Outputs::get`] answers None), every other as an array.
+fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
     let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
     // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
     let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) });
     check("result_get", rc)?;
+    if dtype == sys::MOJOLEARN_DTYPE_NONE {
+        return Ok(None);
+    }
     if dtype != sys::MOJOLEARN_DTYPE_TEXT {
-        return read_result(result, name).map(FunctionOutput::Array);
+        return read_result(result, name).map(|a| Some(FunctionOutput::Array(a)));
     }
     let mut bytes = zeroed::<u8>(whole(cols, "a text field's bytes")?, "a text field")?;
     if !bytes.is_empty() {
@@ -4779,7 +4932,7 @@ fn read_field(result: i64, name: &CStr) -> Result<FunctionOutput> {
         let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), dst, cap, -1, &mut rows, &mut cols, &mut dtype) });
         check("result_get", rc)?;
     }
-    Ok(FunctionOutput::Texts(texts_of(&bytes)))
+    Ok(Some(FunctionOutput::Texts(texts_of(&bytes))))
 }
 
 fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
@@ -5023,13 +5176,17 @@ impl<'a> FunctionCall<'a> {
             match buffer {
                 Some(data) => items.push((shown, FunctionOutput::Array(NdArray { shape, data, dtype }))),
                 None if result.0 != 0 && dtype >= 0 => {
-                    // a TEXT field (ABI 10) as its texts, any other as an array
-                    items.push((shown, read_field(result.0, name)?));
+                    // a TEXT field (ABI 10) as its texts, a None field (ABI 11) absent, any other as an array
+                    if let Some(field) = read_field(result.0, name)? {
+                        items.push((shown, field));
+                    }
                 }
                 None => {} // absent for these values
             }
         }
-        Ok(Outputs { items })
+        // ABI 11: a function's WARNINGS are on its RESULT (mojolearn_result_notice); no RESULT, none kept
+        let warnings = if result.0 != 0 { read_notices(result.0)? } else { Vec::new() };
+        Ok(Outputs { items, warnings })
     }
 }
 

@@ -99,6 +99,10 @@ comptime FI_PRED_RANK = 24
 comptime FI_LABELS_RANK = 25
 comptime FI_NAMES_RANK = 26
 comptime FI_MULTI_COUNT = 27
+#: lane AUDIT-W2-CORE: pos_label's none_flag_word (metrics.json, W2-GEN: the FN_NONE sentinel of FI_POS is no longer
+#: packed; None packs 0 into FI_POS and 0 here, a given int / bool / str 1 here). The classification functions only
+#: (int 18 is FI_D in trustworthiness, which takes no pos_label)
+comptime FI_POS_GIVEN = 18
 
 comptime FF_PARAM = 0
 comptime FF_ZD = 1

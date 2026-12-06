@@ -27,6 +27,9 @@ comptime CAPI_DTYPE_DATETIME_NS = 15
 comptime CAPI_VALUE_DATETIMES = 13
 comptime CAPI_VALUE_CALLABLE = 14
 comptime CAPI_VALUE_LENT = 256
+#: the header's MOJOLEARN_LENT_MIN_ELEMENTS (lane LENT): the C entry lends an ARRAY of at least this many elements; the
+#: core's own constant is core/member_lent.mojo LENT_MIN_ELEMENTS (the C entry reads that one; this mirrors it)
+comptime CAPI_LENT_MIN_ELEMENTS = 64
 #: 10 (2026-12-06, lane W1C-CAPI, ONE bump for the wave-1 wiring of pass 3: docs/plans/C_LIBRARY_PASS3_SPEC.md 9.8):
 #:   new entries mojolearn_core_version, mojolearn_member_training_digest (lane M-DIGEST), mojolearn_member_used (lane
 #:   F9), mojolearn_model_save / _load / _format (lane S1 as revised by its audit: the sizing call keeps the bytes on the

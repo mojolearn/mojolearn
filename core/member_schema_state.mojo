@@ -65,6 +65,30 @@ function writes another's record. Serial by nature (one state per call).
 from core.member_labels import MemberLabels
 from core.member_schema_types import SchemaValue
 
+#: decision (p), where a refit of the class forgets its previous fit in the old package (lane AUDIT-W2-CORE; evidence
+#: in audit-w2-core-RESULT.md): never (scikit-learn: attributes set at the end of fit), at the fit's start (before its
+#: parameter checks: MinMaxScaler, bindings/scaler_minmax_public_door.mojo:208-209), after the FIT-stage parameter
+#: checks before X is read (StandardScaler, bindings/scaler_standard_public_door.mojo:277), after X's shape and the
+#: FIT_X stage, before the finite scan and the targets (the forests, extra-trees and decision trees:
+#: bindings/trees_public_forest_door.mojo:531; GradientBoosting: bindings/trees_public_gbdt_fit_door.mojo:2559 / 2654)
+comptime MEMBER_FORGET_NEVER = 0
+comptime MEMBER_FORGET_AT_START = 1
+comptime MEMBER_FORGET_AFTER_PARAMS = 2
+comptime MEMBER_FORGET_AFTER_X_SHAPE = 3
+
+
+def member_forget_point(name: String) -> Int:
+    """The MEMBER_FORGET_* point of Python class `name` (module constants above). Once per construction."""
+    if name == "MinMaxScaler":
+        return MEMBER_FORGET_AT_START
+    if name == "StandardScaler":
+        return MEMBER_FORGET_AFTER_PARAMS
+    if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "ExtraTreesClassifier"
+            or name == "ExtraTreesRegressor" or name == "DecisionTreeClassifier" or name == "DecisionTreeRegressor"
+            or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"):
+        return MEMBER_FORGET_AFTER_X_SHAPE
+    return MEMBER_FORGET_NEVER
+
 
 struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var index: Int
@@ -143,6 +167,10 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # every non-fit call and fitted attribute refused in scikit-learn's NotFittedError words until a fit succeeds.
     # Every other estimator keeps its previous fit (scikit-learn's fit raises before it sets attributes)
     var cleared: Bool
+    # decision (p) as the old package does it (lane AUDIT-W2-CORE; the inventory in audit-w2-core-RESULT.md): WHERE in
+    # a refit the class forgets its fit (MEMBER_FORGET_*; 0 never: scikit-learn's behaviour). Set once at construction
+    # from the class name; a refit pays one Int compare at each of the three points
+    var forget_at: Int
     # the schema's fit takes no X (inputs [] or y only: a forecaster, a state-space model, a mixed model, MCMC, a
     # kriging fit on its constructor's data): a fit given no X skips the X-shape admission (lane W2-CORE)
     var fit_no_x: Bool
@@ -206,6 +234,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.lent_to = String("")
         self.cleared = False
         self.fit_no_x = False
+        self.forget_at = MEMBER_FORGET_NEVER
         self.y_raw = False
         self.shape_imported = False
 

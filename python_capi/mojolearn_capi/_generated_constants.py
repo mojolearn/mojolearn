@@ -7,18 +7,22 @@
 #
 """The core's words and the public constants (generated)."""
 
-#: the version of the release this package was generated with (bindings/mojolearn/_version.py)
+#: the version of the release this package was generated with (the manifest's package_version)
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 729954317546039547
-ABI_VERSION = 10
-VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12}
+SCHEMA_HASH = 801068633305049757
+ABI_VERSION = 11
+VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14}
+#: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
+#: state's life)
+VALUE_FLAGS = {'lent': 256}
 INPUTS = {'X': 1, 'y': 2, 'y_codes': 4, 'sample_weight': 8, 'y_labels': 16, 'classes': 32, 'exog': 64, 'lengths': 128, 'no_x': 256, 'x3': 512, 'scalars': 1024, 'y_optional': 2048, 'sparse': 4096, 'y_raw': 8192}
 OUTPUTS = {'self': 0, 'rows': 1, 'scalar': 2, 'result': 3}
 ROLES = {'values': 0, 'class_codes': 1, 'cluster_labels': 2}
 LIST_WORDS = {'drop': -1, 'passthrough': -2}
 CLASSES_LABELS = -1
+DEVICE_CODES = {'gpu': 0, 'cpu': 1, 'default': 2}
 
 #: the public constants: {module ('' the package itself): {name: value}}
 CONSTANTS = {

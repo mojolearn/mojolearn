@@ -253,6 +253,15 @@ def positional_order(m):
     return order + [k for k in offer.positional_keywords(m) if k not in order]
 
 
+def input_python_names(m, name):
+    """The Python argument name(s) of input `name` (the manifest's method "input_names": {"X": "y"} renames it,
+    {"X": ["ID", "TIME"]} gives X as its columns one by one; audit-p3-n-surv G-2), else [name]."""
+    given = (m.get("input_names") or {}).get(name)
+    if given is None:
+        return [name]
+    return [given] if isinstance(given, str) else list(given)
+
+
 def keyword_inputs(m):
     """The method's array-valued inputs passed as named values (offer.KEYWORD_INPUTS), in the manifest's order."""
     return [i["name"] for i in m["inputs"] if i["name"] in offer.KEYWORD_INPUTS]
@@ -316,7 +325,8 @@ def python_method_reason(m):
     if python_call_form(m) == "rows":
         if output_shape(m["output"]["shape"]) is None:
             return "an output of shape %s: the runtime writes a vector or a matrix" % m["output"]["shape"]
-        if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "U8", "C64", "labels", None):
+        # (every dtype the runtime's `_empty` makes a dst of: ABI 11's U32, I8 and C128 too)
+        if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "labels", None):
             return "an output of dtype %s has no array form here" % m["output"]["dtype"]
     if "positional" not in m:
         return ("the manifest gives no positional order (it predates lane P3-W1B): run python3 "
@@ -805,7 +815,8 @@ def method_lines(e, m):
             args.append(n if p.get("required") else "%s=_D%s[%d]" % (n, slot, index[n]))
             continue
         required = n in names and not names[n].get("optional")
-        args.append(n if required else "%s=None" % n)
+        for pn in input_python_names(m, n):
+            args.append(pn if required else "%s=None" % pn)
     # an array-valued input the manifest does not order by position: keyword-only, None not given
     late_inputs = [n for n in keyword_inputs(m) if n not in order]
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order]
@@ -821,13 +832,19 @@ def method_lines(e, m):
     takes_w = "sample_weight" in names and (is_fit or m["op"] == "SCORE")
     given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(p["name"] for p in kw), "," if len(kw) == 1 else "",
                                              slot)) if kw else "None"
-    x_arg = "X" if "X" in order else "None"
+    x_arg = "None"
+    if "X" in order:
+        # the manifest's "input_names" (audit-p3-n-surv G-2): X as Python names it (VAR.forecast's y), or as its
+        # columns given one by one (NonlinearMixedEffects.fit(ID, TIME, DV)), stacked once into X
+        x_names = input_python_names(m, "X")
+        x_arg = x_names[0] if len(x_names) == 1 else "_columns((%s,), %r)" % (", ".join(x_names), "/".join(x_names))
+    y_arg = input_python_names(m, "y")[0]
     runtime = {"fit": "_fit", "named": "_named", "apply": "_apply"}[form]
     # ABI 11 (W2 decision (m)): exog, lengths, classes as named values of their own name
     ins = keyword_inputs(m)
     extra = (", inputs=(%s%s)" % (", ".join("(%r, %s)" % (n, n) for n in ins), "," if len(ins) == 1 else "")
              if ins else "")
-    call = "self.%s(%s, %s, %s, %s, %s%s)" % (runtime, slot, x_arg, "y" if takes_y else "None",
+    call = "self.%s(%s, %s, %s, %s, %s%s)" % (runtime, slot, x_arg, y_arg if takes_y else "None",
                                              "sample_weight" if takes_w else "None", given, extra)
     if m.get("result_object"):
         call = "self._result_object(%s, %s)" % (slot, call)
@@ -836,6 +853,13 @@ def method_lines(e, m):
     for n in order + late_inputs:
         if n in index:
             continue  # a positional keyword: documented with the keywords below
+        renamed = input_python_names(m, n)
+        if renamed != [n]:
+            for pn in renamed:
+                doc.append("        %s : array-like" % pn)
+                if len(renamed) > 1:
+                    doc.append("            The column %s of the records." % pn)
+            continue
         key = n if n in names else ("y_ignored" if n == "y" else n)
         for line in INPUT_DOCS.get(key, "%s : array-like" % n).split("\n"):
             doc.append("        " + line)
@@ -991,6 +1015,10 @@ def class_lines(e):
             elif a.get("state"):
                 # ABI 11: handles wrapped in their class (mojolearn_estimator_result + mojolearn_estimator_class)
                 out.append("    %s = _StateAttribute(%r, %r)" % (a["name"], a["name"], doc))
+            elif a.get("result"):
+                # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attribute (cv_results_, best_params_,
+                # best_score_, named_estimators_, ...) read through mojolearn_estimator_result, every field by name
+                out.append("    %s = _ResultAttribute(%r, %r)" % (a["name"], a["name"], doc))
             elif a.get("compose"):
                 fields, cparams = compose_fields(a, by_attribute)
                 out.append("    %s = _Compose(%r, %s, %s, %r)" % (a["name"], a["name"], py_value(fields),
@@ -999,6 +1027,26 @@ def class_lines(e):
                 rank, want = attribute_entry(a)
                 out.append("    %s = _Attribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
     return out
+
+
+def module_function_lines(e, m):
+    """A method the Python package spells as a MODULE-LEVEL function taking the estimator first (the manifest's
+    "python_function": hdbscan.approximate_predict(clusterer, points_to_predict, *, device=None)): the method's own
+    signature with the estimator in place of self, forwarding every argument by name to the method (one attribute
+    lookup and one call more than the method; nothing per row)."""
+    lines = method_lines(e, m)
+    header = lines[0]
+    sig = header[header.index("(") + 1:header.rindex(")")]
+    args = [a.strip() for a in sig.split(",")]
+    first = "estimator"
+    names = [a.split("=")[0] for a in args[1:] if a != "*"]
+    if first in names:
+        raise Refused("its python_function %s has an argument named %s" % (m["python_function"], first))
+    body = ["def %s(%s):" % (m["python_function"], ", ".join([first] + args[1:]))]
+    for line in lines[1:-1]:
+        body.append(line[4:] if line.startswith("    ") else line)
+    body.append("    return %s.%s(%s)" % (first, def_name(m), ", ".join("%s=%s" % (n, n) for n in names)))
+    return body
 
 
 def def_lines(e):
@@ -1029,9 +1077,10 @@ def estimators_py(manifest):
     out += offer.header_lines(left, "#")
     out += ['"""The estimators of mojolearn_capi (generated from the Mojolearn core\'s schema)."""', "",
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
-            "                       _StateAttribute, _Unavailable, _given)", "",
+            "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
+    functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
     for e in estimators:
         out.append("")
         out.append("# ---- %s" % e["name"])
@@ -1047,7 +1096,22 @@ def estimators_py(manifest):
             out.append("")
             out += def_lines(e)
             out.append("")
+        for m in e["offered_methods"]:
+            if not m.get("python_function"):
+                continue
+            # the Python package's module-level form of this method (hdbscan's approximate_predict(clusterer, ...)),
+            # placed in the estimator's public submodules beside the class (audit-w2-gen/py: the old package's API)
+            try:
+                lines = module_function_lines(e, m)
+            except Refused as why:
+                out.append("# LEFT: %s.%s as the module function %s: %s" % (e["name"], m["name"],
+                                                                          m["python_function"], why))
+                continue
+            out += ["", ""] + lines + [""]
+            functions_of.setdefault(e["name"], []).append(m["python_function"])
     defs = [e["py_def"] for e in estimators if e.get("py_def")]
+    # a module-level method form of an estimator the manifest places in no submodule: top-level
+    defs += [f for e in estimators if not e.get("modules") for f in functions_of.get(e["name"], ())]
     out += ["", "#: the offered estimators, in manifest order",
             "ESTIMATORS = (%s%s)" % (", ".join(repr(e["name"]) for e in estimators), "," if len(estimators) == 1 else ""),
             "#: the maker functions of estimators made by a module-level function (the manifest's python_def)",
@@ -1063,7 +1127,8 @@ def estimators_py(manifest):
             "#: mojolearn_capi.linear_model.Ridge as mojolearn.linear_model.Ridge)", "MODULES = {"]
     for module in sorted(layout):
         held = sorted(n for n in layout[module] if n in names)
-        held = sorted(held + [def_of[n] for n in held if n in def_of])
+        held = sorted(set(held + [def_of[n] for n in held if n in def_of]
+                          + [f for n in held for f in functions_of.get(n, ())]))
         if held:
             out.append("    %r: (%s%s)," % (module, ", ".join(repr(n) for n in held), "," if len(held) == 1 else ""))
     out.append("}")
@@ -1084,8 +1149,14 @@ def function_signature(f):
     seen_default = False
     k = 0
     slot = function_slot(f)
+    star = star_list(f)
     for s in f["signature"]:
         name = s["name"]
+        if name == star:
+            # the Python function's *arrays (train_test_split, resample): every positional array is an item of the list
+            args.append("*%s" % name)
+            arr_exprs.append((name, name))
+            continue
         if s["array"] and arrays.get(name, {}).get("part_of"):
             # ABI 11 (audit-p3-f3a N3): a C-only part of another argument; Python has no such argument
             if not arrays[name]["optional"]:
@@ -1114,7 +1185,23 @@ def function_signature(f):
                 raise Refused("its required argument %s follows an optional one" % name)
             seen_default = seen_default or not required
             args.append(text)
-    return args + (["*"] + kwonly if kwonly else []), arr_exprs, val_exprs
+    # after *arrays every argument is keyword-only already: no bare "*" (a syntax error beside *arrays)
+    return args + ((kwonly if star else ["*"] + kwonly) if kwonly else []), arr_exprs, val_exprs
+
+
+def star_list(f):
+    """The ARRAY LIST the Python function takes as *args (scikit-learn's train_test_split(*arrays), resample(*arrays):
+    the old package's signatures), or None: a plain (not named) list array that is the LAST positional argument (the
+    entries after it, if any, keyword-only)."""
+    arrays = {a["name"]: a for a in f["arrays"]}
+    positional = [s for s in f["signature"] if not s["keyword_only"]]
+    if not positional:
+        return None
+    last = positional[-1]
+    a = arrays.get(last["name"]) if last["array"] else None
+    if a is None or not a.get("list") or a.get("named") or a.get("part_of"):
+        return None
+    return last["name"]
 
 
 def function_slot(f):
@@ -1157,6 +1244,8 @@ def function_lines(f):
         extra.append("list_outputs=%s" % py_value(list_outputs))
     if sparse_outputs:
         extra.append("sparse_outputs=%s" % py_value(sparse_outputs))
+    if star_list(f):
+        extra.append("star=%r" % star_list(f))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",
@@ -1170,13 +1259,19 @@ def function_lines(f):
         if a.get("part_of"):
             continue  # a C-only part of another argument: not Python's
         form = ("dict of arrays" if a.get("named") else "list of arrays") if a.get("list") else "array"
-        doc.append("    %s : %s (%s)%s" % (a["name"], form, "/".join(a.get("dtypes", [])),
-                                          ", optional" if a["optional"] else ""))
+        if a["name"] == star_list(f):
+            form = "arrays, each a positional argument"
+        doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star_list(f) else "", a["name"], form,
+                                            "/".join(a.get("dtypes", [])), ", optional" if a["optional"] else ""))
     for p in f["params"]:
         doc.append("    %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
         doc += wrap(p["doc"], "        ")
     names = ", ".join(o["name"] for o in f["outputs"])
-    if len(f["outputs"]) == 1:
+    if star_list(f):
+        per = [o["name"] for o in f["outputs"] if o.get("per_item") == star_list(f)]
+        returned = ("a list: for each array its %s, in order%s" % (
+            ", ".join(per), "; one array gives its result alone" if len(per) == 1 else ""))
+    elif len(f["outputs"]) == 1:
         returned = "its output"
     elif f.get("result_object"):
         returned = "one result object with the attributes %s" % names
@@ -1249,7 +1344,7 @@ def case_value(kind, value):
 #: the conformance fit forms (gen_member_schema.py FIT_FORMS; conformance.json gives the word, conformance.h the
 #: number) and those python_capi/tests/test_conformance.py `fit_case` replays today
 FIT_FORM_WORDS = {0: "xy", 1: "y_only", 2: "label_counts", 3: "y_column", 4: "y_pairs"}
-RUNNER_FIT_FORMS = ("xy", "y_only", "label_counts")
+RUNNER_FIT_FORMS = ("xy", "y_only", "label_counts", "y_column", "y_pairs")
 
 
 def fit_form_word(entry):
@@ -1264,11 +1359,12 @@ def runner_reason(entry, served):
     form = fit_form_word(entry)
     if form not in RUNNER_FIT_FORMS:
         return "its fit form %s (the runner replays %s)" % (form, ", ".join(RUNNER_FIT_FORMS))
-    if entry.get("fit_keywords"):
-        return "its fit keywords %s, which the runner does not pass on its fits" % ", ".join(
-            k.get("param", "?") for k in entry["fit_keywords"])
+    # (the case's fit keywords are passed on every fit and its before_fit method run first: audit-w2-gen/py)
     if entry.get("before_fit"):
-        return "its %s before the fit, which the runner does not run" % entry["before_fit"]
+        # "PARTIAL_FIT" (gen_member_schema.py): the X-less, keyword-free partial fit the class offers (AutoARIMA's
+        # search), which the runner finds by its operation
+        if not any(m.get("op") == "PARTIAL_FIT" and not m.get("inputs") for m in served["offered_methods"]):
+            return "its X-less partial fit before the fit, which the Python class does not offer"
     if served.get("construct_input"):
         return "its constructor takes the data and fits (construct_input), the runner calls fit"
     fit = next((m for m in served["offered_methods"] if m["name"] == "fit"), None)
@@ -1360,15 +1456,19 @@ def conformance_py(conformance, manifest, function_conformance):
         (left_cases if e["name"] in unreplayed_names else cases).append(e)
     for title, chosen in (("CASES", cases), ("LEFT_CASES", left_cases)):
         out += ["%s = [" % title]
-        out += case_lines(chosen)
+        out += case_lines(chosen, served)
         out += ["]", ""]
     return conformance_tail(out, estimators, function_conformance)
 
 
-def case_lines(entries):
-    """The member cases as Python dict literals (one per estimator)."""
+def case_lines(entries, served=None):
+    """The member cases as Python dict literals (one per estimator). `x_columns`: the number of arguments the Python
+    fit takes X as, column by column (its "input_names": NonlinearMixedEffects.fit(ID, TIME, DV)), else 0."""
     out = []
     for e in entries:
+        fit = next((m for m in (served or {}).get(e["name"], {}).get("offered_methods", ()) if m["name"] == "fit"),
+                   None)
+        x_names = input_python_names(fit, "X") if fit is not None else ["X"]
         r = e.get("refusal")
         if r:
             # lane FIX-TEMPLATES: a refusal value Python cannot pass as its kind: the case replays without it (param
@@ -1400,7 +1500,8 @@ def case_lines(entries):
             md["param"], md["stage"], md["on_fast"]["text"]) if md else "None"))
         # lane W1C-GEN RESULT 3 (6): the fit's form (xy, y_only, label_counts; W2-GEN: y_column, y_pairs, as words)
         # and a GPU-only estimator
-        out.append("     'fit_form': %r, 'gpu_only': %r}," % (fit_form_word(e), bool(e.get("gpu_only"))))
+        out.append("     'fit_form': %r, 'gpu_only': %r, 'x_columns': %d}," % (
+            fit_form_word(e), bool(e.get("gpu_only")), len(x_names) if len(x_names) > 1 else 0))
     return out
 
 

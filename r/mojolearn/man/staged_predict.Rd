@@ -6,12 +6,12 @@
 \description{The fitted model's staged_predict (the Python method staged_predict): the core runs the operation and gives its output.}
 \usage{
 staged_predict(model, ...)
-\method{staged_predict}{mojolearn_model}(model, X, y = NULL, ...)
+\method{staged_predict}{mojolearn_model}(model, X = NULL, y = NULL, ...)
 }
 \arguments{
-\item{model}{a fitted model.}
-\item{X}{the data, one row per sample.}
+\item{model}{a fitted model (an estimator with no fit: the unfitted one).}
+\item{X}{the data, one row per sample (NULL for a method without X).}
 \item{y}{the true targets or labels, where the method takes them.}
-\item{...}{not used.}
+\item{...}{the method's keywords, by name.}
 }
-\value{a vector, a matrix or one number, as the method's output.}
+\value{a vector, a matrix or one number, as the method's output; several outputs as a named list.}

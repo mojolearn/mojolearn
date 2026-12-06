@@ -5,13 +5,2281 @@
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+#   causal.overlap_diagnostics: Python: its required argument treatment follows an optional one
+#   lu_solve: Python: its required argument b follows an optional one
 #   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
 #   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
 #   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+#   lowbit.pack: Python: its required argument fmt follows an optional one
+#   neuralops.sage_conv: Python: its required argument lin_r_weight follows an optional one
+#   optimize.minimize: Python: its required argument x0 follows an optional one
 #   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
+#   signal.idwt: Python: its required argument wavelet follows an optional one
 """The public functions of mojolearn_capi (generated from the Mojolearn core's function schema)."""
 
 from ._runtime import _REQUIRED, _Function, _function_call  # noqa: F401
+
+_F_refine = _Function('refine', {}, dtypes={'dataset': ('F32',), 'queries': ('F32',), 'candidates': ('I32', 'I64', 'F32', 'F64')})
+_FD_F_refine = (None, 'sqeuclidean', None)
+
+
+def refine(dataset, queries, candidates, k, numeric_mode=_FD_F_refine[0], metric=_FD_F_refine[1], *, device=_FD_F_refine[2]):
+    """Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by
+    row id.
+
+    Parameters
+    ----------
+    dataset : array (F32)
+    queries : array (F32)
+    candidates : array (I32/I64/F32/F64)
+    k : int
+        Number of neighbors to return per query.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    metric : str, default='sqeuclidean'
+        'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (distances, indices); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_refine, (('dataset', dataset), ('queries', queries), ('candidates', candidates)), (('k', k, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_refine[0]), ('metric', metric, _FD_F_refine[1]), ('device', device, _FD_F_refine[2])))
+
+_F_knn_graph = _Function('knn_graph', {}, dtypes={'X': ('F32',)})
+_FD_F_knn_graph = (15, 'exact', None, None, 0, 'sqeuclidean', None, None)
+
+
+def knn_graph(X, n_neighbors=_FD_F_knn_graph[0], *, method=_FD_F_knn_graph[1], n_lists=_FD_F_knn_graph[2], n_probes=_FD_F_knn_graph[3], random_state=_FD_F_knn_graph[4], metric=_FD_F_knn_graph[5], numeric_mode=_FD_F_knn_graph[6], device=_FD_F_knn_graph[7]):
+    """The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation.
+
+    Parameters
+    ----------
+    X : array (F32)
+    n_neighbors : int, default=15
+        Neighbors per row, in [1, n_samples - 1].
+    method : str, default='exact'
+        'exact' or 'ivf' (k-means lists, n_probes of them searched per row).
+    n_lists : int or None, default=None
+        k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384].
+    n_probes : int or None, default=None
+        Lists searched per row, at most n_lists; None: min(16, n_lists).
+    random_state : int or None, default=0
+        Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows.
+    metric : str, default='sqeuclidean'
+        Squared euclidean distances or their roots; the neighbors are the same.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (distances, indices); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_knn_graph, (('X', X),), (('n_neighbors', n_neighbors, _FD_F_knn_graph[0]), ('method', method, _FD_F_knn_graph[1]), ('n_lists', n_lists, _FD_F_knn_graph[2]), ('n_probes', n_probes, _FD_F_knn_graph[3]), ('random_state', random_state, _FD_F_knn_graph[4]), ('metric', metric, _FD_F_knn_graph[5]), ('numeric_mode', numeric_mode, _FD_F_knn_graph[6]), ('device', device, _FD_F_knn_graph[7])))
+
+_F_neighbors_graph = _Function('neighbors_graph', {}, dtypes={'X': ('F32',)}, sparse_outputs=('distances', 'connectivities'))
+_FD_F_neighbors_graph = (15, 'exact', None, None, 0, 1.0, 1.0, None, None)
+
+
+def neighbors_graph(X, n_neighbors=_FD_F_neighbors_graph[0], *, method=_FD_F_neighbors_graph[1], n_lists=_FD_F_neighbors_graph[2], n_probes=_FD_F_neighbors_graph[3], random_state=_FD_F_neighbors_graph[4], set_op_mix_ratio=_FD_F_neighbors_graph[5], local_connectivity=_FD_F_neighbors_graph[6], numeric_mode=_FD_F_neighbors_graph[7], device=_FD_F_neighbors_graph[8]):
+    """The k-nearest-neighbor distances and the UMAP connectivities of every row in one call (Scanpy's pp.neighbors
+    graphs).
+
+    Parameters
+    ----------
+    X : array (F32)
+    n_neighbors : int, default=15
+        Neighborhood size counting the row itself, in [2, n_samples].
+    method : str, default='exact'
+        'exact' or 'ivf' (the approximate search of knn_graph).
+    n_lists : int or None, default=None
+        k-means lists for 'ivf' (None or in [1, n_samples]).
+    n_probes : int or None, default=None
+        Lists searched per row (None or >= 1, at most n_lists).
+    random_state : int or None, default=0
+        Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows.
+    set_op_mix_ratio : float or int, default=1.0
+        Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1].
+    local_connectivity : float or int, default=1.0
+        Nearest neighbors assumed locally connected (>= 0).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (distances, connectivities); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_neighbors_graph, (('X', X),), (('n_neighbors', n_neighbors, _FD_F_neighbors_graph[0]), ('method', method, _FD_F_neighbors_graph[1]), ('n_lists', n_lists, _FD_F_neighbors_graph[2]), ('n_probes', n_probes, _FD_F_neighbors_graph[3]), ('random_state', random_state, _FD_F_neighbors_graph[4]), ('set_op_mix_ratio', set_op_mix_ratio, _FD_F_neighbors_graph[5]), ('local_connectivity', local_connectivity, _FD_F_neighbors_graph[6]), ('numeric_mode', numeric_mode, _FD_F_neighbors_graph[7]), ('device', device, _FD_F_neighbors_graph[8])))
+
+_F_astro_quaternion_multiply = _Function('astro.quaternion_multiply', {}, dtypes={'p': ('F32',), 'q': ('F32',)})
+_FD_F_astro_quaternion_multiply = (False, None, None)
+
+
+def quaternion_multiply(p, q, *, scalar_first=_FD_F_astro_quaternion_multiply[0], numeric_mode=_FD_F_astro_quaternion_multiply[1], device=_FD_F_astro_quaternion_multiply[2]):
+    """The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.
+
+    Parameters
+    ----------
+    p : array (F32)
+    q : array (F32)
+    scalar_first : bool, default=False
+        Quaternions are (w, x, y, z) instead of (x, y, z, w).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_astro_quaternion_multiply, (('p', p), ('q', q)), (('scalar_first', scalar_first, _FD_F_astro_quaternion_multiply[0]), ('numeric_mode', numeric_mode, _FD_F_astro_quaternion_multiply[1]), ('device', device, _FD_F_astro_quaternion_multiply[2])))
+
+_F_astro_quaternion_rotate = _Function('astro.quaternion_rotate', {}, dtypes={'q': ('F32',), 'vectors': ('F32',)})
+_FD_F_astro_quaternion_rotate = (False, False, None, None)
+
+
+def quaternion_rotate(q, vectors, *, inverse=_FD_F_astro_quaternion_rotate[0], scalar_first=_FD_F_astro_quaternion_rotate[1], numeric_mode=_FD_F_astro_quaternion_rotate[2], device=_FD_F_astro_quaternion_rotate[3]):
+    """Rotate vectors by quaternions (SciPy Rotation.from_quat(q).apply(vectors, inverse)); each quaternion is
+    normalised first.
+
+    Parameters
+    ----------
+    q : array (F32)
+    vectors : array (F32)
+    inverse : bool, default=False
+        Apply the inverse rotation.
+    scalar_first : bool, default=False
+        Quaternions are (w, x, y, z).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_astro_quaternion_rotate, (('q', q), ('vectors', vectors)), (('inverse', inverse, _FD_F_astro_quaternion_rotate[0]), ('scalar_first', scalar_first, _FD_F_astro_quaternion_rotate[1]), ('numeric_mode', numeric_mode, _FD_F_astro_quaternion_rotate[2]), ('device', device, _FD_F_astro_quaternion_rotate[3])))
+
+_F_astro_quaternion_slerp = _Function('astro.quaternion_slerp', {}, dtypes={'q0': ('F32',), 'q1': ('F32',), 't': ('F32',)})
+_FD_F_astro_quaternion_slerp = (False, None, None)
+
+
+def quaternion_slerp(q0, q1, t, *, scalar_first=_FD_F_astro_quaternion_slerp[0], numeric_mode=_FD_F_astro_quaternion_slerp[1], device=_FD_F_astro_quaternion_slerp[2]):
+    """Spherical linear interpolation between rotations along the shorter arc.
+
+    Parameters
+    ----------
+    q0 : array (F32)
+    q1 : array (F32)
+    t : array (F32)
+    scalar_first : bool, default=False
+        Quaternions are (w, x, y, z).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_astro_quaternion_slerp, (('q0', q0), ('q1', q1), ('t', t)), (('scalar_first', scalar_first, _FD_F_astro_quaternion_slerp[0]), ('numeric_mode', numeric_mode, _FD_F_astro_quaternion_slerp[1]), ('device', device, _FD_F_astro_quaternion_slerp[2])))
+
+_F_astro_quaternion_to_matrix = _Function('astro.quaternion_to_matrix', {}, dtypes={'q': ('F32',)})
+_FD_F_astro_quaternion_to_matrix = (False, None, None)
+
+
+def quaternion_to_matrix(q, *, scalar_first=_FD_F_astro_quaternion_to_matrix[0], numeric_mode=_FD_F_astro_quaternion_to_matrix[1], device=_FD_F_astro_quaternion_to_matrix[2]):
+    """Rotation matrices of quaternions (SciPy Rotation.from_quat(q).as_matrix()).
+
+    Parameters
+    ----------
+    q : array (F32)
+    scalar_first : bool, default=False
+        Quaternions are (w, x, y, z).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_astro_quaternion_to_matrix, (('q', q),), (('scalar_first', scalar_first, _FD_F_astro_quaternion_to_matrix[0]), ('numeric_mode', numeric_mode, _FD_F_astro_quaternion_to_matrix[1]), ('device', device, _FD_F_astro_quaternion_to_matrix[2])))
+
+_F_astro_matrix_to_quaternion = _Function('astro.matrix_to_quaternion', {}, dtypes={'matrix': ('F32',)})
+_FD_F_astro_matrix_to_quaternion = (False, None, None)
+
+
+def matrix_to_quaternion(matrix, *, scalar_first=_FD_F_astro_matrix_to_quaternion[0], numeric_mode=_FD_F_astro_matrix_to_quaternion[1], device=_FD_F_astro_matrix_to_quaternion[2]):
+    """Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).
+
+    Parameters
+    ----------
+    matrix : array (F32)
+    scalar_first : bool, default=False
+        Return (w, x, y, z).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_astro_matrix_to_quaternion, (('matrix', matrix),), (('scalar_first', scalar_first, _FD_F_astro_matrix_to_quaternion[0]), ('numeric_mode', numeric_mode, _FD_F_astro_matrix_to_quaternion[1]), ('device', device, _FD_F_astro_matrix_to_quaternion[2])))
+
+_F_astro_quaternion_to_euler = _Function('astro.quaternion_to_euler', {}, dtypes={'q': ('F32',)})
+_FD_F_astro_quaternion_to_euler = (False, False, None, None)
+
+
+def quaternion_to_euler(q, seq, degrees=_FD_F_astro_quaternion_to_euler[0], *, scalar_first=_FD_F_astro_quaternion_to_euler[1], numeric_mode=_FD_F_astro_quaternion_to_euler[2], device=_FD_F_astro_quaternion_to_euler[3]):
+    """Euler angles of rotations (SciPy Rotation.from_quat(q).as_euler(seq, degrees)).
+
+    Parameters
+    ----------
+    q : array (F32)
+    seq : str
+        Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different (read by the entry:
+        astro/astro_run.mojo astro_euler_seq).
+    degrees : bool, default=False
+        Return degrees.
+    scalar_first : bool, default=False
+        Quaternions are (w, x, y, z).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_astro_quaternion_to_euler, (('q', q),), (('seq', seq, _REQUIRED), ('degrees', degrees, _FD_F_astro_quaternion_to_euler[0]), ('scalar_first', scalar_first, _FD_F_astro_quaternion_to_euler[1]), ('numeric_mode', numeric_mode, _FD_F_astro_quaternion_to_euler[2]), ('device', device, _FD_F_astro_quaternion_to_euler[3])))
+
+_F_astro_euler_to_quaternion = _Function('astro.euler_to_quaternion', {}, dtypes={'angles': ('F32',)})
+_FD_F_astro_euler_to_quaternion = (False, False, None, None)
+
+
+def euler_to_quaternion(seq, angles, degrees=_FD_F_astro_euler_to_quaternion[0], *, scalar_first=_FD_F_astro_euler_to_quaternion[1], numeric_mode=_FD_F_astro_euler_to_quaternion[2], device=_FD_F_astro_euler_to_quaternion[3]):
+    """Quaternions of Euler-angle rotations (SciPy Rotation.from_euler(seq, angles, degrees).as_quat()).
+
+    Parameters
+    ----------
+    angles : array (F32)
+    seq : str
+        One to three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different.
+    degrees : bool, default=False
+        The angles are in degrees.
+    scalar_first : bool, default=False
+        Return (w, x, y, z).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_astro_euler_to_quaternion, (('angles', angles),), (('seq', seq, _REQUIRED), ('degrees', degrees, _FD_F_astro_euler_to_quaternion[0]), ('scalar_first', scalar_first, _FD_F_astro_euler_to_quaternion[1]), ('numeric_mode', numeric_mode, _FD_F_astro_euler_to_quaternion[2]), ('device', device, _FD_F_astro_euler_to_quaternion[3])))
+
+_F_astro_geodetic2ecef = _Function('astro.geodetic2ecef', {}, dtypes={'lat': ('F32',), 'lon': ('F32',), 'alt': ('F32',)})
+_FD_F_astro_geodetic2ecef = (None, True, None, None)
+
+
+def geodetic2ecef(lat, lon, alt, ell=_FD_F_astro_geodetic2ecef[0], deg=_FD_F_astro_geodetic2ecef[1], *, numeric_mode=_FD_F_astro_geodetic2ecef[2], device=_FD_F_astro_geodetic2ecef[3]):
+    """Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+
+    Parameters
+    ----------
+    lat : array (F32)
+    lon : array (F32)
+    alt : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y, z); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_geodetic2ecef, (('lat', lat), ('lon', lon), ('alt', alt)), (('ell', ell, _FD_F_astro_geodetic2ecef[0]), ('deg', deg, _FD_F_astro_geodetic2ecef[1]), ('numeric_mode', numeric_mode, _FD_F_astro_geodetic2ecef[2]), ('device', device, _FD_F_astro_geodetic2ecef[3])))
+
+_F_astro_ecef2geodetic = _Function('astro.ecef2geodetic', {}, dtypes={'x': ('F32',), 'y': ('F32',), 'z': ('F32',)})
+_FD_F_astro_ecef2geodetic = (None, True, None, None)
+
+
+def ecef2geodetic(x, y, z, ell=_FD_F_astro_ecef2geodetic[0], deg=_FD_F_astro_ecef2geodetic[1], *, numeric_mode=_FD_F_astro_ecef2geodetic[2], device=_FD_F_astro_ecef2geodetic[3]):
+    """Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32)
+    z : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (lat, lon, alt); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_ecef2geodetic, (('x', x), ('y', y), ('z', z)), (('ell', ell, _FD_F_astro_ecef2geodetic[0]), ('deg', deg, _FD_F_astro_ecef2geodetic[1]), ('numeric_mode', numeric_mode, _FD_F_astro_ecef2geodetic[2]), ('device', device, _FD_F_astro_ecef2geodetic[3])))
+
+_F_astro_ecef2enu = _Function('astro.ecef2enu', {}, dtypes={'x': ('F32',), 'y': ('F32',), 'z': ('F32',), 'lat0': ('F32',), 'lon0': ('F32',), 'h0': ('F32',)})
+_FD_F_astro_ecef2enu = (None, True, None, None)
+
+
+def ecef2enu(x, y, z, lat0, lon0, h0, ell=_FD_F_astro_ecef2enu[0], deg=_FD_F_astro_ecef2enu[1], *, numeric_mode=_FD_F_astro_ecef2enu[2], device=_FD_F_astro_ecef2enu[3]):
+    """ECEF to local East-North-Up about a geodetic origin (pymap3d ecef2enu).
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32)
+    z : array (F32)
+    lat0 : array (F32)
+    lon0 : array (F32)
+    h0 : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (e, n, u); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_ecef2enu, (('x', x), ('y', y), ('z', z), ('lat0', lat0), ('lon0', lon0), ('h0', h0)), (('ell', ell, _FD_F_astro_ecef2enu[0]), ('deg', deg, _FD_F_astro_ecef2enu[1]), ('numeric_mode', numeric_mode, _FD_F_astro_ecef2enu[2]), ('device', device, _FD_F_astro_ecef2enu[3])))
+
+_F_astro_ecef2ned = _Function('astro.ecef2ned', {}, dtypes={'x': ('F32',), 'y': ('F32',), 'z': ('F32',), 'lat0': ('F32',), 'lon0': ('F32',), 'h0': ('F32',)})
+_FD_F_astro_ecef2ned = (None, True, None, None)
+
+
+def ecef2ned(x, y, z, lat0, lon0, h0, ell=_FD_F_astro_ecef2ned[0], deg=_FD_F_astro_ecef2ned[1], *, numeric_mode=_FD_F_astro_ecef2ned[2], device=_FD_F_astro_ecef2ned[3]):
+    """ECEF to local North-East-Down about a geodetic origin (pymap3d ecef2ned).
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32)
+    z : array (F32)
+    lat0 : array (F32)
+    lon0 : array (F32)
+    h0 : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (n, e, d); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_ecef2ned, (('x', x), ('y', y), ('z', z), ('lat0', lat0), ('lon0', lon0), ('h0', h0)), (('ell', ell, _FD_F_astro_ecef2ned[0]), ('deg', deg, _FD_F_astro_ecef2ned[1]), ('numeric_mode', numeric_mode, _FD_F_astro_ecef2ned[2]), ('device', device, _FD_F_astro_ecef2ned[3])))
+
+_F_astro_geodetic2enu = _Function('astro.geodetic2enu', {}, dtypes={'lat': ('F32',), 'lon': ('F32',), 'h': ('F32',), 'lat0': ('F32',), 'lon0': ('F32',), 'h0': ('F32',)})
+_FD_F_astro_geodetic2enu = (None, True, None, None)
+
+
+def geodetic2enu(lat, lon, h, lat0, lon0, h0, ell=_FD_F_astro_geodetic2enu[0], deg=_FD_F_astro_geodetic2enu[1], *, numeric_mode=_FD_F_astro_geodetic2enu[2], device=_FD_F_astro_geodetic2enu[3]):
+    """Geodetic point to local East-North-Up about a geodetic origin (pymap3d geodetic2enu).
+
+    Parameters
+    ----------
+    lat : array (F32)
+    lon : array (F32)
+    h : array (F32)
+    lat0 : array (F32)
+    lon0 : array (F32)
+    h0 : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (e, n, u); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_geodetic2enu, (('lat', lat), ('lon', lon), ('h', h), ('lat0', lat0), ('lon0', lon0), ('h0', h0)), (('ell', ell, _FD_F_astro_geodetic2enu[0]), ('deg', deg, _FD_F_astro_geodetic2enu[1]), ('numeric_mode', numeric_mode, _FD_F_astro_geodetic2enu[2]), ('device', device, _FD_F_astro_geodetic2enu[3])))
+
+_F_astro_geodetic2ned = _Function('astro.geodetic2ned', {}, dtypes={'lat': ('F32',), 'lon': ('F32',), 'h': ('F32',), 'lat0': ('F32',), 'lon0': ('F32',), 'h0': ('F32',)})
+_FD_F_astro_geodetic2ned = (None, True, None, None)
+
+
+def geodetic2ned(lat, lon, h, lat0, lon0, h0, ell=_FD_F_astro_geodetic2ned[0], deg=_FD_F_astro_geodetic2ned[1], *, numeric_mode=_FD_F_astro_geodetic2ned[2], device=_FD_F_astro_geodetic2ned[3]):
+    """Geodetic point to local North-East-Down about a geodetic origin (pymap3d geodetic2ned).
+
+    Parameters
+    ----------
+    lat : array (F32)
+    lon : array (F32)
+    h : array (F32)
+    lat0 : array (F32)
+    lon0 : array (F32)
+    h0 : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (n, e, d); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_geodetic2ned, (('lat', lat), ('lon', lon), ('h', h), ('lat0', lat0), ('lon0', lon0), ('h0', h0)), (('ell', ell, _FD_F_astro_geodetic2ned[0]), ('deg', deg, _FD_F_astro_geodetic2ned[1]), ('numeric_mode', numeric_mode, _FD_F_astro_geodetic2ned[2]), ('device', device, _FD_F_astro_geodetic2ned[3])))
+
+_F_astro_enu2ecef = _Function('astro.enu2ecef', {}, dtypes={'e1': ('F32',), 'n1': ('F32',), 'u1': ('F32',), 'lat0': ('F32',), 'lon0': ('F32',), 'h0': ('F32',)})
+_FD_F_astro_enu2ecef = (None, True, None, None)
+
+
+def enu2ecef(e1, n1, u1, lat0, lon0, h0, ell=_FD_F_astro_enu2ecef[0], deg=_FD_F_astro_enu2ecef[1], *, numeric_mode=_FD_F_astro_enu2ecef[2], device=_FD_F_astro_enu2ecef[3]):
+    """Local East-North-Up about a geodetic origin to ECEF (pymap3d enu2ecef).
+
+    Parameters
+    ----------
+    e1 : array (F32)
+    n1 : array (F32)
+    u1 : array (F32)
+    lat0 : array (F32)
+    lon0 : array (F32)
+    h0 : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y, z); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_enu2ecef, (('e1', e1), ('n1', n1), ('u1', u1), ('lat0', lat0), ('lon0', lon0), ('h0', h0)), (('ell', ell, _FD_F_astro_enu2ecef[0]), ('deg', deg, _FD_F_astro_enu2ecef[1]), ('numeric_mode', numeric_mode, _FD_F_astro_enu2ecef[2]), ('device', device, _FD_F_astro_enu2ecef[3])))
+
+_F_astro_ned2ecef = _Function('astro.ned2ecef', {}, dtypes={'n': ('F32',), 'e': ('F32',), 'd': ('F32',), 'lat0': ('F32',), 'lon0': ('F32',), 'h0': ('F32',)})
+_FD_F_astro_ned2ecef = (None, True, None, None)
+
+
+def ned2ecef(n, e, d, lat0, lon0, h0, ell=_FD_F_astro_ned2ecef[0], deg=_FD_F_astro_ned2ecef[1], *, numeric_mode=_FD_F_astro_ned2ecef[2], device=_FD_F_astro_ned2ecef[3]):
+    """Local North-East-Down about a geodetic origin to ECEF (pymap3d ned2ecef).
+
+    Parameters
+    ----------
+    n : array (F32)
+    e : array (F32)
+    d : array (F32)
+    lat0 : array (F32)
+    lon0 : array (F32)
+    h0 : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y, z); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_ned2ecef, (('n', n), ('e', e), ('d', d), ('lat0', lat0), ('lon0', lon0), ('h0', h0)), (('ell', ell, _FD_F_astro_ned2ecef[0]), ('deg', deg, _FD_F_astro_ned2ecef[1]), ('numeric_mode', numeric_mode, _FD_F_astro_ned2ecef[2]), ('device', device, _FD_F_astro_ned2ecef[3])))
+
+_F_astro_enu2geodetic = _Function('astro.enu2geodetic', {}, dtypes={'e': ('F32',), 'n': ('F32',), 'u': ('F32',), 'lat0': ('F32',), 'lon0': ('F32',), 'h0': ('F32',)})
+_FD_F_astro_enu2geodetic = (None, True, None, None)
+
+
+def enu2geodetic(e, n, u, lat0, lon0, h0, ell=_FD_F_astro_enu2geodetic[0], deg=_FD_F_astro_enu2geodetic[1], *, numeric_mode=_FD_F_astro_enu2geodetic[2], device=_FD_F_astro_enu2geodetic[3]):
+    """Local East-North-Up about a geodetic origin to geodetic coordinates (pymap3d enu2geodetic).
+
+    Parameters
+    ----------
+    e : array (F32)
+    n : array (F32)
+    u : array (F32)
+    lat0 : array (F32)
+    lon0 : array (F32)
+    h0 : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (lat, lon, alt); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_enu2geodetic, (('e', e), ('n', n), ('u', u), ('lat0', lat0), ('lon0', lon0), ('h0', h0)), (('ell', ell, _FD_F_astro_enu2geodetic[0]), ('deg', deg, _FD_F_astro_enu2geodetic[1]), ('numeric_mode', numeric_mode, _FD_F_astro_enu2geodetic[2]), ('device', device, _FD_F_astro_enu2geodetic[3])))
+
+_F_astro_ned2geodetic = _Function('astro.ned2geodetic', {}, dtypes={'n': ('F32',), 'e': ('F32',), 'd': ('F32',), 'lat0': ('F32',), 'lon0': ('F32',), 'h0': ('F32',)})
+_FD_F_astro_ned2geodetic = (None, True, None, None)
+
+
+def ned2geodetic(n, e, d, lat0, lon0, h0, ell=_FD_F_astro_ned2geodetic[0], deg=_FD_F_astro_ned2geodetic[1], *, numeric_mode=_FD_F_astro_ned2geodetic[2], device=_FD_F_astro_ned2geodetic[3]):
+    """Local North-East-Down about a geodetic origin to geodetic coordinates (pymap3d ned2geodetic).
+
+    Parameters
+    ----------
+    n : array (F32)
+    e : array (F32)
+    d : array (F32)
+    lat0 : array (F32)
+    lon0 : array (F32)
+    h0 : array (F32)
+    ell : None, default=None
+        pymap3d's ellipsoid: only None (WGS-84).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (lat, lon, alt); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_ned2geodetic, (('n', n), ('e', e), ('d', d), ('lat0', lat0), ('lon0', lon0), ('h0', h0)), (('ell', ell, _FD_F_astro_ned2geodetic[0]), ('deg', deg, _FD_F_astro_ned2geodetic[1]), ('numeric_mode', numeric_mode, _FD_F_astro_ned2geodetic[2]), ('device', device, _FD_F_astro_ned2geodetic[3])))
+
+_F_astro_eci_to_ecef = _Function('astro.eci_to_ecef', {}, dtypes={'x': ('F32',), 'y': ('F32',), 'z': ('F32',), 'era': ('F32',)})
+_FD_F_astro_eci_to_ecef = (None, None)
+
+
+def eci_to_ecef(x, y, z, era, *, numeric_mode=_FD_F_astro_eci_to_ecef[0], device=_FD_F_astro_eci_to_ecef[1]):
+    """Inertial to Earth-fixed coordinates by the Earth rotation angle: r_ecef = R3(era) r_eci.
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32)
+    z : array (F32)
+    era : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y, z); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_eci_to_ecef, (('x', x), ('y', y), ('z', z), ('era', era)), (('numeric_mode', numeric_mode, _FD_F_astro_eci_to_ecef[0]), ('device', device, _FD_F_astro_eci_to_ecef[1])))
+
+_F_astro_ecef_to_eci = _Function('astro.ecef_to_eci', {}, dtypes={'x': ('F32',), 'y': ('F32',), 'z': ('F32',), 'era': ('F32',)})
+_FD_F_astro_ecef_to_eci = (None, None)
+
+
+def ecef_to_eci(x, y, z, era, *, numeric_mode=_FD_F_astro_ecef_to_eci[0], device=_FD_F_astro_ecef_to_eci[1]):
+    """Earth-fixed to inertial coordinates by the Earth rotation angle (the transpose of eci_to_ecef).
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32)
+    z : array (F32)
+    era : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y, z); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_ecef_to_eci, (('x', x), ('y', y), ('z', z), ('era', era)), (('numeric_mode', numeric_mode, _FD_F_astro_ecef_to_eci[0]), ('device', device, _FD_F_astro_ecef_to_eci[1])))
+
+_F_astro_earth_rotation_angle = _Function('astro.earth_rotation_angle', {}, dtypes={'jd_day': ('F32',), 'jd_fraction': ('F32',)})
+_FD_F_astro_earth_rotation_angle = (None, None)
+
+
+def earth_rotation_angle(jd_day, jd_fraction, *, numeric_mode=_FD_F_astro_earth_rotation_angle[0], device=_FD_F_astro_earth_rotation_angle[1]):
+    """The IAU 2000 Earth rotation angle (rad) of a UT1 Julian date given as a day and a fraction.
+
+    Parameters
+    ----------
+    jd_day : array (F32)
+    jd_fraction : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_astro_earth_rotation_angle, (('jd_day', jd_day), ('jd_fraction', jd_fraction)), (('numeric_mode', numeric_mode, _FD_F_astro_earth_rotation_angle[0]), ('device', device, _FD_F_astro_earth_rotation_angle[1])))
+
+_F_astro_haversine_distance = _Function('astro.haversine_distance', {}, dtypes={'lat1': ('F32',), 'lon1': ('F32',), 'lat2': ('F32',), 'lon2': ('F32',)})
+_FD_F_astro_haversine_distance = (6371008.8, True, None, None)
+
+
+def haversine_distance(lat1, lon1, lat2, lon2, radius=_FD_F_astro_haversine_distance[0], deg=_FD_F_astro_haversine_distance[1], *, numeric_mode=_FD_F_astro_haversine_distance[2], device=_FD_F_astro_haversine_distance[3]):
+    """The great-circle distance on a sphere of the given radius (the haversine formula).
+
+    Parameters
+    ----------
+    lat1 : array (F32)
+    lon1 : array (F32)
+    lat2 : array (F32)
+    lon2 : array (F32)
+    radius : float, default=6371008.8
+        The sphere's radius (positive: the entry refuses another in astro_positive's words); the default is the mean
+        Earth radius (m).
+    deg : bool, default=True
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_astro_haversine_distance, (('lat1', lat1), ('lon1', lon1), ('lat2', lat2), ('lon2', lon2)), (('radius', radius, _FD_F_astro_haversine_distance[0]), ('deg', deg, _FD_F_astro_haversine_distance[1]), ('numeric_mode', numeric_mode, _FD_F_astro_haversine_distance[2]), ('device', device, _FD_F_astro_haversine_distance[3])))
+
+_F_astro_vincenty_inverse = _Function('astro.vincenty_inverse', {}, dtypes={'lat1': ('F32',), 'lon1': ('F32',), 'lat2': ('F32',), 'lon2': ('F32',)})
+_FD_F_astro_vincenty_inverse = (True, 1e-07, 200, None, None)
+
+
+def vincenty_inverse(lat1, lon1, lat2, lon2, deg=_FD_F_astro_vincenty_inverse[0], tol=_FD_F_astro_vincenty_inverse[1], max_iter=_FD_F_astro_vincenty_inverse[2], *, numeric_mode=_FD_F_astro_vincenty_inverse[3], device=_FD_F_astro_vincenty_inverse[4]):
+    """The geodesic distance and the forward azimuths between two points on WGS-84 (Vincenty's inverse method).
+
+    Parameters
+    ----------
+    lat1 : array (F32)
+    lon1 : array (F32)
+    lat2 : array (F32)
+    lon2 : array (F32)
+    deg : bool, default=True
+        Angles in degrees.
+    tol : float, default=1e-07
+        The convergence tolerance of lambda (rad), positive.
+    max_iter : int, default=200
+        The most iterations, 1 to 100000; a pair that does not converge is NaN.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (distance, azimuth1, azimuth2); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_vincenty_inverse, (('lat1', lat1), ('lon1', lon1), ('lat2', lat2), ('lon2', lon2)), (('deg', deg, _FD_F_astro_vincenty_inverse[0]), ('tol', tol, _FD_F_astro_vincenty_inverse[1]), ('max_iter', max_iter, _FD_F_astro_vincenty_inverse[2]), ('numeric_mode', numeric_mode, _FD_F_astro_vincenty_inverse[3]), ('device', device, _FD_F_astro_vincenty_inverse[4])))
+
+_F_astro_vincenty_direct = _Function('astro.vincenty_direct', {}, dtypes={'lat1': ('F32',), 'lon1': ('F32',), 'azimuth1': ('F32',), 'distance': ('F32',)})
+_FD_F_astro_vincenty_direct = (True, 1e-07, 200, None, None)
+
+
+def vincenty_direct(lat1, lon1, azimuth1, distance, deg=_FD_F_astro_vincenty_direct[0], tol=_FD_F_astro_vincenty_direct[1], max_iter=_FD_F_astro_vincenty_direct[2], *, numeric_mode=_FD_F_astro_vincenty_direct[3], device=_FD_F_astro_vincenty_direct[4]):
+    """The end point and its forward azimuth of a geodesic on WGS-84 (Vincenty's direct method).
+
+    Parameters
+    ----------
+    lat1 : array (F32)
+    lon1 : array (F32)
+    azimuth1 : array (F32)
+    distance : array (F32)
+    deg : bool, default=True
+        Angles in degrees.
+    tol : float, default=1e-07
+        The convergence tolerance of sigma (rad), positive.
+    max_iter : int, default=200
+        The most iterations, 1 to 100000.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (lat2, lon2, azimuth2); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_vincenty_direct, (('lat1', lat1), ('lon1', lon1), ('azimuth1', azimuth1), ('distance', distance)), (('deg', deg, _FD_F_astro_vincenty_direct[0]), ('tol', tol, _FD_F_astro_vincenty_direct[1]), ('max_iter', max_iter, _FD_F_astro_vincenty_direct[2]), ('numeric_mode', numeric_mode, _FD_F_astro_vincenty_direct[3]), ('device', device, _FD_F_astro_vincenty_direct[4])))
+
+_F_astro_kepler_to_state = _Function('astro.kepler_to_state', {}, dtypes={'a': ('F32',), 'ecc': ('F32',), 'inc': ('F32',), 'raan': ('F32',), 'argp': ('F32',), 'nu': ('F32',)})
+_FD_F_astro_kepler_to_state = (398600441800000.0, False, None, None)
+
+
+def kepler_to_state(a, ecc, inc, raan, argp, nu, mu=_FD_F_astro_kepler_to_state[0], deg=_FD_F_astro_kepler_to_state[1], *, numeric_mode=_FD_F_astro_kepler_to_state[2], device=_FD_F_astro_kepler_to_state[3]):
+    """Classical orbital elements to position and velocity (Vallado's COE2RV).
+
+    Parameters
+    ----------
+    a : array (F32)
+    ecc : array (F32)
+    inc : array (F32)
+    raan : array (F32)
+    argp : array (F32)
+    nu : array (F32)
+    mu : float, default=398600441800000.0
+        The gravitational parameter (m^3 / s^2), positive.
+    deg : bool, default=False
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (r, v); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_kepler_to_state, (('a', a), ('ecc', ecc), ('inc', inc), ('raan', raan), ('argp', argp), ('nu', nu)), (('mu', mu, _FD_F_astro_kepler_to_state[0]), ('deg', deg, _FD_F_astro_kepler_to_state[1]), ('numeric_mode', numeric_mode, _FD_F_astro_kepler_to_state[2]), ('device', device, _FD_F_astro_kepler_to_state[3])))
+
+_F_astro_state_to_kepler = _Function('astro.state_to_kepler', {}, dtypes={'r': ('F32',), 'v': ('F32',)})
+_FD_F_astro_state_to_kepler = (398600441800000.0, False, None, None)
+
+
+def state_to_kepler(r, v, mu=_FD_F_astro_state_to_kepler[0], deg=_FD_F_astro_state_to_kepler[1], *, numeric_mode=_FD_F_astro_state_to_kepler[2], device=_FD_F_astro_state_to_kepler[3]):
+    """Position and velocity to classical orbital elements (poliastro's rv2coe).
+
+    Parameters
+    ----------
+    r : array (F32)
+    v : array (F32)
+    mu : float, default=398600441800000.0
+        The gravitational parameter (m^3 / s^2), positive.
+    deg : bool, default=False
+        Angles in degrees.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (a, ecc, inc, raan, argp, nu); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_state_to_kepler, (('r', r), ('v', v)), (('mu', mu, _FD_F_astro_state_to_kepler[0]), ('deg', deg, _FD_F_astro_state_to_kepler[1]), ('numeric_mode', numeric_mode, _FD_F_astro_state_to_kepler[2]), ('device', device, _FD_F_astro_state_to_kepler[3])))
+
+_F_astro_kepler_propagate = _Function('astro.kepler_propagate', {}, dtypes={'r0': ('F32',), 'v0': ('F32',), 't': ('F32',)})
+_FD_F_astro_kepler_propagate = (398600441800000.0, 12, None, None)
+
+
+def kepler_propagate(r0, v0, t, mu=_FD_F_astro_kepler_propagate[0], *, newton_iterations=_FD_F_astro_kepler_propagate[1], numeric_mode=_FD_F_astro_kepler_propagate[2], device=_FD_F_astro_kepler_propagate[3]):
+    """Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.
+
+    Parameters
+    ----------
+    r0 : array (F32)
+    v0 : array (F32)
+    t : array (F32)
+    mu : float, default=398600441800000.0
+        The gravitational parameter (m^3 / s^2), positive.
+    newton_iterations : int, default=12
+        Newton steps on Kepler's equation, 1 to 1000.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (r, v); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_kepler_propagate, (('r0', r0), ('v0', v0), ('t', t)), (('mu', mu, _FD_F_astro_kepler_propagate[0]), ('newton_iterations', newton_iterations, _FD_F_astro_kepler_propagate[1]), ('numeric_mode', numeric_mode, _FD_F_astro_kepler_propagate[2]), ('device', device, _FD_F_astro_kepler_propagate[3])))
+
+_F_astro_propagate_orbits = _Function('astro.propagate_orbits', {}, dtypes={'r0': ('F32',), 'v0': ('F32',), 't_eval': ('F32',)})
+_FD_F_astro_propagate_orbits = ('RK45', 'two_body', 0.0, None, 0.001, 1e-06, _INF, None, 100000, 398600441800000.0, 0.00108262668, 6378137.0, 0.0, 1.225, 0.0, 8500.0, 7.292115e-05, None, None)
+
+
+def propagate_orbits(r0, v0, t_eval, *, method=_FD_F_astro_propagate_orbits[0], force_model=_FD_F_astro_propagate_orbits[1], t0=_FD_F_astro_propagate_orbits[2], dt=_FD_F_astro_propagate_orbits[3], rtol=_FD_F_astro_propagate_orbits[4], atol=_FD_F_astro_propagate_orbits[5], max_step=_FD_F_astro_propagate_orbits[6], first_step=_FD_F_astro_propagate_orbits[7], max_steps=_FD_F_astro_propagate_orbits[8], mu=_FD_F_astro_propagate_orbits[9], j2=_FD_F_astro_propagate_orbits[10], r_eq=_FD_F_astro_propagate_orbits[11], ballistic_coefficient=_FD_F_astro_propagate_orbits[12], rho0=_FD_F_astro_propagate_orbits[13], h0=_FD_F_astro_propagate_orbits[14], scale_height=_FD_F_astro_propagate_orbits[15], omega=_FD_F_astro_propagate_orbits[16], numeric_mode=_FD_F_astro_propagate_orbits[17], device=_FD_F_astro_propagate_orbits[18]):
+    """Propagate an ensemble of bodies under two-body gravity, J2 and drag (RK45 with solve_ivp's step control, RK4,
+    leapfrog, Yoshida 4).
+
+    Parameters
+    ----------
+    r0 : array (F32)
+    v0 : array (F32)
+    t_eval : array (F32)
+    method : str, default='RK45'
+        'RK45', 'RK4', 'leapfrog' or 'yoshida4' (read by the entry: astro/astro_run.mojo astro_method).
+    force_model : str, default='two_body'
+        'two_body', 'j2', 'drag' or 'j2_drag' (astro/astro_run.mojo astro_force).
+    t0 : float, default=0.0
+        The time of r0, v0 (s).
+    dt : float or None, default=None
+        The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45' (float 9, given-flag float
+        16).
+    rtol : float, default=0.001
+        RK45's relative tolerance, positive.
+    atol : float, default=1e-06
+        RK45's absolute tolerance, non-negative.
+    max_step : float, default=inf
+        RK45's largest step (s), positive.
+    first_step : float or None, default=None
+        RK45's first step (s), positive; None: SciPy's select_initial_step (float 13, given-flag float 17).
+    max_steps : int, default=100000
+        The most steps of one body, at least 1.
+    mu : float, default=398600441800000.0
+        The gravitational parameter (m^3 / s^2), positive.
+    j2 : float, default=0.00108262668
+        The second zonal harmonic.
+    r_eq : float, default=6378137.0
+        The equatorial radius (m), positive.
+    ballistic_coefficient : float, default=0.0
+        Cd A / m (m^2 / kg) of the drag models, non-negative.
+    rho0 : float, default=1.225
+        The density at h0 (kg / m^3).
+    h0 : float, default=0.0
+        The reference height of the atmosphere (m).
+    scale_height : float, default=8500.0
+        The atmosphere's scale height (m), positive.
+    omega : float, default=7.292115e-05
+        The atmosphere's rotation rate (rad / s).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (r, v); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_propagate_orbits, (('r0', r0), ('v0', v0), ('t_eval', t_eval)), (('method', method, _FD_F_astro_propagate_orbits[0]), ('force_model', force_model, _FD_F_astro_propagate_orbits[1]), ('t0', t0, _FD_F_astro_propagate_orbits[2]), ('dt', dt, _FD_F_astro_propagate_orbits[3]), ('rtol', rtol, _FD_F_astro_propagate_orbits[4]), ('atol', atol, _FD_F_astro_propagate_orbits[5]), ('max_step', max_step, _FD_F_astro_propagate_orbits[6]), ('first_step', first_step, _FD_F_astro_propagate_orbits[7]), ('max_steps', max_steps, _FD_F_astro_propagate_orbits[8]), ('mu', mu, _FD_F_astro_propagate_orbits[9]), ('j2', j2, _FD_F_astro_propagate_orbits[10]), ('r_eq', r_eq, _FD_F_astro_propagate_orbits[11]), ('ballistic_coefficient', ballistic_coefficient, _FD_F_astro_propagate_orbits[12]), ('rho0', rho0, _FD_F_astro_propagate_orbits[13]), ('h0', h0, _FD_F_astro_propagate_orbits[14]), ('scale_height', scale_height, _FD_F_astro_propagate_orbits[15]), ('omega', omega, _FD_F_astro_propagate_orbits[16]), ('numeric_mode', numeric_mode, _FD_F_astro_propagate_orbits[17]), ('device', device, _FD_F_astro_propagate_orbits[18])))
+
+_F_astro_ballistic_trajectory = _Function('astro.ballistic_trajectory', {}, dtypes={'r0': ('F32',), 'v0': ('F32',), 't_eval': ('F32',)})
+_FD_F_astro_ballistic_trajectory = ('RK45', 0.0, None, 0.001, 1e-06, _INF, None, 100000, 9.80665, 0.0, 1.225, 0.0, 8500.0, None, None)
+
+
+def ballistic_trajectory(r0, v0, t_eval, *, method=_FD_F_astro_ballistic_trajectory[0], t0=_FD_F_astro_ballistic_trajectory[1], dt=_FD_F_astro_ballistic_trajectory[2], rtol=_FD_F_astro_ballistic_trajectory[3], atol=_FD_F_astro_ballistic_trajectory[4], max_step=_FD_F_astro_ballistic_trajectory[5], first_step=_FD_F_astro_ballistic_trajectory[6], max_steps=_FD_F_astro_ballistic_trajectory[7], g=_FD_F_astro_ballistic_trajectory[8], ballistic_coefficient=_FD_F_astro_ballistic_trajectory[9], rho0=_FD_F_astro_ballistic_trajectory[10], h0=_FD_F_astro_ballistic_trajectory[11], scale_height=_FD_F_astro_ballistic_trajectory[12], numeric_mode=_FD_F_astro_ballistic_trajectory[13], device=_FD_F_astro_ballistic_trajectory[14]):
+    """A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits
+    methods.
+
+    Parameters
+    ----------
+    r0 : array (F32)
+    v0 : array (F32)
+    t_eval : array (F32)
+    method : str, default='RK45'
+        'RK45', 'RK4', 'leapfrog' or 'yoshida4' (astro/astro_run.mojo astro_method).
+    t0 : float, default=0.0
+        The time of r0, v0 (s).
+    dt : float or None, default=None
+        The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45'.
+    rtol : float, default=0.001
+        RK45's relative tolerance, positive.
+    atol : float, default=1e-06
+        RK45's absolute tolerance, non-negative.
+    max_step : float, default=inf
+        RK45's largest step (s), positive.
+    first_step : float or None, default=None
+        RK45's first step (s), positive; None: SciPy's select_initial_step.
+    max_steps : int, default=100000
+        The most steps of one body, at least 1.
+    g : float, default=9.80665
+        Uniform gravity along -z (m / s^2).
+    ballistic_coefficient : float, default=0.0
+        Cd A / m (m^2 / kg), non-negative; 0: no drag.
+    rho0 : float, default=1.225
+        The density at h0 (kg / m^3).
+    h0 : float, default=0.0
+        The reference height of the atmosphere (m).
+    scale_height : float, default=8500.0
+        The atmosphere's scale height (m), positive.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (r, v); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_astro_ballistic_trajectory, (('r0', r0), ('v0', v0), ('t_eval', t_eval)), (('method', method, _FD_F_astro_ballistic_trajectory[0]), ('t0', t0, _FD_F_astro_ballistic_trajectory[1]), ('dt', dt, _FD_F_astro_ballistic_trajectory[2]), ('rtol', rtol, _FD_F_astro_ballistic_trajectory[3]), ('atol', atol, _FD_F_astro_ballistic_trajectory[4]), ('max_step', max_step, _FD_F_astro_ballistic_trajectory[5]), ('first_step', first_step, _FD_F_astro_ballistic_trajectory[6]), ('max_steps', max_steps, _FD_F_astro_ballistic_trajectory[7]), ('g', g, _FD_F_astro_ballistic_trajectory[8]), ('ballistic_coefficient', ballistic_coefficient, _FD_F_astro_ballistic_trajectory[9]), ('rho0', rho0, _FD_F_astro_ballistic_trajectory[10]), ('h0', h0, _FD_F_astro_ballistic_trajectory[11]), ('scale_height', scale_height, _FD_F_astro_ballistic_trajectory[12]), ('numeric_mode', numeric_mode, _FD_F_astro_ballistic_trajectory[13]), ('device', device, _FD_F_astro_ballistic_trajectory[14])))
+
+_F_bayes_rhat = _Function('bayes.rhat', {'var_names': 'list|tuple|str|None'}, dtypes={'data': ('F64',)})
+_FD_F_bayes_rhat = (None, 'rank', None)
+
+
+def rhat(data, *, var_names=_FD_F_bayes_rhat[0], method=_FD_F_bayes_rhat[1], device=_FD_F_bayes_rhat[2]):
+    """The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).
+
+    Parameters
+    ----------
+    data : array (F64)
+    var_names : list or tuple or str or None, default=None
+        The keys of a dict of arrays; C takes one array a call, so only None.
+    method : str, default='rank'
+        'rank' (the larger of the bulk and folded rank-normalized split R-hat), 'split', 'folded', 'z_scale' or
+        'identity'.
+    device : str or None, default=None
+        Where the diagnostics run: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_bayes_rhat, (('data', data),), (('var_names', var_names, _FD_F_bayes_rhat[0]), ('method', method, _FD_F_bayes_rhat[1]), ('device', device, _FD_F_bayes_rhat[2])))
+
+_F_bayes_ess = _Function('bayes.ess', {'var_names': 'list|tuple|str|None', 'prob': 'float|int|tuple|list|None'}, dtypes={'data': ('F64',)})
+_FD_F_bayes_ess = (None, 'bulk', False, None, None)
+
+
+def ess(data, *, var_names=_FD_F_bayes_ess[0], method=_FD_F_bayes_ess[1], relative=_FD_F_bayes_ess[2], prob=_FD_F_bayes_ess[3], device=_FD_F_bayes_ess[4]):
+    """The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).
+
+    Parameters
+    ----------
+    data : array (F64)
+    var_names : list or tuple or str or None, default=None
+        The keys of a dict of arrays; C takes one array a call, so only None.
+    method : str, default='bulk'
+        Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale',
+        'folded' or 'identity'.
+    relative : bool or int or float or str or None, default=False
+        Divide by the number of draws (Python's truth value of the argument).
+    prob : float or int or tuple or list or None, default=None
+        The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Its
+        form goes to float word 0 (flat word 7: a union form's words write plain floats, p3-f1 SHARED NEED S4), one
+        number to float 1, a pair lent at address 9 with its count in int 6; the entry checks it with
+        bayes/diagnostics.mojo ess_prob_words.
+    device : str or None, default=None
+        Where the diagnostics run: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_bayes_ess, (('data', data),), (('var_names', var_names, _FD_F_bayes_ess[0]), ('method', method, _FD_F_bayes_ess[1]), ('relative', relative, _FD_F_bayes_ess[2]), ('prob', prob, _FD_F_bayes_ess[3]), ('device', device, _FD_F_bayes_ess[4])))
+
+_F_bayes_mcse = _Function('bayes.mcse', {'var_names': 'list|tuple|str|None'}, dtypes={'data': ('F64',)})
+_FD_F_bayes_mcse = (None, 'mean', None)
+
+
+def mcse(data, *, var_names=_FD_F_bayes_mcse[0], method=_FD_F_bayes_mcse[1], device=_FD_F_bayes_mcse[2]):
+    """The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
+
+    Parameters
+    ----------
+    data : array (F64)
+    var_names : list or tuple or str or None, default=None
+        The keys of a dict of arrays; C takes one array a call, so only None.
+    method : str, default='mean'
+        'mean' or 'sd': which estimate's standard error.
+    device : str or None, default=None
+        Where the diagnostics run: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_bayes_mcse, (('data', data),), (('var_names', var_names, _FD_F_bayes_mcse[0]), ('method', method, _FD_F_bayes_mcse[1]), ('device', device, _FD_F_bayes_mcse[2])))
+
+_F_bayes_summary = _Function('bayes.summary', {'var_names': 'list|tuple|str|None'}, result_object=True, dtypes={'data': ('F64',)})
+_FD_F_bayes_summary = (None, None)
+
+
+def summary(data, *, var_names=_FD_F_bayes_summary[0], device=_FD_F_bayes_summary[1]):
+    """ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.
+
+    Parameters
+    ----------
+    data : array (F64)
+    var_names : list or tuple or str or None, default=None
+        The keys of a dict of arrays; C takes one array a call, so only None.
+    device : str or None, default=None
+        Where the diagnostics run: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat
+    """
+    return _function_call(_F_bayes_summary, (('data', data),), (('var_names', var_names, _FD_F_bayes_summary[0]), ('device', device, _FD_F_bayes_summary[1])))
+
+_F_ecg_pan_tompkins_detect = _Function('ecg.pan_tompkins_detect', {}, dtypes={'sig': ('F32',)})
+_FD_F_ecg_pan_tompkins_detect = (5.0, 15.0, 3)
+
+
+def pan_tompkins_detect(sig, fs, *, lowcut=_FD_F_ecg_pan_tompkins_detect[0], highcut=_FD_F_ecg_pan_tompkins_detect[1], order=_FD_F_ecg_pan_tompkins_detect[2]):
+    """QRS complexes of each ECG line by Pan-Tompkins: band-pass, derivative, squaring, moving-window integration,
+    adaptive thresholds with a refractory period, T-wave discrimination and search-back; the R-peak sample of every
+    beat.
+
+    Parameters
+    ----------
+    sig : array (F32)
+    fs : int or float
+        Sampling frequency in Hz.
+    lowcut : int or float, default=5.0
+        Lower edge of the band-pass in Hz.
+    highcut : int or float, default=15.0
+        Upper edge of the band-pass in Hz.
+    order : int, default=3
+        Order of the Butterworth band-pass (applied forward and backward: zero phase).
+
+    Returns
+    -------
+    a tuple of its outputs (qrs_inds, counts); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_ecg_pan_tompkins_detect, (('sig', sig),), (('fs', fs, _REQUIRED), ('lowcut', lowcut, _FD_F_ecg_pan_tompkins_detect[0]), ('highcut', highcut, _FD_F_ecg_pan_tompkins_detect[1]), ('order', order, _FD_F_ecg_pan_tompkins_detect[2])))
+
+_F_ecg_correct_peaks = _Function('ecg.correct_peaks', {}, dtypes={'sig': ('F32',), 'peak_inds': ('I32',)})
+_FD_F_ecg_correct_peaks = ('compare',)
+
+
+def correct_peaks(sig, peak_inds, search_radius, smooth_window_size, peak_dir=_FD_F_ecg_correct_peaks[0]):
+    """Each detected peak moved to the local extremum of the signal less its moving average
+    (wfdb.processing.correct_peaks).
+
+    Parameters
+    ----------
+    sig : array (F32)
+    peak_inds : array (I32)
+    search_radius : int
+        Samples searched on each side of a peak.
+    smooth_window_size : int
+        Width of the moving average subtracted first.
+    peak_dir : str, default='compare'
+        'up' maxima, 'down' minima, 'both' the largest magnitude, 'compare' whichever of up and down deviates more
+        on average.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_ecg_correct_peaks, (('sig', sig), ('peak_inds', peak_inds)), (('search_radius', search_radius, _REQUIRED), ('smooth_window_size', smooth_window_size, _REQUIRED), ('peak_dir', peak_dir, _FD_F_ecg_correct_peaks[0])))
+
+_F_ecg_compare_annotations = _Function('ecg.compare_annotations', {'signal': 'array|None'}, dtypes={'ref_sample': ('I32',), 'test_sample': ('I32',)})
+_FD_F_ecg_compare_annotations = (None,)
+
+
+def compare_annotations(ref_sample, test_sample, window_width, signal=_FD_F_ecg_compare_annotations[0]):
+    """Matches test beats to reference beats within a window and reports the detection statistics
+    (wfdb.processing.compare_annotations), one line per recording.
+
+    Parameters
+    ----------
+    ref_sample : array (I32)
+    test_sample : array (I32)
+    window_width : int
+        A match is closer than this many samples.
+    signal : array or None, default=None
+        Must be None (wfdb reads it for plotting only).
+
+    Returns
+    -------
+    a tuple of its outputs (matching_sample_nums, tp, fp, fn, sensitivity, positive_predictivity, false_positive_rate, mean_abs_error, mean_error); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_ecg_compare_annotations, (('ref_sample', ref_sample), ('test_sample', test_sample)), (('window_width', window_width, _REQUIRED), ('signal', signal, _FD_F_ecg_compare_annotations[0])))
+
+_F_ecg_calc_rr = _Function('ecg.calc_rr', {}, dtypes={'qrs_locs': ('I32',)})
+_FD_F_ecg_calc_rr = (None, None, None, 'samples', 'samples')
+
+
+def calc_rr(qrs_locs, fs=_FD_F_ecg_calc_rr[0], min_rr=_FD_F_ecg_calc_rr[1], max_rr=_FD_F_ecg_calc_rr[2], qrs_units=_FD_F_ecg_calc_rr[3], rr_units=_FD_F_ecg_calc_rr[4]):
+    """RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr).
+
+    Parameters
+    ----------
+    qrs_locs : array (I32)
+    fs : int or float or None, default=None
+        Sampling frequency in Hz (needed for rr_units='seconds').
+    min_rr : int or float or None, default=None
+        Only intervals longer than this (in rr_units) are kept (wfdb: rr > min_rr).
+    max_rr : int or float or None, default=None
+        Only intervals shorter than this (in rr_units) are kept (wfdb: rr < max_rr).
+    qrs_units : str, default='samples'
+        The beats' unit: samples.
+    rr_units : str, default='samples'
+        The intervals' unit.
+
+    Returns
+    -------
+    a tuple of its outputs (rr, counts); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_ecg_calc_rr, (('qrs_locs', qrs_locs),), (('fs', fs, _FD_F_ecg_calc_rr[0]), ('min_rr', min_rr, _FD_F_ecg_calc_rr[1]), ('max_rr', max_rr, _FD_F_ecg_calc_rr[2]), ('qrs_units', qrs_units, _FD_F_ecg_calc_rr[3]), ('rr_units', rr_units, _FD_F_ecg_calc_rr[4])))
+
+_F_ecg_calc_mean_hr = _Function('ecg.calc_mean_hr', {}, dtypes={'rr': ('F64',)})
+_FD_F_ecg_calc_mean_hr = (None, None, None, 'samples')
+
+
+def calc_mean_hr(rr, fs=_FD_F_ecg_calc_mean_hr[0], min_rr=_FD_F_ecg_calc_mean_hr[1], max_rr=_FD_F_ecg_calc_mean_hr[2], rr_units=_FD_F_ecg_calc_mean_hr[3]):
+    """Mean heart rate of each line's RR intervals in beats per minute (wfdb.processing.calc_mean_hr).
+
+    Parameters
+    ----------
+    rr : array (F64)
+    fs : int or float or None, default=None
+        Sampling frequency in Hz (needed for rr_units='samples').
+    min_rr : int or float or None, default=None
+        Intervals shorter than this are left out of the mean.
+    max_rr : int or float or None, default=None
+        Intervals longer than this are left out of the mean.
+    rr_units : str, default='samples'
+        The intervals' unit.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_ecg_calc_mean_hr, (('rr', rr),), (('fs', fs, _FD_F_ecg_calc_mean_hr[0]), ('min_rr', min_rr, _FD_F_ecg_calc_mean_hr[1]), ('max_rr', max_rr, _FD_F_ecg_calc_mean_hr[2]), ('rr_units', rr_units, _FD_F_ecg_calc_mean_hr[3])))
+
+_F_ecg_hrv_time_domain = _Function('ecg.hrv_time_domain', {}, dtypes={'qrs_locs': ('I32',)})
+
+
+def hrv_time_domain(qrs_locs, fs):
+    """Time-domain heart-rate variability of each line's beats: mean NN, SDNN, RMSSD, SDSD (milliseconds), pNN50
+    (percent) and the mean heart rate (beats per minute).
+
+    Parameters
+    ----------
+    qrs_locs : array (I32)
+    fs : int or float
+        Sampling frequency in Hz.
+
+    Returns
+    -------
+    a tuple of its outputs (mean_nn, sdnn, rmssd, sdsd, pnn50, mean_hr); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_ecg_hrv_time_domain, (('qrs_locs', qrs_locs),), (('fs', fs, _REQUIRED),))
+
+_F_survival_to_long_format = _Function('survival.to_long_format', {}, dtypes={'durations': ('F64',)})
+
+
+def to_long_format(durations):
+    """The (start, stop] columns of one interval per subject, (0, duration] (lifelines' to_long_format: the other
+    columns of the table are unchanged).
+
+    Parameters
+    ----------
+    durations : array (F64)
+
+    Returns
+    -------
+    a tuple of its outputs (start, stop); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_survival_to_long_format, (('durations', durations),), ())
+
+_F_survival_add_covariate_to_timeline = _Function('survival.add_covariate_to_timeline', {}, dtypes={'long_form': ('F64',), 'cv_id': ('F64',), 'cv_time': ('F64',), 'cv_values': ('F64',)})
+_FD_F_survival_add_covariate_to_timeline = (False, True, False, 'cumsum_', 0.0)
+
+
+def add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values, id_col, event_col, start_col, stop_col, add_enum=_FD_F_survival_add_covariate_to_timeline[0], overwrite=_FD_F_survival_add_covariate_to_timeline[1], cumulative_sum=_FD_F_survival_add_covariate_to_timeline[2], cumulative_sum_prefix=_FD_F_survival_add_covariate_to_timeline[3], delay=_FD_F_survival_add_covariate_to_timeline[4]):
+    """Each subject's (start, stop] intervals split at the times its covariates change (lifelines'
+    add_covariate_to_timeline), the long table a time-varying Cox fit reads.
+
+    Parameters
+    ----------
+    long_form : array (F64)
+    cv_id : array (F64)
+    cv_time : array (F64)
+    cv_values : array (F64)
+    id_col : int
+        Position of the id column of long_form.
+    event_col : int
+        Position of the event column of long_form.
+    start_col : int
+        Position of the start column (lifelines' default name 'start').
+    stop_col : int
+        Position of the stop column (lifelines' default name 'stop').
+    add_enum : bool, default=False
+        Also return each interval's number within its subject (1, 2, ...).
+    overwrite : bool, default=True
+        Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table
+        given by position has not.
+    cumulative_sum : bool, default=False
+        The covariates are the running sums of the changes (0 before the first).
+    cumulative_sum_prefix : str, default='cumsum_'
+        Fixed: it renames lifelines' cumulative columns; the C form's columns are positions, so it changes nothing.
+    delay : float, default=0.0
+        Each change takes effect this long after its time.
+
+    Returns
+    -------
+    a tuple of its outputs (long_form, covariates, enum); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_survival_add_covariate_to_timeline, (('long_form', long_form), ('cv_id', cv_id), ('cv_time', cv_time), ('cv_values', cv_values)), (('id_col', id_col, _REQUIRED), ('event_col', event_col, _REQUIRED), ('start_col', start_col, _REQUIRED), ('stop_col', stop_col, _REQUIRED), ('add_enum', add_enum, _FD_F_survival_add_covariate_to_timeline[0]), ('overwrite', overwrite, _FD_F_survival_add_covariate_to_timeline[1]), ('cumulative_sum', cumulative_sum, _FD_F_survival_add_covariate_to_timeline[2]), ('cumulative_sum_prefix', cumulative_sum_prefix, _FD_F_survival_add_covariate_to_timeline[3]), ('delay', delay, _FD_F_survival_add_covariate_to_timeline[4])))
+
+_F_survival_schoenfeld_residuals = _Function('survival.schoenfeld_residuals', {}, dtypes={'X': ('F64',), 'start': ('F64',), 'stop': ('F64',), 'event': ('F64',), 'params': ('F64',), 'variance_matrix': ('F64',), 'norm_mean': ('F64',), 'norm_std': ('F64',), 'weights': ('F64',), 'strata': ('F64',)})
+_FD_F_survival_schoenfeld_residuals = ('efron',)
+
+
+def schoenfeld_residuals(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, *, weights=None, strata=None, ties=_FD_F_survival_schoenfeld_residuals[0]):
+    """Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in
+    time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
+
+    Parameters
+    ----------
+    X : array (F64)
+    start : array (F64)
+    stop : array (F64)
+    event : array (F64)
+    params : array (F64)
+    variance_matrix : array (F64)
+    norm_mean : array (F64)
+    norm_std : array (F64)
+    weights : array (F64), optional
+    strata : array (F64), optional
+    ties : str, default='efron'
+        The fit's tie handling (Efron's average over a tie group's terms, or Breslow's).
+
+    Returns
+    -------
+    a tuple of its outputs (residuals, scaled_residuals, rows, times); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_survival_schoenfeld_residuals, (('X', X), ('start', start), ('stop', stop), ('event', event), ('params', params), ('variance_matrix', variance_matrix), ('norm_mean', norm_mean), ('norm_std', norm_std), ('weights', weights), ('strata', strata)), (('ties', ties, _FD_F_survival_schoenfeld_residuals[0]),))
+
+_F_survival_proportional_hazard_test = _Function('survival.proportional_hazard_test', {}, dtypes={'X': ('F64',), 'start': ('F64',), 'stop': ('F64',), 'event': ('F64',), 'params': ('F64',), 'variance_matrix': ('F64',), 'norm_mean': ('F64',), 'norm_std': ('F64',), 'standard_errors': ('F64',), 'weights': ('F64',), 'strata': ('F64',)})
+_FD_F_survival_proportional_hazard_test = ('efron', 'rank')
+
+
+def proportional_hazard_test(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, standard_errors, *, weights=None, strata=None, ties=_FD_F_survival_proportional_hazard_test[0], time_transform=_FD_F_survival_proportional_hazard_test[1]):
+    """The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled
+    Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).
+
+    Parameters
+    ----------
+    X : array (F64)
+    start : array (F64)
+    stop : array (F64)
+    event : array (F64)
+    params : array (F64)
+    variance_matrix : array (F64)
+    norm_mean : array (F64)
+    norm_std : array (F64)
+    standard_errors : array (F64)
+    weights : array (F64), optional
+    strata : array (F64), optional
+    ties : str, default='efron'
+        The fit's tie handling.
+    time_transform : str, default='rank'
+        The transform of the event times the residuals are tested against (lifelines' default 'rank').
+
+    Returns
+    -------
+    a tuple of its outputs (test_statistic, p_value); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_survival_proportional_hazard_test, (('X', X), ('start', start), ('stop', stop), ('event', event), ('params', params), ('variance_matrix', variance_matrix), ('norm_mean', norm_mean), ('norm_std', norm_std), ('standard_errors', standard_errors), ('weights', weights), ('strata', strata)), (('ties', ties, _FD_F_survival_proportional_hazard_test[0]), ('time_transform', time_transform, _FD_F_survival_proportional_hazard_test[1])))
+
+_F_survival_survival_along_path = _Function('survival.survival_along_path', {}, dtypes={'path_id': ('F64',), 'start': ('F64',), 'stop': ('F64',), 'X': ('F64',), 'norm_mean': ('F64',), 'params': ('F64',), 'baseline_timeline': ('F64',), 'baseline_cumulative_hazard': ('F64',), 'times': ('F64',), 'strata': ('F64',)})
+
+
+def survival_along_path(path_id, start, stop, X, norm_mean, params, baseline_timeline, baseline_cumulative_hazard, times, *, strata=None):
+    """The cumulative hazard and survival of subjects whose covariates change along a path of (start, stop] rows, under
+    a fitted Cox model's baseline (R's survfit(coxph, newdata, id = ...)); subjects x times.
+
+    Parameters
+    ----------
+    path_id : array (F64)
+    start : array (F64)
+    stop : array (F64)
+    X : array (F64)
+    norm_mean : array (F64)
+    params : array (F64)
+    baseline_timeline : array (F64)
+    baseline_cumulative_hazard : array (F64)
+    times : array (F64)
+    strata : array (F64), optional
+
+    Returns
+    -------
+    a tuple of its outputs (cumulative_hazard, survival_function); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_survival_survival_along_path, (('path_id', path_id), ('start', start), ('stop', stop), ('X', X), ('norm_mean', norm_mean), ('params', params), ('baseline_timeline', baseline_timeline), ('baseline_cumulative_hazard', baseline_cumulative_hazard), ('times', times), ('strata', strata)), ())
+
+_F_survival_concordance_index_time_varying = _Function('survival.concordance_index_time_varying', {}, dtypes={'start': ('F64',), 'stop': ('F64',), 'event': ('F64',), 'predicted_scores': ('F64',), 'strata': ('F64',)})
+
+
+def concordance_index_time_varying(start, stop, event, predicted_scores, *, strata=None):
+    """Harrell's concordance of risk scores over the risk sets of (start, stop] data (R's concordance for
+    counting-process data): each event row against every row at risk at its time.
+
+    Parameters
+    ----------
+    start : array (F64)
+    stop : array (F64)
+    event : array (F64)
+    predicted_scores : array (F64)
+    strata : array (F64), optional
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_survival_concordance_index_time_varying, (('start', start), ('stop', stop), ('event', event), ('predicted_scores', predicted_scores), ('strata', strata)), ())
+
+_F_survival_cox_elastic_net_path = _Function('survival.cox_elastic_net_path', {}, dtypes={'X': ('F64',), 'durations': ('F64',), 'event_observed': ('F64',), 'alphas': ('F64',), 'penalty_factor': ('F64',), 'weights': ('F64',), 'strata': ('F64',), 'entry': ('F64',)})
+_FD_F_survival_cox_elastic_net_path = (100, None, 0.5, False, 1e-07, 100000, 'breslow')
+
+
+def cox_elastic_net_path(X, durations, event_observed=None, *, alphas=None, n_alphas=_FD_F_survival_cox_elastic_net_path[0], alpha_min_ratio=_FD_F_survival_cox_elastic_net_path[1], l1_ratio=_FD_F_survival_cox_elastic_net_path[2], penalty_factor=None, normalize=_FD_F_survival_cox_elastic_net_path[3], tol=_FD_F_survival_cox_elastic_net_path[4], max_iter=_FD_F_survival_cox_elastic_net_path[5], weights=None, strata=None, entry=None, ties=_FD_F_survival_cox_elastic_net_path[6]):
+    """Cox regression over a sequence of elastic-net penalty strengths with warm starts (the regularization path of the
+    Cox model, as scikit-survival's CoxnetSurvivalAnalysis), one row per alpha; a coefficient is exactly 0 until it
+    enters the model.
+
+    Parameters
+    ----------
+    X : array (F64)
+    durations : array (F64)
+    event_observed : array (F64), optional
+    alphas : array (F64), optional
+    penalty_factor : array (F64), optional
+    weights : array (F64), optional
+    strata : array (F64), optional
+    entry : array (F64), optional
+    n_alphas : int, default=100
+        The grid's length (and, in the C form, the most alphas a given list may hold).
+    alpha_min_ratio : int or float or None, default=None
+        The smallest alpha of the grid as a share of alpha_max; None is scikit-survival's 'auto' (0.01 when n < p,
+        else 1e-4).
+    l1_ratio : int or float, default=0.5
+        The share of the penalty that is the L1 term (above 0 for the grid; 0 with given alphas is a ridge path).
+    normalize : bool, default=False
+        Divide each centred covariate by its l2 norm before fitting (the penalty then acts on that scale); False
+        penalizes the coefficients in the covariates' own units. The coefficients are returned in the covariates'
+        units either way.
+    tol : int or float, default=1e-07
+        Convergence when every coefficient's change, weighted by its curvature, is below tol times the null deviance
+        per subject.
+    max_iter : int, default=100000
+        Most coordinate-descent passes over the whole path.
+    ties : str, default='breslow'
+        Tied event times: Breslow's (scikit-survival's and glmnet's, the default) or Efron's (CoxPHFitter's).
+
+    Returns
+    -------
+    a tuple of its outputs (alphas_, coef_path, deviance_ratio, log_likelihood, n_iter, n_nonzero, converged); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_survival_cox_elastic_net_path, (('X', X), ('durations', durations), ('event_observed', event_observed), ('alphas', alphas), ('penalty_factor', penalty_factor), ('weights', weights), ('strata', strata), ('entry', entry)), (('n_alphas', n_alphas, _FD_F_survival_cox_elastic_net_path[0]), ('alpha_min_ratio', alpha_min_ratio, _FD_F_survival_cox_elastic_net_path[1]), ('l1_ratio', l1_ratio, _FD_F_survival_cox_elastic_net_path[2]), ('normalize', normalize, _FD_F_survival_cox_elastic_net_path[3]), ('tol', tol, _FD_F_survival_cox_elastic_net_path[4]), ('max_iter', max_iter, _FD_F_survival_cox_elastic_net_path[5]), ('ties', ties, _FD_F_survival_cox_elastic_net_path[6])))
+
+_F_causal_compute_propensity_score = _Function('causal.compute_propensity_score', {'clip_bounds': 'tuple|list|array'}, result_object=True, dtypes={'X': ('F32',), 'treatment': ('F64',), 'X_pred': ('F32',), 'treatment_pred': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_causal_compute_propensity_score = (None, False, [0.001, 0.999], None)
+
+
+def compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_propensity_score[0], X_pred=None, treatment_pred=None, calibrate_p=_FD_F_causal_compute_propensity_score[1], clip_bounds=_FD_F_causal_compute_propensity_score[2], device=_FD_F_causal_compute_propensity_score[3]):
+    """Propensity scores from a logistic regression of the treatment on the covariates (causalml's
+    compute_propensity_score).
+
+    Parameters
+    ----------
+    X : array (F32)
+    treatment : array (F64)
+    X_pred : array (F32), optional
+    treatment_pred : array (F32/F64/I32/I64), optional
+    p_model : estimator or None, default=None
+        The model to fit: None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). A
+        LogisticRegressionPropensityModel state handle is served with lane E3a's CAUSAL member family
+        (audit-p3-f6a-RESULT.md E3A CONTRACT: its role replaces 'spec', the handle packs into int 27 by
+        audit-p3-f8's R1-F8a', the entry's handle branch reads the model from that state, keeps the fit in it and
+        answers it); until then every handle is refused in Python's words (its role and needs match no state of this
+        library).
+    calibrate_p : bool, default=False
+        Must be False: True (an isotonic calibration) is refused by the entry in the door's words.
+    clip_bounds : tuple or list or array, default=[0.001, 0.999]
+        Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words).
+    device : str or None, default=None
+        Where the model is fitted and scored: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes p, coef_, intercept_, n_iter_, n_features_in_
+    """
+    return _function_call(_F_causal_compute_propensity_score, (('X', X), ('treatment', treatment), ('X_pred', X_pred), ('treatment_pred', treatment_pred)), (('p_model', p_model, _FD_F_causal_compute_propensity_score[0]), ('calibrate_p', calibrate_p, _FD_F_causal_compute_propensity_score[1]), ('clip_bounds', clip_bounds, _FD_F_causal_compute_propensity_score[2]), ('device', device, _FD_F_causal_compute_propensity_score[3])))
+
+_F_causal_trim_propensity = _Function('causal.trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)})
+_FD_F_causal_trim_propensity = ('crump', [0.1, 0.9], None)
+
+
+def trim_propensity(propensity, *, method=_FD_F_causal_trim_propensity[0], bounds=_FD_F_causal_trim_propensity[1], device=_FD_F_causal_trim_propensity[2]):
+    """Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed
+    bounds).
+
+    Parameters
+    ----------
+    propensity : array (F64)
+    method : str, default='crump'
+        'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
+    bounds : tuple or list or array or str or None, default=[0.1, 0.9]
+        method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read
+        only with method='bounds', as the door).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (keep, band); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_causal_trim_propensity, (('propensity', propensity),), (('method', method, _FD_F_causal_trim_propensity[0]), ('bounds', bounds, _FD_F_causal_trim_propensity[1]), ('device', device, _FD_F_causal_trim_propensity[2])))
+
+_F_causal_uplift_curve = _Function('causal.uplift_curve', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
+_FD_F_causal_uplift_curve = (None,)
+
+
+def uplift_curve(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_curve[0]):
+    """The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    uplift : array (F64)
+    treatment : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_causal_uplift_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_causal_uplift_curve[0]),))
+
+_F_causal_qini_curve = _Function('causal.qini_curve', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
+_FD_F_causal_qini_curve = (None,)
+
+
+def qini_curve(y_true, uplift, treatment, *, device=_FD_F_causal_qini_curve[0]):
+    """The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    uplift : array (F64)
+    treatment : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_causal_qini_curve, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_causal_qini_curve[0]),))
+
+_F_causal_perfect_uplift_curve = _Function('causal.perfect_uplift_curve', {}, dtypes={'y_true': ('F64',), 'treatment': ('F64',)})
+_FD_F_causal_perfect_uplift_curve = (None,)
+
+
+def perfect_uplift_curve(y_true, treatment, *, device=_FD_F_causal_perfect_uplift_curve[0]):
+    """The uplift curve of the perfect ranking (the best achievable curve for these outcomes).
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    treatment : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_causal_perfect_uplift_curve, (('y_true', y_true), ('treatment', treatment)), (('device', device, _FD_F_causal_perfect_uplift_curve[0]),))
+
+_F_causal_perfect_qini_curve = _Function('causal.perfect_qini_curve', {}, dtypes={'y_true': ('F64',), 'treatment': ('F64',)})
+_FD_F_causal_perfect_qini_curve = (True, None)
+
+
+def perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_causal_perfect_qini_curve[0], *, device=_FD_F_causal_perfect_qini_curve[1]):
+    """The Qini curve of the perfect ranking.
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    treatment : array (F64)
+    negative_effect : bool, default=True
+        Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_causal_perfect_qini_curve, (('y_true', y_true), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_causal_perfect_qini_curve[0]), ('device', device, _FD_F_causal_perfect_qini_curve[1])))
+
+_F_causal_uplift_auc_score = _Function('causal.uplift_auc_score', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
+_FD_F_causal_uplift_auc_score = (None,)
+
+
+def uplift_auc_score(y_true, uplift, treatment, *, device=_FD_F_causal_uplift_auc_score[0]):
+    """The area under the uplift curve, normalized by the perfect curve's.
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    uplift : array (F64)
+    treatment : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_causal_uplift_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('device', device, _FD_F_causal_uplift_auc_score[0]),))
+
+_F_causal_qini_auc_score = _Function('causal.qini_auc_score', {}, dtypes={'y_true': ('F64',), 'uplift': ('F64',), 'treatment': ('F64',)})
+_FD_F_causal_qini_auc_score = (True, None)
+
+
+def qini_auc_score(y_true, uplift, treatment, negative_effect=_FD_F_causal_qini_auc_score[0], *, device=_FD_F_causal_qini_auc_score[1]):
+    """The area under the Qini curve, normalized by the perfect Qini curve's.
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    uplift : array (F64)
+    treatment : array (F64)
+    negative_effect : bool, default=True
+        Whether the perfect Qini ranking allows negative effects (Python's truthiness).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_causal_qini_auc_score, (('y_true', y_true), ('uplift', uplift), ('treatment', treatment)), (('negative_effect', negative_effect, _FD_F_causal_qini_auc_score[0]), ('device', device, _FD_F_causal_qini_auc_score[1])))
+
+_F_chem_read_smiles = _Function('chem.read_smiles', {}, result_object=True, dtypes={'smiles': ('text',)})
+
+
+def read_smiles(smiles):
+    """Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type
+    numbers).
+
+    Parameters
+    ----------
+    smiles : array (text)
+
+    Returns
+    -------
+    one result object with the attributes n_molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type
+    """
+    return _function_call(_F_chem_read_smiles, (('smiles', smiles),), ())
+
+_F_chem_morgan_fingerprint = _Function('chem.morgan_fingerprint', {}, dtypes={'molecules': ('text',)})
+_FD_F_chem_morgan_fingerprint = (2, 2048, False, False, False, None)
+
+
+def morgan_fingerprint(molecules, radius=_FD_F_chem_morgan_fingerprint[0], fp_size=_FD_F_chem_morgan_fingerprint[1], *, count=_FD_F_chem_morgan_fingerprint[2], include_chirality=_FD_F_chem_morgan_fingerprint[3], include_redundant_environments=_FD_F_chem_morgan_fingerprint[4], device=_FD_F_chem_morgan_fingerprint[5]):
+    """Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
+
+    Parameters
+    ----------
+    molecules : array (text)
+    radius : int, default=2
+        Number of rounds (0 to 16; checked by the entry, chem/door_run.mojo chem_check_radius).
+    fp_size : int, default=2048
+        Number of bits, a multiple of 8 up to 2^24 (checked by the entry).
+    count : bool or int, default=False
+        Return the counts per bit (uint32 words) instead of the packed bits.
+    include_chirality : bool or int, default=False
+        Only False is supported (refused in the door's words by the entry).
+    include_redundant_environments : bool or int, default=False
+        Count every atom's environment at every radius, repeats included.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (fingerprints, counts); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_chem_morgan_fingerprint, (('molecules', molecules),), (('radius', radius, _FD_F_chem_morgan_fingerprint[0]), ('fp_size', fp_size, _FD_F_chem_morgan_fingerprint[1]), ('count', count, _FD_F_chem_morgan_fingerprint[2]), ('include_chirality', include_chirality, _FD_F_chem_morgan_fingerprint[3]), ('include_redundant_environments', include_redundant_environments, _FD_F_chem_morgan_fingerprint[4]), ('device', device, _FD_F_chem_morgan_fingerprint[5])))
+
+_F_chem_path_fingerprint = _Function('chem.path_fingerprint', {}, dtypes={'molecules': ('text',)})
+_FD_F_chem_path_fingerprint = (1, 7, 2048, False, False, None)
+
+
+def path_fingerprint(molecules, min_path=_FD_F_chem_path_fingerprint[0], max_path=_FD_F_chem_path_fingerprint[1], fp_size=_FD_F_chem_path_fingerprint[2], *, count=_FD_F_chem_path_fingerprint[3], branched_paths=_FD_F_chem_path_fingerprint[4], device=_FD_F_chem_path_fingerprint[5]):
+    """Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with
+    count=True.
+
+    Parameters
+    ----------
+    molecules : array (text)
+    min_path : int, default=1
+        Shortest path, in bonds (checked by the entry with max_path: chem_check_paths).
+    max_path : int, default=7
+        Longest path, in bonds (at most 16).
+    fp_size : int, default=2048
+        Number of bits, a multiple of 8 up to 2^24 (checked by the entry).
+    count : bool or int, default=False
+        Return the counts per bit (uint32 words) instead of the packed bits.
+    branched_paths : bool or int, default=False
+        Only False (linear paths) is supported (refused in the door's words by the entry).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (fingerprints, counts); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_chem_path_fingerprint, (('molecules', molecules),), (('min_path', min_path, _FD_F_chem_path_fingerprint[0]), ('max_path', max_path, _FD_F_chem_path_fingerprint[1]), ('fp_size', fp_size, _FD_F_chem_path_fingerprint[2]), ('count', count, _FD_F_chem_path_fingerprint[3]), ('branched_paths', branched_paths, _FD_F_chem_path_fingerprint[4]), ('device', device, _FD_F_chem_path_fingerprint[5])))
+
+_F_chem_molecular_descriptors = _Function('chem.molecular_descriptors', {}, dtypes={'molecules': ('text',), 'names': ('text',)})
+_FD_F_chem_molecular_descriptors = (None,)
+
+
+def molecular_descriptors(molecules, names=None, *, device=_FD_F_chem_molecular_descriptors[0]):
+    """QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+
+    Parameters
+    ----------
+    molecules : array (text)
+    names : array (text), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_chem_molecular_descriptors, (('molecules', molecules), ('names', names)), (('device', device, _FD_F_chem_molecular_descriptors[0]),))
+
+_F_chem_butina_clustering = _Function('chem.butina_clustering', {}, dtypes={'fingerprints': ('labels', 'U8')})
+_FD_F_chem_butina_clustering = (False, 'tanimoto', None)
+
+
+def butina_clustering(fingerprints, dist_thresh, *, reordering=_FD_F_chem_butina_clustering[0], metric=_FD_F_chem_butina_clustering[1], device=_FD_F_chem_butina_clustering[2]):
+    """Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters
+    in the order they open.
+
+    Parameters
+    ----------
+    fingerprints : array (labels/U8)
+    dist_thresh : float or int or bool or str
+        Largest distance between neighbours, from 0 to 1 (checked by the entry).
+    reordering : bool or int, default=False
+        Only False is supported (refused in the door's words by the entry).
+    metric : str, default='tanimoto'
+        'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo
+        fp_metric_word).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (members, offsets); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_chem_butina_clustering, (('fingerprints', fingerprints),), (('dist_thresh', dist_thresh, _REQUIRED), ('reordering', reordering, _FD_F_chem_butina_clustering[0]), ('metric', metric, _FD_F_chem_butina_clustering[1]), ('device', device, _FD_F_chem_butina_clustering[2])))
+
+_F_chem_maxmin_pick = _Function('chem.maxmin_pick', {'first_picks': 'list|tuple|None'}, dtypes={'fingerprints': ('labels', 'U8')})
+_FD_F_chem_maxmin_pick = (None, None, 'tanimoto', None)
+
+
+def maxmin_pick(fingerprints, pick_size, *, first_picks=_FD_F_chem_maxmin_pick[0], seed=_FD_F_chem_maxmin_pick[1], metric=_FD_F_chem_maxmin_pick[2], device=_FD_F_chem_maxmin_pick[3]):
+    """MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
+
+    Parameters
+    ----------
+    fingerprints : array (labels/U8)
+    pick_size : int
+        Number of fingerprints to pick, at most n_samples (checked by the entry).
+    first_picks : list or tuple or None, default=None
+        Indices picked first, in this order (integers: a fraction is refused in operator.index's words,
+        bindings/chem_door.mojo:455 `_int`; lent as float64 words, each checked by the entry:
+        chem_check_first_pick). An integral float (1.0) cannot be told from 1 in a NUMBERS value: refused once the
+        INTEGERS value kind lands (audit-p3-f6b-RESULT.md SN-INTS).
+    seed : int or None, default=None
+        Seed of the first random pick; None uses 0, so calls repeat (checked by the entry: chem_check_seed).
+    metric : str, default='tanimoto'
+        'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo
+        fp_metric_word).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_chem_maxmin_pick, (('fingerprints', fingerprints),), (('pick_size', pick_size, _REQUIRED), ('first_picks', first_picks, _FD_F_chem_maxmin_pick[0]), ('seed', seed, _FD_F_chem_maxmin_pick[1]), ('metric', metric, _FD_F_chem_maxmin_pick[2]), ('device', device, _FD_F_chem_maxmin_pick[3])))
+
+_F_conformal_split_conformal_interval = _Function('conformal.split_conformal_interval', {'confidence_level': 'float|int|bool|list|tuple|array'}, dtypes={'y_pred': ('F64',), 'y_conformalize': ('F64',), 'y_pred_conformalize': ('F64',), 'sigma': ('F64',), 'sigma_conformalize': ('F64',)})
+_FD_F_conformal_split_conformal_interval = (0.9, 'absolute', False, None)
+
+
+def split_conformal_interval(y_pred, y_conformalize, y_pred_conformalize, *, confidence_level=_FD_F_conformal_split_conformal_interval[0], conformity_score=_FD_F_conformal_split_conformal_interval[1], sigma=None, sigma_conformalize=None, allow_infinite_bounds=_FD_F_conformal_split_conformal_interval[2], device=_FD_F_conformal_split_conformal_interval[3]):
+    """Split conformal prediction intervals for regression (MAPIE's split method).
+
+    Parameters
+    ----------
+    y_pred : array (F64)
+    y_conformalize : array (F64)
+    y_pred_conformalize : array (F64)
+    sigma : array (F64), optional
+    sigma_conformalize : array (F64), optional
+    confidence_level : float or int or bool or list or tuple or array, default=0.9
+        Target coverage, each level strictly between 0 and 1 (checked by the entry in the door's words); several
+        levels give several intervals.
+    conformity_score : str, default='absolute'
+        'absolute': |y - y_pred|; 'residual_normalized': |y - y_pred| / sigma.
+    allow_infinite_bounds : bool, default=False
+        True: infinite bounds when a level asks more coverage than the rows certify; False: the largest score.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformal_split_conformal_interval, (('y_pred', y_pred), ('y_conformalize', y_conformalize), ('y_pred_conformalize', y_pred_conformalize), ('sigma', sigma), ('sigma_conformalize', sigma_conformalize)), (('confidence_level', confidence_level, _FD_F_conformal_split_conformal_interval[0]), ('conformity_score', conformity_score, _FD_F_conformal_split_conformal_interval[1]), ('allow_infinite_bounds', allow_infinite_bounds, _FD_F_conformal_split_conformal_interval[2]), ('device', device, _FD_F_conformal_split_conformal_interval[3])))
+
+_F_conformal_split_conformal_set = _Function('conformal.split_conformal_set', {'confidence_level': 'float|int|bool|list|tuple|array'}, dtypes={'y_pred_proba': ('F64',), 'y_conformalize': ('F64',), 'y_pred_proba_conformalize': ('F64',)})
+_FD_F_conformal_split_conformal_set = (0.9, 'lac', True, None, 0.01, None, None)
+
+
+def split_conformal_set(y_pred_proba, y_conformalize, y_pred_proba_conformalize, *, confidence_level=_FD_F_conformal_split_conformal_set[0], conformity_score=_FD_F_conformal_split_conformal_set[1], include_last_label=_FD_F_conformal_split_conformal_set[2], k_reg=_FD_F_conformal_split_conformal_set[3], lambda_reg=_FD_F_conformal_split_conformal_set[4], random_state=_FD_F_conformal_split_conformal_set[5], device=_FD_F_conformal_split_conformal_set[6]):
+    """Split conformal prediction sets for classification (LAC, APS, RAPS).
+
+    Parameters
+    ----------
+    y_pred_proba : array (F64)
+    y_conformalize : array (F64)
+    y_pred_proba_conformalize : array (F64)
+    confidence_level : float or int or bool or list or tuple or array, default=0.9
+        Target coverage, each level strictly between 0 and 1.
+    conformity_score : str, default='lac'
+        'lac', 'aps' or 'raps'.
+    include_last_label : bool or str, default=True
+        APS / RAPS: True, False or 'randomized' (packed 1, 0, 2: conformal/classify.mojo LAST_TRUE, LAST_FALSE,
+        LAST_RANDOMIZED).
+    k_reg : int or None, default=None
+        RAPS: the rank after which the penalty applies; None estimates it per level.
+    lambda_reg : float or int, default=0.01
+        RAPS: the penalty per rank past k_reg.
+    random_state : int or None, default=None
+        Seed of include_last_label='randomized' (read only then, as the door); None draws a seed from the operating
+        system.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformal_split_conformal_set, (('y_pred_proba', y_pred_proba), ('y_conformalize', y_conformalize), ('y_pred_proba_conformalize', y_pred_proba_conformalize)), (('confidence_level', confidence_level, _FD_F_conformal_split_conformal_set[0]), ('conformity_score', conformity_score, _FD_F_conformal_split_conformal_set[1]), ('include_last_label', include_last_label, _FD_F_conformal_split_conformal_set[2]), ('k_reg', k_reg, _FD_F_conformal_split_conformal_set[3]), ('lambda_reg', lambda_reg, _FD_F_conformal_split_conformal_set[4]), ('random_state', random_state, _FD_F_conformal_split_conformal_set[5]), ('device', device, _FD_F_conformal_split_conformal_set[6])))
+
+_F_conformal_regression_coverage_score = _Function('conformal.regression_coverage_score', {}, dtypes={'y_true': ('F64',), 'y_intervals': ('F64',)})
+_FD_F_conformal_regression_coverage_score = (None,)
+
+
+def regression_coverage_score(y_true, y_intervals, *, device=_FD_F_conformal_regression_coverage_score[0]):
+    """Share of rows whose target lies inside its interval, per confidence level (MAPIE's metric).
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    y_intervals : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformal_regression_coverage_score, (('y_true', y_true), ('y_intervals', y_intervals)), (('device', device, _FD_F_conformal_regression_coverage_score[0]),))
+
+_F_conformal_regression_mean_width_score = _Function('conformal.regression_mean_width_score', {}, dtypes={'y_intervals': ('F64',)})
+_FD_F_conformal_regression_mean_width_score = (None,)
+
+
+def regression_mean_width_score(y_intervals, *, device=_FD_F_conformal_regression_mean_width_score[0]):
+    """Mean interval width (upper minus lower bound), per confidence level (MAPIE's metric).
+
+    Parameters
+    ----------
+    y_intervals : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformal_regression_mean_width_score, (('y_intervals', y_intervals),), (('device', device, _FD_F_conformal_regression_mean_width_score[0]),))
+
+_F_conformal_classification_coverage_score = _Function('conformal.classification_coverage_score', {}, dtypes={'y_true': ('F64',), 'y_pred_set': ('U8',)})
+_FD_F_conformal_classification_coverage_score = (None,)
+
+
+def classification_coverage_score(y_true, y_pred_set, *, device=_FD_F_conformal_classification_coverage_score[0]):
+    """Share of rows whose true class is in its prediction set, per confidence level (MAPIE's metric).
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    y_pred_set : array (U8)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformal_classification_coverage_score, (('y_true', y_true), ('y_pred_set', y_pred_set)), (('device', device, _FD_F_conformal_classification_coverage_score[0]),))
+
+_F_conformal_classification_mean_width_score = _Function('conformal.classification_mean_width_score', {}, dtypes={'y_pred_set': ('U8',)})
+_FD_F_conformal_classification_mean_width_score = (None,)
+
+
+def classification_mean_width_score(y_pred_set, *, device=_FD_F_conformal_classification_mean_width_score[0]):
+    """Mean prediction-set size, per confidence level (MAPIE's metric).
+
+    Parameters
+    ----------
+    y_pred_set : array (U8)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformal_classification_mean_width_score, (('y_pred_set', y_pred_set),), (('device', device, _FD_F_conformal_classification_mean_width_score[0]),))
+
+_F_conformal_conformal_folds = _Function('conformal.conformal_folds', {})
+_FD_F_conformal_conformal_folds = (5, None, None)
+
+
+def conformal_folds(n_samples, n_splits=_FD_F_conformal_conformal_folds[0], *, random_state=_FD_F_conformal_conformal_folds[1], device=_FD_F_conformal_conformal_folds[2]):
+    """The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle).
+
+    Parameters
+    ----------
+    n_samples : int
+        The number of rows.
+    n_splits : int, default=5
+        Between 2 and n_samples; -1 (or n_samples) is leave-one-out (checked by the entry in the door's words).
+    random_state : int or None, default=None
+        Seed of the shuffle (read only when the folds are not leave-one-out, as the door); None draws one from the
+        operating system.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformal_conformal_folds, (), (('n_samples', n_samples, _REQUIRED), ('n_splits', n_splits, _FD_F_conformal_conformal_folds[0]), ('random_state', random_state, _FD_F_conformal_conformal_folds[1]), ('device', device, _FD_F_conformal_conformal_folds[2])))
+
+_F_conformal_cross_conformal_interval = _Function('conformal.cross_conformal_interval', {'confidence_level': 'float|int|bool|list|tuple|array'}, dtypes={'y_true': ('F64',), 'y_pred_oof': ('F64',), 'folds': ('F64',), 'y_pred_folds': ('F64',), 'y_pred': ('F64',)})
+_FD_F_conformal_cross_conformal_interval = (0.9, 'plus', False, None)
+
+
+def cross_conformal_interval(y_true, y_pred_oof, folds, y_pred_folds, *, y_pred=None, confidence_level=_FD_F_conformal_cross_conformal_interval[0], method=_FD_F_conformal_cross_conformal_interval[1], allow_infinite_bounds=_FD_F_conformal_cross_conformal_interval[2], device=_FD_F_conformal_cross_conformal_interval[3]):
+    """Cross-conformal (CV+, jackknife+) prediction intervals from out-of-fold predictions.
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    y_pred_oof : array (F64)
+    folds : array (F64)
+    y_pred_folds : array (F64)
+    y_pred : array (F64), optional
+    confidence_level : float or int or bool or list or tuple or array, default=0.9
+        Target coverage, each level strictly between 0 and 1.
+    method : str, default='plus'
+        'plus' (CV+, jackknife+), 'minmax' or 'base'.
+    allow_infinite_bounds : bool, default=False
+        True: infinite bounds when a level needs more rows than were given; False: the extreme value.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformal_cross_conformal_interval, (('y_true', y_true), ('y_pred_oof', y_pred_oof), ('folds', folds), ('y_pred_folds', y_pred_folds), ('y_pred', y_pred)), (('confidence_level', confidence_level, _FD_F_conformal_cross_conformal_interval[0]), ('method', method, _FD_F_conformal_cross_conformal_interval[1]), ('allow_infinite_bounds', allow_infinite_bounds, _FD_F_conformal_cross_conformal_interval[2]), ('device', device, _FD_F_conformal_cross_conformal_interval[3])))
+
+_F_conformal_conformalized_quantile_interval = _Function('conformal.conformalized_quantile_interval', {}, dtypes={'y_pred_low': ('F64',), 'y_pred_high': ('F64',), 'y_conformalize': ('F64',), 'y_pred_low_conformalize': ('F64',), 'y_pred_high_conformalize': ('F64',)})
+_FD_F_conformal_conformalized_quantile_interval = (0.9, False, False, None)
+
+
+def conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, y_pred_low_conformalize, y_pred_high_conformalize, *, confidence_level=_FD_F_conformal_conformalized_quantile_interval[0], symmetric_correction=_FD_F_conformal_conformalized_quantile_interval[1], allow_infinite_bounds=_FD_F_conformal_conformalized_quantile_interval[2], device=_FD_F_conformal_conformalized_quantile_interval[3]):
+    """Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions.
+
+    Parameters
+    ----------
+    y_pred_low : array (F64)
+    y_pred_high : array (F64)
+    y_conformalize : array (F64)
+    y_pred_low_conformalize : array (F64)
+    y_pred_high_conformalize : array (F64)
+    confidence_level : float or int or bool, default=0.9
+        One level, strictly between 0 and 1 (checked by the entry in the door's words).
+    symmetric_correction : bool, default=False
+        True: one correction on both ends; False: each end its own.
+    allow_infinite_bounds : bool, default=False
+        True: infinite bounds when the level needs more rows than were given; False: the largest score.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_conformal_conformalized_quantile_interval, (('y_pred_low', y_pred_low), ('y_pred_high', y_pred_high), ('y_conformalize', y_conformalize), ('y_pred_low_conformalize', y_pred_low_conformalize), ('y_pred_high_conformalize', y_pred_high_conformalize)), (('confidence_level', confidence_level, _FD_F_conformal_conformalized_quantile_interval[0]), ('symmetric_correction', symmetric_correction, _FD_F_conformal_conformalized_quantile_interval[1]), ('allow_infinite_bounds', allow_infinite_bounds, _FD_F_conformal_conformalized_quantile_interval[2]), ('device', device, _FD_F_conformal_conformalized_quantile_interval[3])))
+
+_F_conformal_adaptive_conformal_interval = _Function('conformal.adaptive_conformal_interval', {}, dtypes={'y_true': ('F64',), 'y_pred': ('F64',)})
+_FD_F_conformal_adaptive_conformal_interval = (0.9, 0.005, None, None)
+
+
+def adaptive_conformal_interval(y_true, y_pred, *, confidence_level=_FD_F_conformal_adaptive_conformal_interval[0], gamma=_FD_F_conformal_adaptive_conformal_interval[1], window=_FD_F_conformal_adaptive_conformal_interval[2], device=_FD_F_conformal_adaptive_conformal_interval[3]):
+    """Adaptive conformal inference (ACI) for a time series of predictions.
+
+    Parameters
+    ----------
+    y_true : array (F64)
+    y_pred : array (F64)
+    confidence_level : float or int or bool, default=0.9
+        The target coverage, strictly between 0 and 1.
+    gamma : float or int, default=0.005
+        The step size of the level's update.
+    window : int or None, default=None
+        How many earlier steps' residuals each step ranks; None ranks every earlier step.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (y_pred_intervals, alpha); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_conformal_adaptive_conformal_interval, (('y_true', y_true), ('y_pred', y_pred)), (('confidence_level', confidence_level, _FD_F_conformal_adaptive_conformal_interval[0]), ('gamma', gamma, _FD_F_conformal_adaptive_conformal_interval[1]), ('window', window, _FD_F_conformal_adaptive_conformal_interval[2]), ('device', device, _FD_F_conformal_adaptive_conformal_interval[3])))
+
+_F_covariance_empirical_covariance = _Function('covariance.empirical_covariance', {}, dtypes={'X': ('F32',)})
+_FD_F_covariance_empirical_covariance = (False,)
+
+
+def empirical_covariance(X, *, assume_centered=_FD_F_covariance_empirical_covariance[0]):
+    """Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
+
+    Parameters
+    ----------
+    X : array (F32)
+    assume_centered : bool, default=False
+        True: X is taken as centred (the covariance is X'X / n).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_covariance_empirical_covariance, (('X', X),), (('assume_centered', assume_centered, _FD_F_covariance_empirical_covariance[0]),))
+
+_F_covariance_shrunk_covariance = _Function('covariance.shrunk_covariance', {}, dtypes={'emp_cov': ('F32',)})
+_FD_F_covariance_shrunk_covariance = (0.1,)
+
+
+def shrunk_covariance(emp_cov, shrinkage=_FD_F_covariance_shrunk_covariance[0]):
+    """Shrink a covariance towards a scaled identity: (1 - shrinkage) emp_cov + shrinkage trace(emp_cov) / d I.
+
+    Parameters
+    ----------
+    emp_cov : array (F32)
+    shrinkage : float, default=0.1
+        The shrinkage coefficient in [0, 1].
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_covariance_shrunk_covariance, (('emp_cov', emp_cov),), (('shrinkage', shrinkage, _FD_F_covariance_shrunk_covariance[0]),))
+
+_F_covariance_ledoit_wolf = _Function('covariance.ledoit_wolf', {}, dtypes={'X': ('F32',)})
+_FD_F_covariance_ledoit_wolf = (False, 1000)
+
+
+def ledoit_wolf(X, *, assume_centered=_FD_F_covariance_ledoit_wolf[0], block_size=_FD_F_covariance_ledoit_wolf[1]):
+    """The Ledoit-Wolf shrunk covariance of X and its shrinkage coefficient.
+
+    Parameters
+    ----------
+    X : array (F32)
+    assume_centered : bool, default=False
+        True: X is taken as centred.
+    block_size : int, default=1000
+        Accepted for scikit-learn compatibility (a memory bound there); the result does not depend on it.
+
+    Returns
+    -------
+    a tuple of its outputs (shrunk_cov, shrinkage); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_covariance_ledoit_wolf, (('X', X),), (('assume_centered', assume_centered, _FD_F_covariance_ledoit_wolf[0]), ('block_size', block_size, _FD_F_covariance_ledoit_wolf[1])))
+
+_F_covariance_ledoit_wolf_shrinkage = _Function('covariance.ledoit_wolf_shrinkage', {}, dtypes={'X': ('F32',)})
+_FD_F_covariance_ledoit_wolf_shrinkage = (False, 1000)
+
+
+def ledoit_wolf_shrinkage(X, assume_centered=_FD_F_covariance_ledoit_wolf_shrinkage[0], block_size=_FD_F_covariance_ledoit_wolf_shrinkage[1]):
+    """The Ledoit-Wolf shrinkage coefficient of X.
+
+    Parameters
+    ----------
+    X : array (F32)
+    assume_centered : bool, default=False
+        True: X is taken as centred.
+    block_size : int, default=1000
+        Accepted for scikit-learn compatibility; the result does not depend on it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_covariance_ledoit_wolf_shrinkage, (('X', X),), (('assume_centered', assume_centered, _FD_F_covariance_ledoit_wolf_shrinkage[0]), ('block_size', block_size, _FD_F_covariance_ledoit_wolf_shrinkage[1])))
+
+_F_covariance_oas = _Function('covariance.oas', {}, dtypes={'X': ('F32',)})
+_FD_F_covariance_oas = (False,)
+
+
+def oas(X, *, assume_centered=_FD_F_covariance_oas[0]):
+    """The Oracle Approximating Shrinkage covariance of X and its shrinkage coefficient.
+
+    Parameters
+    ----------
+    X : array (F32)
+    assume_centered : bool, default=False
+        True: X is taken as centred.
+
+    Returns
+    -------
+    a tuple of its outputs (shrunk_cov, shrinkage); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_covariance_oas, (('X', X),), (('assume_centered', assume_centered, _FD_F_covariance_oas[0]),))
+
+_F_covariance_log_likelihood = _Function('covariance.log_likelihood', {}, dtypes={'emp_cov': ('F32',), 'precision': ('F32',)})
+
+
+def log_likelihood(emp_cov, precision):
+    """The Gaussian log-likelihood of an empirical covariance under a precision matrix.
+
+    Parameters
+    ----------
+    emp_cov : array (F32)
+    precision : array (F32)
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_covariance_log_likelihood, (('emp_cov', emp_cov), ('precision', precision)), ())
+
+_F_lu_factor = _Function('lu_factor', {}, dtypes={'a': ('F32',)})
+_FD_F_lu_factor = (None, None)
+
+
+def lu_factor(a, *, numeric_mode=_FD_F_lu_factor[0], device=_FD_F_lu_factor[1]):
+    """LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit
+    lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its
+    diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve
+    as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
+
+    Parameters
+    ----------
+    a : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (lu, piv, singular, pair, a); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_lu_factor, (('a', a),), (('numeric_mode', numeric_mode, _FD_F_lu_factor[0]), ('device', device, _FD_F_lu_factor[1])))
+
+_F_solve = _Function('solve', {}, dtypes={'a': ('F32',), 'b': ('F32',)})
+_FD_F_solve = (None, None)
+
+
+def solve(a, b, *, numeric_mode=_FD_F_solve[0], device=_FD_F_solve[1]):
+    """Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular
+    matrix gives the singular diagonal number (Python warns) rather than a refusal.
+
+    Parameters
+    ----------
+    a : array (F32)
+    b : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, singular); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_solve, (('a', a), ('b', b)), (('numeric_mode', numeric_mode, _FD_F_solve[0]), ('device', device, _FD_F_solve[1])))
+
+_F_lstsq = _Function('lstsq', {}, dtypes={'a': ('F32',), 'b': ('F32',)})
+_FD_F_lstsq = (None, None, None)
+
+
+def lstsq(a, b, rcond=_FD_F_lstsq[0], *, numeric_mode=_FD_F_lstsq[1], device=_FD_F_lstsq[2]):
+    """Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond *
+    s.max() are zero. Returns x, residuals, rank and s.
+
+    Parameters
+    ----------
+    a : array (F32)
+    b : array (F32)
+    rcond : float or None, default=None
+        Relative cutoff for small singular values; None is float32 epsilon times max(M, N).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, residuals, rank, s); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_lstsq, (('a', a), ('b', b)), (('rcond', rcond, _FD_F_lstsq[0]), ('numeric_mode', numeric_mode, _FD_F_lstsq[1]), ('device', device, _FD_F_lstsq[2])))
+
+_F_randomized_svd = _Function('randomized_svd', {}, dtypes={'M': ('F32',)})
+_FD_F_randomized_svd = (10, 'auto', 'auto', 'auto', True, None, None, None)
+
+
+def randomized_svd(M, n_components, *, n_oversamples=_FD_F_randomized_svd[0], n_iter=_FD_F_randomized_svd[1], power_iteration_normalizer=_FD_F_randomized_svd[2], transpose=_FD_F_randomized_svd[3], flip_sign=_FD_F_randomized_svd[4], random_state=_FD_F_randomized_svd[5], numeric_mode=_FD_F_randomized_svd[6], device=_FD_F_randomized_svd[7]):
+    """Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every
+    power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is
+    Mojolearn's own counter-based stream. Returns u, s, vt.
+
+    Parameters
+    ----------
+    M : array (F32)
+    n_components : int
+        Number of singular values and vectors, 1 .. min(n_samples, n_features).
+    n_oversamples : int, default=10
+        Extra random vectors used to sample the range.
+    n_iter : int or str, default='auto'
+        Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1
+        min(M.shape), else 4.
+    power_iteration_normalizer : str, default='auto'
+        Accepted for scikit-learn compatibility: every choice spans the same subspace.
+    transpose : bool or str, default='auto'
+        Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness.
+    flip_sign : bool, default=True
+        Make the largest-magnitude entry of each column of u positive (svd_flip).
+    random_state : int or None, default=None
+        Seed of the random test matrix (its low 32 bits); None is 0.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (u, s, vt); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_randomized_svd, (('M', M),), (('n_components', n_components, _REQUIRED), ('n_oversamples', n_oversamples, _FD_F_randomized_svd[0]), ('n_iter', n_iter, _FD_F_randomized_svd[1]), ('power_iteration_normalizer', power_iteration_normalizer, _FD_F_randomized_svd[2]), ('transpose', transpose, _FD_F_randomized_svd[3]), ('flip_sign', flip_sign, _FD_F_randomized_svd[4]), ('random_state', random_state, _FD_F_randomized_svd[5]), ('numeric_mode', numeric_mode, _FD_F_randomized_svd[6]), ('device', device, _FD_F_randomized_svd[7])))
+
+_F_sparse_encode = _Function('sparse_encode', {'gram': 'array|None', 'cov': 'array|None'}, dtypes={'init': ('F32',), 'X': ('F32',), 'dictionary': ('F32',)})
+_FD_F_sparse_encode = (None, None, 'lasso_lars', None, None, True, 1000, None, True, 0, False, None, None)
+
+
+def sparse_encode(X, dictionary, *, gram=_FD_F_sparse_encode[0], cov=_FD_F_sparse_encode[1], algorithm=_FD_F_sparse_encode[2], n_nonzero_coefs=_FD_F_sparse_encode[3], alpha=_FD_F_sparse_encode[4], copy_cov=_FD_F_sparse_encode[5], init=None, max_iter=_FD_F_sparse_encode[6], n_jobs=_FD_F_sparse_encode[7], check_input=_FD_F_sparse_encode[8], verbose=_FD_F_sparse_encode[9], positive=_FD_F_sparse_encode[10], numeric_mode=_FD_F_sparse_encode[11], device=_FD_F_sparse_encode[12]):
+    """Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd'
+    solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other
+    scikit-learn keywords are accepted and ignored.
+
+    Parameters
+    ----------
+    init : array (F32), optional
+    X : array (F32)
+    dictionary : array (F32)
+    gram : array or None, default=None
+        scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary).
+    cov : array or None, default=None
+        scikit-learn's keyword, accepted and ignored.
+    algorithm : str, default='lasso_lars'
+        Coding method.
+    n_nonzero_coefs : int or None, default=None
+        Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)).
+    alpha : float or None, default=None
+        Lasso penalty, or the threshold for 'threshold'; None is 1.0.
+    copy_cov : bool, default=True
+        scikit-learn's keyword, accepted and ignored.
+    max_iter : int, default=1000
+        Maximum iterations of the Lasso methods.
+    n_jobs : int or None, default=None
+        scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core).
+    check_input : bool, default=True
+        scikit-learn's keyword, accepted and ignored (the input is always checked).
+    verbose : int or bool, default=0
+        scikit-learn's keyword, accepted and ignored.
+    positive : bool or int, default=False
+        Force the code to be non-negative (Lasso methods and 'threshold').
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_sparse_encode, (('X', X), ('dictionary', dictionary), ('init', init)), (('gram', gram, _FD_F_sparse_encode[0]), ('cov', cov, _FD_F_sparse_encode[1]), ('algorithm', algorithm, _FD_F_sparse_encode[2]), ('n_nonzero_coefs', n_nonzero_coefs, _FD_F_sparse_encode[3]), ('alpha', alpha, _FD_F_sparse_encode[4]), ('copy_cov', copy_cov, _FD_F_sparse_encode[5]), ('max_iter', max_iter, _FD_F_sparse_encode[6]), ('n_jobs', n_jobs, _FD_F_sparse_encode[7]), ('check_input', check_input, _FD_F_sparse_encode[8]), ('verbose', verbose, _FD_F_sparse_encode[9]), ('positive', positive, _FD_F_sparse_encode[10]), ('numeric_mode', numeric_mode, _FD_F_sparse_encode[11]), ('device', device, _FD_F_sparse_encode[12])))
+
+_F_johnson_lindenstrauss_min_dim = _Function('johnson_lindenstrauss_min_dim', {})
+_FD_F_johnson_lindenstrauss_min_dim = (0.1,)
+
+
+def johnson_lindenstrauss_min_dim(n_samples, *, eps=_FD_F_johnson_lindenstrauss_min_dim[0]):
+    """Minimum dimension of a random projection that keeps distances within eps (scikit-learn's
+    johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer,
+    with eps^3 correctly rounded and the pinned log.
+
+    Parameters
+    ----------
+    n_samples : int or float or bool
+        Number of samples, greater than zero.
+    eps : float or int or bool, default=0.1
+        Maximum distortion, strictly between 0 and 1.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_johnson_lindenstrauss_min_dim, (), (('n_samples', n_samples, _REQUIRED), ('eps', eps, _FD_F_johnson_lindenstrauss_min_dim[0])))
 
 _F_ensemble_catboost_auto_learning_rate = _Function('ensemble.catboost_auto_learning_rate', {'table': 'dict|None'})
 _FD_F_ensemble_catboost_auto_learning_rate = (None,)
@@ -40,11 +2308,6927 @@ def catboost_auto_learning_rate(loss, n_rows, iterations, use_best_model, boost_
 
     Returns
     -------
-    dict of its outputs by name (learning_rate, has_rate)
+    a tuple of its outputs (learning_rate, has_rate); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_ensemble_catboost_auto_learning_rate, (), (('loss', loss, _REQUIRED), ('n_rows', n_rows, _REQUIRED), ('iterations', iterations, _REQUIRED), ('use_best_model', use_best_model, _REQUIRED), ('boost_from_average', boost_from_average, _REQUIRED), ('table', table, _FD_F_ensemble_catboost_auto_learning_rate[0])))
 
-_F_numeric_mode = _Function('numeric_mode', {})
+_F_fft_fft = _Function('fft.fft', {}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_fft = (None, -1, None, None, False)
+
+
+def fft(a, n=_FD_F_fft_fft[0], axis=_FD_F_fft_fft[1], norm=_FD_F_fft_fft[2], out=None, *, device=_FD_F_fft_fft[3], pairs=_FD_F_fft_fft[4]):
+    """One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by
+    norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    n : int or None, default=None
+        Length of the transform: a is cropped or zero-padded along axis to n; None is its length.
+    axis : int, default=-1
+        Axis to transform (negative counts from the last).
+    norm : str or None, default=None
+        Scaling: 'backward' (None) does not scale the forward transform, 'ortho' scales by 1/sqrt(n), 'forward' by
+        1/n.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column; another column is refused naming the library
+        that serves it.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_fft, (('a', a), ('out', out)), (('n', n, _FD_F_fft_fft[0]), ('axis', axis, _FD_F_fft_fft[1]), ('norm', norm, _FD_F_fft_fft[2]), ('device', device, _FD_F_fft_fft[3]), ('pairs', pairs, _FD_F_fft_fft[4])))
+
+_F_fft_ifft = _Function('fft.ifft', {}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_ifft = (None, -1, None, None, False)
+
+
+def ifft(a, n=_FD_F_fft_ifft[0], axis=_FD_F_fft_ifft[1], norm=_FD_F_fft_ifft[2], out=None, *, device=_FD_F_fft_ifft[3], pairs=_FD_F_fft_ifft[4]):
+    """One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so
+    ifft(fft(a)) returns a to float32 rounding.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    n : int or None, default=None
+        Length of the transform; None is a's length along axis.
+    axis : int, default=-1
+        Axis to transform.
+    norm : str or None, default=None
+        Scaling: 'backward' (None) scales the inverse by 1/n, 'ortho' by 1/sqrt(n), 'forward' not at all.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_ifft, (('a', a), ('out', out)), (('n', n, _FD_F_fft_ifft[0]), ('axis', axis, _FD_F_fft_ifft[1]), ('norm', norm, _FD_F_fft_ifft[2]), ('device', device, _FD_F_fft_ifft[3]), ('pairs', pairs, _FD_F_fft_ifft[4])))
+
+_F_fft_rfft = _Function('fft.rfft', {}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_rfft = (None, -1, None, None, False)
+
+
+def rfft(a, n=_FD_F_fft_rfft[0], axis=_FD_F_fft_rfft[1], norm=_FD_F_fft_rfft[2], out=None, *, device=_FD_F_fft_rfft[3], pairs=_FD_F_fft_rfft[4]):
+    """Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along
+    axis, complex.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    n : int or None, default=None
+        Number of real points transformed; None is a's length along axis.
+    axis : int, default=-1
+        Axis to transform.
+    norm : str or None, default=None
+        Scaling, as for fft.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape);
+        False: complex64.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_rfft, (('a', a), ('out', out)), (('n', n, _FD_F_fft_rfft[0]), ('axis', axis, _FD_F_fft_rfft[1]), ('norm', norm, _FD_F_fft_rfft[2]), ('device', device, _FD_F_fft_rfft[3]), ('pairs', pairs, _FD_F_fft_rfft[4])))
+
+_F_fft_irfft = _Function('fft.irfft', {}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_irfft = (None, -1, None, None, False)
+
+
+def irfft(a, n=_FD_F_fft_irfft[0], axis=_FD_F_fft_irfft[1], norm=_FD_F_fft_irfft[2], out=None, *, device=_FD_F_fft_irfft[3], pairs=_FD_F_fft_irfft[4]):
+    """Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    n : int or None, default=None
+        Length of the real output; None is 2 (m - 1).
+    axis : int, default=-1
+        Axis to transform.
+    norm : str or None, default=None
+        Scaling: 'backward' (None) scales by 1/n.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_irfft, (('a', a), ('out', out)), (('n', n, _FD_F_fft_irfft[0]), ('axis', axis, _FD_F_fft_irfft[1]), ('norm', norm, _FD_F_fft_irfft[2]), ('device', device, _FD_F_fft_irfft[3]), ('pairs', pairs, _FD_F_fft_irfft[4])))
+
+_F_fft_hfft = _Function('fft.hfft', {}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_hfft = (None, -1, None, None, False)
+
+
+def hfft(a, n=_FD_F_fft_hfft[0], axis=_FD_F_fft_hfft[1], norm=_FD_F_fft_hfft[2], out=None, *, device=_FD_F_fft_hfft[3], pairs=_FD_F_fft_hfft[4]):
+    """Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the
+    norm's direction swapped; real result.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    n : int or None, default=None
+        Length of the real output; None is 2 (m - 1).
+    axis : int, default=-1
+        Axis to transform.
+    norm : str or None, default=None
+        Scaling: the default 'backward' does not scale.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_hfft, (('a', a), ('out', out)), (('n', n, _FD_F_fft_hfft[0]), ('axis', axis, _FD_F_fft_hfft[1]), ('norm', norm, _FD_F_fft_hfft[2]), ('device', device, _FD_F_fft_hfft[3]), ('pairs', pairs, _FD_F_fft_hfft[4])))
+
+_F_fft_ihfft = _Function('fft.ihfft', {}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_ihfft = (None, -1, None, None, False)
+
+
+def ihfft(a, n=_FD_F_fft_ihfft[0], axis=_FD_F_fft_ihfft[1], norm=_FD_F_fft_ihfft[2], out=None, *, device=_FD_F_fft_ihfft[3], pairs=_FD_F_fft_ihfft[4]):
+    """Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex
+    terms.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    n : int or None, default=None
+        Number of real points transformed; None is a's length along axis.
+    axis : int, default=-1
+        Axis to transform.
+    norm : str or None, default=None
+        Scaling: the default 'backward' scales by 1/n.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape);
+        False: complex64.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_ihfft, (('a', a), ('out', out)), (('n', n, _FD_F_fft_ihfft[0]), ('axis', axis, _FD_F_fft_ihfft[1]), ('norm', norm, _FD_F_fft_ihfft[2]), ('device', device, _FD_F_fft_ihfft[3]), ('pairs', pairs, _FD_F_fft_ihfft[4])))
+
+_F_fft_fftn = _Function('fft.fftn', {'s': 'tuple|list|None', 'axes': 'tuple|list|None'}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_fftn = (None, None, None, None, False)
+
+
+def fftn(a, s=_FD_F_fft_fftn[0], axes=_FD_F_fft_fftn[1], norm=_FD_F_fft_fftn[2], out=None, *, device=_FD_F_fft_fftn[3], pairs=_FD_F_fft_fftn[4]):
+    """N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default
+    every axis.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    s : tuple or list or None, default=None
+        Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths.
+    axes : tuple or list or None, default=None
+        Axes to transform; None is the last len(s) axes, or every axis without s. An axis named twice is transformed
+        twice.
+    norm : str or None, default=None
+        Scaling over the product of the transformed lengths.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im) (that axis is not counted by axes).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_fftn, (('a', a), ('out', out)), (('s', s, _FD_F_fft_fftn[0]), ('axes', axes, _FD_F_fft_fftn[1]), ('norm', norm, _FD_F_fft_fftn[2]), ('device', device, _FD_F_fft_fftn[3]), ('pairs', pairs, _FD_F_fft_fftn[4])))
+
+_F_fft_ifftn = _Function('fft.ifftn', {'s': 'tuple|list|None', 'axes': 'tuple|list|None'}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_ifftn = (None, None, None, None, False)
+
+
+def ifftn(a, s=_FD_F_fft_ifftn[0], axes=_FD_F_fft_ifftn[1], norm=_FD_F_fft_ifftn[2], out=None, *, device=_FD_F_fft_ifftn[3], pairs=_FD_F_fft_ifftn[4]):
+    """N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    s : tuple or list or None, default=None
+        Lengths along axes, as for fftn.
+    axes : tuple or list or None, default=None
+        Axes to transform, as for fftn.
+    norm : str or None, default=None
+        Scaling over the product of the transformed lengths.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_ifftn, (('a', a), ('out', out)), (('s', s, _FD_F_fft_ifftn[0]), ('axes', axes, _FD_F_fft_ifftn[1]), ('norm', norm, _FD_F_fft_ifftn[2]), ('device', device, _FD_F_fft_ifftn[3]), ('pairs', pairs, _FD_F_fft_ifftn[4])))
+
+_F_fft_rfftn = _Function('fft.rfftn', {'s': 'tuple|list|None', 'axes': 'tuple|list|None'}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_rfftn = (None, None, None, None, False)
+
+
+def rfftn(a, s=_FD_F_fft_rfftn[0], axes=_FD_F_fft_rfftn[1], norm=_FD_F_fft_rfftn[2], out=None, *, device=_FD_F_fft_rfftn[3], pairs=_FD_F_fft_rfftn[4]):
+    """N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 +
+    1 terms), the others as fft.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    s : tuple or list or None, default=None
+        Lengths along axes, as for fftn.
+    axes : tuple or list or None, default=None
+        Axes to transform, as for fftn; the last one is transformed as by rfft.
+    norm : str or None, default=None
+        Scaling over the product of the transformed lengths.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape);
+        False: complex64.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_rfftn, (('a', a), ('out', out)), (('s', s, _FD_F_fft_rfftn[0]), ('axes', axes, _FD_F_fft_rfftn[1]), ('norm', norm, _FD_F_fft_rfftn[2]), ('device', device, _FD_F_fft_rfftn[3]), ('pairs', pairs, _FD_F_fft_rfftn[4])))
+
+_F_fft_irfftn = _Function('fft.irfftn', {'s': 'tuple|list|None', 'axes': 'tuple|list|None'}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_irfftn = (None, None, None, None, False)
+
+
+def irfftn(a, s=_FD_F_fft_irfftn[0], axes=_FD_F_fft_irfftn[1], norm=_FD_F_fft_irfftn[2], out=None, *, device=_FD_F_fft_irfftn[3], pairs=_FD_F_fft_irfftn[4]):
+    """Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's,
+    except the last, 2 (m - 1).
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    s : tuple or list or None, default=None
+        Lengths of the real output along axes.
+    axes : tuple or list or None, default=None
+        Axes to transform, as for fftn; the last one is transformed as by irfft.
+    norm : str or None, default=None
+        Scaling over the product of the transformed lengths.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_irfftn, (('a', a), ('out', out)), (('s', s, _FD_F_fft_irfftn[0]), ('axes', axes, _FD_F_fft_irfftn[1]), ('norm', norm, _FD_F_fft_irfftn[2]), ('device', device, _FD_F_fft_irfftn[3]), ('pairs', pairs, _FD_F_fft_irfftn[4])))
+
+_F_fft_fft2 = _Function('fft.fft2', {'s': 'tuple|list|None', 'axes': 'tuple|list|None'}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_fft2 = (None, [-2, -1], None, None, False)
+
+
+def fft2(a, s=_FD_F_fft_fft2[0], axes=_FD_F_fft_fft2[1], norm=_FD_F_fft_fft2[2], out=None, *, device=_FD_F_fft_fft2[3], pairs=_FD_F_fft_fft2[4]):
+    """Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    s : tuple or list or None, default=None
+        Lengths along axes, as for fftn.
+    axes : tuple or list or None, default=[-2, -1]
+        Axes to transform; (-2, -1) by default, None every axis.
+    norm : str or None, default=None
+        Scaling over the product of the transformed lengths.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_fft2, (('a', a), ('out', out)), (('s', s, _FD_F_fft_fft2[0]), ('axes', axes, _FD_F_fft_fft2[1]), ('norm', norm, _FD_F_fft_fft2[2]), ('device', device, _FD_F_fft_fft2[3]), ('pairs', pairs, _FD_F_fft_fft2[4])))
+
+_F_fft_ifft2 = _Function('fft.ifft2', {'s': 'tuple|list|None', 'axes': 'tuple|list|None'}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_ifft2 = (None, [-2, -1], None, None, False)
+
+
+def ifft2(a, s=_FD_F_fft_ifft2[0], axes=_FD_F_fft_ifft2[1], norm=_FD_F_fft_ifft2[2], out=None, *, device=_FD_F_fft_ifft2[3], pairs=_FD_F_fft_ifft2[4]):
+    """Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    s : tuple or list or None, default=None
+        Lengths along axes.
+    axes : tuple or list or None, default=[-2, -1]
+        Axes to transform; (-2, -1) by default.
+    norm : str or None, default=None
+        Scaling over the product of the transformed lengths.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_ifft2, (('a', a), ('out', out)), (('s', s, _FD_F_fft_ifft2[0]), ('axes', axes, _FD_F_fft_ifft2[1]), ('norm', norm, _FD_F_fft_ifft2[2]), ('device', device, _FD_F_fft_ifft2[3]), ('pairs', pairs, _FD_F_fft_ifft2[4])))
+
+_F_fft_rfft2 = _Function('fft.rfft2', {'s': 'tuple|list|None', 'axes': 'tuple|list|None'}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_rfft2 = (None, [-2, -1], None, None, False)
+
+
+def rfft2(a, s=_FD_F_fft_rfft2[0], axes=_FD_F_fft_rfft2[1], norm=_FD_F_fft_rfft2[2], out=None, *, device=_FD_F_fft_rfft2[3], pairs=_FD_F_fft_rfft2[4]):
+    """Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by
+    default.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    s : tuple or list or None, default=None
+        Lengths along axes.
+    axes : tuple or list or None, default=[-2, -1]
+        Axes to transform; (-2, -1) by default.
+    norm : str or None, default=None
+        Scaling over the product of the transformed lengths.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape);
+        False: complex64.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_rfft2, (('a', a), ('out', out)), (('s', s, _FD_F_fft_rfft2[0]), ('axes', axes, _FD_F_fft_rfft2[1]), ('norm', norm, _FD_F_fft_rfft2[2]), ('device', device, _FD_F_fft_rfft2[3]), ('pairs', pairs, _FD_F_fft_rfft2[4])))
+
+_F_fft_irfft2 = _Function('fft.irfft2', {'s': 'tuple|list|None', 'axes': 'tuple|list|None'}, dtypes={'a': ('F32', 'C64'), 'out': ('F32', 'C64')})
+_FD_F_fft_irfft2 = (None, [-2, -1], None, None, False)
+
+
+def irfft2(a, s=_FD_F_fft_irfft2[0], axes=_FD_F_fft_irfft2[1], norm=_FD_F_fft_irfft2[2], out=None, *, device=_FD_F_fft_irfft2[3], pairs=_FD_F_fft_irfft2[4]):
+    """Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default.
+
+    Parameters
+    ----------
+    a : array (F32/C64)
+    out : array (F32/C64), optional
+    s : tuple or list or None, default=None
+        Lengths of the real output along axes.
+    axes : tuple or list or None, default=[-2, -1]
+        Axes to transform; (-2, -1) by default.
+    norm : str or None, default=None
+        Scaling over the product of the transformed lengths.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    pairs : bool, default=False
+        True: a is complex, its last axis of 2 holding (re, im).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_irfft2, (('a', a), ('out', out)), (('s', s, _FD_F_fft_irfft2[0]), ('axes', axes, _FD_F_fft_irfft2[1]), ('norm', norm, _FD_F_fft_irfft2[2]), ('device', device, _FD_F_fft_irfft2[3]), ('pairs', pairs, _FD_F_fft_irfft2[4])))
+
+_F_fft_fftfreq = _Function('fft.fftfreq', {})
+_FD_F_fft_fftfreq = (1.0, None)
+
+
+def fftfreq(n, d=_FD_F_fft_fftfreq[0], *, device=_FD_F_fft_fftfreq[1]):
+    """Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of
+    length n.
+
+    Parameters
+    ----------
+    n : int
+        Window length, 1 .. 2**30.
+    d : float, default=1.0
+        Sample spacing (not zero).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_fftfreq, (), (('n', n, _REQUIRED), ('d', d, _FD_F_fft_fftfreq[0]), ('device', device, _FD_F_fft_fftfreq[1])))
+
+_F_fft_rfftfreq = _Function('fft.rfftfreq', {})
+_FD_F_fft_rfftfreq = (1.0, None)
+
+
+def rfftfreq(n, d=_FD_F_fft_rfftfreq[0], *, device=_FD_F_fft_rfftfreq[1]):
+    """Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
+
+    Parameters
+    ----------
+    n : int
+        Window length, 1 .. 2**30.
+    d : float, default=1.0
+        Sample spacing (not zero).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_rfftfreq, (), (('n', n, _REQUIRED), ('d', d, _FD_F_fft_rfftfreq[0]), ('device', device, _FD_F_fft_rfftfreq[1])))
+
+_F_fft_fftshift = _Function('fft.fftshift', {'axes': 'int|tuple|list|None'}, dtypes={'x': ('F32', 'C64')})
+_FD_F_fft_fftshift = (None, None)
+
+
+def fftshift(x, axes=_FD_F_fft_fftshift[0], *, device=_FD_F_fft_fftshift[1]):
+    """Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default
+    every axis.
+
+    Parameters
+    ----------
+    x : array (F32/C64)
+    axes : int or tuple or list or None, default=None
+        Axes to shift, by len // 2 each: one int, a sequence, or None for every axis.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_fftshift, (('x', x),), (('axes', axes, _FD_F_fft_fftshift[0]), ('device', device, _FD_F_fft_fftshift[1])))
+
+_F_fft_ifftshift = _Function('fft.ifftshift', {'axes': 'int|tuple|list|None'}, dtypes={'x': ('F32', 'C64')})
+_FD_F_fft_ifftshift = (None, None)
+
+
+def ifftshift(x, axes=_FD_F_fft_ifftshift[0], *, device=_FD_F_fft_ifftshift[1]):
+    """Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.
+
+    Parameters
+    ----------
+    x : array (F32/C64)
+    axes : int or tuple or list or None, default=None
+        Axes to shift: one int, a sequence, or None for every axis.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fft_ifftshift, (('x', x),), (('axes', axes, _FD_F_fft_ifftshift[0]), ('device', device, _FD_F_fft_ifftshift[1])))
+
+_F_vario_estimate = _Function('vario_estimate', {'mask': 'array|None', 'mean': 'float|array|None', 'trend': 'float|array|None'}, dtypes={'pos': ('F32',), 'field': ('F32',), 'bin_edges': ('F32',), 'direction': ('F32',), 'angles': ('F32',)})
+_FD_F_vario_estimate = (None, None, 'matheron', False, 0.39269908169872414, None, _NAN, None, 'unstructured', False, None, None, None, False, None)
+
+
+def vario_estimate(pos, field, bin_edges=None, sampling_size=_FD_F_vario_estimate[0], sampling_seed=_FD_F_vario_estimate[1], estimator=_FD_F_vario_estimate[2], latlon=_FD_F_vario_estimate[3], direction=None, angles=None, angles_tol=_FD_F_vario_estimate[4], bandwidth=_FD_F_vario_estimate[5], no_data=_FD_F_vario_estimate[6], mask=_FD_F_vario_estimate[7], mesh_type=_FD_F_vario_estimate[8], return_counts=_FD_F_vario_estimate[9], mean=_FD_F_vario_estimate[10], normalizer=_FD_F_vario_estimate[11], trend=_FD_F_vario_estimate[12], fit_normalizer=_FD_F_vario_estimate[13], *, device=_FD_F_vario_estimate[14]):
+    """Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic
+    or directional).
+
+    Parameters
+    ----------
+    pos : array (F32)
+    field : array (F32)
+    bin_edges : array (F32), optional
+    direction : array (F32), optional
+    angles : array (F32), optional
+    sampling_size : int or None, default=None
+        Random subsampling is not available; must be None.
+    sampling_seed : int or None, default=None
+        Accepted and not read (the door does not read it).
+    estimator : str, default='matheron'
+        'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins).
+    latlon : bool or None, default=False
+        Must be False.
+    angles_tol : float or int or bool or str, default=0.39269908169872414
+        Largest angle between a pair and a direction (checked by the entry: geo_vario_check_tol).
+    bandwidth : float or int or None, default=None
+        Largest distance of a pair from the direction's axis; None: none. Given goes to float word 1 (flat word 13)
+        and the value to float 2 (flat 14): a union form's words write plain floats (p3-f1 SHARED NEED S4).
+    no_data : float or int or bool or str, default=nan
+        Must be NaN; non-finite field values are refused (the entry checks it: geostat/door_run.mojo
+        geo_vario_check_no_data).
+    mask : array or None, default=None
+        Not available; must be None.
+    mesh_type : str, default='unstructured'
+        Only 'unstructured'.
+    return_counts : bool, default=False
+        Also return the number of pairs in each bin.
+    mean : float or array or None, default=None
+        Not available; must be None.
+    normalizer : str or None, default=None
+        Not available; must be None.
+    trend : float or array or None, default=None
+        Not available; must be None.
+    fit_normalizer : bool, default=False
+        Must be False.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (bin_center, gamma, counts); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_vario_estimate, (('pos', pos), ('field', field), ('bin_edges', bin_edges), ('direction', direction), ('angles', angles)), (('sampling_size', sampling_size, _FD_F_vario_estimate[0]), ('sampling_seed', sampling_seed, _FD_F_vario_estimate[1]), ('estimator', estimator, _FD_F_vario_estimate[2]), ('latlon', latlon, _FD_F_vario_estimate[3]), ('angles_tol', angles_tol, _FD_F_vario_estimate[4]), ('bandwidth', bandwidth, _FD_F_vario_estimate[5]), ('no_data', no_data, _FD_F_vario_estimate[6]), ('mask', mask, _FD_F_vario_estimate[7]), ('mesh_type', mesh_type, _FD_F_vario_estimate[8]), ('return_counts', return_counts, _FD_F_vario_estimate[9]), ('mean', mean, _FD_F_vario_estimate[10]), ('normalizer', normalizer, _FD_F_vario_estimate[11]), ('trend', trend, _FD_F_vario_estimate[12]), ('fit_normalizer', fit_normalizer, _FD_F_vario_estimate[13]), ('device', device, _FD_F_vario_estimate[14])))
+
+_F_standard_bins = _Function('standard_bins', {'field_shape': 'tuple|None'}, dtypes={'pos': ('F32',)})
+_FD_F_standard_bins = (2, False, 'unstructured', None, None, None, None)
+
+
+def standard_bins(pos=None, dim=_FD_F_standard_bins[0], latlon=_FD_F_standard_bins[1], mesh_type=_FD_F_standard_bins[2], field_shape=_FD_F_standard_bins[3], max_dist=_FD_F_standard_bins[4], bin_no=_FD_F_standard_bins[5], *, device=_FD_F_standard_bins[6]):
+    """Standard bin edges for vario_estimate, as GSTools' standard_bins.
+
+    Parameters
+    ----------
+    pos : array (F32), optional
+    dim : int, default=2
+        Accepted for GSTools compatibility; the dimension is read from pos.
+    latlon : bool, default=False
+        Must be False.
+    mesh_type : str, default='unstructured'
+        Only 'unstructured'.
+    field_shape : tuple or None, default=None
+        Must be None.
+    max_dist : float or int or None, default=None
+        Largest edge; None is a third of the diagonal of the points' bounding box. Given goes to float word 4 (flat
+        16), the value to float 5 (flat 17); checked by the entry (geo_bins_check_max_dist).
+    bin_no : int or float or bool or str or None, default=None
+        Number of bins (Python's int() of the value); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1).
+        Checked by the entry (geo_bins_check_bin_no).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_standard_bins, (('pos', pos),), (('dim', dim, _FD_F_standard_bins[0]), ('latlon', latlon, _FD_F_standard_bins[1]), ('mesh_type', mesh_type, _FD_F_standard_bins[2]), ('field_shape', field_shape, _FD_F_standard_bins[3]), ('max_dist', max_dist, _FD_F_standard_bins[4]), ('bin_no', bin_no, _FD_F_standard_bins[5]), ('device', device, _FD_F_standard_bins[6])))
+
+_F_connected_components = _Function('connected_components', {}, dtypes={'A': ('F32',)})
+_FD_F_connected_components = (True, 'weak', True, None, None)
+
+
+def connected_components(A, directed=_FD_F_connected_components[0], connection=_FD_F_connected_components[1], return_labels=_FD_F_connected_components[2], numeric_mode=_FD_F_connected_components[3], *, device=_FD_F_connected_components[4]):
+    """Connected components of a graph (scipy.sparse.csgraph.connected_components); weak connectivity.
+
+    Parameters
+    ----------
+    A : array (F32)
+    directed : bool or int or float or str or None, default=True
+        Whether the graph is directed (Python truthiness).
+    connection : str, default='weak'
+        'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak'
+        on an undirected one).
+    return_labels : bool or int or float or str or None, default=True
+        Also return each node's component label.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (n_components, labels); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_connected_components, (('A', A),), (('directed', directed, _FD_F_connected_components[0]), ('connection', connection, _FD_F_connected_components[1]), ('return_labels', return_labels, _FD_F_connected_components[2]), ('numeric_mode', numeric_mode, _FD_F_connected_components[3]), ('device', device, _FD_F_connected_components[4])))
+
+_F_shared_neighbors_graph = _Function('shared_neighbors_graph', {}, dtypes={'knn': ('I32',)}, sparse_outputs=('graph',))
+_FD_F_shared_neighbors_graph = (0.06666666666666667, None, None)
+
+
+def shared_neighbors_graph(knn, prune_snn=_FD_F_shared_neighbors_graph[0], numeric_mode=_FD_F_shared_neighbors_graph[1], *, device=_FD_F_shared_neighbors_graph[2]):
+    """Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned
+    below prune_snn.
+
+    Parameters
+    ----------
+    knn : array (I32)
+    prune_snn : float or int or bool or str, default=0.06666666666666667
+        Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_shared_neighbors_graph, (('knn', knn),), (('prune_snn', prune_snn, _FD_F_shared_neighbors_graph[0]), ('numeric_mode', numeric_mode, _FD_F_shared_neighbors_graph[1]), ('device', device, _FD_F_shared_neighbors_graph[2])))
+
+_F_tanimoto_similarity = _Function('tanimoto_similarity', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')})
+_FD_F_tanimoto_similarity = (None, None)
+
+
+def tanimoto_similarity(X, Y=None, *, numeric_mode=_FD_F_tanimoto_similarity[0], device=_FD_F_tanimoto_similarity[1]):
+    """Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
+
+    Parameters
+    ----------
+    X : array (U8/I32/I64/F32)
+    Y : array (U8/I32/I64/F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_tanimoto_similarity, (('X', X), ('Y', Y)), (('numeric_mode', numeric_mode, _FD_F_tanimoto_similarity[0]), ('device', device, _FD_F_tanimoto_similarity[1])))
+
+_F_minmax_similarity = _Function('minmax_similarity', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')})
+_FD_F_minmax_similarity = (None, None)
+
+
+def minmax_similarity(X, Y=None, *, numeric_mode=_FD_F_minmax_similarity[0], device=_FD_F_minmax_similarity[1]):
+    """MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).
+
+    Parameters
+    ----------
+    X : array (U8/I32/I64/F32)
+    Y : array (U8/I32/I64/F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_minmax_similarity, (('X', X), ('Y', Y)), (('numeric_mode', numeric_mode, _FD_F_minmax_similarity[0]), ('device', device, _FD_F_minmax_similarity[1])))
+
+_F_fingerprint_distances = _Function('fingerprint_distances', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')})
+_FD_F_fingerprint_distances = ('tanimoto', None, None)
+
+
+def fingerprint_distances(X, Y=None, *, metric=_FD_F_fingerprint_distances[0], numeric_mode=_FD_F_fingerprint_distances[1], device=_FD_F_fingerprint_distances[2]):
+    """Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
+
+    Parameters
+    ----------
+    X : array (U8/I32/I64/F32)
+    Y : array (U8/I32/I64/F32), optional
+    metric : str, default='tanimoto'
+        'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fingerprint_distances, (('X', X), ('Y', Y)), (('metric', metric, _FD_F_fingerprint_distances[0]), ('numeric_mode', numeric_mode, _FD_F_fingerprint_distances[1]), ('device', device, _FD_F_fingerprint_distances[2])))
+
+_F_fingerprint_kneighbors = _Function('fingerprint_kneighbors', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')})
+_FD_F_fingerprint_kneighbors = (5, 'tanimoto', True, None, None)
+
+
+def fingerprint_kneighbors(X, Y=None, n_neighbors=_FD_F_fingerprint_kneighbors[0], *, metric=_FD_F_fingerprint_kneighbors[1], return_distance=_FD_F_fingerprint_kneighbors[2], numeric_mode=_FD_F_fingerprint_kneighbors[3], device=_FD_F_fingerprint_kneighbors[4]):
+    """Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
+
+    Parameters
+    ----------
+    X : array (U8/I32/I64/F32)
+    Y : array (U8/I32/I64/F32), optional
+    n_neighbors : int, default=5
+        Neighbors per query, in [1, the rows searched] (one fewer without Y).
+    metric : str, default='tanimoto'
+        'tanimoto' (or 'jaccard') or 'minmax', case-insensitive.
+    return_distance : bool or int or float or str or None, default=True
+        Return the distances as well as the indices.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (distances, indices); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_fingerprint_kneighbors, (('X', X), ('Y', Y)), (('n_neighbors', n_neighbors, _FD_F_fingerprint_kneighbors[0]), ('metric', metric, _FD_F_fingerprint_kneighbors[1]), ('return_distance', return_distance, _FD_F_fingerprint_kneighbors[2]), ('numeric_mode', numeric_mode, _FD_F_fingerprint_kneighbors[3]), ('device', device, _FD_F_fingerprint_kneighbors[4])))
+
+_F_fingerprint_radius_neighbors_graph = _Function('fingerprint_radius_neighbors_graph', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')}, sparse_outputs=('graph',))
+_FD_F_fingerprint_radius_neighbors_graph = (0.3, 'tanimoto', None, None)
+
+
+def fingerprint_radius_neighbors_graph(X, Y=None, radius=_FD_F_fingerprint_radius_neighbors_graph[0], *, metric=_FD_F_fingerprint_radius_neighbors_graph[1], numeric_mode=_FD_F_fingerprint_radius_neighbors_graph[2], device=_FD_F_fingerprint_radius_neighbors_graph[3]):
+    """Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
+
+    Parameters
+    ----------
+    X : array (U8/I32/I64/F32)
+    Y : array (U8/I32/I64/F32), optional
+    radius : float or int or bool or str, default=0.3
+        Largest distance kept (float() of the value); negative or NaN refused.
+    metric : str, default='tanimoto'
+        'tanimoto' (or 'jaccard') or 'minmax', case-insensitive.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_fingerprint_radius_neighbors_graph, (('X', X), ('Y', Y)), (('radius', radius, _FD_F_fingerprint_radius_neighbors_graph[0]), ('metric', metric, _FD_F_fingerprint_radius_neighbors_graph[1]), ('numeric_mode', numeric_mode, _FD_F_fingerprint_radius_neighbors_graph[2]), ('device', device, _FD_F_fingerprint_radius_neighbors_graph[3])))
+
+_F_spatial_neighbors = _Function('spatial_neighbors', {'radius': 'float|int|list|tuple|None'}, dtypes={'coords': ('F32',)}, sparse_outputs=('connectivities', 'distances'))
+_FD_F_spatial_neighbors = (None, 6, None, False, 1, None, None, False, None, None)
+
+
+def spatial_neighbors(coords, *, coord_type=_FD_F_spatial_neighbors[0], n_neighs=_FD_F_spatial_neighbors[1], radius=_FD_F_spatial_neighbors[2], delaunay=_FD_F_spatial_neighbors[3], n_rings=_FD_F_spatial_neighbors[4], percentile=_FD_F_spatial_neighbors[5], transform=_FD_F_spatial_neighbors[6], set_diag=_FD_F_spatial_neighbors[7], numeric_mode=_FD_F_spatial_neighbors[8], device=_FD_F_spatial_neighbors[9]):
+    """Spatial neighbor graph of points in the plane or in space (Squidpy's gr.spatial_neighbors): Delaunay, kNN,
+    radius or grid rings; the connectivities and the distances.
+
+    Parameters
+    ----------
+    coords : array (F32)
+    coord_type : str or None, default=None
+        None or 'generic' (an array carries no spatial image entry), or 'grid' for spot arrays.
+    n_neighs : int, default=6
+        Neighbors per point of the kNN graph (grid: of the base graph), in [1, n_points - 1].
+    radius : float or int or list or tuple or None, default=None
+        None, a radius (the radius graph), or a pair (low, high): the radius graph of high (or Delaunay) pruned to
+        [low, high]; finite and not negative.
+    delaunay : bool, default=False
+        Build the Delaunay graph (grid: the base graph of the rings).
+    n_rings : int, default=1
+        Rings of a grid (at least 1); 1 for generic coordinates.
+    percentile : float or int or None, default=None
+        Remove the edges above this percentile of the stored distances, in [0, 100] (generic coordinates only).
+    transform : str or None, default=None
+        None, 'spectral' (a_ij / sqrt(c_i c_j)) or 'cosine' (cosine similarity of the rows).
+    set_diag : bool, default=False
+        Store 1 on the diagonal of the connectivities.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (connectivities, distances); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_spatial_neighbors, (('coords', coords),), (('coord_type', coord_type, _FD_F_spatial_neighbors[0]), ('n_neighs', n_neighs, _FD_F_spatial_neighbors[1]), ('radius', radius, _FD_F_spatial_neighbors[2]), ('delaunay', delaunay, _FD_F_spatial_neighbors[3]), ('n_rings', n_rings, _FD_F_spatial_neighbors[4]), ('percentile', percentile, _FD_F_spatial_neighbors[5]), ('transform', transform, _FD_F_spatial_neighbors[6]), ('set_diag', set_diag, _FD_F_spatial_neighbors[7]), ('numeric_mode', numeric_mode, _FD_F_spatial_neighbors[8]), ('device', device, _FD_F_spatial_neighbors[9])))
+
+_F_spatial_autocorr = _Function('spatial_autocorr', {}, dtypes={'X': ('F32',), 'connectivities': ('F32',), 'genes': ('I32',)})
+_FD_F_spatial_autocorr = ('moran', True, None, False, 'fdr_bh', None, None, None, 'loky', True, None, None)
+
+
+def spatial_autocorr(X, connectivities, *, genes=None, mode=_FD_F_spatial_autocorr[0], transformation=_FD_F_spatial_autocorr[1], n_perms=_FD_F_spatial_autocorr[2], two_tailed=_FD_F_spatial_autocorr[3], corr_method=_FD_F_spatial_autocorr[4], seed=_FD_F_spatial_autocorr[5], alternative=_FD_F_spatial_autocorr[6], n_jobs=_FD_F_spatial_autocorr[7], backend=_FD_F_spatial_autocorr[8], show_progress_bar=_FD_F_spatial_autocorr[9], numeric_mode=_FD_F_spatial_autocorr[10], device=_FD_F_spatial_autocorr[11]):
+    """Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with
+    normal, randomisation and permutation p-values.
+
+    Parameters
+    ----------
+    X : array (F32)
+    connectivities : array (F32)
+    genes : array (I32), optional
+    mode : str, default='moran'
+        'moran' (Moran's I) or 'geary' (Geary's C).
+    transformation : bool, default=True
+        Divide each row's weights by the sum of their absolute values (Squidpy's).
+    n_perms : int or None, default=None
+        Permutations of the cells for the permutation p-values (at least 1); None: none.
+    two_tailed : bool, default=False
+        Double the normal-approximation p-values (Squidpy's).
+    corr_method : str or None, default='fdr_bh'
+        Multiple-testing correction added as <column>_<corr_method>; None adds none.
+    seed : int or None, default=None
+        Seed of the permutations (not negative); None is 0.
+    alternative : str or None, default=None
+        None: Squidpy's rule; a string tests that alternative for every p-value (not with two_tailed=True).
+    n_jobs : int or None, default=None
+        Accepted for compatibility with Squidpy; no effect.
+    backend : str, default='loky'
+        Accepted for compatibility with Squidpy; no effect.
+    show_progress_bar : bool, default=True
+        Accepted for compatibility with Squidpy; nothing is shown.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (genes, I, C, pval_norm, var_norm, pval_z_sim, pval_sim, var_sim, pval_rand, var_rand, pval_norm_fdr_bh, pval_z_sim_fdr_bh, pval_sim_fdr_bh, pval_rand_fdr_bh, pval_norm_bonferroni, pval_z_sim_bonferroni, pval_sim_bonferroni, pval_rand_bonferroni); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_spatial_autocorr, (('X', X), ('connectivities', connectivities), ('genes', genes)), (('mode', mode, _FD_F_spatial_autocorr[0]), ('transformation', transformation, _FD_F_spatial_autocorr[1]), ('n_perms', n_perms, _FD_F_spatial_autocorr[2]), ('two_tailed', two_tailed, _FD_F_spatial_autocorr[3]), ('corr_method', corr_method, _FD_F_spatial_autocorr[4]), ('seed', seed, _FD_F_spatial_autocorr[5]), ('alternative', alternative, _FD_F_spatial_autocorr[6]), ('n_jobs', n_jobs, _FD_F_spatial_autocorr[7]), ('backend', backend, _FD_F_spatial_autocorr[8]), ('show_progress_bar', show_progress_bar, _FD_F_spatial_autocorr[9]), ('numeric_mode', numeric_mode, _FD_F_spatial_autocorr[10]), ('device', device, _FD_F_spatial_autocorr[11])))
+
+_F_ripley = _Function('ripley', {'window': 'str|tuple|list|array|None'}, dtypes={'coords': ('F32',), 'clusters': ('labels', 'text'), 'support': ('F32',)})
+_FD_F_ripley = ('F', 'euclidean', 2, 100, 1000, None, 50, None, None, None, None, None, None)
+
+
+def ripley(coords, clusters, *, mode=_FD_F_ripley[0], metric=_FD_F_ripley[1], n_neigh=_FD_F_ripley[2], n_simulations=_FD_F_ripley[3], n_observations=_FD_F_ripley[4], max_dist=_FD_F_ripley[5], n_steps=_FD_F_ripley[6], seed=_FD_F_ripley[7], support=None, area=_FD_F_ripley[8], edge_correction=_FD_F_ripley[9], window=_FD_F_ripley[10], numeric_mode=_FD_F_ripley[11], device=_FD_F_ripley[12]):
+    """Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's
+    gr.ripley; spatstat's Kest corrections).
+
+    Parameters
+    ----------
+    coords : array (F32)
+    clusters : array (labels/text)
+    support : array (F32), optional
+    mode : str, default='F'
+        The function: 'F', 'G', 'K' or 'L'.
+    metric : str, default='euclidean'
+        Only 'euclidean'.
+    n_neigh : int, default=2
+        Neighbours of each query point for 'F' and 'G'.
+    n_simulations : int, default=100
+        Number of simulations.
+    n_observations : int, default=1000
+        Random points per simulation (and of 'F''s sample).
+    max_dist : float or int or None, default=None
+        Largest radius; None is sqrt(area / 2).
+    n_steps : int, default=50
+        Number of radii from 0 to max_dist (at least 2; not read with support).
+    seed : int or None, default=None
+        Seed of the random points; None is 0.
+    area : float or int or None, default=None
+        Area of the intensity (positive); None is the window's area.
+    edge_correction : str or None, default=None
+        For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections.
+    window : str or tuple or list or array or None, default=None
+        Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (F_stat, G_stat, L_stat, K_stat, sims_stat, bins, pvalues, clusters, area); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_ripley, (('coords', coords), ('clusters', clusters), ('support', support)), (('mode', mode, _FD_F_ripley[0]), ('metric', metric, _FD_F_ripley[1]), ('n_neigh', n_neigh, _FD_F_ripley[2]), ('n_simulations', n_simulations, _FD_F_ripley[3]), ('n_observations', n_observations, _FD_F_ripley[4]), ('max_dist', max_dist, _FD_F_ripley[5]), ('n_steps', n_steps, _FD_F_ripley[6]), ('seed', seed, _FD_F_ripley[7]), ('area', area, _FD_F_ripley[8]), ('edge_correction', edge_correction, _FD_F_ripley[9]), ('window', window, _FD_F_ripley[10]), ('numeric_mode', numeric_mode, _FD_F_ripley[11]), ('device', device, _FD_F_ripley[12])))
+
+_F_nhood_enrichment = _Function('nhood_enrichment', {}, dtypes={'clusters': ('labels', 'text'), 'connectivities': ('F32',), 'libraries': ('labels', 'text')})
+_FD_F_nhood_enrichment = (1000, False, None, None, 'loky', True, 'none', 0, 'keep', None, None)
+
+
+def nhood_enrichment(clusters, connectivities, *, libraries=None, n_perms=_FD_F_nhood_enrichment[0], numba_parallel=_FD_F_nhood_enrichment[1], seed=_FD_F_nhood_enrichment[2], n_jobs=_FD_F_nhood_enrichment[3], backend=_FD_F_nhood_enrichment[4], show_progress_bar=_FD_F_nhood_enrichment[5], normalization=_FD_F_nhood_enrichment[6], min_cell_count=_FD_F_nhood_enrichment[7], handle_nan=_FD_F_nhood_enrichment[8], numeric_mode=_FD_F_nhood_enrichment[9], device=_FD_F_nhood_enrichment[10]):
+    """Neighbourhood enrichment of cluster pairs on a spatial graph (Squidpy's gr.nhood_enrichment): z-scores against
+    label permutations and the edge counts.
+
+    Parameters
+    ----------
+    clusters : array (labels/text)
+    connectivities : array (F32)
+    libraries : array (labels/text), optional
+    n_perms : int, default=1000
+        Number of permutations.
+    numba_parallel : bool, default=False
+        Accepted for compatibility with Squidpy; no effect.
+    seed : int or None, default=None
+        Seed of the permutations; None is 0.
+    n_jobs : int or None, default=None
+        Accepted for compatibility with Squidpy; no effect.
+    backend : str, default='loky'
+        Accepted for compatibility with Squidpy; no effect.
+    show_progress_bar : bool, default=True
+        Accepted for compatibility with Squidpy; nothing is shown.
+    normalization : str, default='none'
+        'none' or 'total' (the same z-scores and counts); 'conditional' is refused.
+    min_cell_count : int, default=0
+        Only 0 (every cluster kept).
+    handle_nan : str, default='keep'
+        'keep' (NaN where the permutations' deviation is 0) or 'zero'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (zscore, count); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_nhood_enrichment, (('clusters', clusters), ('connectivities', connectivities), ('libraries', libraries)), (('n_perms', n_perms, _FD_F_nhood_enrichment[0]), ('numba_parallel', numba_parallel, _FD_F_nhood_enrichment[1]), ('seed', seed, _FD_F_nhood_enrichment[2]), ('n_jobs', n_jobs, _FD_F_nhood_enrichment[3]), ('backend', backend, _FD_F_nhood_enrichment[4]), ('show_progress_bar', show_progress_bar, _FD_F_nhood_enrichment[5]), ('normalization', normalization, _FD_F_nhood_enrichment[6]), ('min_cell_count', min_cell_count, _FD_F_nhood_enrichment[7]), ('handle_nan', handle_nan, _FD_F_nhood_enrichment[8]), ('numeric_mode', numeric_mode, _FD_F_nhood_enrichment[9]), ('device', device, _FD_F_nhood_enrichment[10])))
+
+_F_co_occurrence = _Function('co_occurrence', {'interval': 'int|list|tuple|array'}, dtypes={'coords': ('F32',), 'clusters': ('labels', 'text')})
+_FD_F_co_occurrence = (50, None, None, 'loky', True, None, None)
+
+
+def co_occurrence(coords, clusters, *, interval=_FD_F_co_occurrence[0], n_splits=_FD_F_co_occurrence[1], n_jobs=_FD_F_co_occurrence[2], backend=_FD_F_co_occurrence[3], show_progress_bar=_FD_F_co_occurrence[4], numeric_mode=_FD_F_co_occurrence[5], device=_FD_F_co_occurrence[6]):
+    """Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
+
+    Parameters
+    ----------
+    coords : array (F32)
+    clusters : array (labels/text)
+    interval : int or list or tuple or array, default=50
+        Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first).
+    n_splits : int or None, default=None
+        None or 1 (the score over all pairs); other values are refused.
+    n_jobs : int or None, default=None
+        Accepted for compatibility with Squidpy; no effect.
+    backend : str, default='loky'
+        Accepted for compatibility with Squidpy; no effect.
+    show_progress_bar : bool, default=True
+        Accepted for compatibility with Squidpy; nothing is shown.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (occ, interval); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_co_occurrence, (('coords', coords), ('clusters', clusters)), (('interval', interval, _FD_F_co_occurrence[0]), ('n_splits', n_splits, _FD_F_co_occurrence[1]), ('n_jobs', n_jobs, _FD_F_co_occurrence[2]), ('backend', backend, _FD_F_co_occurrence[3]), ('show_progress_bar', show_progress_bar, _FD_F_co_occurrence[4]), ('numeric_mode', numeric_mode, _FD_F_co_occurrence[5]), ('device', device, _FD_F_co_occurrence[6])))
+
+_F_image_resize = _Function('image.resize', {'output_shape': 'list|tuple|array', 'anti_aliasing_sigma': 'int|float|list|tuple|None', 'box': 'list|tuple|None'}, dtypes={'image': ('labels',)})
+_FD_F_image_resize = (None, 'reflect', 0.0, True, False, None, None, 'skimage', None, None, None, None, None)
+
+
+def resize(image, output_shape, order=_FD_F_image_resize[0], mode=_FD_F_image_resize[1], cval=_FD_F_image_resize[2], clip=_FD_F_image_resize[3], preserve_range=_FD_F_image_resize[4], anti_aliasing=_FD_F_image_resize[5], anti_aliasing_sigma=_FD_F_image_resize[6], *, convention=_FD_F_image_resize[7], resample=_FD_F_image_resize[8], box=_FD_F_image_resize[9], reducing_gap=_FD_F_image_resize[10], numeric_mode=_FD_F_image_resize[11], device=_FD_F_image_resize[12]):
+    """Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize,
+    'area' window means).
+
+    Parameters
+    ----------
+    image : array (labels)
+    output_shape : list or tuple or array
+        The output's lengths; one fewer than the image's axes keeps the last (channel) axis.
+    order : int or None, default=None
+        Spline order 0 to 5 (None: 1; checked by the entry in skimage's words).
+    mode : str, default='reflect'
+        How the input is extended beyond its edges (skimage only): 'constant', 'edge', 'symmetric', 'reflect' or
+        'wrap', read by the entry (skimage's words for another name; under 'pil' / 'area' any name but 'reflect' is
+        a skimage option).
+    cval : int or float, default=0.0
+        The value outside the edges under mode='constant'.
+    clip : bool, default=True
+        Clip the output to the input's range.
+    preserve_range : bool, default=False
+        Keep an integer image's values instead of scaling them to [0, 1] or [-1, 1].
+    anti_aliasing : bool or None, default=None
+        Gaussian smoothing before downsampling (None: when an axis shrinks, unless an integer image with order 0); a
+        number is read by its truth.
+    anti_aliasing_sigma : int or float or list or tuple or None, default=None
+        The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str /
+        bool refused, only when anti-aliasing applies (the door's order).
+    convention : str, default='skimage'
+        Whose arithmetic to follow: 'skimage', 'pil' or 'area'.
+    resample : str or int or None, default=None
+        Pillow's filter ('pil' only): a name or Pillow's code 0 to 5 (None: 'bicubic'); the form word tells a name
+        from an int.
+    box : list or tuple or None, default=None
+        The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized
+        axis; a value that is no sequence is refused by the entry in the door's words at the door's point.
+    reducing_gap : int or float or None, default=None
+        Pillow's two-step resize factor ('pil' only), at least 1.0 (a NaN is refused); None: one step.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_image_resize, (('image', image),), (('output_shape', output_shape, _REQUIRED), ('order', order, _FD_F_image_resize[0]), ('mode', mode, _FD_F_image_resize[1]), ('cval', cval, _FD_F_image_resize[2]), ('clip', clip, _FD_F_image_resize[3]), ('preserve_range', preserve_range, _FD_F_image_resize[4]), ('anti_aliasing', anti_aliasing, _FD_F_image_resize[5]), ('anti_aliasing_sigma', anti_aliasing_sigma, _FD_F_image_resize[6]), ('convention', convention, _FD_F_image_resize[7]), ('resample', resample, _FD_F_image_resize[8]), ('box', box, _FD_F_image_resize[9]), ('reducing_gap', reducing_gap, _FD_F_image_resize[10]), ('numeric_mode', numeric_mode, _FD_F_image_resize[11]), ('device', device, _FD_F_image_resize[12])))
+
+_F_image_rescale = _Function('image.rescale', {'scale': 'int|float|list|tuple', 'anti_aliasing_sigma': 'int|float|list|tuple|None'}, dtypes={'image': ('labels',)})
+_FD_F_image_rescale = (None, 'reflect', 0.0, True, False, None, None, None, None, None)
+
+
+def rescale(image, scale, order=_FD_F_image_rescale[0], mode=_FD_F_image_rescale[1], cval=_FD_F_image_rescale[2], clip=_FD_F_image_rescale[3], preserve_range=_FD_F_image_rescale[4], anti_aliasing=_FD_F_image_rescale[5], anti_aliasing_sigma=_FD_F_image_rescale[6], *, channel_axis=_FD_F_image_rescale[7], numeric_mode=_FD_F_image_rescale[8], device=_FD_F_image_rescale[9]):
+    """Scale an image or a volume by scale (skimage.transform.rescale).
+
+    Parameters
+    ----------
+    image : array (labels)
+    scale : int or float or list or tuple
+        One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python
+        reads it).
+    order : int or None, default=None
+        Spline order 0 to 5 (None: 1).
+    mode : str, default='reflect'
+        How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by
+        the entry with skimage's words).
+    cval : int or float, default=0.0
+        The value outside the edges under mode='constant'.
+    clip : bool, default=True
+        Clip the output to the input's range.
+    preserve_range : bool, default=False
+        Keep an integer image's values.
+    anti_aliasing : bool or None, default=None
+        Gaussian smoothing before downsampling (None: when an axis shrinks); a number is read by its truth.
+    anti_aliasing_sigma : int or float or list or tuple or None, default=None
+        The Gaussian's standard deviation, one or one per axis; read only when anti-aliasing applies.
+    channel_axis : int or None, default=None
+        The axis that holds channels; it is not scaled.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_image_rescale, (('image', image),), (('scale', scale, _REQUIRED), ('order', order, _FD_F_image_rescale[0]), ('mode', mode, _FD_F_image_rescale[1]), ('cval', cval, _FD_F_image_rescale[2]), ('clip', clip, _FD_F_image_rescale[3]), ('preserve_range', preserve_range, _FD_F_image_rescale[4]), ('anti_aliasing', anti_aliasing, _FD_F_image_rescale[5]), ('anti_aliasing_sigma', anti_aliasing_sigma, _FD_F_image_rescale[6]), ('channel_axis', channel_axis, _FD_F_image_rescale[7]), ('numeric_mode', numeric_mode, _FD_F_image_rescale[8]), ('device', device, _FD_F_image_rescale[9])))
+
+_F_image_zoom = _Function('image.zoom', {'zoom': 'int|float|list|tuple', 'output': 'None|array'}, dtypes={'input': ('labels',)})
+_FD_F_image_zoom = (None, 3, 'constant', 0.0, True, False, None, None)
+
+
+def zoom(input, zoom, output=_FD_F_image_zoom[0], order=_FD_F_image_zoom[1], mode=_FD_F_image_zoom[2], cval=_FD_F_image_zoom[3], prefilter=_FD_F_image_zoom[4], *, grid_mode=_FD_F_image_zoom[5], numeric_mode=_FD_F_image_zoom[6], device=_FD_F_image_zoom[7]):
+    """Zoom an array with spline interpolation (scipy.ndimage.zoom).
+
+    Parameters
+    ----------
+    input : array (labels)
+    zoom : int or float or list or tuple
+        The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank
+        above 1 is refused, as scipy refuses it).
+    output : None or array, default=None
+        Only None: the result is a new float32 array.
+    order : int, default=3
+        Spline order 0 to 5 (checked by the entry in scipy's words).
+    mode : str, default='constant'
+        The boundary mode (scipy.ndimage's names).
+    cval : int or float, default=0.0
+        The value outside the input for the constant modes.
+    prefilter : bool, default=True
+        Apply the spline prefilter first (orders above 1).
+    grid_mode : bool, default=False
+        True: the pixel edges stay aligned; False: the first and last samples.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_image_zoom, (('input', input),), (('zoom', zoom, _REQUIRED), ('output', output, _FD_F_image_zoom[0]), ('order', order, _FD_F_image_zoom[1]), ('mode', mode, _FD_F_image_zoom[2]), ('cval', cval, _FD_F_image_zoom[3]), ('prefilter', prefilter, _FD_F_image_zoom[4]), ('grid_mode', grid_mode, _FD_F_image_zoom[5]), ('numeric_mode', numeric_mode, _FD_F_image_zoom[6]), ('device', device, _FD_F_image_zoom[7])))
+
+_F_image_map_coordinates = _Function('image.map_coordinates', {'output': 'None|array'}, dtypes={'input': ('labels',), 'coordinates': ('labels',)})
+_FD_F_image_map_coordinates = (None, 3, 'constant', 0.0, True, None, None)
+
+
+def map_coordinates(input, coordinates, output=_FD_F_image_map_coordinates[0], order=_FD_F_image_map_coordinates[1], mode=_FD_F_image_map_coordinates[2], cval=_FD_F_image_map_coordinates[3], prefilter=_FD_F_image_map_coordinates[4], *, numeric_mode=_FD_F_image_map_coordinates[5], device=_FD_F_image_map_coordinates[6]):
+    """Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
+
+    Parameters
+    ----------
+    input : array (labels)
+    coordinates : array (labels)
+    output : None or array, default=None
+        Only None.
+    order : int, default=3
+        Spline order 0 to 5.
+    mode : str, default='constant'
+        The boundary mode.
+    cval : int or float, default=0.0
+        The value outside the input for the constant modes.
+    prefilter : bool, default=True
+        Apply the spline prefilter first (orders above 1).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_image_map_coordinates, (('input', input), ('coordinates', coordinates)), (('output', output, _FD_F_image_map_coordinates[0]), ('order', order, _FD_F_image_map_coordinates[1]), ('mode', mode, _FD_F_image_map_coordinates[2]), ('cval', cval, _FD_F_image_map_coordinates[3]), ('prefilter', prefilter, _FD_F_image_map_coordinates[4]), ('numeric_mode', numeric_mode, _FD_F_image_map_coordinates[5]), ('device', device, _FD_F_image_map_coordinates[6])))
+
+_F_image_spline_filter = _Function('image.spline_filter', {'output': 'None|array'}, dtypes={'input': ('labels',)})
+_FD_F_image_spline_filter = (3, None, 'mirror', None, None)
+
+
+def spline_filter(input, order=_FD_F_image_spline_filter[0], output=_FD_F_image_spline_filter[1], mode=_FD_F_image_spline_filter[2], *, numeric_mode=_FD_F_image_spline_filter[3], device=_FD_F_image_spline_filter[4]):
+    """The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
+
+    Parameters
+    ----------
+    input : array (labels)
+    order : int, default=3
+        Spline order 0 to 5; orders 0 and 1 return the input's values.
+    output : None or array, default=None
+        Only None.
+    mode : str, default='mirror'
+        The boundary the coefficients assume.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_image_spline_filter, (('input', input),), (('order', order, _FD_F_image_spline_filter[0]), ('output', output, _FD_F_image_spline_filter[1]), ('mode', mode, _FD_F_image_spline_filter[2]), ('numeric_mode', numeric_mode, _FD_F_image_spline_filter[3]), ('device', device, _FD_F_image_spline_filter[4])))
+
+_F_image_spline_filter1d = _Function('image.spline_filter1d', {'output': 'None|array'}, dtypes={'input': ('labels',)})
+_FD_F_image_spline_filter1d = (3, -1, None, 'mirror', None, None)
+
+
+def spline_filter1d(input, order=_FD_F_image_spline_filter1d[0], axis=_FD_F_image_spline_filter1d[1], output=_FD_F_image_spline_filter1d[2], mode=_FD_F_image_spline_filter1d[3], *, numeric_mode=_FD_F_image_spline_filter1d[4], device=_FD_F_image_spline_filter1d[5]):
+    """The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
+
+    Parameters
+    ----------
+    input : array (labels)
+    order : int, default=3
+        Spline order 0 to 5.
+    axis : int, default=-1
+        The axis to filter along.
+    output : None or array, default=None
+        Only None.
+    mode : str, default='mirror'
+        The boundary the coefficients assume.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_image_spline_filter1d, (('input', input),), (('order', order, _FD_F_image_spline_filter1d[0]), ('axis', axis, _FD_F_image_spline_filter1d[1]), ('output', output, _FD_F_image_spline_filter1d[2]), ('mode', mode, _FD_F_image_spline_filter1d[3]), ('numeric_mode', numeric_mode, _FD_F_image_spline_filter1d[4]), ('device', device, _FD_F_image_spline_filter1d[5])))
+
+_F_image_resample_to_spacing = _Function('image.resample_to_spacing', {'current_spacing': 'int|float|list|tuple', 'new_spacing': 'int|float|list|tuple'}, dtypes={'data': ('labels',)})
+_FD_F_image_resample_to_spacing = (False, 3, 0, None, 3.0, None, None, None)
+
+
+def resample_to_spacing(data, current_spacing, new_spacing, *, is_seg=_FD_F_image_resample_to_spacing[0], order=_FD_F_image_resample_to_spacing[1], order_z=_FD_F_image_resample_to_spacing[2], force_separate_z=_FD_F_image_resample_to_spacing[3], separate_z_anisotropy_threshold=_FD_F_image_resample_to_spacing[4], channel_axis=_FD_F_image_resample_to_spacing[5], numeric_mode=_FD_F_image_resample_to_spacing[6], device=_FD_F_image_resample_to_spacing[7]):
+    """Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
+
+    Parameters
+    ----------
+    data : array (labels)
+    current_spacing : int or float or list or tuple
+        The voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis.
+    new_spacing : int or float or list or tuple
+        The target voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis.
+    is_seg : bool, default=False
+        The values are segmentation labels.
+    order : int, default=3
+        The interpolation order, 0 to 5.
+    order_z : int, default=0
+        The order along a separately resampled axis.
+    force_separate_z : bool or None, default=None
+        True / False forces the decision (a number by its truth); None applies the anisotropy rule.
+    separate_z_anisotropy_threshold : int or float, default=3.0
+        The anisotropy ratio above which one axis is resampled separately.
+    channel_axis : int or None, default=None
+        The axis that holds channels.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_image_resample_to_spacing, (('data', data),), (('current_spacing', current_spacing, _REQUIRED), ('new_spacing', new_spacing, _REQUIRED), ('is_seg', is_seg, _FD_F_image_resample_to_spacing[0]), ('order', order, _FD_F_image_resample_to_spacing[1]), ('order_z', order_z, _FD_F_image_resample_to_spacing[2]), ('force_separate_z', force_separate_z, _FD_F_image_resample_to_spacing[3]), ('separate_z_anisotropy_threshold', separate_z_anisotropy_threshold, _FD_F_image_resample_to_spacing[4]), ('channel_axis', channel_axis, _FD_F_image_resample_to_spacing[5]), ('numeric_mode', numeric_mode, _FD_F_image_resample_to_spacing[6]), ('device', device, _FD_F_image_resample_to_spacing[7])))
+
+_F_linalg_matmul = _Function('linalg.matmul', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_matmul = (False, False, None, True, None)
+
+
+def matmul(a, b, *, transpose_a=_FD_F_linalg_matmul[0], transpose_b=_FD_F_linalg_matmul[1], out=_FD_F_linalg_matmul[2], identical=_FD_F_linalg_matmul[3], device=_FD_F_linalg_matmul[4]):
+    """Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default
+    the identical build is required.
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    b : array (F32/F64/I32/I64/BF16/I8)
+    transpose_a : bool, default=False
+        The stored a is the transpose of the left operand (OP_TN).
+    transpose_b : bool, default=False
+        The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
+    out : array or None, default=None
+        Python's destination buffer: in C, the dst of the output product.
+    identical : bool, default=True
+        Require the identical build (refused in another); False uses this library's build with no identity claim.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_matmul, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_linalg_matmul[0]), ('transpose_b', transpose_b, _FD_F_linalg_matmul[1]), ('identical', identical, _FD_F_linalg_matmul[3]), ('device', device, _FD_F_linalg_matmul[4])), (('product', out),))
+
+_F_linalg_numeric_mode = _Function('linalg.numeric_mode', {})
+
+
+def numeric_mode():
+    """The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_numeric_mode, (), ())
+
+_F_linalg_profile = _Function('linalg.profile', {}, result_object=True)
+
+
+def profile():
+    """The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype,
+    ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    one result object with the attributes profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary, identity_required, qualification, experiment_source
+    """
+    return _function_call(_F_linalg_profile, (), ())
+
+_F_linalg_require_identical = _Function('linalg.require_identical', {})
+
+
+def require_identical():
+    """Refuse (RuntimeError) unless this library is the identical build.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    a tuple of its outputs (); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_linalg_require_identical, (), ())
+
+_F_linalg_to_bf16 = _Function('linalg.to_bf16', {}, dtypes={'x': ('F32',)})
+_FD_F_linalg_to_bf16 = (None,)
+
+
+def to_bf16(x, *, device=_FD_F_linalg_to_bf16[0]):
+    """Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.
+
+    Parameters
+    ----------
+    x : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_to_bf16, (('x', x),), (('device', device, _FD_F_linalg_to_bf16[0]),))
+
+_F_linalg_from_bf16 = _Function('linalg.from_bf16', {}, dtypes={'bits': ('BF16',)})
+_FD_F_linalg_from_bf16 = (None,)
+
+
+def from_bf16(bits, *, device=_FD_F_linalg_from_bf16[0]):
+    """Bfloat16 bits to float32, exactly.
+
+    Parameters
+    ----------
+    bits : array (BF16)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_from_bf16, (('bits', bits),), (('device', device, _FD_F_linalg_from_bf16[0]),))
+
+_F_linalg_quantize_int8 = _Function('linalg.quantize_int8', {}, dtypes={'x': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_quantize_int8 = (None,)
+
+
+def quantize_int8(x, *, device=_FD_F_linalg_quantize_int8[0]):
+    """A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile
+    mojolearn.identical.gemm.int8i32.v1).
+
+    Parameters
+    ----------
+    x : array (F32/F64/I32/I64/BF16/I8)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (codes, exponents); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_linalg_quantize_int8, (('x', x),), (('device', device, _FD_F_linalg_quantize_int8[0]),))
+
+_F_linalg_dequantize_int8 = _Function('linalg.dequantize_int8', {}, dtypes={'codes': ('I8',), 'exponents': ('I32',)})
+_FD_F_linalg_dequantize_int8 = (None,)
+
+
+def dequantize_int8(codes, exponents, *, device=_FD_F_linalg_dequantize_int8[0]):
+    """Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.
+
+    Parameters
+    ----------
+    codes : array (I8)
+    exponents : array (I32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_dequantize_int8, (('codes', codes), ('exponents', exponents)), (('device', device, _FD_F_linalg_dequantize_int8[0]),))
+
+_F_linalg_matmul_bf16 = _Function('linalg.matmul_bf16', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_matmul_bf16 = (False, False, None, None)
+
+
+def matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_matmul_bf16[0], transpose_b=_FD_F_linalg_matmul_bf16[1], out=_FD_F_linalg_matmul_bf16[2], device=_FD_F_linalg_matmul_bf16[3]):
+    """Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile
+    mojolearn.identical.gemm.bf16f32.v1.
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    b : array (F32/F64/I32/I64/BF16/I8)
+    transpose_a : bool, default=False
+        The stored a is the transpose of the left operand.
+    transpose_b : bool, default=False
+        The stored b is the transpose of the right operand; both flags together are refused.
+    out : array or None, default=None
+        Python's destination buffer: in C, the dst of the output product.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_matmul_bf16, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_linalg_matmul_bf16[0]), ('transpose_b', transpose_b, _FD_F_linalg_matmul_bf16[1]), ('device', device, _FD_F_linalg_matmul_bf16[3])), (('product', out),))
+
+_F_linalg_matmul_int8 = _Function('linalg.matmul_int8', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'a_exponents': ('I32',), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b_exponents': ('I32',)})
+_FD_F_linalg_matmul_int8 = (None, None)
+
+
+def matmul_int8(a, b, *, out=_FD_F_linalg_matmul_int8[0], device=_FD_F_linalg_matmul_int8[1]):
+    """Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents),
+    float32 output, profile mojolearn.identical.gemm.int8i32.v1.
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    b : array (F32/F64/I32/I64/BF16/I8)
+    out : array or None, default=None
+        Python's destination buffer: in C, the dst of the output product.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_matmul_int8, (('a', a), ('b', b)), (('device', device, _FD_F_linalg_matmul_int8[1]),), (('product', out),))
+
+_F_linalg_quantize_int15 = _Function('linalg.quantize_int15', {}, dtypes={'x': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_quantize_int15 = (None,)
+
+
+def quantize_int15(x, *, device=_FD_F_linalg_quantize_int15[0]):
+    """A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile
+    mojolearn.identical.gemm.int15i64.v1).
+
+    Parameters
+    ----------
+    x : array (F32/F64/I32/I64/BF16/I8)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (hi, lo, exponents); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_linalg_quantize_int15, (('x', x),), (('device', device, _FD_F_linalg_quantize_int15[0]),))
+
+_F_linalg_dequantize_int15 = _Function('linalg.dequantize_int15', {}, dtypes={'hi': ('I8',), 'lo': ('I8',), 'exponents': ('I32',)})
+_FD_F_linalg_dequantize_int15 = (None,)
+
+
+def dequantize_int15(hi, lo, exponents, *, device=_FD_F_linalg_dequantize_int15[0]):
+    """Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output.
+
+    Parameters
+    ----------
+    hi : array (I8)
+    lo : array (I8)
+    exponents : array (I32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_dequantize_int15, (('hi', hi), ('lo', lo), ('exponents', exponents)), (('device', device, _FD_F_linalg_dequantize_int15[0]),))
+
+_F_linalg_matmul_int15 = _Function('linalg.matmul_int15', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'a_lo': ('I8',), 'a_exponents': ('I32',), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b_lo': ('I8',), 'b_exponents': ('I32',)})
+_FD_F_linalg_matmul_int15 = (None, None)
+
+
+def matmul_int15(a, b, *, out=_FD_F_linalg_matmul_int15[0], device=_FD_F_linalg_matmul_int15[1]):
+    """Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes
+    with exponents), float32 output; k at most 65536.
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    b : array (F32/F64/I32/I64/BF16/I8)
+    out : array or None, default=None
+        Python's destination buffer: in C, the dst of the output product.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_matmul_int15, (('a', a), ('b', b)), (('device', device, _FD_F_linalg_matmul_int15[1]),), (('product', out),))
+
+_F_linalg_qr = _Function('linalg.qr', {}, result_object=True, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_qr = ('r', None)
+
+
+def qr(a, mode=_FD_F_linalg_qr[0], *, device=_FD_F_linalg_qr[1]):
+    """QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R,
+    'raw' h and tau).
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    mode : str, default='r'
+        'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes Q, R, h, tau
+    """
+    return _function_call(_F_linalg_qr, (('a', a),), (('mode', mode, _FD_F_linalg_qr[0]), ('device', device, _FD_F_linalg_qr[1])))
+
+_F_linalg_eigh = _Function('linalg.eigh', {}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_eigh = ('L', None)
+
+
+def eigh(a, UPLO=_FD_F_linalg_eigh[0], *, device=_FD_F_linalg_eigh[1]):
+    """Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh
+    (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    UPLO : str, default='L'
+        Which triangle to read: 'L' or 'U'.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (w, v); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_linalg_eigh, (('a', a),), (('UPLO', UPLO, _FD_F_linalg_eigh[0]), ('device', device, _FD_F_linalg_eigh[1])))
+
+_F_linalg_svdvals = _Function('linalg.svdvals', {}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_svdvals = (None,)
+
+
+def svdvals(a, *, device=_FD_F_linalg_svdvals[0]):
+    """Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_svdvals, (('a', a),), (('device', device, _FD_F_linalg_svdvals[0]),))
+
+_F_linalg_svd = _Function('linalg.svd', {}, result_object=True, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_svd = (True, True, False, None)
+
+
+def svd(a, full_matrices=_FD_F_linalg_svd[0], compute_uv=_FD_F_linalg_svd[1], hermitian=_FD_F_linalg_svd[2], *, device=_FD_F_linalg_svd[3]):
+    """Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs;
+    compute_uv=False gives S only; hermitian=True goes through eigh.
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    full_matrices : bool, default=True
+        U (M, M) and Vh (N, N) instead of the reduced shapes.
+    compute_uv : bool, default=True
+        Return U and Vh as well as S.
+    hermitian : bool, default=False
+        Treat a as symmetric (square only).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes U, S, Vh
+    """
+    return _function_call(_F_linalg_svd, (('a', a),), (('full_matrices', full_matrices, _FD_F_linalg_svd[0]), ('compute_uv', compute_uv, _FD_F_linalg_svd[1]), ('hermitian', hermitian, _FD_F_linalg_svd[2]), ('device', device, _FD_F_linalg_svd[3])))
+
+_F_linalg_expm = _Function('linalg.expm', {}, dtypes={'A': ('F32',)})
+_FD_F_linalg_expm = (None, None)
+
+
+def expm(A, *, numeric_mode=_FD_F_linalg_expm[0], device=_FD_F_linalg_expm[1]):
+    """Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of
+    matrices up to 17 x 17.
+
+    Parameters
+    ----------
+    A : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_expm, (('A', A),), (('numeric_mode', numeric_mode, _FD_F_linalg_expm[0]), ('device', device, _FD_F_linalg_expm[1])))
+
+_F_linalg_expm_multiply = _Function('linalg.expm_multiply', {'t': 'float|array|None'}, dtypes={'A': ('F32',), 'B': ('F32',), 'u': ('F32',)})
+_FD_F_linalg_expm_multiply = (None, None, None, None, None, None, None, None)
+
+
+def expm_multiply(A, B, start=_FD_F_linalg_expm_multiply[0], stop=_FD_F_linalg_expm_multiply[1], num=_FD_F_linalg_expm_multiply[2], endpoint=_FD_F_linalg_expm_multiply[3], traceA=_FD_F_linalg_expm_multiply[4], *, t=_FD_F_linalg_expm_multiply[5], u=None, numeric_mode=_FD_F_linalg_expm_multiply[6], device=_FD_F_linalg_expm_multiply[7]):
+    """The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one
+    time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
+
+    Parameters
+    ----------
+    A : array (F32)
+    B : array (F32)
+    u : array (F32), optional
+    start : float or None, default=None
+        The first time of an evenly spaced grid.
+    stop : float or None, default=None
+        The last time of the grid.
+    num : int or None, default=None
+        The number of grid times.
+    endpoint : bool or None, default=None
+        Whether stop is a grid time (None: True).
+    traceA : float or None, default=None
+        Accepted for SciPy's signature; the result does not depend on it.
+    t : float or array or None, default=None
+        The time, or a 1-D array of times, when no grid is given (None: 1).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_expm_multiply, (('A', A), ('B', B), ('u', u)), (('start', start, _FD_F_linalg_expm_multiply[0]), ('stop', stop, _FD_F_linalg_expm_multiply[1]), ('num', num, _FD_F_linalg_expm_multiply[2]), ('endpoint', endpoint, _FD_F_linalg_expm_multiply[3]), ('traceA', traceA, _FD_F_linalg_expm_multiply[4]), ('t', t, _FD_F_linalg_expm_multiply[5]), ('numeric_mode', numeric_mode, _FD_F_linalg_expm_multiply[6]), ('device', device, _FD_F_linalg_expm_multiply[7])))
+
+_F_linalg_fast_matmul_fused = _Function('linalg_fast.matmul_fused', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'bias': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'residual': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_fast_matmul_fused = (None, False, False, None, None)
+
+
+def matmul_fused(a, b, *, bias=None, residual=None, activation=_FD_F_linalg_fast_matmul_fused[0], transpose_a=_FD_F_linalg_fast_matmul_fused[1], transpose_b=_FD_F_linalg_fast_matmul_fused[2], out=_FD_F_linalg_fast_matmul_fused[3], device=_FD_F_linalg_fast_matmul_fused[4]):
+    """C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU
+    (refused on a build without the fused-epilogue arm).
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    b : array (F32/F64/I32/I64/BF16/I8)
+    bias : array (F32/F64/I32/I64/BF16/I8), optional
+    residual : array (F32/F64/I32/I64/BF16/I8), optional
+    activation : str or None, default=None
+        None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias.
+    transpose_a : bool, default=False
+        The stored a is the transpose of the left operand.
+    transpose_b : bool, default=False
+        The stored b is the transpose of the right operand; both flags together are refused.
+    out : array or None, default=None
+        Python's destination buffer: in C, the dst of the output product.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_fast_matmul_fused, (('a', a), ('b', b), ('bias', bias), ('residual', residual)), (('activation', activation, _FD_F_linalg_fast_matmul_fused[0]), ('transpose_a', transpose_a, _FD_F_linalg_fast_matmul_fused[1]), ('transpose_b', transpose_b, _FD_F_linalg_fast_matmul_fused[2]), ('device', device, _FD_F_linalg_fast_matmul_fused[4])), (('product', out),))
+
+_F_linalg_fast_has_fused = _Function('linalg_fast.has_fused', {})
+
+
+def has_fused():
+    """Whether this library carries the fused-epilogue GEMM (matmul_fused).
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_fast_has_fused, (), ())
+
+_F_linalg_fast_has_bf16 = _Function('linalg_fast.has_bf16', {})
+
+
+def has_bf16():
+    """Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_fast_has_bf16, (), ())
+
+_F_linalg_fast_to_bf16 = _Function('linalg_fast.to_bf16', {}, dtypes={'x': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+
+
+def to_bf16(x):
+    """Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
+
+    Parameters
+    ----------
+    x : array (F32/F64/I32/I64/BF16/I8)
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_fast_to_bf16, (('x', x),), ())
+
+_F_linalg_fast_from_bf16 = _Function('linalg_fast.from_bf16', {}, dtypes={'bits': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+
+
+def from_bf16(bits):
+    """Bfloat16 bits to float32 on the Apple fast GPU kernel.
+
+    Parameters
+    ----------
+    bits : array (F32/F64/I32/I64/BF16/I8)
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_fast_from_bf16, (('bits', bits),), ())
+
+_F_linalg_fast_matmul_bf16 = _Function('linalg_fast.matmul_bf16', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_linalg_fast_matmul_bf16 = (False, False, None)
+
+
+def matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_fast_matmul_bf16[0], transpose_b=_FD_F_linalg_fast_matmul_bf16[1], out=_FD_F_linalg_fast_matmul_bf16[2]):
+    """Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32
+    output, no identity claim.
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    b : array (F32/F64/I32/I64/BF16/I8)
+    transpose_a : bool, default=False
+        The stored a is the transpose of the left operand.
+    transpose_b : bool, default=False
+        The stored b is the transpose of the right operand; both flags together are refused.
+    out : array or None, default=None
+        Python's destination buffer: in C, the dst of the output product.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_linalg_fast_matmul_bf16, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_linalg_fast_matmul_bf16[0]), ('transpose_b', transpose_b, _FD_F_linalg_fast_matmul_bf16[1])), (('product', out),))
+
+_F_matmul = _Function('matmul', {'out': 'array|None'}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'b': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_matmul = (False, False, None, True, None)
+
+
+def matmul(a, b, *, transpose_a=_FD_F_matmul[0], transpose_b=_FD_F_matmul[1], out=_FD_F_matmul[2], identical=_FD_F_matmul[3], device=_FD_F_matmul[4]):
+    """Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default
+    the identical build is required.
+
+    Parameters
+    ----------
+    a : array (F32/F64/I32/I64/BF16/I8)
+    b : array (F32/F64/I32/I64/BF16/I8)
+    transpose_a : bool, default=False
+        The stored a is the transpose of the left operand (OP_TN).
+    transpose_b : bool, default=False
+        The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
+    out : array or None, default=None
+        Python's destination buffer: in C, the dst of the output product.
+    identical : bool, default=True
+        Require the identical build (refused in another); False uses this library's build with no identity claim.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_matmul, (('a', a), ('b', b)), (('transpose_a', transpose_a, _FD_F_matmul[0]), ('transpose_b', transpose_b, _FD_F_matmul[1]), ('identical', identical, _FD_F_matmul[3]), ('device', device, _FD_F_matmul[4])), (('product', out),))
+
+_F_lowbit_unpack = _Function('lowbit.unpack', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights_weights_'})
+_FD_F_lowbit_unpack = ('weights', None)
+
+
+def unpack(weights=None, what=_FD_F_lowbit_unpack[0], *, device=_FD_F_lowbit_unpack[1]):
+    """Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
+
+    Parameters
+    ----------
+    weights : dict of arrays (F32/F64/I32/I64/U8/BF16/I8), optional
+    what : str, default='weights'
+        A name for error messages (Python reads none here).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes weights, format
+    """
+    return _function_call(_F_lowbit_unpack, (('weights', weights),), (('what', what, _FD_F_lowbit_unpack[0]), ('device', device, _FD_F_lowbit_unpack[1])))
+
+_F_lowbit_materialize = _Function('lowbit.materialize', {}, result_object=True, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'}, list_outputs={'weights': 'weights_weights_'})
+_FD_F_lowbit_materialize = ('weights', None)
+
+
+def materialize(weights=None, what=_FD_F_lowbit_materialize[0], *, device=_FD_F_lowbit_materialize[1]):
+    """lowbit.unpack under its other name (the same function).
+
+    Parameters
+    ----------
+    weights : dict of arrays (F32/F64/I32/I64/U8/BF16/I8), optional
+    what : str, default='weights'
+        A name for error messages (Python reads none here).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes weights, format
+    """
+    return _function_call(_F_lowbit_materialize, (('weights', weights),), (('what', what, _FD_F_lowbit_materialize[0]), ('device', device, _FD_F_lowbit_materialize[1])))
+
+_F_lowbit_format_of = _Function('lowbit.format_of', {}, dtypes={'weights': ('F32', 'F64', 'I32', 'I64', 'U8', 'BF16', 'I8')}, lists={'weights': 'named'})
+
+
+def format_of(weights=None):
+    """The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are
+    refused.
+
+    Parameters
+    ----------
+    weights : dict of arrays (F32/F64/I32/I64/U8/BF16/I8), optional
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_lowbit_format_of, (('weights', weights),), ())
+
+_F_lowbit_is_packed = _Function('lowbit.is_packed', {}, dtypes={'value': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+
+
+def is_packed(value):
+    """Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
+
+    Parameters
+    ----------
+    value : array (F32/F64/I32/I64/BF16/I8)
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_lowbit_is_packed, (('value', value),), ())
+
+_F_lowbit_pack_one = _Function('lowbit.pack_one', {}, result_object=True, dtypes={'value': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_lowbit_pack_one = ('weight', None)
+
+
+def pack_one(value, fmt, name=_FD_F_lowbit_pack_one[0], *, device=_FD_F_lowbit_pack_one[1]):
+    """Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and
+    exponents (an Int8Weight).
+
+    Parameters
+    ----------
+    value : array (F32/F64/I32/I64/BF16/I8)
+    fmt : str
+        'float32', 'bfloat16' or 'int8'.
+    name : str, default='weight'
+        The tensor's name in error messages.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes values, bits, codes, exponents
+    """
+    return _function_call(_F_lowbit_pack_one, (('value', value),), (('fmt', fmt, _REQUIRED), ('name', name, _FD_F_lowbit_pack_one[0]), ('device', device, _FD_F_lowbit_pack_one[1])))
+
+_F_lowbit_materialize_one = _Function('lowbit.materialize_one', {}, dtypes={'value': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'value_exponents': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_FD_F_lowbit_materialize_one = ('weight', None)
+
+
+def materialize_one(value, name=_FD_F_lowbit_materialize_one[0], *, device=_FD_F_lowbit_materialize_one[1]):
+    """A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents
+    dequantized); any other value comes back as it is.
+
+    Parameters
+    ----------
+    value : array (F32/F64/I32/I64/BF16/I8)
+    name : str, default='weight'
+        A name for error messages (Python reads none here).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_lowbit_materialize_one, (('value', value),), (('name', name, _FD_F_lowbit_materialize_one[0]), ('device', device, _FD_F_lowbit_materialize_one[1])))
+
+_F_lowbit_widen_bf16 = _Function('lowbit.widen_bf16', {}, dtypes={'bits': ('BF16',)})
+_FD_F_lowbit_widen_bf16 = (None,)
+
+
+def widen_bf16(bits, *, device=_FD_F_lowbit_widen_bf16[0]):
+    """Bfloat16 bits of any rank to float32, exactly.
+
+    Parameters
+    ----------
+    bits : array (BF16)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_lowbit_widen_bf16, (('bits', bits),), (('device', device, _FD_F_lowbit_widen_bf16[0]),))
+
+_F_lowbit_BF16Weight = _Function('lowbit.BF16Weight', {}, result_object=True, dtypes={'bits': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+
+
+def BF16Weight(bits):
+    """A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format
+    'bfloat16', repr).
+
+    Parameters
+    ----------
+    bits : array (F32/F64/I32/I64/BF16/I8)
+
+    Returns
+    -------
+    one result object with the attributes bits, shape, format, repr
+    """
+    return _function_call(_F_lowbit_BF16Weight, (('bits', bits),), ())
+
+_F_lowbit_Int8Weight = _Function('lowbit.Int8Weight', {}, result_object=True, dtypes={'codes': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'exponents': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+
+
+def Int8Weight(codes, exponents):
+    """A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's
+    fields (codes, exponents, shape, format 'int8', repr).
+
+    Parameters
+    ----------
+    codes : array (F32/F64/I32/I64/BF16/I8)
+    exponents : array (F32/F64/I32/I64/BF16/I8)
+
+    Returns
+    -------
+    one result object with the attributes codes, exponents, shape, format, repr
+    """
+    return _function_call(_F_lowbit_Int8Weight, (('codes', codes), ('exponents', exponents)), ())
+
+_F_manifold_spectral_embedding = _Function('manifold.spectral_embedding', {}, dtypes={'A': ('F32', 'F64')})
+_FD_F_manifold_spectral_embedding = (8, 'nearest_neighbors', None, None, True, True, None)
+
+
+def spectral_embedding(A, *, n_components=_FD_F_manifold_spectral_embedding[0], affinity=_FD_F_manifold_spectral_embedding[1], random_state=_FD_F_manifold_spectral_embedding[2], n_neighbors=_FD_F_manifold_spectral_embedding[3], norm_laplacian=_FD_F_manifold_spectral_embedding[4], drop_first=_FD_F_manifold_spectral_embedding[5], device=_FD_F_manifold_spectral_embedding[6]):
+    """Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding;
+    SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
+
+    Parameters
+    ----------
+    A : array (F32/F64)
+    n_components : int, default=8
+        Dimension of the embedding (8 here, as cuML's).
+    affinity : str, default='nearest_neighbors'
+        How the graph is built, as in SpectralEmbedding.
+    random_state : int or None, default=None
+        Seed; None means seed 0.
+    n_neighbors : int or None, default=None
+        Neighbors per row; None uses max(n_samples // 10, 1).
+    norm_laplacian : bool, default=True
+        Use the symmetric normalized graph Laplacian.
+    drop_first : bool, default=True
+        Drop the first (trivial) eigenvector.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_manifold_spectral_embedding, (('A', A),), (('n_components', n_components, _FD_F_manifold_spectral_embedding[0]), ('affinity', affinity, _FD_F_manifold_spectral_embedding[1]), ('random_state', random_state, _FD_F_manifold_spectral_embedding[2]), ('n_neighbors', n_neighbors, _FD_F_manifold_spectral_embedding[3]), ('norm_laplacian', norm_laplacian, _FD_F_manifold_spectral_embedding[4]), ('drop_first', drop_first, _FD_F_manifold_spectral_embedding[5]), ('device', device, _FD_F_manifold_spectral_embedding[6])))
+
+_F_manifold_diffusion_pseudotime = _Function('manifold.diffusion_pseudotime', {})
+_FD_F_manifold_diffusion_pseudotime = (None, 0, None)
+
+
+def diffusion_pseudotime(diffmap, root, *, n_dcs=_FD_F_manifold_diffusion_pseudotime[0], n_branchings=_FD_F_manifold_diffusion_pseudotime[1], device=_FD_F_manifold_diffusion_pseudotime[2]):
+    """Diffusion pseudotime of every node of a fitted DiffusionMap relative to a root (Scanpy's tl.dpt without
+    branching): 0 at the root, 1 at the farthest node.
+
+    Parameters
+    ----------
+    diffmap : estimator
+        A fitted DiffusionMap, by its state handle (its class is checked by the entry).
+    root : int
+        Index of the root node (Scanpy's uns['iroot']).
+    n_dcs : int or None, default=None
+        Diffusion components used, 1 .. the map's; None: all of them.
+    n_branchings : int, default=0
+        Only 0 (a positive value: NotImplementedError).
+    device : str or None, default=None
+        The computation runs where the map was fitted (this library); an explicit value must name this library's
+        column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_manifold_diffusion_pseudotime, (), (('diffmap', diffmap, _REQUIRED), ('root', root, _REQUIRED), ('n_dcs', n_dcs, _FD_F_manifold_diffusion_pseudotime[0]), ('n_branchings', n_branchings, _FD_F_manifold_diffusion_pseudotime[1]), ('device', device, _FD_F_manifold_diffusion_pseudotime[2])))
+
+_F_mcrisk_black_scholes = _Function('mcrisk.black_scholes', {}, dtypes={'S': ('F32',), 'K': ('F32',), 't': ('F32',), 'r': ('F32',), 'sigma': ('F32',)})
+_FD_F_mcrisk_black_scholes = (None, None)
+
+
+def black_scholes(flag, S, K, t, r, sigma, *, numeric_mode=_FD_F_mcrisk_black_scholes[0], device=_FD_F_mcrisk_black_scholes[1]):
+    """The Black-Scholes price of a European call or put (py_vollib's black_scholes).
+
+    Parameters
+    ----------
+    S : array (F32)
+    K : array (F32)
+    t : array (F32)
+    r : array (F32)
+    sigma : array (F32)
+    flag : str
+        'c' (call) or 'p' (put), or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count, not the text, tells a
+        list from a str; read by the entry: mcrisk_flag_word).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_black_scholes, (('S', S), ('K', K), ('t', t), ('r', r), ('sigma', sigma)), (('flag', flag, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_mcrisk_black_scholes[0]), ('device', device, _FD_F_mcrisk_black_scholes[1])))
+
+_F_mcrisk_black_scholes_merton = _Function('mcrisk.black_scholes_merton', {}, dtypes={'S': ('F32',), 'K': ('F32',), 't': ('F32',), 'r': ('F32',), 'sigma': ('F32',), 'q': ('F32',)})
+_FD_F_mcrisk_black_scholes_merton = (None, None)
+
+
+def black_scholes_merton(flag, S, K, t, r, sigma, q, *, numeric_mode=_FD_F_mcrisk_black_scholes_merton[0], device=_FD_F_mcrisk_black_scholes_merton[1]):
+    """The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton).
+
+    Parameters
+    ----------
+    S : array (F32)
+    K : array (F32)
+    t : array (F32)
+    r : array (F32)
+    sigma : array (F32)
+    q : array (F32)
+    flag : str
+        'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_black_scholes_merton, (('S', S), ('K', K), ('t', t), ('r', r), ('sigma', sigma), ('q', q)), (('flag', flag, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_mcrisk_black_scholes_merton[0]), ('device', device, _FD_F_mcrisk_black_scholes_merton[1])))
+
+_F_mcrisk_delta = _Function('mcrisk.delta', {}, dtypes={'S': ('F32',), 'K': ('F32',), 't': ('F32',), 'r': ('F32',), 'sigma': ('F32',), 'q': ('F32',)})
+_FD_F_mcrisk_delta = (None, None)
+
+
+def delta(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_delta[0], device=_FD_F_mcrisk_delta[1]):
+    """The analytical delta (py_vollib's black_scholes_merton greeks).
+
+    Parameters
+    ----------
+    S : array (F32)
+    K : array (F32)
+    t : array (F32)
+    r : array (F32)
+    sigma : array (F32)
+    q : array (F32), optional
+    flag : str
+        'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_delta, (('S', S), ('K', K), ('t', t), ('r', r), ('sigma', sigma), ('q', q)), (('flag', flag, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_mcrisk_delta[0]), ('device', device, _FD_F_mcrisk_delta[1])))
+
+_F_mcrisk_gamma = _Function('mcrisk.gamma', {}, dtypes={'S': ('F32',), 'K': ('F32',), 't': ('F32',), 'r': ('F32',), 'sigma': ('F32',), 'q': ('F32',)})
+_FD_F_mcrisk_gamma = (None, None)
+
+
+def gamma(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_gamma[0], device=_FD_F_mcrisk_gamma[1]):
+    """The analytical gamma (py_vollib's black_scholes_merton greeks).
+
+    Parameters
+    ----------
+    S : array (F32)
+    K : array (F32)
+    t : array (F32)
+    r : array (F32)
+    sigma : array (F32)
+    q : array (F32), optional
+    flag : str
+        'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_gamma, (('S', S), ('K', K), ('t', t), ('r', r), ('sigma', sigma), ('q', q)), (('flag', flag, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_mcrisk_gamma[0]), ('device', device, _FD_F_mcrisk_gamma[1])))
+
+_F_mcrisk_vega = _Function('mcrisk.vega', {}, dtypes={'S': ('F32',), 'K': ('F32',), 't': ('F32',), 'r': ('F32',), 'sigma': ('F32',), 'q': ('F32',)})
+_FD_F_mcrisk_vega = (None, None)
+
+
+def vega(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_vega[0], device=_FD_F_mcrisk_vega[1]):
+    """The analytical vega per one percentage point (py_vollib's units).
+
+    Parameters
+    ----------
+    S : array (F32)
+    K : array (F32)
+    t : array (F32)
+    r : array (F32)
+    sigma : array (F32)
+    q : array (F32), optional
+    flag : str
+        'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_vega, (('S', S), ('K', K), ('t', t), ('r', r), ('sigma', sigma), ('q', q)), (('flag', flag, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_mcrisk_vega[0]), ('device', device, _FD_F_mcrisk_vega[1])))
+
+_F_mcrisk_theta = _Function('mcrisk.theta', {}, dtypes={'S': ('F32',), 'K': ('F32',), 't': ('F32',), 'r': ('F32',), 'sigma': ('F32',), 'q': ('F32',)})
+_FD_F_mcrisk_theta = (None, None)
+
+
+def theta(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_theta[0], device=_FD_F_mcrisk_theta[1]):
+    """The analytical theta per calendar day (py_vollib's units).
+
+    Parameters
+    ----------
+    S : array (F32)
+    K : array (F32)
+    t : array (F32)
+    r : array (F32)
+    sigma : array (F32)
+    q : array (F32), optional
+    flag : str
+        'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_theta, (('S', S), ('K', K), ('t', t), ('r', r), ('sigma', sigma), ('q', q)), (('flag', flag, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_mcrisk_theta[0]), ('device', device, _FD_F_mcrisk_theta[1])))
+
+_F_mcrisk_rho = _Function('mcrisk.rho', {}, dtypes={'S': ('F32',), 'K': ('F32',), 't': ('F32',), 'r': ('F32',), 'sigma': ('F32',), 'q': ('F32',)})
+_FD_F_mcrisk_rho = (None, None)
+
+
+def rho(flag, S, K, t, r, sigma, q=None, *, numeric_mode=_FD_F_mcrisk_rho[0], device=_FD_F_mcrisk_rho[1]):
+    """The analytical rho per one percentage point (py_vollib's units).
+
+    Parameters
+    ----------
+    S : array (F32)
+    K : array (F32)
+    t : array (F32)
+    r : array (F32)
+    sigma : array (F32)
+    q : array (F32), optional
+    flag : str
+        'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_rho, (('S', S), ('K', K), ('t', t), ('r', r), ('sigma', sigma), ('q', q)), (('flag', flag, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_mcrisk_rho[0]), ('device', device, _FD_F_mcrisk_rho[1])))
+
+_F_mcrisk_implied_volatility = _Function('mcrisk.implied_volatility', {}, dtypes={'price': ('F32',), 'S': ('F32',), 'K': ('F32',), 't': ('F32',), 'r': ('F32',), 'q': ('F32',)})
+_FD_F_mcrisk_implied_volatility = (1e-06, 100, None, None)
+
+
+def implied_volatility(price, S, K, t, r, flag, q=None, *, tol=_FD_F_mcrisk_implied_volatility[0], maxiter=_FD_F_mcrisk_implied_volatility[1], numeric_mode=_FD_F_mcrisk_implied_volatility[2], device=_FD_F_mcrisk_implied_volatility[3]):
+    """The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits.
+
+    Parameters
+    ----------
+    price : array (F32)
+    S : array (F32)
+    K : array (F32)
+    t : array (F32)
+    r : array (F32)
+    q : array (F32), optional
+    flag : str
+        'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str).
+    tol : float, default=1e-06
+        The tolerance on the volatility, positive and finite.
+    maxiter : int, default=100
+        The most iterations, at least 1.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_implied_volatility, (('price', price), ('S', S), ('K', K), ('t', t), ('r', r), ('q', q)), (('flag', flag, _REQUIRED), ('tol', tol, _FD_F_mcrisk_implied_volatility[0]), ('maxiter', maxiter, _FD_F_mcrisk_implied_volatility[1]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_implied_volatility[2]), ('device', device, _FD_F_mcrisk_implied_volatility[3])))
+
+_F_mcrisk_simulate_gbm = _Function('mcrisk.simulate_gbm', {})
+_FD_F_mcrisk_simulate_gbm = ('euler', None, None, None)
+
+
+def simulate_gbm(S0, mu, sigma, T, n_steps, n_paths, *, method=_FD_F_mcrisk_simulate_gbm[0], random_state=_FD_F_mcrisk_simulate_gbm[1], numeric_mode=_FD_F_mcrisk_simulate_gbm[2], device=_FD_F_mcrisk_simulate_gbm[3]):
+    """Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme.
+
+    Parameters
+    ----------
+    S0 : float
+        The initial value.
+    mu : float
+        The drift.
+    sigma : float
+        The volatility, non-negative.
+    T : float
+        The horizon, positive.
+    n_steps : int
+        Steps of each path, at least 1.
+    n_paths : int
+        Paths, 1 to 2**32 - 1.
+    method : str, default='euler'
+        'euler', 'milstein' or 'exact' (read by the entry: mcrisk_sde_method).
+    random_state : int or None, default=None
+        The stream's seed: None (0) or a non-negative int.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_simulate_gbm, (), (('S0', S0, _REQUIRED), ('mu', mu, _REQUIRED), ('sigma', sigma, _REQUIRED), ('T', T, _REQUIRED), ('n_steps', n_steps, _REQUIRED), ('n_paths', n_paths, _REQUIRED), ('method', method, _FD_F_mcrisk_simulate_gbm[0]), ('random_state', random_state, _FD_F_mcrisk_simulate_gbm[1]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_simulate_gbm[2]), ('device', device, _FD_F_mcrisk_simulate_gbm[3])))
+
+_F_mcrisk_simulate_ou = _Function('mcrisk.simulate_ou', {})
+_FD_F_mcrisk_simulate_ou = ('euler', None, None, None)
+
+
+def simulate_ou(x0, kappa, theta, sigma, T, n_steps, n_paths, *, method=_FD_F_mcrisk_simulate_ou[0], random_state=_FD_F_mcrisk_simulate_ou[1], numeric_mode=_FD_F_mcrisk_simulate_ou[2], device=_FD_F_mcrisk_simulate_ou[3]):
+    """Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme.
+
+    Parameters
+    ----------
+    x0 : float
+        The initial value.
+    kappa : float
+        The mean-reversion speed.
+    theta : float
+        The long-run mean.
+    sigma : float
+        The volatility, non-negative.
+    T : float
+        The horizon, positive.
+    n_steps : int
+        Steps of each path, at least 1.
+    n_paths : int
+        Paths, 1 to 2**32 - 1.
+    method : str, default='euler'
+        'euler', 'milstein' or 'exact'.
+    random_state : int or None, default=None
+        The stream's seed: None (0) or a non-negative int.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_simulate_ou, (), (('x0', x0, _REQUIRED), ('kappa', kappa, _REQUIRED), ('theta', theta, _REQUIRED), ('sigma', sigma, _REQUIRED), ('T', T, _REQUIRED), ('n_steps', n_steps, _REQUIRED), ('n_paths', n_paths, _REQUIRED), ('method', method, _FD_F_mcrisk_simulate_ou[0]), ('random_state', random_state, _FD_F_mcrisk_simulate_ou[1]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_simulate_ou[2]), ('device', device, _FD_F_mcrisk_simulate_ou[3])))
+
+_F_mcrisk_simulate_heston = _Function('mcrisk.simulate_heston', {})
+_FD_F_mcrisk_simulate_heston = ('euler', None, None, None)
+
+
+def simulate_heston(S0, v0, mu, kappa, theta, xi, rho, T, n_steps, n_paths, *, method=_FD_F_mcrisk_simulate_heston[0], random_state=_FD_F_mcrisk_simulate_heston[1], numeric_mode=_FD_F_mcrisk_simulate_heston[2], device=_FD_F_mcrisk_simulate_heston[3]):
+    """Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme.
+
+    Parameters
+    ----------
+    S0 : float
+        The initial price.
+    v0 : float
+        The initial variance, non-negative.
+    mu : float
+        The drift.
+    kappa : float
+        The variance's mean-reversion speed.
+    theta : float
+        The long-run variance.
+    xi : float
+        The volatility of the variance.
+    rho : float
+        The correlation, in [-1, 1].
+    T : float
+        The horizon, positive.
+    n_steps : int
+        Steps of each path, at least 1.
+    n_paths : int
+        Paths, 1 to 2**32 - 1.
+    method : str, default='euler'
+        'euler' or 'milstein'.
+    random_state : int or None, default=None
+        The stream's seed: None (0) or a non-negative int.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_simulate_heston, (), (('S0', S0, _REQUIRED), ('v0', v0, _REQUIRED), ('mu', mu, _REQUIRED), ('kappa', kappa, _REQUIRED), ('theta', theta, _REQUIRED), ('xi', xi, _REQUIRED), ('rho', rho, _REQUIRED), ('T', T, _REQUIRED), ('n_steps', n_steps, _REQUIRED), ('n_paths', n_paths, _REQUIRED), ('method', method, _FD_F_mcrisk_simulate_heston[0]), ('random_state', random_state, _FD_F_mcrisk_simulate_heston[1]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_simulate_heston[2]), ('device', device, _FD_F_mcrisk_simulate_heston[3])))
+
+_F_mcrisk_mc_european = _Function('mcrisk.mc_european', {}, result_object=True)
+_FD_F_mcrisk_mc_european = (0.0, 100000, False, None, None, None)
+
+
+def mc_european(flag, S, K, T, r, sigma, q=_FD_F_mcrisk_mc_european[0], *, n_paths=_FD_F_mcrisk_mc_european[1], antithetic=_FD_F_mcrisk_mc_european[2], random_state=_FD_F_mcrisk_mc_european[3], numeric_mode=_FD_F_mcrisk_mc_european[4], device=_FD_F_mcrisk_mc_european[5]):
+    """The Monte Carlo price of a European option under geometric Brownian motion.
+
+    Parameters
+    ----------
+    flag : str
+        'c' or 'p'.
+    S : float
+        The spot, positive.
+    K : float
+        The strike, positive.
+    T : float
+        The maturity, positive.
+    r : float
+        The risk-free rate.
+    sigma : float
+        The volatility, non-negative.
+    q : float, default=0.0
+        The dividend yield.
+    n_paths : int, default=100000
+        Paths, at least 2 (4 and even with antithetic).
+    antithetic : bool, default=False
+        Antithetic sampling (Python's bool() of the value).
+    random_state : int or None, default=None
+        The stream's seed: None (0) or a non-negative int.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes price, stderr, n_paths
+    """
+    return _function_call(_F_mcrisk_mc_european, (), (('flag', flag, _REQUIRED), ('S', S, _REQUIRED), ('K', K, _REQUIRED), ('T', T, _REQUIRED), ('r', r, _REQUIRED), ('sigma', sigma, _REQUIRED), ('q', q, _FD_F_mcrisk_mc_european[0]), ('n_paths', n_paths, _FD_F_mcrisk_mc_european[1]), ('antithetic', antithetic, _FD_F_mcrisk_mc_european[2]), ('random_state', random_state, _FD_F_mcrisk_mc_european[3]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_mc_european[4]), ('device', device, _FD_F_mcrisk_mc_european[5])))
+
+_F_mcrisk_mc_asian = _Function('mcrisk.mc_asian', {}, result_object=True)
+_FD_F_mcrisk_mc_asian = (0.0, 'arithmetic', 252, 100000, False, None, None, None)
+
+
+def mc_asian(flag, S, K, T, r, sigma, q=_FD_F_mcrisk_mc_asian[0], *, average=_FD_F_mcrisk_mc_asian[1], n_steps=_FD_F_mcrisk_mc_asian[2], n_paths=_FD_F_mcrisk_mc_asian[3], antithetic=_FD_F_mcrisk_mc_asian[4], random_state=_FD_F_mcrisk_mc_asian[5], numeric_mode=_FD_F_mcrisk_mc_asian[6], device=_FD_F_mcrisk_mc_asian[7]):
+    """The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.
+
+    Parameters
+    ----------
+    flag : str
+        'c' or 'p'.
+    S : float
+        The spot, positive.
+    K : float
+        The strike, positive.
+    T : float
+        The maturity, positive.
+    r : float
+        The risk-free rate.
+    sigma : float
+        The volatility, non-negative.
+    q : float, default=0.0
+        The dividend yield.
+    average : str, default='arithmetic'
+        'arithmetic' or 'geometric' (mcrisk_price_kind).
+    n_steps : int, default=252
+        Averaging dates, at least 1.
+    n_paths : int, default=100000
+        Paths.
+    antithetic : bool, default=False
+        Antithetic sampling.
+    random_state : int or None, default=None
+        The stream's seed.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes price, stderr, n_paths
+    """
+    return _function_call(_F_mcrisk_mc_asian, (), (('flag', flag, _REQUIRED), ('S', S, _REQUIRED), ('K', K, _REQUIRED), ('T', T, _REQUIRED), ('r', r, _REQUIRED), ('sigma', sigma, _REQUIRED), ('q', q, _FD_F_mcrisk_mc_asian[0]), ('average', average, _FD_F_mcrisk_mc_asian[1]), ('n_steps', n_steps, _FD_F_mcrisk_mc_asian[2]), ('n_paths', n_paths, _FD_F_mcrisk_mc_asian[3]), ('antithetic', antithetic, _FD_F_mcrisk_mc_asian[4]), ('random_state', random_state, _FD_F_mcrisk_mc_asian[5]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_mc_asian[6]), ('device', device, _FD_F_mcrisk_mc_asian[7])))
+
+_F_mcrisk_mc_barrier = _Function('mcrisk.mc_barrier', {}, result_object=True)
+_FD_F_mcrisk_mc_barrier = (0.0, 0.0, 252, 100000, False, None, None, None)
+
+
+def mc_barrier(flag, S, K, T, r, sigma, barrier, barrier_type, q=_FD_F_mcrisk_mc_barrier[0], *, rebate=_FD_F_mcrisk_mc_barrier[1], n_steps=_FD_F_mcrisk_mc_barrier[2], n_paths=_FD_F_mcrisk_mc_barrier[3], antithetic=_FD_F_mcrisk_mc_barrier[4], random_state=_FD_F_mcrisk_mc_barrier[5], numeric_mode=_FD_F_mcrisk_mc_barrier[6], device=_FD_F_mcrisk_mc_barrier[7]):
+    """The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion.
+
+    Parameters
+    ----------
+    flag : str
+        'c' or 'p'.
+    S : float
+        The spot, positive.
+    K : float
+        The strike, positive.
+    T : float
+        The maturity, positive.
+    r : float
+        The risk-free rate.
+    sigma : float
+        The volatility, non-negative.
+    barrier : float
+        The barrier level, positive and finite.
+    barrier_type : str
+        'up-and-out', 'up-and-in', 'down-and-out' or 'down-and-in' (mcrisk_barrier_kind).
+    q : float, default=0.0
+        The dividend yield.
+    rebate : float, default=0.0
+        The rebate, non-negative.
+    n_steps : int, default=252
+        Monitoring dates, at least 1.
+    n_paths : int, default=100000
+        Paths.
+    antithetic : bool, default=False
+        Antithetic sampling.
+    random_state : int or None, default=None
+        The stream's seed.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes price, stderr, n_paths
+    """
+    return _function_call(_F_mcrisk_mc_barrier, (), (('flag', flag, _REQUIRED), ('S', S, _REQUIRED), ('K', K, _REQUIRED), ('T', T, _REQUIRED), ('r', r, _REQUIRED), ('sigma', sigma, _REQUIRED), ('barrier', barrier, _REQUIRED), ('barrier_type', barrier_type, _REQUIRED), ('q', q, _FD_F_mcrisk_mc_barrier[0]), ('rebate', rebate, _FD_F_mcrisk_mc_barrier[1]), ('n_steps', n_steps, _FD_F_mcrisk_mc_barrier[2]), ('n_paths', n_paths, _FD_F_mcrisk_mc_barrier[3]), ('antithetic', antithetic, _FD_F_mcrisk_mc_barrier[4]), ('random_state', random_state, _FD_F_mcrisk_mc_barrier[5]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_mc_barrier[6]), ('device', device, _FD_F_mcrisk_mc_barrier[7])))
+
+_F_mcrisk_mc_american = _Function('mcrisk.mc_american', {}, result_object=True)
+_FD_F_mcrisk_mc_american = (0.0, 50, 100000, False, None, None, None)
+
+
+def mc_american(flag, S, K, T, r, sigma, q=_FD_F_mcrisk_mc_american[0], *, n_steps=_FD_F_mcrisk_mc_american[1], n_paths=_FD_F_mcrisk_mc_american[2], antithetic=_FD_F_mcrisk_mc_american[3], random_state=_FD_F_mcrisk_mc_american[4], numeric_mode=_FD_F_mcrisk_mc_american[5], device=_FD_F_mcrisk_mc_american[6]):
+    """The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian
+    motion.
+
+    Parameters
+    ----------
+    flag : str
+        'c' or 'p'.
+    S : float
+        The spot, positive.
+    K : float
+        The strike, positive.
+    T : float
+        The maturity, positive.
+    r : float
+        The risk-free rate.
+    sigma : float
+        The volatility, non-negative.
+    q : float, default=0.0
+        The dividend yield.
+    n_steps : int, default=50
+        Exercise dates, at least 2.
+    n_paths : int, default=100000
+        Paths.
+    antithetic : bool, default=False
+        Antithetic sampling.
+    random_state : int or None, default=None
+        The stream's seed.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes price, stderr, n_paths
+    """
+    return _function_call(_F_mcrisk_mc_american, (), (('flag', flag, _REQUIRED), ('S', S, _REQUIRED), ('K', K, _REQUIRED), ('T', T, _REQUIRED), ('r', r, _REQUIRED), ('sigma', sigma, _REQUIRED), ('q', q, _FD_F_mcrisk_mc_american[0]), ('n_steps', n_steps, _FD_F_mcrisk_mc_american[1]), ('n_paths', n_paths, _FD_F_mcrisk_mc_american[2]), ('antithetic', antithetic, _FD_F_mcrisk_mc_american[3]), ('random_state', random_state, _FD_F_mcrisk_mc_american[4]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_mc_american[5]), ('device', device, _FD_F_mcrisk_mc_american[6])))
+
+_F_mcrisk_var_es = _Function('mcrisk.var_es', {}, result_object=True, dtypes={'pnl': ('F32',)})
+_FD_F_mcrisk_var_es = (0.99, None, None)
+
+
+def var_es(pnl, confidence=_FD_F_mcrisk_var_es[0], *, numeric_mode=_FD_F_mcrisk_var_es[1], device=_FD_F_mcrisk_var_es[2]):
+    """Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst
+    scenarios).
+
+    Parameters
+    ----------
+    pnl : array (F32)
+    confidence : float, default=0.99
+        The confidence level, in (0, 1).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes value_at_risk, expected_shortfall, k
+    """
+    return _function_call(_F_mcrisk_var_es, (('pnl', pnl),), (('confidence', confidence, _FD_F_mcrisk_var_es[0]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_var_es[1]), ('device', device, _FD_F_mcrisk_var_es[2])))
+
+_F_mcrisk_value_at_risk = _Function('mcrisk.value_at_risk', {}, dtypes={'pnl': ('F32',)})
+_FD_F_mcrisk_value_at_risk = (0.99, None, None)
+
+
+def value_at_risk(pnl, confidence=_FD_F_mcrisk_value_at_risk[0], *, numeric_mode=_FD_F_mcrisk_value_at_risk[1], device=_FD_F_mcrisk_value_at_risk[2]):
+    """Historical value at risk of a P&L sample (see var_es).
+
+    Parameters
+    ----------
+    pnl : array (F32)
+    confidence : float, default=0.99
+        The confidence level, in (0, 1).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_value_at_risk, (('pnl', pnl),), (('confidence', confidence, _FD_F_mcrisk_value_at_risk[0]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_value_at_risk[1]), ('device', device, _FD_F_mcrisk_value_at_risk[2])))
+
+_F_mcrisk_expected_shortfall = _Function('mcrisk.expected_shortfall', {}, dtypes={'pnl': ('F32',)})
+_FD_F_mcrisk_expected_shortfall = (0.99, None, None)
+
+
+def expected_shortfall(pnl, confidence=_FD_F_mcrisk_expected_shortfall[0], *, numeric_mode=_FD_F_mcrisk_expected_shortfall[1], device=_FD_F_mcrisk_expected_shortfall[2]):
+    """Historical expected shortfall of a P&L sample (see var_es).
+
+    Parameters
+    ----------
+    pnl : array (F32)
+    confidence : float, default=0.99
+        The confidence level, in (0, 1).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_expected_shortfall, (('pnl', pnl),), (('confidence', confidence, _FD_F_mcrisk_expected_shortfall[0]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_expected_shortfall[1]), ('device', device, _FD_F_mcrisk_expected_shortfall[2])))
+
+_F_mcrisk_monte_carlo_var = _Function('mcrisk.monte_carlo_var', {}, result_object=True, dtypes={'weights': ('F32',), 'mean': ('F32',), 'cov': ('F32',)})
+_FD_F_mcrisk_monte_carlo_var = (0.99, 100000, 'normal', None, None, False, None, None)
+
+
+def monte_carlo_var(weights, mean, cov, confidence=_FD_F_mcrisk_monte_carlo_var[0], *, n_scenarios=_FD_F_mcrisk_monte_carlo_var[1], distribution=_FD_F_mcrisk_monte_carlo_var[2], df=_FD_F_mcrisk_monte_carlo_var[3], random_state=_FD_F_mcrisk_monte_carlo_var[4], return_pnl=_FD_F_mcrisk_monte_carlo_var[5], numeric_mode=_FD_F_mcrisk_monte_carlo_var[6], device=_FD_F_mcrisk_monte_carlo_var[7]):
+    """Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.
+
+    Parameters
+    ----------
+    weights : array (F32)
+    mean : array (F32)
+    cov : array (F32)
+    confidence : float, default=0.99
+        The confidence level, in (0, 1).
+    n_scenarios : int, default=100000
+        Scenarios, 1 to 2**32 - 1.
+    distribution : str, default='normal'
+        'normal' or 't' (mcrisk_mcvar_dist).
+    df : float or None, default=None
+        The Student t degrees of freedom (needed with distribution='t'), positive.
+    random_state : int or None, default=None
+        The stream's seed.
+    return_pnl : bool, default=False
+        Also return the simulated P&L (Python's bool() of the value).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes value_at_risk, expected_shortfall, k, pnl
+    """
+    return _function_call(_F_mcrisk_monte_carlo_var, (('weights', weights), ('mean', mean), ('cov', cov)), (('confidence', confidence, _FD_F_mcrisk_monte_carlo_var[0]), ('n_scenarios', n_scenarios, _FD_F_mcrisk_monte_carlo_var[1]), ('distribution', distribution, _FD_F_mcrisk_monte_carlo_var[2]), ('df', df, _FD_F_mcrisk_monte_carlo_var[3]), ('random_state', random_state, _FD_F_mcrisk_monte_carlo_var[4]), ('return_pnl', return_pnl, _FD_F_mcrisk_monte_carlo_var[5]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_monte_carlo_var[6]), ('device', device, _FD_F_mcrisk_monte_carlo_var[7])))
+
+_F_mcrisk_stress_test = _Function('mcrisk.stress_test', {}, dtypes={'positions': ('F32',), 'scenarios': ('F32',)})
+_FD_F_mcrisk_stress_test = (None, None)
+
+
+def stress_test(positions, scenarios, *, numeric_mode=_FD_F_mcrisk_stress_test[0], device=_FD_F_mcrisk_stress_test[1]):
+    """The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.
+
+    Parameters
+    ----------
+    positions : array (F32)
+    scenarios : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mcrisk_stress_test, (('positions', positions), ('scenarios', scenarios)), (('numeric_mode', numeric_mode, _FD_F_mcrisk_stress_test[0]), ('device', device, _FD_F_mcrisk_stress_test[1])))
+
+_F_medimg_compute_dice = _Function('medimg.compute_dice', {}, dtypes={'y_pred': ('F32',), 'y': ('F32',)})
+_FD_F_medimg_compute_dice = (True, True, None, None, None)
+
+
+def compute_dice(y_pred, y, include_background=_FD_F_medimg_compute_dice[0], ignore_empty=_FD_F_medimg_compute_dice[1], num_classes=_FD_F_medimg_compute_dice[2], *, numeric_mode=_FD_F_medimg_compute_dice[3], device=_FD_F_medimg_compute_dice[4]):
+    """Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+
+    Parameters
+    ----------
+    y_pred : array (F32)
+    y : array (F32)
+    include_background : bool, default=True
+        Keep the first channel.
+    ignore_empty : bool, default=True
+        An empty ground truth gives NaN (True) or 1 / 0 (False).
+    num_classes : int or None, default=None
+        Only None (one-hot arrays).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_compute_dice, (('y_pred', y_pred), ('y', y)), (('include_background', include_background, _FD_F_medimg_compute_dice[0]), ('ignore_empty', ignore_empty, _FD_F_medimg_compute_dice[1]), ('num_classes', num_classes, _FD_F_medimg_compute_dice[2]), ('numeric_mode', numeric_mode, _FD_F_medimg_compute_dice[3]), ('device', device, _FD_F_medimg_compute_dice[4])))
+
+_F_medimg_compute_iou = _Function('medimg.compute_iou', {}, dtypes={'y_pred': ('F32',), 'y': ('F32',)})
+_FD_F_medimg_compute_iou = (True, True, None, None)
+
+
+def compute_iou(y_pred, y, include_background=_FD_F_medimg_compute_iou[0], ignore_empty=_FD_F_medimg_compute_iou[1], *, numeric_mode=_FD_F_medimg_compute_iou[2], device=_FD_F_medimg_compute_iou[3]):
+    """Intersection over union per batch item and class (monai.metrics.compute_iou).
+
+    Parameters
+    ----------
+    y_pred : array (F32)
+    y : array (F32)
+    include_background : bool, default=True
+        Keep the first channel.
+    ignore_empty : bool, default=True
+        An empty ground truth gives NaN (True) or 1 / 0 (False).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_compute_iou, (('y_pred', y_pred), ('y', y)), (('include_background', include_background, _FD_F_medimg_compute_iou[0]), ('ignore_empty', ignore_empty, _FD_F_medimg_compute_iou[1]), ('numeric_mode', numeric_mode, _FD_F_medimg_compute_iou[2]), ('device', device, _FD_F_medimg_compute_iou[3])))
+
+_F_medimg_get_confusion_matrix = _Function('medimg.get_confusion_matrix', {}, dtypes={'y_pred': ('F32',), 'y': ('F32',)})
+_FD_F_medimg_get_confusion_matrix = (True, None, None)
+
+
+def get_confusion_matrix(y_pred, y, include_background=_FD_F_medimg_get_confusion_matrix[0], *, numeric_mode=_FD_F_medimg_get_confusion_matrix[1], device=_FD_F_medimg_get_confusion_matrix[2]):
+    """Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).
+
+    Parameters
+    ----------
+    y_pred : array (F32)
+    y : array (F32)
+    include_background : bool, default=True
+        Keep the first channel.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_get_confusion_matrix, (('y_pred', y_pred), ('y', y)), (('include_background', include_background, _FD_F_medimg_get_confusion_matrix[0]), ('numeric_mode', numeric_mode, _FD_F_medimg_get_confusion_matrix[1]), ('device', device, _FD_F_medimg_get_confusion_matrix[2])))
+
+_F_medimg_compute_confusion_matrix_metric = _Function('medimg.compute_confusion_matrix_metric', {}, dtypes={'confusion_matrix': ('F32',)})
+_FD_F_medimg_compute_confusion_matrix_metric = (None, None)
+
+
+def compute_confusion_matrix_metric(metric_name, confusion_matrix, *, numeric_mode=_FD_F_medimg_compute_confusion_matrix_metric[0], device=_FD_F_medimg_compute_confusion_matrix_metric[1]):
+    """A rate of a confusion matrix whose last axis is [tp, fp, tn, fn]
+    (monai.metrics.compute_confusion_matrix_metric).
+
+    Parameters
+    ----------
+    confusion_matrix : array (F32)
+    metric_name : str
+        MONAI's metric name or alias ('sensitivity', 'precision', 'f1 score', ...); read by the entry.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_compute_confusion_matrix_metric, (('confusion_matrix', confusion_matrix),), (('metric_name', metric_name, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_medimg_compute_confusion_matrix_metric[0]), ('device', device, _FD_F_medimg_compute_confusion_matrix_metric[1])))
+
+_F_medimg_compute_volume_similarity = _Function('medimg.compute_volume_similarity', {}, dtypes={'y_pred': ('F32',), 'y': ('F32',)})
+_FD_F_medimg_compute_volume_similarity = (True, None, None)
+
+
+def compute_volume_similarity(y_pred, y, include_background=_FD_F_medimg_compute_volume_similarity[0], *, numeric_mode=_FD_F_medimg_compute_volume_similarity[1], device=_FD_F_medimg_compute_volume_similarity[2]):
+    """Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred
+    the source).
+
+    Parameters
+    ----------
+    y_pred : array (F32)
+    y : array (F32)
+    include_background : bool, default=True
+        Keep the first channel.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_compute_volume_similarity, (('y_pred', y_pred), ('y', y)), (('include_background', include_background, _FD_F_medimg_compute_volume_similarity[0]), ('numeric_mode', numeric_mode, _FD_F_medimg_compute_volume_similarity[1]), ('device', device, _FD_F_medimg_compute_volume_similarity[2])))
+
+_F_medimg_compute_hausdorff_distance = _Function('medimg.compute_hausdorff_distance', {'spacing': 'int|float|list|tuple|None'}, dtypes={'y_pred': ('F32',), 'y': ('F32',)})
+_FD_F_medimg_compute_hausdorff_distance = (False, 'euclidean', None, False, None, None, None)
+
+
+def compute_hausdorff_distance(y_pred, y, include_background=_FD_F_medimg_compute_hausdorff_distance[0], distance_metric=_FD_F_medimg_compute_hausdorff_distance[1], percentile=_FD_F_medimg_compute_hausdorff_distance[2], directed=_FD_F_medimg_compute_hausdorff_distance[3], spacing=_FD_F_medimg_compute_hausdorff_distance[4], *, numeric_mode=_FD_F_medimg_compute_hausdorff_distance[5], device=_FD_F_medimg_compute_hausdorff_distance[6]):
+    """Hausdorff distance between the surfaces of prediction and ground truth
+    (monai.metrics.compute_hausdorff_distance).
+
+    Parameters
+    ----------
+    y_pred : array (F32)
+    y : array (F32)
+    include_background : bool, default=False
+        Keep the first channel.
+    distance_metric : str, default='euclidean'
+        Only 'euclidean' is computed ('chessboard' and 'taxicab' are refused by the entry).
+    percentile : int or float or None, default=None
+        A percentile of the distances in [0, 100] instead of the maximum.
+    directed : bool, default=False
+        Only the prediction-to-truth direction.
+    spacing : int or float or list or tuple or None, default=None
+        The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The
+        value's kind decides: a one-element sequence for two spatial axes is refused, as Python refuses it.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_compute_hausdorff_distance, (('y_pred', y_pred), ('y', y)), (('include_background', include_background, _FD_F_medimg_compute_hausdorff_distance[0]), ('distance_metric', distance_metric, _FD_F_medimg_compute_hausdorff_distance[1]), ('percentile', percentile, _FD_F_medimg_compute_hausdorff_distance[2]), ('directed', directed, _FD_F_medimg_compute_hausdorff_distance[3]), ('spacing', spacing, _FD_F_medimg_compute_hausdorff_distance[4]), ('numeric_mode', numeric_mode, _FD_F_medimg_compute_hausdorff_distance[5]), ('device', device, _FD_F_medimg_compute_hausdorff_distance[6])))
+
+_F_medimg_compute_average_surface_distance = _Function('medimg.compute_average_surface_distance', {'spacing': 'int|float|list|tuple|None'}, dtypes={'y_pred': ('F32',), 'y': ('F32',)})
+_FD_F_medimg_compute_average_surface_distance = (False, False, 'euclidean', None, None, None)
+
+
+def compute_average_surface_distance(y_pred, y, include_background=_FD_F_medimg_compute_average_surface_distance[0], symmetric=_FD_F_medimg_compute_average_surface_distance[1], distance_metric=_FD_F_medimg_compute_average_surface_distance[2], spacing=_FD_F_medimg_compute_average_surface_distance[3], *, numeric_mode=_FD_F_medimg_compute_average_surface_distance[4], device=_FD_F_medimg_compute_average_surface_distance[5]):
+    """Average surface distance from the prediction to the ground truth
+    (monai.metrics.compute_average_surface_distance).
+
+    Parameters
+    ----------
+    y_pred : array (F32)
+    y : array (F32)
+    include_background : bool, default=False
+        Keep the first channel.
+    symmetric : bool, default=False
+        Average both directions.
+    distance_metric : str, default='euclidean'
+        Only 'euclidean' is computed.
+    spacing : int or float or list or tuple or None, default=None
+        The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The
+        value's kind decides.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_compute_average_surface_distance, (('y_pred', y_pred), ('y', y)), (('include_background', include_background, _FD_F_medimg_compute_average_surface_distance[0]), ('symmetric', symmetric, _FD_F_medimg_compute_average_surface_distance[1]), ('distance_metric', distance_metric, _FD_F_medimg_compute_average_surface_distance[2]), ('spacing', spacing, _FD_F_medimg_compute_average_surface_distance[3]), ('numeric_mode', numeric_mode, _FD_F_medimg_compute_average_surface_distance[4]), ('device', device, _FD_F_medimg_compute_average_surface_distance[5])))
+
+_F_medimg_label = _Function('medimg.label', {}, dtypes={'label_image': ('F32',)})
+_FD_F_medimg_label = (None, False, None, None, None)
+
+
+def label(label_image, background=_FD_F_medimg_label[0], return_num=_FD_F_medimg_label[1], connectivity=_FD_F_medimg_label[2], *, numeric_mode=_FD_F_medimg_label[3], device=_FD_F_medimg_label[4]):
+    """Connected-component labelling (skimage.measure.label): int64 labels and the number of components.
+
+    Parameters
+    ----------
+    label_image : array (F32)
+    background : int or float or None, default=None
+        The background value (None: 0).
+    return_num : bool, default=False
+        Also return the number of components.
+    connectivity : int or None, default=None
+        The neighbourhood: 1 to ndim steps (None: ndim).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (labels, num); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_medimg_label, (('label_image', label_image),), (('background', background, _FD_F_medimg_label[0]), ('return_num', return_num, _FD_F_medimg_label[1]), ('connectivity', connectivity, _FD_F_medimg_label[2]), ('numeric_mode', numeric_mode, _FD_F_medimg_label[3]), ('device', device, _FD_F_medimg_label[4])))
+
+_F_medimg_region_sizes = _Function('medimg.region_sizes', {}, dtypes={'label_image': ('F32',)})
+_FD_F_medimg_region_sizes = (None, None)
+
+
+def region_sizes(label_image, *, numeric_mode=_FD_F_medimg_region_sizes[0], device=_FD_F_medimg_region_sizes[1]):
+    """The voxel count of every label 0 .. max of a label image.
+
+    Parameters
+    ----------
+    label_image : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_region_sizes, (('label_image', label_image),), (('numeric_mode', numeric_mode, _FD_F_medimg_region_sizes[0]), ('device', device, _FD_F_medimg_region_sizes[1])))
+
+_F_medimg_get_largest_connected_component_mask = _Function('medimg.get_largest_connected_component_mask', {}, dtypes={'img': ('F32',)})
+_FD_F_medimg_get_largest_connected_component_mask = (None, 1, None, None)
+
+
+def get_largest_connected_component_mask(img, connectivity=_FD_F_medimg_get_largest_connected_component_mask[0], num_components=_FD_F_medimg_get_largest_connected_component_mask[1], *, numeric_mode=_FD_F_medimg_get_largest_connected_component_mask[2], device=_FD_F_medimg_get_largest_connected_component_mask[3]):
+    """The mask of the largest connected component(s) (monai get_largest_connected_component_mask).
+
+    Parameters
+    ----------
+    img : array (F32)
+    connectivity : int or None, default=None
+        The neighbourhood: 1 to ndim steps (None: ndim).
+    num_components : int, default=1
+        How many of the largest components to keep (at least 1).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_get_largest_connected_component_mask, (('img', img),), (('connectivity', connectivity, _FD_F_medimg_get_largest_connected_component_mask[0]), ('num_components', num_components, _FD_F_medimg_get_largest_connected_component_mask[1]), ('numeric_mode', numeric_mode, _FD_F_medimg_get_largest_connected_component_mask[2]), ('device', device, _FD_F_medimg_get_largest_connected_component_mask[3])))
+
+_F_medimg_binary_fill_holes = _Function('medimg.binary_fill_holes', {'output': 'None|array', 'origin': 'int|float|list|tuple'}, dtypes={'input': ('F32',), 'structure': ('F32',)})
+_FD_F_medimg_binary_fill_holes = (None, 0, None, None)
+
+
+def binary_fill_holes(input, structure=None, output=_FD_F_medimg_binary_fill_holes[0], origin=_FD_F_medimg_binary_fill_holes[1], *, numeric_mode=_FD_F_medimg_binary_fill_holes[2], device=_FD_F_medimg_binary_fill_holes[3]):
+    """Fill the holes of a binary image (scipy.ndimage.binary_fill_holes).
+
+    Parameters
+    ----------
+    input : array (F32)
+    structure : array (F32), optional
+    output : None or array, default=None
+        Only None.
+    origin : int or float or list or tuple, default=0
+        Only 0 (or one 0 per axis).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_binary_fill_holes, (('input', input), ('structure', structure)), (('output', output, _FD_F_medimg_binary_fill_holes[0]), ('origin', origin, _FD_F_medimg_binary_fill_holes[1]), ('numeric_mode', numeric_mode, _FD_F_medimg_binary_fill_holes[2]), ('device', device, _FD_F_medimg_binary_fill_holes[3])))
+
+_F_medimg_binary_erosion = _Function('medimg.binary_erosion', {'mask': 'None|array', 'output': 'None|array', 'origin': 'int|float|list|tuple'}, dtypes={'input': ('F32',), 'structure': ('F32',)})
+_FD_F_medimg_binary_erosion = (1, None, None, 0, 0, False, None, None)
+
+
+def binary_erosion(input, structure=None, iterations=_FD_F_medimg_binary_erosion[0], mask=_FD_F_medimg_binary_erosion[1], output=_FD_F_medimg_binary_erosion[2], border_value=_FD_F_medimg_binary_erosion[3], origin=_FD_F_medimg_binary_erosion[4], brute_force=_FD_F_medimg_binary_erosion[5], *, numeric_mode=_FD_F_medimg_binary_erosion[6], device=_FD_F_medimg_binary_erosion[7]):
+    """Binary erosion (scipy.ndimage.binary_erosion).
+
+    Parameters
+    ----------
+    input : array (F32)
+    structure : array (F32), optional
+    iterations : int, default=1
+        How many times the erosion is applied.
+    mask : None or array, default=None
+        Only None.
+    output : None or array, default=None
+        Only None.
+    border_value : int or bool, default=0
+        The value read outside the image (its truth).
+    origin : int or float or list or tuple, default=0
+        Only 0 (or one 0 per axis).
+    brute_force : bool, default=False
+        Accepted; every voxel is computed either way.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_binary_erosion, (('input', input), ('structure', structure)), (('iterations', iterations, _FD_F_medimg_binary_erosion[0]), ('mask', mask, _FD_F_medimg_binary_erosion[1]), ('output', output, _FD_F_medimg_binary_erosion[2]), ('border_value', border_value, _FD_F_medimg_binary_erosion[3]), ('origin', origin, _FD_F_medimg_binary_erosion[4]), ('brute_force', brute_force, _FD_F_medimg_binary_erosion[5]), ('numeric_mode', numeric_mode, _FD_F_medimg_binary_erosion[6]), ('device', device, _FD_F_medimg_binary_erosion[7])))
+
+_F_medimg_binary_dilation = _Function('medimg.binary_dilation', {'mask': 'None|array', 'output': 'None|array', 'origin': 'int|float|list|tuple'}, dtypes={'input': ('F32',), 'structure': ('F32',)})
+_FD_F_medimg_binary_dilation = (1, None, None, 0, 0, False, None, None)
+
+
+def binary_dilation(input, structure=None, iterations=_FD_F_medimg_binary_dilation[0], mask=_FD_F_medimg_binary_dilation[1], output=_FD_F_medimg_binary_dilation[2], border_value=_FD_F_medimg_binary_dilation[3], origin=_FD_F_medimg_binary_dilation[4], brute_force=_FD_F_medimg_binary_dilation[5], *, numeric_mode=_FD_F_medimg_binary_dilation[6], device=_FD_F_medimg_binary_dilation[7]):
+    """Binary dilation (scipy.ndimage.binary_dilation).
+
+    Parameters
+    ----------
+    input : array (F32)
+    structure : array (F32), optional
+    iterations : int, default=1
+        How many times the dilation is applied.
+    mask : None or array, default=None
+        Only None.
+    output : None or array, default=None
+        Only None.
+    border_value : int or bool, default=0
+        The value read outside the image (its truth).
+    origin : int or float or list or tuple, default=0
+        Only 0 (or one 0 per axis).
+    brute_force : bool, default=False
+        Accepted; every voxel is computed either way.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_binary_dilation, (('input', input), ('structure', structure)), (('iterations', iterations, _FD_F_medimg_binary_dilation[0]), ('mask', mask, _FD_F_medimg_binary_dilation[1]), ('output', output, _FD_F_medimg_binary_dilation[2]), ('border_value', border_value, _FD_F_medimg_binary_dilation[3]), ('origin', origin, _FD_F_medimg_binary_dilation[4]), ('brute_force', brute_force, _FD_F_medimg_binary_dilation[5]), ('numeric_mode', numeric_mode, _FD_F_medimg_binary_dilation[6]), ('device', device, _FD_F_medimg_binary_dilation[7])))
+
+_F_medimg_binary_opening = _Function('medimg.binary_opening', {'output': 'None|array', 'origin': 'int|float|list|tuple', 'mask': 'None|array'}, dtypes={'input': ('F32',), 'structure': ('F32',)})
+_FD_F_medimg_binary_opening = (1, None, 0, None, 0, False, None, None)
+
+
+def binary_opening(input, structure=None, iterations=_FD_F_medimg_binary_opening[0], output=_FD_F_medimg_binary_opening[1], origin=_FD_F_medimg_binary_opening[2], mask=_FD_F_medimg_binary_opening[3], border_value=_FD_F_medimg_binary_opening[4], brute_force=_FD_F_medimg_binary_opening[5], *, numeric_mode=_FD_F_medimg_binary_opening[6], device=_FD_F_medimg_binary_opening[7]):
+    """Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations.
+
+    Parameters
+    ----------
+    input : array (F32)
+    structure : array (F32), optional
+    iterations : int, default=1
+        How many erosions (then dilations).
+    output : None or array, default=None
+        Only None.
+    origin : int or float or list or tuple, default=0
+        Only 0 (or one 0 per axis).
+    mask : None or array, default=None
+        Only None.
+    border_value : int or bool, default=0
+        The value read outside the image (its truth).
+    brute_force : bool, default=False
+        Accepted; every voxel is computed either way.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_binary_opening, (('input', input), ('structure', structure)), (('iterations', iterations, _FD_F_medimg_binary_opening[0]), ('output', output, _FD_F_medimg_binary_opening[1]), ('origin', origin, _FD_F_medimg_binary_opening[2]), ('mask', mask, _FD_F_medimg_binary_opening[3]), ('border_value', border_value, _FD_F_medimg_binary_opening[4]), ('brute_force', brute_force, _FD_F_medimg_binary_opening[5]), ('numeric_mode', numeric_mode, _FD_F_medimg_binary_opening[6]), ('device', device, _FD_F_medimg_binary_opening[7])))
+
+_F_medimg_binary_closing = _Function('medimg.binary_closing', {'output': 'None|array', 'origin': 'int|float|list|tuple', 'mask': 'None|array'}, dtypes={'input': ('F32',), 'structure': ('F32',)})
+_FD_F_medimg_binary_closing = (1, None, 0, None, 0, False, None, None)
+
+
+def binary_closing(input, structure=None, iterations=_FD_F_medimg_binary_closing[0], output=_FD_F_medimg_binary_closing[1], origin=_FD_F_medimg_binary_closing[2], mask=_FD_F_medimg_binary_closing[3], border_value=_FD_F_medimg_binary_closing[4], brute_force=_FD_F_medimg_binary_closing[5], *, numeric_mode=_FD_F_medimg_binary_closing[6], device=_FD_F_medimg_binary_closing[7]):
+    """Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions.
+
+    Parameters
+    ----------
+    input : array (F32)
+    structure : array (F32), optional
+    iterations : int, default=1
+        How many dilations (then erosions).
+    output : None or array, default=None
+        Only None.
+    origin : int or float or list or tuple, default=0
+        Only 0 (or one 0 per axis).
+    mask : None or array, default=None
+        Only None.
+    border_value : int or bool, default=0
+        The value read outside the image (its truth).
+    brute_force : bool, default=False
+        Accepted; every voxel is computed either way.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_binary_closing, (('input', input), ('structure', structure)), (('iterations', iterations, _FD_F_medimg_binary_closing[0]), ('output', output, _FD_F_medimg_binary_closing[1]), ('origin', origin, _FD_F_medimg_binary_closing[2]), ('mask', mask, _FD_F_medimg_binary_closing[3]), ('border_value', border_value, _FD_F_medimg_binary_closing[4]), ('brute_force', brute_force, _FD_F_medimg_binary_closing[5]), ('numeric_mode', numeric_mode, _FD_F_medimg_binary_closing[6]), ('device', device, _FD_F_medimg_binary_closing[7])))
+
+_F_medimg_register_rigid = _Function('medimg.register_rigid', {'shrink_factors': 'int|list|tuple', 'smoothing_sigmas': 'int|float|list|tuple'}, dtypes={'fixed': ('F32',), 'moving': ('F32',)})
+_FD_F_medimg_register_rigid = ('mean_squares', 1.0, 100, [4, 2, 1], [2.0, 1.0, 0.0], None, None)
+
+
+def register_rigid(fixed, moving, metric=_FD_F_medimg_register_rigid[0], learning_rate=_FD_F_medimg_register_rigid[1], number_of_iterations=_FD_F_medimg_register_rigid[2], shrink_factors=_FD_F_medimg_register_rigid[3], smoothing_sigmas=_FD_F_medimg_register_rigid[4], *, numeric_mode=_FD_F_medimg_register_rigid[5], device=_FD_F_medimg_register_rigid[6]):
+    """Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient
+    descent).
+
+    Parameters
+    ----------
+    fixed : array (F32)
+    moving : array (F32)
+    metric : str, default='mean_squares'
+        'mean_squares' or 'correlation'.
+    learning_rate : int or float, default=1.0
+        The gradient step (positive).
+    number_of_iterations : int, default=100
+        Iterations per level (non-negative).
+    shrink_factors : int or list or tuple, default=[4, 2, 1]
+        The pyramid's shrink factor per level (1 to 8 levels).
+    smoothing_sigmas : int or float or list or tuple, default=[2.0, 1.0, 0.0]
+        The Gaussian sigma per level.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (matrix, offset, metric_values); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_medimg_register_rigid, (('fixed', fixed), ('moving', moving)), (('metric', metric, _FD_F_medimg_register_rigid[0]), ('learning_rate', learning_rate, _FD_F_medimg_register_rigid[1]), ('number_of_iterations', number_of_iterations, _FD_F_medimg_register_rigid[2]), ('shrink_factors', shrink_factors, _FD_F_medimg_register_rigid[3]), ('smoothing_sigmas', smoothing_sigmas, _FD_F_medimg_register_rigid[4]), ('numeric_mode', numeric_mode, _FD_F_medimg_register_rigid[5]), ('device', device, _FD_F_medimg_register_rigid[6])))
+
+_F_medimg_register_affine = _Function('medimg.register_affine', {'shrink_factors': 'int|list|tuple', 'smoothing_sigmas': 'int|float|list|tuple'}, dtypes={'fixed': ('F32',), 'moving': ('F32',)})
+_FD_F_medimg_register_affine = ('mean_squares', 1.0, 100, [4, 2, 1], [2.0, 1.0, 0.0], None, None)
+
+
+def register_affine(fixed, moving, metric=_FD_F_medimg_register_affine[0], learning_rate=_FD_F_medimg_register_affine[1], number_of_iterations=_FD_F_medimg_register_affine[2], shrink_factors=_FD_F_medimg_register_affine[3], smoothing_sigmas=_FD_F_medimg_register_affine[4], *, numeric_mode=_FD_F_medimg_register_affine[5], device=_FD_F_medimg_register_affine[6]):
+    """Affine registration: the matrix and translation that best map fixed onto moving.
+
+    Parameters
+    ----------
+    fixed : array (F32)
+    moving : array (F32)
+    metric : str, default='mean_squares'
+        'mean_squares' or 'correlation'.
+    learning_rate : int or float, default=1.0
+        The gradient step (positive).
+    number_of_iterations : int, default=100
+        Iterations per level (non-negative).
+    shrink_factors : int or list or tuple, default=[4, 2, 1]
+        The pyramid's shrink factor per level (1 to 8 levels).
+    smoothing_sigmas : int or float or list or tuple, default=[2.0, 1.0, 0.0]
+        The Gaussian sigma per level.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (matrix, offset, metric_values); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_medimg_register_affine, (('fixed', fixed), ('moving', moving)), (('metric', metric, _FD_F_medimg_register_affine[0]), ('learning_rate', learning_rate, _FD_F_medimg_register_affine[1]), ('number_of_iterations', number_of_iterations, _FD_F_medimg_register_affine[2]), ('shrink_factors', shrink_factors, _FD_F_medimg_register_affine[3]), ('smoothing_sigmas', smoothing_sigmas, _FD_F_medimg_register_affine[4]), ('numeric_mode', numeric_mode, _FD_F_medimg_register_affine[5]), ('device', device, _FD_F_medimg_register_affine[6])))
+
+_F_medimg_demons_registration = _Function('medimg.demons_registration', {'standard_deviations': 'int|float|list|tuple'}, dtypes={'fixed': ('F32',), 'moving': ('F32',), 'initial_displacement_field': ('F32',)})
+_FD_F_medimg_demons_registration = (50, 1.0, None, None)
+
+
+def demons_registration(fixed, moving, number_of_iterations=_FD_F_medimg_demons_registration[0], standard_deviations=_FD_F_medimg_demons_registration[1], initial_displacement_field=None, *, numeric_mode=_FD_F_medimg_demons_registration[2], device=_FD_F_medimg_demons_registration[3]):
+    """Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.
+
+    Parameters
+    ----------
+    fixed : array (F32)
+    moving : array (F32)
+    initial_displacement_field : array (F32), optional
+    number_of_iterations : int, default=50
+        Iterations (non-negative).
+    standard_deviations : int or float or list or tuple, default=1.0
+        The field's Gaussian smoothing sigma (one value for every axis).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_demons_registration, (('fixed', fixed), ('moving', moving), ('initial_displacement_field', initial_displacement_field)), (('number_of_iterations', number_of_iterations, _FD_F_medimg_demons_registration[0]), ('standard_deviations', standard_deviations, _FD_F_medimg_demons_registration[1]), ('numeric_mode', numeric_mode, _FD_F_medimg_demons_registration[2]), ('device', device, _FD_F_medimg_demons_registration[3])))
+
+_F_medimg_affine_transform = _Function('medimg.affine_transform', {'offset': 'int|float|list|tuple|array', 'output_shape': 'int|list|tuple|None', 'output': 'None|array'}, dtypes={'input': ('F32',), 'matrix': ('F32',)})
+_FD_F_medimg_affine_transform = (0.0, None, None, 3, 'constant', 0.0, True, None, None)
+
+
+def affine_transform(input, matrix, offset=_FD_F_medimg_affine_transform[0], output_shape=_FD_F_medimg_affine_transform[1], output=_FD_F_medimg_affine_transform[2], order=_FD_F_medimg_affine_transform[3], mode=_FD_F_medimg_affine_transform[4], cval=_FD_F_medimg_affine_transform[5], prefilter=_FD_F_medimg_affine_transform[6], *, numeric_mode=_FD_F_medimg_affine_transform[7], device=_FD_F_medimg_affine_transform[8]):
+    """Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o +
+    offset.
+
+    Parameters
+    ----------
+    input : array (F32)
+    matrix : array (F32)
+    offset : int or float or list or tuple or array, default=0.0
+        One value or one per axis (ignored with a homogeneous matrix).
+    output_shape : int or list or tuple or None, default=None
+        The output's lengths (None: the input's).
+    output : None or array, default=None
+        Only None.
+    order : int, default=3
+        Spline order 0 to 5.
+    mode : str, default='constant'
+        The boundary mode (scipy.ndimage's names).
+    cval : int or float, default=0.0
+        The value outside the input for the constant modes.
+    prefilter : bool, default=True
+        Apply the spline prefilter first (orders above 1).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_affine_transform, (('input', input), ('matrix', matrix)), (('offset', offset, _FD_F_medimg_affine_transform[0]), ('output_shape', output_shape, _FD_F_medimg_affine_transform[1]), ('output', output, _FD_F_medimg_affine_transform[2]), ('order', order, _FD_F_medimg_affine_transform[3]), ('mode', mode, _FD_F_medimg_affine_transform[4]), ('cval', cval, _FD_F_medimg_affine_transform[5]), ('prefilter', prefilter, _FD_F_medimg_affine_transform[6]), ('numeric_mode', numeric_mode, _FD_F_medimg_affine_transform[7]), ('device', device, _FD_F_medimg_affine_transform[8])))
+
+_F_medimg_warp = _Function('medimg.warp', {}, dtypes={'image': ('F32',), 'displacement_field': ('F32',)})
+_FD_F_medimg_warp = (1, 'constant', 0.0, True, None, None)
+
+
+def warp(image, displacement_field, order=_FD_F_medimg_warp[0], mode=_FD_F_medimg_warp[1], cval=_FD_F_medimg_warp[2], prefilter=_FD_F_medimg_warp[3], *, numeric_mode=_FD_F_medimg_warp[4], device=_FD_F_medimg_warp[5]):
+    """Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).
+
+    Parameters
+    ----------
+    image : array (F32)
+    displacement_field : array (F32)
+    order : int, default=1
+        Spline order 0 to 5.
+    mode : str, default='constant'
+        The boundary mode.
+    cval : int or float, default=0.0
+        The value outside the image for the constant modes.
+    prefilter : bool, default=True
+        Apply the spline prefilter first (orders above 1).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_warp, (('image', image), ('displacement_field', displacement_field)), (('order', order, _FD_F_medimg_warp[0]), ('mode', mode, _FD_F_medimg_warp[1]), ('cval', cval, _FD_F_medimg_warp[2]), ('prefilter', prefilter, _FD_F_medimg_warp[3]), ('numeric_mode', numeric_mode, _FD_F_medimg_warp[4]), ('device', device, _FD_F_medimg_warp[5])))
+
+_F_medimg_compose_displacement_fields = _Function('medimg.compose_displacement_fields', {}, dtypes={'first': ('F32',), 'second': ('F32',)})
+_FD_F_medimg_compose_displacement_fields = (None, None)
+
+
+def compose_displacement_fields(first, second, *, numeric_mode=_FD_F_medimg_compose_displacement_fields[0], device=_FD_F_medimg_compose_displacement_fields[1]):
+    """Compose two displacement fields: first, then second.
+
+    Parameters
+    ----------
+    first : array (F32)
+    second : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_medimg_compose_displacement_fields, (('first', first), ('second', second)), (('numeric_mode', numeric_mode, _FD_F_medimg_compose_displacement_fields[0]), ('device', device, _FD_F_medimg_compose_displacement_fields[1])))
+
+_F_metrics_r2_score = _Function('metrics.r2_score', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_r2_score = ('uniform_average', True, None, None)
+
+
+def r2_score(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_r2_score[0], force_finite=_FD_F_metrics_r2_score[1], numeric_mode=_FD_F_metrics_r2_score[2], device=_FD_F_metrics_r2_score[3]):
+    """Coefficient of determination (R^2), computed in float32 (scikit-learn's r2_score).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average', 'raw_values' (one score per output) or
+        'variance_weighted'; None is 'uniform_average'.
+    force_finite : bool, default=True
+        True: constant targets give 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or
+        -inf.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_r2_score, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_r2_score[0]), ('force_finite', force_finite, _FD_F_metrics_r2_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_r2_score[2]), ('device', device, _FD_F_metrics_r2_score[3])))
+
+_F_metrics_mean_squared_error = _Function('metrics.mean_squared_error', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_mean_squared_error = ('uniform_average', None, None)
+
+
+def mean_squared_error(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_mean_squared_error[0], numeric_mode=_FD_F_metrics_mean_squared_error[1], device=_FD_F_metrics_mean_squared_error[2]):
+    """Mean squared error, computed in float32 (scikit-learn's mean_squared_error).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_mean_squared_error, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_mean_squared_error[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_mean_squared_error[1]), ('device', device, _FD_F_metrics_mean_squared_error[2])))
+
+_F_metrics_mean_absolute_error = _Function('metrics.mean_absolute_error', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_mean_absolute_error = ('uniform_average', None, None)
+
+
+def mean_absolute_error(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_mean_absolute_error[0], numeric_mode=_FD_F_metrics_mean_absolute_error[1], device=_FD_F_metrics_mean_absolute_error[2]):
+    """Mean absolute error, computed in float32 (scikit-learn's mean_absolute_error).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_mean_absolute_error, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_mean_absolute_error[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_mean_absolute_error[1]), ('device', device, _FD_F_metrics_mean_absolute_error[2])))
+
+_F_metrics_root_mean_squared_error = _Function('metrics.root_mean_squared_error', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_root_mean_squared_error = ('uniform_average', None, None)
+
+
+def root_mean_squared_error(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_root_mean_squared_error[0], numeric_mode=_FD_F_metrics_root_mean_squared_error[1], device=_FD_F_metrics_root_mean_squared_error[2]):
+    """Root mean squared error, computed in float32 (scikit-learn's root_mean_squared_error).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_root_mean_squared_error, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_root_mean_squared_error[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_root_mean_squared_error[1]), ('device', device, _FD_F_metrics_root_mean_squared_error[2])))
+
+_F_metrics_mean_squared_log_error = _Function('metrics.mean_squared_log_error', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_mean_squared_log_error = ('uniform_average', None, None)
+
+
+def mean_squared_log_error(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_mean_squared_log_error[0], numeric_mode=_FD_F_metrics_mean_squared_log_error[1], device=_FD_F_metrics_mean_squared_log_error[2]):
+    """Mean squared logarithmic error (scikit-learn's mean_squared_log_error); values <= -1 are refused.
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (loss, losses); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_mean_squared_log_error, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_mean_squared_log_error[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_mean_squared_log_error[1]), ('device', device, _FD_F_metrics_mean_squared_log_error[2])))
+
+_F_metrics_root_mean_squared_log_error = _Function('metrics.root_mean_squared_log_error', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_root_mean_squared_log_error = ('uniform_average', None, None)
+
+
+def root_mean_squared_log_error(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_root_mean_squared_log_error[0], numeric_mode=_FD_F_metrics_root_mean_squared_log_error[1], device=_FD_F_metrics_root_mean_squared_log_error[2]):
+    """Root mean squared logarithmic error (scikit-learn's root_mean_squared_log_error).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (loss, losses); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_root_mean_squared_log_error, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_root_mean_squared_log_error[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_root_mean_squared_log_error[1]), ('device', device, _FD_F_metrics_root_mean_squared_log_error[2])))
+
+_F_metrics_mean_absolute_percentage_error = _Function('metrics.mean_absolute_percentage_error', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_mean_absolute_percentage_error = ('uniform_average', None, None)
+
+
+def mean_absolute_percentage_error(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_mean_absolute_percentage_error[0], numeric_mode=_FD_F_metrics_mean_absolute_percentage_error[1], device=_FD_F_metrics_mean_absolute_percentage_error[2]):
+    """Mean absolute percentage error (scikit-learn's mean_absolute_percentage_error).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (loss, losses); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_mean_absolute_percentage_error, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_mean_absolute_percentage_error[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_mean_absolute_percentage_error[1]), ('device', device, _FD_F_metrics_mean_absolute_percentage_error[2])))
+
+_F_metrics_median_absolute_error = _Function('metrics.median_absolute_error', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_median_absolute_error = ('uniform_average', None, None)
+
+
+def median_absolute_error(y_true, y_pred, *, multioutput=_FD_F_metrics_median_absolute_error[0], sample_weight=None, numeric_mode=_FD_F_metrics_median_absolute_error[1], device=_FD_F_metrics_median_absolute_error[2]):
+    """Median absolute error per output (scikit-learn's median_absolute_error).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (loss, losses); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_median_absolute_error, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_median_absolute_error[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_median_absolute_error[1]), ('device', device, _FD_F_metrics_median_absolute_error[2])))
+
+_F_metrics_explained_variance_score = _Function('metrics.explained_variance_score', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_explained_variance_score = ('uniform_average', True, None, None)
+
+
+def explained_variance_score(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_explained_variance_score[0], force_finite=_FD_F_metrics_explained_variance_score[1], numeric_mode=_FD_F_metrics_explained_variance_score[2], device=_FD_F_metrics_explained_variance_score[3]):
+    """Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average', 'raw_values' (one score per output) or
+        'variance_weighted'; None is 'uniform_average'.
+    force_finite : bool, default=True
+        True: constant targets give a finite score; False: scikit-learn's raw NaN or -inf.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (score, scores); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_explained_variance_score, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_explained_variance_score[0]), ('force_finite', force_finite, _FD_F_metrics_explained_variance_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_explained_variance_score[2]), ('device', device, _FD_F_metrics_explained_variance_score[3])))
+
+_F_metrics_max_error = _Function('metrics.max_error', {}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',)})
+_FD_F_metrics_max_error = (None, None)
+
+
+def max_error(y_true, y_pred, *, numeric_mode=_FD_F_metrics_max_error[0], device=_FD_F_metrics_max_error[1]):
+    """The largest absolute residual (scikit-learn's max_error; one output).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_max_error, (('y_true', y_true), ('y_pred', y_pred)), (('numeric_mode', numeric_mode, _FD_F_metrics_max_error[0]), ('device', device, _FD_F_metrics_max_error[1])))
+
+_F_metrics_mean_poisson_deviance = _Function('metrics.mean_poisson_deviance', {}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_mean_poisson_deviance = (None, None)
+
+
+def mean_poisson_deviance(y_true, y_pred, *, sample_weight=None, numeric_mode=_FD_F_metrics_mean_poisson_deviance[0], device=_FD_F_metrics_mean_poisson_deviance[1]):
+    """Mean Poisson deviance, the Tweedie deviance at power 1 (scikit-learn's mean_poisson_deviance).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_mean_poisson_deviance, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('numeric_mode', numeric_mode, _FD_F_metrics_mean_poisson_deviance[0]), ('device', device, _FD_F_metrics_mean_poisson_deviance[1])))
+
+_F_metrics_mean_gamma_deviance = _Function('metrics.mean_gamma_deviance', {}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_mean_gamma_deviance = (None, None)
+
+
+def mean_gamma_deviance(y_true, y_pred, *, sample_weight=None, numeric_mode=_FD_F_metrics_mean_gamma_deviance[0], device=_FD_F_metrics_mean_gamma_deviance[1]):
+    """Mean Gamma deviance, the Tweedie deviance at power 2 (scikit-learn's mean_gamma_deviance).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_mean_gamma_deviance, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('numeric_mode', numeric_mode, _FD_F_metrics_mean_gamma_deviance[0]), ('device', device, _FD_F_metrics_mean_gamma_deviance[1])))
+
+_F_metrics_d2_absolute_error_score = _Function('metrics.d2_absolute_error_score', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_d2_absolute_error_score = ('uniform_average', None, None)
+
+
+def d2_absolute_error_score(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_d2_absolute_error_score[0], numeric_mode=_FD_F_metrics_d2_absolute_error_score[1], device=_FD_F_metrics_d2_absolute_error_score[2]):
+    """D^2 of the absolute error, d2_pinball_score at alpha 0.5 (scikit-learn's d2_absolute_error_score).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one score per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (score, scores, warning); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_d2_absolute_error_score, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('multioutput', multioutput, _FD_F_metrics_d2_absolute_error_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_d2_absolute_error_score[1]), ('device', device, _FD_F_metrics_d2_absolute_error_score[2])))
+
+_F_metrics_mean_pinball_loss = _Function('metrics.mean_pinball_loss', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_mean_pinball_loss = (0.5, 'uniform_average', None, None)
+
+
+def mean_pinball_loss(y_true, y_pred, *, sample_weight=None, alpha=_FD_F_metrics_mean_pinball_loss[0], multioutput=_FD_F_metrics_mean_pinball_loss[1], numeric_mode=_FD_F_metrics_mean_pinball_loss[2], device=_FD_F_metrics_mean_pinball_loss[3]):
+    """Mean pinball (quantile) loss at alpha (scikit-learn's mean_pinball_loss; alpha rounded to float32).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    alpha : float or int, default=0.5
+        The quantile, in [0, 1] (read before the targets, as the door's _check_alpha).
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (loss, losses); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_mean_pinball_loss, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('alpha', alpha, _FD_F_metrics_mean_pinball_loss[0]), ('multioutput', multioutput, _FD_F_metrics_mean_pinball_loss[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_mean_pinball_loss[2]), ('device', device, _FD_F_metrics_mean_pinball_loss[3])))
+
+_F_metrics_mean_tweedie_deviance = _Function('metrics.mean_tweedie_deviance', {}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_mean_tweedie_deviance = (0, None, None)
+
+
+def mean_tweedie_deviance(y_true, y_pred, *, sample_weight=None, power=_FD_F_metrics_mean_tweedie_deviance[0], numeric_mode=_FD_F_metrics_mean_tweedie_deviance[1], device=_FD_F_metrics_mean_tweedie_deviance[2]):
+    """Mean Tweedie deviance at a power (scikit-learn's mean_tweedie_deviance; one output; power rounded to float32).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    power : int or float, default=0
+        The Tweedie power: 0 normal, 1 Poisson, 2 Gamma, (1, 2) compound, >= 2 or <= 0 the rest; (0, 1) is refused
+        after the targets.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_mean_tweedie_deviance, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('power', power, _FD_F_metrics_mean_tweedie_deviance[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_mean_tweedie_deviance[1]), ('device', device, _FD_F_metrics_mean_tweedie_deviance[2])))
+
+_F_metrics_d2_tweedie_score = _Function('metrics.d2_tweedie_score', {}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_d2_tweedie_score = (0, None, None)
+
+
+def d2_tweedie_score(y_true, y_pred, *, sample_weight=None, power=_FD_F_metrics_d2_tweedie_score[0], numeric_mode=_FD_F_metrics_d2_tweedie_score[1], device=_FD_F_metrics_d2_tweedie_score[2]):
+    """D^2 of the Tweedie deviance, 1 - dev(y, p) / dev(y, mean y) (scikit-learn's d2_tweedie_score; one output).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    power : int or float, default=0
+        The Tweedie power (as mean_tweedie_deviance).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (score, warning); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_d2_tweedie_score, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('power', power, _FD_F_metrics_d2_tweedie_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_d2_tweedie_score[1]), ('device', device, _FD_F_metrics_d2_tweedie_score[2])))
+
+_F_metrics_d2_pinball_score = _Function('metrics.d2_pinball_score', {'multioutput': 'str|array|None'}, dtypes={'y_true': ('F32',), 'y_pred': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_d2_pinball_score = (0.5, 'uniform_average', None, None)
+
+
+def d2_pinball_score(y_true, y_pred, *, sample_weight=None, alpha=_FD_F_metrics_d2_pinball_score[0], multioutput=_FD_F_metrics_d2_pinball_score[1], numeric_mode=_FD_F_metrics_d2_pinball_score[2], device=_FD_F_metrics_d2_pinball_score[3]):
+    """D^2 of the pinball loss against y_true's alpha-quantile (scikit-learn's d2_pinball_score).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_pred : array (F32)
+    sample_weight : array (F32), optional
+    alpha : float or int, default=0.5
+        The quantile, in [0, 1] (read before the targets, as the door's _check_alpha).
+    multioutput : str or array or None, default='uniform_average'
+        How to combine several outputs: 'uniform_average' or 'raw_values' (one score per output); None is
+        'uniform_average'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (score, scores, warning); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_d2_pinball_score, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('alpha', alpha, _FD_F_metrics_d2_pinball_score[0]), ('multioutput', multioutput, _FD_F_metrics_d2_pinball_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_d2_pinball_score[2]), ('device', device, _FD_F_metrics_d2_pinball_score[3])))
+
+_F_metrics_dcg_score = _Function('metrics.dcg_score', {}, dtypes={'y_true': ('F32',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_dcg_score = (None, 2, False, None, None)
+
+
+def dcg_score(y_true, y_score, *, k=_FD_F_metrics_dcg_score[0], log_base=_FD_F_metrics_dcg_score[1], sample_weight=None, ignore_ties=_FD_F_metrics_dcg_score[2], numeric_mode=_FD_F_metrics_dcg_score[3], device=_FD_F_metrics_dcg_score[4]):
+    """Discounted cumulative gain (scikit-learn's dcg_score).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    k : int or float or bool or None, default=None
+        Only the k highest scores count (None: all; int(k) of the value, as the door).
+    log_base : int or float, default=2
+        Base of the logarithm of the discount (> 0, not 1).
+    ignore_ties : bool, default=False
+        True: ties in y_score are not averaged (faster).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_dcg_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('k', k, _FD_F_metrics_dcg_score[0]), ('log_base', log_base, _FD_F_metrics_dcg_score[1]), ('ignore_ties', ignore_ties, _FD_F_metrics_dcg_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_dcg_score[3]), ('device', device, _FD_F_metrics_dcg_score[4])))
+
+_F_metrics_ndcg_score = _Function('metrics.ndcg_score', {}, dtypes={'y_true': ('F32',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_ndcg_score = (None, False, None, None)
+
+
+def ndcg_score(y_true, y_score, *, k=_FD_F_metrics_ndcg_score[0], sample_weight=None, ignore_ties=_FD_F_metrics_ndcg_score[1], numeric_mode=_FD_F_metrics_ndcg_score[2], device=_FD_F_metrics_ndcg_score[3]):
+    """Normalized discounted cumulative gain (scikit-learn's ndcg_score).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    k : int or float or bool or None, default=None
+        Only the k highest scores count (None: all; int(k) of the value, as the door).
+    ignore_ties : bool, default=False
+        True: ties in y_score are not averaged (faster).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_ndcg_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('k', k, _FD_F_metrics_ndcg_score[0]), ('ignore_ties', ignore_ties, _FD_F_metrics_ndcg_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_ndcg_score[2]), ('device', device, _FD_F_metrics_ndcg_score[3])))
+
+_F_metrics_coverage_error = _Function('metrics.coverage_error', {}, dtypes={'y_true': ('F32',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_coverage_error = (None, None)
+
+
+def coverage_error(y_true, y_score, *, sample_weight=None, numeric_mode=_FD_F_metrics_coverage_error[0], device=_FD_F_metrics_coverage_error[1]):
+    """Coverage error of a ranking of labels (scikit-learn's coverage_error).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_coverage_error, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('numeric_mode', numeric_mode, _FD_F_metrics_coverage_error[0]), ('device', device, _FD_F_metrics_coverage_error[1])))
+
+_F_metrics_label_ranking_average_precision_score = _Function('metrics.label_ranking_average_precision_score', {}, dtypes={'y_true': ('F32',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_label_ranking_average_precision_score = (None, None)
+
+
+def label_ranking_average_precision_score(y_true, y_score, *, sample_weight=None, numeric_mode=_FD_F_metrics_label_ranking_average_precision_score[0], device=_FD_F_metrics_label_ranking_average_precision_score[1]):
+    """Label ranking average precision (scikit-learn's label_ranking_average_precision_score).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_label_ranking_average_precision_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('numeric_mode', numeric_mode, _FD_F_metrics_label_ranking_average_precision_score[0]), ('device', device, _FD_F_metrics_label_ranking_average_precision_score[1])))
+
+_F_metrics_label_ranking_loss = _Function('metrics.label_ranking_loss', {}, dtypes={'y_true': ('F32',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_label_ranking_loss = (None, None)
+
+
+def label_ranking_loss(y_true, y_score, *, sample_weight=None, numeric_mode=_FD_F_metrics_label_ranking_loss[0], device=_FD_F_metrics_label_ranking_loss[1]):
+    """Label ranking loss (scikit-learn's label_ranking_loss).
+
+    Parameters
+    ----------
+    y_true : array (F32)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_label_ranking_loss, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('numeric_mode', numeric_mode, _FD_F_metrics_label_ranking_loss[0]), ('device', device, _FD_F_metrics_label_ranking_loss[1])))
+
+_F_metrics_auc = _Function('metrics.auc', {}, dtypes={'x': ('F64',), 'y': ('F64',)})
+_FD_F_metrics_auc = (None,)
+
+
+def auc(x, y, *, device=_FD_F_metrics_auc[0]):
+    """Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.
+
+    Parameters
+    ----------
+    x : array (F64)
+    y : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_auc, (('x', x), ('y', y)), (('device', device, _FD_F_metrics_auc[0]),))
+
+_F_metrics_roc_curve = _Function('metrics.roc_curve', {}, dtypes={'y_true': ('labels',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_roc_curve = (None, True, None, None)
+
+
+def roc_curve(y_true, y_score, *, pos_label=_FD_F_metrics_roc_curve[0], sample_weight=None, drop_intermediate=_FD_F_metrics_roc_curve[1], numeric_mode=_FD_F_metrics_roc_curve[2], device=_FD_F_metrics_roc_curve[3]):
+    """Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the
+    first +inf).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    pos_label : int or bool or str or None, default=None
+        The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them.
+    drop_intermediate : bool, default=True
+        Drop the thresholds that do not change the curve's shape.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (fpr, tpr, thresholds); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_roc_curve, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('pos_label', pos_label, _FD_F_metrics_roc_curve[0]), ('drop_intermediate', drop_intermediate, _FD_F_metrics_roc_curve[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_roc_curve[2]), ('device', device, _FD_F_metrics_roc_curve[3])))
+
+_F_metrics_det_curve = _Function('metrics.det_curve', {}, dtypes={'y_true': ('labels',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_det_curve = (None, False, None, None)
+
+
+def det_curve(y_true, y_score, *, pos_label=_FD_F_metrics_det_curve[0], sample_weight=None, drop_intermediate=_FD_F_metrics_det_curve[1], numeric_mode=_FD_F_metrics_det_curve[2], device=_FD_F_metrics_det_curve[3]):
+    """Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    pos_label : int or bool or str or None, default=None
+        The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them.
+    drop_intermediate : bool, default=False
+        Drop the thresholds that do not change the curve's shape.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (fpr, fnr, thresholds); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_det_curve, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('pos_label', pos_label, _FD_F_metrics_det_curve[0]), ('drop_intermediate', drop_intermediate, _FD_F_metrics_det_curve[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_det_curve[2]), ('device', device, _FD_F_metrics_det_curve[3])))
+
+_F_metrics_log_loss = _Function('metrics.log_loss', {}, dtypes={'y_true': ('labels',), 'y_pred': ('F32',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_log_loss = (True, None, None)
+
+
+def log_loss(y_true, y_pred, *, normalize=_FD_F_metrics_log_loss[0], sample_weight=None, labels=None, numeric_mode=_FD_F_metrics_log_loss[1], device=_FD_F_metrics_log_loss[2]):
+    """Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (F32)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    normalize : bool, default=True
+        True: the mean loss per sample; False: the sum (a bool only).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_log_loss, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight), ('labels', labels)), (('normalize', normalize, _FD_F_metrics_log_loss[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_log_loss[1]), ('device', device, _FD_F_metrics_log_loss[2])))
+
+_F_metrics_accuracy_score = _Function('metrics.accuracy_score', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_accuracy_score = (True, None, None)
+
+
+def accuracy_score(y_true, y_pred, *, normalize=_FD_F_metrics_accuracy_score[0], sample_weight=None, numeric_mode=_FD_F_metrics_accuracy_score[1], device=_FD_F_metrics_accuracy_score[2]):
+    """Fraction (or count) of correct labels (scikit-learn's accuracy_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    sample_weight : array (F32), optional
+    normalize : bool, default=True
+        True: the fraction of matches (the cuML count over int32 labels); False: the number of matches (integer or
+        str labels), or their summed weight.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_accuracy_score, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('normalize', normalize, _FD_F_metrics_accuracy_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_accuracy_score[1]), ('device', device, _FD_F_metrics_accuracy_score[2])))
+
+_F_metrics_confusion_matrix = _Function('metrics.confusion_matrix', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_confusion_matrix = (None, None, None)
+
+
+def confusion_matrix(y_true, y_pred, *, labels=None, sample_weight=None, normalize=_FD_F_metrics_confusion_matrix[0], numeric_mode=_FD_F_metrics_confusion_matrix[1], device=_FD_F_metrics_confusion_matrix[2]):
+    """Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    normalize : str or None, default=None
+        None: counts; 'true', 'pred', 'all': rows, columns or the whole matrix normalized.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_confusion_matrix, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('normalize', normalize, _FD_F_metrics_confusion_matrix[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_confusion_matrix[1]), ('device', device, _FD_F_metrics_confusion_matrix[2])))
+
+_F_metrics_precision_score = _Function('metrics.precision_score', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_precision_score = (1, 'binary', 'warn', None, None)
+
+
+def precision_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_precision_score[0], average=_FD_F_metrics_precision_score[1], sample_weight=None, zero_division=_FD_F_metrics_precision_score[2], numeric_mode=_FD_F_metrics_precision_score[3], device=_FD_F_metrics_precision_score[4]):
+    """Precision (scikit-learn's precision_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    pos_label : int or bool or str or None, default=1
+        The positive class of average='binary' (an int or a str, as the labels).
+    average : str or None, default='binary'
+        'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+    zero_division : str or int or float, default='warn'
+        The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_precision_score, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('pos_label', pos_label, _FD_F_metrics_precision_score[0]), ('average', average, _FD_F_metrics_precision_score[1]), ('zero_division', zero_division, _FD_F_metrics_precision_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_precision_score[3]), ('device', device, _FD_F_metrics_precision_score[4])))
+
+_F_metrics_recall_score = _Function('metrics.recall_score', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_recall_score = (1, 'binary', 'warn', None, None)
+
+
+def recall_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_recall_score[0], average=_FD_F_metrics_recall_score[1], sample_weight=None, zero_division=_FD_F_metrics_recall_score[2], numeric_mode=_FD_F_metrics_recall_score[3], device=_FD_F_metrics_recall_score[4]):
+    """Recall (scikit-learn's recall_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    pos_label : int or bool or str or None, default=1
+        The positive class of average='binary' (an int or a str, as the labels).
+    average : str or None, default='binary'
+        'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+    zero_division : str or int or float, default='warn'
+        The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_recall_score, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('pos_label', pos_label, _FD_F_metrics_recall_score[0]), ('average', average, _FD_F_metrics_recall_score[1]), ('zero_division', zero_division, _FD_F_metrics_recall_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_recall_score[3]), ('device', device, _FD_F_metrics_recall_score[4])))
+
+_F_metrics_f1_score = _Function('metrics.f1_score', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_f1_score = (1, 'binary', 'warn', None, None)
+
+
+def f1_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_f1_score[0], average=_FD_F_metrics_f1_score[1], sample_weight=None, zero_division=_FD_F_metrics_f1_score[2], numeric_mode=_FD_F_metrics_f1_score[3], device=_FD_F_metrics_f1_score[4]):
+    """F1 score (scikit-learn's f1_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    pos_label : int or bool or str or None, default=1
+        The positive class of average='binary' (an int or a str, as the labels).
+    average : str or None, default='binary'
+        'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+    zero_division : str or int or float, default='warn'
+        The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_f1_score, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('pos_label', pos_label, _FD_F_metrics_f1_score[0]), ('average', average, _FD_F_metrics_f1_score[1]), ('zero_division', zero_division, _FD_F_metrics_f1_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_f1_score[3]), ('device', device, _FD_F_metrics_f1_score[4])))
+
+_F_metrics_roc_auc_score = _Function('metrics.roc_auc_score', {}, dtypes={'y_true': ('labels',), 'y_score': ('F32',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_roc_auc_score = ('macro', None, 'raise', None, None)
+
+
+def roc_auc_score(y_true, y_score, *, average=_FD_F_metrics_roc_auc_score[0], sample_weight=None, max_fpr=_FD_F_metrics_roc_auc_score[1], multi_class=_FD_F_metrics_roc_auc_score[2], labels=None, numeric_mode=_FD_F_metrics_roc_auc_score[3], device=_FD_F_metrics_roc_auc_score[4]):
+    """Area under the ROC curve (scikit-learn's roc_auc_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_score : array (F32)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    average : str or None, default='macro'
+        'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr).
+    max_fpr : float or None, default=None
+        The partial AUC's upper false positive rate (binary targets), in (0, 1].
+    multi_class : str, default='raise'
+        'ovr' or 'ovo' for a multiclass target ('raise' refuses one; a binary target ignores it).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_roc_auc_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight), ('labels', labels)), (('average', average, _FD_F_metrics_roc_auc_score[0]), ('max_fpr', max_fpr, _FD_F_metrics_roc_auc_score[1]), ('multi_class', multi_class, _FD_F_metrics_roc_auc_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_roc_auc_score[3]), ('device', device, _FD_F_metrics_roc_auc_score[4])))
+
+_F_metrics_precision_recall_curve = _Function('metrics.precision_recall_curve', {}, dtypes={'y_true': ('labels',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_precision_recall_curve = (None, False, None, None)
+
+
+def precision_recall_curve(y_true, y_score, *, pos_label=_FD_F_metrics_precision_recall_curve[0], sample_weight=None, drop_intermediate=_FD_F_metrics_precision_recall_curve[1], numeric_mode=_FD_F_metrics_precision_recall_curve[2], device=_FD_F_metrics_precision_recall_curve[3]):
+    """Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    pos_label : int or bool or str or None, default=None
+        The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them.
+    drop_intermediate : bool, default=False
+        Drop the thresholds that do not change the curve's shape (a bool only).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (precision, recall, thresholds); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_precision_recall_curve, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('pos_label', pos_label, _FD_F_metrics_precision_recall_curve[0]), ('drop_intermediate', drop_intermediate, _FD_F_metrics_precision_recall_curve[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_precision_recall_curve[2]), ('device', device, _FD_F_metrics_precision_recall_curve[3])))
+
+_F_metrics_adjusted_rand_score = _Function('metrics.adjusted_rand_score', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_adjusted_rand_score = (None,)
+
+
+def adjusted_rand_score(labels_true, labels_pred, *, device=_FD_F_metrics_adjusted_rand_score[0]):
+    """Rand index adjusted for chance (scikit-learn's adjusted_rand_score).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_adjusted_rand_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('device', device, _FD_F_metrics_adjusted_rand_score[0]),))
+
+_F_metrics_completeness_score = _Function('metrics.completeness_score', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_completeness_score = (None,)
+
+
+def completeness_score(labels_true, labels_pred, *, device=_FD_F_metrics_completeness_score[0]):
+    """Completeness of a clustering (scikit-learn's completeness_score).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_completeness_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('device', device, _FD_F_metrics_completeness_score[0]),))
+
+_F_metrics_entropy = _Function('metrics.entropy', {}, dtypes={'clustering': ('labels',)})
+_FD_F_metrics_entropy = (None, None)
+
+
+def entropy(clustering, *, base=_FD_F_metrics_entropy[0], device=_FD_F_metrics_entropy[1]):
+    """Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.
+
+    Parameters
+    ----------
+    clustering : array (labels)
+    base : float or None, default=None
+        The logarithm's base; None: nats.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_entropy, (('clustering', clustering),), (('base', base, _FD_F_metrics_entropy[0]), ('device', device, _FD_F_metrics_entropy[1])))
+
+_F_metrics_fowlkes_mallows_score = _Function('metrics.fowlkes_mallows_score', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_fowlkes_mallows_score = ('deprecated', None)
+
+
+def fowlkes_mallows_score(labels_true, labels_pred, *, sparse=_FD_F_metrics_fowlkes_mallows_score[0], device=_FD_F_metrics_fowlkes_mallows_score[1]):
+    """Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    sparse : str or bool, default='deprecated'
+        Deprecated in scikit-learn; anything but 'deprecated' is refused.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_fowlkes_mallows_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('sparse', sparse, _FD_F_metrics_fowlkes_mallows_score[0]), ('device', device, _FD_F_metrics_fowlkes_mallows_score[1])))
+
+_F_metrics_homogeneity_completeness_v_measure = _Function('metrics.homogeneity_completeness_v_measure', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_homogeneity_completeness_v_measure = (1.0, None)
+
+
+def homogeneity_completeness_v_measure(labels_true, labels_pred, *, beta=_FD_F_metrics_homogeneity_completeness_v_measure[0], device=_FD_F_metrics_homogeneity_completeness_v_measure[1]):
+    """Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    beta : float, default=1.0
+        The weight of completeness over homogeneity in the V-measure.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (homogeneity, completeness, v_measure); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_homogeneity_completeness_v_measure, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('beta', beta, _FD_F_metrics_homogeneity_completeness_v_measure[0]), ('device', device, _FD_F_metrics_homogeneity_completeness_v_measure[1])))
+
+_F_metrics_homogeneity_score = _Function('metrics.homogeneity_score', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_homogeneity_score = (None,)
+
+
+def homogeneity_score(labels_true, labels_pred, *, device=_FD_F_metrics_homogeneity_score[0]):
+    """Homogeneity of a clustering (scikit-learn's homogeneity_score).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_homogeneity_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('device', device, _FD_F_metrics_homogeneity_score[0]),))
+
+_F_metrics_kl_divergence = _Function('metrics.kl_divergence', {}, dtypes={'P': ('F32',), 'Q': ('F32',)})
+_FD_F_metrics_kl_divergence = (None,)
+
+
+def kl_divergence(P, Q, *, device=_FD_F_metrics_kl_divergence[0]):
+    """Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).
+
+    Parameters
+    ----------
+    P : array (F32)
+    Q : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_kl_divergence, (('P', P), ('Q', Q)), (('device', device, _FD_F_metrics_kl_divergence[0]),))
+
+_F_metrics_mutual_info_score = _Function('metrics.mutual_info_score', {'contingency': 'array|None'}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_mutual_info_score = (None, None)
+
+
+def mutual_info_score(labels_true, labels_pred, *, contingency=_FD_F_metrics_mutual_info_score[0], device=_FD_F_metrics_mutual_info_score[1]):
+    """Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    contingency : array or None, default=None
+        Must be None: the contingency matrix is built here.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_mutual_info_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('contingency', contingency, _FD_F_metrics_mutual_info_score[0]), ('device', device, _FD_F_metrics_mutual_info_score[1])))
+
+_F_metrics_rand_score = _Function('metrics.rand_score', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_rand_score = (None,)
+
+
+def rand_score(labels_true, labels_pred, *, device=_FD_F_metrics_rand_score[0]):
+    """Rand index (scikit-learn's rand_score).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_rand_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('device', device, _FD_F_metrics_rand_score[0]),))
+
+_F_metrics_silhouette_samples = _Function('metrics.silhouette_samples', {}, dtypes={'X': ('F32',), 'labels': ('labels',)})
+_FD_F_metrics_silhouette_samples = ('euclidean', None, None)
+
+
+def silhouette_samples(X, labels, *, metric=_FD_F_metrics_silhouette_samples[0], chunksize=_FD_F_metrics_silhouette_samples[1], device=_FD_F_metrics_silhouette_samples[2]):
+    """Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
+
+    Parameters
+    ----------
+    X : array (F32)
+    labels : array (labels)
+    metric : str, default='euclidean'
+        'euclidean' (or 'l2', the same distance).
+    chunksize : int or None, default=None
+        Rows per distance block (None: 40000).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_silhouette_samples, (('X', X), ('labels', labels)), (('metric', metric, _FD_F_metrics_silhouette_samples[0]), ('chunksize', chunksize, _FD_F_metrics_silhouette_samples[1]), ('device', device, _FD_F_metrics_silhouette_samples[2])))
+
+_F_metrics_silhouette_score = _Function('metrics.silhouette_score', {}, dtypes={'X': ('F32',), 'labels': ('labels',)})
+_FD_F_metrics_silhouette_score = ('euclidean', None, None, None, None)
+
+
+def silhouette_score(X, labels, *, metric=_FD_F_metrics_silhouette_score[0], sample_size=_FD_F_metrics_silhouette_score[1], random_state=_FD_F_metrics_silhouette_score[2], chunksize=_FD_F_metrics_silhouette_score[3], device=_FD_F_metrics_silhouette_score[4]):
+    """Mean silhouette coefficient (scikit-learn's silhouette_score).
+
+    Parameters
+    ----------
+    X : array (F32)
+    labels : array (labels)
+    metric : str, default='euclidean'
+        'euclidean' (or 'l2', the same distance).
+    sample_size : int or None, default=None
+        Must be None: subsample X yourself.
+    random_state : int or None, default=None
+        Must be None: subsample X yourself.
+    chunksize : int or None, default=None
+        Rows per distance block (None: 40000).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_silhouette_score, (('X', X), ('labels', labels)), (('metric', metric, _FD_F_metrics_silhouette_score[0]), ('sample_size', sample_size, _FD_F_metrics_silhouette_score[1]), ('random_state', random_state, _FD_F_metrics_silhouette_score[2]), ('chunksize', chunksize, _FD_F_metrics_silhouette_score[3]), ('device', device, _FD_F_metrics_silhouette_score[4])))
+
+_F_metrics_trustworthiness = _Function('metrics.trustworthiness', {}, dtypes={'X': ('F32',), 'X_embedded': ('F32',)})
+_FD_F_metrics_trustworthiness = (5, 'euclidean', 512, None)
+
+
+def trustworthiness(X, X_embedded, *, n_neighbors=_FD_F_metrics_trustworthiness[0], metric=_FD_F_metrics_trustworthiness[1], batch_size=_FD_F_metrics_trustworthiness[2], device=_FD_F_metrics_trustworthiness[3]):
+    """How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
+
+    Parameters
+    ----------
+    X : array (F32)
+    X_embedded : array (F32)
+    n_neighbors : int, default=5
+        The neighbourhood size.
+    metric : str, default='euclidean'
+        'euclidean' only.
+    batch_size : int, default=512
+        Rows per k-NN batch (at least 1).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_trustworthiness, (('X', X), ('X_embedded', X_embedded)), (('n_neighbors', n_neighbors, _FD_F_metrics_trustworthiness[0]), ('metric', metric, _FD_F_metrics_trustworthiness[1]), ('batch_size', batch_size, _FD_F_metrics_trustworthiness[2]), ('device', device, _FD_F_metrics_trustworthiness[3])))
+
+_F_metrics_v_measure_score = _Function('metrics.v_measure_score', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_v_measure_score = (1.0, None)
+
+
+def v_measure_score(labels_true, labels_pred, *, beta=_FD_F_metrics_v_measure_score[0], device=_FD_F_metrics_v_measure_score[1]):
+    """V-measure of a clustering (scikit-learn's v_measure_score).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    beta : float, default=1.0
+        The weight of completeness over homogeneity.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_v_measure_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('beta', beta, _FD_F_metrics_v_measure_score[0]), ('device', device, _FD_F_metrics_v_measure_score[1])))
+
+_F_metrics_balanced_accuracy_score = _Function('metrics.balanced_accuracy_score', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_balanced_accuracy_score = (False, None, None)
+
+
+def balanced_accuracy_score(y_true, y_pred, *, sample_weight=None, adjusted=_FD_F_metrics_balanced_accuracy_score[0], numeric_mode=_FD_F_metrics_balanced_accuracy_score[1], device=_FD_F_metrics_balanced_accuracy_score[2]):
+    """Balanced accuracy (scikit-learn's balanced_accuracy_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    sample_weight : array (F32), optional
+    adjusted : bool, default=False
+        Rescale so chance scores 0.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_balanced_accuracy_score, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('adjusted', adjusted, _FD_F_metrics_balanced_accuracy_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_balanced_accuracy_score[1]), ('device', device, _FD_F_metrics_balanced_accuracy_score[2])))
+
+_F_metrics_class_likelihood_ratios = _Function('metrics.class_likelihood_ratios', {'replace_undefined_by': 'float|dict'}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_class_likelihood_ratios = (_NAN, None, None)
+
+
+def class_likelihood_ratios(y_true, y_pred, *, labels=None, sample_weight=None, replace_undefined_by=_FD_F_metrics_class_likelihood_ratios[0], numeric_mode=_FD_F_metrics_class_likelihood_ratios[1], device=_FD_F_metrics_class_likelihood_ratios[2]):
+    """Positive and negative likelihood ratios of a binary target (scikit-learn's class_likelihood_ratios).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    replace_undefined_by : float or dict, default=nan
+        The value of an undefined ratio: np.nan or 1.0 (a dict is not served by the C library yet).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (positive_likelihood_ratio, negative_likelihood_ratio); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_class_likelihood_ratios, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('replace_undefined_by', replace_undefined_by, _FD_F_metrics_class_likelihood_ratios[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_class_likelihood_ratios[1]), ('device', device, _FD_F_metrics_class_likelihood_ratios[2])))
+
+_F_metrics_classification_report = _Function('metrics.classification_report', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'target_names': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_classification_report = (2, False, 'warn', None, None)
+
+
+def classification_report(y_true, y_pred, *, labels=None, target_names=None, sample_weight=None, digits=_FD_F_metrics_classification_report[0], output_dict=_FD_F_metrics_classification_report[1], zero_division=_FD_F_metrics_classification_report[2], numeric_mode=_FD_F_metrics_classification_report[3], device=_FD_F_metrics_classification_report[4]):
+    """Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with
+    output_dict=True, the dict's values as named fields (scikit-learn's classification_report).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    labels : array (labels), optional
+    target_names : array (labels), optional
+    sample_weight : array (F32), optional
+    digits : int, default=2
+        Digits of the text report's numbers (unread by the dict form).
+    output_dict : bool, default=False
+        False (the default): the TEXT field 'report', formatted as Python formats it; True: the dict's values as
+        named fields.
+    zero_division : str or int or float, default='warn'
+        The value of a zero denominator: 'warn' (0 and a warning), 0.0, 1.0 or np.nan.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (report, precision, recall, f1_score, support, row_names, accuracy, micro_avg, macro_avg, weighted_avg, support_total); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_classification_report, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('target_names', target_names), ('sample_weight', sample_weight)), (('digits', digits, _FD_F_metrics_classification_report[0]), ('output_dict', output_dict, _FD_F_metrics_classification_report[1]), ('zero_division', zero_division, _FD_F_metrics_classification_report[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_classification_report[3]), ('device', device, _FD_F_metrics_classification_report[4])))
+
+_F_metrics_cohen_kappa_score = _Function('metrics.cohen_kappa_score', {}, dtypes={'y1': ('labels',), 'y2': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_cohen_kappa_score = (None, _NAN, None, None)
+
+
+def cohen_kappa_score(y1, y2, *, labels=None, weights=_FD_F_metrics_cohen_kappa_score[0], sample_weight=None, replace_undefined_by=_FD_F_metrics_cohen_kappa_score[1], numeric_mode=_FD_F_metrics_cohen_kappa_score[2], device=_FD_F_metrics_cohen_kappa_score[3]):
+    """Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score).
+
+    Parameters
+    ----------
+    y1 : array (labels)
+    y2 : array (labels)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    weights : str or None, default=None
+        None, 'linear' or 'quadratic' disagreement weights.
+    replace_undefined_by : float, default=nan
+        The answer when kappa is undefined (a number).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_cohen_kappa_score, (('y1', y1), ('y2', y2), ('labels', labels), ('sample_weight', sample_weight)), (('weights', weights, _FD_F_metrics_cohen_kappa_score[0]), ('replace_undefined_by', replace_undefined_by, _FD_F_metrics_cohen_kappa_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_cohen_kappa_score[2]), ('device', device, _FD_F_metrics_cohen_kappa_score[3])))
+
+_F_metrics_fbeta_score = _Function('metrics.fbeta_score', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_fbeta_score = (1, 'binary', 'warn', None, None)
+
+
+def fbeta_score(y_true, y_pred, *, beta, labels=None, pos_label=_FD_F_metrics_fbeta_score[0], average=_FD_F_metrics_fbeta_score[1], sample_weight=None, zero_division=_FD_F_metrics_fbeta_score[2], numeric_mode=_FD_F_metrics_fbeta_score[3], device=_FD_F_metrics_fbeta_score[4]):
+    """F-beta score (scikit-learn's fbeta_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    beta : float
+        The weight of recall (required): 0 is precision, an infinite beta recall.
+    pos_label : int or bool or str or None, default=1
+        The positive class of average='binary'.
+    average : str or None, default='binary'
+        'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel).
+    zero_division : str or int or float, default='warn'
+        The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_fbeta_score, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('beta', beta, _REQUIRED), ('pos_label', pos_label, _FD_F_metrics_fbeta_score[0]), ('average', average, _FD_F_metrics_fbeta_score[1]), ('zero_division', zero_division, _FD_F_metrics_fbeta_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_fbeta_score[3]), ('device', device, _FD_F_metrics_fbeta_score[4])))
+
+_F_metrics_hamming_loss = _Function('metrics.hamming_loss', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_hamming_loss = (None, None)
+
+
+def hamming_loss(y_true, y_pred, *, sample_weight=None, numeric_mode=_FD_F_metrics_hamming_loss[0], device=_FD_F_metrics_hamming_loss[1]):
+    """Fraction of wrong labels (scikit-learn's hamming_loss).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    sample_weight : array (F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_hamming_loss, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('numeric_mode', numeric_mode, _FD_F_metrics_hamming_loss[0]), ('device', device, _FD_F_metrics_hamming_loss[1])))
+
+_F_metrics_jaccard_score = _Function('metrics.jaccard_score', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_jaccard_score = (1, 'binary', 'warn', None, None)
+
+
+def jaccard_score(y_true, y_pred, *, labels=None, pos_label=_FD_F_metrics_jaccard_score[0], average=_FD_F_metrics_jaccard_score[1], sample_weight=None, zero_division=_FD_F_metrics_jaccard_score[2], numeric_mode=_FD_F_metrics_jaccard_score[3], device=_FD_F_metrics_jaccard_score[4]):
+    """Jaccard similarity coefficient (scikit-learn's jaccard_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    pos_label : int or bool or str or None, default=1
+        The positive class of average='binary'.
+    average : str or None, default='binary'
+        'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel).
+    zero_division : str or int or float, default='warn'
+        The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_jaccard_score, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('pos_label', pos_label, _FD_F_metrics_jaccard_score[0]), ('average', average, _FD_F_metrics_jaccard_score[1]), ('zero_division', zero_division, _FD_F_metrics_jaccard_score[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_jaccard_score[3]), ('device', device, _FD_F_metrics_jaccard_score[4])))
+
+_F_metrics_matthews_corrcoef = _Function('metrics.matthews_corrcoef', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_matthews_corrcoef = (None, None)
+
+
+def matthews_corrcoef(y_true, y_pred, *, sample_weight=None, numeric_mode=_FD_F_metrics_matthews_corrcoef[0], device=_FD_F_metrics_matthews_corrcoef[1]):
+    """Matthews correlation coefficient (scikit-learn's matthews_corrcoef).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    sample_weight : array (F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_matthews_corrcoef, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('numeric_mode', numeric_mode, _FD_F_metrics_matthews_corrcoef[0]), ('device', device, _FD_F_metrics_matthews_corrcoef[1])))
+
+_F_metrics_multilabel_confusion_matrix = _Function('metrics.multilabel_confusion_matrix', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'sample_weight': ('F32',), 'labels': ('labels',)})
+_FD_F_metrics_multilabel_confusion_matrix = (False, None, None)
+
+
+def multilabel_confusion_matrix(y_true, y_pred, *, sample_weight=None, labels=None, samplewise=_FD_F_metrics_multilabel_confusion_matrix[0], numeric_mode=_FD_F_metrics_multilabel_confusion_matrix[1], device=_FD_F_metrics_multilabel_confusion_matrix[2]):
+    """Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    sample_weight : array (F32), optional
+    labels : array (labels), optional
+    samplewise : bool, default=False
+        True is refused (multilabel targets).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_multilabel_confusion_matrix, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight), ('labels', labels)), (('samplewise', samplewise, _FD_F_metrics_multilabel_confusion_matrix[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_multilabel_confusion_matrix[1]), ('device', device, _FD_F_metrics_multilabel_confusion_matrix[2])))
+
+_F_metrics_precision_recall_fscore_support = _Function('metrics.precision_recall_fscore_support', {'warn_for': 'str|tuple|list'}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_precision_recall_fscore_support = (1.0, 1, None, None, 'warn', None, None)
+
+
+def precision_recall_fscore_support(y_true, y_pred, *, beta=_FD_F_metrics_precision_recall_fscore_support[0], labels=None, pos_label=_FD_F_metrics_precision_recall_fscore_support[1], average=_FD_F_metrics_precision_recall_fscore_support[2], warn_for=_FD_F_metrics_precision_recall_fscore_support[3], sample_weight=None, zero_division=_FD_F_metrics_precision_recall_fscore_support[4], numeric_mode=_FD_F_metrics_precision_recall_fscore_support[5], device=_FD_F_metrics_precision_recall_fscore_support[6]):
+    """Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    beta : float, default=1.0
+        The weight of recall in the F-score.
+    pos_label : int or bool or str or None, default=1
+        The positive class of average='binary'.
+    average : str or None, default=None
+        None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; 'samples' is refused (multilabel).
+    warn_for : str or tuple or list, default=None
+        The metrics whose zero-division warning is raised ('precision', 'recall', 'f-score').
+    zero_division : str or int or float, default='warn'
+        The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (precision, recall, fbeta_score, support); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_metrics_precision_recall_fscore_support, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('beta', beta, _FD_F_metrics_precision_recall_fscore_support[0]), ('pos_label', pos_label, _FD_F_metrics_precision_recall_fscore_support[1]), ('average', average, _FD_F_metrics_precision_recall_fscore_support[2]), ('warn_for', warn_for, _FD_F_metrics_precision_recall_fscore_support[3]), ('zero_division', zero_division, _FD_F_metrics_precision_recall_fscore_support[4]), ('numeric_mode', numeric_mode, _FD_F_metrics_precision_recall_fscore_support[5]), ('device', device, _FD_F_metrics_precision_recall_fscore_support[6])))
+
+_F_metrics_zero_one_loss = _Function('metrics.zero_one_loss', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_zero_one_loss = (True, None, None)
+
+
+def zero_one_loss(y_true, y_pred, *, normalize=_FD_F_metrics_zero_one_loss[0], sample_weight=None, numeric_mode=_FD_F_metrics_zero_one_loss[1], device=_FD_F_metrics_zero_one_loss[2]):
+    """Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_pred : array (labels)
+    sample_weight : array (F32), optional
+    normalize : bool, default=True
+        True: the fraction misclassified; False: their count (Python's int, unweighted) or summed weight, as
+        binary64.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_zero_one_loss, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight)), (('normalize', normalize, _FD_F_metrics_zero_one_loss[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_zero_one_loss[1]), ('device', device, _FD_F_metrics_zero_one_loss[2])))
+
+_F_metrics_average_precision_score = _Function('metrics.average_precision_score', {}, dtypes={'y_true': ('labels',), 'y_score': ('F32',), 'sample_weight': ('F32',)})
+_FD_F_metrics_average_precision_score = ('macro', 1, None, None)
+
+
+def average_precision_score(y_true, y_score, *, average=_FD_F_metrics_average_precision_score[0], pos_label=_FD_F_metrics_average_precision_score[1], sample_weight=None, numeric_mode=_FD_F_metrics_average_precision_score[2], device=_FD_F_metrics_average_precision_score[3]):
+    """Average precision from prediction scores (scikit-learn's average_precision_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    average : str or None, default='macro'
+        'macro', 'micro', 'weighted' or None (the per-class scores) for a multiclass target.
+    pos_label : int or float or bool or str or None, default=1
+        The positive class of a binary target (1 for a multiclass one).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_average_precision_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight)), (('average', average, _FD_F_metrics_average_precision_score[0]), ('pos_label', pos_label, _FD_F_metrics_average_precision_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_average_precision_score[2]), ('device', device, _FD_F_metrics_average_precision_score[3])))
+
+_F_metrics_top_k_accuracy_score = _Function('metrics.top_k_accuracy_score', {}, dtypes={'y_true': ('labels',), 'y_score': ('F32',), 'sample_weight': ('F32',), 'labels': ('labels',)})
+_FD_F_metrics_top_k_accuracy_score = (2, True, None, None)
+
+
+def top_k_accuracy_score(y_true, y_score, *, k=_FD_F_metrics_top_k_accuracy_score[0], normalize=_FD_F_metrics_top_k_accuracy_score[1], sample_weight=None, labels=None, numeric_mode=_FD_F_metrics_top_k_accuracy_score[2], device=_FD_F_metrics_top_k_accuracy_score[3]):
+    """Fraction of samples whose true label is among the k best scores (scikit-learn's top_k_accuracy_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_score : array (F32)
+    sample_weight : array (F32), optional
+    labels : array (labels), optional
+    k : int, default=2
+        How many best scores count (a positive integer).
+    normalize : bool, default=True
+        True: the fraction; False: the (weighted) count.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_top_k_accuracy_score, (('y_true', y_true), ('y_score', y_score), ('sample_weight', sample_weight), ('labels', labels)), (('k', k, _FD_F_metrics_top_k_accuracy_score[0]), ('normalize', normalize, _FD_F_metrics_top_k_accuracy_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_top_k_accuracy_score[2]), ('device', device, _FD_F_metrics_top_k_accuracy_score[3])))
+
+_F_metrics_brier_score_loss = _Function('metrics.brier_score_loss', {}, dtypes={'y_true': ('labels',), 'y_proba': ('F32',), 'sample_weight': ('F32',), 'labels': ('labels',)})
+_FD_F_metrics_brier_score_loss = (None, 'auto', None, None)
+
+
+def brier_score_loss(y_true, y_proba, *, sample_weight=None, pos_label=_FD_F_metrics_brier_score_loss[0], labels=None, scale_by_half=_FD_F_metrics_brier_score_loss[1], numeric_mode=_FD_F_metrics_brier_score_loss[2], device=_FD_F_metrics_brier_score_loss[3]):
+    """Brier score of probabilistic predictions (scikit-learn's brier_score_loss).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_proba : array (F32)
+    sample_weight : array (F32), optional
+    labels : array (labels), optional
+    pos_label : int or bool or str or None, default=None
+        The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the last class).
+    scale_by_half : str or bool, default='auto'
+        'auto' (halve for one or two columns), or a bool.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_brier_score_loss, (('y_true', y_true), ('y_proba', y_proba), ('sample_weight', sample_weight), ('labels', labels)), (('pos_label', pos_label, _FD_F_metrics_brier_score_loss[0]), ('scale_by_half', scale_by_half, _FD_F_metrics_brier_score_loss[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_brier_score_loss[2]), ('device', device, _FD_F_metrics_brier_score_loss[3])))
+
+_F_metrics_d2_brier_score = _Function('metrics.d2_brier_score', {}, dtypes={'y_true': ('labels',), 'y_proba': ('F32',), 'sample_weight': ('F32',), 'labels': ('labels',)})
+_FD_F_metrics_d2_brier_score = (None, None, None)
+
+
+def d2_brier_score(y_true, y_proba, *, sample_weight=None, pos_label=_FD_F_metrics_d2_brier_score[0], labels=None, numeric_mode=_FD_F_metrics_d2_brier_score[1], device=_FD_F_metrics_d2_brier_score[2]):
+    """D^2 of the Brier score (scikit-learn's d2_brier_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_proba : array (F32)
+    sample_weight : array (F32), optional
+    labels : array (labels), optional
+    pos_label : int or bool or str or None, default=None
+        The positive class of one-column probabilities.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_d2_brier_score, (('y_true', y_true), ('y_proba', y_proba), ('sample_weight', sample_weight), ('labels', labels)), (('pos_label', pos_label, _FD_F_metrics_d2_brier_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_d2_brier_score[1]), ('device', device, _FD_F_metrics_d2_brier_score[2])))
+
+_F_metrics_d2_log_loss_score = _Function('metrics.d2_log_loss_score', {}, dtypes={'y_true': ('labels',), 'y_proba': ('F32',), 'sample_weight': ('F32',), 'labels': ('labels',)})
+_FD_F_metrics_d2_log_loss_score = (None, None)
+
+
+def d2_log_loss_score(y_true, y_proba=None, *, sample_weight=None, labels=None, numeric_mode=_FD_F_metrics_d2_log_loss_score[0], device=_FD_F_metrics_d2_log_loss_score[1]):
+    """D^2 of the log loss (scikit-learn's d2_log_loss_score).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_proba : array (F32), optional
+    sample_weight : array (F32), optional
+    labels : array (labels), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_d2_log_loss_score, (('y_true', y_true), ('y_proba', y_proba), ('sample_weight', sample_weight), ('labels', labels)), (('numeric_mode', numeric_mode, _FD_F_metrics_d2_log_loss_score[0]), ('device', device, _FD_F_metrics_d2_log_loss_score[1])))
+
+_F_metrics_hinge_loss = _Function('metrics.hinge_loss', {}, dtypes={'y_true': ('labels',), 'pred_decision': ('F32',), 'labels': ('labels',), 'sample_weight': ('F32',)})
+_FD_F_metrics_hinge_loss = (None, None)
+
+
+def hinge_loss(y_true, pred_decision, *, labels=None, sample_weight=None, numeric_mode=_FD_F_metrics_hinge_loss[0], device=_FD_F_metrics_hinge_loss[1]):
+    """Average hinge loss of decision values (scikit-learn's hinge_loss).
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    pred_decision : array (F32)
+    labels : array (labels), optional
+    sample_weight : array (F32), optional
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_hinge_loss, (('y_true', y_true), ('pred_decision', pred_decision), ('labels', labels), ('sample_weight', sample_weight)), (('numeric_mode', numeric_mode, _FD_F_metrics_hinge_loss[0]), ('device', device, _FD_F_metrics_hinge_loss[1])))
+
+_F_metrics_adjusted_mutual_info_score = _Function('metrics.adjusted_mutual_info_score', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_adjusted_mutual_info_score = ('arithmetic', None, None)
+
+
+def adjusted_mutual_info_score(labels_true, labels_pred, *, average_method=_FD_F_metrics_adjusted_mutual_info_score[0], numeric_mode=_FD_F_metrics_adjusted_mutual_info_score[1], device=_FD_F_metrics_adjusted_mutual_info_score[2]):
+    """Mutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    average_method : str, default='arithmetic'
+        The normalizer: 'min', 'geometric', 'arithmetic' or 'max'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_adjusted_mutual_info_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('average_method', average_method, _FD_F_metrics_adjusted_mutual_info_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_adjusted_mutual_info_score[1]), ('device', device, _FD_F_metrics_adjusted_mutual_info_score[2])))
+
+_F_metrics_calinski_harabasz_score = _Function('metrics.calinski_harabasz_score', {}, dtypes={'X': ('F32',), 'labels': ('labels',)})
+_FD_F_metrics_calinski_harabasz_score = (None, None)
+
+
+def calinski_harabasz_score(X, labels, *, numeric_mode=_FD_F_metrics_calinski_harabasz_score[0], device=_FD_F_metrics_calinski_harabasz_score[1]):
+    """Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).
+
+    Parameters
+    ----------
+    X : array (F32)
+    labels : array (labels)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_calinski_harabasz_score, (('X', X), ('labels', labels)), (('numeric_mode', numeric_mode, _FD_F_metrics_calinski_harabasz_score[0]), ('device', device, _FD_F_metrics_calinski_harabasz_score[1])))
+
+_F_metrics_contingency_matrix = _Function('metrics.contingency_matrix', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_contingency_matrix = (None, False, 'int64', None, None)
+
+
+def contingency_matrix(labels_true, labels_pred, *, eps=_FD_F_metrics_contingency_matrix[0], sparse=_FD_F_metrics_contingency_matrix[1], dtype=_FD_F_metrics_contingency_matrix[2], numeric_mode=_FD_F_metrics_contingency_matrix[3], device=_FD_F_metrics_contingency_matrix[4]):
+    """Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    eps : float or None, default=None
+        Added to every cell (the matrix is then float64).
+    sparse : bool, default=False
+        True is refused (no sparse matrix type).
+    dtype : str, default='int64'
+        The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_contingency_matrix, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('eps', eps, _FD_F_metrics_contingency_matrix[0]), ('sparse', sparse, _FD_F_metrics_contingency_matrix[1]), ('dtype', dtype, _FD_F_metrics_contingency_matrix[2]), ('numeric_mode', numeric_mode, _FD_F_metrics_contingency_matrix[3]), ('device', device, _FD_F_metrics_contingency_matrix[4])))
+
+_F_metrics_davies_bouldin_score = _Function('metrics.davies_bouldin_score', {}, dtypes={'X': ('F32',), 'labels': ('labels',)})
+_FD_F_metrics_davies_bouldin_score = (None, None)
+
+
+def davies_bouldin_score(X, labels, *, numeric_mode=_FD_F_metrics_davies_bouldin_score[0], device=_FD_F_metrics_davies_bouldin_score[1]):
+    """Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
+
+    Parameters
+    ----------
+    X : array (F32)
+    labels : array (labels)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_davies_bouldin_score, (('X', X), ('labels', labels)), (('numeric_mode', numeric_mode, _FD_F_metrics_davies_bouldin_score[0]), ('device', device, _FD_F_metrics_davies_bouldin_score[1])))
+
+_F_metrics_normalized_mutual_info_score = _Function('metrics.normalized_mutual_info_score', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_normalized_mutual_info_score = ('arithmetic', None, None)
+
+
+def normalized_mutual_info_score(labels_true, labels_pred, *, average_method=_FD_F_metrics_normalized_mutual_info_score[0], numeric_mode=_FD_F_metrics_normalized_mutual_info_score[1], device=_FD_F_metrics_normalized_mutual_info_score[2]):
+    """Normalized mutual information (scikit-learn's normalized_mutual_info_score).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    average_method : str, default='arithmetic'
+        The normalizer: 'min', 'geometric', 'arithmetic' or 'max'.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_normalized_mutual_info_score, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('average_method', average_method, _FD_F_metrics_normalized_mutual_info_score[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_normalized_mutual_info_score[1]), ('device', device, _FD_F_metrics_normalized_mutual_info_score[2])))
+
+_F_metrics_pair_confusion_matrix = _Function('metrics.pair_confusion_matrix', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_FD_F_metrics_pair_confusion_matrix = (None, None)
+
+
+def pair_confusion_matrix(labels_true, labels_pred, *, numeric_mode=_FD_F_metrics_pair_confusion_matrix[0], device=_FD_F_metrics_pair_confusion_matrix[1]):
+    """Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).
+
+    Parameters
+    ----------
+    labels_true : array (labels)
+    labels_pred : array (labels)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_metrics_pair_confusion_matrix, (('labels_true', labels_true), ('labels_pred', labels_pred)), (('numeric_mode', numeric_mode, _FD_F_metrics_pair_confusion_matrix[0]), ('device', device, _FD_F_metrics_pair_confusion_matrix[1])))
+
+_F_model_selection_split_descriptor = _Function('model_selection.split_descriptor', {}, result_object=True, dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'y': ('F32', 'F64', 'I32', 'I64'), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_FD_F_model_selection_split_descriptor = (None, None, None)
+
+
+def split_descriptor(X, y, *, estimator=_FD_F_model_selection_split_descriptor[0], cv=_FD_F_model_selection_split_descriptor[1], groups=None, device=_FD_F_model_selection_split_descriptor[2]):
+    """Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the
+    fold assignment, the fold sizes, and a digest of the whole descriptor.
+
+    Parameters
+    ----------
+    X : array (F32/F64/I32/I64)
+    y : array (F32/F64/I32/I64)
+    groups : array (F32/F64/I32/I64), optional
+    estimator : estimator or None, default=None
+        The estimator given to cross_val_score; required when cv is None or an integer (a classifier's default folds
+        are stratified).
+    cv : int or estimator or None, default=None
+        The cv given to cross_val_score: None (five folds), an int, or a splitter. Precomputed folds have no value
+        form in the C library (the folds a caller holds are its own).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes schema, n_rows, n_features, X_sha256, y_sha256, groups_sha256, fold_assignment_sha256, n_folds, fold_sizes, sha256
+    """
+    return _function_call(_F_model_selection_split_descriptor, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _FD_F_model_selection_split_descriptor[0]), ('cv', cv, _FD_F_model_selection_split_descriptor[1]), ('device', device, _FD_F_model_selection_split_descriptor[2])))
+
+_F_model_selection_default_folds = _Function('model_selection.default_folds', {}, dtypes={'y': ('labels',)})
+_FD_F_model_selection_default_folds = (5, False, None)
+
+
+def default_folds(y, n_splits=_FD_F_model_selection_default_folds[0], *, classifier=_FD_F_model_selection_default_folds[1], device=_FD_F_model_selection_default_folds[2]):
+    """The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a
+    classifier, contiguous blocks of rows otherwise.
+
+    Parameters
+    ----------
+    y : array (labels)
+    n_splits : int, default=5
+        Number of folds; at least 2 and at most the number of samples.
+    classifier : bool, default=False
+        True for the stratified folds a classifier gets.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (train, train_ends, test, test_ends); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_model_selection_default_folds, (('y', y),), (('n_splits', n_splits, _FD_F_model_selection_default_folds[0]), ('classifier', classifier, _FD_F_model_selection_default_folds[1]), ('device', device, _FD_F_model_selection_default_folds[2])))
+
+_F_model_selection_check_cv = _Function('model_selection.check_cv', {}, result_object=True, dtypes={'y': ('F32', 'F64', 'I32', 'I64', 'labels')})
+_FD_F_model_selection_check_cv = (5, False, False, None, None)
+
+
+def check_cv(cv=_FD_F_model_selection_check_cv[0], y=None, *, classifier=_FD_F_model_selection_check_cv[1], shuffle=_FD_F_model_selection_check_cv[2], random_state=_FD_F_model_selection_check_cv[3], device=_FD_F_model_selection_check_cv[4]):
+    """Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with
+    discrete y; a splitter is returned as is.
+
+    Parameters
+    ----------
+    y : array (F32/F64/I32/I64/labels), optional
+    cv : int or estimator or None, default=5
+        The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds
+        have no value form in the C library.
+    classifier : bool, default=False
+        Whether the estimator is a classifier.
+    shuffle : bool, default=False
+        Passed to the KFold or StratifiedKFold built from an int.
+    random_state : int or str or None, default=None
+        Seed for that splitter, used only when shuffle is true.
+    device : str or None, default=None
+        Where the label check runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_model_selection_check_cv, (('y', y),), (('cv', cv, _FD_F_model_selection_check_cv[0]), ('classifier', classifier, _FD_F_model_selection_check_cv[1]), ('shuffle', shuffle, _FD_F_model_selection_check_cv[2]), ('random_state', random_state, _FD_F_model_selection_check_cv[3]), ('device', device, _FD_F_model_selection_check_cv[4])))
+
+_F_model_selection_train_test_split = _Function('model_selection.train_test_split', {}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64'), 'stratify': ('F32', 'F64', 'I32', 'I64', 'labels')}, lists={'arrays': 'list'}, list_outputs={'train': 'arrays_train_', 'test': 'arrays_test_'}, star='arrays')
+_FD_F_model_selection_train_test_split = (None, None, None, True, None)
+
+
+def train_test_split(*arrays, test_size=_FD_F_model_selection_train_test_split[0], train_size=_FD_F_model_selection_train_test_split[1], random_state=_FD_F_model_selection_train_test_split[2], shuffle=_FD_F_model_selection_train_test_split[3], stratify=None, device=_FD_F_model_selection_train_test_split[4]):
+    """Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify;
+    with shuffle=False the leading rows train.
+
+    Parameters
+    ----------
+    *arrays : arrays, each a positional argument (F32/F64/I32/I64)
+    stratify : array (F32/F64/I32/I64/labels), optional
+    test_size : float or int or None, default=None
+        Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when
+        both are None.
+    train_size : float or int or None, default=None
+        Fraction (rounded down) or number of rows in the training set; None the complement of test_size.
+    random_state : int or None, default=None
+        Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same
+        seed).
+    shuffle : bool, default=True
+        Whether to shuffle before splitting.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a list: for each array its train, test, in order
+    """
+    return _function_call(_F_model_selection_train_test_split, (('arrays', arrays), ('stratify', stratify)), (('test_size', test_size, _FD_F_model_selection_train_test_split[0]), ('train_size', train_size, _FD_F_model_selection_train_test_split[1]), ('random_state', random_state, _FD_F_model_selection_train_test_split[2]), ('shuffle', shuffle, _FD_F_model_selection_train_test_split[3]), ('device', device, _FD_F_model_selection_train_test_split[4])))
+
+_F_model_selection_get_scorer_names = _Function('model_selection.get_scorer_names', {})
+
+
+def get_scorer_names():
+    """The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_model_selection_get_scorer_names, (), ())
+
+_F_model_selection_get_scorer = _Function('model_selection.get_scorer', {}, result_object=True)
+
+
+def get_scorer(scoring):
+    """The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a
+    make_scorer specification (returned as is), or None.
+
+    Parameters
+    ----------
+    scoring : str or estimator or None
+        A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score).
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_model_selection_get_scorer, (), (('scoring', scoring, _REQUIRED),))
+
+_F_neuralops_gcn_conv = _Function('neuralops.gcn_conv', {}, dtypes={'x': ('F32',), 'edge_index': ('I32',), 'weight': ('F32',), 'bias': ('F32',), 'edge_weight': ('F32',)})
+_FD_F_neuralops_gcn_conv = (False, True, True, None)
+
+
+def gcn_conv(x, edge_index, weight, bias=None, *, edge_weight=None, improved=_FD_F_neuralops_gcn_conv[0], add_self_loops=_FD_F_neuralops_gcn_conv[1], normalize=_FD_F_neuralops_gcn_conv[2], device=_FD_F_neuralops_gcn_conv[3]):
+    """Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
+
+    Parameters
+    ----------
+    x : array (F32)
+    edge_index : array (I32)
+    weight : array (F32)
+    bias : array (F32), optional
+    edge_weight : array (F32), optional
+    improved : bool, default=False
+        Self loops of weight 2.
+    add_self_loops : bool, default=True
+        Add self loops (with normalize).
+    normalize : bool, default=True
+        The symmetric normalisation.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neuralops_gcn_conv, (('x', x), ('edge_index', edge_index), ('weight', weight), ('bias', bias), ('edge_weight', edge_weight)), (('improved', improved, _FD_F_neuralops_gcn_conv[0]), ('add_self_loops', add_self_loops, _FD_F_neuralops_gcn_conv[1]), ('normalize', normalize, _FD_F_neuralops_gcn_conv[2]), ('device', device, _FD_F_neuralops_gcn_conv[3])))
+
+_F_neuralops_gcn_conv_backward = _Function('neuralops.gcn_conv_backward', {}, dtypes={'grad_out': ('F32',), 'x': ('F32',), 'edge_index': ('I32',), 'weight': ('F32',), 'edge_weight': ('F32',)})
+_FD_F_neuralops_gcn_conv_backward = (True, False, True, True, None)
+
+
+def gcn_conv_backward(grad_out, x, edge_index, weight, *, bias=_FD_F_neuralops_gcn_conv_backward[0], edge_weight=None, improved=_FD_F_neuralops_gcn_conv_backward[1], add_self_loops=_FD_F_neuralops_gcn_conv_backward[2], normalize=_FD_F_neuralops_gcn_conv_backward[3], device=_FD_F_neuralops_gcn_conv_backward[4]):
+    """The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
+
+    Parameters
+    ----------
+    grad_out : array (F32)
+    x : array (F32)
+    edge_index : array (I32)
+    weight : array (F32)
+    edge_weight : array (F32), optional
+    bias : bool, default=True
+        The layer has a bias (its gradient is returned).
+    improved : bool, default=False
+        Self loops of weight 2.
+    add_self_loops : bool, default=True
+        Add self loops.
+    normalize : bool, default=True
+        The symmetric normalisation.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (grad_x, grad_weight, grad_bias); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_neuralops_gcn_conv_backward, (('grad_out', grad_out), ('x', x), ('edge_index', edge_index), ('weight', weight), ('edge_weight', edge_weight)), (('bias', bias, _FD_F_neuralops_gcn_conv_backward[0]), ('improved', improved, _FD_F_neuralops_gcn_conv_backward[1]), ('add_self_loops', add_self_loops, _FD_F_neuralops_gcn_conv_backward[2]), ('normalize', normalize, _FD_F_neuralops_gcn_conv_backward[3]), ('device', device, _FD_F_neuralops_gcn_conv_backward[4])))
+
+_F_neuralops_sage_conv_backward = _Function('neuralops.sage_conv_backward', {}, dtypes={'grad_out': ('F32',), 'x': ('F32',), 'edge_index': ('I32',), 'lin_l_weight': ('F32',), 'lin_r_weight': ('F32',)})
+_FD_F_neuralops_sage_conv_backward = (True, None)
+
+
+def sage_conv_backward(grad_out, x, edge_index, lin_l_weight, lin_r_weight, *, bias=_FD_F_neuralops_sage_conv_backward[0], device=_FD_F_neuralops_sage_conv_backward[1]):
+    """The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False),
+    grad_lin_r_weight.
+
+    Parameters
+    ----------
+    grad_out : array (F32)
+    x : array (F32)
+    edge_index : array (I32)
+    lin_l_weight : array (F32)
+    lin_r_weight : array (F32)
+    bias : bool, default=True
+        The layer has a bias (its gradient is returned).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (grad_x, grad_lin_l_weight, grad_lin_l_bias, grad_lin_r_weight); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_neuralops_sage_conv_backward, (('grad_out', grad_out), ('x', x), ('edge_index', edge_index), ('lin_l_weight', lin_l_weight), ('lin_r_weight', lin_r_weight)), (('bias', bias, _FD_F_neuralops_sage_conv_backward[0]), ('device', device, _FD_F_neuralops_sage_conv_backward[1])))
+
+_F_neuralops_gat_conv = _Function('neuralops.gat_conv', {}, dtypes={'x': ('F32',), 'edge_index': ('I32',), 'weight': ('F32',), 'att_src': ('F32',), 'att_dst': ('F32',), 'bias': ('F32',)})
+_FD_F_neuralops_gat_conv = (1, True, 0.2, True, None)
+
+
+def gat_conv(x, edge_index, weight, att_src, att_dst, bias=None, *, heads=_FD_F_neuralops_gat_conv[0], concat=_FD_F_neuralops_gat_conv[1], negative_slope=_FD_F_neuralops_gat_conv[2], add_self_loops=_FD_F_neuralops_gat_conv[3], device=_FD_F_neuralops_gat_conv[4]):
+    """Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters.
+
+    Parameters
+    ----------
+    x : array (F32)
+    edge_index : array (I32)
+    weight : array (F32)
+    att_src : array (F32)
+    att_dst : array (F32)
+    bias : array (F32), optional
+    heads : int, default=1
+        The number of heads (at least 1).
+    concat : bool, default=True
+        Concatenate the heads (else average them).
+    negative_slope : int or float, default=0.2
+        The leaky ReLU's slope (finite, at least 0).
+    add_self_loops : bool, default=True
+        Add self loops.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neuralops_gat_conv, (('x', x), ('edge_index', edge_index), ('weight', weight), ('att_src', att_src), ('att_dst', att_dst), ('bias', bias)), (('heads', heads, _FD_F_neuralops_gat_conv[0]), ('concat', concat, _FD_F_neuralops_gat_conv[1]), ('negative_slope', negative_slope, _FD_F_neuralops_gat_conv[2]), ('add_self_loops', add_self_loops, _FD_F_neuralops_gat_conv[3]), ('device', device, _FD_F_neuralops_gat_conv[4])))
+
+_F_neuralops_gat_conv_backward = _Function('neuralops.gat_conv_backward', {}, dtypes={'grad_out': ('F32',), 'x': ('F32',), 'edge_index': ('I32',), 'weight': ('F32',), 'att_src': ('F32',), 'att_dst': ('F32',)})
+_FD_F_neuralops_gat_conv_backward = (True, 1, True, 0.2, True, None)
+
+
+def gat_conv_backward(grad_out, x, edge_index, weight, att_src, att_dst, *, bias=_FD_F_neuralops_gat_conv_backward[0], heads=_FD_F_neuralops_gat_conv_backward[1], concat=_FD_F_neuralops_gat_conv_backward[2], negative_slope=_FD_F_neuralops_gat_conv_backward[3], add_self_loops=_FD_F_neuralops_gat_conv_backward[4], device=_FD_F_neuralops_gat_conv_backward[5]):
+    """The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)),
+    grad_bias (no field with bias=False).
+
+    Parameters
+    ----------
+    grad_out : array (F32)
+    x : array (F32)
+    edge_index : array (I32)
+    weight : array (F32)
+    att_src : array (F32)
+    att_dst : array (F32)
+    bias : bool, default=True
+        The layer has a bias (its gradient is returned).
+    heads : int, default=1
+        The number of heads.
+    concat : bool, default=True
+        Concatenate the heads.
+    negative_slope : int or float, default=0.2
+        The leaky ReLU's slope.
+    add_self_loops : bool, default=True
+        Add self loops.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (grad_x, grad_weight, grad_att_src, grad_att_dst, grad_bias); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_neuralops_gat_conv_backward, (('grad_out', grad_out), ('x', x), ('edge_index', edge_index), ('weight', weight), ('att_src', att_src), ('att_dst', att_dst)), (('bias', bias, _FD_F_neuralops_gat_conv_backward[0]), ('heads', heads, _FD_F_neuralops_gat_conv_backward[1]), ('concat', concat, _FD_F_neuralops_gat_conv_backward[2]), ('negative_slope', negative_slope, _FD_F_neuralops_gat_conv_backward[3]), ('add_self_loops', add_self_loops, _FD_F_neuralops_gat_conv_backward[4]), ('device', device, _FD_F_neuralops_gat_conv_backward[5])))
+
+_F_neuralops_gin_conv = _Function('neuralops.gin_conv', {}, dtypes={'x': ('F32',), 'edge_index': ('I32',), 'weight1': ('F32',), 'bias1': ('F32',), 'weight2': ('F32',), 'bias2': ('F32',)})
+_FD_F_neuralops_gin_conv = (0.0, None)
+
+
+def gin_conv(x, edge_index, weight1, bias1, weight2, bias2, *, eps=_FD_F_neuralops_gin_conv[0], device=_FD_F_neuralops_gin_conv[1]):
+    """The graph isomorphism network layer (PyTorch Geometric's GINConv with a two-layer perceptron).
+
+    Parameters
+    ----------
+    x : array (F32)
+    edge_index : array (I32)
+    weight1 : array (F32)
+    bias1 : array (F32)
+    weight2 : array (F32)
+    bias2 : array (F32)
+    eps : int or float, default=0.0
+        The self term's (1 + eps) factor (finite).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neuralops_gin_conv, (('x', x), ('edge_index', edge_index), ('weight1', weight1), ('bias1', bias1), ('weight2', weight2), ('bias2', bias2)), (('eps', eps, _FD_F_neuralops_gin_conv[0]), ('device', device, _FD_F_neuralops_gin_conv[1])))
+
+_F_neuralops_gin_conv_backward = _Function('neuralops.gin_conv_backward', {}, dtypes={'grad_out': ('F32',), 'x': ('F32',), 'edge_index': ('I32',), 'weight1': ('F32',), 'bias1': ('F32',), 'weight2': ('F32',)})
+_FD_F_neuralops_gin_conv_backward = (0.0, None)
+
+
+def gin_conv_backward(grad_out, x, edge_index, weight1, bias1, weight2, *, eps=_FD_F_neuralops_gin_conv_backward[0], device=_FD_F_neuralops_gin_conv_backward[1]):
+    """The gradients of gin_conv: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2.
+
+    Parameters
+    ----------
+    grad_out : array (F32)
+    x : array (F32)
+    edge_index : array (I32)
+    weight1 : array (F32)
+    bias1 : array (F32)
+    weight2 : array (F32)
+    eps : int or float, default=0.0
+        The self term's (1 + eps) factor.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_neuralops_gin_conv_backward, (('grad_out', grad_out), ('x', x), ('edge_index', edge_index), ('weight1', weight1), ('bias1', bias1), ('weight2', weight2)), (('eps', eps, _FD_F_neuralops_gin_conv_backward[0]), ('device', device, _FD_F_neuralops_gin_conv_backward[1])))
+
+_F_neuralops_mpnn = _Function('neuralops.mpnn', {}, dtypes={'graph': ('I32', 'I64'), 'params': ('F32', 'F64', 'I32', 'I64')}, lists={'graph': 'named', 'params': 'named'})
+_FD_F_neuralops_mpnn = (3, 3, 'mean', None)
+
+
+def mpnn(graph, params, *, steps=_FD_F_neuralops_mpnn[0], processing_steps=_FD_F_neuralops_mpnn[1], aggr=_FD_F_neuralops_mpnn[2], device=_FD_F_neuralops_mpnn[3]):
+    """The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge
+    network, GRU update, Set2Set readout).
+
+    Parameters
+    ----------
+    graph : dict of arrays (I32/I64)
+    params : dict of arrays (F32/F64/I32/I64)
+    steps : int, default=3
+        Message-passing steps (at least 0).
+    processing_steps : int, default=3
+        Set2Set steps (at least 0).
+    aggr : str, default='mean'
+        The neighbourhood aggregation.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neuralops_mpnn, (('graph', graph), ('params', params)), (('steps', steps, _FD_F_neuralops_mpnn[0]), ('processing_steps', processing_steps, _FD_F_neuralops_mpnn[1]), ('aggr', aggr, _FD_F_neuralops_mpnn[2]), ('device', device, _FD_F_neuralops_mpnn[3])))
+
+_F_neuralops_mpnn_backward = _Function('neuralops.mpnn_backward', {}, dtypes={'grad_out': ('F32',), 'graph': ('I32', 'I64'), 'params': ('F32', 'F64', 'I32', 'I64')}, lists={'graph': 'named', 'params': 'named'}, list_outputs={'grads': 'params_grads_'})
+_FD_F_neuralops_mpnn_backward = (3, 3, 'mean', None)
+
+
+def mpnn_backward(grad_out, graph, params, *, steps=_FD_F_neuralops_mpnn_backward[0], processing_steps=_FD_F_neuralops_mpnn_backward[1], aggr=_FD_F_neuralops_mpnn_backward[2], device=_FD_F_neuralops_mpnn_backward[3]):
+    """The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key
+    (Python's dict).
+
+    Parameters
+    ----------
+    grad_out : array (F32)
+    graph : dict of arrays (I32/I64)
+    params : dict of arrays (F32/F64/I32/I64)
+    steps : int, default=3
+        Message-passing steps.
+    processing_steps : int, default=3
+        Set2Set steps.
+    aggr : str, default='mean'
+        The neighbourhood aggregation.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neuralops_mpnn_backward, (('grad_out', grad_out), ('graph', graph), ('params', params)), (('steps', steps, _FD_F_neuralops_mpnn_backward[0]), ('processing_steps', processing_steps, _FD_F_neuralops_mpnn_backward[1]), ('aggr', aggr, _FD_F_neuralops_mpnn_backward[2]), ('device', device, _FD_F_neuralops_mpnn_backward[3])))
+
+_F_neuralops_spectral_conv1d = _Function('neuralops.spectral_conv1d', {}, dtypes={'x': ('F32',), 'weight': ('F32',)})
+_FD_F_neuralops_spectral_conv1d = (None,)
+
+
+def spectral_conv1d(x, weight, *, device=_FD_F_neuralops_spectral_conv1d[0]):
+    """The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).
+
+    Parameters
+    ----------
+    x : array (F32)
+    weight : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neuralops_spectral_conv1d, (('x', x), ('weight', weight)), (('device', device, _FD_F_neuralops_spectral_conv1d[0]),))
+
+_F_neuralops_spectral_conv1d_backward = _Function('neuralops.spectral_conv1d_backward', {}, dtypes={'grad_out': ('F32',), 'x': ('F32',), 'weight': ('F32',)})
+_FD_F_neuralops_spectral_conv1d_backward = (None,)
+
+
+def spectral_conv1d_backward(grad_out, x, weight, *, device=_FD_F_neuralops_spectral_conv1d_backward[0]):
+    """The gradients of spectral_conv1d: grad_x, grad_weight.
+
+    Parameters
+    ----------
+    grad_out : array (F32)
+    x : array (F32)
+    weight : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (grad_x, grad_weight); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_neuralops_spectral_conv1d_backward, (('grad_out', grad_out), ('x', x), ('weight', weight)), (('device', device, _FD_F_neuralops_spectral_conv1d_backward[0]),))
+
+_F_neuralops_spectral_conv2d = _Function('neuralops.spectral_conv2d', {}, dtypes={'x': ('F32',), 'weight': ('F32',)})
+_FD_F_neuralops_spectral_conv2d = (None,)
+
+
+def spectral_conv2d(x, weight, *, device=_FD_F_neuralops_spectral_conv2d[0]):
+    """The Fourier neural operator's spectral convolution in two dimensions (neuraloperator's SpectralConv).
+
+    Parameters
+    ----------
+    x : array (F32)
+    weight : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neuralops_spectral_conv2d, (('x', x), ('weight', weight)), (('device', device, _FD_F_neuralops_spectral_conv2d[0]),))
+
+_F_neuralops_spectral_conv2d_backward = _Function('neuralops.spectral_conv2d_backward', {}, dtypes={'grad_out': ('F32',), 'x': ('F32',), 'weight': ('F32',)})
+_FD_F_neuralops_spectral_conv2d_backward = (None,)
+
+
+def spectral_conv2d_backward(grad_out, x, weight, *, device=_FD_F_neuralops_spectral_conv2d_backward[0]):
+    """The gradients of spectral_conv2d: grad_x, grad_weight.
+
+    Parameters
+    ----------
+    grad_out : array (F32)
+    x : array (F32)
+    weight : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (grad_x, grad_weight); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_neuralops_spectral_conv2d_backward, (('grad_out', grad_out), ('x', x), ('weight', weight)), (('device', device, _FD_F_neuralops_spectral_conv2d_backward[0]),))
+
+_F_neuralops_deeponet = _Function('neuralops.deeponet', {}, dtypes={'u': ('F32',), 'y': ('F32',), 'branch_weights': ('F32', 'F64', 'I32', 'I64'), 'branch_biases': ('F32', 'F64', 'I32', 'I64'), 'trunk_weights': ('F32', 'F64', 'I32', 'I64'), 'trunk_biases': ('F32', 'F64', 'I32', 'I64')}, lists={'branch_weights': 'list', 'branch_biases': 'list', 'trunk_weights': 'list', 'trunk_biases': 'list'})
+_FD_F_neuralops_deeponet = (0.0, 'relu', None)
+
+
+def deeponet(u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias=_FD_F_neuralops_deeponet[0], *, activation=_FD_F_neuralops_deeponet[1], device=_FD_F_neuralops_deeponet[2]):
+    """DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot
+    product plus a bias.
+
+    Parameters
+    ----------
+    u : array (F32)
+    y : array (F32)
+    branch_weights : list of arrays (F32/F64/I32/I64)
+    branch_biases : list of arrays (F32/F64/I32/I64)
+    trunk_weights : list of arrays (F32/F64/I32/I64)
+    trunk_biases : list of arrays (F32/F64/I32/I64)
+    bias : int or float, default=0.0
+        The output's scalar bias (finite).
+    activation : str, default='relu'
+        The hidden layers' activation.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_neuralops_deeponet, (('u', u), ('y', y), ('branch_weights', branch_weights), ('branch_biases', branch_biases), ('trunk_weights', trunk_weights), ('trunk_biases', trunk_biases)), (('bias', bias, _FD_F_neuralops_deeponet[0]), ('activation', activation, _FD_F_neuralops_deeponet[1]), ('device', device, _FD_F_neuralops_deeponet[2])))
+
+_F_neuralops_deeponet_backward = _Function('neuralops.deeponet_backward', {}, dtypes={'grad_out': ('F32',), 'u': ('F32',), 'y': ('F32',), 'branch_weights': ('F32', 'F64', 'I32', 'I64'), 'branch_biases': ('F32', 'F64', 'I32', 'I64'), 'trunk_weights': ('F32', 'F64', 'I32', 'I64'), 'trunk_biases': ('F32', 'F64', 'I32', 'I64')}, lists={'branch_weights': 'list', 'branch_biases': 'list', 'trunk_weights': 'list', 'trunk_biases': 'list'}, list_outputs={'branch_weights': 'branch_weights_branch_weights_', 'branch_biases': 'branch_biases_branch_biases_', 'trunk_weights': 'trunk_weights_trunk_weights_', 'trunk_biases': 'trunk_biases_trunk_biases_'})
+_FD_F_neuralops_deeponet_backward = (0.0, 'relu', None)
+
+
+def deeponet_backward(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias=_FD_F_neuralops_deeponet_backward[0], *, activation=_FD_F_neuralops_deeponet_backward[1], device=_FD_F_neuralops_deeponet_backward[2]):
+    """The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
+
+    Parameters
+    ----------
+    grad_out : array (F32)
+    u : array (F32)
+    y : array (F32)
+    branch_weights : list of arrays (F32/F64/I32/I64)
+    branch_biases : list of arrays (F32/F64/I32/I64)
+    trunk_weights : list of arrays (F32/F64/I32/I64)
+    trunk_biases : list of arrays (F32/F64/I32/I64)
+    bias : int or float, default=0.0
+        The output's scalar bias.
+    activation : str, default='relu'
+        The hidden layers' activation.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (branch_weights, branch_biases, trunk_weights, trunk_biases, grad_bias); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_neuralops_deeponet_backward, (('grad_out', grad_out), ('u', u), ('y', y), ('branch_weights', branch_weights), ('branch_biases', branch_biases), ('trunk_weights', trunk_weights), ('trunk_biases', trunk_biases)), (('bias', bias, _FD_F_neuralops_deeponet_backward[0]), ('activation', activation, _FD_F_neuralops_deeponet_backward[1]), ('device', device, _FD_F_neuralops_deeponet_backward[2])))
+
+_F_optimize_solve_qp = _Function('optimize.solve_qp', {}, dtypes={'P': ('F32',), 'q': ('F32',), 'A': ('F32',), 'l': ('F32',), 'u': ('F32',)})
+_FD_F_optimize_solve_qp = (0.1, 1e-06, 1.6, 0.001, 0.001, 0.0001, 0.0001, 4000, 10, True, 25, 5.0, 25, False, False, None, None)
+
+
+def solve_qp(P, q, A=None, l=None, u=None, *, rho=_FD_F_optimize_solve_qp[0], sigma=_FD_F_optimize_solve_qp[1], alpha=_FD_F_optimize_solve_qp[2], eps_abs=_FD_F_optimize_solve_qp[3], eps_rel=_FD_F_optimize_solve_qp[4], eps_prim_inf=_FD_F_optimize_solve_qp[5], eps_dual_inf=_FD_F_optimize_solve_qp[6], max_iter=_FD_F_optimize_solve_qp[7], scaling=_FD_F_optimize_solve_qp[8], adaptive_rho=_FD_F_optimize_solve_qp[9], adaptive_rho_interval=_FD_F_optimize_solve_qp[10], adaptive_rho_tolerance=_FD_F_optimize_solve_qp[11], check_termination=_FD_F_optimize_solve_qp[12], polish=_FD_F_optimize_solve_qp[13], verbose=_FD_F_optimize_solve_qp[14], numeric_mode=_FD_F_optimize_solve_qp[15], device=_FD_F_optimize_solve_qp[16]):
+    """The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and
+    defaults).
+
+    Parameters
+    ----------
+    P : array (F32)
+    q : array (F32)
+    A : array (F32), optional
+    l : array (F32), optional
+    u : array (F32), optional
+    rho : float, default=0.1
+        The ADMM step, positive.
+    sigma : float, default=1e-06
+        The regularization, positive.
+    alpha : float, default=1.6
+        The relaxation, in (0, 2).
+    eps_abs : float, default=0.001
+        The absolute tolerance, nonnegative.
+    eps_rel : float, default=0.001
+        The relative tolerance, nonnegative (not both zero).
+    eps_prim_inf : float, default=0.0001
+        The primal infeasibility tolerance.
+    eps_dual_inf : float, default=0.0001
+        The dual infeasibility tolerance.
+    max_iter : int, default=4000
+        The most iterations, 1 to 16777216.
+    scaling : int, default=10
+        Ruiz equilibration iterations, 0 to 100.
+    adaptive_rho : bool, default=True
+        Adapt rho.
+    adaptive_rho_interval : int, default=25
+        Iterations between rho updates, positive.
+    adaptive_rho_tolerance : float, default=5.0
+        The factor rho must change by, at least 1.
+    check_termination : int, default=25
+        Iterations between termination checks, nonnegative.
+    polish : bool, default=False
+        Must be False (refused by the entry in the door's words).
+    verbose : bool, default=False
+        Must be False.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, y, status, status_val, iter, obj_val, pri_res, dua_res, rho_estimate); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_optimize_solve_qp, (('P', P), ('q', q), ('A', A), ('l', l), ('u', u)), (('rho', rho, _FD_F_optimize_solve_qp[0]), ('sigma', sigma, _FD_F_optimize_solve_qp[1]), ('alpha', alpha, _FD_F_optimize_solve_qp[2]), ('eps_abs', eps_abs, _FD_F_optimize_solve_qp[3]), ('eps_rel', eps_rel, _FD_F_optimize_solve_qp[4]), ('eps_prim_inf', eps_prim_inf, _FD_F_optimize_solve_qp[5]), ('eps_dual_inf', eps_dual_inf, _FD_F_optimize_solve_qp[6]), ('max_iter', max_iter, _FD_F_optimize_solve_qp[7]), ('scaling', scaling, _FD_F_optimize_solve_qp[8]), ('adaptive_rho', adaptive_rho, _FD_F_optimize_solve_qp[9]), ('adaptive_rho_interval', adaptive_rho_interval, _FD_F_optimize_solve_qp[10]), ('adaptive_rho_tolerance', adaptive_rho_tolerance, _FD_F_optimize_solve_qp[11]), ('check_termination', check_termination, _FD_F_optimize_solve_qp[12]), ('polish', polish, _FD_F_optimize_solve_qp[13]), ('verbose', verbose, _FD_F_optimize_solve_qp[14]), ('numeric_mode', numeric_mode, _FD_F_optimize_solve_qp[15]), ('device', device, _FD_F_optimize_solve_qp[16])))
+
+_F_optimize_linprog = _Function('optimize.linprog', {'options': 'dict|None'}, dtypes={'c': ('F64',), 'A_ub': ('F64',), 'b_ub': ('F64',), 'A_eq': ('F64',), 'b_eq': ('F64',), 'bounds': ('F64',)})
+_FD_F_optimize_linprog = ('simplex', None, None, None, None, None, None)
+
+
+def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_FD_F_optimize_linprog[0], callback=_FD_F_optimize_linprog[1], options=_FD_F_optimize_linprog[2], x0=_FD_F_optimize_linprog[3], integrality=_FD_F_optimize_linprog[4], *, numeric_mode=_FD_F_optimize_linprog[5], device=_FD_F_optimize_linprog[6]):
+    """The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the
+    revised simplex method with Bland's rule, or PDLP).
+
+    Parameters
+    ----------
+    c : array (F64)
+    A_ub : array (F64), optional
+    b_ub : array (F64), optional
+    A_eq : array (F64), optional
+    b_eq : array (F64), optional
+    bounds : array (F64), optional
+    method : str, default='simplex'
+        'simplex' (also 'revised simplex') or 'pdlp'; scipy's 'highs*' and 'interior-point' are refused by name.
+    callback : None, default=None
+        Must be None (a C caller has no callback to give).
+    options : dict or None, default=None
+        scipy's options (simplex: maxiter, tol, disp, presolve, bland; pdlp: OR-tools' names): numbers, their keys
+        lent by text (S-DICT).
+    x0 : None, default=None
+        Must be None.
+    integrality : int or None, default=None
+        None or 0 (the entry refuses any other int in the door's words).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (x, fun, status, success, message, nit, slack, con, ineqlin_marginals, eqlin_marginals); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_optimize_linprog, (('c', c), ('A_ub', A_ub), ('b_ub', b_ub), ('A_eq', A_eq), ('b_eq', b_eq), ('bounds', bounds)), (('method', method, _FD_F_optimize_linprog[0]), ('callback', callback, _FD_F_optimize_linprog[1]), ('options', options, _FD_F_optimize_linprog[2]), ('x0', x0, _FD_F_optimize_linprog[3]), ('integrality', integrality, _FD_F_optimize_linprog[4]), ('numeric_mode', numeric_mode, _FD_F_optimize_linprog[5]), ('device', device, _FD_F_optimize_linprog[6])))
+
+_F_pde_heat = _Function('pde.heat', {'dx': 'float|tuple|list'}, dtypes={'u0': ('F32',)})
+_FD_F_pde_heat = (1.0, 'periodic', 0.0, 'explicit', 20, None)
+
+
+def heat(u0, *, diffusivity, dt, steps, dx=_FD_F_pde_heat[0], bc=_FD_F_pde_heat[1], bc_value=_FD_F_pde_heat[2], method=_FD_F_pde_heat[3], iterations=_FD_F_pde_heat[4], device=_FD_F_pde_heat[5]):
+    """The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or
+    conjugate-gradient iterations).
+
+    Parameters
+    ----------
+    u0 : array (F32)
+    diffusivity : float
+        The diffusivity, finite and >= 0.
+    dt : float
+        The time step, finite and > 0.
+    steps : int
+        The number of time steps, >= 0.
+    dx : float or tuple or list, default=1.0
+        The grid spacing: one number, or one per axis (each finite and > 0).
+    bc : str, default='periodic'
+        'periodic', 'dirichlet' or 'neumann' (read by the entry: pde/pde_run.mojo pde_bc_code).
+    bc_value : float, default=0.0
+        The Dirichlet value, finite.
+    method : str, default='explicit'
+        'explicit', 'jacobi' or 'cg' (pde/pde_run.mojo pde_heat_scheme).
+    iterations : int, default=20
+        The implicit methods' iterations per step, >= 1.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_pde_heat, (('u0', u0),), (('diffusivity', diffusivity, _REQUIRED), ('dt', dt, _REQUIRED), ('steps', steps, _REQUIRED), ('dx', dx, _FD_F_pde_heat[0]), ('bc', bc, _FD_F_pde_heat[1]), ('bc_value', bc_value, _FD_F_pde_heat[2]), ('method', method, _FD_F_pde_heat[3]), ('iterations', iterations, _FD_F_pde_heat[4]), ('device', device, _FD_F_pde_heat[5])))
+
+_F_pde_advection = _Function('pde.advection', {'velocity': 'float|tuple|list', 'dx': 'float|tuple|list'}, dtypes={'u0': ('F32',)})
+_FD_F_pde_advection = (1.0, 'periodic', 0.0, 'upwind', None)
+
+
+def advection(u0, velocity, *, dt, steps, dx=_FD_F_pde_advection[0], bc=_FD_F_pde_advection[1], bc_value=_FD_F_pde_advection[2], scheme=_FD_F_pde_advection[3], device=_FD_F_pde_advection[4]):
+    """The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).
+
+    Parameters
+    ----------
+    u0 : array (F32)
+    velocity : float or tuple or list
+        The velocity: one number for every axis, or one per axis (finite).
+    dt : float
+        The time step, finite and > 0.
+    steps : int
+        The number of time steps, >= 0.
+    dx : float or tuple or list, default=1.0
+        The grid spacing: one number, or one per axis (each finite and > 0).
+    bc : str, default='periodic'
+        'periodic', 'dirichlet' or 'neumann'.
+    bc_value : float, default=0.0
+        The Dirichlet value, finite.
+    scheme : str, default='upwind'
+        'upwind' or 'lax-wendroff' (pde/pde_run.mojo pde_adv_scheme).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_pde_advection, (('u0', u0),), (('velocity', velocity, _REQUIRED), ('dt', dt, _REQUIRED), ('steps', steps, _REQUIRED), ('dx', dx, _FD_F_pde_advection[0]), ('bc', bc, _FD_F_pde_advection[1]), ('bc_value', bc_value, _FD_F_pde_advection[2]), ('scheme', scheme, _FD_F_pde_advection[3]), ('device', device, _FD_F_pde_advection[4])))
+
+_F_pde_wave = _Function('pde.wave', {'dx': 'float|tuple|list'}, dtypes={'u0': ('F32',), 'v0': ('F32',)})
+_FD_F_pde_wave = (1.0, 'periodic', 0.0, None)
+
+
+def wave(u0, *, speed, dt, steps, dx=_FD_F_pde_wave[0], v0=None, bc=_FD_F_pde_wave[1], bc_value=_FD_F_pde_wave[2], device=_FD_F_pde_wave[3]):
+    """The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme.
+
+    Parameters
+    ----------
+    u0 : array (F32)
+    v0 : array (F32), optional
+    speed : float
+        The wave speed, finite and >= 0.
+    dt : float
+        The time step, finite and > 0.
+    steps : int
+        The number of time steps, >= 0.
+    dx : float or tuple or list, default=1.0
+        The grid spacing: one number, or one per axis (each finite and > 0).
+    bc : str, default='periodic'
+        'periodic', 'dirichlet' or 'neumann'.
+    bc_value : float, default=0.0
+        The Dirichlet value, finite.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_pde_wave, (('u0', u0), ('v0', v0)), (('speed', speed, _REQUIRED), ('dt', dt, _REQUIRED), ('steps', steps, _REQUIRED), ('dx', dx, _FD_F_pde_wave[0]), ('bc', bc, _FD_F_pde_wave[1]), ('bc_value', bc_value, _FD_F_pde_wave[2]), ('device', device, _FD_F_pde_wave[3])))
+
+_F_pde_shallow_water = _Function('pde.shallow_water', {}, dtypes={'h': ('F32',), 'hu': ('F32',), 'hv': ('F32',)})
+_FD_F_pde_shallow_water = (None, 0.45, 1.0, 1.0, 9.81, 'periodic', None)
+
+
+def shallow_water(h, hu, hv, *, steps, dt=_FD_F_pde_shallow_water[0], cfl=_FD_F_pde_shallow_water[1], dx=_FD_F_pde_shallow_water[2], dy=_FD_F_pde_shallow_water[3], grav=_FD_F_pde_shallow_water[4], bc=_FD_F_pde_shallow_water[5], device=_FD_F_pde_shallow_water[6]):
+    """The 2-D shallow-water equations by a finite-volume scheme (Rusanov's flux), fixed or adaptive time step.
+
+    Parameters
+    ----------
+    h : array (F32)
+    hu : array (F32)
+    hv : array (F32)
+    steps : int
+        The number of time steps, >= 0.
+    dt : float or None, default=None
+        The fixed time step (> 0), or None for the adaptive step of cfl (float 1; int 35 is 1 when dt is not None:
+        the schema's none_flag_word, from the value's kind).
+    cfl : float, default=0.45
+        The Courant number of the adaptive step, > 0.
+    dx : float, default=1.0
+        The spacing along x, > 0.
+    dy : float, default=1.0
+        The spacing along y, > 0.
+    grav : float, default=9.81
+        Gravity, > 0.
+    bc : str, default='periodic'
+        'periodic', 'wall' or 'extrap' (Clawpack's names; pde/pde_run.mojo pde_sw_bc_code).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (h, hu, hv, t); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_pde_shallow_water, (('h', h), ('hu', hu), ('hv', hv)), (('steps', steps, _REQUIRED), ('dt', dt, _FD_F_pde_shallow_water[0]), ('cfl', cfl, _FD_F_pde_shallow_water[1]), ('dx', dx, _FD_F_pde_shallow_water[2]), ('dy', dy, _FD_F_pde_shallow_water[3]), ('grav', grav, _FD_F_pde_shallow_water[4]), ('bc', bc, _FD_F_pde_shallow_water[5]), ('device', device, _FD_F_pde_shallow_water[6])))
+
+_F_pde_spectral_poisson = _Function('pde.spectral_poisson', {'length': 'float|tuple|list'}, dtypes={'f': ('F32',)})
+_FD_F_pde_spectral_poisson = (6.283185307179586, None)
+
+
+def spectral_poisson(f, *, length=_FD_F_pde_spectral_poisson[0], device=_FD_F_pde_spectral_poisson[1]):
+    """Poisson's equation laplacian(u) = f on the periodic box by the discrete Fourier transform (the zero-mean
+    solution).
+
+    Parameters
+    ----------
+    f : array (F32)
+    length : float or tuple or list, default=6.283185307179586
+        The box's side: one number, or one per axis (each > 0).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_pde_spectral_poisson, (('f', f),), (('length', length, _FD_F_pde_spectral_poisson[0]), ('device', device, _FD_F_pde_spectral_poisson[1])))
+
+_F_pde_spectral_heat = _Function('pde.spectral_heat', {'length': 'float|tuple|list'}, dtypes={'u0': ('F32',)})
+_FD_F_pde_spectral_heat = (6.283185307179586, None)
+
+
+def spectral_heat(u0, *, diffusivity, t, length=_FD_F_pde_spectral_heat[0], device=_FD_F_pde_spectral_heat[1]):
+    """The heat equation on the periodic box, exact in time: each Fourier mode decays by exp(-diffusivity |k|^2 t).
+
+    Parameters
+    ----------
+    u0 : array (F32)
+    diffusivity : float
+        The diffusivity, >= 0.
+    t : float
+        The time, >= 0.
+    length : float or tuple or list, default=6.283185307179586
+        The box's side: one number, or one per axis (each > 0).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_pde_spectral_heat, (('u0', u0),), (('diffusivity', diffusivity, _REQUIRED), ('t', t, _REQUIRED), ('length', length, _FD_F_pde_spectral_heat[0]), ('device', device, _FD_F_pde_spectral_heat[1])))
+
+_F_pde_spectral_burgers = _Function('pde.spectral_burgers', {}, dtypes={'u0': ('F32',)})
+_FD_F_pde_spectral_burgers = (6.283185307179586, None)
+
+
+def spectral_burgers(u0, *, viscosity, dt, steps, length=_FD_F_pde_spectral_burgers[0], device=_FD_F_pde_spectral_burgers[1]):
+    """The viscous Burgers equation u_t + u u_x = viscosity u_xx on the periodic line, pseudo-spectral and dealiased by
+    the two-thirds rule.
+
+    Parameters
+    ----------
+    u0 : array (F32)
+    viscosity : float
+        The viscosity, >= 0.
+    dt : float
+        The time step, > 0.
+    steps : int
+        The number of time steps, >= 0.
+    length : float, default=6.283185307179586
+        The period, > 0.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_pde_spectral_burgers, (('u0', u0),), (('viscosity', viscosity, _REQUIRED), ('dt', dt, _REQUIRED), ('steps', steps, _REQUIRED), ('length', length, _FD_F_pde_spectral_burgers[0]), ('device', device, _FD_F_pde_spectral_burgers[1])))
+
+_F_pharmacometrics_simulate = _Function('pharmacometrics.simulate', {'terms': 'list'}, dtypes={'time': ('F32',), 'amt': ('F32',), 'id': ('I64',), 'evid': ('I32',), 'cmt': ('I32',), 'rate': ('F32',), 'ii': ('F32',), 'ss': ('I32',), 'addl': ('I32',), 'params': ('F32',), 'rate_matrix': ('F32',), 'bioavailability': ('F32',), 'lag': ('F32',), 'modeled_rate': ('F32',), 'modeled_duration': ('F32',), 'initial': ('F32',), 'term_shapes': ('I64',), 'term_indices': ('I32',), 'term_values': ('F32',)})
+_FD_F_pharmacometrics_simulate = ('linear', 'iv', None, None, 0.001, 1e-06, _INF, None, True, 100000, 1e-06, 1e-09, 1000, None, None)
+
+
+def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None, model=_FD_F_pharmacometrics_simulate[0], route=_FD_F_pharmacometrics_simulate[1], params=None, rate_matrix=None, terms=_FD_F_pharmacometrics_simulate[2], method=_FD_F_pharmacometrics_simulate[3], bioavailability=None, lag=None, modeled_rate=None, modeled_duration=None, initial=None, rtol=_FD_F_pharmacometrics_simulate[4], atol=_FD_F_pharmacometrics_simulate[5], max_step=_FD_F_pharmacometrics_simulate[6], first_step=_FD_F_pharmacometrics_simulate[7], dense_output=_FD_F_pharmacometrics_simulate[8], max_steps=_FD_F_pharmacometrics_simulate[9], ss_rtol=_FD_F_pharmacometrics_simulate[10], ss_atol=_FD_F_pharmacometrics_simulate[11], max_ss_iter=_FD_F_pharmacometrics_simulate[12], numeric_mode=_FD_F_pharmacometrics_simulate[13], device=_FD_F_pharmacometrics_simulate[14]):
+    """Simulate compartment amounts from NONMEM-style dosing and observation records.
+
+    Parameters
+    ----------
+    time : array (F32)
+    amt : array (F32), optional
+    id : array (I64), optional
+    evid : array (I32), optional
+    cmt : array (I32), optional
+    rate : array (F32), optional
+    ii : array (F32), optional
+    ss : array (I32), optional
+    addl : array (I32), optional
+    params : array (F32), optional
+    rate_matrix : array (F32), optional
+    bioavailability : array (F32), optional
+    lag : array (F32), optional
+    modeled_rate : array (F32), optional
+    modeled_duration : array (F32), optional
+    initial : array (F32), optional
+    model : str, default='linear'
+        'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral',
+        'two_compartment' or 'two_compartment_oral' (read by the entry).
+    route : str, default='iv'
+        'iv' or 'oral' (three-compartment models).
+    terms : list, default=None
+        The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'),
+        with term_shapes, term_indices and term_values; absent is Python's ().
+    method : str or None, default=None
+        'expm', 'RK45', 'BDF' or 'analytic'; None picks the model's method.
+    rtol : float, default=0.001
+        Relative tolerance, positive.
+    atol : float, default=1e-06
+        Absolute tolerance, non-negative.
+    max_step : float, default=inf
+        The largest step, positive (Python's default float('inf')).
+    first_step : float or None, default=None
+        The first step, positive; None lets the solver choose (float 4 its given word, from the value's kind).
+    dense_output : bool, default=True
+        Python's bool() of the value.
+    max_steps : int, default=100000
+        The most integration steps, positive.
+    ss_rtol : float, default=1e-06
+        Steady-state relative tolerance.
+    ss_atol : float, default=1e-09
+        Steady-state absolute tolerance.
+    max_ss_iter : int, default=1000
+        The most dosing intervals to reach steady state, positive.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (amounts, subject_starts, nfev, njev, nlu, nsteps); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_pharmacometrics_simulate, (('time', time), ('amt', amt), ('id', id), ('evid', evid), ('cmt', cmt), ('rate', rate), ('ii', ii), ('ss', ss), ('addl', addl), ('params', params), ('rate_matrix', rate_matrix), ('bioavailability', bioavailability), ('lag', lag), ('modeled_rate', modeled_rate), ('modeled_duration', modeled_duration), ('initial', initial)), (('model', model, _FD_F_pharmacometrics_simulate[0]), ('route', route, _FD_F_pharmacometrics_simulate[1]), ('terms', terms, _FD_F_pharmacometrics_simulate[2]), ('method', method, _FD_F_pharmacometrics_simulate[3]), ('rtol', rtol, _FD_F_pharmacometrics_simulate[4]), ('atol', atol, _FD_F_pharmacometrics_simulate[5]), ('max_step', max_step, _FD_F_pharmacometrics_simulate[6]), ('first_step', first_step, _FD_F_pharmacometrics_simulate[7]), ('dense_output', dense_output, _FD_F_pharmacometrics_simulate[8]), ('max_steps', max_steps, _FD_F_pharmacometrics_simulate[9]), ('ss_rtol', ss_rtol, _FD_F_pharmacometrics_simulate[10]), ('ss_atol', ss_atol, _FD_F_pharmacometrics_simulate[11]), ('max_ss_iter', max_ss_iter, _FD_F_pharmacometrics_simulate[12]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_simulate[13]), ('device', device, _FD_F_pharmacometrics_simulate[14])))
+
+_F_pharmacometrics_vpc = _Function('pharmacometrics.vpc', {'bins': 'int|array', 'pi': 'array', 'ci': 'array'}, dtypes={'time': ('F32',), 'observed': ('F32',), 'simulated': ('F32',), 'stratify': ('I32',), 'pred': ('F32',)})
+_FD_F_pharmacometrics_vpc = (10, None, None, False, 0.0, None, None, 'mean', None, None)
+
+
+def vpc(time, observed, simulated, *, bins=_FD_F_pharmacometrics_vpc[0], stratify=None, pi=_FD_F_pharmacometrics_vpc[1], ci=_FD_F_pharmacometrics_vpc[2], pred_corr=_FD_F_pharmacometrics_vpc[3], pred=None, pred_corr_lower_bnd=_FD_F_pharmacometrics_vpc[4], lloq=_FD_F_pharmacometrics_vpc[5], uloq=_FD_F_pharmacometrics_vpc[6], bin_mid=_FD_F_pharmacometrics_vpc[7], numeric_mode=_FD_F_pharmacometrics_vpc[8], device=_FD_F_pharmacometrics_vpc[9]):
+    """Visual predictive check: observed and simulated percentiles by time bin.
+
+    Parameters
+    ----------
+    time : array (F32)
+    observed : array (F32)
+    simulated : array (F32)
+    stratify : array (I32), optional
+    pred : array (F32), optional
+    bins : int or array, default=10
+        The number of equal-count bins, or the strictly increasing bin edges (int 51 the form: 0 an int, 1 the
+        edges).
+    pi : array, default=None
+        The prediction-interval levels, each in [0, 1]; absent is Python's default (0.05, 0.5, 0.95) (int 55 its
+        given word).
+    ci : array, default=None
+        The confidence levels of the simulated percentiles, each in [0, 1]; absent is Python's default (0.05, 0.5,
+        0.95) (int 56 its given word).
+    pred_corr : bool, default=False
+        Prediction-corrected VPC (needs pred); an exact bool, as the door's _pm_bool.
+    pred_corr_lower_bnd : float, default=0.0
+        The lower bound of the prediction correction.
+    lloq : float or None, default=None
+        The lower limit of quantification; None censors nothing.
+    uloq : float or None, default=None
+        The upper limit of quantification; None censors nothing.
+    bin_mid : str, default='mean'
+        'mean' (the mean time of each bin) or 'middle' (the middle of its edges).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (bin_edges, bin_count, bin_mid, obs_quantiles, sim_quantiles, sim_quantiles_ci, obs_blq_fraction, sim_blq_fraction_ci, pred_bin_median, pi, ci); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_pharmacometrics_vpc, (('time', time), ('observed', observed), ('simulated', simulated), ('stratify', stratify), ('pred', pred)), (('bins', bins, _FD_F_pharmacometrics_vpc[0]), ('pi', pi, _FD_F_pharmacometrics_vpc[1]), ('ci', ci, _FD_F_pharmacometrics_vpc[2]), ('pred_corr', pred_corr, _FD_F_pharmacometrics_vpc[3]), ('pred_corr_lower_bnd', pred_corr_lower_bnd, _FD_F_pharmacometrics_vpc[4]), ('lloq', lloq, _FD_F_pharmacometrics_vpc[5]), ('uloq', uloq, _FD_F_pharmacometrics_vpc[6]), ('bin_mid', bin_mid, _FD_F_pharmacometrics_vpc[7]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_vpc[8]), ('device', device, _FD_F_pharmacometrics_vpc[9])))
+
+_F_pharmacometrics_npde = _Function('pharmacometrics.npde', {}, dtypes={'observed': ('F32',), 'simulated': ('F32',), 'ids': ('I32',)})
+_FD_F_pharmacometrics_npde = ('cholesky', None, 'omit', True, None, None)
+
+
+def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0], lloq=_FD_F_pharmacometrics_npde[1], cens_method=_FD_F_pharmacometrics_npde[2], ties=_FD_F_pharmacometrics_npde[3], numeric_mode=_FD_F_pharmacometrics_npde[4], device=_FD_F_pharmacometrics_npde[5]):
+    """Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
+
+    Parameters
+    ----------
+    observed : array (F32)
+    simulated : array (F32)
+    ids : array (I32)
+    decorr_method : str, default='cholesky'
+        'cholesky' or 'inverse'.
+    lloq : float or None, default=None
+        The lower limit of quantification; observations below it are omitted.
+    cens_method : str, default='omit'
+        'omit'.
+    ties : bool, default=True
+        True (an exact bool, as the door's _pm_bool).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (npde, npd, pde, pd, npde_tests, npd_tests); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_pharmacometrics_npde, (('observed', observed), ('simulated', simulated), ('ids', ids)), (('decorr_method', decorr_method, _FD_F_pharmacometrics_npde[0]), ('lloq', lloq, _FD_F_pharmacometrics_npde[1]), ('cens_method', cens_method, _FD_F_pharmacometrics_npde[2]), ('ties', ties, _FD_F_pharmacometrics_npde[3]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_npde[4]), ('device', device, _FD_F_pharmacometrics_npde[5])))
+
+_F_pharmacometrics_expm = _Function('pharmacometrics.expm', {}, dtypes={'A': ('F32',)})
+_FD_F_pharmacometrics_expm = (None, None)
+
+
+def expm(A, *, numeric_mode=_FD_F_pharmacometrics_expm[0], device=_FD_F_pharmacometrics_expm[1]):
+    """Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of
+    matrices up to 17 x 17.
+
+    Parameters
+    ----------
+    A : array (F32)
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_pharmacometrics_expm, (('A', A),), (('numeric_mode', numeric_mode, _FD_F_pharmacometrics_expm[0]), ('device', device, _FD_F_pharmacometrics_expm[1])))
+
+_F_pharmacometrics_expm_multiply = _Function('pharmacometrics.expm_multiply', {'t': 'float|array|None'}, dtypes={'A': ('F32',), 'B': ('F32',), 'u': ('F32',)})
+_FD_F_pharmacometrics_expm_multiply = (None, None, None, None, None, None, None, None)
+
+
+def expm_multiply(A, B, start=_FD_F_pharmacometrics_expm_multiply[0], stop=_FD_F_pharmacometrics_expm_multiply[1], num=_FD_F_pharmacometrics_expm_multiply[2], endpoint=_FD_F_pharmacometrics_expm_multiply[3], traceA=_FD_F_pharmacometrics_expm_multiply[4], *, t=_FD_F_pharmacometrics_expm_multiply[5], u=None, numeric_mode=_FD_F_pharmacometrics_expm_multiply[6], device=_FD_F_pharmacometrics_expm_multiply[7]):
+    """The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one
+    time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
+
+    Parameters
+    ----------
+    A : array (F32)
+    B : array (F32)
+    u : array (F32), optional
+    start : float or None, default=None
+        The first time of an evenly spaced grid.
+    stop : float or None, default=None
+        The last time of the grid.
+    num : int or None, default=None
+        The number of grid times.
+    endpoint : bool or None, default=None
+        Whether stop is a grid time (None: True).
+    traceA : float or None, default=None
+        Accepted for SciPy's signature; the result does not depend on it.
+    t : float or array or None, default=None
+        The time, or a 1-D array of times, when no grid is given (None: 1).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_pharmacometrics_expm_multiply, (('A', A), ('B', B), ('u', u)), (('start', start, _FD_F_pharmacometrics_expm_multiply[0]), ('stop', stop, _FD_F_pharmacometrics_expm_multiply[1]), ('num', num, _FD_F_pharmacometrics_expm_multiply[2]), ('endpoint', endpoint, _FD_F_pharmacometrics_expm_multiply[3]), ('traceA', traceA, _FD_F_pharmacometrics_expm_multiply[4]), ('t', t, _FD_F_pharmacometrics_expm_multiply[5]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_expm_multiply[6]), ('device', device, _FD_F_pharmacometrics_expm_multiply[7])))
+
+_F_pharmacometrics_read_nmtran = _Function('pharmacometrics.read_nmtran', {}, json_outputs=('value',))
+
+
+def read_nmtran(control_stream):
+    """Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
+
+    Parameters
+    ----------
+    control_stream : str
+        The control stream's text (anything holding a newline or a '$'), or the path of its file.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_pharmacometrics_read_nmtran, (), (('control_stream', control_stream, _REQUIRED),))
+
+_F_pharmadev_nca = _Function('pharmadev.nca', {}, dtypes={'conc': ('F32',), 'time': ('F32',), 'subject': ('I64',), 'dose': ('F32',), 'duration': ('F32',)})
+_FD_F_pharmadev_nca = ('extravascular', 'lin up/log down', 3, 0.0001, False, True, None, None)
+
+
+def nca(conc, time, *, subject=None, dose=None, route=_FD_F_pharmadev_nca[0], duration=None, auc_method=_FD_F_pharmadev_nca[1], min_hl_points=_FD_F_pharmadev_nca[2], adj_r_squared_factor=_FD_F_pharmadev_nca[3], allow_tmax_in_half_life=_FD_F_pharmadev_nca[4], first_tmax=_FD_F_pharmadev_nca[5], numeric_mode=_FD_F_pharmadev_nca[6], device=_FD_F_pharmadev_nca[7]):
+    """Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).
+
+    Parameters
+    ----------
+    conc : array (F32)
+    time : array (F32)
+    subject : array (I64), optional
+    dose : array (F32), optional
+    duration : array (F32), optional
+    route : str, default='extravascular'
+        'extravascular' or 'intravascular' (read by the entry).
+    auc_method : str, default='lin up/log down'
+        'lin up/log down', 'linear' or 'lin-log'.
+    min_hl_points : int, default=3
+        The fewest points of the terminal phase, at least 3.
+    adj_r_squared_factor : float, default=0.0001
+        PKNCA's adj.r.squared tolerance, finite and non-negative.
+    allow_tmax_in_half_life : bool, default=False
+        Allow Tmax in the terminal-phase fit (Python's bool() of the value).
+    first_tmax : bool, default=True
+        The first time of the maximum, else the last (Python's bool() of the value).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (cmax, tmax, tlast, clast_obs, auclast, aumclast, lambda_z, r_squared, adj_r_squared, lambda_z_intercept, lambda_z_time_first, span_ratio, half_life, clast_pred, aucinf_obs, aucinf_pred, aucpext_obs, aucpext_pred, aumcinf_obs, aumcinf_pred, mrt_obs, cl_obs, vz_obs, vss_obs, lambda_z_n_points, subject); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_pharmadev_nca, (('conc', conc), ('time', time), ('subject', subject), ('dose', dose), ('duration', duration)), (('route', route, _FD_F_pharmadev_nca[0]), ('auc_method', auc_method, _FD_F_pharmadev_nca[1]), ('min_hl_points', min_hl_points, _FD_F_pharmadev_nca[2]), ('adj_r_squared_factor', adj_r_squared_factor, _FD_F_pharmadev_nca[3]), ('allow_tmax_in_half_life', allow_tmax_in_half_life, _FD_F_pharmadev_nca[4]), ('first_tmax', first_tmax, _FD_F_pharmadev_nca[5]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_nca[6]), ('device', device, _FD_F_pharmadev_nca[7])))
+
+_F_pharmadev_bioequivalence = _Function('pharmadev.bioequivalence', {}, dtypes={'test': ('F64',), 'reference': ('F64',), 'sequence': ('I32',)})
+_FD_F_pharmadev_bioequivalence = ('2x2', 0.05, 0.8, None, None)
+
+
+def bioequivalence(test, reference, sequence=None, *, design=_FD_F_pharmadev_bioequivalence[0], alpha=_FD_F_pharmadev_bioequivalence[1], theta1=_FD_F_pharmadev_bioequivalence[2], theta2=_FD_F_pharmadev_bioequivalence[3], device=_FD_F_pharmadev_bioequivalence[4]):
+    """Average bioequivalence by two one-sided tests on the log scale (2x2 crossover, paired or parallel).
+
+    Parameters
+    ----------
+    test : array (F64)
+    reference : array (F64)
+    sequence : array (I32), optional
+    design : str, default='2x2'
+        '2x2', 'paired' or 'parallel' (read by the entry).
+    alpha : float, default=0.05
+        The level of each one-sided test, in (0, 0.5).
+    theta1 : float, default=0.8
+        The lower limit of the ratio, in (0, 1).
+    theta2 : float or None, default=None
+        The upper limit, above 1; None is 1 / theta1 (float 3 the given flag, from the value's kind).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (point_estimate, ci_lower, ci_upper, p_lower, p_upper, p_value, log_difference, se, df, mse, cv, bioequivalent); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_pharmadev_bioequivalence, (('test', test), ('reference', reference), ('sequence', sequence)), (('design', design, _FD_F_pharmadev_bioequivalence[0]), ('alpha', alpha, _FD_F_pharmadev_bioequivalence[1]), ('theta1', theta1, _FD_F_pharmadev_bioequivalence[2]), ('theta2', theta2, _FD_F_pharmadev_bioequivalence[3]), ('device', device, _FD_F_pharmadev_bioequivalence[4])))
+
+_F_pharmadev_drm = _Function('pharmadev.drm', {}, dtypes={'dose': ('F32',), 'response': ('F32',), 'curveid': ('I64',), 'weights': ('F32',), 'start': ('F32',)})
+_FD_F_pharmadev_drm = ('LL.4', 500, 1e-06, None, None)
+
+
+def drm(dose, response, *, curveid=None, fct=_FD_F_pharmadev_drm[0], weights=None, start=None, max_it=_FD_F_pharmadev_drm[1], rel_tol=_FD_F_pharmadev_drm[2], numeric_mode=_FD_F_pharmadev_drm[3], device=_FD_F_pharmadev_drm[4]):
+    """Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Emax and sigmoid Emax models).
+
+    Parameters
+    ----------
+    dose : array (F32)
+    response : array (F32)
+    curveid : array (I64), optional
+    weights : array (F32), optional
+    start : array (F32), optional
+    fct : str, default='LL.4'
+        The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (lent to the entry, which reads it after the columns as the
+        door does).
+    max_it : int, default=500
+        The most Levenberg-Marquardt iterations, at least 1.
+    rel_tol : float, default=1e-06
+        The relative tolerance of the residual sum of squares, finite and positive.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (coefficients, standard_errors, rss, sigma, status, n_iter, df, converged, curveid); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_pharmadev_drm, (('dose', dose), ('response', response), ('curveid', curveid), ('weights', weights), ('start', start)), (('fct', fct, _FD_F_pharmadev_drm[0]), ('max_it', max_it, _FD_F_pharmadev_drm[1]), ('rel_tol', rel_tol, _FD_F_pharmadev_drm[2]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_drm[3]), ('device', device, _FD_F_pharmadev_drm[4])))
+
+_F_pharmadev_pbpk_simulate = _Function('pharmadev.pbpk_simulate', {}, dtypes={'time': ('F32',), 'amt': ('F32',), 'id': ('I64',), 'evid': ('I32',), 'cmt': ('I32',), 'rate': ('F32',), 'ii': ('F32',), 'ss': ('I32',), 'addl': ('I32',), 'volumes': ('F32',), 'flows': ('F32',), 'partition_coefficients': ('F32',), 'blood_to_plasma': ('F32',), 'fraction_unbound': ('F32',), 'hepatic_clint': ('F32',), 'renal_clearance': ('F32',), 'ka': ('F32',), 'vmax': ('F32',), 'km': ('F32',), 'bioavailability': ('F32',), 'lag': ('F32',), 'initial': ('F32',)})
+_FD_F_pharmadev_pbpk_simulate = ('BDF', 0.001, 1e-06, _INF, None, True, 100000, 1e-06, 1e-09, 1000, None, None)
+
+
+def pbpk_simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None, volumes=None, flows=None, partition_coefficients=None, blood_to_plasma=None, fraction_unbound=None, hepatic_clint=None, renal_clearance=None, ka=None, vmax=None, km=None, bioavailability=None, lag=None, initial=None, method=_FD_F_pharmadev_pbpk_simulate[0], rtol=_FD_F_pharmadev_pbpk_simulate[1], atol=_FD_F_pharmadev_pbpk_simulate[2], max_step=_FD_F_pharmadev_pbpk_simulate[3], first_step=_FD_F_pharmadev_pbpk_simulate[4], dense_output=_FD_F_pharmadev_pbpk_simulate[5], max_steps=_FD_F_pharmadev_pbpk_simulate[6], ss_rtol=_FD_F_pharmadev_pbpk_simulate[7], ss_atol=_FD_F_pharmadev_pbpk_simulate[8], max_ss_iter=_FD_F_pharmadev_pbpk_simulate[9], numeric_mode=_FD_F_pharmadev_pbpk_simulate[10], device=_FD_F_pharmadev_pbpk_simulate[11]):
+    """Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.
+
+    Parameters
+    ----------
+    time : array (F32)
+    amt : array (F32), optional
+    id : array (I64), optional
+    evid : array (I32), optional
+    cmt : array (I32), optional
+    rate : array (F32), optional
+    ii : array (F32), optional
+    ss : array (I32), optional
+    addl : array (I32), optional
+    volumes : array (F32), optional
+    flows : array (F32), optional
+    partition_coefficients : array (F32), optional
+    blood_to_plasma : array (F32), optional
+    fraction_unbound : array (F32), optional
+    hepatic_clint : array (F32), optional
+    renal_clearance : array (F32), optional
+    ka : array (F32), optional
+    vmax : array (F32), optional
+    km : array (F32), optional
+    bioavailability : array (F32), optional
+    lag : array (F32), optional
+    initial : array (F32), optional
+    method : str, default='BDF'
+        'BDF', 'RK45' or 'expm' (read by the entry).
+    rtol : float, default=0.001
+        The relative tolerance, positive.
+    atol : float, default=1e-06
+        The absolute tolerance, non-negative.
+    max_step : float, default=inf
+        The largest step, positive (Python's default float('inf')).
+    first_step : float or None, default=None
+        The first step, positive; None: chosen by the solver (float 4 the given flag, from the value's kind).
+    dense_output : bool, default=True
+        Interpolate the outputs at the record times (Python's bool() of the value).
+    max_steps : int, default=100000
+        The most steps of one subject, positive.
+    ss_rtol : float, default=1e-06
+        The steady state's relative tolerance.
+    ss_atol : float, default=1e-09
+        The steady state's absolute tolerance.
+    max_ss_iter : int, default=1000
+        The most dosing intervals of the steady-state search, positive.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (amounts, concentrations, nfev, njev, nlu, nsteps, subject); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_pharmadev_pbpk_simulate, (('time', time), ('amt', amt), ('id', id), ('evid', evid), ('cmt', cmt), ('rate', rate), ('ii', ii), ('ss', ss), ('addl', addl), ('volumes', volumes), ('flows', flows), ('partition_coefficients', partition_coefficients), ('blood_to_plasma', blood_to_plasma), ('fraction_unbound', fraction_unbound), ('hepatic_clint', hepatic_clint), ('renal_clearance', renal_clearance), ('ka', ka), ('vmax', vmax), ('km', km), ('bioavailability', bioavailability), ('lag', lag), ('initial', initial)), (('method', method, _FD_F_pharmadev_pbpk_simulate[0]), ('rtol', rtol, _FD_F_pharmadev_pbpk_simulate[1]), ('atol', atol, _FD_F_pharmadev_pbpk_simulate[2]), ('max_step', max_step, _FD_F_pharmadev_pbpk_simulate[3]), ('first_step', first_step, _FD_F_pharmadev_pbpk_simulate[4]), ('dense_output', dense_output, _FD_F_pharmadev_pbpk_simulate[5]), ('max_steps', max_steps, _FD_F_pharmadev_pbpk_simulate[6]), ('ss_rtol', ss_rtol, _FD_F_pharmadev_pbpk_simulate[7]), ('ss_atol', ss_atol, _FD_F_pharmadev_pbpk_simulate[8]), ('max_ss_iter', max_ss_iter, _FD_F_pharmadev_pbpk_simulate[9]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_pbpk_simulate[10]), ('device', device, _FD_F_pharmadev_pbpk_simulate[11])))
+
+_F_portfolio_min_variance = _Function('portfolio.min_variance', {}, dtypes={'cov': ('F32',), 'mu': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)})
+_FD_F_portfolio_min_variance = (1.0, 0.0, 1e-05, 1e-05, 10000, None, None)
+
+
+def min_variance(cov, mu=None, *, weight_bounds_lower=None, weight_bounds_upper=None, budget=_FD_F_portfolio_min_variance[0], risk_free_rate=_FD_F_portfolio_min_variance[1], eps_abs=_FD_F_portfolio_min_variance[2], eps_rel=_FD_F_portfolio_min_variance[3], max_iter=_FD_F_portfolio_min_variance[4], numeric_mode=_FD_F_portfolio_min_variance[5], device=_FD_F_portfolio_min_variance[6]):
+    """The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()).
+
+    Parameters
+    ----------
+    cov : array (F32)
+    mu : array (F32), optional
+    weight_bounds_lower : array (F32), optional
+    weight_bounds_upper : array (F32), optional
+    budget : float, default=1.0
+        The sum of the weights.
+    risk_free_rate : float, default=0.0
+        The risk-free rate of the reported Sharpe ratio.
+    eps_abs : float, default=1e-05
+        The solver's absolute tolerance, nonnegative.
+    eps_rel : float, default=1e-05
+        The solver's relative tolerance, nonnegative (not both zero).
+    max_iter : int, default=10000
+        The most solver iterations, 1 to 16777216.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_portfolio_min_variance, (('cov', cov), ('mu', mu), ('weight_bounds_lower', weight_bounds_lower), ('weight_bounds_upper', weight_bounds_upper)), (('budget', budget, _FD_F_portfolio_min_variance[0]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_min_variance[1]), ('eps_abs', eps_abs, _FD_F_portfolio_min_variance[2]), ('eps_rel', eps_rel, _FD_F_portfolio_min_variance[3]), ('max_iter', max_iter, _FD_F_portfolio_min_variance[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_min_variance[5]), ('device', device, _FD_F_portfolio_min_variance[6])))
+
+_F_portfolio_mean_variance = _Function('portfolio.mean_variance', {}, dtypes={'mu': ('F32',), 'cov': ('F32',), 'target_return': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)})
+_FD_F_portfolio_mean_variance = (1.0, 1.0, 0.0, 1e-05, 1e-05, 10000, None, None)
+
+
+def mean_variance(mu, cov, *, risk_aversion=_FD_F_portfolio_mean_variance[0], target_return=None, weight_bounds_lower=None, weight_bounds_upper=None, budget=_FD_F_portfolio_mean_variance[1], risk_free_rate=_FD_F_portfolio_mean_variance[2], eps_abs=_FD_F_portfolio_mean_variance[3], eps_rel=_FD_F_portfolio_mean_variance[4], max_iter=_FD_F_portfolio_mean_variance[5], numeric_mode=_FD_F_portfolio_mean_variance[6], device=_FD_F_portfolio_mean_variance[7]):
+    """The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return
+    (PyPortfolioOpt's max_quadratic_utility / efficient_return).
+
+    Parameters
+    ----------
+    mu : array (F32)
+    cov : array (F32)
+    target_return : array (F32), optional
+    weight_bounds_lower : array (F32), optional
+    weight_bounds_upper : array (F32), optional
+    risk_aversion : float, default=1.0
+        The risk aversion, positive; not used with target_return.
+    budget : float, default=1.0
+        The sum of the weights.
+    risk_free_rate : float, default=0.0
+        The risk-free rate of the reported Sharpe ratio.
+    eps_abs : float, default=1e-05
+        The solver's absolute tolerance, nonnegative.
+    eps_rel : float, default=1e-05
+        The solver's relative tolerance, nonnegative (not both zero).
+    max_iter : int, default=10000
+        The most solver iterations, 1 to 16777216.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_portfolio_mean_variance, (('mu', mu), ('cov', cov), ('target_return', target_return), ('weight_bounds_lower', weight_bounds_lower), ('weight_bounds_upper', weight_bounds_upper)), (('risk_aversion', risk_aversion, _FD_F_portfolio_mean_variance[0]), ('budget', budget, _FD_F_portfolio_mean_variance[1]), ('risk_free_rate', risk_free_rate, _FD_F_portfolio_mean_variance[2]), ('eps_abs', eps_abs, _FD_F_portfolio_mean_variance[3]), ('eps_rel', eps_rel, _FD_F_portfolio_mean_variance[4]), ('max_iter', max_iter, _FD_F_portfolio_mean_variance[5]), ('numeric_mode', numeric_mode, _FD_F_portfolio_mean_variance[6]), ('device', device, _FD_F_portfolio_mean_variance[7])))
+
+_F_portfolio_max_sharpe = _Function('portfolio.max_sharpe', {}, dtypes={'mu': ('F32',), 'cov': ('F32',), 'weight_bounds_lower': ('F32',), 'weight_bounds_upper': ('F32',)})
+_FD_F_portfolio_max_sharpe = (0.0, 1.0, 1e-05, 1e-05, 10000, None, None)
+
+
+def max_sharpe(mu, cov, *, risk_free_rate=_FD_F_portfolio_max_sharpe[0], weight_bounds_lower=None, weight_bounds_upper=None, budget=_FD_F_portfolio_max_sharpe[1], eps_abs=_FD_F_portfolio_max_sharpe[2], eps_rel=_FD_F_portfolio_max_sharpe[3], max_iter=_FD_F_portfolio_max_sharpe[4], numeric_mode=_FD_F_portfolio_max_sharpe[5], device=_FD_F_portfolio_max_sharpe[6]):
+    """The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe.
+
+    Parameters
+    ----------
+    mu : array (F32)
+    cov : array (F32)
+    weight_bounds_lower : array (F32), optional
+    weight_bounds_upper : array (F32), optional
+    risk_free_rate : float, default=0.0
+        The risk-free rate.
+    budget : float, default=1.0
+        The sum of the weights, positive.
+    eps_abs : float, default=1e-05
+        The solver's absolute tolerance, nonnegative.
+    eps_rel : float, default=1e-05
+        The solver's relative tolerance, nonnegative (not both zero).
+    max_iter : int, default=10000
+        The most solver iterations, 1 to 16777216.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_portfolio_max_sharpe, (('mu', mu), ('cov', cov), ('weight_bounds_lower', weight_bounds_lower), ('weight_bounds_upper', weight_bounds_upper)), (('risk_free_rate', risk_free_rate, _FD_F_portfolio_max_sharpe[0]), ('budget', budget, _FD_F_portfolio_max_sharpe[1]), ('eps_abs', eps_abs, _FD_F_portfolio_max_sharpe[2]), ('eps_rel', eps_rel, _FD_F_portfolio_max_sharpe[3]), ('max_iter', max_iter, _FD_F_portfolio_max_sharpe[4]), ('numeric_mode', numeric_mode, _FD_F_portfolio_max_sharpe[5]), ('device', device, _FD_F_portfolio_max_sharpe[6])))
+
+_F_portfolio_risk_parity = _Function('portfolio.risk_parity', {}, dtypes={'cov': ('F32',), 'risk_budget': ('F32',), 'mu': ('F32',)})
+_FD_F_portfolio_risk_parity = (0.0, 1e-06, 1000, None, None)
+
+
+def risk_parity(cov, risk_budget=None, mu=None, *, risk_free_rate=_FD_F_portfolio_risk_parity[0], tol=_FD_F_portfolio_risk_parity[1], max_iter=_FD_F_portfolio_risk_parity[2], numeric_mode=_FD_F_portfolio_risk_parity[3], device=_FD_F_portfolio_risk_parity[4]):
+    """The risk parity (risk budgeting) portfolio by cyclical coordinate descent on Spinu's convex form
+    (riskParityPortfolio's cyclical-spinu).
+
+    Parameters
+    ----------
+    cov : array (F32)
+    risk_budget : array (F32), optional
+    mu : array (F32), optional
+    risk_free_rate : float, default=0.0
+        The risk-free rate of the reported Sharpe ratio.
+    tol : float, default=1e-06
+        The stopping tolerance on every |w_i (cov @ w)_i - b_i|, nonnegative.
+    max_iter : int, default=1000
+        The most coordinate-descent sweeps.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (weights, risk_contributions, status, status_val, iterations, expected_return, variance, volatility, sharpe_ratio); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_portfolio_risk_parity, (('cov', cov), ('risk_budget', risk_budget), ('mu', mu)), (('risk_free_rate', risk_free_rate, _FD_F_portfolio_risk_parity[0]), ('tol', tol, _FD_F_portfolio_risk_parity[1]), ('max_iter', max_iter, _FD_F_portfolio_risk_parity[2]), ('numeric_mode', numeric_mode, _FD_F_portfolio_risk_parity[3]), ('device', device, _FD_F_portfolio_risk_parity[4])))
+
+_F_portfolio_min_cvar = _Function('portfolio.min_cvar', {'weight_bounds': 'tuple|list|array'}, result_object=True, dtypes={'returns': ('F32',), 'mu': ('F32',), 'A_ub': ('F32',), 'b_ub': ('F32',)})
+_FD_F_portfolio_min_cvar = (0.95, [0.0, 1.0], 1.0, False, 0.0001, 0.0001, 20000)
+
+
+def min_cvar(returns, mu=None, *, beta=_FD_F_portfolio_min_cvar[0], weight_bounds=_FD_F_portfolio_min_cvar[1], budget=_FD_F_portfolio_min_cvar[2], market_neutral=_FD_F_portfolio_min_cvar[3], A_ub=None, b_ub=None, eps_abs=_FD_F_portfolio_min_cvar[4], eps_rel=_FD_F_portfolio_min_cvar[5], max_iter=_FD_F_portfolio_min_cvar[6]):
+    """The minimum conditional value-at-risk (CVaR, expected shortfall) portfolio of a set of return scenarios.
+
+    Parameters
+    ----------
+    returns : array (F32)
+    mu : array (F32), optional
+    A_ub : array (F32), optional
+    b_ub : array (F32), optional
+    beta : float, default=0.95
+        The confidence level: CVaR is the mean loss in the worst (1 - beta) share of scenarios.
+    weight_bounds : tuple or list or array, default=[0.0, 1.0]
+        (lower, upper) for every weight, or n pairs, asset by asset; -inf / inf for no bound. (0, 1) is long only.
+    budget : float, default=1.0
+        The sum of the weights.
+    market_neutral : bool, default=False
+        True: the weights sum to 0 (PyPortfolioOpt's market_neutral; needs negative lower bounds).
+    eps_abs : float, default=0.0001
+        The absolute tolerance of the solver's termination test.
+    eps_rel : float, default=0.0001
+        The relative tolerance of the solver's termination test.
+    max_iter : int, default=20000
+        The most solver iterations.
+
+    Returns
+    -------
+    one result object with the attributes weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual
+    """
+    return _function_call(_F_portfolio_min_cvar, (('returns', returns), ('mu', mu), ('A_ub', A_ub), ('b_ub', b_ub)), (('beta', beta, _FD_F_portfolio_min_cvar[0]), ('weight_bounds', weight_bounds, _FD_F_portfolio_min_cvar[1]), ('budget', budget, _FD_F_portfolio_min_cvar[2]), ('market_neutral', market_neutral, _FD_F_portfolio_min_cvar[3]), ('eps_abs', eps_abs, _FD_F_portfolio_min_cvar[4]), ('eps_rel', eps_rel, _FD_F_portfolio_min_cvar[5]), ('max_iter', max_iter, _FD_F_portfolio_min_cvar[6])))
+
+_F_portfolio_cvar_efficient_return = _Function('portfolio.cvar_efficient_return', {'weight_bounds': 'tuple|list|array'}, result_object=True, dtypes={'returns': ('F32',), 'mu': ('F32',), 'A_ub': ('F32',), 'b_ub': ('F32',)})
+_FD_F_portfolio_cvar_efficient_return = (0.95, [0.0, 1.0], 1.0, False, 0.0001, 0.0001, 20000)
+
+
+def cvar_efficient_return(returns, mu, target_return, *, beta=_FD_F_portfolio_cvar_efficient_return[0], weight_bounds=_FD_F_portfolio_cvar_efficient_return[1], budget=_FD_F_portfolio_cvar_efficient_return[2], market_neutral=_FD_F_portfolio_cvar_efficient_return[3], A_ub=None, b_ub=None, eps_abs=_FD_F_portfolio_cvar_efficient_return[4], eps_rel=_FD_F_portfolio_cvar_efficient_return[5], max_iter=_FD_F_portfolio_cvar_efficient_return[6]):
+    """The minimum-CVaR portfolio whose expected return is at least a target (PyPortfolioOpt's
+    EfficientCVaR.efficient_return).
+
+    Parameters
+    ----------
+    returns : array (F32)
+    mu : array (F32)
+    A_ub : array (F32), optional
+    b_ub : array (F32), optional
+    target_return : float
+        The least expected return mu @ w.
+    beta : float, default=0.95
+        The confidence level.
+    weight_bounds : tuple or list or array, default=[0.0, 1.0]
+        (lower, upper) for every weight, or n pairs, asset by asset.
+    budget : float, default=1.0
+        The sum of the weights.
+    market_neutral : bool, default=False
+        True: the weights sum to 0.
+    eps_abs : float, default=0.0001
+        The absolute tolerance of the solver's termination test.
+    eps_rel : float, default=0.0001
+        The relative tolerance of the solver's termination test.
+    max_iter : int, default=20000
+        The most solver iterations.
+
+    Returns
+    -------
+    one result object with the attributes weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual
+    """
+    return _function_call(_F_portfolio_cvar_efficient_return, (('returns', returns), ('mu', mu), ('A_ub', A_ub), ('b_ub', b_ub)), (('target_return', target_return, _REQUIRED), ('beta', beta, _FD_F_portfolio_cvar_efficient_return[0]), ('weight_bounds', weight_bounds, _FD_F_portfolio_cvar_efficient_return[1]), ('budget', budget, _FD_F_portfolio_cvar_efficient_return[2]), ('market_neutral', market_neutral, _FD_F_portfolio_cvar_efficient_return[3]), ('eps_abs', eps_abs, _FD_F_portfolio_cvar_efficient_return[4]), ('eps_rel', eps_rel, _FD_F_portfolio_cvar_efficient_return[5]), ('max_iter', max_iter, _FD_F_portfolio_cvar_efficient_return[6])))
+
+_F_portfolio_cvar_efficient_risk = _Function('portfolio.cvar_efficient_risk', {'weight_bounds': 'tuple|list|array'}, result_object=True, dtypes={'returns': ('F32',), 'mu': ('F32',), 'A_ub': ('F32',), 'b_ub': ('F32',)})
+_FD_F_portfolio_cvar_efficient_risk = (0.95, [0.0, 1.0], 1.0, False, 0.0001, 0.0001, 20000)
+
+
+def cvar_efficient_risk(returns, mu, target_cvar, *, beta=_FD_F_portfolio_cvar_efficient_risk[0], weight_bounds=_FD_F_portfolio_cvar_efficient_risk[1], budget=_FD_F_portfolio_cvar_efficient_risk[2], market_neutral=_FD_F_portfolio_cvar_efficient_risk[3], A_ub=None, b_ub=None, eps_abs=_FD_F_portfolio_cvar_efficient_risk[4], eps_rel=_FD_F_portfolio_cvar_efficient_risk[5], max_iter=_FD_F_portfolio_cvar_efficient_risk[6]):
+    """The maximum expected return portfolio whose CVaR is at most a target (PyPortfolioOpt's
+    EfficientCVaR.efficient_risk).
+
+    Parameters
+    ----------
+    returns : array (F32)
+    mu : array (F32)
+    A_ub : array (F32), optional
+    b_ub : array (F32), optional
+    target_cvar : float
+        The largest CVaR (a loss) the portfolio may have.
+    beta : float, default=0.95
+        The confidence level.
+    weight_bounds : tuple or list or array, default=[0.0, 1.0]
+        (lower, upper) for every weight, or n pairs, asset by asset.
+    budget : float, default=1.0
+        The sum of the weights.
+    market_neutral : bool, default=False
+        True: the weights sum to 0.
+    eps_abs : float, default=0.0001
+        The absolute tolerance of the solver's termination test.
+    eps_rel : float, default=0.0001
+        The relative tolerance of the solver's termination test.
+    max_iter : int, default=20000
+        The most solver iterations.
+
+    Returns
+    -------
+    one result object with the attributes weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual
+    """
+    return _function_call(_F_portfolio_cvar_efficient_risk, (('returns', returns), ('mu', mu), ('A_ub', A_ub), ('b_ub', b_ub)), (('target_cvar', target_cvar, _REQUIRED), ('beta', beta, _FD_F_portfolio_cvar_efficient_risk[0]), ('weight_bounds', weight_bounds, _FD_F_portfolio_cvar_efficient_risk[1]), ('budget', budget, _FD_F_portfolio_cvar_efficient_risk[2]), ('market_neutral', market_neutral, _FD_F_portfolio_cvar_efficient_risk[3]), ('eps_abs', eps_abs, _FD_F_portfolio_cvar_efficient_risk[4]), ('eps_rel', eps_rel, _FD_F_portfolio_cvar_efficient_risk[5]), ('max_iter', max_iter, _FD_F_portfolio_cvar_efficient_risk[6])))
+
+_F_portfolio_cvar_efficient_frontier = _Function('portfolio.cvar_efficient_frontier', {'weight_bounds': 'tuple|list|array'}, result_object=True, dtypes={'returns': ('F32',), 'mu': ('F32',), 'target_returns': ('F32',), 'A_ub': ('F32',), 'b_ub': ('F32',)})
+_FD_F_portfolio_cvar_efficient_frontier = (0.95, [0.0, 1.0], 1.0, False, 0.0001, 0.0001, 20000)
+
+
+def cvar_efficient_frontier(returns, mu, target_returns, *, beta=_FD_F_portfolio_cvar_efficient_frontier[0], weight_bounds=_FD_F_portfolio_cvar_efficient_frontier[1], budget=_FD_F_portfolio_cvar_efficient_frontier[2], market_neutral=_FD_F_portfolio_cvar_efficient_frontier[3], A_ub=None, b_ub=None, eps_abs=_FD_F_portfolio_cvar_efficient_frontier[4], eps_rel=_FD_F_portfolio_cvar_efficient_frontier[5], max_iter=_FD_F_portfolio_cvar_efficient_frontier[6]):
+    """The minimum-CVaR portfolio at each of several target returns (an efficient frontier), solved as one batch.
+
+    Parameters
+    ----------
+    returns : array (F32)
+    mu : array (F32)
+    target_returns : array (F32)
+    A_ub : array (F32), optional
+    b_ub : array (F32), optional
+    beta : float, default=0.95
+        The confidence level.
+    weight_bounds : tuple or list or array, default=[0.0, 1.0]
+        (lower, upper) for every weight, or n pairs, asset by asset.
+    budget : float, default=1.0
+        The sum of the weights.
+    market_neutral : bool, default=False
+        True: the weights sum to 0.
+    eps_abs : float, default=0.0001
+        The absolute tolerance of the solver's termination test.
+    eps_rel : float, default=0.0001
+        The relative tolerance of the solver's termination test.
+    max_iter : int, default=20000
+        The most solver iterations, per portfolio.
+
+    Returns
+    -------
+    one result object with the attributes weights, expected_return, cvar, var, status_val, iterations, budget_residual, bound_residual, target_residual, linear_residual
+    """
+    return _function_call(_F_portfolio_cvar_efficient_frontier, (('returns', returns), ('mu', mu), ('target_returns', target_returns), ('A_ub', A_ub), ('b_ub', b_ub)), (('beta', beta, _FD_F_portfolio_cvar_efficient_frontier[0]), ('weight_bounds', weight_bounds, _FD_F_portfolio_cvar_efficient_frontier[1]), ('budget', budget, _FD_F_portfolio_cvar_efficient_frontier[2]), ('market_neutral', market_neutral, _FD_F_portfolio_cvar_efficient_frontier[3]), ('eps_abs', eps_abs, _FD_F_portfolio_cvar_efficient_frontier[4]), ('eps_rel', eps_rel, _FD_F_portfolio_cvar_efficient_frontier[5]), ('max_iter', max_iter, _FD_F_portfolio_cvar_efficient_frontier[6])))
+
+_F_f_classif = _Function('f_classif', {}, dtypes={'X': ('F32',), 'y': ('labels', 'text')})
+_FD_F_f_classif = (None,)
+
+
+def f_classif(X, y, *, device=_FD_F_f_classif[0]):
+    """ANOVA F-value of each feature against the class labels (scikit-learn's f_classif), float32.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels/text)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (f_statistic, p_values); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_f_classif, (('X', X), ('y', y)), (('device', device, _FD_F_f_classif[0]),))
+
+_F_chi2 = _Function('chi2', {}, dtypes={'X': ('F32',), 'y': ('labels', 'text')})
+_FD_F_chi2 = (None,)
+
+
+def chi2(X, y, *, device=_FD_F_chi2[0]):
+    """Chi-squared statistic between each nonnegative feature and the class labels (scikit-learn's chi2), float32.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels/text)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (chi2, p_values); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_chi2, (('X', X), ('y', y)), (('device', device, _FD_F_chi2[0]),))
+
+_F_f_regression = _Function('f_regression', {}, dtypes={'X': ('F32',), 'y': ('F32',)})
+_FD_F_f_regression = (True, True, None)
+
+
+def f_regression(X, y, *, center=_FD_F_f_regression[0], force_finite=_FD_F_f_regression[1], device=_FD_F_f_regression[2]):
+    """F-statistic of each feature's correlation with a continuous target (scikit-learn's f_regression), float32.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32)
+    center : bool, default=True
+        Center X and y before computing the correlation (any value, by its truth).
+    force_finite : bool, default=True
+        Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the
+        largest float32 F and p 0.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (f_statistic, p_values); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_f_regression, (('X', X), ('y', y)), (('center', center, _FD_F_f_regression[0]), ('force_finite', force_finite, _FD_F_f_regression[1]), ('device', device, _FD_F_f_regression[2])))
+
+_F_r_regression = _Function('r_regression', {}, dtypes={'X': ('F32',), 'y': ('F32',)})
+_FD_F_r_regression = (True, True, None)
+
+
+def r_regression(X, y, *, center=_FD_F_r_regression[0], force_finite=_FD_F_r_regression[1], device=_FD_F_r_regression[2]):
+    """Pearson correlation of each feature with a continuous target (scikit-learn's r_regression), float32.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32)
+    center : bool, default=True
+        Center X and y before computing the correlation.
+    force_finite : bool, default=True
+        A constant feature or target gives a correlation of 0; with False it gives NaN.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_r_regression, (('X', X), ('y', y)), (('center', center, _FD_F_r_regression[0]), ('force_finite', force_finite, _FD_F_r_regression[1]), ('device', device, _FD_F_r_regression[2])))
+
+_F_mutual_info_classif = _Function('mutual_info_classif', {'discrete_features': 'str|bool|array|list'}, dtypes={'X': ('F32',), 'y': ('labels', 'text')})
+_FD_F_mutual_info_classif = ('auto', 3, True, None, None, None)
+
+
+def mutual_info_classif(X, y, *, discrete_features=_FD_F_mutual_info_classif[0], n_neighbors=_FD_F_mutual_info_classif[1], copy=_FD_F_mutual_info_classif[2], random_state=_FD_F_mutual_info_classif[3], n_jobs=_FD_F_mutual_info_classif[4], device=_FD_F_mutual_info_classif[5]):
+    """Mutual information between each feature and a discrete target (scikit-learn's mutual_info_classif for dense X),
+    float32, in nats.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels/text)
+    discrete_features : str or bool or array or list, default='auto'
+        'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask
+        is given as the indices of its True entries).
+    n_neighbors : int or float or bool, default=3
+        Number of neighbors of the continuous estimator, 1 to 32 (int() of the value).
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility (X is never modified).
+    random_state : int or float or bool or None, default=None
+        Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise
+        differs from scikit-learn's.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility (every core of the device is used).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mutual_info_classif, (('X', X), ('y', y)), (('discrete_features', discrete_features, _FD_F_mutual_info_classif[0]), ('n_neighbors', n_neighbors, _FD_F_mutual_info_classif[1]), ('copy', copy, _FD_F_mutual_info_classif[2]), ('random_state', random_state, _FD_F_mutual_info_classif[3]), ('n_jobs', n_jobs, _FD_F_mutual_info_classif[4]), ('device', device, _FD_F_mutual_info_classif[5])))
+
+_F_mutual_info_regression = _Function('mutual_info_regression', {'discrete_features': 'str|bool|array|list'}, dtypes={'X': ('F32',), 'y': ('F32',)})
+_FD_F_mutual_info_regression = ('auto', 3, True, None, None, None)
+
+
+def mutual_info_regression(X, y, *, discrete_features=_FD_F_mutual_info_regression[0], n_neighbors=_FD_F_mutual_info_regression[1], copy=_FD_F_mutual_info_regression[2], random_state=_FD_F_mutual_info_regression[3], n_jobs=_FD_F_mutual_info_regression[4], device=_FD_F_mutual_info_regression[5]):
+    """Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense
+    X), float32, in nats.
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (F32)
+    discrete_features : str or bool or array or list, default='auto'
+        'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the
+        indices of its True entries).
+    n_neighbors : int or float or bool, default=3
+        Number of neighbors, 1 to 32 (int() of the value).
+    copy : bool, default=True
+        Accepted for scikit-learn compatibility (X is never modified).
+    random_state : int or float or bool or None, default=None
+        Seed of the tie-breaking noise; None is seed 0.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_mutual_info_regression, (('X', X), ('y', y)), (('discrete_features', discrete_features, _FD_F_mutual_info_regression[0]), ('n_neighbors', n_neighbors, _FD_F_mutual_info_regression[1]), ('copy', copy, _FD_F_mutual_info_regression[2]), ('random_state', random_state, _FD_F_mutual_info_regression[3]), ('n_jobs', n_jobs, _FD_F_mutual_info_regression[4]), ('device', device, _FD_F_mutual_info_regression[5])))
+
+_F_rankdata = _Function('rankdata', {}, dtypes={'a': ('F32',)})
+_FD_F_rankdata = ('average', None, 'propagate', None)
+
+
+def rankdata(a, method=_FD_F_rankdata[0], *, axis=_FD_F_rankdata[1], nan_policy=_FD_F_rankdata[2], device=_FD_F_rankdata[3]):
+    """Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+
+    Parameters
+    ----------
+    a : array (F32)
+    method : str, default='average'
+        How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal'.
+    axis : int or None, default=None
+        The axis along which to rank; None ranks the flattened array.
+    nan_policy : str, default='propagate'
+        'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_rankdata, (('a', a),), (('method', method, _FD_F_rankdata[0]), ('axis', axis, _FD_F_rankdata[1]), ('nan_policy', nan_policy, _FD_F_rankdata[2]), ('device', device, _FD_F_rankdata[3])))
+
+_F_rank_genes_groups = _Function('rank_genes_groups', {'groups': 'str|list|array'}, result_object=True, dtypes={'X': ('F32',), 'groupby': ('labels', 'text')})
+_FD_F_rank_genes_groups = ('t-test', 'rest', False, 'benjamini-hochberg', None, None, False, False, 'all')
+
+
+def rank_genes_groups(X, groupby, *, method=_FD_F_rank_genes_groups[0], reference=_FD_F_rank_genes_groups[1], tie_correct=_FD_F_rank_genes_groups[2], corr_method=_FD_F_rank_genes_groups[3], device=_FD_F_rank_genes_groups[4], n_genes=_FD_F_rank_genes_groups[5], rankby_abs=_FD_F_rank_genes_groups[6], pts=_FD_F_rank_genes_groups[7], groups=_FD_F_rank_genes_groups[8]):
+    """Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a
+    dense cells x genes matrix.
+
+    Parameters
+    ----------
+    X : array (F32)
+    groupby : array (labels/text)
+    method : str, default='t-test'
+        't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation) or 't-test_overestim_var'.
+    reference : str or int or float or bool, default='rest'
+        'rest' (each group against all other cells) or a group label (that group has no row in the result): a number
+        (an integer matched exactly), or TEXT for text labels (lent as its bytes; 'rest' is the text rest).
+    tie_correct : bool, default=False
+        Apply the tie correction to the Wilcoxon variance.
+    corr_method : str, default='benjamini-hochberg'
+        Multiple-testing correction of the p-values, per group over the genes.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+    n_genes : int or None, default=None
+        Top genes kept in each row (None: every gene; above the gene count: every gene).
+    rankby_abs : bool, default=False
+        Order each row by the absolute score; the scores keep their sign.
+    pts : bool, default=False
+        Also return the fraction of each group's (and the rest's) cells with a nonzero value of every gene.
+    groups : str or list or array, default='all'
+        'all', or the group labels to test (their rows only, in the order given): numbers (MOJOLEARN_VALUE_NUMBERS,
+        or MOJOLEARN_VALUE_INTEGERS for exact integers), or TEXT labels (MOJOLEARN_VALUE_TEXTS).
+
+    Returns
+    -------
+    one result object with the attributes groups, names, scores, pvals, pvals_adj, logfoldchanges, pts, pts_groups, pts_rest
+    """
+    return _function_call(_F_rank_genes_groups, (('X', X), ('groupby', groupby)), (('method', method, _FD_F_rank_genes_groups[0]), ('reference', reference, _FD_F_rank_genes_groups[1]), ('tie_correct', tie_correct, _FD_F_rank_genes_groups[2]), ('corr_method', corr_method, _FD_F_rank_genes_groups[3]), ('device', device, _FD_F_rank_genes_groups[4]), ('n_genes', n_genes, _FD_F_rank_genes_groups[5]), ('rankby_abs', rankby_abs, _FD_F_rank_genes_groups[6]), ('pts', pts, _FD_F_rank_genes_groups[7]), ('groups', groups, _FD_F_rank_genes_groups[8])))
+
+_F_resample_bootstrap = _Function('resample.bootstrap', {}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'})
+_FD_F_resample_bootstrap = ('mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True, None)
+
+
+def bootstrap(data, statistic=_FD_F_resample_bootstrap[0], n_resamples=_FD_F_resample_bootstrap[1], confidence_level=_FD_F_resample_bootstrap[2], method=_FD_F_resample_bootstrap[3], alternative=_FD_F_resample_bootstrap[4], random_state=_FD_F_resample_bootstrap[5], q_or_prop=_FD_F_resample_bootstrap[6], r_first=_FD_F_resample_bootstrap[7], numeric_mode=_FD_F_resample_bootstrap[8], paired=_FD_F_resample_bootstrap[9], *, device=_FD_F_resample_bootstrap[10]):
+    """Bootstrap confidence interval of a statistic chosen by name (scipy.stats.bootstrap's parameters).
+
+    Parameters
+    ----------
+    data : list of arrays (F32)
+    statistic : str or int, default='mean'
+        A name of STATISTICS or its code (an unknown code is the table's refusal).
+    n_resamples : int, default=9999
+        Number of bootstrap replicates (its range is the table's refusal).
+    confidence_level : float or int, default=0.95
+        Confidence level of the interval, in (0, 1) (the table's refusal).
+    method : str or int, default='percentile'
+        'percentile', 'basic' or 'BCa' (case-insensitive), or its code in METHODS.
+    alternative : str or int, default='two-sided'
+        'two-sided', 'less' or 'greater', or its code in ALTERNATIVES.
+    random_state : int, default=0
+        Seed of the replicate stream.
+    q_or_prop : float or int, default=0.5
+        q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
+    r_first : int, default=0
+        Index of the first replicate (a slice equals the same slice of one whole run).
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    paired : bool, default=True
+        False with two arrays in data (x, y) runs the unpaired bootstrap (its statistic must be the name
+        'diff_means'); one array ignores it, as in Python.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high
+    """
+    return _function_call(_F_resample_bootstrap, (('data', data),), (('statistic', statistic, _FD_F_resample_bootstrap[0]), ('n_resamples', n_resamples, _FD_F_resample_bootstrap[1]), ('confidence_level', confidence_level, _FD_F_resample_bootstrap[2]), ('method', method, _FD_F_resample_bootstrap[3]), ('alternative', alternative, _FD_F_resample_bootstrap[4]), ('random_state', random_state, _FD_F_resample_bootstrap[5]), ('q_or_prop', q_or_prop, _FD_F_resample_bootstrap[6]), ('r_first', r_first, _FD_F_resample_bootstrap[7]), ('numeric_mode', numeric_mode, _FD_F_resample_bootstrap[8]), ('paired', paired, _FD_F_resample_bootstrap[9]), ('device', device, _FD_F_resample_bootstrap[10])))
+
+_F_resample_permutation_test = _Function('resample.permutation_test', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+_FD_F_resample_permutation_test = ('diff_means', 9999, 'two-sided', 0, 0, None, 'independent', None)
+
+
+def permutation_test(x, y=None, statistic=_FD_F_resample_permutation_test[0], n_resamples=_FD_F_resample_permutation_test[1], alternative=_FD_F_resample_permutation_test[2], random_state=_FD_F_resample_permutation_test[3], r_first=_FD_F_resample_permutation_test[4], numeric_mode=_FD_F_resample_permutation_test[5], permutation_type=_FD_F_resample_permutation_test[6], *, device=_FD_F_resample_permutation_test[7]):
+    """Permutation test of a statistic chosen by name (scipy.stats.permutation_test's parameters; the null is always
+    sampled).
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32), optional
+    statistic : str or int, default='diff_means'
+        A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or
+        'mean' (one), checked by the entry from the lent text.
+    n_resamples : int, default=9999
+        Number of permutations.
+    alternative : str or int, default='two-sided'
+        The alternative hypothesis.
+    random_state : int, default=0
+        Seed of the permutation stream.
+    r_first : int, default=0
+        Index of the first permutation.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    permutation_type : str, default='independent'
+        'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), read first, as the door.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes statistic, null_distribution, pvalue, count_less, count_greater
+    """
+    return _function_call(_F_resample_permutation_test, (('x', x), ('y', y)), (('statistic', statistic, _FD_F_resample_permutation_test[0]), ('n_resamples', n_resamples, _FD_F_resample_permutation_test[1]), ('alternative', alternative, _FD_F_resample_permutation_test[2]), ('random_state', random_state, _FD_F_resample_permutation_test[3]), ('r_first', r_first, _FD_F_resample_permutation_test[4]), ('numeric_mode', numeric_mode, _FD_F_resample_permutation_test[5]), ('permutation_type', permutation_type, _FD_F_resample_permutation_test[6]), ('device', device, _FD_F_resample_permutation_test[7])))
+
+_F_resample_monte_carlo_integrate = _Function('resample.monte_carlo_integrate', {'lower': 'list|tuple|array', 'upper': 'list|tuple|array'}, result_object=True)
+_FD_F_resample_monte_carlo_integrate = (0, 0, None, None)
+
+
+def monte_carlo_integrate(integrand, lower, upper, n_samples, random_state=_FD_F_resample_monte_carlo_integrate[0], i_first=_FD_F_resample_monte_carlo_integrate[1], numeric_mode=_FD_F_resample_monte_carlo_integrate[2], *, device=_FD_F_resample_monte_carlo_integrate[3]):
+    """Monte Carlo estimate of a 2-D integral over a box, with the exact value beside it.
+
+    Parameters
+    ----------
+    integrand : str or int
+        'const', 'sum' or 'product', or its code in INTEGRANDS.
+    lower : list or tuple or array
+        Lower corner of the box, 2 values (their count is checked by the entry in the door's words; each is rounded
+        to float32).
+    upper : list or tuple or array
+        Upper corner of the box, 2 values.
+    n_samples : int
+        Number of uniform draws.
+    random_state : int, default=0
+        Seed of the draw stream.
+    i_first : int, default=0
+        Index of the first draw.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes integral, mean, volume, closed_form
+    """
+    return _function_call(_F_resample_monte_carlo_integrate, (), (('integrand', integrand, _REQUIRED), ('lower', lower, _REQUIRED), ('upper', upper, _REQUIRED), ('n_samples', n_samples, _REQUIRED), ('random_state', random_state, _FD_F_resample_monte_carlo_integrate[0]), ('i_first', i_first, _FD_F_resample_monte_carlo_integrate[1]), ('numeric_mode', numeric_mode, _FD_F_resample_monte_carlo_integrate[2]), ('device', device, _FD_F_resample_monte_carlo_integrate[3])))
+
+_F_resample_resample_indices = _Function('resample.resample_indices', {})
+_FD_F_resample_resample_indices = (None, True, 0, None, None)
+
+
+def resample_indices(n, n_samples=_FD_F_resample_resample_indices[0], replace=_FD_F_resample_resample_indices[1], random_state=_FD_F_resample_resample_indices[2], numeric_mode=_FD_F_resample_resample_indices[3], *, device=_FD_F_resample_resample_indices[4]):
+    """Row indices of a scikit-learn style resample (with or without replacement; integer draws, the same on every
+    device).
+
+    Parameters
+    ----------
+    n : int
+        Number of rows to draw from.
+    n_samples : int or None, default=None
+        Number of indices; None means n (its range is the table's refusal).
+    replace : bool, default=True
+        Draw with replacement (Python's truthiness, as the door).
+    random_state : int, default=0
+        Seed.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_resample_resample_indices, (), (('n', n, _REQUIRED), ('n_samples', n_samples, _FD_F_resample_resample_indices[0]), ('replace', replace, _FD_F_resample_resample_indices[1]), ('random_state', random_state, _FD_F_resample_resample_indices[2]), ('numeric_mode', numeric_mode, _FD_F_resample_resample_indices[3]), ('device', device, _FD_F_resample_resample_indices[4])))
+
+_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64')}, lists={'arrays': 'list'}, list_outputs={'resampled': 'arrays_resampled_'}, star='arrays')
+_FD_F_resample_resample = (True, None, 0, None, None, None, None)
+
+
+def resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resample_resample[1], random_state=_FD_F_resample_resample[2], stratify=_FD_F_resample_resample[3], sample_weight=_FD_F_resample_resample[4], numeric_mode=_FD_F_resample_resample[5], device=_FD_F_resample_resample[6]):
+    """Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same
+    random_state gives every array the same rows).
+
+    Parameters
+    ----------
+    *arrays : arrays, each a positional argument (F32/F64/I32/I64), optional
+    replace : bool, default=True
+        Draw with replacement (Python's truthiness).
+    n_samples : int or None, default=None
+        Number of rows to draw; None means the array's length.
+    random_state : int, default=0
+        Seed.
+    stratify : array or None, default=None
+        Not supported: any value other than None is refused.
+    sample_weight : array or None, default=None
+        Not supported: any value other than None is refused.
+    numeric_mode : str or None, default=None
+        Numeric mode of this call: None or this library's own.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a list: for each array its resampled, in order; one array gives its result alone
+    """
+    return _function_call(_F_resample_resample, (('arrays', arrays),), (('replace', replace, _FD_F_resample_resample[0]), ('n_samples', n_samples, _FD_F_resample_resample[1]), ('random_state', random_state, _FD_F_resample_resample[2]), ('stratify', stratify, _FD_F_resample_resample[3]), ('sample_weight', sample_weight, _FD_F_resample_resample[4]), ('numeric_mode', numeric_mode, _FD_F_resample_resample[5]), ('device', device, _FD_F_resample_resample[6])))
+
+_F_numeric_mode = _Function('numeric_mode', {}, json_outputs=('value',))
 
 
 def numeric_mode():
@@ -60,7 +9244,7 @@ def numeric_mode():
     """
     return _function_call(_F_numeric_mode, (), ())
 
-_F_vendor = _Function('vendor', {})
+_F_vendor = _Function('vendor', {}, json_outputs=('value',))
 
 
 def vendor():
@@ -76,7 +9260,7 @@ def vendor():
     """
     return _function_call(_F_vendor, (), ())
 
-_F_gpu_arch = _Function('gpu_arch', {})
+_F_gpu_arch = _Function('gpu_arch', {}, json_outputs=('value',))
 
 
 def gpu_arch():
@@ -92,7 +9276,7 @@ def gpu_arch():
     """
     return _function_call(_F_gpu_arch, (), ())
 
-_F_gpu_arch_how = _Function('gpu_arch_how', {})
+_F_gpu_arch_how = _Function('gpu_arch_how', {}, json_outputs=('value',))
 
 
 def gpu_arch_how():
@@ -107,7 +9291,7 @@ def gpu_arch_how():
     """
     return _function_call(_F_gpu_arch_how, (), ())
 
-_F_runtime_report = _Function('runtime_report', {})
+_F_runtime_report = _Function('runtime_report', {}, json_outputs=('value',))
 
 
 def runtime_report():
@@ -124,7 +9308,7 @@ def runtime_report():
     """
     return _function_call(_F_runtime_report, (), ())
 
-_F_numeric_profile = _Function('numeric_profile', {})
+_F_numeric_profile = _Function('numeric_profile', {}, json_outputs=('value',))
 _FD_F_numeric_profile = ('inference',)
 
 
@@ -144,7 +9328,7 @@ def numeric_profile(use=_FD_F_numeric_profile[0]):
     """
     return _function_call(_F_numeric_profile, (), (('use', use, _FD_F_numeric_profile[0]),))
 
-_F_set_numeric_profile = _Function('set_numeric_profile', {})
+_F_set_numeric_profile = _Function('set_numeric_profile', {}, json_outputs=('value',))
 _FD_F_set_numeric_profile = ('inference',)
 
 
@@ -166,7 +9350,7 @@ def set_numeric_profile(name, use=_FD_F_set_numeric_profile[0]):
     """
     return _function_call(_F_set_numeric_profile, (), (('name', name, _REQUIRED), ('use', use, _FD_F_set_numeric_profile[0])))
 
-_F_numeric_profiles = _Function('numeric_profiles', {})
+_F_numeric_profiles = _Function('numeric_profiles', {}, json_outputs=('value',))
 
 
 def numeric_profiles():
@@ -183,7 +9367,7 @@ def numeric_profiles():
     """
     return _function_call(_F_numeric_profiles, (), ())
 
-_F_numeric_profile_measured = _Function('numeric_profile_measured', {})
+_F_numeric_profile_measured = _Function('numeric_profile_measured', {}, json_outputs=('value',))
 _FD_F_numeric_profile_measured = (None,)
 
 
@@ -205,7 +9389,1959 @@ def numeric_profile_measured(profile, vendor=_FD_F_numeric_profile_measured[0]):
     """
     return _function_call(_F_numeric_profile_measured, (), (('profile', profile, _REQUIRED), ('vendor', vendor, _FD_F_numeric_profile_measured[0])))
 
-_F_kpss_test = _Function('kpss_test', {})
+_F_woe_binning = _Function('woe_binning', {'dtype': 'str|None|list', 'user_splits': 'list|array|None', 'class_weight': 'str|dict|None', 'outlier_params': 'dict|None', 'user_splits_fixed': 'list|array|None'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'special_codes': ('F32',)})
+_FD_F_woe_binning = ('numerical', 'cart', 20, 0.05, None, None, None, None, None, None, None, None, 'auto', 0, None, 'iv', 'cp', None, 0, None, None, None, None, None, None, None, 'consecutive', 'bop', 100, False, None)
+
+
+def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe_binning[1], max_n_prebins=_FD_F_woe_binning[2], min_prebin_size=_FD_F_woe_binning[3], min_n_bins=_FD_F_woe_binning[4], max_n_bins=_FD_F_woe_binning[5], min_bin_size=_FD_F_woe_binning[6], max_bin_size=_FD_F_woe_binning[7], min_bin_n_nonevent=_FD_F_woe_binning[8], max_bin_n_nonevent=_FD_F_woe_binning[9], min_bin_n_event=_FD_F_woe_binning[10], max_bin_n_event=_FD_F_woe_binning[11], monotonic_trend=_FD_F_woe_binning[12], min_event_rate_diff=_FD_F_woe_binning[13], special_codes=None, cat_cutoff=_FD_F_woe_binning[14], divergence=_FD_F_woe_binning[15], solver=_FD_F_woe_binning[16], max_pvalue=_FD_F_woe_binning[17], gamma=_FD_F_woe_binning[18], user_splits=_FD_F_woe_binning[19], cat_unknown=_FD_F_woe_binning[20], class_weight=_FD_F_woe_binning[21], outlier_detector=_FD_F_woe_binning[22], split_digits=_FD_F_woe_binning[23], outlier_params=_FD_F_woe_binning[24], user_splits_fixed=_FD_F_woe_binning[25], max_pvalue_policy=_FD_F_woe_binning[26], mip_solver=_FD_F_woe_binning[27], time_limit=_FD_F_woe_binning[28], verbose=_FD_F_woe_binning[29], device=_FD_F_woe_binning[30]):
+    """Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per
+    column).
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    special_codes : array (F32), optional
+    dtype : str or None or list, default='numerical'
+        The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list
+        of texts: C's MOJOLEARN_VALUE_TEXTS, lent to the entry with its item count).
+    prebinning_method : str, default='cart'
+        Prebinning of numerical features: a best-first Gini tree, equal-frequency quantiles or an equal-width grid.
+    max_n_prebins : int, default=20
+        Maximum number of prebins (2 to 256).
+    min_prebin_size : int or float, default=0.05
+        Minimum fraction of records in a prebin, in (0, 0.5].
+    min_n_bins : int or None, default=None
+        Lower bound on the number of bins (None: none).
+    max_n_bins : int or None, default=None
+        Upper bound on the number of bins (None: max_n_prebins).
+    min_bin_size : int or float or None, default=None
+        Lower bound on the fraction of records in a bin, in (0, 0.5] (None: none).
+    max_bin_size : int or float or None, default=None
+        Upper bound on the fraction of records in a bin, in (0, 1] (None: none).
+    min_bin_n_nonevent : int or None, default=None
+        Lower bound on a bin's non-event count.
+    max_bin_n_nonevent : int or None, default=None
+        Upper bound on a bin's non-event count.
+    min_bin_n_event : int or None, default=None
+        Lower bound on a bin's event count.
+    max_bin_n_event : int or None, default=None
+        Upper bound on a bin's event count.
+    monotonic_trend : str or None, default='auto'
+        The event-rate trend over the bins (None: no trend, code 0).
+    min_event_rate_diff : int or float, default=0
+        Minimum event-rate difference between consecutive bins, in [0, 1).
+    cat_cutoff : int or float or None, default=None
+        Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none).
+    divergence : str, default='iv'
+        The merge's objective: 'iv'.
+    solver : str, default='cp'
+        Every exact solver name runs the exact dynamic programme.
+    max_pvalue : int or float or None, default=None
+        Must be None.
+    gamma : int or float, default=0
+        Must be 0 (no IV regularization).
+    user_splits : list or array or None, default=None
+        Must be None.
+    cat_unknown : int or float or str or None, default=None
+        Must be None.
+    class_weight : str or dict or None, default=None
+        Must be None.
+    outlier_detector : str or None, default=None
+        Must be None.
+    split_digits : int or None, default=None
+        Must be None.
+    outlier_params : dict or None, default=None
+        Must be None.
+    user_splits_fixed : list or array or None, default=None
+        Must be None.
+    max_pvalue_policy : str, default='consecutive'
+        Only used with max_pvalue, which is not supported.
+    mip_solver : str, default='bop'
+        Accepted; the dynamic programme has no backend choice.
+    time_limit : int or float, default=100
+        Accepted (positive); the dynamic programme has no time limit.
+    verbose : bool, default=False
+        Accepted; nothing is printed.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes n_features, max_n_bins, dtype, n_bins, n_prebins, n_valid, splits, n_splits, categories, category_bins, n_categories, status, monotonic_trend, count, event, non_event, event_rate, woe, iv, js, total_iv, total_js, _binning
+    """
+    return _function_call(_F_woe_binning, (('X', X), ('y', y), ('special_codes', special_codes)), (('dtype', dtype, _FD_F_woe_binning[0]), ('prebinning_method', prebinning_method, _FD_F_woe_binning[1]), ('max_n_prebins', max_n_prebins, _FD_F_woe_binning[2]), ('min_prebin_size', min_prebin_size, _FD_F_woe_binning[3]), ('min_n_bins', min_n_bins, _FD_F_woe_binning[4]), ('max_n_bins', max_n_bins, _FD_F_woe_binning[5]), ('min_bin_size', min_bin_size, _FD_F_woe_binning[6]), ('max_bin_size', max_bin_size, _FD_F_woe_binning[7]), ('min_bin_n_nonevent', min_bin_n_nonevent, _FD_F_woe_binning[8]), ('max_bin_n_nonevent', max_bin_n_nonevent, _FD_F_woe_binning[9]), ('min_bin_n_event', min_bin_n_event, _FD_F_woe_binning[10]), ('max_bin_n_event', max_bin_n_event, _FD_F_woe_binning[11]), ('monotonic_trend', monotonic_trend, _FD_F_woe_binning[12]), ('min_event_rate_diff', min_event_rate_diff, _FD_F_woe_binning[13]), ('cat_cutoff', cat_cutoff, _FD_F_woe_binning[14]), ('divergence', divergence, _FD_F_woe_binning[15]), ('solver', solver, _FD_F_woe_binning[16]), ('max_pvalue', max_pvalue, _FD_F_woe_binning[17]), ('gamma', gamma, _FD_F_woe_binning[18]), ('user_splits', user_splits, _FD_F_woe_binning[19]), ('cat_unknown', cat_unknown, _FD_F_woe_binning[20]), ('class_weight', class_weight, _FD_F_woe_binning[21]), ('outlier_detector', outlier_detector, _FD_F_woe_binning[22]), ('split_digits', split_digits, _FD_F_woe_binning[23]), ('outlier_params', outlier_params, _FD_F_woe_binning[24]), ('user_splits_fixed', user_splits_fixed, _FD_F_woe_binning[25]), ('max_pvalue_policy', max_pvalue_policy, _FD_F_woe_binning[26]), ('mip_solver', mip_solver, _FD_F_woe_binning[27]), ('time_limit', time_limit, _FD_F_woe_binning[28]), ('verbose', verbose, _FD_F_woe_binning[29]), ('device', device, _FD_F_woe_binning[30])))
+
+_F_woe_transform = _Function('woe_transform', {}, dtypes={'X': ('F32',), 'binning': ('F64',)})
+_FD_F_woe_transform = ('woe', 0, 0, 2, False, None)
+
+
+def woe_transform(X, binning, *, metric=_FD_F_woe_transform[0], metric_special=_FD_F_woe_transform[1], metric_missing=_FD_F_woe_transform[2], show_digits=_FD_F_woe_transform[3], check_input=_FD_F_woe_transform[4], device=_FD_F_woe_transform[5]):
+    """Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
+
+    Parameters
+    ----------
+    X : array (F32)
+    binning : array (F64)
+    metric : str, default='woe'
+        The value returned per element: 'woe', 'event_rate' or 'indices' (the table row).
+    metric_special : int or float or str, default=0
+        The value of special elements, or 'empirical' (their bin's metric).
+    metric_missing : int or float or str, default=0
+        The value of missing elements, or 'empirical' (their bin's metric).
+    show_digits : int, default=2
+        Only affects text labels, which are not supported.
+    check_input : bool, default=False
+        The input is always checked.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (transformed, indices); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_woe_transform, (('X', X), ('binning', binning)), (('metric', metric, _FD_F_woe_transform[0]), ('metric_special', metric_special, _FD_F_woe_transform[1]), ('metric_missing', metric_missing, _FD_F_woe_transform[2]), ('show_digits', show_digits, _FD_F_woe_transform[3]), ('check_input', check_input, _FD_F_woe_transform[4]), ('device', device, _FD_F_woe_transform[5])))
+
+_F_select_features_by_iv = _Function('select_features_by_iv', {}, dtypes={'binning': ('F64',)})
+_FD_F_select_features_by_iv = (0.02, None, None, None)
+
+
+def select_features_by_iv(binning, *, min_iv=_FD_F_select_features_by_iv[0], max_iv=_FD_F_select_features_by_iv[1], top=_FD_F_select_features_by_iv[2], device=_FD_F_select_features_by_iv[3]):
+    """The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on
+    iv).
+
+    Parameters
+    ----------
+    binning : array (F64)
+    min_iv : int or float, default=0.02
+        Minimum total IV.
+    max_iv : int or float or None, default=None
+        Maximum total IV (None: no maximum).
+    top : int or None, default=None
+        Keep at most this many features (None: all).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_select_features_by_iv, (('binning', binning),), (('min_iv', min_iv, _FD_F_select_features_by_iv[0]), ('max_iv', max_iv, _FD_F_select_features_by_iv[1]), ('top', top, _FD_F_select_features_by_iv[2]), ('device', device, _FD_F_select_features_by_iv[3])))
+
+_F_scorecard_points = _Function('scorecard_points', {'intercept': 'int|float|list|tuple|array', 'scaling_method_params': 'dict|None'}, result_object=True, dtypes={'binning': ('F64',), 'coef': ('F32',)})
+_FD_F_scorecard_points = (None, None, False, False, False, None)
+
+
+def scorecard_points(binning, coef, intercept, *, scaling_method=_FD_F_scorecard_points[0], scaling_method_params=_FD_F_scorecard_points[1], intercept_based=_FD_F_scorecard_points[2], reverse_scorecard=_FD_F_scorecard_points[3], rounding=_FD_F_scorecard_points[4], device=_FD_F_scorecard_points[5]):
+    """The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
+
+    Parameters
+    ----------
+    binning : array (F64)
+    coef : array (F32)
+    intercept : int or float or list or tuple or array
+        The intercept: a number or a one-element array.
+    scaling_method : str or None, default=None
+        'pdo_odds', 'min_max' or None (unscaled: code 0).
+    scaling_method_params : dict or None, default=None
+        {'pdo', 'odds', 'scorecard_points'} for 'pdo_odds' (defaults 20, 50, 600); {'min', 'max'} for 'min_max'.
+    intercept_based : bool, default=False
+        Shift each feature's points so its lowest bin has 0; the shifts' sum is the intercept term.
+    reverse_scorecard : bool, default=False
+        Higher scores for a higher event probability.
+    rounding : bool, default=False
+        Round the points to integers (half to even).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes points, factor, offset, min_log_odds, max_log_odds, intercept_points, scaling_method, _points
+    """
+    return _function_call(_F_scorecard_points, (('binning', binning), ('coef', coef)), (('intercept', intercept, _REQUIRED), ('scaling_method', scaling_method, _FD_F_scorecard_points[0]), ('scaling_method_params', scaling_method_params, _FD_F_scorecard_points[1]), ('intercept_based', intercept_based, _FD_F_scorecard_points[2]), ('reverse_scorecard', reverse_scorecard, _FD_F_scorecard_points[3]), ('rounding', rounding, _FD_F_scorecard_points[4]), ('device', device, _FD_F_scorecard_points[5])))
+
+_F_scorecard_score = _Function('scorecard_score', {}, dtypes={'X': ('F32',), 'binning': ('F64',), 'points': ('F64',)})
+_FD_F_scorecard_score = (None,)
+
+
+def scorecard_score(X, binning, points, *, device=_FD_F_scorecard_score[0]):
+    """The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).
+
+    Parameters
+    ----------
+    X : array (F32)
+    binning : array (F64)
+    points : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_scorecard_score, (('X', X), ('binning', binning), ('points', points)), (('device', device, _FD_F_scorecard_score[0]),))
+
+_F_population_stability_index = _Function('population_stability_index', {'bins': 'int|list|array'}, result_object=True, dtypes={'expected': ('F32',), 'actual': ('F32',)})
+_FD_F_population_stability_index = (10, 'quantile', 0.0001, None)
+
+
+def population_stability_index(expected, actual, *, bins=_FD_F_population_stability_index[0], strategy=_FD_F_population_stability_index[1], eps=_FD_F_population_stability_index[2], device=_FD_F_population_stability_index[3]):
+    """Population stability index (PSI) of one variable, the bins taken from the expected sample.
+
+    Parameters
+    ----------
+    expected : array (F32)
+    actual : array (F32)
+    bins : int or list or array, default=10
+        The number of bins (at least 2: an int, float word 1), or their interior edges (a 1-D array, strictly
+        increasing, lent by address 3 with its count in int 4): the value kind the caller gives decides.
+    strategy : str, default='quantile'
+        How the bins are taken from the expected sample.
+    eps : int or float, default=0.0001
+        The proportion used for an empty bin, in (0, 1).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes psi, edges, expected_count, actual_count, expected_pct, actual_pct, contribution
+    """
+    return _function_call(_F_population_stability_index, (('expected', expected), ('actual', actual)), (('bins', bins, _FD_F_population_stability_index[0]), ('strategy', strategy, _FD_F_population_stability_index[1]), ('eps', eps, _FD_F_population_stability_index[2]), ('device', device, _FD_F_population_stability_index[3])))
+
+_F_characteristic_stability_index = _Function('characteristic_stability_index', {'bins': 'int|list|array'}, result_object=True, dtypes={'expected': ('F32',), 'actual': ('F32',)})
+_FD_F_characteristic_stability_index = (10, 'quantile', 0.0001, None)
+
+
+def characteristic_stability_index(expected, actual, *, bins=_FD_F_characteristic_stability_index[0], strategy=_FD_F_characteristic_stability_index[1], eps=_FD_F_characteristic_stability_index[2], device=_FD_F_characteristic_stability_index[3]):
+    """Characteristic stability index (CSI) of every column: the PSI of each feature.
+
+    Parameters
+    ----------
+    expected : array (F32)
+    actual : array (F32)
+    bins : int or list or array, default=10
+        The number of bins (at least 2: an int, float word 1), or their interior edges (a 1-D array, strictly
+        increasing, lent by address 3 with its count in int 4): the value kind the caller gives decides.
+    strategy : str, default='quantile'
+        How the bins are taken from the expected sample.
+    eps : int or float, default=0.0001
+        The proportion used for an empty bin, in (0, 1).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes csi, n_bins, edges, expected_count, actual_count, expected_pct, actual_pct, contribution
+    """
+    return _function_call(_F_characteristic_stability_index, (('expected', expected), ('actual', actual)), (('bins', bins, _FD_F_characteristic_stability_index[0]), ('strategy', strategy, _FD_F_characteristic_stability_index[1]), ('eps', eps, _FD_F_characteristic_stability_index[2]), ('device', device, _FD_F_characteristic_stability_index[3])))
+
+_F_ks_2samp = _Function('ks_2samp', {}, result_object=True, dtypes={'data1': ('F32',), 'data2': ('F32',)})
+_FD_F_ks_2samp = ('two-sided', 'auto', 0, 'propagate', False, None)
+
+
+def ks_2samp(data1, data2, alternative=_FD_F_ks_2samp[0], method=_FD_F_ks_2samp[1], *, axis=_FD_F_ks_2samp[2], nan_policy=_FD_F_ks_2samp[3], keepdims=_FD_F_ks_2samp[4], device=_FD_F_ks_2samp[5]):
+    """Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+
+    Parameters
+    ----------
+    data1 : array (F32)
+    data2 : array (F32)
+    alternative : str, default='two-sided'
+        'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case).
+    method : str, default='auto'
+        How the p-value is computed: exact, asymptotic, or exact up to 10000 values.
+    axis : int, default=0
+        Only 0 (the samples along the rows) is supported.
+    nan_policy : str, default='propagate'
+        A NaN gives NaN results, or raises ValueError.
+    keepdims : bool, default=False
+        Only False is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes statistic, pvalue, statistic_location, statistic_sign
+    """
+    return _function_call(_F_ks_2samp, (('data1', data1), ('data2', data2)), (('alternative', alternative, _FD_F_ks_2samp[0]), ('method', method, _FD_F_ks_2samp[1]), ('axis', axis, _FD_F_ks_2samp[2]), ('nan_policy', nan_policy, _FD_F_ks_2samp[3]), ('keepdims', keepdims, _FD_F_ks_2samp[4]), ('device', device, _FD_F_ks_2samp[5])))
+
+_F_scorecard_ks = _Function('scorecard_ks', {}, result_object=True, dtypes={'y_true': ('labels',), 'y_score': ('F32',)})
+_FD_F_scorecard_ks = (None,)
+
+
+def scorecard_ks(y_true, y_score, *, device=_FD_F_scorecard_ks[0]):
+    """The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
+
+    Parameters
+    ----------
+    y_true : array (labels)
+    y_score : array (F32)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes statistic, pvalue, threshold, n_event, n_non_event
+    """
+    return _function_call(_F_scorecard_ks, (('y_true', y_true), ('y_score', y_score)), (('device', device, _FD_F_scorecard_ks[0]),))
+
+_F_logistic_inference = _Function('logistic_inference', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',)})
+_FD_F_logistic_inference = ('nonrobust', 0.05, None)
+
+
+def logistic_inference(estimator, X, y, *, cov_type=_FD_F_logistic_inference[0], alpha=_FD_F_logistic_inference[1], device=_FD_F_logistic_inference[2]):
+    """Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+
+    Parameters
+    ----------
+    X : array (F32)
+    y : array (labels)
+    estimator : estimator
+        A fitted two-class LogisticRegression state of this library with penalty 'l2' or None and no class_weight
+        (its handle reaches the entry: S-EST).
+    cov_type : str, default='nonrobust'
+        The covariance estimator.
+    alpha : int or float, default=0.05
+        The confidence intervals' level is 1 - alpha, in (0, 1).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized
+    """
+    return _function_call(_F_logistic_inference, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('cov_type', cov_type, _FD_F_logistic_inference[0]), ('alpha', alpha, _FD_F_logistic_inference[1]), ('device', device, _FD_F_logistic_inference[2])))
+
+_F_signal_lfilter = _Function('signal.lfilter', {}, dtypes={'b': ('F64',), 'a': ('F64',), 'x': ('F32',), 'zi': ('F32',)})
+_FD_F_signal_lfilter = (-1, None)
+
+
+def lfilter(b, a, x, axis=_FD_F_signal_lfilter[0], zi=None, *, device=_FD_F_signal_lfilter[1]):
+    """Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+
+    Parameters
+    ----------
+    b : array (F64)
+    a : array (F64)
+    x : array (F32)
+    zi : array (F32), optional
+    axis : int, default=-1
+        The axis to filter along.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (y, zf); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_lfilter, (('b', b), ('a', a), ('x', x), ('zi', zi)), (('axis', axis, _FD_F_signal_lfilter[0]), ('device', device, _FD_F_signal_lfilter[1])))
+
+_F_signal_sosfilt = _Function('signal.sosfilt', {}, dtypes={'sos': ('F64',), 'x': ('F32',), 'zi': ('F32',)})
+_FD_F_signal_sosfilt = (-1, None)
+
+
+def sosfilt(sos, x, axis=_FD_F_signal_sosfilt[0], zi=None, *, device=_FD_F_signal_sosfilt[1]):
+    """Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+
+    Parameters
+    ----------
+    sos : array (F64)
+    x : array (F32)
+    zi : array (F32), optional
+    axis : int, default=-1
+        The axis to filter along.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (y, zf); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_sosfilt, (('sos', sos), ('x', x), ('zi', zi)), (('axis', axis, _FD_F_signal_sosfilt[0]), ('device', device, _FD_F_signal_sosfilt[1])))
+
+_F_signal_filtfilt = _Function('signal.filtfilt', {}, dtypes={'b': ('F64',), 'a': ('F64',), 'x': ('F32',)})
+_FD_F_signal_filtfilt = (-1, 'odd', None, 'pad', None, None)
+
+
+def filtfilt(b, a, x, axis=_FD_F_signal_filtfilt[0], padtype=_FD_F_signal_filtfilt[1], padlen=_FD_F_signal_filtfilt[2], method=_FD_F_signal_filtfilt[3], irlen=_FD_F_signal_filtfilt[4], *, device=_FD_F_signal_filtfilt[5]):
+    """Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+
+    Parameters
+    ----------
+    b : array (F64)
+    a : array (F64)
+    x : array (F32)
+    axis : int, default=-1
+        The axis to filter along.
+    padtype : str or None, default='odd'
+        The extension at both ends: 'odd', 'even', 'constant' or None.
+    padlen : int or None, default=None
+        The extension's length (None: 3 max(len(a), len(b))).
+    method : str, default='pad'
+        'pad' ('gust' is refused by the entry).
+    irlen : int or None, default=None
+        Read only by method='gust' (not read).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_filtfilt, (('b', b), ('a', a), ('x', x)), (('axis', axis, _FD_F_signal_filtfilt[0]), ('padtype', padtype, _FD_F_signal_filtfilt[1]), ('padlen', padlen, _FD_F_signal_filtfilt[2]), ('method', method, _FD_F_signal_filtfilt[3]), ('irlen', irlen, _FD_F_signal_filtfilt[4]), ('device', device, _FD_F_signal_filtfilt[5])))
+
+_F_signal_sosfiltfilt = _Function('signal.sosfiltfilt', {}, dtypes={'sos': ('F64',), 'x': ('F32',)})
+_FD_F_signal_sosfiltfilt = (-1, 'odd', None, None)
+
+
+def sosfiltfilt(sos, x, axis=_FD_F_signal_sosfiltfilt[0], padtype=_FD_F_signal_sosfiltfilt[1], padlen=_FD_F_signal_sosfiltfilt[2], *, device=_FD_F_signal_sosfiltfilt[3]):
+    """Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+
+    Parameters
+    ----------
+    sos : array (F64)
+    x : array (F32)
+    axis : int, default=-1
+        The axis to filter along.
+    padtype : str or None, default='odd'
+        The extension at both ends.
+    padlen : int or None, default=None
+        The extension's length (None: scipy's default).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_sosfiltfilt, (('sos', sos), ('x', x)), (('axis', axis, _FD_F_signal_sosfiltfilt[0]), ('padtype', padtype, _FD_F_signal_sosfiltfilt[1]), ('padlen', padlen, _FD_F_signal_sosfiltfilt[2]), ('device', device, _FD_F_signal_sosfiltfilt[3])))
+
+_F_signal_upfirdn = _Function('signal.upfirdn', {}, dtypes={'h': ('F64',), 'x': ('F32',)})
+_FD_F_signal_upfirdn = (1, 1, -1, 'constant', 0, None)
+
+
+def upfirdn(h, x, up=_FD_F_signal_upfirdn[0], down=_FD_F_signal_upfirdn[1], axis=_FD_F_signal_upfirdn[2], mode=_FD_F_signal_upfirdn[3], cval=_FD_F_signal_upfirdn[4], *, device=_FD_F_signal_upfirdn[5]):
+    """Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+
+    Parameters
+    ----------
+    h : array (F64)
+    x : array (F32)
+    up : int, default=1
+        The upsampling factor (at least 1).
+    down : int, default=1
+        The downsampling factor (at least 1).
+    axis : int, default=-1
+        The axis to filter along.
+    mode : str, default='constant'
+        Only 'constant' (zeros).
+    cval : int or float or None, default=0
+        Only 0.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_upfirdn, (('h', h), ('x', x)), (('up', up, _FD_F_signal_upfirdn[0]), ('down', down, _FD_F_signal_upfirdn[1]), ('axis', axis, _FD_F_signal_upfirdn[2]), ('mode', mode, _FD_F_signal_upfirdn[3]), ('cval', cval, _FD_F_signal_upfirdn[4]), ('device', device, _FD_F_signal_upfirdn[5])))
+
+_F_signal_resample_poly = _Function('signal.resample_poly', {'window': 'str|tuple|float|array|None'}, dtypes={'x': ('F32',)})
+_FD_F_signal_resample_poly = (0, 'kaiser\x1f5.0', 'constant', None, None)
+
+
+def resample_poly(x, up, down, axis=_FD_F_signal_resample_poly[0], window=_FD_F_signal_resample_poly[1], padtype=_FD_F_signal_resample_poly[2], cval=_FD_F_signal_resample_poly[3], *, device=_FD_F_signal_resample_poly[4]):
+    """Resample by the rational factor up / down with a polyphase FIR filter (scipy.signal.resample_poly).
+
+    Parameters
+    ----------
+    x : array (F32)
+    up : int
+        The upsampling factor.
+    down : int
+        The downsampling factor.
+    axis : int, default=0
+        The axis to resample along.
+    window : str or tuple or float or array or None, default='kaiser\\x1f5.0'
+        The FIR design window (a name, a text list (name, *params), a Kaiser beta) or the FIR coefficients
+        themselves (a number list or an array); read only when up / down do not reduce to 1 / 1.
+    padtype : str, default='constant'
+        Only 'constant' (zeros).
+    cval : int or float or None, default=None
+        Only None or 0.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_resample_poly, (('x', x),), (('up', up, _REQUIRED), ('down', down, _REQUIRED), ('axis', axis, _FD_F_signal_resample_poly[0]), ('window', window, _FD_F_signal_resample_poly[1]), ('padtype', padtype, _FD_F_signal_resample_poly[2]), ('cval', cval, _FD_F_signal_resample_poly[3]), ('device', device, _FD_F_signal_resample_poly[4])))
+
+_F_signal_get_window = _Function('signal.get_window', {'window': 'str|tuple|float'})
+_FD_F_signal_get_window = (True, None)
+
+
+def get_window(window, Nx, fftbins=_FD_F_signal_get_window[0], *, device=_FD_F_signal_get_window[1]):
+    """A window of a given length and type, float64 (scipy.signal.get_window).
+
+    Parameters
+    ----------
+    window : str or tuple or float
+        A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta
+        (values are refused as Python refuses them).
+    Nx : int
+        The window's length (positive).
+    fftbins : bool, default=True
+        True: periodic (for spectral analysis); False: symmetric.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_get_window, (), (('window', window, _REQUIRED), ('Nx', Nx, _REQUIRED), ('fftbins', fftbins, _FD_F_signal_get_window[0]), ('device', device, _FD_F_signal_get_window[1])))
+
+_F_signal_firwin = _Function('signal.firwin', {'cutoff': 'int|float|list|tuple|array', 'window': 'str|tuple|float'})
+_FD_F_signal_firwin = (None, 'hamming', True, True, None, None)
+
+
+def firwin(numtaps, cutoff, *, width=_FD_F_signal_firwin[0], window=_FD_F_signal_firwin[1], pass_zero=_FD_F_signal_firwin[2], scale=_FD_F_signal_firwin[3], fs=_FD_F_signal_firwin[4], device=_FD_F_signal_firwin[5]):
+    """Design an FIR filter by the window method, float64 (scipy.signal.firwin).
+
+    Parameters
+    ----------
+    numtaps : int
+        The filter's length.
+    cutoff : int or float or list or tuple or array
+        The band edges, in the units of fs (default: fraction of the Nyquist).
+    width : int or float or None, default=None
+        A Kaiser transition width (replaces window).
+    window : str or tuple or float, default='hamming'
+        A window name, a text list (name, *params), or a Kaiser beta.
+    pass_zero : bool or str, default=True
+        True / 'lowpass' / 'bandstop': the gain at 0 is 1; False / 'highpass' / 'bandpass': 0.
+    scale : bool, default=True
+        Scale so the passband's centre has unit gain.
+    fs : int or float or None, default=None
+        The sampling frequency (None: 2, cutoff in Nyquist fractions).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_firwin, (), (('numtaps', numtaps, _REQUIRED), ('cutoff', cutoff, _REQUIRED), ('width', width, _FD_F_signal_firwin[0]), ('window', window, _FD_F_signal_firwin[1]), ('pass_zero', pass_zero, _FD_F_signal_firwin[2]), ('scale', scale, _FD_F_signal_firwin[3]), ('fs', fs, _FD_F_signal_firwin[4]), ('device', device, _FD_F_signal_firwin[5])))
+
+_F_signal_butter = _Function('signal.butter', {'Wn': 'int|float|list|tuple|array'})
+_FD_F_signal_butter = ('low', False, 'ba', None, None)
+
+
+def butter(N, Wn, btype=_FD_F_signal_butter[0], analog=_FD_F_signal_butter[1], output=_FD_F_signal_butter[2], fs=_FD_F_signal_butter[3], *, device=_FD_F_signal_butter[4]):
+    """Butterworth digital or analog filter design (scipy.signal.butter): b, a | z, p, k | sos.
+
+    Parameters
+    ----------
+    N : int
+        The order.
+    Wn : int or float or list or tuple or array
+        The critical frequency or frequencies.
+    btype : str, default='low'
+        'lowpass', 'highpass', 'bandpass' or 'bandstop' (scipy's aliases).
+    analog : bool, default=False
+        An analog filter.
+    output : str, default='ba'
+        'ba', 'zpk' or 'sos'.
+    fs : int or float or None, default=None
+        The sampling frequency of a digital filter (None: Wn in Nyquist fractions).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (b, a, z, p, k, sos); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_butter, (), (('N', N, _REQUIRED), ('Wn', Wn, _REQUIRED), ('btype', btype, _FD_F_signal_butter[0]), ('analog', analog, _FD_F_signal_butter[1]), ('output', output, _FD_F_signal_butter[2]), ('fs', fs, _FD_F_signal_butter[3]), ('device', device, _FD_F_signal_butter[4])))
+
+_F_signal_cheby1 = _Function('signal.cheby1', {'Wn': 'int|float|list|tuple|array'})
+_FD_F_signal_cheby1 = ('low', False, 'ba', None, None)
+
+
+def cheby1(N, rp, Wn, btype=_FD_F_signal_cheby1[0], analog=_FD_F_signal_cheby1[1], output=_FD_F_signal_cheby1[2], fs=_FD_F_signal_cheby1[3], *, device=_FD_F_signal_cheby1[4]):
+    """Chebyshev type I digital or analog filter design (scipy.signal.cheby1).
+
+    Parameters
+    ----------
+    N : int
+        The order.
+    rp : int or float
+        The passband ripple, in decibels.
+    Wn : int or float or list or tuple or array
+        The critical frequency or frequencies.
+    btype : str, default='low'
+        The band type (scipy's aliases).
+    analog : bool, default=False
+        An analog filter.
+    output : str, default='ba'
+        'ba', 'zpk' or 'sos'.
+    fs : int or float or None, default=None
+        The sampling frequency of a digital filter.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (b, a, z, p, k, sos); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_cheby1, (), (('N', N, _REQUIRED), ('rp', rp, _REQUIRED), ('Wn', Wn, _REQUIRED), ('btype', btype, _FD_F_signal_cheby1[0]), ('analog', analog, _FD_F_signal_cheby1[1]), ('output', output, _FD_F_signal_cheby1[2]), ('fs', fs, _FD_F_signal_cheby1[3]), ('device', device, _FD_F_signal_cheby1[4])))
+
+_F_signal_cheby2 = _Function('signal.cheby2', {'Wn': 'int|float|list|tuple|array'})
+_FD_F_signal_cheby2 = ('low', False, 'ba', None, None)
+
+
+def cheby2(N, rs, Wn, btype=_FD_F_signal_cheby2[0], analog=_FD_F_signal_cheby2[1], output=_FD_F_signal_cheby2[2], fs=_FD_F_signal_cheby2[3], *, device=_FD_F_signal_cheby2[4]):
+    """Chebyshev type II digital or analog filter design (scipy.signal.cheby2).
+
+    Parameters
+    ----------
+    N : int
+        The order.
+    rs : int or float
+        The stopband attenuation, in decibels.
+    Wn : int or float or list or tuple or array
+        The critical frequency or frequencies.
+    btype : str, default='low'
+        The band type (scipy's aliases).
+    analog : bool, default=False
+        An analog filter.
+    output : str, default='ba'
+        'ba', 'zpk' or 'sos'.
+    fs : int or float or None, default=None
+        The sampling frequency of a digital filter.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (b, a, z, p, k, sos); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_cheby2, (), (('N', N, _REQUIRED), ('rs', rs, _REQUIRED), ('Wn', Wn, _REQUIRED), ('btype', btype, _FD_F_signal_cheby2[0]), ('analog', analog, _FD_F_signal_cheby2[1]), ('output', output, _FD_F_signal_cheby2[2]), ('fs', fs, _FD_F_signal_cheby2[3]), ('device', device, _FD_F_signal_cheby2[4])))
+
+_F_signal_lfilter_zi = _Function('signal.lfilter_zi', {}, dtypes={'b': ('F64',), 'a': ('F64',)})
+_FD_F_signal_lfilter_zi = (None,)
+
+
+def lfilter_zi(b, a, *, device=_FD_F_signal_lfilter_zi[0]):
+    """The initial states of lfilter for the steady state of a unit step, float64 (scipy.signal.lfilter_zi).
+
+    Parameters
+    ----------
+    b : array (F64)
+    a : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_lfilter_zi, (('b', b), ('a', a)), (('device', device, _FD_F_signal_lfilter_zi[0]),))
+
+_F_signal_sosfilt_zi = _Function('signal.sosfilt_zi', {}, dtypes={'sos': ('F64',)})
+_FD_F_signal_sosfilt_zi = (None,)
+
+
+def sosfilt_zi(sos, *, device=_FD_F_signal_sosfilt_zi[0]):
+    """The initial states of sosfilt for the steady state of a unit step, float64 (scipy.signal.sosfilt_zi).
+
+    Parameters
+    ----------
+    sos : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_sosfilt_zi, (('sos', sos),), (('device', device, _FD_F_signal_sosfilt_zi[0]),))
+
+_F_signal_welch = _Function('signal.welch', {'window': 'str|tuple|float|array'}, dtypes={'x': ('F32',)})
+_FD_F_signal_welch = (1.0, 'hann', None, None, None, 'constant', True, 'density', -1, 'mean', None)
+
+
+def welch(x, fs=_FD_F_signal_welch[0], window=_FD_F_signal_welch[1], nperseg=_FD_F_signal_welch[2], noverlap=_FD_F_signal_welch[3], nfft=_FD_F_signal_welch[4], detrend=_FD_F_signal_welch[5], return_onesided=_FD_F_signal_welch[6], scaling=_FD_F_signal_welch[7], axis=_FD_F_signal_welch[8], average=_FD_F_signal_welch[9], *, device=_FD_F_signal_welch[10]):
+    """Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
+
+    Parameters
+    ----------
+    x : array (F32)
+    fs : int or float, default=1.0
+        The sampling frequency.
+    window : str or tuple or float or array, default='hann'
+        A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
+        array).
+    nperseg : int or None, default=None
+        The segment length (None: 256, at most the signal's).
+    noverlap : int or None, default=None
+        The overlap (None: nperseg // 2).
+    nfft : int or None, default=None
+        The FFT length (None: nperseg).
+    detrend : str or bool or None, default='constant'
+        'constant', 'linear', or False / None (no detrending).
+    return_onesided : bool, default=True
+        The one-sided spectrum of a real signal.
+    scaling : str, default='density'
+        'density' (V**2/Hz) or 'spectrum' (V**2).
+    axis : int, default=-1
+        The axis of the samples.
+    average : str, default='mean'
+        'mean' ('median' is refused by the entry).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (f, Pxx); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_welch, (('x', x),), (('fs', fs, _FD_F_signal_welch[0]), ('window', window, _FD_F_signal_welch[1]), ('nperseg', nperseg, _FD_F_signal_welch[2]), ('noverlap', noverlap, _FD_F_signal_welch[3]), ('nfft', nfft, _FD_F_signal_welch[4]), ('detrend', detrend, _FD_F_signal_welch[5]), ('return_onesided', return_onesided, _FD_F_signal_welch[6]), ('scaling', scaling, _FD_F_signal_welch[7]), ('axis', axis, _FD_F_signal_welch[8]), ('average', average, _FD_F_signal_welch[9]), ('device', device, _FD_F_signal_welch[10])))
+
+_F_signal_periodogram = _Function('signal.periodogram', {'window': 'str|tuple|float|array|None'}, dtypes={'x': ('F32',)})
+_FD_F_signal_periodogram = (1.0, 'boxcar', None, 'constant', True, 'density', -1, None)
+
+
+def periodogram(x, fs=_FD_F_signal_periodogram[0], window=_FD_F_signal_periodogram[1], nfft=_FD_F_signal_periodogram[2], detrend=_FD_F_signal_periodogram[3], return_onesided=_FD_F_signal_periodogram[4], scaling=_FD_F_signal_periodogram[5], axis=_FD_F_signal_periodogram[6], *, device=_FD_F_signal_periodogram[7]):
+    """Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+
+    Parameters
+    ----------
+    x : array (F32)
+    fs : int or float, default=1.0
+        The sampling frequency.
+    window : str or tuple or float or array or None, default='boxcar'
+        A window name, a text list (name, *params), a Kaiser beta, the window's values, or None (the boxcar).
+    nfft : int or None, default=None
+        The FFT length (None: the signal's).
+    detrend : str or bool or None, default='constant'
+        'constant', 'linear', or False / None.
+    return_onesided : bool, default=True
+        The one-sided spectrum of a real signal.
+    scaling : str, default='density'
+        'density' or 'spectrum'.
+    axis : int, default=-1
+        The axis of the samples.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (f, Pxx); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_periodogram, (('x', x),), (('fs', fs, _FD_F_signal_periodogram[0]), ('window', window, _FD_F_signal_periodogram[1]), ('nfft', nfft, _FD_F_signal_periodogram[2]), ('detrend', detrend, _FD_F_signal_periodogram[3]), ('return_onesided', return_onesided, _FD_F_signal_periodogram[4]), ('scaling', scaling, _FD_F_signal_periodogram[5]), ('axis', axis, _FD_F_signal_periodogram[6]), ('device', device, _FD_F_signal_periodogram[7])))
+
+_F_signal_stft = _Function('signal.stft', {'window': 'str|tuple|float|array'}, dtypes={'x': ('F32',)})
+_FD_F_signal_stft = (1.0, 'hann', 256, None, None, False, True, 'zeros', True, -1, 'spectrum', None)
+
+
+def stft(x, fs=_FD_F_signal_stft[0], window=_FD_F_signal_stft[1], nperseg=_FD_F_signal_stft[2], noverlap=_FD_F_signal_stft[3], nfft=_FD_F_signal_stft[4], detrend=_FD_F_signal_stft[5], return_onesided=_FD_F_signal_stft[6], boundary=_FD_F_signal_stft[7], padded=_FD_F_signal_stft[8], axis=_FD_F_signal_stft[9], scaling=_FD_F_signal_stft[10], *, device=_FD_F_signal_stft[11]):
+    """Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
+
+    Parameters
+    ----------
+    x : array (F32)
+    fs : int or float, default=1.0
+        The sampling frequency.
+    window : str or tuple or float or array, default='hann'
+        A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
+        array).
+    nperseg : int or None, default=256
+        The segment length (at most the signal's).
+    noverlap : int or None, default=None
+        The overlap (None: nperseg // 2).
+    nfft : int or None, default=None
+        The FFT length (None: nperseg).
+    detrend : str or bool or None, default=False
+        False / None, 'constant' or 'linear' (boundary=None only).
+    return_onesided : bool, default=True
+        The one-sided spectrum of a real signal.
+    boundary : str or None, default='zeros'
+        The extension at both ends: 'zeros', 'even', 'odd', 'constant' or None.
+    padded : bool, default=True
+        Zero-pad to a whole number of segments.
+    axis : int, default=-1
+        The axis of the samples.
+    scaling : str, default='spectrum'
+        'spectrum' or 'psd'.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (f, t, Zxx); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_stft, (('x', x),), (('fs', fs, _FD_F_signal_stft[0]), ('window', window, _FD_F_signal_stft[1]), ('nperseg', nperseg, _FD_F_signal_stft[2]), ('noverlap', noverlap, _FD_F_signal_stft[3]), ('nfft', nfft, _FD_F_signal_stft[4]), ('detrend', detrend, _FD_F_signal_stft[5]), ('return_onesided', return_onesided, _FD_F_signal_stft[6]), ('boundary', boundary, _FD_F_signal_stft[7]), ('padded', padded, _FD_F_signal_stft[8]), ('axis', axis, _FD_F_signal_stft[9]), ('scaling', scaling, _FD_F_signal_stft[10]), ('device', device, _FD_F_signal_stft[11])))
+
+_F_signal_istft = _Function('signal.istft', {'window': 'str|tuple|float|array'}, dtypes={'Zxx': ('F32', 'F64', 'I32', 'I64', 'C64')})
+_FD_F_signal_istft = (1.0, 'hann', None, None, None, True, True, -1, -2, 'spectrum', None)
+
+
+def istft(Zxx, fs=_FD_F_signal_istft[0], window=_FD_F_signal_istft[1], nperseg=_FD_F_signal_istft[2], noverlap=_FD_F_signal_istft[3], nfft=_FD_F_signal_istft[4], input_onesided=_FD_F_signal_istft[5], boundary=_FD_F_signal_istft[6], time_axis=_FD_F_signal_istft[7], freq_axis=_FD_F_signal_istft[8], scaling=_FD_F_signal_istft[9], *, device=_FD_F_signal_istft[10]):
+    """Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+
+    Parameters
+    ----------
+    Zxx : array (F32/F64/I32/I64/C64)
+    fs : int or float, default=1.0
+        The sampling frequency.
+    window : str or tuple or float or array, default='hann'
+        A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
+        array).
+    nperseg : int or None, default=None
+        The segment length (None: 2 (nfreq - 1)).
+    noverlap : int or None, default=None
+        The overlap (None: nperseg // 2).
+    nfft : int or None, default=None
+        The FFT length (None: scipy's default).
+    input_onesided : bool, default=True
+        The input is one-sided (False is refused by the entry).
+    boundary : bool, default=True
+        The STFT was made with a boundary extension (cropped here).
+    time_axis : int, default=-1
+        The segments' axis (the last).
+    freq_axis : int, default=-2
+        The frequencies' axis (the one before the last).
+    scaling : str, default='spectrum'
+        'spectrum' or 'psd'.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (t, x); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_istft, (('Zxx', Zxx),), (('fs', fs, _FD_F_signal_istft[0]), ('window', window, _FD_F_signal_istft[1]), ('nperseg', nperseg, _FD_F_signal_istft[2]), ('noverlap', noverlap, _FD_F_signal_istft[3]), ('nfft', nfft, _FD_F_signal_istft[4]), ('input_onesided', input_onesided, _FD_F_signal_istft[5]), ('boundary', boundary, _FD_F_signal_istft[6]), ('time_axis', time_axis, _FD_F_signal_istft[7]), ('freq_axis', freq_axis, _FD_F_signal_istft[8]), ('scaling', scaling, _FD_F_signal_istft[9]), ('device', device, _FD_F_signal_istft[10])))
+
+_F_signal_spectrogram = _Function('signal.spectrogram', {'window': 'str|tuple|float|array'}, dtypes={'x': ('F32',)})
+_FD_F_signal_spectrogram = (1.0, 'tukey\x1f0.25', None, None, None, 'constant', True, 'density', -1, 'psd', None)
+
+
+def spectrogram(x, fs=_FD_F_signal_spectrogram[0], window=_FD_F_signal_spectrogram[1], nperseg=_FD_F_signal_spectrogram[2], noverlap=_FD_F_signal_spectrogram[3], nfft=_FD_F_signal_spectrogram[4], detrend=_FD_F_signal_spectrogram[5], return_onesided=_FD_F_signal_spectrogram[6], scaling=_FD_F_signal_spectrogram[7], axis=_FD_F_signal_spectrogram[8], mode=_FD_F_signal_spectrogram[9], *, device=_FD_F_signal_spectrogram[10]):
+    """A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
+
+    Parameters
+    ----------
+    x : array (F32)
+    fs : int or float, default=1.0
+        The sampling frequency.
+    window : str or tuple or float or array, default='tukey\\x1f0.25'
+        A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
+        array).
+    nperseg : int or None, default=None
+        The segment length (None: 256, at most the signal's).
+    noverlap : int or None, default=None
+        The overlap (None: nperseg // 8).
+    nfft : int or None, default=None
+        The FFT length (None: nperseg).
+    detrend : str or bool or None, default='constant'
+        'constant', 'linear', or False / None.
+    return_onesided : bool, default=True
+        The one-sided spectrum of a real signal.
+    scaling : str, default='density'
+        'density' or 'spectrum'.
+    axis : int, default=-1
+        The axis of the samples.
+    mode : str, default='psd'
+        'psd' (the other modes are refused by the entry).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (f, t, Sxx); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_spectrogram, (('x', x),), (('fs', fs, _FD_F_signal_spectrogram[0]), ('window', window, _FD_F_signal_spectrogram[1]), ('nperseg', nperseg, _FD_F_signal_spectrogram[2]), ('noverlap', noverlap, _FD_F_signal_spectrogram[3]), ('nfft', nfft, _FD_F_signal_spectrogram[4]), ('detrend', detrend, _FD_F_signal_spectrogram[5]), ('return_onesided', return_onesided, _FD_F_signal_spectrogram[6]), ('scaling', scaling, _FD_F_signal_spectrogram[7]), ('axis', axis, _FD_F_signal_spectrogram[8]), ('mode', mode, _FD_F_signal_spectrogram[9]), ('device', device, _FD_F_signal_spectrogram[10])))
+
+_F_signal_csd = _Function('signal.csd', {'window': 'str|tuple|float|array'}, dtypes={'x': ('F32',), 'y': ('F32',)})
+_FD_F_signal_csd = (1.0, 'hann', None, None, None, 'constant', True, 'density', -1, 'mean', None)
+
+
+def csd(x, y, fs=_FD_F_signal_csd[0], window=_FD_F_signal_csd[1], nperseg=_FD_F_signal_csd[2], noverlap=_FD_F_signal_csd[3], nfft=_FD_F_signal_csd[4], detrend=_FD_F_signal_csd[5], return_onesided=_FD_F_signal_csd[6], scaling=_FD_F_signal_csd[7], axis=_FD_F_signal_csd[8], average=_FD_F_signal_csd[9], *, device=_FD_F_signal_csd[10]):
+    """Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32)
+    fs : int or float, default=1.0
+        The sampling frequency.
+    window : str or tuple or float or array, default='hann'
+        A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
+        array).
+    nperseg : int or None, default=None
+        The segment length.
+    noverlap : int or None, default=None
+        The overlap.
+    nfft : int or None, default=None
+        The FFT length.
+    detrend : str or bool or None, default='constant'
+        'constant', 'linear', or False / None.
+    return_onesided : bool, default=True
+        The one-sided spectrum of real signals.
+    scaling : str, default='density'
+        'density' or 'spectrum'.
+    axis : int, default=-1
+        The axis of the samples.
+    average : str, default='mean'
+        'mean' ('median' is refused by the entry).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (f, Pxy); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_csd, (('x', x), ('y', y)), (('fs', fs, _FD_F_signal_csd[0]), ('window', window, _FD_F_signal_csd[1]), ('nperseg', nperseg, _FD_F_signal_csd[2]), ('noverlap', noverlap, _FD_F_signal_csd[3]), ('nfft', nfft, _FD_F_signal_csd[4]), ('detrend', detrend, _FD_F_signal_csd[5]), ('return_onesided', return_onesided, _FD_F_signal_csd[6]), ('scaling', scaling, _FD_F_signal_csd[7]), ('axis', axis, _FD_F_signal_csd[8]), ('average', average, _FD_F_signal_csd[9]), ('device', device, _FD_F_signal_csd[10])))
+
+_F_signal_dwt = _Function('signal.dwt', {}, dtypes={'data': ('F32',)})
+_FD_F_signal_dwt = ('symmetric', -1, None)
+
+
+def dwt(data, wavelet, mode=_FD_F_signal_dwt[0], axis=_FD_F_signal_dwt[1], *, device=_FD_F_signal_dwt[2]):
+    """Single-level discrete wavelet transform (pywt.dwt): cA, cD.
+
+    Parameters
+    ----------
+    data : array (F32)
+    wavelet : str
+        The wavelet's name: haar, db1 .. db8, sym2, sym3 (read by the entry).
+    mode : str, default='symmetric'
+        The signal extension (pywt's names).
+    axis : int, default=-1
+        The axis to transform along.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (cA, cD); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_dwt, (('data', data),), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_dwt[0]), ('axis', axis, _FD_F_signal_dwt[1]), ('device', device, _FD_F_signal_dwt[2])))
+
+_F_signal_wavedec = _Function('signal.wavedec', {}, dtypes={'data': ('F32',)}, list_outputs={'coeffs': 'coeffs_'})
+_FD_F_signal_wavedec = ('symmetric', None, -1, None)
+
+
+def wavedec(data, wavelet, mode=_FD_F_signal_wavedec[0], level=_FD_F_signal_wavedec[1], axis=_FD_F_signal_wavedec[2], *, device=_FD_F_signal_wavedec[3]):
+    """Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].
+
+    Parameters
+    ----------
+    data : array (F32)
+    wavelet : str
+        The wavelet's name.
+    mode : str, default='symmetric'
+        The signal extension.
+    level : int or None, default=None
+        The number of levels (None: dwt_max_level).
+    axis : int, default=-1
+        The axis to transform along.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_wavedec, (('data', data),), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_wavedec[0]), ('level', level, _FD_F_signal_wavedec[1]), ('axis', axis, _FD_F_signal_wavedec[2]), ('device', device, _FD_F_signal_wavedec[3])))
+
+_F_signal_waverec = _Function('signal.waverec', {}, dtypes={'coeffs': ('F32', 'F64', 'I32', 'I64')}, lists={'coeffs': 'list'})
+_FD_F_signal_waverec = ('symmetric', -1, None)
+
+
+def waverec(coeffs, wavelet, mode=_FD_F_signal_waverec[0], axis=_FD_F_signal_waverec[1], *, device=_FD_F_signal_waverec[2]):
+    """Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.
+
+    Parameters
+    ----------
+    coeffs : list of arrays (F32/F64/I32/I64)
+    wavelet : str
+        The wavelet's name.
+    mode : str, default='symmetric'
+        The signal extension.
+    axis : int, default=-1
+        The axis of the coefficients.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_waverec, (('coeffs', coeffs),), (('wavelet', wavelet, _REQUIRED), ('mode', mode, _FD_F_signal_waverec[0]), ('axis', axis, _FD_F_signal_waverec[1]), ('device', device, _FD_F_signal_waverec[2])))
+
+_F_signal_cwt = _Function('signal.cwt', {'scales': 'int|float|list|tuple|array'}, dtypes={'data': ('F32',)})
+_FD_F_signal_cwt = (1.0, 'conv', -1, 12, None)
+
+
+def cwt(data, scales, wavelet, sampling_period=_FD_F_signal_cwt[0], method=_FD_F_signal_cwt[1], axis=_FD_F_signal_cwt[2], *, precision=_FD_F_signal_cwt[3], device=_FD_F_signal_cwt[4]):
+    """Continuous wavelet transform (pywt.cwt, method 'conv'): coefs, frequencies.
+
+    Parameters
+    ----------
+    data : array (F32)
+    scales : int or float or list or tuple or array
+        The wavelet scales (positive).
+    wavelet : str
+        'morl' or 'mexh' (read by the entry).
+    sampling_period : int or float, default=1.0
+        The sampling period (the frequencies' unit).
+    method : str, default='conv'
+        'conv'.
+    axis : int, default=-1
+        The axis to transform along.
+    precision : int, default=12
+        The wavelet sampled on 2**precision points (1 .. 20).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (coefs, frequencies); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_cwt, (('data', data),), (('scales', scales, _REQUIRED), ('wavelet', wavelet, _REQUIRED), ('sampling_period', sampling_period, _FD_F_signal_cwt[0]), ('method', method, _FD_F_signal_cwt[1]), ('axis', axis, _FD_F_signal_cwt[2]), ('precision', precision, _FD_F_signal_cwt[3]), ('device', device, _FD_F_signal_cwt[4])))
+
+_F_signal_cusum = _Function('signal.cusum', {}, dtypes={'x': ('F32',)})
+_FD_F_signal_cusum = (0.0, 0.0, -1, None)
+
+
+def cusum(x, target=_FD_F_signal_cusum[0], k=_FD_F_signal_cusum[1], axis=_FD_F_signal_cusum[2], *, device=_FD_F_signal_cusum[3]):
+    """Two-sided tabular CUSUM (Page's cumulative sums) along one axis: s_pos, s_neg.
+
+    Parameters
+    ----------
+    x : array (F32)
+    target : int or float, default=0.0
+        The target mean.
+    k : int or float, default=0.0
+        The slack (allowance).
+    axis : int, default=-1
+        The axis of the samples.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (s_pos, s_neg); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_cusum, (('x', x),), (('target', target, _FD_F_signal_cusum[0]), ('k', k, _FD_F_signal_cusum[1]), ('axis', axis, _FD_F_signal_cusum[2]), ('device', device, _FD_F_signal_cusum[3])))
+
+_F_signal_online_changepoint_detection = _Function('signal.online_changepoint_detection', {}, dtypes={'data': ('F64',)})
+_FD_F_signal_online_changepoint_detection = (250.0, 0.1, 0.01, 1.0, 0.0, None)
+
+
+def online_changepoint_detection(data, lam=_FD_F_signal_online_changepoint_detection[0], alpha=_FD_F_signal_online_changepoint_detection[1], beta=_FD_F_signal_online_changepoint_detection[2], kappa=_FD_F_signal_online_changepoint_detection[3], mu=_FD_F_signal_online_changepoint_detection[4], *, device=_FD_F_signal_online_changepoint_detection[5]):
+    """Bayesian online change-point detection (Adams and MacKay 2007) with a constant hazard and a normal-gamma model:
+    R, maxes.
+
+    Parameters
+    ----------
+    data : array (F64)
+    lam : int or float, default=250.0
+        The hazard's mean run length (at least 1).
+    alpha : int or float, default=0.1
+        The prior's alpha (positive).
+    beta : int or float, default=0.01
+        The prior's beta (positive).
+    kappa : int or float, default=1.0
+        The prior's kappa (positive).
+    mu : int or float, default=0.0
+        The prior's mean.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (R, maxes); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_online_changepoint_detection, (('data', data),), (('lam', lam, _FD_F_signal_online_changepoint_detection[0]), ('alpha', alpha, _FD_F_signal_online_changepoint_detection[1]), ('beta', beta, _FD_F_signal_online_changepoint_detection[2]), ('kappa', kappa, _FD_F_signal_online_changepoint_detection[3]), ('mu', mu, _FD_F_signal_online_changepoint_detection[4]), ('device', device, _FD_F_signal_online_changepoint_detection[5])))
+
+_F_signal_csd_array_multitaper = _Function('signal.csd_array_multitaper', {'ch_names': 'list|None', 'projs': 'list|None'}, dtypes={'X': ('F32',)})
+_FD_F_signal_csd_array_multitaper = (0.0, 0.0, _INF, None, None, None, None, None, False, True, None, None, 250, None)
+
+
+def csd_array_multitaper(X, sfreq, t0=_FD_F_signal_csd_array_multitaper[0], fmin=_FD_F_signal_csd_array_multitaper[1], fmax=_FD_F_signal_csd_array_multitaper[2], tmin=_FD_F_signal_csd_array_multitaper[3], tmax=_FD_F_signal_csd_array_multitaper[4], ch_names=_FD_F_signal_csd_array_multitaper[5], n_fft=_FD_F_signal_csd_array_multitaper[6], bandwidth=_FD_F_signal_csd_array_multitaper[7], adaptive=_FD_F_signal_csd_array_multitaper[8], low_bias=_FD_F_signal_csd_array_multitaper[9], projs=_FD_F_signal_csd_array_multitaper[10], n_jobs=_FD_F_signal_csd_array_multitaper[11], *, max_iter=_FD_F_signal_csd_array_multitaper[12], verbose=_FD_F_signal_csd_array_multitaper[13]):
+    """The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every
+    channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged
+    over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias
+    keeps the tapers with a concentration above 0.9). X is (epochs, channels, times) sampled at sfreq with its first
+    sample at time t0; tmin and tmax crop the time window; the frequencies above 0 Hz between fmin and fmax are
+    kept. Returns the CSD as its real and imaginary parts, each (frequencies, channels, channels), and the
+    frequencies. Example: re, im, freqs = csd_array_multitaper(epochs, 250.0, fmin=8.0, fmax=30.0).
+
+    Parameters
+    ----------
+    X : array (F32)
+    sfreq : float
+        The sampling frequency in Hz.
+    t0 : float, default=0.0
+        The time of the first sample, in seconds.
+    fmin : float, default=0.0
+        The lowest frequency kept (0 Hz itself is never kept).
+    fmax : float, default=inf
+        The highest frequency kept (default: all).
+    tmin : float or None, default=None
+        The start of the time window in seconds (None: the first sample).
+    tmax : float or None, default=None
+        The end of the time window in seconds, included (None: the last sample).
+    ch_names : list or None, default=None
+        MNE's channel names of the returned object; only None through C.
+    n_fft : int or None, default=None
+        The FFT length (the tapered window cropped or zero-padded to it; the frequencies are rfftfreq(n_fft)); None:
+        the window's sample count.
+    bandwidth : float or None, default=None
+        The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+    adaptive : bool, default=False
+        Weigh each signal's tapers by Thomson's adaptive weights (at least 3 tapers; fewer keep the fixed weights
+        with MNE's warning).
+    low_bias : bool, default=True
+        Keep only the tapers with a concentration ratio above 0.9.
+    projs : list or None, default=None
+        MNE's projectors of the returned object; only None through C.
+    n_jobs : int or None, default=None
+        Accepted for MNE compatibility; the work always runs across every core (or on the device).
+    max_iter : int, default=250
+        The most iterations of the adaptive weights (read with adaptive=True).
+    verbose : bool or int or str or None, default=None
+        Accepted for MNE compatibility; nothing is logged.
+
+    Returns
+    -------
+    a tuple of its outputs (csd_real, csd_imag, freqs, warnings); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_csd_array_multitaper, (('X', X),), (('sfreq', sfreq, _REQUIRED), ('t0', t0, _FD_F_signal_csd_array_multitaper[0]), ('fmin', fmin, _FD_F_signal_csd_array_multitaper[1]), ('fmax', fmax, _FD_F_signal_csd_array_multitaper[2]), ('tmin', tmin, _FD_F_signal_csd_array_multitaper[3]), ('tmax', tmax, _FD_F_signal_csd_array_multitaper[4]), ('ch_names', ch_names, _FD_F_signal_csd_array_multitaper[5]), ('n_fft', n_fft, _FD_F_signal_csd_array_multitaper[6]), ('bandwidth', bandwidth, _FD_F_signal_csd_array_multitaper[7]), ('adaptive', adaptive, _FD_F_signal_csd_array_multitaper[8]), ('low_bias', low_bias, _FD_F_signal_csd_array_multitaper[9]), ('projs', projs, _FD_F_signal_csd_array_multitaper[10]), ('n_jobs', n_jobs, _FD_F_signal_csd_array_multitaper[11]), ('max_iter', max_iter, _FD_F_signal_csd_array_multitaper[12]), ('verbose', verbose, _FD_F_signal_csd_array_multitaper[13])))
+
+_F_signal_coherence_multitaper = _Function('signal.coherence_multitaper', {}, dtypes={'X': ('F32',)})
+_FD_F_signal_coherence_multitaper = (0.0, 0.0, 1e+308, None, None, None, True)
+
+
+def coherence_multitaper(X, sfreq, t0=_FD_F_signal_coherence_multitaper[0], fmin=_FD_F_signal_coherence_multitaper[1], fmax=_FD_F_signal_coherence_multitaper[2], tmin=_FD_F_signal_coherence_multitaper[3], tmax=_FD_F_signal_coherence_multitaper[4], bandwidth=_FD_F_signal_coherence_multitaper[5], low_bias=_FD_F_signal_coherence_multitaper[6]):
+    """The coherence |S_ij(f)| / sqrt(S_ii(f) S_jj(f)) between every pair of channels from their multitaper
+    cross-spectral density over the epochs (csd_array_multitaper's estimate; mne-connectivity's 'coh' in multitaper
+    mode), between 0 and 1, 1 on the diagonal. Returns (frequencies, channels, channels) and the frequencies.
+    Example: coh, freqs = coherence_multitaper(epochs, 250.0, fmin=8.0, fmax=13.0).
+
+    Parameters
+    ----------
+    X : array (F32)
+    sfreq : float
+        The sampling frequency in Hz.
+    t0 : float, default=0.0
+        The time of the first sample, in seconds.
+    fmin : float, default=0.0
+        The lowest frequency kept (0 Hz itself is never kept).
+    fmax : float, default=1e+308
+        The highest frequency kept.
+    tmin : float or None, default=None
+        The start of the time window (None: the first sample).
+    tmax : float or None, default=None
+        The end of the time window, included (None: the last sample).
+    bandwidth : float or None, default=None
+        The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+    low_bias : bool, default=True
+        Keep only the tapers with a concentration ratio above 0.9.
+
+    Returns
+    -------
+    a tuple of its outputs (coherence, freqs, warnings); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_coherence_multitaper, (('X', X),), (('sfreq', sfreq, _REQUIRED), ('t0', t0, _FD_F_signal_coherence_multitaper[0]), ('fmin', fmin, _FD_F_signal_coherence_multitaper[1]), ('fmax', fmax, _FD_F_signal_coherence_multitaper[2]), ('tmin', tmin, _FD_F_signal_coherence_multitaper[3]), ('tmax', tmax, _FD_F_signal_coherence_multitaper[4]), ('bandwidth', bandwidth, _FD_F_signal_coherence_multitaper[5]), ('low_bias', low_bias, _FD_F_signal_coherence_multitaper[6])))
+
+_F_signal_tfr_array_multitaper = _Function('signal.tfr_array_multitaper', {'n_cycles': 'float|list|tuple|array'}, dtypes={'data': ('F32',), 'freqs': ('F64',)})
+_FD_F_signal_tfr_array_multitaper = (7.0, True, 4.0, True, 1, 'complex', None, None)
+
+
+def tfr_array_multitaper(data, sfreq, freqs, n_cycles=_FD_F_signal_tfr_array_multitaper[0], zero_mean=_FD_F_signal_tfr_array_multitaper[1], time_bandwidth=_FD_F_signal_tfr_array_multitaper[2], use_fft=_FD_F_signal_tfr_array_multitaper[3], decim=_FD_F_signal_tfr_array_multitaper[4], output=_FD_F_signal_tfr_array_multitaper[5], n_jobs=_FD_F_signal_tfr_array_multitaper[6], *, verbose=_FD_F_signal_tfr_array_multitaper[7]):
+    """The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal
+    is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at
+    every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and
+    'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times),
+    'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64
+    (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft
+    changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power
+    = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').
+
+    Parameters
+    ----------
+    data : array (F32)
+    freqs : array (F64)
+    sfreq : float
+        The sampling frequency in Hz.
+    n_cycles : float or list or tuple or array, default=7.0
+        The cycles of every wavelet: one number, or one per frequency.
+    zero_mean : bool, default=True
+        Make every wavelet zero-mean.
+    time_bandwidth : float, default=4.0
+        The time-bandwidth product of the tapers (floor(time_bandwidth - 1) tapers).
+    use_fft : bool, default=True
+        MNE's choice of FFT or direct convolution; Mojolearn convolves directly on every column (the same values to
+        rounding).
+    decim : int, default=1
+        Keep every decim-th time point (MNE's slice(None, None, decim): a negative decim walks back from the last
+        sample; 0 is refused).
+    output : str, default='complex'
+        'complex' (MNE's default), 'phase', 'power', 'avg_power', 'itc' or 'avg_power_itc'.
+    n_jobs : int or None, default=None
+        Accepted for MNE compatibility; the work always runs across every core (or on the device).
+    verbose : bool or int or str or None, default=None
+        Accepted for MNE compatibility; nothing is logged.
+
+    Returns
+    -------
+    a tuple of its outputs (complex, phase, power, avg_power, itc, avg_power_itc); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_tfr_array_multitaper, (('data', data), ('freqs', freqs)), (('sfreq', sfreq, _REQUIRED), ('n_cycles', n_cycles, _FD_F_signal_tfr_array_multitaper[0]), ('zero_mean', zero_mean, _FD_F_signal_tfr_array_multitaper[1]), ('time_bandwidth', time_bandwidth, _FD_F_signal_tfr_array_multitaper[2]), ('use_fft', use_fft, _FD_F_signal_tfr_array_multitaper[3]), ('decim', decim, _FD_F_signal_tfr_array_multitaper[4]), ('output', output, _FD_F_signal_tfr_array_multitaper[5]), ('n_jobs', n_jobs, _FD_F_signal_tfr_array_multitaper[6]), ('verbose', verbose, _FD_F_signal_tfr_array_multitaper[7])))
+
+_F_signal_multitaper_jackknife = _Function('signal.multitaper_jackknife', {}, dtypes={'x': ('F32',)})
+_FD_F_signal_multitaper_jackknife = (0.0, 1e+308, None, True, 'length', 0.05)
+
+
+def multitaper_jackknife(x, sfreq, fmin=_FD_F_signal_multitaper_jackknife[0], fmax=_FD_F_signal_multitaper_jackknife[1], bandwidth=_FD_F_signal_multitaper_jackknife[2], low_bias=_FD_F_signal_multitaper_jackknife[3], normalization=_FD_F_signal_multitaper_jackknife[4], alpha=_FD_F_signal_multitaper_jackknife[5]):
+    """Jackknife variance and confidence interval of the multitaper PSD: psd_array_multitaper's estimate, the variance
+    of its log from the K leave-one-taper-out estimates (nitime's jackknifed_sdf_variance: (K - 1)^2 / (K (K - 0.5))
+    sum_i (log S_i - mean)^2) and the interval PSD exp(-+ t sqrt(var)), t Student's quantile at 1 - alpha / 2 with K
+    - 1 degrees of freedom (Thomson and Chave). Needs at least two tapers. Returns psd, the variance, the lower and
+    upper bounds (signals, frequencies) and the frequencies. Example: psd, var, lo, hi, freqs =
+    multitaper_jackknife(x, 250.0, bandwidth=4.0).
+
+    Parameters
+    ----------
+    x : array (F32)
+    sfreq : float
+        The sampling frequency in Hz.
+    fmin : float, default=0.0
+        The lowest frequency kept.
+    fmax : float, default=1e+308
+        The highest frequency kept.
+    bandwidth : float or None, default=None
+        The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+    low_bias : bool, default=True
+        Keep only the tapers with a concentration ratio above 0.9.
+    normalization : str, default='length'
+        'length' or 'full' (the PSD divided by sfreq).
+    alpha : float, default=0.05
+        One minus the confidence level of the interval.
+
+    Returns
+    -------
+    a tuple of its outputs (psd, variance, lower, upper, freqs); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_multitaper_jackknife, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_multitaper_jackknife[0]), ('fmax', fmax, _FD_F_signal_multitaper_jackknife[1]), ('bandwidth', bandwidth, _FD_F_signal_multitaper_jackknife[2]), ('low_bias', low_bias, _FD_F_signal_multitaper_jackknife[3]), ('normalization', normalization, _FD_F_signal_multitaper_jackknife[4]), ('alpha', alpha, _FD_F_signal_multitaper_jackknife[5])))
+
+_F_signal_covariances = _Function('signal.covariances', {}, dtypes={'X': ('F32',)})
+_FD_F_signal_covariances = ('cov',)
+
+
+def covariances(X, estimator=_FD_F_signal_covariances[0]):
+    """The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's
+    np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's
+    Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels,
+    channels). Example: covs = covariances(epochs, estimator='lwf').
+
+    Parameters
+    ----------
+    X : array (F32)
+    estimator : str, default='cov'
+        'cov', 'scm', 'lwf', 'oas' or 'corr'.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_covariances, (('X', X),), (('estimator', estimator, _FD_F_signal_covariances[0]),))
+
+_F_signal_dpss = _Function('signal.dpss', {})
+_FD_F_signal_dpss = (None, True, None, False)
+
+
+def dpss(M, NW, Kmax=_FD_F_signal_dpss[0], sym=_FD_F_signal_dpss[1], norm=_FD_F_signal_dpss[2], return_ratios=_FD_F_signal_dpss[3]):
+    """Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose
+    energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is
+    returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value
+    to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration
+    ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral
+    analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+
+    Parameters
+    ----------
+    M : int
+        The length of each taper.
+    NW : float
+        The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated.
+    Kmax : int or None, default=None
+        The number of tapers; None returns one taper as a 1-D array.
+    sym : bool, default=True
+        True: the symmetric taper (filter design); False: the periodic one (spectral analysis).
+    norm : int or str or None, default=None
+        2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it).
+    return_ratios : bool, default=False
+        Also return the concentration ratio of each taper.
+
+    Returns
+    -------
+    a tuple of its outputs (window, windows, ratios); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_dpss, (), (('M', M, _REQUIRED), ('NW', NW, _REQUIRED), ('Kmax', Kmax, _FD_F_signal_dpss[0]), ('sym', sym, _FD_F_signal_dpss[1]), ('norm', norm, _FD_F_signal_dpss[2]), ('return_ratios', return_ratios, _FD_F_signal_dpss[3])))
+
+_F_signal_lombscargle = _Function('signal.lombscargle', {}, dtypes={'x': ('F64',), 'y': ('F64',), 'freqs': ('F64',), 'weights': ('F64',)})
+_FD_F_signal_lombscargle = (False, 'power', False, 'angular')
+
+
+def lombscargle(x, y, freqs, precenter=_FD_F_signal_lombscargle[0], normalize=_FD_F_signal_lombscargle[1], *, weights=None, floating_mean=_FD_F_signal_lombscargle[2], frequency_unit=_FD_F_signal_lombscargle[3]):
+    """The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle,
+    with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default
+    (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x);
+    frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the
+    power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's
+    'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as
+    (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+
+    Parameters
+    ----------
+    x : array (F64)
+    y : array (F64)
+    freqs : array (F64)
+    weights : array (F64), optional
+    precenter : bool, default=False
+        Subtract the mean of y first.
+    normalize : bool or str, default='power'
+        False / 'power', True / 'normalize', or 'amplitude'.
+    floating_mean : bool, default=False
+        Fit a constant offset with the sinusoid at every frequency (the generalized periodogram).
+    frequency_unit : str, default='angular'
+        'angular' (radians per unit of x; SciPy's default) or 'cycles' (cycles per unit of x).
+
+    Returns
+    -------
+    a tuple of its outputs (pgram, amplitude); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_lombscargle, (('x', x), ('y', y), ('freqs', freqs), ('weights', weights)), (('precenter', precenter, _FD_F_signal_lombscargle[0]), ('normalize', normalize, _FD_F_signal_lombscargle[1]), ('floating_mean', floating_mean, _FD_F_signal_lombscargle[2]), ('frequency_unit', frequency_unit, _FD_F_signal_lombscargle[3])))
+
+_F_signal_lombscargle_model = _Function('signal.lombscargle_model', {}, dtypes={'x': ('F64',), 'y': ('F64',), 'x_fit': ('F64',), 'weights': ('F64',)})
+_FD_F_signal_lombscargle_model = (False, True, 'angular')
+
+
+def lombscargle_model(x, y, frequency, x_fit, *, weights=None, precenter=_FD_F_signal_lombscargle_model[0], floating_mean=_FD_F_signal_lombscargle_model[1], frequency_unit=_FD_F_signal_lombscargle_model[2]):
+    """The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as
+    astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when
+    floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per
+    unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid,
+    floating_mean=True).
+
+    Parameters
+    ----------
+    x : array (F64)
+    y : array (F64)
+    x_fit : array (F64)
+    weights : array (F64), optional
+    frequency : float
+        The frequency of the fit (angular unless frequency_unit='cycles').
+    precenter : bool, default=False
+        Fit y minus its mean, then add the mean back.
+    floating_mean : bool, default=True
+        Fit a constant offset (astropy's fit_mean, default True).
+    frequency_unit : str, default='angular'
+        'angular' (default) or 'cycles'.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_lombscargle_model, (('x', x), ('y', y), ('x_fit', x_fit), ('weights', weights)), (('frequency', frequency, _REQUIRED), ('precenter', precenter, _FD_F_signal_lombscargle_model[0]), ('floating_mean', floating_mean, _FD_F_signal_lombscargle_model[1]), ('frequency_unit', frequency_unit, _FD_F_signal_lombscargle_model[2])))
+
+_F_signal_lombscargle_false_alarm_probability = _Function('signal.lombscargle_false_alarm_probability', {}, dtypes={'power': ('F64',), 'x': ('F64',), 'dy': ('F64',)})
+_FD_F_signal_lombscargle_false_alarm_probability = ('baluev', 'standard', 'angular')
+
+
+def lombscargle_false_alarm_probability(power, x, fmax, *, dy=None, method=_FD_F_signal_lombscargle_false_alarm_probability[0], normalization=_FD_F_signal_lombscargle_false_alarm_probability[1], frequency_unit=_FD_F_signal_lombscargle_false_alarm_probability[2]):
+    """The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with
+    normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise
+    alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies',
+    'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations'
+    uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
+
+    Parameters
+    ----------
+    power : array (F64)
+    x : array (F64)
+    dy : array (F64), optional
+    fmax : float
+        The highest frequency searched (angular unless frequency_unit='cycles').
+    method : str, default='baluev'
+        'baluev', 'davies', 'naive' or 'single'.
+    normalization : str, default='standard'
+        The normalization of power: 'standard'.
+    frequency_unit : str, default='angular'
+        'angular' (default) or 'cycles': the unit of fmax.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_signal_lombscargle_false_alarm_probability, (('power', power), ('x', x), ('dy', dy)), (('fmax', fmax, _REQUIRED), ('method', method, _FD_F_signal_lombscargle_false_alarm_probability[0]), ('normalization', normalization, _FD_F_signal_lombscargle_false_alarm_probability[1]), ('frequency_unit', frequency_unit, _FD_F_signal_lombscargle_false_alarm_probability[2])))
+
+_F_signal_psd_array_multitaper = _Function('signal.psd_array_multitaper', {}, dtypes={'x': ('F32',)})
+_FD_F_signal_psd_array_multitaper = (0.0, _INF, None, False, True, 'length', True, 'power', None, 150, None)
+
+
+def psd_array_multitaper(x, sfreq, fmin=_FD_F_signal_psd_array_multitaper[0], fmax=_FD_F_signal_psd_array_multitaper[1], bandwidth=_FD_F_signal_psd_array_multitaper[2], adaptive=_FD_F_signal_psd_array_multitaper[3], low_bias=_FD_F_signal_psd_array_multitaper[4], normalization=_FD_F_signal_psd_array_multitaper[5], remove_dc=_FD_F_signal_psd_array_multitaper[6], output=_FD_F_signal_psd_array_multitaper[7], n_jobs=_FD_F_signal_psd_array_multitaper[8], *, max_iter=_FD_F_signal_psd_array_multitaper[9], verbose=_FD_F_signal_psd_array_multitaper[10]):
+    """The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian
+    (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG
+    epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz
+    (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's
+    adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or
+    'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and
+    fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0).
+
+    Parameters
+    ----------
+    x : array (F32)
+    sfreq : float
+        The sampling frequency in Hz.
+    fmin : float, default=0.0
+        The lowest frequency kept.
+    fmax : float, default=inf
+        The highest frequency kept (default: all).
+    bandwidth : float or None, default=None
+        The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+    adaptive : bool, default=False
+        Combine the tapers with Thomson's adaptive weights.
+    low_bias : bool, default=True
+        Keep only the tapers with a concentration ratio above 0.9.
+    normalization : str, default='length'
+        'length' or 'full' (the estimate divided by sfreq).
+    remove_dc : bool, default=True
+        Subtract each signal's mean first.
+    output : str, default='power'
+        'power' or 'complex'.
+    n_jobs : int or None, default=None
+        Accepted for MNE compatibility; the work always runs across every core (or on the device).
+    max_iter : int, default=150
+        The most iterations of the adaptive weights.
+    verbose : bool or int or str or None, default=None
+        Accepted for MNE compatibility; nothing is logged.
+
+    Returns
+    -------
+    a tuple of its outputs (psd, spectra, freqs, weights, warnings); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_psd_array_multitaper, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_psd_array_multitaper[0]), ('fmax', fmax, _FD_F_signal_psd_array_multitaper[1]), ('bandwidth', bandwidth, _FD_F_signal_psd_array_multitaper[2]), ('adaptive', adaptive, _FD_F_signal_psd_array_multitaper[3]), ('low_bias', low_bias, _FD_F_signal_psd_array_multitaper[4]), ('normalization', normalization, _FD_F_signal_psd_array_multitaper[5]), ('remove_dc', remove_dc, _FD_F_signal_psd_array_multitaper[6]), ('output', output, _FD_F_signal_psd_array_multitaper[7]), ('n_jobs', n_jobs, _FD_F_signal_psd_array_multitaper[8]), ('max_iter', max_iter, _FD_F_signal_psd_array_multitaper[9]), ('verbose', verbose, _FD_F_signal_psd_array_multitaper[10])))
+
+_F_signal_multitaper_ftest = _Function('signal.multitaper_ftest', {}, dtypes={'x': ('F32',)})
+_FD_F_signal_multitaper_ftest = (0.0, _INF, None, True, True)
+
+
+def multitaper_ftest(x, sfreq, fmin=_FD_F_signal_multitaper_ftest[0], fmax=_FD_F_signal_multitaper_ftest[1], bandwidth=_FD_F_signal_multitaper_ftest[2], low_bias=_FD_F_signal_multitaper_ftest[3], remove_dc=_FD_F_signal_multitaper_ftest[4]):
+    """Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with
+    psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of
+    freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp,
+    freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
+
+    Parameters
+    ----------
+    x : array (F32)
+    sfreq : float
+        The sampling frequency in Hz.
+    fmin : float, default=0.0
+        The lowest frequency kept.
+    fmax : float, default=inf
+        The highest frequency kept (default: all).
+    bandwidth : float or None, default=None
+        The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4).
+    low_bias : bool, default=True
+        Keep only the tapers with a concentration ratio above 0.9.
+    remove_dc : bool, default=True
+        Subtract each signal's mean first.
+
+    Returns
+    -------
+    a tuple of its outputs (f_statistic, amplitude, freqs); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_multitaper_ftest, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_multitaper_ftest[0]), ('fmax', fmax, _FD_F_signal_multitaper_ftest[1]), ('bandwidth', bandwidth, _FD_F_signal_multitaper_ftest[2]), ('low_bias', low_bias, _FD_F_signal_multitaper_ftest[3]), ('remove_dc', remove_dc, _FD_F_signal_multitaper_ftest[4])))
+
+_F_mannwhitneyu = _Function('mannwhitneyu', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+_FD_F_mannwhitneyu = (True, 'two-sided', 0, 'auto', 'propagate', False, None)
+
+
+def mannwhitneyu(x, y, use_continuity=_FD_F_mannwhitneyu[0], alternative=_FD_F_mannwhitneyu[1], axis=_FD_F_mannwhitneyu[2], method=_FD_F_mannwhitneyu[3], *, nan_policy=_FD_F_mannwhitneyu[4], keepdims=_FD_F_mannwhitneyu[5], device=_FD_F_mannwhitneyu[6]):
+    """Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value
+    float64.
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32)
+    use_continuity : bool or int, default=True
+        Apply the continuity correction (1/2) to the asymptotic statistic (True / False, or 1 / 0).
+    alternative : str, default='two-sided'
+        The alternative hypothesis: 'two-sided', 'less' or 'greater' (case-insensitive).
+    axis : int or bool or None, default=0
+        Axis along which the samples run; None tests all values of each input as one sample.
+    method : str or estimator, default='auto'
+        'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (made by name: the SPLIT
+        family's PermutationMethod).
+    nan_policy : str, default='propagate'
+        'propagate' returns NaN for a feature holding NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    keepdims : bool or int, default=False
+        Keep the tested axis as a dimension of length one (the result fields' shapes).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes statistic, pvalue, zstatistic
+    """
+    return _function_call(_F_mannwhitneyu, (('x', x), ('y', y)), (('use_continuity', use_continuity, _FD_F_mannwhitneyu[0]), ('alternative', alternative, _FD_F_mannwhitneyu[1]), ('axis', axis, _FD_F_mannwhitneyu[2]), ('method', method, _FD_F_mannwhitneyu[3]), ('nan_policy', nan_policy, _FD_F_mannwhitneyu[4]), ('keepdims', keepdims, _FD_F_mannwhitneyu[5]), ('device', device, _FD_F_mannwhitneyu[6])))
+
+_F_ranksums = _Function('ranksums', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+_FD_F_ranksums = ('two-sided', 0, 'propagate', False, None)
+
+
+def ranksums(x, y, alternative=_FD_F_ranksums[0], *, axis=_FD_F_ranksums[1], nan_policy=_FD_F_ranksums[2], keepdims=_FD_F_ranksums[3], device=_FD_F_ranksums[4]):
+    """Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32)
+    alternative : str, default='two-sided'
+        The alternative hypothesis (case-insensitive).
+    axis : int or bool or None, default=0
+        Axis along which the samples run; None tests all values as one sample.
+    nan_policy : str, default='propagate'
+        How NaN values are handled.
+    keepdims : bool or int, default=False
+        Keep the tested axis as a dimension of length one.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes statistic, pvalue
+    """
+    return _function_call(_F_ranksums, (('x', x), ('y', y)), (('alternative', alternative, _FD_F_ranksums[0]), ('axis', axis, _FD_F_ranksums[1]), ('nan_policy', nan_policy, _FD_F_ranksums[2]), ('keepdims', keepdims, _FD_F_ranksums[3]), ('device', device, _FD_F_ranksums[4])))
+
+_F_wilcoxon = _Function('wilcoxon', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+_FD_F_wilcoxon = ('wilcox', False, 'two-sided', 'auto', 0, 'propagate', False, None)
+
+
+def wilcoxon(x, y=None, zero_method=_FD_F_wilcoxon[0], correction=_FD_F_wilcoxon[1], alternative=_FD_F_wilcoxon[2], method=_FD_F_wilcoxon[3], *, axis=_FD_F_wilcoxon[4], nan_policy=_FD_F_wilcoxon[5], keepdims=_FD_F_wilcoxon[6], device=_FD_F_wilcoxon[7]):
+    """Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
+
+    Parameters
+    ----------
+    x : array (F32)
+    y : array (F32), optional
+    zero_method : str, default='wilcox'
+        'wilcox' drops zero differences, 'pratt' ranks them and drops their ranks, 'zsplit' splits their ranks.
+    correction : bool or int, default=False
+        Apply the continuity correction to the asymptotic statistic.
+    alternative : str, default='two-sided'
+        The alternative hypothesis (case-insensitive).
+    method : str or estimator, default='auto'
+        'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (sign flips of the
+        differences).
+    axis : int or bool or None, default=0
+        Axis along which the samples run; None tests all values as one sample.
+    nan_policy : str, default='propagate'
+        How NaN values are handled.
+    keepdims : bool or int, default=False
+        Keep the tested axis as a dimension of length one.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes statistic, pvalue, zstatistic
+    """
+    return _function_call(_F_wilcoxon, (('x', x), ('y', y)), (('zero_method', zero_method, _FD_F_wilcoxon[0]), ('correction', correction, _FD_F_wilcoxon[1]), ('alternative', alternative, _FD_F_wilcoxon[2]), ('method', method, _FD_F_wilcoxon[3]), ('axis', axis, _FD_F_wilcoxon[4]), ('nan_policy', nan_policy, _FD_F_wilcoxon[5]), ('keepdims', keepdims, _FD_F_wilcoxon[6]), ('device', device, _FD_F_wilcoxon[7])))
+
+_F_ttest_ind = _Function('ttest_ind', {}, result_object=True, dtypes={'a': ('F32',), 'b': ('F32',)})
+_FD_F_ttest_ind = (0, True, 'propagate', 'two-sided', 0, None, False, None)
+
+
+def ttest_ind(a, b, *, axis=_FD_F_ttest_ind[0], equal_var=_FD_F_ttest_ind[1], nan_policy=_FD_F_ttest_ind[2], alternative=_FD_F_ttest_ind[3], trim=_FD_F_ttest_ind[4], method=_FD_F_ttest_ind[5], keepdims=_FD_F_ttest_ind[6], device=_FD_F_ttest_ind[7]):
+    """t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+
+    Parameters
+    ----------
+    a : array (F32)
+    b : array (F32)
+    axis : int or bool or None, default=0
+        Axis along which the samples run; None tests all values as one sample.
+    equal_var : bool or int, default=True
+        Assume equal population variances (Student); False is Welch's test.
+    nan_policy : str, default='propagate'
+        How NaN values are handled.
+    alternative : str, default='two-sided'
+        The alternative hypothesis (case-insensitive).
+    trim : int or float or bool, default=0
+        Fraction trimmed from each end of each sample (int(trim * n) values), in [0, 0.5).
+    method : estimator or None, default=None
+        None (the t distribution), or a PermutationMethod / MonteCarloMethod state handle (SPLIT family): the
+        p-value from its null.
+    keepdims : bool or int, default=False
+        Keep the tested axis as a dimension of length one.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes statistic, pvalue, df, standard_error, estimate
+    """
+    return _function_call(_F_ttest_ind, (('a', a), ('b', b)), (('axis', axis, _FD_F_ttest_ind[0]), ('equal_var', equal_var, _FD_F_ttest_ind[1]), ('nan_policy', nan_policy, _FD_F_ttest_ind[2]), ('alternative', alternative, _FD_F_ttest_ind[3]), ('trim', trim, _FD_F_ttest_ind[4]), ('method', method, _FD_F_ttest_ind[5]), ('keepdims', keepdims, _FD_F_ttest_ind[6]), ('device', device, _FD_F_ttest_ind[7])))
+
+_F_ttest_rel = _Function('ttest_rel', {}, result_object=True, dtypes={'a': ('F32',), 'b': ('F32',)})
+_FD_F_ttest_rel = (0, 'propagate', 'two-sided', False, None)
+
+
+def ttest_rel(a, b, axis=_FD_F_ttest_rel[0], nan_policy=_FD_F_ttest_rel[1], alternative=_FD_F_ttest_rel[2], *, keepdims=_FD_F_ttest_rel[3], device=_FD_F_ttest_rel[4]):
+    """t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+
+    Parameters
+    ----------
+    a : array (F32)
+    b : array (F32)
+    axis : int or bool or None, default=0
+        Axis along which the samples run; None tests all values as one sample.
+    nan_policy : str, default='propagate'
+        How NaN values are handled (a pair with a NaN is left out under 'omit').
+    alternative : str, default='two-sided'
+        The alternative hypothesis (case-insensitive).
+    keepdims : bool or int, default=False
+        Keep the tested axis as a dimension of length one.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes statistic, pvalue, df, standard_error, estimate
+    """
+    return _function_call(_F_ttest_rel, (('a', a), ('b', b)), (('axis', axis, _FD_F_ttest_rel[0]), ('nan_policy', nan_policy, _FD_F_ttest_rel[1]), ('alternative', alternative, _FD_F_ttest_rel[2]), ('keepdims', keepdims, _FD_F_ttest_rel[3]), ('device', device, _FD_F_ttest_rel[4])))
+
+_F_ttest_1samp = _Function('ttest_1samp', {}, result_object=True, dtypes={'a': ('F32',), 'popmean': ('F32',)})
+_FD_F_ttest_1samp = (0, 'propagate', 'two-sided', False, None)
+
+
+def ttest_1samp(a, popmean, axis=_FD_F_ttest_1samp[0], nan_policy=_FD_F_ttest_1samp[1], alternative=_FD_F_ttest_1samp[2], *, keepdims=_FD_F_ttest_1samp[3], device=_FD_F_ttest_1samp[4]):
+    """t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+
+    Parameters
+    ----------
+    a : array (F32)
+    popmean : array (F32)
+    axis : int or bool or None, default=0
+        Axis along which the samples run; None tests all values as one sample.
+    nan_policy : str, default='propagate'
+        How NaN values are handled.
+    alternative : str, default='two-sided'
+        The alternative hypothesis (case-insensitive).
+    keepdims : bool or int, default=False
+        Keep the tested axis as a dimension of length one.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes statistic, pvalue, df, standard_error, estimate
+    """
+    return _function_call(_F_ttest_1samp, (('a', a), ('popmean', popmean)), (('axis', axis, _FD_F_ttest_1samp[0]), ('nan_policy', nan_policy, _FD_F_ttest_1samp[1]), ('alternative', alternative, _FD_F_ttest_1samp[2]), ('keepdims', keepdims, _FD_F_ttest_1samp[3]), ('device', device, _FD_F_ttest_1samp[4])))
+
+_F_false_discovery_control = _Function('false_discovery_control', {}, dtypes={'ps': ('F64',)})
+_FD_F_false_discovery_control = (0, 'bh', None)
+
+
+def false_discovery_control(ps, *, axis=_FD_F_false_discovery_control[0], method=_FD_F_false_discovery_control[1], device=_FD_F_false_discovery_control[2]):
+    """Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own
+    (scipy.stats.false_discovery_control), float64.
+
+    Parameters
+    ----------
+    ps : array (F64)
+    axis : int or bool or None, default=0
+        Axis along which each set of p-values runs; None adjusts all values together.
+    method : str, default='bh'
+        'bh' (Benjamini-Hochberg) or 'by' (Benjamini-Yekutieli).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_false_discovery_control, (('ps', ps),), (('axis', axis, _FD_F_false_discovery_control[0]), ('method', method, _FD_F_false_discovery_control[1]), ('device', device, _FD_F_false_discovery_control[2])))
+
+_F_multipletests = _Function('multipletests', {}, dtypes={'pvals': ('F64',)})
+_FD_F_multipletests = (0.05, 'hs', 1, False, False, None)
+
+
+def multipletests(pvals, alpha=_FD_F_multipletests[0], method=_FD_F_multipletests[1], maxiter=_FD_F_multipletests[2], is_sorted=_FD_F_multipletests[3], returnsorted=_FD_F_multipletests[4], *, device=_FD_F_multipletests[5]):
+    """Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak /
+    Bonferroni levels, float64.
+
+    Parameters
+    ----------
+    pvals : array (F64)
+    alpha : int or float or bool, default=0.05
+        Family-wise error rate (or false discovery rate for the 'fdr' methods).
+    method : str, default='hs'
+        The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm,
+        simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs.
+    maxiter : int or float or bool or None, default=1
+        Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage.
+    is_sorted : bool or int, default=False
+        The p-values are already sorted ascending.
+    returnsorted : bool or int, default=False
+        Return the results in sorted order instead of the input's.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (reject, pvals_corrected, alphac_sidak, alphac_bonf); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_multipletests, (('pvals', pvals),), (('alpha', alpha, _FD_F_multipletests[0]), ('method', method, _FD_F_multipletests[1]), ('maxiter', maxiter, _FD_F_multipletests[2]), ('is_sorted', is_sorted, _FD_F_multipletests[3]), ('returnsorted', returnsorted, _FD_F_multipletests[4]), ('device', device, _FD_F_multipletests[5])))
+
+_F_ttest_confidence_interval = _Function('ttest_confidence_interval', {}, result_object=True)
+_FD_F_ttest_confidence_interval = (0.95,)
+
+
+def ttest_confidence_interval(result, confidence_level=_FD_F_ttest_confidence_interval[0]):
+    """Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its
+    degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the
+    estimate; float64.
+
+    Parameters
+    ----------
+    result : int
+        The RESULT handle of a t-test call (the method's self).
+    confidence_level : int or float or bool, default=0.95
+        The confidence level, in [0, 1].
+
+    Returns
+    -------
+    one result object with the attributes low, high
+    """
+    return _function_call(_F_ttest_confidence_interval, (), (('result', result, _REQUIRED), ('confidence_level', confidence_level, _FD_F_ttest_confidence_interval[0])))
+
+_F_logrank_test = _Function('logrank_test', {}, result_object=True, dtypes={'durations_A': ('F64',), 'durations_B': ('F64',), 'event_observed_A': ('F64',), 'event_observed_B': ('F64',), 'weights_A': ('F64',), 'weights_B': ('F64',)})
+_FD_F_logrank_test = (-1, None, None, None, None)
+
+
+def logrank_test(durations_A, durations_B, event_observed_A=None, event_observed_B=None, t_0=_FD_F_logrank_test[0], weights_A=None, weights_B=None, weightings=_FD_F_logrank_test[1], p=_FD_F_logrank_test[2], q=_FD_F_logrank_test[3], *, device=_FD_F_logrank_test[4]):
+    """Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
+
+    Parameters
+    ----------
+    durations_A : array (F64)
+    durations_B : array (F64)
+    event_observed_A : array (F64), optional
+    event_observed_B : array (F64), optional
+    weights_A : array (F64), optional
+    weights_B : array (F64), optional
+    t_0 : int or float, default=-1
+        Durations past t_0 are censored at t_0; -1 uses the whole follow-up.
+    weightings : str or None, default=None
+        None is the log-rank test (code 0); 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington' weight the
+        event times.
+    p : int or float or None, default=None
+        The Fleming-Harrington exponent of S(t-) (required with that weighting; None is the absent-value flag, int
+        9).
+    q : int or float or None, default=None
+        The Fleming-Harrington exponent of 1 - S(t-) (required with that weighting; None is the absent-value flag,
+        int 10).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes test_statistic, p_value, degrees_of_freedom, t_0, n_groups, test_name, null_distribution, weightings, p, q
+    """
+    return _function_call(_F_logrank_test, (('durations_A', durations_A), ('durations_B', durations_B), ('event_observed_A', event_observed_A), ('event_observed_B', event_observed_B), ('weights_A', weights_A), ('weights_B', weights_B)), (('t_0', t_0, _FD_F_logrank_test[0]), ('weightings', weightings, _FD_F_logrank_test[1]), ('p', p, _FD_F_logrank_test[2]), ('q', q, _FD_F_logrank_test[3]), ('device', device, _FD_F_logrank_test[4])))
+
+_F_multivariate_logrank_test = _Function('multivariate_logrank_test', {}, result_object=True, dtypes={'event_durations': ('F64',), 'groups': ('labels',), 'event_observed': ('F64',), 'weights': ('F64',)})
+_FD_F_multivariate_logrank_test = (-1, None, None, None, None)
+
+
+def multivariate_logrank_test(event_durations, groups, event_observed=None, weights=None, t_0=_FD_F_multivariate_logrank_test[0], weightings=_FD_F_multivariate_logrank_test[1], p=_FD_F_multivariate_logrank_test[2], q=_FD_F_multivariate_logrank_test[3], *, device=_FD_F_multivariate_logrank_test[4]):
+    """Log-rank test of whether k groups have the same survival function (lifelines'
+    statistics.multivariate_logrank_test).
+
+    Parameters
+    ----------
+    event_durations : array (F64)
+    groups : array (labels)
+    event_observed : array (F64), optional
+    weights : array (F64), optional
+    t_0 : int or float, default=-1
+        Durations past t_0 are censored at t_0; -1 uses the whole follow-up.
+    weightings : str or None, default=None
+        Weighting of the event times, as in logrank_test (None: code 0).
+    p : int or float or None, default=None
+        The Fleming-Harrington exponent of S(t-) (None is the absent-value flag, int 9).
+    q : int or float or None, default=None
+        The Fleming-Harrington exponent of 1 - S(t-) (None is the absent-value flag, int 10).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    one result object with the attributes test_statistic, p_value, degrees_of_freedom, t_0, n_groups, test_name, null_distribution, weightings, p, q
+    """
+    return _function_call(_F_multivariate_logrank_test, (('event_durations', event_durations), ('groups', groups), ('event_observed', event_observed), ('weights', weights)), (('t_0', t_0, _FD_F_multivariate_logrank_test[0]), ('weightings', weightings, _FD_F_multivariate_logrank_test[1]), ('p', p, _FD_F_multivariate_logrank_test[2]), ('q', q, _FD_F_multivariate_logrank_test[3]), ('device', device, _FD_F_multivariate_logrank_test[4])))
+
+_F_concordance_index = _Function('concordance_index', {}, dtypes={'event_times': ('F64',), 'predicted_scores': ('F64',), 'event_observed': ('F64',)})
+_FD_F_concordance_index = (None,)
+
+
+def concordance_index(event_times, predicted_scores, event_observed=None, *, device=_FD_F_concordance_index[0]):
+    """Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times.
+
+    Parameters
+    ----------
+    event_times : array (F64)
+    predicted_scores : array (F64)
+    event_observed : array (F64), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_concordance_index, (('event_times', event_times), ('predicted_scores', predicted_scores), ('event_observed', event_observed)), (('device', device, _FD_F_concordance_index[0]),))
+
+_F_concordance_index_censored = _Function('concordance_index_censored', {}, dtypes={'event_indicator': ('F64',), 'event_time': ('F64',), 'estimate': ('F64',)})
+_FD_F_concordance_index_censored = (1e-08, None)
+
+
+def concordance_index_censored(event_indicator, event_time, estimate, tied_tol=_FD_F_concordance_index_censored[0], *, device=_FD_F_concordance_index_censored[1]):
+    """Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk.
+
+    Parameters
+    ----------
+    event_indicator : array (F64)
+    event_time : array (F64)
+    estimate : array (F64)
+    tied_tol : int or float, default=1e-08
+        Risks within tied_tol of each other count one half (non-negative).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (cindex, concordant, discordant, tied_risk, tied_time); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_concordance_index_censored, (('event_indicator', event_indicator), ('event_time', event_time), ('estimate', estimate)), (('tied_tol', tied_tol, _FD_F_concordance_index_censored[0]), ('device', device, _FD_F_concordance_index_censored[1])))
+
+_F_concordance_index_ipcw = _Function('concordance_index_ipcw', {}, dtypes={'survival_train': ('F64',), 'survival_test': ('F64',), 'estimate': ('F64',)})
+_FD_F_concordance_index_ipcw = (None, 1e-08, None)
+
+
+def concordance_index_ipcw(survival_train, survival_test, estimate, tau=_FD_F_concordance_index_ipcw[0], tied_tol=_FD_F_concordance_index_ipcw[1], *, device=_FD_F_concordance_index_ipcw[2]):
+    """Uno's concordance index with inverse probability of censoring weights (scikit-survival's
+    metrics.concordance_index_ipcw).
+
+    Parameters
+    ----------
+    survival_train : array (F64)
+    survival_test : array (F64)
+    estimate : array (F64)
+    tau : int or float or None, default=None
+        Test subjects at or past tau get weight 0 as the earlier subject (None: no truncation, the absent-value flag
+        int 9).
+    tied_tol : int or float, default=1e-08
+        Risks within tied_tol of each other count one half (non-negative).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (cindex, concordant, discordant, tied_risk, tied_time); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_concordance_index_ipcw, (('survival_train', survival_train), ('survival_test', survival_test), ('estimate', estimate)), (('tau', tau, _FD_F_concordance_index_ipcw[0]), ('tied_tol', tied_tol, _FD_F_concordance_index_ipcw[1]), ('device', device, _FD_F_concordance_index_ipcw[2])))
+
+_F_cumulative_dynamic_auc = _Function('cumulative_dynamic_auc', {}, dtypes={'survival_train': ('F64',), 'survival_test': ('F64',), 'estimate': ('F64',), 'times': ('F64',)})
+_FD_F_cumulative_dynamic_auc = (1e-08, None)
+
+
+def cumulative_dynamic_auc(survival_train, survival_test, estimate, times, tied_tol=_FD_F_cumulative_dynamic_auc[0], *, device=_FD_F_cumulative_dynamic_auc[1]):
+    """The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc).
+
+    Parameters
+    ----------
+    survival_train : array (F64)
+    survival_test : array (F64)
+    estimate : array (F64)
+    times : array (F64)
+    tied_tol : int or float, default=1e-08
+        Risks within tied_tol of each other count one half (non-negative).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (auc, mean_auc); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_cumulative_dynamic_auc, (('survival_train', survival_train), ('survival_test', survival_test), ('estimate', estimate), ('times', times)), (('tied_tol', tied_tol, _FD_F_cumulative_dynamic_auc[0]), ('device', device, _FD_F_cumulative_dynamic_auc[1])))
+
+_F_brier_score = _Function('brier_score', {}, dtypes={'survival_train': ('F64',), 'survival_test': ('F64',), 'estimate': ('F64',), 'times': ('F64',)})
+_FD_F_brier_score = (None,)
+
+
+def brier_score(survival_train, survival_test, estimate, times, *, device=_FD_F_brier_score[0]):
+    """The time-dependent Brier score with censoring weights (scikit-survival's metrics.brier_score).
+
+    Parameters
+    ----------
+    survival_train : array (F64)
+    survival_test : array (F64)
+    estimate : array (F64)
+    times : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (times, brier_scores); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_brier_score, (('survival_train', survival_train), ('survival_test', survival_test), ('estimate', estimate), ('times', times)), (('device', device, _FD_F_brier_score[0]),))
+
+_F_integrated_brier_score = _Function('integrated_brier_score', {}, dtypes={'survival_train': ('F64',), 'survival_test': ('F64',), 'estimate': ('F64',), 'times': ('F64',)})
+_FD_F_integrated_brier_score = (None,)
+
+
+def integrated_brier_score(survival_train, survival_test, estimate, times, *, device=_FD_F_integrated_brier_score[0]):
+    """The Brier score integrated over the times (trapezoid rule) and divided by their range (scikit-survival's
+    metrics.integrated_brier_score).
+
+    Parameters
+    ----------
+    survival_train : array (F64)
+    survival_test : array (F64)
+    estimate : array (F64)
+    times : array (F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_integrated_brier_score, (('survival_train', survival_train), ('survival_test', survival_test), ('estimate', estimate), ('times', times)), (('device', device, _FD_F_integrated_brier_score[0]),))
+
+_F_kpss_test = _Function('kpss_test', {}, dtypes={'y': ('F32',)})
 _FD_F_kpss_test = (0, 0, 0, 0.05, False, None)
 
 
@@ -233,11 +11369,11 @@ def kpss_test(y, d=_FD_F_kpss_test[0], D=_FD_F_kpss_test[1], s=_FD_F_kpss_test[2
 
     Returns
     -------
-    dict of its outputs by name (stationary, statistic)
+    a tuple of its outputs (stationary, statistic); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_kpss_test, (('y', y),), (('d', d, _FD_F_kpss_test[0]), ('D', D, _FD_F_kpss_test[1]), ('s', s, _FD_F_kpss_test[2]), ('pval_threshold', pval_threshold, _FD_F_kpss_test[3]), ('return_statistic', return_statistic, _FD_F_kpss_test[4]), ('device', device, _FD_F_kpss_test[5])))
 
-_F_select_d = _Function('select_d', {})
+_F_select_d = _Function('select_d', {}, dtypes={'y': ('F32',)})
 _FD_F_select_d = (0, 0, None, 0.05, None)
 
 
@@ -271,8 +11407,34 @@ def select_d(y, D=_FD_F_select_d[0], s=_FD_F_select_d[1], d_max=_FD_F_select_d[2
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'lu_factor': lu_factor, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'matmul': matmul, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d},
+    'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
+    'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
+    'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
+    'survival': {'to_long_format': to_long_format, 'add_covariate_to_timeline': add_covariate_to_timeline, 'schoenfeld_residuals': schoenfeld_residuals, 'proportional_hazard_test': proportional_hazard_test, 'survival_along_path': survival_along_path, 'concordance_index_time_varying': concordance_index_time_varying, 'cox_elastic_net_path': cox_elastic_net_path},
+    'causal': {'compute_propensity_score': compute_propensity_score, 'trim_propensity': trim_propensity, 'uplift_curve': uplift_curve, 'qini_curve': qini_curve, 'perfect_uplift_curve': perfect_uplift_curve, 'perfect_qini_curve': perfect_qini_curve, 'uplift_auc_score': uplift_auc_score, 'qini_auc_score': qini_auc_score},
+    'chem': {'read_smiles': read_smiles, 'morgan_fingerprint': morgan_fingerprint, 'path_fingerprint': path_fingerprint, 'molecular_descriptors': molecular_descriptors, 'butina_clustering': butina_clustering, 'maxmin_pick': maxmin_pick},
+    'conformal': {'split_conformal_interval': split_conformal_interval, 'split_conformal_set': split_conformal_set, 'regression_coverage_score': regression_coverage_score, 'regression_mean_width_score': regression_mean_width_score, 'classification_coverage_score': classification_coverage_score, 'classification_mean_width_score': classification_mean_width_score, 'conformal_folds': conformal_folds, 'cross_conformal_interval': cross_conformal_interval, 'conformalized_quantile_interval': conformalized_quantile_interval, 'adaptive_conformal_interval': adaptive_conformal_interval},
+    'covariance': {'empirical_covariance': empirical_covariance, 'shrunk_covariance': shrunk_covariance, 'ledoit_wolf': ledoit_wolf, 'ledoit_wolf_shrinkage': ledoit_wolf_shrinkage, 'oas': oas, 'log_likelihood': log_likelihood},
     'ensemble': {'catboost_auto_learning_rate': catboost_auto_learning_rate},
-    '': {'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'kpss_test': kpss_test, 'select_d': select_d},
+    'fft': {'fft': fft, 'ifft': ifft, 'rfft': rfft, 'irfft': irfft, 'hfft': hfft, 'ihfft': ihfft, 'fftn': fftn, 'ifftn': ifftn, 'rfftn': rfftn, 'irfftn': irfftn, 'fft2': fft2, 'ifft2': ifft2, 'rfft2': rfft2, 'irfft2': irfft2, 'fftfreq': fftfreq, 'rfftfreq': rfftfreq, 'fftshift': fftshift, 'ifftshift': ifftshift},
+    'image': {'resize': resize, 'rescale': rescale, 'zoom': zoom, 'map_coordinates': map_coordinates, 'spline_filter': spline_filter, 'spline_filter1d': spline_filter1d, 'resample_to_spacing': resample_to_spacing},
+    'linalg': {'matmul': matmul, 'numeric_mode': numeric_mode, 'profile': profile, 'require_identical': require_identical, 'to_bf16': to_bf16, 'from_bf16': from_bf16, 'quantize_int8': quantize_int8, 'dequantize_int8': dequantize_int8, 'matmul_bf16': matmul_bf16, 'matmul_int8': matmul_int8, 'quantize_int15': quantize_int15, 'dequantize_int15': dequantize_int15, 'matmul_int15': matmul_int15, 'qr': qr, 'eigh': eigh, 'svdvals': svdvals, 'svd': svd, 'expm': expm, 'expm_multiply': expm_multiply},
+    'linalg_fast': {'matmul_fused': matmul_fused, 'has_fused': has_fused, 'has_bf16': has_bf16, 'to_bf16': to_bf16, 'from_bf16': from_bf16, 'matmul_bf16': matmul_bf16},
+    'lowbit': {'unpack': unpack, 'materialize': materialize, 'format_of': format_of, 'is_packed': is_packed, 'pack_one': pack_one, 'materialize_one': materialize_one, 'widen_bf16': widen_bf16, 'BF16Weight': BF16Weight, 'Int8Weight': Int8Weight},
+    'manifold': {'spectral_embedding': spectral_embedding, 'diffusion_pseudotime': diffusion_pseudotime},
+    'mcrisk': {'black_scholes': black_scholes, 'black_scholes_merton': black_scholes_merton, 'delta': delta, 'gamma': gamma, 'vega': vega, 'theta': theta, 'rho': rho, 'implied_volatility': implied_volatility, 'simulate_gbm': simulate_gbm, 'simulate_ou': simulate_ou, 'simulate_heston': simulate_heston, 'mc_european': mc_european, 'mc_asian': mc_asian, 'mc_barrier': mc_barrier, 'mc_american': mc_american, 'var_es': var_es, 'value_at_risk': value_at_risk, 'expected_shortfall': expected_shortfall, 'monte_carlo_var': monte_carlo_var, 'stress_test': stress_test},
+    'medimg': {'compute_dice': compute_dice, 'compute_iou': compute_iou, 'get_confusion_matrix': get_confusion_matrix, 'compute_confusion_matrix_metric': compute_confusion_matrix_metric, 'compute_volume_similarity': compute_volume_similarity, 'compute_hausdorff_distance': compute_hausdorff_distance, 'compute_average_surface_distance': compute_average_surface_distance, 'label': label, 'region_sizes': region_sizes, 'get_largest_connected_component_mask': get_largest_connected_component_mask, 'binary_fill_holes': binary_fill_holes, 'binary_erosion': binary_erosion, 'binary_dilation': binary_dilation, 'binary_opening': binary_opening, 'binary_closing': binary_closing, 'register_rigid': register_rigid, 'register_affine': register_affine, 'demons_registration': demons_registration, 'affine_transform': affine_transform, 'warp': warp, 'compose_displacement_fields': compose_displacement_fields},
+    'metrics': {'r2_score': r2_score, 'mean_squared_error': mean_squared_error, 'mean_absolute_error': mean_absolute_error, 'root_mean_squared_error': root_mean_squared_error, 'mean_squared_log_error': mean_squared_log_error, 'root_mean_squared_log_error': root_mean_squared_log_error, 'mean_absolute_percentage_error': mean_absolute_percentage_error, 'median_absolute_error': median_absolute_error, 'explained_variance_score': explained_variance_score, 'max_error': max_error, 'mean_poisson_deviance': mean_poisson_deviance, 'mean_gamma_deviance': mean_gamma_deviance, 'd2_absolute_error_score': d2_absolute_error_score, 'mean_pinball_loss': mean_pinball_loss, 'mean_tweedie_deviance': mean_tweedie_deviance, 'd2_tweedie_score': d2_tweedie_score, 'd2_pinball_score': d2_pinball_score, 'dcg_score': dcg_score, 'ndcg_score': ndcg_score, 'coverage_error': coverage_error, 'label_ranking_average_precision_score': label_ranking_average_precision_score, 'label_ranking_loss': label_ranking_loss, 'auc': auc, 'roc_curve': roc_curve, 'det_curve': det_curve, 'log_loss': log_loss, 'accuracy_score': accuracy_score, 'confusion_matrix': confusion_matrix, 'precision_score': precision_score, 'recall_score': recall_score, 'f1_score': f1_score, 'roc_auc_score': roc_auc_score, 'precision_recall_curve': precision_recall_curve, 'adjusted_rand_score': adjusted_rand_score, 'completeness_score': completeness_score, 'entropy': entropy, 'fowlkes_mallows_score': fowlkes_mallows_score, 'homogeneity_completeness_v_measure': homogeneity_completeness_v_measure, 'homogeneity_score': homogeneity_score, 'kl_divergence': kl_divergence, 'mutual_info_score': mutual_info_score, 'rand_score': rand_score, 'silhouette_samples': silhouette_samples, 'silhouette_score': silhouette_score, 'trustworthiness': trustworthiness, 'v_measure_score': v_measure_score, 'balanced_accuracy_score': balanced_accuracy_score, 'class_likelihood_ratios': class_likelihood_ratios, 'classification_report': classification_report, 'cohen_kappa_score': cohen_kappa_score, 'fbeta_score': fbeta_score, 'hamming_loss': hamming_loss, 'jaccard_score': jaccard_score, 'matthews_corrcoef': matthews_corrcoef, 'multilabel_confusion_matrix': multilabel_confusion_matrix, 'precision_recall_fscore_support': precision_recall_fscore_support, 'zero_one_loss': zero_one_loss, 'average_precision_score': average_precision_score, 'top_k_accuracy_score': top_k_accuracy_score, 'brier_score_loss': brier_score_loss, 'd2_brier_score': d2_brier_score, 'd2_log_loss_score': d2_log_loss_score, 'hinge_loss': hinge_loss, 'adjusted_mutual_info_score': adjusted_mutual_info_score, 'calinski_harabasz_score': calinski_harabasz_score, 'contingency_matrix': contingency_matrix, 'davies_bouldin_score': davies_bouldin_score, 'normalized_mutual_info_score': normalized_mutual_info_score, 'pair_confusion_matrix': pair_confusion_matrix},
+    'model_selection': {'split_descriptor': split_descriptor, 'default_folds': default_folds, 'check_cv': check_cv, 'train_test_split': train_test_split, 'get_scorer_names': get_scorer_names, 'get_scorer': get_scorer},
+    'neuralops': {'gcn_conv': gcn_conv, 'gcn_conv_backward': gcn_conv_backward, 'sage_conv_backward': sage_conv_backward, 'gat_conv': gat_conv, 'gat_conv_backward': gat_conv_backward, 'gin_conv': gin_conv, 'gin_conv_backward': gin_conv_backward, 'mpnn': mpnn, 'mpnn_backward': mpnn_backward, 'spectral_conv1d': spectral_conv1d, 'spectral_conv1d_backward': spectral_conv1d_backward, 'spectral_conv2d': spectral_conv2d, 'spectral_conv2d_backward': spectral_conv2d_backward, 'deeponet': deeponet, 'deeponet_backward': deeponet_backward},
+    'optimize': {'solve_qp': solve_qp, 'linprog': linprog},
+    'pde': {'heat': heat, 'advection': advection, 'wave': wave, 'shallow_water': shallow_water, 'spectral_poisson': spectral_poisson, 'spectral_heat': spectral_heat, 'spectral_burgers': spectral_burgers},
+    'pharmacometrics': {'simulate': simulate, 'vpc': vpc, 'npde': npde, 'expm': expm, 'expm_multiply': expm_multiply, 'read_nmtran': read_nmtran},
+    'pharmadev': {'nca': nca, 'bioequivalence': bioequivalence, 'drm': drm, 'pbpk_simulate': pbpk_simulate},
+    'portfolio': {'min_variance': min_variance, 'mean_variance': mean_variance, 'max_sharpe': max_sharpe, 'risk_parity': risk_parity, 'min_cvar': min_cvar, 'cvar_efficient_return': cvar_efficient_return, 'cvar_efficient_risk': cvar_efficient_risk, 'cvar_efficient_frontier': cvar_efficient_frontier},
+    'resample': {'bootstrap': bootstrap, 'permutation_test': permutation_test, 'monte_carlo_integrate': monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample},
+    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'dpss': dpss, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
 }
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_ensemble_catboost_auto_learning_rate, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_kpss_test, _F_select_d)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_lu_factor, _F_solve, _F_lstsq, _F_randomized_svd, _F_sparse_encode, _F_johnson_lindenstrauss_min_dim, _F_ensemble_catboost_auto_learning_rate, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_connected_components, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_image_resize, _F_image_rescale, _F_image_zoom, _F_image_map_coordinates, _F_image_spline_filter, _F_image_spline_filter1d, _F_image_resample_to_spacing, _F_linalg_matmul, _F_linalg_numeric_mode, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_expm_multiply, _F_linalg_fast_matmul_fused, _F_linalg_fast_has_fused, _F_linalg_fast_has_bf16, _F_linalg_fast_to_bf16, _F_linalg_fast_from_bf16, _F_linalg_fast_matmul_bf16, _F_matmul, _F_lowbit_unpack, _F_lowbit_materialize, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_binary_fill_holes, _F_medimg_binary_erosion, _F_medimg_binary_dilation, _F_medimg_binary_opening, _F_medimg_binary_closing, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_affine_transform, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_trustworthiness, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_get_scorer_names, _F_model_selection_get_scorer, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_expm, _F_pharmacometrics_expm_multiply, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_f_classif, _F_chi2, _F_f_regression, _F_r_regression, _F_mutual_info_classif, _F_mutual_info_regression, _F_rankdata, _F_rank_genes_groups, _F_resample_bootstrap, _F_resample_permutation_test, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_ks_2samp, _F_scorecard_ks, _F_logistic_inference, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_mannwhitneyu, _F_ranksums, _F_wilcoxon, _F_ttest_ind, _F_ttest_rel, _F_ttest_1samp, _F_false_discovery_control, _F_multipletests, _F_ttest_confidence_interval, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_kpss_test, _F_select_d)

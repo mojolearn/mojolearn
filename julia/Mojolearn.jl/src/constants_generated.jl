@@ -6,13 +6,88 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 729954317546039547
-const _ABI_VERSION = 10
-const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12,)
+const SCHEMA_HASH = 801068633305049757
+const _ABI_VERSION = 11
+const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192,)
 const _OUTPUT = (self = 0, rows = 1, scalar = 2, result = 3,)
 const _ROLE = (values = 0, class_codes = 1, cluster_labels = 2,)
 const _LIST_WORDS = (drop = -1, passthrough = -2,)
+# ABI 11 (decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at construction and
+# set_params! (0: a manifest without it), and the Mojolearn version the package was generated for
+const _VALUE_LENT = Int64(256)
+const _PACKAGE_VERSION = "0.9.1"
+
+"""The public module `astro` of the Mojolearn core: its functions and constants."""
+module astro
+import ..Mojolearn
+
+"""The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84)."""
+const GM_EARTH = 398600441800000.0
+
+"""The Earth's second zonal harmonic (EGM96, unnormalised)."""
+const J2_EARTH = 0.00108262668
+
+"""The WGS-84 equatorial radius (m)."""
+const R_EARTH = 6378137.0
+
+"""The Earth's rotation rate (rad / s, WGS-84)."""
+const OMEGA_EARTH = 7.292115e-05
+
+end # module astro
+export astro
+
+"""The public module `bayes` of the Mojolearn core: its functions and constants."""
+module bayes
+import ..Mojolearn
+
+end # module bayes
+export bayes
+
+"""The public module `ecg` of the Mojolearn core: its functions and constants."""
+module ecg
+import ..Mojolearn
+
+end # module ecg
+export ecg
+
+"""The public module `survival` of the Mojolearn core: its functions and constants."""
+module survival
+import ..Mojolearn
+
+end # module survival
+export survival
+
+"""The public module `causal` of the Mojolearn core: its functions and constants."""
+module causal
+import ..Mojolearn
+
+end # module causal
+export causal
+
+"""The public module `chem` of the Mojolearn core: its functions and constants."""
+module chem
+import ..Mojolearn
+
+"""The columns of molecular_descriptors, in order (RDKit's descriptor names)."""
+const DESCRIPTOR_NAMES = ["MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons"]
+
+end # module chem
+export chem
+
+"""The public module `conformal` of the Mojolearn core: its functions and constants."""
+module conformal
+import ..Mojolearn
+
+end # module conformal
+export conformal
+
+"""The public module `covariance` of the Mojolearn core: its functions and constants."""
+module covariance
+import ..Mojolearn
+
+end # module covariance
+export covariance
 
 """The public module `ensemble` of the Mojolearn core: its functions and constants."""
 module ensemble
@@ -84,53 +159,19 @@ const OD_TYPES = ["None", "IncToDec", "Iter"]
 end # module ensemble
 export ensemble
 
-"""The public module `chem` of the Mojolearn core: its functions and constants."""
-module chem
+"""The public module `fft` of the Mojolearn core: its functions and constants."""
+module fft
 import ..Mojolearn
 
-"""The columns of molecular_descriptors, in order (RDKit's descriptor names)."""
-const DESCRIPTOR_NAMES = ["MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons"]
+end # module fft
+export fft
 
-end # module chem
-export chem
-
-"""The public module `astro` of the Mojolearn core: its functions and constants."""
-module astro
+"""The public module `image` of the Mojolearn core: its functions and constants."""
+module image
 import ..Mojolearn
 
-"""The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84)."""
-const GM_EARTH = 398600441800000.0
-
-"""The Earth's second zonal harmonic (EGM96, unnormalised)."""
-const J2_EARTH = 0.00108262668
-
-"""The WGS-84 equatorial radius (m)."""
-const R_EARTH = 6378137.0
-
-"""The Earth's rotation rate (rad / s, WGS-84)."""
-const OMEGA_EARTH = 7.292115e-05
-
-end # module astro
-export astro
-
-"""The public module `resample` of the Mojolearn core: its functions and constants."""
-module resample
-import ..Mojolearn
-
-"""Statistic names accepted by bootstrap and permutation_test, with their integer codes."""
-const STATISTICS = Dict("mean" => 0, "std" => 1, "quantile" => 2, "pearson" => 3, "diff_means" => 4, "trimmed_mean" => 5)
-
-"""Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes."""
-const METHODS = Dict("percentile" => 0, "basic" => 1, "bca" => 2)
-
-"""Alternative hypotheses accepted by bootstrap and permutation_test, with their codes."""
-const ALTERNATIVES = Dict("two-sided" => 0, "less" => 1, "greater" => 2)
-
-"""Integrands accepted by monte_carlo_integrate, with their codes."""
-const INTEGRANDS = Dict("const" => 0, "sum" => 1, "product" => 2)
-
-end # module resample
-export resample
+end # module image
+export image
 
 """The public module `linalg` of the Mojolearn core: its functions and constants."""
 module linalg
@@ -179,6 +220,109 @@ const FORMATS = ["float32", "bfloat16", "int8"]
 
 end # module lowbit
 export lowbit
+
+"""The public module `manifold` of the Mojolearn core: its functions and constants."""
+module manifold
+import ..Mojolearn
+
+end # module manifold
+export manifold
+
+"""The public module `mcrisk` of the Mojolearn core: its functions and constants."""
+module mcrisk
+import ..Mojolearn
+
+end # module mcrisk
+export mcrisk
+
+"""The public module `medimg` of the Mojolearn core: its functions and constants."""
+module medimg
+import ..Mojolearn
+
+end # module medimg
+export medimg
+
+"""The public module `metrics` of the Mojolearn core: its functions and constants."""
+module metrics
+import ..Mojolearn
+
+end # module metrics
+export metrics
+
+"""The public module `model_selection` of the Mojolearn core: its functions and constants."""
+module model_selection
+import ..Mojolearn
+
+end # module model_selection
+export model_selection
+
+"""The public module `neuralops` of the Mojolearn core: its functions and constants."""
+module neuralops
+import ..Mojolearn
+
+end # module neuralops
+export neuralops
+
+"""The public module `optimize` of the Mojolearn core: its functions and constants."""
+module optimize
+import ..Mojolearn
+
+end # module optimize
+export optimize
+
+"""The public module `pde` of the Mojolearn core: its functions and constants."""
+module pde
+import ..Mojolearn
+
+end # module pde
+export pde
+
+"""The public module `pharmacometrics` of the Mojolearn core: its functions and constants."""
+module pharmacometrics
+import ..Mojolearn
+
+end # module pharmacometrics
+export pharmacometrics
+
+"""The public module `pharmadev` of the Mojolearn core: its functions and constants."""
+module pharmadev
+import ..Mojolearn
+
+end # module pharmadev
+export pharmadev
+
+"""The public module `portfolio` of the Mojolearn core: its functions and constants."""
+module portfolio
+import ..Mojolearn
+
+end # module portfolio
+export portfolio
+
+"""The public module `resample` of the Mojolearn core: its functions and constants."""
+module resample
+import ..Mojolearn
+
+"""Statistic names accepted by bootstrap and permutation_test, with their integer codes."""
+const STATISTICS = Dict("mean" => 0, "std" => 1, "quantile" => 2, "pearson" => 3, "diff_means" => 4, "trimmed_mean" => 5)
+
+"""Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes."""
+const METHODS = Dict("percentile" => 0, "basic" => 1, "bca" => 2)
+
+"""Alternative hypotheses accepted by bootstrap and permutation_test, with their codes."""
+const ALTERNATIVES = Dict("two-sided" => 0, "less" => 1, "greater" => 2)
+
+"""Integrands accepted by monte_carlo_integrate, with their codes."""
+const INTEGRANDS = Dict("const" => 0, "sum" => 1, "product" => 2)
+
+end # module resample
+export resample
+
+"""The public module `signal` of the Mojolearn core: its functions and constants."""
+module signal
+import ..Mojolearn
+
+end # module signal
+export signal
 
 """The public module `models` of the Mojolearn core: its functions and constants."""
 module models

@@ -31,9 +31,10 @@
  *     given beside it. An input (x, y, weights, params) is BORROWED FOR THE CALL ONLY: the library keeps
  *     no pointer into it after the call returns (a fit of a kind that would keep one, MEMBER_BORROWS_FIT,
  *     is made to copy its rows before mojolearn_member_fit returns). An output (dst) is written during
- *     the call only. THE ONE EXCEPTION (ABI 11, decision (q)): a construction value or-ed with MOJOLEARN_VALUE_LENT is
- *     borrowed for the STATE'S LIFE (the LENT rule beside MOJOLEARN_VALUE_LENT: the adapter keeps it alive and
- *     unmodified until the state is freed or that parameter is set again).
+ *     the call only. THE ONE EXCEPTION (ABI 11, decision (q)): a construction ARRAY of at least
+ *     MOJOLEARN_LENT_MIN_ELEMENTS float64 elements or-ed with MOJOLEARN_VALUE_LENT is borrowed for the STATE'S LIFE (the
+ *     LENT rule beside MOJOLEARN_VALUE_LENT: the adapter keeps it alive and unmodified until the state, and every state
+ *     cloned from it, is freed or that parameter is set again).
  *   - The STATE is an OPAQUE integer handle (never 0) minted by mojolearn_member_new or
  *     mojolearn_estimator_new_named and OWNED BY THE CORE (its state table, which keeps the state's route,
  *     resolved once when the state is made) until mojolearn_member_free. A handle that was freed, or that
@@ -132,7 +133,8 @@
  *     meta-estimator's CONSTRUCTION runs NEW / CAPABILITIES / FREE of its nested and default estimators' kinds (a
  *     Stacking's LogisticRegression) on the calling thread: hold the process-wide lock for it when any of those kinds
  *     lacks MOJOLEARN_GIL_FREE (audit-p3-e0b SHARED NEED G). A LENT array (MOJOLEARN_VALUE_LENT) is read by the state's
- *     calls on whatever thread makes them: the caller does not write it while any call of that state runs.
+ *     calls on whatever thread makes them (and by the calls of every state cloned from it, which borrows the same
+ *     memory): the caller does not write it while any such call runs. The core never writes a lent array.
  *   - FUNCTIONS (mojolearn_function_call / _outputs): one call at a time per process (the same process-wide lock)
  *     unless mojolearn_function_describe answers MOJOLEARN_GIL_FREE in *flags (no function answers it yet). Several threads may call different functions'
  *     describe reads at once (above).
@@ -193,6 +195,8 @@
  *   mojolearn_estimator_attribute_items estimator, attribute, items may NOT be NULL
  *   mojolearn_estimator_attribute_item  estimator, attribute, rows, cols, dtype may NOT be NULL; dst NULL sizes
  *   mojolearn_estimator_set_params      keys, kinds, numbers by n; integers, texts, tuples, handles as new_with_handles
+ *                                       (new_named / _with_handles / set_params: a LENT ARRAY's tuples[i] is the
+ *                                       borrowed address: NULL only with integers[i] 0, as every ARRAY)
  *   mojolearn_estimator_get_param       key may NOT be NULL; text_buf (asks the length) and every out may be NULL
  *   mojolearn_estimator_get_param_items key may NOT be NULL; numbers, integers, texts_buf (each not written) and every
  *                                       out may be NULL
@@ -689,19 +693,33 @@ typedef struct mojolearn_sparse {
  * passes a callable through instead of deciding the refusal itself. */
 #define MOJOLEARN_VALUE_DATETIMES 13
 #define MOJOLEARN_VALUE_CALLABLE 14
-/* ABI 11 (decision (q)): THE LENT ARRAY. A flag or-ed into kinds[i] of an ARRAY, INTEGERS or DATETIMES value given to a
- * CONSTRUCTION (mojolearn_estimator_new_named / _new_with_handles, mojolearn_estimator_set_params): the elements at
- * tuples[i] are LENT TO THE STATE, not copied. WHO OWNS: the caller (its language's array). UNTIL WHEN: until the state
- * is freed (mojolearn_member_free), or until mojolearn_estimator_set_params replaces that parameter's value, whichever
- * comes first; a state made from it (mojolearn_estimator_clone, a meta-estimator's nested clone) borrows the same
- * buffer under the same rule, so its life extends to the last such state. WHAT AN ADAPTER MUST KEEP ALIVE: the array
- * object itself, unmodified and not moved, held by the model object beside the handle (a reference in the R / Python /
- * Julia object, a pinned slice in Go / Rust, an owning member in C++). The core reads it in place at every fit and call
- * that needs it (a mixed model's groups and data, a kriging model's points, a Kalman model's matrices, HostGBDT's map),
- * so a model's data is held once (by the caller), never once per layer. Without the flag the value is copied during
- * the call, as before. On a fit keyword, a method keyword or a function value the flag means "lent for the call" (the
- * same as without it). mojolearn_estimator_get_param answers the plain kind with the same elements. */
+/* ABI 11 (decision (q); lane LENT, core/member_lent.mojo): THE LENT ARRAY. A flag or-ed into kinds[i] of an ARRAY given
+ * to a CONSTRUCTION (mojolearn_estimator_new_named / _new_with_handles, mojolearn_estimator_set_params): the elements
+ * at tuples[i] are LENT TO THE STATE, not copied: the C entry, the core's reader and the state keep only the address.
+ * WHAT IS LENT: integers[i] >= MOJOLEARN_LENT_MIN_ELEMENTS float64 elements, DENSE, C (row-major) order, numbers[i]
+ * columns (0 a vector): the ARRAY encoding exactly. A smaller ARRAY is copied (the flag is ignored: a setting-sized
+ * value); an INTEGERS or DATETIMES value with the flag is converted once into the core's own form (a copy, owned by the
+ * state); another dtype, a strided or a Fortran-order array is the ADAPTER's to make contiguous float64 first (it then
+ * keeps that copy) or to pass without the flag.
+ * WHO OWNS: the caller (its language's array). UNTIL WHEN: until the state is freed (mojolearn_member_free), or until
+ * mojolearn_estimator_set_params gives that parameter a new value, whichever comes first (the parameters set_params
+ * does not give stay borrowed by the remade state). A state made from it (mojolearn_estimator_clone, a meta-estimator's
+ * nested clone, a state an attribute hands back, MixedLM's Results.model) BORROWS THE SAME MEMORY under the same rule,
+ * so the array's life extends to the last such state. WHAT AN ADAPTER MUST KEEP ALIVE: the array object itself,
+ * unmodified and not moved, held by the model object beside the handle (a reference in the R / Python / Julia object,
+ * a pinned slice in Go, an owned Vec / Arc in Rust, an owning member in C++), and copied onto every object made from
+ * it (a clone, a returned model). THE CORE never writes it and reads it where it needs the data: a mixed model reads
+ * its data in place at every fit and predict; a Kalman filter and a kriging model convert their matrices to their
+ * float32 form once, when the state is made; the forecasters' endog (an auxiliary array) is converted once when the
+ * state is made; every other estimator packs the elements into its own settings once (its one copy). THE DIGEST
+ * hashes the elements, read from the caller's memory when it is asked (never the address): a lent and a copied
+ * construction of the same values have the same digest. MOJOLEARN MODEL FILES (mojolearn_model_save) hold the bytes;
+ * a loaded state owns its arrays. Without the flag the value is copied once during the call and owned by the state.
+ * On a fit keyword, a method keyword or a function value the flag means "lent for the call" (the same as without it).
+ * mojolearn_estimator_get_param of a lent value answers the plain kind (ARRAY), its count and columns, and in *handle
+ * THE CALLER'S OWN ADDRESS (0 for a copied value): no copy is made; _get_param_items copies the elements out of it. */
 #define MOJOLEARN_VALUE_LENT 256
+#define MOJOLEARN_LENT_MIN_ELEMENTS 64
 #define MOJOLEARN_HANDLE_DROP -1
 #define MOJOLEARN_HANDLE_PASSTHROUGH -2
 
@@ -1244,7 +1262,7 @@ int64_t mojolearn_estimator_set_params(int64_t state, int64_t n, const char *con
  * MOJOLEARN_VALUE_INTEGERS / _TEXTS answers that kind (*integer its count; a TEXTS value's text its items joined by
  * "\x1f"). ABI 11 (audit-a3-rust SHARED NEED 2): *number is an ARRAY's (or a matrix INTEGERS value's) COLUMN COUNT, 0
  * for a vector, as the value encoding's numbers[i]; a DATETIMES value answers MOJOLEARN_VALUE_DATETIMES; a value given
- * LENT answers its plain kind. */
+ * LENT answers its plain kind, and *handle THE ADDRESS THE CALLER LENT (no copy; 0 for a value the core copied). */
 int64_t mojolearn_estimator_get_param(int64_t state, const char *key, int64_t *kind, double *number,
                                       int64_t *integer, char *text_buf, int64_t text_cap, int64_t *text_length,
                                       int64_t *handle);

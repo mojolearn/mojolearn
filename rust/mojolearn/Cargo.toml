@@ -12,7 +12,7 @@ build = "build.rs"
 publish = false
 
 [dependencies]
-mojolearn-sys = { path = "../mojolearn-sys", version = "0.0.0" }
+mojolearn-sys = { path = "../mojolearn-sys", version = "0.9.1" }
 # off by default: TryFrom impls from ndarray's 1-D and 2-D views (no copy for C or Fortran order)
 ndarray = { version = ">=0.15, <0.17", optional = true, default-features = false }
 

@@ -67,6 +67,10 @@ from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_mode_refusal, MEMBER_ROUTE_MODE
 from core.member_class_weight import MEMBER_CW_DICT
 from core.cluster_member_words import member_words_append_f32
+from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
+    lent_is, lent_len, lent_f64_ptr, lent_owned, lent_final, lent_family_reads, lent_address_word, lent_differs,
+    lent_same, MEMBER_LENT_GIVEN,
+)
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaCheck, SchemaForm,
@@ -124,6 +128,10 @@ struct SchemaPacked(Movable):
     # a CHECKING sink (`schema_check_given`: its words are thrown away): an array's elements are not copied into it
     # (audit-p3-m-mix S3: every fit stage re-packed each *_init start and copied each aux value only to drop them)
     var check_only: Bool
+    # lane LENT (core/member_lent.mojo, THE PACK): the CONSTRUCTION's packing (`schema_words_staged_on(..., lend=True)`
+    # from core/member_host_door.mojo `_new_named_checked`): a lent view of a family whose member reads lent words
+    # packs its address, not its elements. False everywhere else (a digest, a stage check, a method's keywords)
+    var lend: Bool
 
     def __init__(out self, var words: List[Float64], device: Int):
         self.words = words^
@@ -134,6 +142,7 @@ struct SchemaPacked(Movable):
         self.aux = List[SchemaValue]()
         self.fit_flags = 0
         self.check_only = False
+        self.lend = False
 
 
 struct SchemaAt(Copyable, Movable):
@@ -258,7 +267,8 @@ def schema_format_at(text: String, value: SchemaValue, e: SchemaEstimator, final
     """`schema_format` with every placeholder of spec 0.10 a stage can fill: {repr_float} {repr_int} {fixed6},
     {param_repr:P} {param_str:P} (P's final value), {n_samples} {n_features} {n_samples_fit} (the stage's data),
     {array_cols} {ndim} (an ARRAY value). A text with no '{' after the four common ones pays one find."""
-    var shown = schema_format(text, value, e.name)
+    # a LENT view's {repr} reads its elements (lane LENT): an owned copy, on a refusal's text only
+    var shown = schema_format(text, lent_owned(value), e.name) if lent_is(value) else schema_format(text, value, e.name)
     if shown.find("{") < 0:
         return shown
     shown = shown.replace("{repr_float}", _repr_float(value)).replace("{repr_int}", _repr_int(value))
@@ -281,7 +291,7 @@ def schema_format_at(text: String, value: SchemaValue, e: SchemaEstimator, final
     if at.n_samples_fit >= 0:
         shown = shown.replace("{n_samples_fit}", String(at.n_samples_fit))
     if value.kind == SCHEMA_VALUE_ARRAY:
-        shown = shown.replace("{array_cols}", String(value.cols if value.cols > 0 else len(value.numbers)))
+        shown = shown.replace("{array_cols}", String(value.cols if value.cols > 0 else lent_len(value)))  # lane LENT
         shown = shown.replace("{ndim}", String(2 if value.cols > 0 else 1))
     return shown
 
@@ -295,7 +305,7 @@ def _truthy(value: SchemaValue) -> Bool:
     if value.kind == SCHEMA_VALUE_NONE:
         return False
     if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DICT:
-        return len(value.numbers) > 0 or len(value.keys) > 0
+        return lent_len(value) > 0 or len(value.keys) > 0  # a LENT view's count (lane LENT)
     if value.kind == SCHEMA_VALUE_ESTIMATOR:
         return True  # an estimator object is truthy (lane R1 READER-3)
     if value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
@@ -318,6 +328,8 @@ def _differs(a: SchemaValue, b: SchemaValue) -> Bool:
         return a.text != b.text
     if a.kind == SCHEMA_VALUE_NONE or b.kind == SCHEMA_VALUE_NONE:
         return a.kind != b.kind
+    if lent_is(a) or lent_is(b):
+        return lent_differs(a, b)  # a LENT view, compared where its elements are (lane LENT)
     if a.kind != b.kind or len(a.numbers) != len(b.numbers) or a.cols != b.cols or len(a.keys) != len(b.keys):
         return True
     for k in range(len(a.numbers)):  # small-loop(the elements of one tuple / array / dict value)
@@ -338,6 +350,8 @@ def _differs(a: SchemaValue, b: SchemaValue) -> Bool:
 def _same_value(a: SchemaValue, b: SchemaValue) -> Bool:
     """`a` holds the words `b` holds (kind, scalars, text, every number, key, handle and text item): a hook may read `b`
     for `a` (no allocation; one pass over a list value; audit-p3-n-mixbayes R1-C'). NaN equals NaN here."""
+    if lent_is(a) or lent_is(b):
+        return lent_same(a, b)  # a LENT view, compared where its elements are (lane LENT)
     var same_number = a.number == b.number or (a.number != a.number and b.number != b.number)
     if (a.kind != b.kind or not same_number or a.integer != b.integer or a.cols != b.cols or a.text != b.text
             or len(a.numbers) != len(b.numbers) or len(a.keys) != len(b.keys) or len(a.handles) != len(b.handles)
@@ -734,7 +748,7 @@ def _rows_checks(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals:
                 and value.number > Float64(at.n_samples_fit)):
             return _refuse(validate, schema_format_at(p.fitted_rows_text, value, e, finals, at))
         return False
-    var cols = value.cols if value.cols > 0 else len(value.numbers)
+    var cols = value.cols if value.cols > 0 else lent_len(value)  # a LENT view's count (lane LENT)
     if p.width_text.byte_length() > 0 and at.n_features >= 0 and cols != at.n_features:
         return _refuse(validate, schema_format_at(p.width_text, value, e, finals, at))
     return False
@@ -1146,7 +1160,12 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
     """An ARRAY (or a NUMBERS tuple read as a vector) by the param's pack (C5): MATRIX_WORDS (given, rows, cols,
     then the elements rounded to float32, appended), AUX (lent to the member as auxiliary buffer `index`), or
     WORDS (each element at index + k)."""
-    var count = len(value.numbers)
+    # lane LENT (core/member_lent.mojo, THE PACK): the elements are read where they are (a lent view: the caller's
+    # memory); in the construction's packing (`sink.lend`) a view of a family whose member reads lent words packs its
+    # ADDRESS in one tail word instead of its elements (count_tail: the count word negative; matrix_words: given 2.0)
+    var count = lent_len(value)
+    var src = lent_f64_ptr(value)
+    var lends = sink.lend and lent_is(value) and lent_family_reads(e.family, p.pack)
     var cols = value.cols if value.cols > 0 else count
     var rows = count // cols if cols > 0 else 0
     if sink.check_only and (p.pack == SCHEMA_PACK_MATRIX_WORDS or p.pack == SCHEMA_PACK_AUX):
@@ -1154,38 +1173,46 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
         # not made (audit-p3-m-mix S3: once per fit stage per array, up to k*d*d floats of a precisions_init)
         return
     if p.pack == SCHEMA_PACK_MATRIX_WORDS:
-        _put_at(sink, p.index, 1.0)
+        _put_at(sink, p.index, MEMBER_LENT_GIVEN if lends else 1.0)
         _put_at(sink, p.index + 1, Float64(rows))
         _put_at(sink, p.index + 2, Float64(cols))
+        if lends:
+            sink.words.append(lent_address_word(value.lent_data))  # the member converts it once (lane LENT)
+            return
         # the elements rounded to float32 and packed TWO PER WORD (their bytes), as the door packs them
         # (bindings/member_kmeans_boundary_door.mojo:184-187 `member_words_append_f32`; the member reads them with
         # core/cluster_member_words.mojo `member_words_take_f32`). Lane AUDIT-READER: one float64 per element was
         # appended, which the KMeans member read as pairs (wrong centres on the C path).
         var halves = List[Float32](capacity=count)
         for k in range(count):  # small-loop(the elements of one parameter array, once per pack)
-            halves.append(Float32(value.numbers[k]))
+            halves.append(Float32(src[k]))
         member_words_append_f32(sink.words, Int(halves.unsafe_ptr()), count)
         _ = len(halves)  # read through the address above: named again past the copy
     elif p.pack == SCHEMA_PACK_AUX:
         sink.aux_index.append(p.index)
-        sink.aux.append(value.copy())
+        sink.aux.append(value.copy())  # a view's four words (lane LENT); `_aux_copy` converts it once
     elif p.pack == SCHEMA_PACK_WORDS:
         for k in range(count):  # small-loop(the elements of one tuple value)
-            _put_at(sink, p.index + k, Float64(Float32(value.numbers[k])) if p.round32 else value.numbers[k])
+            _put_at(sink, p.index + k, Float64(Float32(src[k])) if p.round32 else src[k])
     elif p.pack == SCHEMA_PACK_COUNT_TAIL:
-        _put_at(sink, p.index, Float64(count))
+        _put_at(sink, p.index, -Float64(count) if lends else Float64(count))
         if p.cols_word >= 0:
             # an array's columns beside its count (lane N-MIXBAYES R1-A: the statsmodels-style models' arrays, exact
             # float64; rows = count // cols; 0 a vector, a list or a tuple)
             _put_at(sink, p.cols_word, Float64(value.cols))
+        if lends:
+            sink.words.append(lent_address_word(value.lent_data))  # the member reads it in place (lane LENT)
+            return
+        if sink.check_only and lent_is(value):
+            return  # a thrown-away stage check: a view's elements are not copied into it (lane LENT)
         for k in range(count):  # small-loop(the elements of one list value, appended after the words)
-            sink.words.append(value.numbers[k])
+            sink.words.append(src[k])
     elif p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST:
         # a METHOD KEYWORD's int list (its {"option": k} pack; lane M-GBDT S-A as narrowed by its audit, OrderedRMSE
         # .fit's permutation): the element count at word k, the elements appended after the option words
         _put_at(sink, p.index, Float64(count))
         for k in range(count):  # small-loop(the elements of one keyword list, once per fit)
-            sink.words.append(value.numbers[k])
+            sink.words.append(src[k])
 
 
 def _dict_pack(p: SchemaParam, value: SchemaValue, mut sink: SchemaPacked):
@@ -1222,7 +1249,7 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
             # reaches here (split.json `groups`); every other count_tail param refuses a str first, unchanged
             _text_tail(p, value, sink)
         return False  # an accepted other kind: nothing more to pack
-    var n = len(value.numbers)
+    var n = lent_len(value)  # a LENT view's count (lane LENT)
     if p.length_rule == 1:
         if at.classes >= 0 and n != at.classes:
             return _refuse(validate, schema_format_at(p.length_text, value, e, finals, at))
@@ -1230,7 +1257,13 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
         return _refuse(validate, schema_format_at(p.length_text, value, e, finals, at))
     if n == 0 and p.empty_text.byte_length() > 0:
         return _refuse(validate, schema_format_at(p.empty_text, value, e, finals, at))
-    var numbers = value.numbers.copy()
+    # lane LENT (core/member_lent.mojo, THE READER): the elements are read WHERE THEY ARE (a lent view: the caller's
+    # memory; an owned value: its own `numbers`). The copy made here for every value before is made only for a
+    # truncating INT_LIST, the one reading that writes an element (an INT_LIST never reads a view: `lent_final`)
+    var writes = p.reads == SCHEMA_INT_LIST and p.truncate
+    var truncated = value.numbers.copy() if writes else List[Float64]()
+    var numbers = (MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(truncated.unsafe_ptr())) if writes
+                   else lent_f64_ptr(value))
     # the element range's refusal text (C34): with its repr for a tuple / list, without it (`text_no_repr`) for a
     # value Python does not show by repr: a str read as its characters (C3 `_sequence` gives it the str's quoted
     # display) or an array (an ndarray), as bindings/robust_native_unpack.mojo `robust_range_refuse` (lane cfix-f
@@ -1277,12 +1310,13 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
         for k in range(1, n):  # small-loop(the elements of one tuple value)
             if not Float32(numbers[k - 1]) < Float32(numbers[k]):
                 return _refuse(validate, schema_format_at(p.increasing32_text, value, e, finals, at))
-    var listed = SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, value.cols, List[String]())
-    # an INTEGERS value's exact int64 elements go with it (audit-p3-f2a S-EXACT: a lent value's exact words; decision
-    # (c)); a value whose elements a truncation changed keeps none
-    if len(value.exact) == n and not p.truncate:
-        listed.exact = value.exact.copy()
-    _array_pack(e, p, listed, sink)
+    if writes:
+        # a truncating INT_LIST packs its truncated copy, with no exact words (a truncation may change an element)
+        _array_pack(e, p, SchemaValue(SCHEMA_VALUE_ARRAY, truncated^, value.cols, List[String]()), sink)
+        return False
+    # the value itself (lane LENT: was a copy of it): a view stays a view; an INTEGERS value's exact int64 elements go
+    # with it (audit-p3-f2a S-EXACT; decision (c))
+    _array_pack(e, p, value, sink)
     return False
 
 
@@ -1426,7 +1460,7 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
                 # rank before its emptiness (audit-p3-m-xnb SN2: SVGP's 1-D inducing_points fitted one inducing row)
                 refused = _refuse(validate, schema_format_at(p.ndim_text, value, e, finals, at))
             elif (validate and p.ndim_text.byte_length() > 0 and p.empty_text.byte_length() > 0
-                    and len(value.numbers) == 0):
+                    and lent_len(value) == 0):  # a LENT view's count (lane LENT)
                 # then its emptiness (:134-142 `admit_family_refuse_empty`)
                 refused = _refuse(validate, schema_format_at(p.empty_text, value, e, finals, at))
             else:
@@ -1971,7 +2005,9 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
 def _finals(e: SchemaEstimator, given: List[Int], values: List[SchemaValue]) -> List[SchemaValue]:
     var finals = List[SchemaValue](capacity=len(e.params))
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
-        finals.append(values[given[j]].copy() if given[j] >= 0 else e.params[j].default_value.copy())
+        # a LENT view stays a view where its reading reads it in place, else an owned copy for that reading (lane
+        # LENT, core/member_lent.mojo `lent_final`: one compare for a value that is not lent)
+        finals.append(lent_final(e.params[j], values[given[j]]) if given[j] >= 0 else e.params[j].default_value.copy())
     return finals^
 
 
@@ -2181,7 +2217,8 @@ def schema_words(index: Int, keys: List[String], values: List[SchemaValue]) rais
     return schema_words_on(schema_estimator_ref(index)[], keys, values)  # read in place (lane LOOP-SPINE)
 
 
-def schema_words_staged_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
+def schema_words_staged_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                           lend: Bool = False) raises -> SchemaPacked:
     """The NEW words of the STAGED path (the C library and the Mojo API make the member state at construction and
     check each later stage at fit: core/member_host_door.mojo `member_host_new_named`): every value is checked and
     a value its stage will refuse packs the parameter's DEFAULT, so the member is made with words it accepts and
@@ -2192,6 +2229,7 @@ def schema_words_staged_on(e: SchemaEstimator, keys: List[String], values: List[
     var given = _given(e, keys, values)
     var finals = _finals(e, given, values)
     var sink = _layout(e)
+    sink.lend = lend  # lane LENT: only the construction (`_new_named_checked`) packs lent views' addresses
     # device=None is the LIBRARY'S column on the staged path (lane CAPI-DEVICES: None is the installation's device
     # in Python; a GPU library's None is its GPU), resolved by core/member_route_rule.mojo
     sink.device = DEVICE_INSTALL

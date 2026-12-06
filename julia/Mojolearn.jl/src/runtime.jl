@@ -41,6 +41,7 @@ const _DTYPE_U8 = Int64(4)
 const _DTYPE_TEXT = Int64(5)
 # ABI 11 (lane W2-GEN, feature 10): the further dtypes of a function's arrays and outputs, a RESULT field and a member X
 # given in its own dtype (capi/mojolearn_core.h MOJOLEARN_DTYPE_*; BF16 7 has no Julia type in Base: not read here)
+const _DTYPE_BF16 = Int64(7)               # a function array of a BFloat16 eltype (`_is_bf16`), passed as it is
 const _DTYPE_U32 = Int64(9)
 const _DTYPE_I8 = Int64(10)
 const _DTYPE_C64 = Int64(11)
@@ -50,6 +51,13 @@ const _DTYPE_DATETIME_NS = Int64(15)       # int64 nanoseconds since the Unix ep
 const _LAYOUT_COLUMN_MAJOR = Int64(256)
 const _LAYOUT_SPARSE = Int64(1024)          # ABI 10: x is a mojolearn_sparse descriptor
 const _CLASSES_LABELS = Int64(-1)
+# ABI 11 value kinds (capi/mojolearn_core.h MOJOLEARN_VALUE_DATETIMES / _CALLABLE): read here by their header words, so a
+# constants file generated before they were in the manifest still packs them
+const _VALUE_DATETIMES = Int64(13)
+const _VALUE_CALLABLE = Int64(14)
+const _LENT_MIN_ELEMENTS = 64              # MOJOLEARN_LENT_MIN_ELEMENTS: the smallest ARRAY the core borrows
+# the RESULT fields that carry its warnings (mojolearn_result_notice reads them): never an output of the call
+const _NOTICE_FIELDS = ("notices", "notice_categories")
 const _OP_FIT = Int64(3)
 const _OP_PARTIAL_FIT = Int64(11)
 const _BLOCK_BY_INDEX = Int64(1)
@@ -125,6 +133,8 @@ const _fp_estimator_result = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_items = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (decision (m)): the class of a state the core made (by name, loaded, cloned, minted by a fit)
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
+# ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
+const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
 
 const _ENTRIES = (
     :mojolearn_core_abi_version => _fp_core_abi_version,
@@ -172,6 +182,7 @@ const _ENTRIES = (
     :mojolearn_estimator_result => _fp_estimator_result,
     :mojolearn_estimator_get_param_items => _fp_estimator_get_param_items,
     :mojolearn_estimator_class => _fp_estimator_class,
+    :mojolearn_result_notice => _fp_result_notice,
 )
 
 const _LIB = Ref{Ptr{Cvoid}}(C_NULL)
@@ -468,7 +479,7 @@ struct _Named
     integers::Vector{Int64}
     # a String (a NUL-terminated C string), or (TEXTS) a Vector{UInt8} of NUL-ended values back to back, or nothing
     texts::Vector{Any}
-    # a Vector{Float64} (NUMBERS, ARRAY, DICT), or (INTEGERS) a Vector{Int64} of exact elements, or nothing
+    # a Vector{Float64} (NUMBERS, ARRAY, DICT), or (INTEGERS, DATETIMES) a Vector{Int64} of exact elements, or nothing
     tuples::Vector{Any}
     handles::Vector{Union{Nothing,Vector{Int64}}}
     nested::Vector{AbstractEstimator}           # the models whose handles travel: kept alive through the call
@@ -543,6 +554,25 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
         # a Python tuple of numbers (MinMaxScaler's feature_range)
         t = Float64[Float64(e) for e in x]
         _push!(v, key, _VALUE.tuple; integer = Int64(length(t)), tuple = t)
+    elseif x isa AbstractArray{<:Dates.DateTime} && ndims(x) <= 2
+        # ABI 11 (decision (s)): DATETIMES, int64 nanoseconds since 1970 laid out as INTEGERS (ProphetForecaster's
+        # changepoints): converted once, row-major for a matrix; the core refuses it in the parameter's words elsewhere
+        r, c = x isa AbstractMatrix ? size(x) : (length(x), 0)
+        t = Vector{Int64}(undef, length(x))
+        if x isa AbstractMatrix
+            for i in 1:r, j in 1:c
+                t[(i - 1) * c + j] = _ns(x[i, j])
+            end
+        else
+            for (i, e) in enumerate(x)
+                t[i] = _ns(e)
+            end
+        end
+        _push!(v, key, _VALUE_DATETIMES; number = Float64(c), integer = Int64(length(t)), tuple = t)
+    elseif x isa Function
+        # ABI 11 (decision (s)): CALLABLE, passed through with its repr; the core never calls it and refuses it in the
+        # parameter's own words, naming the native alternative (no refusal decided here)
+        _push!(v, key, _VALUE_CALLABLE; text = replace(repr(x), '\0' => ' '))
     elseif x isa AbstractMatrix{<:Real}
         # an ARRAY: its elements row-major (the C form), its column count; one copy, once per call
         r, c = size(x)
@@ -644,8 +674,8 @@ function _keywords(kwargs, types::Dict{String,String}, positions = ())
     return v
 end
 
-# LENT VALUES (ABI 11, decision (q); capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): every ARRAY / INTEGERS value of a
-# construction or of set_params! is lent for the state's life: its kind carries the flag (the manifest's
+# LENT VALUES (ABI 11, decision (q); capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): every ARRAY value of at least 64
+# elements of a construction or of set_params! is lent for the state's life: its kind carries the flag (the manifest's
 # value_flags.lent; 0 for a manifest without it: nothing changes) and the buffer it points into is returned, by name,
 # for the model to hold (`Estimator.lent`). A Vector{Float64} / Vector{Int64} the caller gave is that buffer (no copy);
 # any other array was converted once by `_pack!` and the model holds the copy. Do not modify an array a model was given.
@@ -653,7 +683,11 @@ function _lend!(v::_Named)
     held = Dict{String,Any}()
     _VALUE_LENT == 0 && return held
     for i in eachindex(v.kinds)
-        if v.kinds[i] == _VALUE.array || v.kinds[i] == _VALUE.integers
+        # lane LENT's rule (wiring-contracts.md "## LENT" (1)): the core borrows only an ARRAY of >= 64 float64 elements,
+        # contiguous row-major: `_pack!` hands exactly that (the caller's Vector{Float64} itself, else the one row-major
+        # Float64 copy of a Matrix, a view or another eltype), which the model keeps. A smaller ARRAY, and INTEGERS /
+        # DATETIMES (the flag would mean a copy there), go unflagged: the core copies them once, nothing is held
+        if v.kinds[i] == _VALUE.array && length(v.tuples[i]) >= _LENT_MIN_ELEMENTS
             v.kinds[i] |= _VALUE_LENT
             held[v.keys[i]] = v.tuples[i]
         end
@@ -1060,12 +1094,16 @@ mutable struct _Method
     result_object::Vector{String}   # Python's result object: these attributes are read and returned after the call
     nested::Bool                    # a RESULT field "a__b" is result.a.b (the manifest's "nested_result")
     x_dtype::Symbol                 # :given (X in its own dtype; a DateTime X as nanoseconds), :C64, or :core
+    # a method without X whose y is one value PER SAMPLE (its schema shape "[n,1]": KaplanMeierFitter's durations): a
+    # Vector y travels as n x 1, not as the one series of n observations a forecaster's "[s,o]" y is (`_fit_y`)
+    y_rows::Bool
 end
 _Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[], positions = String[],
-        position_params = String[], result_object = String[], nested::Bool = false, x_dtype::Symbol = :core) =
+        position_params = String[], result_object = String[], nested::Bool = false, x_dtype::Symbol = :core,
+        y_rows::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[o for o in outputs], String[p for p in positions], String[p for p in position_params],
-            String[a for a in result_object], nested, x_dtype)
+            String[a for a in result_object], nested, x_dtype, y_rows)
 
 function _resolve!(s::_Method)
     op, fo, inputs, output, od, role, query = (Ref{Int64}(0) for _ in 1:7)
@@ -1175,7 +1213,7 @@ function _fit_y(s::_Method, y, no_x::Bool)
         return ya, _CLASSES_LABELS, ya.dtype, false
     end
     ya, y_matrix = _target_arg(y)
-    no_x && !y_matrix && (ya = _Arr(ya.data, 1, ya.rows, ya.dtype, ya.copied))
+    no_x && !y_matrix && !s.y_rows && (ya = _Arr(ya.data, 1, ya.rows, ya.dtype, ya.copied))
     return ya, Int64(0), Int64(-1), y_matrix
 end
 
@@ -1328,11 +1366,38 @@ function _warn_notices(m::Estimator)
             push!(found, (String(resize!(buf, len[])), cat[]))
         end
     end
+    return _emit_notices(found)
+end
+
+# The warnings read (text, category word), raised as Julia warnings after the core calls (outside every lock).
+function _emit_notices(found::Vector{Tuple{String,Int64}})
     for (text, cat) in found
         category = 1 <= cat <= length(_NOTICE_CATEGORIES) ? _NOTICE_CATEGORIES[cat] : :Warning
         @warn text category = category
     end
     return nothing
+end
+
+# ABI 11 (THE ONE LIST row 2; mojolearn_result_notice): the warnings a RESULT carries, in Python's order, read 0, 1, ...
+# until the core answers category -1 (past the end: no warning, rc 0). Called once per call that kept a RESULT, before
+# the RESULT is freed; a RESULT without warnings costs one call.
+function _result_notices(r::Int64)
+    found = Tuple{String,Int64}[]
+    i = Int64(0)
+    while true
+        cat, len = Ref{Int64}(-1), Ref{Int64}(0)
+        _check("result_notice", ccall(_fp_result_notice[], Int64,
+                                      (Int64, Int64, Ptr{Int64}, Ptr{UInt8}, Int64, Ptr{Int64}),
+                                      r, i, cat, C_NULL, 0, len))
+        cat[] < 0 && break
+        buf = Vector{UInt8}(undef, len[] + 1)
+        _check("result_notice", ccall(_fp_result_notice[], Int64,
+                                      (Int64, Int64, Ptr{Int64}, Ptr{UInt8}, Int64, Ptr{Int64}),
+                                      r, i, cat, buf, length(buf), len))
+        push!(found, (String(resize!(buf, len[])), cat[]))
+        i += 1
+    end
+    return found
 end
 
 # ---- calls (predict, transform, predict_proba, score, ...)
@@ -1436,7 +1501,9 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
     xd, yd, wd = xa.data, ya.data, wa.data
     rows = out === nothing ? 0 : size(out, 1)      # the rows the core answered (the two-call protocol)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
-    _serially(m) do
+    # (got, notes): the call's value and, when it kept a RESULT, that RESULT's warnings (ABI 11), raised after the call,
+    # outside the lock; a call without a RESULT allocates nothing for them
+    got, notes = _serially(m) do
         GC.@preserve xd yd wd out value begin
             if isempty(kw.keys) && !want_result && xd !== nothing
                 rc = ccall(_fp_member_call[], Int64,
@@ -1445,7 +1512,7 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
                            m.family, h, op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols, ya.dtype,
                            _ptr(wa), wa.rows, wa.dtype, _data_ptr(out), rows, oc, dst_dtype, flags, vp)
                 _check("call", rc)
-                return nothing
+                return nothing, nothing
             else
                 shape = Int64[rows, oc]
                 ndst = out === nothing ? 0 : 1
@@ -1473,15 +1540,18 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
                 # the RESULT the call kept (a method whose outputs are one): its fields read by name, then freed; a
                 # result kept by any other method is freed at once
                 r = result[]
-                r == 0 && return nothing
+                r == 0 && return nothing, nothing
                 try
-                    return want_result ? _result_fields(r) : nothing
+                    found = _result_notices(r)
+                    return (want_result ? _result_fields(r) : nothing), found
                 finally
                     ccall(_fp_result_free[], Int64, (Int64,), r)
                 end
             end
         end
     end
+    notes === nothing || isempty(notes) || _emit_notices(notes)
+    return got
 end
 
 # ---- attributes by name
@@ -1605,7 +1675,22 @@ function _state_attribute(m::Estimator, h::Int64, name::AbstractString)
         end
         rethrow()
     end
-    models = Estimator[_model(Estimator{c}, hd, f, Pair{Symbol,Any}[]) for (c, hd, f) in zip(classes, hs, fs)]
+    # each state is owned by its model from `_model` on (its finalizer frees it); a refusal while wrapping state i (its
+    # capability read) frees the states not yet wrapped, so no handle of the result is left without an owner
+    models = Estimator[]
+    for (i, (c, hd, f)) in enumerate(zip(classes, hs, fs))
+        try
+            push!(models, _model(Estimator{c}, hd, f, Pair{Symbol,Any}[]))
+            # a state handed out of a lent state (MixedLM Results.model, a nested clone) borrows the same memory
+            # (lane LENT rule (2)): it keeps the parent's lent buffers too
+            merge!(models[end].lent, m.lent)
+        catch
+            for j in i+1:length(hs)
+                ccall(_fp_member_free[], Int64, (Int64, Int64), fs[j], hs[j])
+            end
+            rethrow()
+        end
+    end
     foreach(_adopt_labels!, models)
     return handles isa AbstractArray ? models : models[1]
 end
@@ -1665,6 +1750,16 @@ function _read_attribute(m::Estimator, est::String, h::Int64, name::AbstractStri
         bits = buf .!= 0x00
         rank == 0 && length(bits) == 1 && return bits[1]
         return (rank == 2 || (rank < 0 && r > 1)) ? permutedims(reshape(bits, c, r)) : bits
+    end
+    if want < 0 && (d == _DTYPE_U32 || d == _DTYPE_I8 || d == _DTYPE_C64 || d == _DTYPE_C128)
+        # ABI 11 (THE ONE dtype table): a uint32 / int8 / complex attribute in its own Julia type, copied as stored
+        # (dst_dtype -1, row-major: the converting copy takes the four reals only), a matrix viewed in Julia's order
+        T = _io_type(d)
+        buf = Vector{T}(undef, r * c)
+        GC.@preserve buf r * c > 0 && _attribute_copy(est, h, name, item, pointer(buf), r * c * sizeof(T), -1, rows,
+                                                       cols, dtype)
+        rank == 0 && length(buf) == 1 && return buf[1]
+        return (rank == 2 || (rank < 0 && r != 1)) ? permutedims(reshape(buf, c, r)) : buf
     end
     code = name == "classes_" && m.label_dtype >= 0 ? m.label_dtype : want >= 0 ? Int64(want) : d
     T = _type(code)
@@ -1758,6 +1853,16 @@ function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
         _check("estimator_get_param", rc)
     end
     kd = kind[]
+    # lane LENT rule (3): a LENT value answers *handle = the address this model lent; then the value is the caller's own
+    # object (Python's get_params returns the same object), no element read. Not for a position parameter (its value
+    # went 0-based as a copy, and get_params converts what it returns in place)
+    if kd == _VALUE.array && handle[] != 0 && !(k in _position_params(typeof(m)))
+        held = get(m.lent, k, nothing)
+        if held !== nothing && UInt(pointer(held)) == reinterpret(UInt64, handle[])
+            i = findfirst(p -> String(first(p)) == k, m.params)
+            i === nothing || return last(m.params[i])
+        end
+    end
     kd == _VALUE.int && return integer[]
     kd == _VALUE.float && return number[]
     kd == _VALUE.bool && return number[] != 0
@@ -1779,8 +1884,10 @@ end
 # get_param answered size the buffers, one call). An ARRAY's columns are its *number (0: a vector), as it was given.
 function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number::Float64, count::Int64) where {N}
     is_dict = kind == _VALUE.dict
-    nums = Vector{Float64}(undef, kind == _VALUE.integers ? 0 : (is_dict ? 2 * count : count))
-    ints = Vector{Int64}(undef, kind == _VALUE.integers ? count : 0)
+    # INTEGERS and (ABI 11) DATETIMES answer their exact int64 elements
+    exact = kind == _VALUE.integers || kind == _VALUE_DATETIMES
+    nums = Vector{Float64}(undef, exact ? 0 : (is_dict ? 2 * count : count))
+    ints = Vector{Int64}(undef, exact ? count : 0)
     n, tlen = Ref{Int64}(0), Ref{Int64}(0)
     texts = UInt8[]
     # a part not asked for is NULL (not written; an empty Julia vector's pointer need not be NULL, and the core refuses a
@@ -1808,7 +1915,11 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
     given = findfirst(p -> String(first(p)) == k, m.params)
     cols = Int(number) > 0 ? Int(number) :
            (given !== nothing && last(m.params[given]) isa AbstractMatrix ? size(last(m.params[given]), 2) : 0)
-    if kind == _VALUE.integers
+    if kind == _VALUE_DATETIMES
+        # nanoseconds since 1970 back to DateTime (millisecond resolution, Julia's DateTime)
+        dts = Dates.DateTime[Dates.DateTime(Dates.UTM(Dates.UNIXEPOCH + fld(n, 1_000_000))) for n in ints]
+        return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
+    elseif kind == _VALUE.integers
         return cols > 0 ? permutedims(reshape(ints, cols, :)) : ints
     elseif is_dict
         if tlen[] > 0
@@ -2068,7 +2179,15 @@ struct SavedState
     y_matrix::Bool
 end
 
-_elem(dtype::Integer) = dtype == _DTYPE_F64 || dtype == _DTYPE_I64 ? 8 : dtype == _DTYPE_U8 ? 1 : 4
+# The bytes of one element of a block of `dtype` (THE ONE dtype table; a TEXT block is its bytes, cols its byte count;
+# a complex element is its two parts)
+function _elem(dtype::Integer)
+    (dtype == _DTYPE_F64 || dtype == _DTYPE_I64 || dtype == _DTYPE_C64 || dtype == _DTYPE_DATETIME_NS) && return 8
+    dtype == _DTYPE_C128 && return 16
+    (dtype == _DTYPE_U8 || dtype == _DTYPE_I8 || dtype == _DTYPE_TEXT) && return 1
+    (dtype == 6 || dtype == _DTYPE_BF16) && return 2      # F16 / BF16
+    return 4
+end
 
 """
     save_state(model) -> SavedState
@@ -2230,15 +2349,25 @@ end
 # matrix rank 2 by the copy rule above (column-major as it is); an array of rank above 2 is ROW-MAJOR for the core: a
 # PermutedDimsArray(A, (N, ..., 1)) over a dense Array of an accepted eltype is passed as its parent, any other is
 # copied once (permutedims). Other eltypes are copied once into Float64 (Int64 for integers).
+# A bfloat16 eltype: Base has none to name, so it is recognised by its name and size (Core.BFloat16 of Julia 1.11 and
+# later, or BFloat16s.BFloat16): a 2-byte bits type named BFloat16. No package is a dependency for it.
+_is_bf16(::Type{T}) where {T} = isbitstype(T) && sizeof(T) == 2 && nameof(T) === :BFloat16
+_is_bf16(::Any) = false
+
 function _function_array(a, key::AbstractString)
     _elt(T) = T <: _CoreReal ? T : T <: Integer ? Int64 : Float64
     # lane W2-GEN (feature 10): the element types the core takes beyond the four reals, passed as Julia holds them
     # (rank <= 2 column-major, above row-major as below): ComplexF32 (C64) / ComplexF64 (C128), UInt8 (U8), UInt32
     # (U32), Int8 (I8); a DateTime array as int64 nanoseconds since the Unix epoch (DATETIME_NS, converted once). Any
     # other complex eltype is converted once into ComplexF64.
-    if a isa AbstractArray{<:Union{Complex,UInt8,UInt32,Int8,Dates.DateTime}} && !(eltype(a) <: _CoreReal)
+    if a isa AbstractArray && (eltype(a) <: Union{Complex,UInt8,UInt32,Int8,Dates.DateTime} || _is_bf16(eltype(a))) &&
+       !(eltype(a) <: _CoreReal)
         E = eltype(a)
-        if E <: Dates.DateTime
+        if _is_bf16(E)
+            # bfloat16 (MOJOLEARN_DTYPE_BF16, where the array's dtypes mask has it): the caller's BFloat16 elements as
+            # they are (2 bytes each), never converted here
+            code = _DTYPE_BF16
+        elseif E <: Dates.DateTime
             a = map(_ns, a)
             code = _DTYPE_DATETIME_NS
         elseif E <: Complex
@@ -2387,6 +2516,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     values_out = Vector{Float64}(undef, max(no, 1))
     result = Ref{Int64}(0)
     outputs = Vector{Any}(nothing, no)
+    notes = Tuple{String,Int64}[]      # the RESULT's warnings (ABI 11), raised after the call, outside the lock
     # one call of a function at a time per process unless it is MOJOLEARN_GIL_FREE ("THREADS")
     _function_serially(f) do
         GC.@preserve akeys adata ashapes begin
@@ -2404,7 +2534,10 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                 # an ARRAY output of rank 0 .. 8 whose size is known now: written by the core into its Julia array
                 for k in 1:no
                     s = view(sshapes, (k - 1) * _RANK_MAX + 1:k * _RANK_MAX)
-                    if f.out_kinds[k] == _OUTPUT_KIND_ARRAY && sdtypes[k] in _IO_DTYPES && all(>=(0), s[1:sranks[k]])
+                    # (rank -1: an ENTRY-MADE output, shaped by the entry and kept in the RESULT; a per-item output's
+                    # dtype -1: its items are RESULT fields)
+                    if f.out_kinds[k] == _OUTPUT_KIND_ARRAY && sranks[k] >= 0 && sdtypes[k] in _IO_DTYPES &&
+                       all(>=(0), s[1:sranks[k]])
                         given = get(given_dst, f.out_names[k], nothing)
                         dsts[k], ddtypes[k] = given === nothing ? _function_dst(sdtypes[k], sranks[k], s) :
                                               _out_dst(given, sdtypes[k], sranks[k], s, f.out_names[k])
@@ -2426,16 +2559,27 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             end end
         end
         try
+            r = result[]
+            # the RESULT's fields by name, once (ABI 11: an entry-made output, a per-item output's items, warnings)
+            fields = r == 0 ? String[] : _result_names(r)
+            r == 0 || append!(notes, _result_notices(r))
             scalar = 0
             for k in 1:no
+                name = f.out_names[k]
                 if f.out_kinds[k] == _OUTPUT_KIND_SCALAR
                     scalar += 1
                     sdtypes[k] >= 0 && (outputs[k] = values_out[scalar])
                 elseif dsts[k] !== nothing
-                    given = get(given_dst, f.out_names[k], nothing)
+                    given = get(given_dst, name, nothing)
                     outputs[k] = given !== nothing ? given : _function_value(dsts[k], sranks[k])
-                elseif sdtypes[k] >= 0 && result[] != 0
-                    outputs[k] = _result_field(result[], f.out_names[k])
+                elseif name in fields
+                    # kept in the RESULT (a data-sized or entry-made output); an output absent for these values has no
+                    # field and stays nothing
+                    outputs[k] = _result_field(r, name)
+                elseif !isempty(f.lists)
+                    # an ARRAY LIST's per-item output: a Vector of its items' arrays, in the list's order
+                    items = _per_item_fields(fields, f.lists, name)
+                    isempty(items) || (outputs[k] = Any[_result_field(r, x) for x in items])
                 end
                 # outputs of positions (the manifest's "positions"): from 1 (a caller's out= array is left as written)
                 f.out_names[k] in f.positions && !haskey(given_dst, f.out_names[k]) && (outputs[k] = _from0(outputs[k]))
@@ -2444,6 +2588,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             result[] != 0 && ccall(_fp_result_free[], Int64, (Int64,), result[])
         end
     end
+    isempty(notes) || _emit_notices(notes)
     no == 1 && return outputs[1]
     return NamedTuple{Tuple(Symbol.(f.out_names))}(Tuple(outputs))
 end
@@ -2451,6 +2596,15 @@ end
 # Every field of a RESULT by name (mojolearn_result_count / _name): one field is its value, several a NamedTuple in the
 # core's order. Once per call that keeps a result.
 function _result_fields(r::Int64)
+    names = _result_names(r)
+    values = Any[_result_field(r, n) for n in names]
+    length(values) == 1 && return values[1]
+    return NamedTuple{Tuple(Symbol.(names))}(Tuple(values))
+end
+
+# The names of a RESULT's fields in the core's order, less its warning fields (`_NOTICE_FIELDS`: read by
+# mojolearn_result_notice, never an output; a RESULT of one output and warnings is still that one output).
+function _result_names(r::Int64)
     count = Ref{Int64}(0)
     _check("result_count", ccall(_fp_result_count[], Int64, (Int64, Ptr{Int64}), r, count))
     names = String[]
@@ -2461,11 +2615,24 @@ function _result_fields(r::Int64)
         buf = Vector{UInt8}(undef, len[] + 1)
         _check("result_name", ccall(_fp_result_name[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), r, i,
                                     buf, length(buf), len))
-        push!(names, String(resize!(buf, len[])))
+        name = String(resize!(buf, len[]))
+        name in _NOTICE_FIELDS || push!(names, name)
     end
-    values = Any[_result_field(r, n) for n in names]
-    length(values) == 1 && return values[1]
-    return NamedTuple{Tuple(Symbol.(names))}(Tuple(values))
+    return names
+end
+
+# THE ARRAY LIST's per-item fields of output `name` (capi/mojolearn_core.h: "<list>_<output>_<i>", i = 0, 1, ...), in
+# item order, for each list argument of the function; empty when the output is not a per-item one.
+function _per_item_fields(fields::Vector{String}, lists::Vector{String}, name::String)
+    found = String[]
+    for list in lists
+        i = 0
+        while (f = "$(list)_$(name)_$(i)") in fields
+            push!(found, f)
+            i += 1
+        end
+    end
+    return found
 end
 
 # Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken).

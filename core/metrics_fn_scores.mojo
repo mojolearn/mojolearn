@@ -48,13 +48,13 @@ from core.metrics_reg_run import reg_check_weights
 from core.metrics_fn_labels import (
     FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_is_sorted, fn_missing,
-    FN_NONE, FN_INT32_MAX,
+    FN_INT32_MAX,
 )
 from core.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_column, fn_shape_text,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_POS_TEXT, FA_CLUSTER,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH,
-    FI_LABELS_DTYPE, FI_LABELS_COUNT, FI_K, FI_TRUE_COLS, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
+    FI_POS_GIVEN, FI_LABELS_DTYPE, FI_LABELS_COUNT, FI_K, FI_TRUE_COLS, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
     FF_PARAM, FF_PARAM2, FF_ZD, FF_ZD_NUMBER,
     FN_AVG_NONE, FN_AVG_MICRO, FN_AVG_MACRO, FN_AVG_WEIGHTED, FN_AVG_SAMPLES,
     FN_ROC_AUC, FN_PR_CURVE, FN_AVERAGE_PRECISION, FN_TOP_K, FN_BRIER, FN_D2_BRIER, FN_D2_LOG_LOSS, FN_HINGE,
@@ -97,7 +97,7 @@ def _pos(a: FnWords, q: FnWords) -> FnClasses:
 
 
 def _pos_none(a: FnWords, q: FnWords) -> Bool:
-    return a[FA_POS_TEXT] == 0 and q[FI_POS] == FN_NONE
+    return a[FA_POS_TEXT] == 0 and q[FI_POS_GIVEN] == 0
 
 
 def _fpr_text(f: FnFloats) -> String:
@@ -520,11 +520,11 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
                 pos.append_int(0)
     else:
         pos = _pos(a, q)
-        pos_words = String("None") if (a[FA_POS_TEXT] == 0 and q[FI_POS] == FN_NONE) else pos.item_text(0, False)
+        pos_words = String("None") if (a[FA_POS_TEXT] == 0 and q[FI_POS_GIVEN] == 0) else pos.item_text(0, False)
     if lab.classes.count() <= 2:
         # `_ap_binary`: `pos_label not in present` (None, a label of the other kind and an unequal float are in no
         # present list)
-        var absent = (not float_pos and a[FA_POS_TEXT] == 0 and q[FI_POS] == FN_NONE) or pos.text != lab.classes.text
+        var absent = (not float_pos and a[FA_POS_TEXT] == 0 and q[FI_POS_GIVEN] == 0) or pos.text != lab.classes.text
         absent = absent or lab.classes.find(pos, 0) < 0
         if lab.classes.count() == 2 and absent:
             raise Error("pos_label=" + pos_words + " is not a valid label. It should be one of "
@@ -651,7 +651,7 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut codes: List[Int32], mut k
             raise Error("The type of the target inferred from y_true is multiclass but should be binary "
                         + "according to the shape of y_prob.")
         var pos = FnClasses(present.text)
-        if a[FA_POS_TEXT] == 0 and q[FI_POS] == FN_NONE:
+        if a[FA_POS_TEXT] == 0 and q[FI_POS_GIVEN] == 0:
             if fn_binary_set(present):
                 pos.append_int(1)
             else:

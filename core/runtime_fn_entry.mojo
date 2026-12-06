@@ -390,10 +390,14 @@ def _digest(side: _Side) raises -> String:
     (the bytes copied once into one buffer: once per check)."""
     var data = List[UInt8]()
     for k in range(len(side.address)):  # small-loop(one side's outputs)
-        var name = _np_dtype(side.dtype[k]).as_bytes()
+        # lane AUDIT-W2-CORE: the texts are held in locals before their bytes are read (a Span of a temporary String
+        # outlives it)
+        var name_text = _np_dtype(side.dtype[k])
+        var name = name_text.as_bytes()
         for b in range(len(name)):  # small-loop(the dtype name's bytes)
             data.append(name[b])
-        var tup = _shape_tuple(side.shape[k]).as_bytes()
+        var tup_text = _shape_tuple(side.shape[k])
+        var tup = tup_text.as_bytes()
         for b in range(len(tup)):  # small-loop(the shape's bytes)
             data.append(tup[b])
         var count = _count(side.shape[k]) * member_dtype_bytes(side.dtype[k])

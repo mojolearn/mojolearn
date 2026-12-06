@@ -100,6 +100,7 @@ from core.member_host_door import member_host_call_result
 from core.archive_member_entry import archive_class_format
 from core.member_meta_archive import meta_model_save_into, meta_model_load, meta_model_format, meta_class_format
 from core.result_store import result_notice_at
+from core.member_lent import LENT_MIN_ELEMENTS, lent_view, lent_len, lent_f64_ptr  # lane LENT (decision (q))
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_route_resolve import (
     member_route, member_route_refusal, member_route_serves, member_route_new_kind, MEMBER_ROUTE_KIND_ANY,
@@ -1286,7 +1287,7 @@ def _nested_of(handle: Int64) -> SchemaNested:
 
 
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
-             takes_handles: Bool, order: List[String], what: String) -> _Named:
+             takes_handles: Bool, order: List[String], what: String, lends: Bool = False) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -1298,7 +1299,9 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
     (docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D1): `keys` NULL with n > 0 names value i by `order[i]` (the method's or
     function's parameters in the schema's order; `order` empty: keys are required). Costs nothing new for a value of
     kind 0-7 (two compares of its kind). ABI 10: INTEGERS (11) and TEXTS (12), decoded into the core's own kinds
-    (CORE's contract, decision (c))."""
+    (CORE's contract, decision (c)). ABI 11 (lane LENT): `lends` (the constructions: new_named / _with_handles,
+    set_params) decodes an ARRAY or-ed with MOJOLEARN_VALUE_LENT of at least LENT_MIN_ELEMENTS elements as a VIEW of
+    the caller's memory (core/member_lent.mojo `lent_view`: no copy); every other call decodes it as before."""
     if n < 0 or (n > 0 and (kinds == 0 or numbers == 0)):
         return _Named.refused(what + ": keys, kinds and numbers must hold n = "
             + String(n) + " values")
@@ -1322,15 +1325,18 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
         else:
             named.append(order[i].copy())  # D1: the i-th parameter in the schema's order (no text read)
         var kind = Int(kind_words[i])
+        var lent = False
         if kind >= CAPI_VALUE_LENT and (kind & CAPI_VALUE_LENT) != 0:
-            # ABI 11 (decision (q)): THE LENT FLAG. The caller keeps the elements alive for the state's life (the
-            # header's LENT rule); the core's reader takes the lent form in a later pass (W2-CORE's contract: declared,
-            # not yet read), so the elements are decoded as the plain kind's, copied once, as before. One compare for
-            # every other value
+            # ABI 11 (decision (q); lane LENT, core/member_lent.mojo): THE LENT FLAG. On a construction (`lends`: new /
+            # set_params) an ARRAY of at least LENT_MIN_ELEMENTS elements is decoded as a VIEW of the caller's memory
+            # (below: no copy); an INTEGERS / DATETIMES value is converted once as before (its int64 elements become
+            # the core's float64 views and exact words), a smaller ARRAY or any call / function value is copied as
+            # before (lent for the call). One compare for every other value
             kind = kind - CAPI_VALUE_LENT
             if kind != SCHEMA_VALUE_ARRAY and kind != CAPI_VALUE_INTEGERS and kind != CAPI_VALUE_DATETIMES:
                 return _Named.refused(what + ": " + named[i] + " is LENT (MOJOLEARN_VALUE_LENT) with kind " + String(kind)
                     + "; the flag marks an ARRAY, INTEGERS or DATETIMES value only")
+            lent = lends and kind == SCHEMA_VALUE_ARRAY
         var text = String("")
         if kind == CAPI_VALUE_CALLABLE:
             # ABI 11 (decision (s)): a function of the caller's language. Never called: decoded as the core's CALLABLE
@@ -1477,6 +1483,11 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             if kind == SCHEMA_VALUE_ARRAY and (columns < 0 or (columns > 0 and count % columns != 0)):
                 return _Named.refused(what + ": " + named[i] + " is an ARRAY of " + String(count)
                     + " elements in " + String(columns) + " columns")
+            if lent and count >= LENT_MIN_ELEMENTS:
+                # THE LENT VIEW (lane LENT): the caller's address, count and columns; nothing copied here, in the
+                # reader or in the state (core/member_lent.mojo)
+                values.append(lent_view(at, count, columns))
+                continue
             var elements = List[Float64](capacity=doubles)
             var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
             for k in range(doubles):  # small-loop(the elements of one array / dict value, once per call)
@@ -1523,7 +1534,7 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         if first.byte_length() > 0:
             return _refused(first^)
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles,
-                             List[String](), what)
+                             List[String](), what, lends=True)  # a construction: MOJOLEARN_VALUE_LENT arrays are views
         if given.refusal.byte_length() > 0:
             return _arguments(given.refusal)
         # ONE TIMING: only the construct stage refuses here (an unknown name, the constructor's checks); the
@@ -2035,7 +2046,7 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
     if state == 0:
         return _arguments("mojolearn_estimator_set_params: state is 0 (a state made by name)")
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
-                         "mojolearn_estimator_set_params")
+                         "mojolearn_estimator_set_params", lends=True)  # a construction: LENT arrays are views
     if given.refusal.byte_length() > 0:
         return _arguments(given.refusal)
     try:
@@ -2081,7 +2092,7 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
             var whole = Int(value.integer)
             if (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY
                     or value.kind == SCHEMA_VALUE_DATETIMES):
-                whole = len(value.numbers)
+                whole = lent_len(value)  # a LENT view's count (lane LENT), else len(numbers)
             elif value.kind == SCHEMA_VALUE_DICT:
                 # text keys: n keys and n values; numeric keys: the n keys then the n values in `numbers`
                 whole = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
@@ -2091,7 +2102,8 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
                 whole = len(value.texts)
             _put(integer, whole)
         if handle != 0:
-            _put(handle, Int(value.handles[0]) if len(value.handles) > 0 else 0)
+            # a LENT array (lane LENT): *handle is the caller's own address, the view the state borrows (no copy)
+            _put(handle, Int(value.handles[0]) if len(value.handles) > 0 else value.lent_data)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -2146,7 +2158,8 @@ def mojolearn_estimator_get_param_items(state: Int, key: Int, numbers: Int, numb
                 if k > 0:
                     joined += chr(31)
                 joined += value.keys[k]
-        var items = len(value.numbers)
+        var doubles = lent_len(value)  # a LENT view's count (lane LENT), else len(numbers)
+        var items = doubles
         if len(ints) > 0:
             items = len(ints)
         elif len(value.texts) > 0:
@@ -2155,8 +2168,8 @@ def mojolearn_estimator_get_param_items(state: Int, key: Int, numbers: Int, numb
             items = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
         _put_or_skip(count, items)
         _put_or_skip(texts_length, joined.byte_length())
-        if numbers != 0 and numbers_cap < len(value.numbers):
-            return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(len(value.numbers))
+        if numbers != 0 and numbers_cap < doubles:
+            return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(doubles)
                 + " doubles, numbers holds " + String(numbers_cap))
         if integers != 0 and integers_cap < len(ints):
             return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(len(ints))
@@ -2165,8 +2178,10 @@ def mojolearn_estimator_get_param_items(state: Int, key: Int, numbers: Int, numb
             _copy_name(joined, texts_buf, texts_cap, "the texts")  # refuses before anything is written
         if numbers != 0:
             var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
-            for k in range(len(value.numbers)):  # small-loop(the value's doubles, once per read)
-                dst[k] = value.numbers[k]
+            var src = lent_f64_ptr(value)  # where the elements are: the caller's memory for a LENT view (lane LENT)
+            for k in range(doubles):  # small-loop(the value's doubles, once per read)
+                dst[k] = src[k]
+            _ = len(value.numbers)  # read through `src` above: named again past the copy (AGENTS.md part 6)
         if integers != 0:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
             for k in range(len(ints)):  # small-loop(the value's integers, once per read)

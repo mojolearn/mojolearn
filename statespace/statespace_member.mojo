@@ -73,6 +73,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
+from core.member_lent import member_matrix_slots, member_matrix_take_f32  # lane LENT: a lent model matrix
 from core.host_finite_scan import host_any_inf_f32, host_all_finite_f32
 from core.tensor_view import shape_text
 from statespace.native_abi import STATESPACE_OP_RUN_WORDS
@@ -304,10 +305,13 @@ def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
         slot.mat_cols.append(cols if given else 0)
         if given:
             var n = rows * cols
-            if rows < 0 or cols < 0 or cursor + member_words_f32_slots(n) > count:
+            # lane LENT (core/member_lent.mojo): a LENT matrix (given word 2.0) is one address word, converted to
+            # this member's float32 form ONCE here from the caller's memory; a packed one as before
+            var slots = member_matrix_slots(words[at], n)
+            if rows < 0 or cols < 0 or cursor + slots > count:
                 raise Error("member ABI: a state-space member's array words end before its data")
-            slot.mats.append(member_words_take_f32(Int(words), cursor, n))
-            cursor += member_words_f32_slots(n)
+            slot.mats.append(member_matrix_take_f32(Int(words), words[at], cursor, n))
+            cursor += slots
         else:
             slot.mats.append(List[Float32]())
     return slot^

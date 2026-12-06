@@ -14,8 +14,24 @@ test_that("the function conformance cases are of the package's schema", {
 # axis varying fastest
 fc_row_major <- function(v) {
   d <- dim(v)
-  if (is.null(d)) as.double(as.vector(v)) else as.double(as.vector(aperm(v, rev(seq_along(d)))))
+  flat <- if (is.null(d)) as.vector(v) else as.vector(aperm(v, rev(seq_along(d))))
+  # a complex output (C64 / C128: R complex) as its (re, im) parts, interleaved, the expectations' form (lane
+  # audit-w2-gen: as.double dropped the imaginary parts); a raw output (U8) as its byte values
+  if (is.complex(flat)) return(as.double(rbind(Re(flat), Im(flat))))
+  if (is.raw(flat)) return(as.double(as.integer(flat)))
+  as.double(flat)
 }
+
+# The R type an expected dtype comes back as (the glue's: complex for C64 / C128, raw or logical for U8, character for
+# TEXT); NULL: any numeric
+fc_type_ok <- function(got, dtype) {
+  if (is.null(dtype)) return(TRUE)
+  switch(dtype, C64 = , C128 = is.complex(got), U8 = is.raw(got) || is.logical(got) || is.numeric(got),
+         TEXT = is.character(got), is.numeric(got) || is.logical(got))
+}
+
+# The extents of an output as R holds it (a vector: its length)
+fc_shape <- function(v) if (is.null(dim(v))) length(v) else dim(v)
 
 # one call of the function: its outputs as a named list
 fc_call <- function(path, arrays, values, extra = list()) {
@@ -61,7 +77,19 @@ for (fc in function_conformance$functions) local({
       out <- fc_call(fc$path, case$arrays, case$values)
       for (x in case$expect) {
         expect_true(x$name %in% names(out), info = sprintf("%s (%s): no output named %s", fc$path, case$source, x$name))
-        got <- fc_row_major(out[[x$name]])
+        o <- out[[x$name]]
+        # ABI 11 (THE ONE LIST row 5; lane audit-w2-gen, as capi/tests/function_smoke.c replays them): an exact TEXT
+        # expectation compares the field's first value (its bytes up to the first NUL); the expected dtype as R's type;
+        # the expected shape as R's extents
+        if (!is.null(x$text)) {
+          expect_true(is.character(o), info = sprintf("%s (%s): %s is no TEXT", fc$path, case$source, x$name))
+          expect_identical(if (length(o) == 0L) "" else o[[1L]], x$text)
+          next
+        }
+        expect_true(fc_type_ok(o, x$dtype),
+                    info = sprintf("%s (%s): %s is not of dtype %s", fc$path, case$source, x$name, x$dtype))
+        if (length(x$shape) > 0L) expect_identical(as.integer(fc_shape(o)), as.integer(x$shape))
+        got <- fc_row_major(o)
         expect_length(got, length(x$values))
         expect_true(fc_close(got, x$values, x$tolerance),
                     info = sprintf("%s (%s): %s differs from its expectation (tolerance %g)", fc$path, case$source,

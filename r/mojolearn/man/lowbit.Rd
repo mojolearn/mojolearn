@@ -7,6 +7,16 @@
 \usage{lowbit}
 \format{An environment holding:
 \itemize{
+\item pack(weights = NULL, fmt, ..., device = NULL): Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
+\item unpack(weights = NULL, what = "weights", ..., device = NULL): Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
+\item materialize(weights = NULL, what = "weights", ..., device = NULL): lowbit.unpack under its other name (the same function).
+\item format_of(weights = NULL, ...): The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
+\item is_packed(value, ...): Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
+\item pack_one(value, fmt, name = "weight", ..., device = NULL): Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
+\item materialize_one(value, name = "weight", ..., device = NULL): A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.
+\item widen_bf16(bits, ..., device = NULL): Bfloat16 bits of any rank to float32, exactly.
+\item BF16Weight(bits, ...): A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format 'bfloat16', repr).
+\item Int8Weight(codes, exponents, ...): A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's fields (codes, exponents, shape, format 'int8', repr).
 \item FORMATS: The weight formats a low-bit weight is stored in.
 }}
 \value{each function returns its outputs by name.}

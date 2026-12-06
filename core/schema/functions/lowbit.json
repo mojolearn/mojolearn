@@ -14,7 +14,7 @@
       "result_object": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name: one array per key 'weights.<name>' (an Int8Weight: 'weights.<name>' int8 codes and 'weights.<name>.exponents' int32)."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name: one array per key 'weights.<name>' (an Int8Weight: 'weights.<name>' int8 codes and 'weights.<name>.exponents' int32)."}
       ],
       "params": [
         {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "The target format."},
@@ -35,7 +35,7 @@
       "result_object": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
       ],
       "params": [
         {"name": "what", "type": "ignored", "default": "weights", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
@@ -57,7 +57,7 @@
       "result_object": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
       ],
       "params": [
         {"name": "what", "type": "ignored", "default": "weights", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
@@ -78,7 +78,7 @@
       "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'), or a list of unnamed tensors ('weights'): Python's dict, list or tuple."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'), or a list of unnamed tensors ('weights'): Python's dict, list or tuple."}
       ],
       "params": [],
       "outputs": [

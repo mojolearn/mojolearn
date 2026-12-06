@@ -161,8 +161,10 @@ RULE_ZERO = [
                                                     kind_texts=["", "x", "x", "x", "x"])]}, "both go to int word 0"),
     ("a stage of the call", {"params": [value(stage="call")]}, "a function param's stage is"),
     ("estimator pack kind", {"params": [value(pack={"word": 3})]}, "packs int / float / address, not 'word'"),
-    ("estimator-only keys", {"params": [value(none_flag_word=1)]}, "none_flag_word is an estimator param's"),
-    ("array dtypes", {"arrays": [dict(good()["arrays"][0], dtypes=["U8"]), good()["arrays"][1]]},
+    # (W2-GEN, audit-p3-f3b SN5: none_flag_word is a function param's too; ESTIMATOR_ONLY is pack_also / fresh_word)
+    ("estimator-only keys", {"params": [value(fresh_word=2)]}, "fresh_word is an estimator param's"),
+    # (W2-GEN: U8 is an array dtype now, ARRAY_DTYPE_MASK; U16 is none)
+    ("array dtypes", {"arrays": [dict(good()["arrays"][0], dtypes=["U16"]), good()["arrays"][1]]},
      "dtypes is a nonempty list"),
     ("labels need dtype_pack", {"arrays": [{k: v for k, v in good()["arrays"][0].items() if k != "dtype_pack"},
                                            good()["arrays"][1]]}, "gives dtype_pack"),
@@ -530,7 +532,8 @@ WIDE_RULE_ZERO = [
      "when reads int 6, which no param packs"),
     ("when form", {"outputs": [dict(wide()["outputs"][0], when={"int": 3})]}, "when is {\"int\": k"),
     ("dim_params fallback", {"dim_params": {"m": {"int": 2, "fallback": "z"}}}, "fallback 'z' is another symbol"),
-    ("dim_params slot", {"dim_params": {"m": {"int": 5}}}, "reads int 5, which no param packs"),
+    # (W2-GEN audit-p3-f6a N2: an aux_counts count int (wide's int 5) may feed dim_params; int 6 is a capacity)
+    ("dim_params slot", {"dim_params": {"m": {"int": 6}}}, "reads int 6, which no param, fixed word or aux count packs"),
     ("lent text of a number", {"texts": [{"param": "n", "address": 2, "length": {"int": 4}}]},
      "param 'n' takes no str"),
     ("aux count of no lent value", {"aux_counts": [{"address": 2, "count": {"int": 5}}]},
@@ -547,6 +550,23 @@ WIDE_RULE_ZERO = [
      "at most 8 axes"),
     ("rank-0 output", {"outputs": [dict(wide()["outputs"][1], shape="[]")]}, "an array output's shape is"),
 ]
+
+
+def test_genfix_texts_list_and_part_of_a_param(repo):
+    # lane GENFIX (pharmacometrics.simulate): a lent TEXTS value ("count") may be a list param's (a list of str);
+    # without "count" a list param still lends no text
+    listed = wide(texts=[{"param": "weights", "address": 2, "length": {"int": 4}, "count": {"int": 4}}])
+    assert not any("takes no str" in x for x in checked(listed)[1])
+    plain = wide(texts=[{"param": "weights", "address": 2, "length": {"int": 4}}])
+    assert any("param 'weights' takes no str" in x for x in checked(plain)[1])
+    # an optional array may be a C-only part of a PARAM's value (simulate's term arrays of `terms`), not in signature
+    part = {"name": "weight_parts", "role": "data", "dtypes": ["F64"], "shape": "[h]", "pack": {"address": 7},
+            "optional": True, "part_of": "weights"}
+    f = wide(arrays=wide()["arrays"] + [part])
+    found = checked(f)[1]
+    assert not any("part_of names" in x for x in found) and not any("names other values" in x for x in found), found
+    bad = wide(arrays=wide()["arrays"] + [dict(part, part_of="nothing")])
+    assert any("part_of names another array or a param" in x for x in checked(bad)[1])
 
 
 @pytest.mark.parametrize("what,change,want", WIDE_RULE_ZERO, ids=[c[0] for c in WIDE_RULE_ZERO])
@@ -667,6 +687,38 @@ def test_w2_entry_result_and_any_rank(repo):
     assert any("gives rank_pack and extents_pack" in x for x in checked(lone)[1])
 
 
+def test_genfix_entry_decided_dtype(repo):
+    # lane GENFIX (audit-p3-f1b, wiring-contracts NEEDED #1): an entry output whose dtype the entry decides per call
+    # (metrics' int64 count or float score) is dtype "entry", code -1; refused on any output that is not an entry one
+    f = entry_fn(outputs=[{"name": "score", "kind": "data", "entry": True, "dtype": "entry", "shape": "[...]"}])
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.output_code(gen, ABI, "entry") == -1
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert '    var o0 = FunctionOutputSpec(String("score"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
+    plain = good()
+    plain["outputs"] = [dict(plain["outputs"][0], dtype="entry")]
+    assert any("dtype 'entry'" in x for x in checked(plain)[1])
+
+
+def test_genfix_fixed_length_array_output(repo):
+    # lane GENFIX (pharmacometrics.npde's npde_tests "[11]"): an array output of a fixed length: rank 1, no symbol,
+    # its rows the count (bound_add; dim0 stays -1)
+    f = good()
+    f["outputs"][2] = dict(f["outputs"][2], shape="[11]")
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert "    o2.bound_add = 11" in layout and not any(x.startswith("    o2.dim0") for x in layout)
+    assert fn.output_rank(f["outputs"][2]) == 1 and fn.manifest_output(f, f["outputs"][2])["rank"] == 1
+    bounded = good()
+    bounded["outputs"][2] = dict(bounded["outputs"][2], shape="[11]", bound="n")
+    assert any("a count shape" in x for x in checked(bounded)[1])
+    zero = good()
+    zero["outputs"][2] = dict(zero["outputs"][2], shape="[0]")
+    assert any("an array output's shape is" in x for x in checked(zero)[1])
+
+
 def test_w2_shapes_ranks_and_dtypes(repo):
     assert fn.shape_dims("[...]") == (fn.RANK_ANY, []) and fn.RANK_ANY == 13 and fn.RANK_2_OR_3 == 14
     assert fn.shape_dims("[a,b] or [a,b,c]") == (fn.RANK_2_OR_3, ["a", "b", "c"])
@@ -705,7 +757,8 @@ def test_w2_array_list_and_per_item(repo):
     assert ok and found == [], found
     layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
     assert "    a0.list = True" in layout and "    o0.per_item = 0" in layout
-    assert any(x.startswith("    a0.min_text = SCHEMA_TEXT_FN_METRICS_BETA_ARRAYS_MIN") for x in layout)
+    # (Texts.add returns the constant as `String(<name>)`, as every other text line of the layout)
+    assert "    a0.min_text = String(SCHEMA_TEXT_FN_METRICS_BETA_ARRAYS_MIN)" in layout
     assert '    var o0 = FunctionOutputSpec(String("train"), 2, -1, 1, -1)' in layout
     m = fn.manifest_function(gen, f)
     assert m["arrays"][0]["list"] is True and m["arrays"][0]["min_items"] == 1 and m["outputs"][0]["per_item"] == "arrays"
@@ -796,6 +849,9 @@ def test_w2_default_python_dict_lending_and_cv_roles(repo):
               "kind_texts": ["", "", "", "", ""]}
     w["params"] = w["params"] + [opts, method]
     w["signature"] = w["signature"] + ["options", "method"]
+    # int 7 is the method's here: full's capacity shares spectrum's int 6 (their `when`s on int 3 are complementary,
+    # which W2-GEN's word check allows; every other earlier taker of a word is refused, as int 7 twice would be)
+    w["outputs"] = [w["outputs"][0], dict(w["outputs"][1], capacity={"int": 6}), w["outputs"][2]]
     ok, found = checked(w)
     assert ok and found == [], found
     assert fn.manifest_function(gen, w)["arrays"][1]["default_python"] == "0.0"
