@@ -650,12 +650,13 @@ _data_ptr(A::AbstractArray) = Ptr{Cvoid}(Base.unsafe_convert(Ptr{eltype(A)}, A))
 # called inside the GC.@preserve of `a.data` only
 _ptr(a::_Arr) = _data_ptr(a.data)
 
-# The strides of an array that has a pointer (the strided-array interface), else nothing.
+# The strides of an array that has a pointer (the strided-array interface), else nothing. Both are asked: Base's
+# fallback `unsafe_convert(Ptr{T}, ::AbstractArray{T})` exists for every array and raises, so `hasmethod` proves
+# nothing; an array whose pointer or strides raise is copied once.
 function _strides(X::AbstractArray)
     X isa DenseArray && return strides(X)
-    hasmethod(strides, Tuple{typeof(X)}) || return nothing
-    hasmethod(Base.unsafe_convert, Tuple{Type{Ptr{eltype(X)}},typeof(X)}) || return nothing
     return try
+        Base.unsafe_convert(Ptr{eltype(X)}, X)
         strides(X)
     catch
         nothing
