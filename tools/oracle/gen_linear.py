@@ -392,8 +392,10 @@ SGD_WHY = ("the per-sample SGD (batch_size=0, shuffle=False, tol=None: a fixed n
 
 def sgd_case(f, name, X, y, n_classes, loss_code, penalty, lr, alpha, l1_ratio, eta0, power_t, epsilon, fi, epochs,
              ref, sw=None, one_class=False):
-    """The door's words (bindings/x_linear_sgd_unpack.mojo `_xl_sgd_build`) and the reference's coef / intercept
-    (offset_ for the one-class model: our intercept word is 1 - offset_)."""
+    """The door's words (bindings/x_linear_sgd_unpack.mojo `_xl_sgd_build`) and the reference's coef / intercept.
+    For the one-class model the intercept slot holds offset_ itself (x_linear/sgd.mojo `sgd_one` stores
+    `oc_offset` = 1 - intercept there; bindings read it as offset_), so the reference's offset_ is compared as is.
+    (oracle-1, 2026-12-05: the slot was compared with 1 - offset_, the internal intercept, which no word holds.)"""
     c = f.case(name)
     X, y, sw = head(c, "SGD", X, y, sw, fi)
     d = X.shape[1]
@@ -417,7 +419,7 @@ def sgd_case(f, name, X, y, n_classes, loss_code, penalty, lr, alpha, l1_ratio, 
             ref.fit(X, y, sample_weight=sw)
     out(c, 0, 0, np.asarray(ref.coef_).ravel(), 1e-3, 1e-3)
     if one_class:
-        out(c, 1, problems * d, 1.0 - np.asarray(ref.offset_).ravel(), 1e-3, 1e-3)
+        out(c, 1, problems * d, np.asarray(ref.offset_).ravel(), 1e-3, 1e-3)
     elif fi:
         out(c, 1, problems * d, np.asarray(ref.intercept_).ravel(), 1e-3, 1e-3)
     c.why(SGD_WHY)
@@ -441,9 +443,17 @@ def gen_sgd_regressor():
                                           ("elasticnet_weighted", "squared_error", "elasticnet", "invscaling", 0.01,
                                            r.uniform(0.5, 1.5, size=120)),
                                           ("optimal_rate", "squared_error", "l2", "optimal", 0.01, None)):
-        ref = lm.SGDRegressor(loss=loss, penalty=pen, alpha=1e-3, l1_ratio=0.15, learning_rate=lr, eta0=eta0,
+        # The optimal rate starts at eta = alpha^(-1/4) (scikit-learn's _plain_sgd `typw`; 5.6 at alpha 1e-3) and the
+        # intercept steps like a unit feature, so every squared-loss step with eta (1 + |x|^2) > 2 overshoots: at
+        # alpha 1e-3 on unit-variance rows both fits ran into the 1e12 gradient clip, where the clipped sign walk
+        # cannot be followed across float32 and float64 (oracle-1, 2026-12-05: both answers ~1e12, signs differing).
+        # The optimal case therefore takes alpha 0.3 (eta 1.35 at the first step) on rows scaled by 0.1 (|x|^2 below
+        # 0.15): eta (1 + |x|^2) < 1.6 from the first step, a contraction, so the schedule is what the case compares.
+        alpha = 0.3 if lr == "optimal" else 1e-3
+        xs = 0.1 * X if lr == "optimal" else X
+        ref = lm.SGDRegressor(loss=loss, penalty=pen, alpha=alpha, l1_ratio=0.15, learning_rate=lr, eta0=eta0,
                               power_t=0.25, epsilon=0.1, max_iter=5, tol=None, shuffle=False)
-        sgd_case(f, name, X, y, 0, SGD_REG_LOSS[loss], pen, lr, 1e-3, 0.15, eta0, 0.25, 0.1, True, 5, ref, sw=sw)
+        sgd_case(f, name, xs, y, 0, SGD_REG_LOSS[loss], pen, lr, alpha, 0.15, eta0, 0.25, 0.1, True, 5, ref, sw=sw)
     return f
 
 
