@@ -14,6 +14,7 @@ This file resolves a NAME to those words and reads an attribute from a fitted me
                                          of it), or the value of a fitted-shape entry (n_features_in_ ...)
   schema_attribute_copy(read, dst, dst_bytes)
                                          the attribute as dense row-major elements into the caller's buffer
+  (`classes_` of a classifier fitted on numeric labels is the core's label table: core/member_labels.mojo)
 
 The state must be of the estimator's own kind (its capability mask names the same public class): an attribute of
 a LinearRegression is never read from a Ridge state.
@@ -24,10 +25,13 @@ is one memcpy per row of the attribute. Nothing here runs on a fit, predict or t
 from std.memory import unsafe_memcpy
 from core.member_abi import MemberCall, MemberPlan, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_I64
 from core.member_host_surface import member_host_shape, member_host_estimator
-from core.member_host_door import member_host_mask
+from core.member_host_door import member_host_mask, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_BLOCK_AT, SCHEMA_ATTR_SHAPE,
+    SCHEMA_ATTR_BLOCK_LEAD, SCHEMA_ATTR_LABELS,
 )
+from core.member_labels import member_labels_get
+from core.member_convert import member_convert
 
 comptime _BYTES = MutPointer[UInt8, MutUntrackedOrigin]
 
@@ -57,6 +61,7 @@ struct SchemaAttributeRead(Copyable, Movable):
     var stride: Int
     var held: Bool
     var value: Int64
+    var owned: List[UInt64]  # the words themselves when they are no state's (the classes of a labelled fit)
 
     def __init__(out self, rows: Int, cols: Int, dtype: Int, data: Int, stride: Int):
         self.rows = rows
@@ -66,6 +71,7 @@ struct SchemaAttributeRead(Copyable, Movable):
         self.stride = stride
         self.held = False
         self.value = Int64(0)
+        self.owned = List[UInt64]()
 
     def __init__(out self, value: Int):
         self.rows = 1
@@ -75,6 +81,18 @@ struct SchemaAttributeRead(Copyable, Movable):
         self.stride = 1
         self.held = True
         self.value = Int64(value)
+        self.owned = List[UInt64]()
+
+    def __init__(out self, var owned: List[UInt64], dtype: Int):
+        """A vector of 8-byte words the read owns (int64 or float64 by `dtype`)."""
+        self.rows = 1
+        self.cols = len(owned)
+        self.dtype = dtype
+        self.data = 0
+        self.stride = len(owned)
+        self.held = False
+        self.value = Int64(0)
+        self.owned = owned^
 
     def element_bytes(self) -> Int:
         return MemberMatrix(0, 1, 1, self.dtype).element_bytes()
@@ -96,6 +114,18 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
     if a.source == SCHEMA_ATTR_SHAPE:
         var shape = member_host_shape(plan, state, mask)
         return SchemaAttributeRead(shape[a.index])
+    if a.source == SCHEMA_ATTR_LABELS:
+        # the classes of a fit on numeric labels (core/member_labels.mojo; lane CORE-ADMIT), in their own dtype; an
+        # unfitted state is refused by its shape read, in the member's words
+        _ = member_host_shape(plan, state, mask)
+        var found = member_labels_get(plan.family, state)
+        if len(found) == 0:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "' in the core: it "
+                + "was fitted on class codes, so its labels are the adapter's own")
+        return SchemaAttributeRead(found[0].words.copy(), found[0].dtype)
+    var lead = 0
+    if a.source == SCHEMA_ATTR_BLOCK_LEAD:
+        lead = member_host_shape(plan, state, mask)[1]  # read BEFORE the export: its view is kept below
     var call = MemberCall(plan.route, state)
     call.block = a.block
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
@@ -117,11 +147,28 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
         var row = a.index // view.cols
         var col = a.index % view.cols
         return SchemaAttributeRead(1, 1, view.dtype, first + (row * view.stride + col) * element, 1)
+    if a.source == SCHEMA_ATTR_BLOCK_LEAD:
+        # one element per fitted output from element `index` of one row (Ridge's intercept_: the targets'
+        # intercepts lead the SCALARS row; lane CORE-ADMIT: "at 0" read the first target's only)
+        var count = lead
+        var col = a.index % view.cols if view.cols > 0 else 0
+        if view.cols <= 0 or count < 1 or col + count > view.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is " + String(count)
+                + " elements from element " + String(a.index) + " of a block of " + String(view.rows) + " x "
+                + String(view.cols))
+        var row = a.index // view.cols
+        return SchemaAttributeRead(1, count, view.dtype, first + (row * view.stride + col) * element, count)
     return SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride)
 
 
-def schema_attribute_copy(read: SchemaAttributeRead, dst: Int, dst_bytes: Int) raises:
-    """The attribute as dense row-major elements into `dst` (`dst_bytes` must hold `read.bytes()`)."""
+def schema_attribute_copy(read: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int = -1) raises:
+    """The attribute as dense row-major elements into `dst` (`dst_bytes` must hold `read.bytes()`). `dst_dtype`
+    (lane CORE-ADMIT, ABI 6): -1 (every caller before it) the stored dtype, row-major; else the dtype the caller
+    wants (float32 / float64 / int32 / int64), or-ed with MEMBER_LAYOUT_COLUMN_MAJOR for a column-major dst, written
+    once by core/member_convert.mojo (`dst_bytes` must then hold rows x cols of that dtype)."""
+    if dst_dtype >= 0:
+        _copy_converted(read, dst, dst_bytes, dst_dtype)
+        return
     var need = read.bytes()
     if dst_bytes < need:
         raise Error("ValueError: mojolearn core: the attribute needs " + String(need) + " bytes, dst holds "
@@ -131,6 +178,10 @@ def schema_attribute_copy(read: SchemaAttributeRead, dst: Int, dst_bytes: Int) r
     if read.held:
         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[] = read.value
         return
+    if len(read.owned) > 0:
+        unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst), src=_BYTES(unsafe_from_address=Int(read.owned.unsafe_ptr())),
+                      count=need)
+        return
     var element = read.element_bytes()
     var row_bytes = read.cols * element
     if read.stride == read.cols or read.rows == 1:
@@ -139,3 +190,22 @@ def schema_attribute_copy(read: SchemaAttributeRead, dst: Int, dst_bytes: Int) r
     for i in range(read.rows):  # small-loop(the rows of one fitted attribute, once per read)
         unsafe_memcpy(dest=_BYTES(unsafe_from_address=dst + i * row_bytes),
                       src=_BYTES(unsafe_from_address=read.data + i * read.stride * element), count=row_bytes)
+
+
+def _copy_converted(read: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
+    """`schema_attribute_copy` in the caller's dtype and layout (one conversion pass, core/member_convert.mojo)."""
+    var dtype = dst_dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    var column_major = (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and read.rows > 1 and read.cols > 1
+    var need = read.rows * read.cols * MemberMatrix(0, 1, 1, dtype).element_bytes()
+    if dst_bytes < need:
+        raise Error("ValueError: mojolearn core: the attribute needs " + String(need) + " bytes, dst holds "
+            + String(dst_bytes))
+    if need == 0:
+        return
+    if read.held:
+        var value = List[Int64](length=1, fill=read.value)
+        member_convert(Int(value.unsafe_ptr()), MEMBER_I64, 1, dst, dtype, 1, 1, False)
+        _ = len(value)
+        return
+    var src = Int(read.owned.unsafe_ptr()) if len(read.owned) > 0 else read.data
+    member_convert(src, read.dtype, read.stride, dst, dtype, read.rows, read.cols, column_major)

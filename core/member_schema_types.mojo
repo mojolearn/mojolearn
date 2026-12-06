@@ -62,6 +62,9 @@ comptime SCHEMA_INPUT_X = 1                # X, float32 rows x features
 comptime SCHEMA_INPUT_Y = 2                # y (float32 targets, or class codes with SCHEMA_INPUT_Y_CODES)
 comptime SCHEMA_INPUT_Y_CODES = 4          # y holds int32 class codes 0 .. classes-1 (the adapter encodes labels)
 comptime SCHEMA_INPUT_WEIGHTS = 8          # optional float32 sample weights
+comptime SCHEMA_INPUT_Y_LABELS = 16        # y may be the caller's NUMERIC labels (float / int, `classes` =
+                                           # MEMBER_CLASSES_LABELS): the core encodes them, keeps `classes_` and maps
+                                           # the predictions back (core/member_labels.mojo; lane CORE-ADMIT)
 comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
@@ -74,6 +77,11 @@ comptime SCHEMA_ATTR_BLOCK = 0             # a whole export block (MEMBER_BLOCK_
 comptime SCHEMA_ATTR_BLOCK_ROW = 1         # row `index` of an export block
 comptime SCHEMA_ATTR_BLOCK_AT = 2          # element `index` (row-major) of an export block
 comptime SCHEMA_ATTR_SHAPE = 3             # entry `index` of the fitted shape (0 features, 1 outputs, 2 classes)
+comptime SCHEMA_ATTR_BLOCK_LEAD = 4        # the first `outputs` elements (the fitted shape's) of an export block, from
+                                           # element `index`: one per target (Ridge's intercept_ of a 2-D y; lane
+                                           # CORE-ADMIT: "at 0" read the first target's only)
+comptime SCHEMA_ATTR_LABELS = 5            # the classes of a fit on numeric labels (core/member_labels.mojo), in
+                                           # their own dtype (float64 or int64: `dtype` -1); lane CORE-ADMIT
 
 
 struct SchemaValue(Copyable, Movable):
@@ -149,6 +157,12 @@ struct SchemaParam(Copyable, Movable):
     var finite32_text: String
     var increasing32_text: String
     var round32: Bool
+    var count_text: String     # SCHEMA_MAX_FEATURES: an int count outside [1, n_features] once X is known
+                               # (the fit_data stage), with {n_features}; "" none (lane CORE-ADMIT)
+    var range_after: Int       # -1, or the index of the parameter after whose checks this one's RANGE is checked
+                               # (its kind and reading at its own place): the order of a door whose range check
+                               # is made later than its kind check (KMeans n_clusters < 1 by the member's NEW,
+                               # after n_init's kind; lane CORE-ADMIT)
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -185,12 +199,17 @@ struct SchemaParam(Copyable, Movable):
         self.finite32_text = String("")
         self.increasing32_text = String("")
         self.round32 = False
+        self.count_text = String("")
+        self.range_after = -1
 
 
 struct SchemaMethod(Copyable, Movable):
     """One public method: its member operation (MEMBER_OP_*), the operation whose training-row output a fit also
     writes (`fit_output`, 0 none), its inputs (SCHEMA_INPUT_* mask), its output form (SCHEMA_OUTPUT_*), dtype
-    (MEMBER_F32 ... ; -1 for SCHEMA_OUTPUT_SELF) and role (SCHEMA_ROLE_*)."""
+    (MEMBER_F32 ... ; -1 for SCHEMA_OUTPUT_SELF) and role (SCHEMA_ROLE_*). `params`: its KEYWORD parameters
+    (RandomForest's `fit(..., feature_importances=False)`; lane CORE-ADMIT), read and checked as a constructor's
+    (stage, kind texts, reading) and packed into `options` option words (SCHEMA_PACK_WORD into them), which a fit
+    hands the member with MEMBER_FIT_OPTIONS (core/member_host_door.mojo `member_host_fit_named`)."""
     var name: String
     var op: Int
     var fit_output: Int
@@ -198,6 +217,8 @@ struct SchemaMethod(Copyable, Movable):
     var output: Int
     var output_dtype: Int
     var role: Int
+    var params: List[SchemaParam]
+    var options: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -208,6 +229,8 @@ struct SchemaMethod(Copyable, Movable):
         self.output = output
         self.output_dtype = output_dtype
         self.role = role
+        self.params = List[SchemaParam]()
+        self.options = 0
 
 
 struct SchemaAttribute(Copyable, Movable):
@@ -232,8 +255,10 @@ struct SchemaAttribute(Copyable, Movable):
 struct SchemaEstimator(Movable):
     """One public estimator: its member family and kind, the NEW word count, the words no parameter writes
     (`fixed_*`), the forest slot block (`slot_head` / `slot_count` / `count_word`; slot_count 0: none), its
-    parameters in the order the Python door checks them, its methods and its fitted attributes."""
+    parameters in the order the Python door checks them, its methods and its fitted attributes. `function` is the
+    callable a refusal of an unknown keyword names (`__init__`; a method's keyword view: its name)."""
     var name: String
+    var function: String
     var family: Int
     var kind: Int
     var words: Int
@@ -250,6 +275,7 @@ struct SchemaEstimator(Movable):
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
+        self.function = String("__init__")
         self.family = family
         self.kind = kind
         self.words = words

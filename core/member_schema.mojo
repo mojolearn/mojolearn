@@ -189,12 +189,45 @@ def _refuse(validate: Bool, text: String) raises -> Bool:
     return True
 
 
+comptime _PHASE_ALL = 0      # the kind, the reading, the range (every packing call; a check of a param whose range
+                             # is not deferred)
+comptime _PHASE_NO_RANGE = 1 # the kind and the reading only: a param with `range_after` at its own place
+comptime _PHASE_RANGE = 2    # the range only, after the param `range_after` names (`schema_check_on`)
+
+
+def _number_x(p: SchemaParam, value: SchemaValue) -> Float64:
+    """The float64 a NUMBER reading compares with its range: Python's int() of a float when `truncate` (the
+    reading refused NaN, infinity and values outside int64 already), else the value's float64 view."""
+    if value.kind == SCHEMA_VALUE_FLOAT and p.truncate:
+        return Float64(Int(value.number))
+    return value.number
+
+
+def _range(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, x: Float64) raises:
+    """The range checks of a NUMBER reading (validating): NaN where the door's test is "inside the range", then the
+    low and the high bound, with their texts."""
+    if p.nan_refused and x != x:
+        raise Error(schema_format(p.low_text if p.has_low else p.high_text, value, e.name))
+    if p.has_low and (x < p.low or (not p.low_inclusive and x == p.low)):
+        raise Error(schema_format(p.low_text, value, e.name))
+    if p.has_high and (x > p.high or (not p.high_inclusive and x == p.high)):
+        raise Error(schema_format(p.high_text, value, e.name))
+
+
 def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[SchemaValue],
-           mut words: List[Float64], mut device: Int, validate: Bool, c_path: Bool) raises:
+           mut words: List[Float64], mut device: Int, validate: Bool, c_path: Bool, phase: Int = _PHASE_ALL,
+           n_features: Int = -1) raises:
     """Check one parameter's value (`validate`) and pack it. With `validate` False a value a kind or spelling
     check would refuse packs nothing and one a range check would refuse packs as given; only an integer its
     float64 word cannot hold raises (never rounded). `schema_words_staged` validates and, on a refusal, packs the
-    parameter's default instead, so the refusal comes at the parameter's stage."""
+    parameter's default instead, so the refusal comes at the parameter's stage. `phase` (validating only) splits a
+    NUMBER's range from its kind and reading (`range_after`); `n_features` (-1: not known yet) is X's width at the
+    fit_data stage (an int max_features count against it: `count_text`)."""
+    if phase == _PHASE_RANGE:
+        # the deferred range of a NUMBER whose kind and reading passed at its own place (`schema_check_on`)
+        if p.reads == SCHEMA_NUMBER and value.kind != SCHEMA_VALUE_NONE:
+            _range(e, p, value, _number_x(p, value))
+        return
     var kind_text = p.kind_texts[value.kind]
     if kind_text.byte_length() > 0:
         _ = _refuse(validate, schema_format(kind_text, value, e.name))
@@ -233,14 +266,10 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
                 x = Float64(Int(x))
             integer = _int64_of(x)
         # A range refusal raises when validating; when packing, the value is packed AS GIVEN (a door packs values
-        # it checked already; a member that refuses it does so in its own words: KMeans n_clusters < 1).
-        if validate:
-            if p.nan_refused and x != x:
-                raise Error(schema_format(p.low_text if p.has_low else p.high_text, value, e.name))
-            if p.has_low and (x < p.low or (not p.low_inclusive and x == p.low)):
-                raise Error(schema_format(p.low_text, value, e.name))
-            if p.has_high and (x > p.high or (not p.high_inclusive and x == p.high)):
-                raise Error(schema_format(p.high_text, value, e.name))
+        # it checked already; a member that refuses it does so in its own words: KMeans n_clusters < 1). A param
+        # with `range_after` checks its range later (`_PHASE_RANGE`), in the door's order.
+        if validate and phase == _PHASE_ALL:
+            _range(e, p, value, x)
         _exact(p, value, integer)
         _put(e, p, words, x, integer)
         return
@@ -318,6 +347,13 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
                 _ = _refuse(validate, schema_format(p.enum_text, value, e.name))
                 return
         elif value.kind == SCHEMA_VALUE_INT:
+            # An int count against X's width, once it is known (the fit_data stage of the staged path), in the
+            # member's words with the EXACT count (lane CORE-ADMIT: the count word is a float64, so a count above
+            # 2**53 reached the member rounded and its refusal printed the rounded number; core/forest_config_run.mojo
+            # `forest_features_fraction` is the text; the Python door raises it with Python's exact int).
+            if (validate and n_features >= 0 and p.count_text.byte_length() > 0
+                    and (value.integer < Int64(1) or value.integer > Int64(n_features))):
+                raise Error(schema_format(p.count_text, value, e.name).replace("{n_features}", String(n_features)))
             form = 3
             count = Int(value.integer)
         elif value.kind != SCHEMA_VALUE_NONE:
@@ -371,9 +407,11 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
                 at = j
                 break
         if at < 0:
-            raise Error("TypeError: " + e.name + ".__init__() got an unexpected keyword argument '" + keys[k] + "'")
+            raise Error("TypeError: " + e.name + "." + e.function + "() got an unexpected keyword argument '" + keys[k]
+                + "'")
         if given[at] >= 0:
-            raise Error("TypeError: " + e.name + ".__init__() got multiple values for keyword argument '" + keys[k] + "'")
+            raise Error("TypeError: " + e.name + "." + e.function + "() got multiple values for keyword argument '"
+                + keys[k] + "'")
         if values[k].kind < 0 or values[k].kind >= SCHEMA_VALUE_KINDS:
             raise Error("ValueError: mojolearn core: value kind " + String(values[k].kind) + " of " + keys[k]
                 + " is not one of MOJOLEARN_VALUE_*")
@@ -403,18 +441,29 @@ def _layout(e: SchemaEstimator) -> List[Float64]:
 
 
 def schema_check_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], stage: Int,
-                    c_path: Bool) raises:
+                    c_path: Bool, n_features: Int = -1) raises:
     """Check the GIVEN parameters of `stage` (-1: of every stage), in the door's order, with the door's texts.
     A Python door calls it at each point where it raises today (once per stage, or once per parameter where it
-    reads Python lazily in between), on one `schema_estimator` it built once for the construction / fit."""
+    reads Python lazily in between), on one `schema_estimator` it built once for the construction / fit. A
+    parameter with `range_after` has its range checked right after the parameter it names, whether or not that
+    one was given (lane CORE-ADMIT: KMeans' n_clusters < 1 after n_init's kind, the Python door's order).
+    `n_features`: X's width once the stage knows it (fit_data), else -1."""
     var given = _given(e, keys, values)
     var finals = _finals(e, given, values)
     var words = _layout(e)
     var device = DEVICE_CPU
+    var deferred = False
+    for k in range(len(e.params)):  # small-loop(the estimator's parameters: any deferred range?)
+        deferred = deferred or e.params[k].range_after >= 0
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, in the door's order)
-        if given[j] < 0 or (stage >= 0 and e.params[j].stage != stage):
+        if given[j] >= 0 and (stage < 0 or e.params[j].stage == stage):
+            var phase = _PHASE_NO_RANGE if e.params[j].range_after >= 0 else _PHASE_ALL
+            _param(e, e.params[j], finals[j], finals, words, device, True, c_path, phase, n_features)
+        if not deferred:
             continue
-        _param(e, e.params[j], finals[j], finals, words, device, True, c_path)
+        for k in range(len(e.params)):  # small-loop(the deferred ranges placed after parameter j: none or one)
+            if e.params[k].range_after == j and given[k] >= 0 and (stage < 0 or e.params[k].stage == stage):
+                _param(e, e.params[k], finals[k], finals, words, device, True, c_path, _PHASE_RANGE, n_features)
 
 
 def schema_check_stage(index: Int, stage: Int, keys: List[String], values: List[SchemaValue], c_path: Bool) raises:
@@ -428,12 +477,29 @@ def schema_check(index: Int, keys: List[String], values: List[SchemaValue]) rais
     schema_check_stage(index, -1, keys, values, False)
 
 
-def schema_words(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
-    """The NEW words (and the device) from named values a DOOR admitted already: a value a check refuses packs
-    nothing (a kind or spelling refusal) or packs as given (a range refusal: the member refuses it in its own
-    words); refused here only: an unknown or repeated name, and an integer the member's float64 word cannot hold
-    exactly (item 2: never rounded)."""
-    var e = schema_estimator(index)
+def schema_names_check(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises:
+    """Only the key checks (an unknown or repeated name, a value kind outside SCHEMA_VALUE_*): what Python's call
+    itself refuses before the callee runs (a method's keywords: `schema_method_estimator`)."""
+    _ = _given(e, keys, values)
+
+
+def schema_method_estimator(e: SchemaEstimator, which: Int) raises -> SchemaEstimator:
+    """The keyword view of method `which` of `e` (lane CORE-ADMIT): an estimator named as `e` whose parameters are
+    the method's keyword parameters, whose `function` is the method's name (Python's words for an unknown
+    keyword: "<Name>.fit() got an unexpected keyword argument ...") and whose NEW words are the method's option
+    words, so the method's keywords are checked (`schema_check_on`, at their stages) and packed (`schema_words_on`)
+    by the constructor's machinery. Once per fit that is given keywords."""
+    if which < 0 or which >= len(e.methods):
+        raise Error("ValueError: mojolearn core: " + e.name + " has no method " + String(which))
+    var view = SchemaEstimator(e.name.copy(), e.family, e.kind, e.methods[which].options)
+    view.function = e.methods[which].name.copy()
+    for k in range(len(e.methods[which].params)):  # small-loop(the method's keyword parameters)
+        view.params.append(e.methods[which].params[k].copy())
+    return view^
+
+
+def schema_words_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
+    """`schema_words` of an estimator the caller holds (a method's keyword view: its option words)."""
     var given = _given(e, keys, values)
     var finals = _finals(e, given, values)
     var words = _layout(e)
@@ -441,6 +507,14 @@ def schema_words(index: Int, keys: List[String], values: List[SchemaValue]) rais
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
         _param(e, e.params[j], finals[j], finals, words, device, False, False)
     return SchemaPacked(words^, device)
+
+
+def schema_words(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
+    """The NEW words (and the device) from named values a DOOR admitted already: a value a check refuses packs
+    nothing (a kind or spelling refusal) or packs as given (a range refusal: the member refuses it in its own
+    words); refused here only: an unknown or repeated name, and an integer the member's float64 word cannot hold
+    exactly (item 2: never rounded)."""
+    return schema_words_on(schema_estimator(index), keys, values)
 
 
 def schema_words_staged(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:

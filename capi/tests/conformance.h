@@ -15,9 +15,12 @@ typedef struct {
     const char *text;
     int64_t stage;         /* 0 construct: mojolearn_estimator_new_named refuses; else the fit */
     const char *refusal;   /* the exact text */
+    const char *unknown_keyword; /* ABI 6: the text of a fit given the keyword `bogus` */
+    int64_t labels;        /* ABI 6: 1 when the fit's y may be numeric labels (the codes x 10, float64) */
+    int64_t targets;       /* ABI 6: 2 when the fit's y has a target axis (y and 2 y) */
 } mojolearn_conformance_case;
 
-#define MOJOLEARN_CONFORMANCE_HASH 676660330144741942LL
+#define MOJOLEARN_CONFORMANCE_HASH 930939959379253546LL
 #define MOJOLEARN_CONFORMANCE_ROWS 12
 #define MOJOLEARN_CONFORMANCE_COLS 3
 #define MOJOLEARN_CONFORMANCE_CLASSES 2
@@ -26,13 +29,13 @@ static const float MOJOLEARN_CONFORMANCE_Y[] = {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.
 static const int32_t MOJOLEARN_CONFORMANCE_Y_CODES[] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
 
 static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {
-    {"RandomForestClassifier", "criterion", 4, 0.0, 0, 0, 0, "criterion=None is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"},
-    {"RandomForestRegressor", "criterion", 4, 0.0, 0, 0, 0, "criterion=None is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"},
-    {"KMeans", "init", 4, 0.0, 0, 0, 1, "TypeError: mojolearn core C API: init is a name or an int code, got None"},
-    {"LinearRegression", "numeric_mode", 2, 1.0, 1, 0, 1, "numeric_mode must be fast, identical or None"},
-    {"Ridge", "alpha", 3, 0.0, 0, "bogus", 2, "TypeError: '<' not supported between instances of 'str' and 'float'"},
-    {"StandardScaler", "copy", 3, 0.0, 0, "bogus", 1, "copy, with_mean and with_std must be bools"},
-    {"MinMaxScaler", "copy", 3, 0.0, 0, "bogus", 1, "copy must be a bool"},
+    {"RandomForestClassifier", "criterion", 4, 0.0, 0, 0, 0, "criterion=None is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']", "TypeError: RandomForestClassifier.fit() got an unexpected keyword argument 'bogus'", 1, 0},
+    {"RandomForestRegressor", "criterion", 4, 0.0, 0, 0, 0, "criterion=None is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']", "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'", 0, 0},
+    {"KMeans", "init", 4, 0.0, 0, 0, 1, "TypeError: mojolearn core C API: init is a name or an int code, got None", "TypeError: KMeans.fit() got an unexpected keyword argument 'bogus'", 0, 0},
+    {"LinearRegression", "numeric_mode", 2, 1.0, 1, 0, 1, "numeric_mode must be fast, identical or None", "TypeError: LinearRegression.fit() got an unexpected keyword argument 'bogus'", 0, 0},
+    {"Ridge", "alpha", 3, 0.0, 0, "bogus", 2, "TypeError: '<' not supported between instances of 'str' and 'float'", "TypeError: Ridge.fit() got an unexpected keyword argument 'bogus'", 0, 2},
+    {"StandardScaler", "copy", 3, 0.0, 0, "bogus", 1, "copy, with_mean and with_std must be bools", "TypeError: StandardScaler.fit() got an unexpected keyword argument 'bogus'", 0, 0},
+    {"MinMaxScaler", "copy", 3, 0.0, 0, "bogus", 1, "copy must be a bool", "TypeError: MinMaxScaler.fit() got an unexpected keyword argument 'bogus'", 0, 0},
 };
 #define MOJOLEARN_CONFORMANCE_COUNT 7
 
