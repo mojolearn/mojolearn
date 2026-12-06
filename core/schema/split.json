@@ -210,6 +210,7 @@
       "signature": ["p", "*", "device"],
       "words": 18,
       "fixed": {"0": 7},
+      "conformance_construct": {"p": 2},
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "p", "type": "union", "required": true, "default": null, "forms": [{"accept": "int", "words": {"1": "value"}}, {"accept": "bool", "words": {"1": "value"}}, {"accept": "float", "words": {"1": "value", "2": 1}}, {"accept": "text", "words": {"2": 2}}, {"accept": "none", "words": {"2": 3}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Size of each test set; must be less than the number of rows.", "note": "Stored as given (bindings/msel_split_door.mojo:360-361); split compares it with the row count, then reads int() of it (:767-772), get_n_splits reads it in `_comb` (:1346-1350), a meta-estimator's admission with int() (bindings/msel_split_spec_unpack.mojo:107-108): core/split_member.mojo `_lpo_split_check`, `_comb_of_stored`, `split_spec_of_handle` refuse in those words from word 2 (1 a float, 2 a str, 3 None). Lane AUDIT-N-SPLIT: was refused at construction."}
@@ -266,6 +267,7 @@
       "signature": ["n_groups", "*", "device"],
       "words": 18,
       "fixed": {"0": 9},
+      "conformance_construct": {"n_groups": 2},
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "n_groups", "type": "union", "required": true, "default": null, "forms": [{"accept": "int", "words": {"1": "value"}}, {"accept": "bool", "words": {"1": "value"}}, {"accept": "float", "words": {"1": "value", "2": 1}}, {"accept": "text", "words": {"2": 2}}, {"accept": "none", "words": {"2": 3}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Number of groups in each test set; must be less than the number of distinct groups.", "note": "Stored as given (bindings/msel_split_door.mojo:362-363); split compares it with the group count, then reads operator.index of it (:890-899), get_n_splits reads it in `_comb` (:1346-1350), a meta-estimator's admission with int() (bindings/msel_split_spec_unpack.mojo:109-110): core/split_member.mojo `_lpgo_split_check`, `_comb_of_stored`, `split_spec_of_handle` refuse in those words from word 2 (1 a float, 2 a str, 3 None). Lane AUDIT-N-SPLIT: was refused at construction."}
@@ -294,6 +296,7 @@
       "signature": ["test_fold", "*", "device"],
       "words": 18,
       "fixed": {"0": 10},
+      "conformance_construct": {"test_fold": [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, -1]},
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "test_fold", "type": "int_list", "truncate": true, "required": true, "default": null, "pack": {"count_tail": 17}, "kind_texts": ["TypeError: mojolearn core C API: PredefinedSplit test_fold is a list or array of ints, got {repr}", "TypeError: mojolearn core C API: PredefinedSplit test_fold is a list or array of ints, got {repr}", "TypeError: mojolearn core C API: PredefinedSplit test_fold is a list or array of ints, got {repr}", "mojolearn: y must be a sequence of labels", "TypeError: mojolearn core C API: PredefinedSplit test_fold is a list or array of ints, got {repr}", "", ""], "stage": "construct", "value": "array|list", "doc": "The fold of each row, or -1 (the row is never tested).", "note": "bindings/msel_split_door.mojo:359-366 (`msel_index_copy`: int() of each value). A str is refused in the label input step's words (bindings/msel_common_door.mojo:274-275); a scalar or None in the C library's words (the Python words of `msel_index_copy` on a scalar were not traced: lane N-SPLIT RESULT doubt)."}
@@ -506,6 +509,7 @@
       "signature": ["param_distributions", "n_iter", "*", "random_state"],
       "words": 18,
       "fixed": {"0": 21},
+      "conformance_construct": {"n_iter": 2, "random_state": 0},
       "params": [
         {"name": "param_distributions", "type": "param_grid", "distributions": true, "required": true, "default": null, "stage": "construct", "value": "dict|list", "doc": "Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid."},
         {"name": "n_iter", "type": "union", "required": true, "default": null, "forms": [{"accept": "int", "words": {"1": "value"}}, {"accept": "bool", "words": {"1": "value"}}, {"accept": "float", "words": {"2": 1}}, {"accept": "text", "words": {"2": 2}}, {"accept": "none", "words": {"2": 2}}], "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Number of combinations to sample.", "note": "Stored as given; iteration and len refuse it in `_search_index`'s words (bindings/msel_candidates_door.mojo:65-71): core/split_member.mojo, word 2."},

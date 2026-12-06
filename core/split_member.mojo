@@ -29,7 +29,15 @@ THE CONTRACT FOR OTHER LANES (E1c's searches, F8's check_cv / split_descriptor, 
                                           search that expands its own record's grid, E1c), the expansion
   split_sampler_order(route, seed, total, n_iter)
                                           ParameterSampler's candidate indexes (the first n_iter of a permutation of
-                                          the expanded grid), the one body of `__iter__` and of a RandomizedSearchCV
+                                          the expanded grid), the one body of `__iter__` and of a RandomizedSearchCV.
+                                          THE SEED IS THE CALLER'S, as Python gives it to `MselRng` in each caller
+                                          (lane SFIX-SPLIT, from audit-p3-e0b Q5, which retracts AUDIT-N-SPLIT's
+                                          doubt): ParameterSampler.__iter__ passes random_state's int64 bits UNFOLDED
+                                          (bindings/msel_candidates_door.mojo `msel_sampler_list` :124-146,
+                                          `MselRng(seed)`); a search passes its 52-bit FOLDED word
+                                          (bindings/member_ensemble_boundary_door.mojo `_search_prepare` :3088 ->
+                                          `_search_seed_word` :3031 `_seed_fold` -> `_search_candidates` :3057;
+                                          core/meta_admit_search.mojo `_seed_word`). This body never folds.
   split_resample_of_state(entry, allow_mc, who)
                                           a PermutationMethod / MonteCarloMethod handle as the stats tests' StResample
                                           (x_prep/stats_tests_run.mojo), with bindings/stats_tests_native_door.mojo

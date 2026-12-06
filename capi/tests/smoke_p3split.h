@@ -728,11 +728,15 @@ static void p3s_stored_values(void) {
 /* THE SHUFFLED SPLITTERS' ROWS EQUAL THE PYTHON PACKAGE'S (lane AUDIT-N-SPLIT): the same random_state, the same
    counter stream draw by draw (core/split_member.mojo and bindings/msel_split_door.mojo build one MselSeed and run
    one plan). The rows: capi/tests/smoke_p3split_rows.h, written by tools/fixtures/gen_split_rows.py from the
-   installed wheel (its CASES are these, value for value). Missing header: a failure, never a skip. */
+   installed wheel (its CASES are these, value for value). Missing header: ONLY these stored-rows comparisons are
+   skipped, with the reason printed on every run (lane SFIX-SPLIT, sfix-common rule (d): a fixture the orchestrator
+   generates is a printed skip, never a failure and never a silent pass); every other check of this part stays live,
+   the shuffled splitters' sizes, partition and same-seed rule included (p3s_shuffle). */
 static void p3s_stored_rows(void) {
 #ifndef P3S_HAVE_ROWS
-    CHECK(0, "capi/tests/smoke_p3split_rows.h is missing: write it with `python -I tools/fixtures/gen_split_rows.py` "
-             "from the installed Mojolearn wheel (RUN OWED of lane AUDIT-N-SPLIT)");
+    printf("capi_smoke: p3split SKIPPED the shuffled splitters' stored-rows comparisons (11 cases): "
+           "capi/tests/smoke_p3split_rows.h is missing: write it with `python -I tools/fixtures/gen_split_rows.py` "
+           "from the installed Mojolearn wheel (RUN OWED of lane AUDIT-N-SPLIT)\n");
 #else
     static const int32_t y12[12] = {2, 2, 0, 1, 0, 2, 1, 1, 0, 2, 2, 0};
     static const double g10[10] = {2, 2, 0, 0, 0, 3, 3, 3, 3, 1};
