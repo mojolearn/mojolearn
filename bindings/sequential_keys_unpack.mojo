@@ -14,6 +14,9 @@ comptime SEQUENTIAL_OPN_CONSTRUCT = 1
 comptime SEQUENTIAL_OPN_ADD = 2
 comptime SEQUENTIAL_OPN_APPEND = 3
 comptime SEQUENTIAL_OPN_COMPILE = 4
+#: the one refusal of a Python scale_fn (CyclicLR's callable): compile's cyclic branch (bindings/nn_optim_compile_pack.mojo) and the
+#: argument walk's refusal path (bindings/sequential_admission_door.mojo), which meets the callable first (lane tfix2-misc)
+comptime NN_SCALE_FN_WORDS = "TypeError: scale_fn takes a Python function, which a fit cannot call; use mode='triangular', 'triangular2' or 'exp_range'"
 comptime SEQUENTIAL_OPN_LAYERS = 5
 comptime SEQUENTIAL_OPN_PROGRAM = 6
 comptime SEQUENTIAL_OPN_TABLE = 7

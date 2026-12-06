@@ -112,12 +112,36 @@ def wavelet_order(name: String) -> Int:
     for k in range(2, 9):  # driver-loop: db2 .. db8
         if name == "db" + String(k):
             return k
-    if name.startswith("db"):
-        return 0
-    if (name.startswith("sym") or name.startswith("coif") or name.startswith("bior") or name.startswith("rbio")
+    # pywt's builtin discrete names this family does not derive (pywt.wavelist(kind='discrete')): refused by name
+    # as "not available". Any other name is pywt's "Unknown wavelet name". Lane tfix2-misc: a prefix test made
+    # every "db..." / "sym..." string (db99x) a known pywt wavelet (test_signal_filters::test_wavelet_shapes_and_
+    # refusals).
+    if (_numbered(name, "db", 1, 38) or _numbered(name, "sym", 2, 20) or _numbered(name, "coif", 1, 17)
             or name == "dmey"):
         return 0
+    if name.startswith("bior") or name.startswith("rbio"):
+        var pairs: List[String] = ["1.1", "1.3", "1.5", "2.2", "2.4", "2.6", "2.8", "3.1", "3.3", "3.5", "3.7",
+                                   "3.9", "4.4", "5.5", "6.8"]
+        for i in range(len(pairs)):  # small-loop(pywt's fifteen biorthogonal pairs)
+            if name == "bior" + pairs[i] or name == "rbio" + pairs[i]:
+                return 0
     return -1
+
+
+def _numbered(name: String, prefix: String, lo: Int, hi: Int) -> Bool:
+    """`name` is `prefix` followed by a decimal number in [lo, hi] without a leading zero (pywt's family names)."""
+    if not name.startswith(prefix):
+        return False
+    var digits = name.as_bytes()[len(prefix):]
+    if len(digits) == 0 or len(digits) > 2 or digits[0] == UInt8(ord("0")):
+        return False
+    var value = 0
+    for i in range(len(digits)):  # small-loop(at most two digits)
+        var c = Int(digits[i])
+        if c < ord("0") or c > ord("9"):
+            return False
+        value = value * 10 + (c - ord("0"))
+    return value >= lo and value <= hi
 
 
 struct WaveletFilters(Movable):

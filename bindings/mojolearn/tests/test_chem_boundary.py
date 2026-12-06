@@ -64,8 +64,10 @@ def test_morgan_from_record_equals_smiles():
 
 
 def test_morgan_refusals():
+    # 1001, not 1000: 1000 = 8 x 125 is a multiple of 8 and is admitted (the test, written with the family on
+    # 2026-12-01 without a run, expected it refused; lane tfix2-misc)
     with pytest.raises(ValueError, match="multiple of 8"):
-        chem.morgan_fingerprint(["CC"], fp_size=1000)
+        chem.morgan_fingerprint(["CC"], fp_size=1001)
     with pytest.raises(ValueError, match="include_chirality"):
         chem.morgan_fingerprint(["CC"], include_chirality=True)
     with pytest.raises(ValueError, match="radius"):

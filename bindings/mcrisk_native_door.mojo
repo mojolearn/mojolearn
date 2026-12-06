@@ -12,6 +12,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type
+from bindings.boundary_read_door import read_index
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_zeros
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.mcrisk_opnames import (
@@ -97,8 +98,20 @@ def _seed(v: PythonObject, where: String, b: PythonObject) raises -> Int:
     """`random_state`: None (seed 0) or an int in [0, 2^64), as one 64-bit word (low 32 bits | high 32 bits << 32)."""
     if v is None:
         return 0
-    if py_type(v) is b.bool or not (py_type(v) is b.int):
+    if py_type(v) is b.bool:
         raise Error("TypeError: " + where + ": random_state must be None or a non-negative int")
+    if not (py_type(v) is b.int):
+        # A NumPy integer seed (np.int64(7)), as scikit-learn's check_random_state takes any numbers.Integral: read
+        # once by `operator.index` (read_index; lane tfix2-misc, the conformal seed's sibling); anything else is
+        # refused in the same words.
+        var word = 0
+        try:
+            word = read_index(v)
+        except:
+            raise Error("TypeError: " + where + ": random_state must be None or a non-negative int")
+        if word < 0:
+            raise Error("ValueError: " + where + ": random_state must be a non-negative int")
+        return word
     if Int(py=py_call(v.bit_length)) > 64:
         raise Error("ValueError: " + where + ": random_state must be below 2**64")
     # the two 32-bit words through Python's exact integers (divmod: no dunder attribute, an int above 2^63 is fine)
@@ -169,7 +182,11 @@ def _mc_bs(args: PythonObject, context: PythonObject) raises -> PythonObject:
     mods.released()
     _ = failed
     if scalar:
-        return PythonObject(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0]))
+        # THE LAST-USE RULE (lane tfix2-misc): load the word, then name `dst` (the Array's only owner); with
+        # `dst.addr` as its last use the Array was released before the load (test_mcrisk_bs: 1.1e26).
+        var word = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0])
+        _ = dst^
+        return PythonObject(word)
     return dst.keep
 
 
@@ -237,7 +254,11 @@ def _mc_iv(args: PythonObject, context: PythonObject) raises -> PythonObject:
     mods.released()
     _ = failed
     if scalar:
-        return PythonObject(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0]))
+        # THE LAST-USE RULE (lane tfix2-misc): load the word, then name `dst` (the Array's only owner); with
+        # `dst.addr` as its last use the Array was released before the load (test_mcrisk_bs: 1.1e26).
+        var word = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0])
+        _ = dst^
+        return PythonObject(word)
     return dst.keep
 
 
@@ -460,8 +481,13 @@ def _mc_var(args: PythonObject, context: PythonObject) raises -> PythonObject:
     mods.released()
     _ = failed
     if rank == 1:
+        # THE LAST-USE RULE (lane tfix2-misc): `var_buf.addr` must not be the buffers' last named use, or Mojo
+        # releases each Array (its only owner) before the word is loaded and the float is a freed word
+        # (test_mcrisk_risk: 7.47e20 for 3.0); both are named after the loads.
         var vw = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=var_buf.addr)[0]
         var ew = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=es_buf.addr)[0]
+        _ = var_buf^
+        _ = es_buf^
         return _risk_result(which, args[3], PythonObject(Float64(vw)), PythonObject(Float64(ew)), k)
     return _risk_result(which, args[3], var_buf.keep, es_buf.keep, k)
 
@@ -664,15 +690,23 @@ def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject
     mods.released()
     mcrisk_check_positive_definite(failed, "corr", where)
     if task == 4:
+        # THE LAST-USE RULE (lane tfix2-misc): the words are loaded while `dst` (the Array's only owner) is still
+        # named; a pointer kept past its last use read freed words (test_mcrisk_copula fit_recovers: theta 0).
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst.addr)
         var fit = mcrisk_copula_fit_result(elliptical, d)
         if fit == MCRISK_FIT_THETA:
-            return PythonObject(w[0])
+            var theta = w[0]
+            _ = dst^
+            return PythonObject(theta)
         if fit == MCRISK_FIT_CORR:
-            return PythonObject(w[1])
+            var corr = w[1]
+            _ = dst^
+            return PythonObject(corr)
         return dst.keep
     if single:
-        return PythonObject(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0]))
+        var word = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0])
+        _ = dst^
+        return PythonObject(word)
     return dst.keep
 
 

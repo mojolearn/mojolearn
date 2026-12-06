@@ -12406,8 +12406,13 @@ _batch_decl(_batch_lowbit_conversions, "lowbit-conversions")
 _batch_decl("n/a:accumulation-step (the A microbatches are the arithmetic the lane hashes; a call with "
             "fewer of them is a different accumulation, not a smaller batch of the same one)",
             "grad-accumulation")
+# The n/a words below are RECORDED words: every identity record carries them verbatim and verify checks the table
+# against the record it names (test_verify_all::test_every_reference_is_in_the_record_it_names), and the ledger pins
+# the table's bytes. They keep the python/mojolearn/ paths they were recorded with: the adapter move (d644b934fd)
+# rewrote them to bindings/, which changed the table's sha256 (verify answered NO REFERENCE, exit 5) and split it
+# from the records; lane tfix2-misc restored them. A new wording is a new record (RECORD OWED), never a rewrite.
 _batch_decl("n/a:scalar-reduction (accuracy_score, adjusted_rand_score, v_measure_score, r2_score and "
-            "silhouette_score each return one float over every row, bindings/mojolearn/_metrics_impl.py; the "
+            "silhouette_score each return one float over every row, python/mojolearn/_metrics_impl.py; the "
             "per-sample silhouette_samples is asked on metrics-classification)", "metrics")
 _batch_decl(_batch_silhouette_chunks, "metrics-classification")
 _batch_decl("n/a:global-contingency-reduction (three scalar scores over all labels; no per-row output)",
@@ -12447,7 +12452,7 @@ _batch_decl("n/a:no-input-rows (a frozen config object; its shapes and offsets a
 _batch_decl(_batch_bootstrap_lane, "bootstrap")
 _batch_decl(_batch_permutation_lane, "permutation-test")
 _batch_decl("n/a:scalar-fold (resample.monte_carlo_integrate returns only integral, mean, volume and closed_form "
-            "folded over [i_first, i_first + n_samples) by the pinned chunk tree, bindings/mojolearn/resample.py:196; "
+            "folded over [i_first, i_first + n_samples) by the pinned chunk tree, python/mojolearn/resample.py:196; "
             "no per-sample output exists to compare an i_first range against)", "monte-carlo")
 def _batch_tokenizer(ml, e, Xh):
     """BpeTokenizer.encode_batch and decode_bytes_batch
@@ -12531,14 +12536,14 @@ def _batch_optim_maximize(ml, e, Xh):
 
 _batch_decl(_batch_optim_maximize, "optim-maximize", revision="expansion-batch-2026-09-28-v1")
 _batch_decl("n/a:mean-reduction-fixed-batch (LanguageModelHostTrainer has train_step and loss only, and loss IS a "
-            "step, bindings/mojolearn/_byte_lm_host.py:392-429; one loss and one update from mean cross-entropy "
+            "step, python/mojolearn/_byte_lm_host.py:392-429; one loss and one update from mean cross-entropy "
             "over ids of the profile's fixed (batch, length + 1), so no output belongs to one sequence; the "
             "per-sequence logits are asked by byte-lm-host-infer; lane/batch-invariance-2's batchgrad records the "
             "same reason for this lane and its batchscale and ragged parts do not ask it)", "byte-lm-host-train")
 # metrics.fowlkes_mallows_score (lane/cpu-training-small-gaps) keeps the reason main gave it
 _batch_decl("n/a:function", "metrics-fowlkes-mallows")
 _batch_decl("n/a:scalar-reduction (score(X, y, sample_weight) returns one float over every row it is "
-            "handed, bindings/mojolearn/_gbdt_adapters.py and _forest_protocol.py; the predict and "
+            "handed, python/mojolearn/_gbdt_adapters.py and _forest_protocol.py; the predict and "
             "predict_proba it wraps keep their batch parts on gbdt-adapter-clf, gbdt-adapter-reg, "
             "rf-clf and rf-reg)", "gbdt-adapter-score-weighted", "rf-score-weighted")
 

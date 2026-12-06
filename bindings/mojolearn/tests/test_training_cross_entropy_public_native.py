@@ -85,7 +85,7 @@ cases+=['reduction:'+n for n in ['bad','none','int','bytes','np-str','list','arr
 
 cases+=['kwargs:'+n for n in ['weight','size_average','reduce','dropout','distributed','unknown']]
 
-REFUSALS = {'target:>i4': 'TypeError', 'target:>i8': 'TypeError', 'target:bool': 'TypeError', 'target:f4': 'TypeError', 'target:f8': 'TypeError', 'target:object': 'TypeError', 'target:str': 'TypeError', 'target:g': 'TypeError', 'target:float-list': 'TypeError', 'target:npfloat-list': 'TypeError', 'target:empty': 'ValueError', 'target:rank2': 'ValueError', 'target:scalar': 'ValueError', 'target:scalar-array': 'ValueError', 'target:rank2-list': 'ValueError', 'target:ragged': 'TypeError', 'target:overflow': 'OverflowError', 'target:uint-overflow': 'OverflowError', 'target:large-int-list': 'TypeError', 'target:past-vocab': 'Exception', 'target:negative-id': 'Exception', 'target:wrong-count': 'ValueError', 'logits:f2': 'NotImplementedError', 'logits:f8': 'TypeError', 'logits:>f4': 'TypeError', 'logits:rank1': 'ValueError', 'logits:rank3': 'ValueError', 'logits:scalar': 'ValueError', 'logits:scalar-array': 'ValueError', 'logits:list': 'TypeError', 'logits:empty-rows': 'ValueError', 'logits:empty-vocab': 'ValueError', 'logits:nan': 'Exception', 'logits:inf': 'Exception', 'mode:none,True': 'NotImplementedError', 'option:label_smoothing,negative': 'Exception', 'option:label_smoothing,one': 'Exception', 'option:label_smoothing,nan': 'Exception', 'option:label_smoothing,inf': 'Exception', 'option:label_smoothing,array1d': 'TypeError', 'option:label_smoothing,none': 'TypeError', 'option:ignore_index,int': 'Exception', 'option:ignore_index,fractional': 'Exception', 'option:ignore_index,int-string': 'Exception', 'option:ignore_index,zero': 'Exception', 'option:ignore_index,negative-int': 'Exception', 'option:ignore_index,np-int': 'Exception', 'option:ignore_index,int-array': 'Exception', 'option:ignore_index,int-complex': 'Exception', 'option:ignore_index,none': 'TypeError', 'option:return_grad,ambiguous-array': 'ValueError', 'option:return_grad,empty-array': 'ValueError', 'reduction:bad': 'ValueError', 'reduction:none': 'ValueError', 'reduction:int': 'ValueError', 'reduction:bytes': 'ValueError', 'reduction:list': 'TypeError', 'reduction:array': 'TypeError', 'kwargs:weight': 'TypeError', 'kwargs:size_average': 'TypeError', 'kwargs:reduce': 'TypeError', 'kwargs:dropout': 'NotImplementedError', 'kwargs:distributed': 'NotImplementedError', 'kwargs:unknown': 'TypeError'}
+REFUSALS = {'target:>i4': 'TypeError', 'target:>i8': 'TypeError', 'target:bool': 'TypeError', 'target:f4': 'TypeError', 'target:f8': 'TypeError', 'target:object': 'TypeError', 'target:str': 'TypeError', 'target:g': 'TypeError', 'target:float-list': 'TypeError', 'target:npfloat-list': 'TypeError', 'target:empty': 'ValueError', 'target:rank2': 'ValueError', 'target:scalar': 'ValueError', 'target:scalar-array': 'ValueError', 'target:rank2-list': 'ValueError', 'target:ragged': 'TypeError', 'target:overflow': 'OverflowError', 'target:uint-overflow': 'OverflowError', 'target:large-int-list': 'TypeError', 'target:past-vocab': 'Exception', 'target:negative-id': 'Exception', 'target:wrong-count': 'ValueError', 'logits:f2': 'NotImplementedError', 'logits:f8': 'TypeError', 'logits:>f4': 'TypeError', 'logits:rank1': 'ValueError', 'logits:rank3': 'ValueError', 'logits:scalar': 'ValueError', 'logits:scalar-array': 'ValueError', 'logits:list': 'TypeError', 'logits:empty-rows': 'ValueError', 'logits:empty-vocab': 'ValueError', 'logits:nan': 'Exception', 'logits:inf': 'Exception', 'mode:none,True': 'NotImplementedError', 'option:label_smoothing,negative': 'Exception', 'option:label_smoothing,one': 'Exception', 'option:label_smoothing,nan': 'Exception', 'option:label_smoothing,inf': 'Exception', 'option:label_smoothing,array1d': 'TypeError', 'option:label_smoothing,none': 'TypeError', 'option:ignore_index,int': 'Exception', 'option:ignore_index,fractional': 'Exception', 'option:ignore_index,int-string': 'Exception', 'option:ignore_index,zero': 'Exception', 'option:ignore_index,negative-int': 'Exception', 'option:ignore_index,np-int': 'Exception', 'option:ignore_index,int-array': 'Exception', 'option:ignore_index,int-complex': 'Exception', 'option:ignore_index,none': 'TypeError', 'option:num_items,negative-int': 'Exception', 'option:return_grad,ambiguous-array': 'ValueError', 'option:return_grad,empty-array': 'ValueError', 'reduction:bad': 'ValueError', 'reduction:none': 'ValueError', 'reduction:int': 'ValueError', 'reduction:bytes': 'ValueError', 'reduction:list': 'TypeError', 'reduction:array': 'TypeError', 'kwargs:weight': 'TypeError', 'kwargs:size_average': 'TypeError', 'kwargs:reduce': 'TypeError', 'kwargs:dropout': 'NotImplementedError', 'kwargs:distributed': 'NotImplementedError', 'kwargs:unknown': 'TypeError'}
 
 WARNINGS_253 = {'option:label_smoothing,np-complex': [['ComplexWarning', 'Casting complex values to real discards the imaginary part']], 'option:ignore_index,int-complex': [['ComplexWarning', 'Casting complex values to real discards the imaginary part']], 'option:num_items,int-complex': [['ComplexWarning', 'Casting complex values to real discards the imaginary part']]}
 
@@ -203,7 +203,27 @@ def test_public_cross_entropy_refuses_python_hooks_before_execution(slot):
     assert not calls
 
 
-@pytest.mark.parametrize('entry', ['ce_loss', 'embedding_index_cast'])
+def test_public_cross_entropy_ignores_a_replaced_by_name_ce_loss(monkeypatch):
+    # cross_entropy's host route is the typed primitive table (e3e2b97f13, PRIM_CE_LOSS), its provider connected
+    # once: the by-name 'ce_loss' cell of the old binding table is never read, so a replacement is neither refused
+    # nor called and the answer is the native one (lane tfix2-misc; as TESTS_TO_UPDATE row 7).
+    x, y, options = prepared('target:i8')
+    want = audit_native_call(T.cross_entropy, x, y, **options)
+    calls = []
+    def hook(*a, **k): calls.append(a)
+    monkeypatch.setitem(T._OPT_CONTEXT['bindings']['identical'], 'ce_loss', hook)
+    got = audit_native_call(T.cross_entropy, x, y, **options)
+    assert type(got.exception) is type(want.exception), got.report()
+    if want.exception is None:
+        def words(v):
+            if isinstance(v, tuple):
+                return tuple(words(u) for u in v)
+            return np.float64(v).tobytes() if isinstance(v, float) else np.asarray(v).tobytes()
+        assert words(got.assert_native()) == words(want.assert_native())
+    assert not calls
+
+
+@pytest.mark.parametrize('entry', ['embedding_index_cast'])
 def test_public_cross_entropy_refuses_replaced_native_entries(monkeypatch, entry):
     calls = []
     def hook(*a, **k): calls.append(a)

@@ -192,6 +192,13 @@ def test_public_linear_uses_no_python_preparation_or_binding_helpers(monkeypatch
     assert_outputs(actual, expected)
 
 
+def _words(value):
+    """The bytes of a primitive's answer (an Array, or a tuple of them)."""
+    if isinstance(value, tuple):
+        return tuple(_words(v) for v in value)
+    return np.asarray(value).tobytes()
+
+
 @pytest.mark.parametrize("operation", ["linear_forward", "linear_backward"])
 def test_public_linear_refuses_replaced_native_entry(monkeypatch, operation):
     # The by-name linear entry cells are no longer connected: the host route runs the image's typed primitive

@@ -167,6 +167,9 @@
       "x_conformal": [
         "_mojolearn_x_conformal"
       ],
+      "x_causal": [
+        "_mojolearn_x_causal"
+      ],
       "x_randstreams": [
         "_mojolearn_x_randstreams"
       ],

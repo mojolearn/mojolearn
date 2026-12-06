@@ -197,10 +197,7 @@ _LAZY_NAMES = {
     # verify a user's algorithm, not only a fitted model): verification
     # tooling, routed lazily like `check`.
     "recipe": "._verify_recipe",
-    # The digest of a fitted model or of any result (lane cov-audit-all, 2026-12-01: Andrew, "digests for
-    # EVERYTHING ... so users can compare on their own algos"): `_mode.digest`, one native call through the
-    # `digest_` walk (bindings/fitted_digest_door.mojo).
-    "digest": "._mode",
+    # `digest` (lane cov-audit-all) is bound at the end of this file from the core module `_mode`, not routed here.
     "ExponentialSmoothing": "._tsa_impl", "kpss_test": "._tsa_impl", "select_d": "._tsa_impl",
     # lane fft-1 (2026-11-29): the discrete Fourier transforms (numpy.fft's names), loaded on first touch
     "fft": None,
@@ -677,3 +674,9 @@ del _connect_numeric_profile_public, _numeric_profile_public_sys
 import sys as _families_sys
 _families.install(_families_sys.modules[__name__])
 del _families_sys
+
+# The digest of a fitted model or of any result (lane cov-audit-all, 2026-12-01): `_mode.digest`, one native call
+# through the `digest_` walk (bindings/fitted_digest_door.mojo). `_mode` is a core module every import loads, so the
+# name is bound here, not routed as a lazy family name (lane tfix2-misc: as a `_LAZY_NAMES` entry it made `_mode`
+# read as a family module imported by `import mojolearn`, test_lazy_family_import). Nothing is loaded for it.
+from ._mode import digest

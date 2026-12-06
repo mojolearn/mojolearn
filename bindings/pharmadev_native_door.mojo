@@ -151,7 +151,11 @@ def pd_per_unit(source: PythonObject, units: Int, name: String, where: String, f
         return List[Float32](length=units, fill=Float32(_float(source, b)))
     var buf = admit_typed(source, "<f4", -1, name, context)
     if len(buf.shape) == 0:  # a NumPy scalar or 0-d array: one value for every unit
-        return List[Float32](length=units, fill=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=buf.addr)[0])
+        # THE LAST-USE RULE (lane tfix2-misc): in this branch `buf.addr` was buf's last use, so a converted copy
+        # (a float64 NumPy scalar) was released before its word was loaded; buf is named after the load.
+        var one = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=buf.addr)[0]
+        _ = buf^
+        return List[Float32](length=units, fill=one)
     var dst = List[Float32](length=units, fill=Float32(0))
     if len(buf.shape) != 1 or buf.shape[0] != units:
         raise Error("ValueError: " + where + ": " + name + " must be a number or a 1-D array with one value per "

@@ -17,6 +17,7 @@ from core.host_finite_scan import host_all_finite_f64
 from conformal.common import F64P, U8P, I32P, CONFORMAL_MAX_ROWS, first_bad_code, first_not_positive
 from conformal.door_run import conf_level_outside
 from bindings.py_scalars import builtin_types
+from bindings.boundary_read_door import read_index
 
 #: The conformal family runs on the host cores and on the device from one set of bodies (conformal/words.mojo; lane
 #: cov-nf-c-gpu-conformal, 2026-12-01): None runs on the installation's device (the GPU when there is one), "gpu" on
@@ -176,13 +177,24 @@ def conf_seed(random_state: PythonObject, who: String) raises -> UInt64:
     if state is None:
         state = py_call(b.int.from_bytes, py_call(native_loaded_module("os").urandom, PythonObject(8)),
                         PythonObject("little"))
-    if py_type(state) is b.bool or not Bool(py=py_call(b.isinstance, state, b.int)):
+    if py_type(state) is b.bool:
         raise Error("TypeError: " + who + ": random_state must be None or a non-negative int")
-    # The low 63 bits of the seed: os.urandom's draw is masked to them; a caller's int must fit (scikit-learn takes
-    # seeds up to 2**32 - 1).
-    if random_state is None:
-        state = state & PythonObject(0x7FFFFFFFFFFFFFFF)
-    var s = Int(py=state)
+    var s = 0
+    if Bool(py=py_call(b.isinstance, state, b.int)):
+        # The low 63 bits of the seed: os.urandom's draw is masked to them; a caller's int must fit (scikit-learn
+        # takes seeds up to 2**32 - 1).
+        if random_state is None:
+            state = state & PythonObject(0x7FFFFFFFFFFFFFFF)
+        s = Int(py=state)
+    else:
+        # A NumPy integer (np.int64(42)) is an integer seed, as scikit-learn's check_random_state takes any
+        # numbers.Integral: read by `operator.index` (bindings/boundary_read_door.mojo read_index, the integer
+        # parameter admission other doors use), once per call. A float, a str or a NumPy RandomState is refused in
+        # the same words. Lane tfix2-misc: test_conformal_cross::test_folds (np.int64(42)) was refused.
+        try:
+            s = read_index(state)
+        except:
+            raise Error("TypeError: " + who + ": random_state must be None or a non-negative int")
     if s < 0:
         raise Error("ValueError: " + who + ": random_state must be None or a non-negative int")
     return UInt64(s)

@@ -292,7 +292,14 @@ def test_bundled_ctr_models_are_complete_and_digest_checked(tmp_path):
     from mojolearn import _verification_ctr_models as ctr
     h = va.load_harness()
     assert len(ctr.MODEL_SHA256) == len(h.FIXTURES) * 2
-    assert set(("gbdt-categorical-ctr-tables", "gbdt-tensor-ctr-tables")) <= set(va.host_surface().public_reference_lanes())
+    # Each CTR lane is a public reference lane, or is held out of that list with its reason (host_surface
+    # PUBLIC_PENDING_LANES: gbdt-categorical-ctr-tables has read "stale reference" since 28aae8baf9, 2026-11-30, its
+    # fixture moved after the shipped table was admitted). A stale reference in a round is RECORD OWED, never a red
+    # (AGENTS.md, release-only work); the bundled models below are checked either way (lane tfix2-misc).
+    surface = va.host_surface()
+    public = set(surface.public_reference_lanes())
+    for lane in ('gbdt-categorical-ctr-tables', 'gbdt-tensor-ctr-tables'):
+        assert lane in public or surface.PUBLIC_PENDING_LANES.get(lane), lane
     for lane in ('gbdt-categorical-ctr-tables', 'gbdt-tensor-ctr-tables'):
         for fixture in h.FIXTURES:
             assert Path(ctr.resolve_model(lane, fixture)).is_file()
@@ -372,10 +379,17 @@ def test_no_lane_reports_an_admission_the_table_cannot_support():
     # table carries for it. Those without a lane entry came out of the strict
     # global build; ivf-euclidean was re-admitted on 2026-09-20 (292143f3a,
     # three-vendor agreement) under the two-witness policy.
+    # A lane whose revision moved after the shipped table was admitted is withheld as "stale reference" until the
+    # release record (RECORD OWED, never a red: AGENTS.md release-only work); ivf-euclidean is one since
+    # 1ca5adf178 (2026-12-01, r17-ivf-coarse). Its admission policy is still the table's (lane tfix2-misc).
+    stale = set(vr.stale_reference_lanes(table, va.load_harness()))
     for lane in ('embedding', 'embedding-sort', 'ivf-euclidean', 'ols'):
         carried = table.get('lane_admission', {}).get(lane, {}).get('policy', table['admission_policy'])
         assert report['lanes'][lane]['reference_admission']['policy'] == carried, lane
-        assert report['lanes'][lane]['status'] == 'available', lane
+        if lane in stale:
+            assert (report['lanes'][lane]['status'], report['lanes'][lane]['reason']) == ('withheld', 'stale reference'), lane
+        else:
+            assert report['lanes'][lane]['status'] == 'available', lane
     # and nothing anywhere claims a policy the table does not carry
     # a lane admitted since 2026-09-20 carries the two-witness policy instead:
     # every cell fitted once, a second device class (or a second fit) agreeing

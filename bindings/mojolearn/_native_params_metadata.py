@@ -42,6 +42,14 @@ _SCHEMA_SOURCES = (
     ('model_selection', '_Repeated', 'repeated', False),
     ('model_selection', '_BaseSearch', 'search', False),
     ('_training_impl', '_Optimizer', 'optimizer', False),
+    # The 2026-12-01 families whose own door answers get_params from a fixed name tuple equal to their constructor's
+    # parameters (_PARAMS / _PARAM_NAMES): their schema is the constructor signature, so a nested read (a search or a
+    # pipeline holding one) has a plan and the class is not left 'unconnected' (lane tfix2-misc, 2026-12-05;
+    # test_native_params_metadata::test_all_public_generic_getters_have_connected_schemas). Import-time only.
+    ('_survx_rsf', 'RandomSurvivalForest', 'signature', False),
+    ('_seqmc_hmm', '_BaseHMM', 'signature', False),
+    ('_seqmc_pf', '_Model', 'signature', False),
+    ('_seqmc_pf', 'ParticleFilter', 'signature', False),
 )
 
 
