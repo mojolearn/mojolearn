@@ -314,8 +314,16 @@ static void forest_case(void) {
 
 /* ---- the schema estimators BY NAME (the core schema, ABI 3; MinMaxScaler: minmax_case) */
 
+/* lane SFIX-CORE: a NULL `want` (a case field the generator left 0) is a FAIL in words, never strcmp(.., NULL): the
+   three exit-139 crashes of the 2026-12-06 smoke (HostGBDT, OrderedRMSE, ExperimentalTwoLevelFeatureFreq) were this
+   macro reading a whole-skip case's unknown_keyword 0 */
 #define EXPECT_TEXT(want)                                                                   \
-    CHECK(strcmp(last_error(), (want)) == 0, "refusal text\n  got:  %s\n  want: %s", last_error(), (want))
+    do {                                                                                    \
+        const char *want_ = (want);                                                         \
+        CHECK(want_ != NULL, "refusal text: the case gives no expected text (got: %s)", last_error()); \
+        if (want_ != NULL)                                                                  \
+            CHECK(strcmp(last_error(), want_) == 0, "refusal text\n  got:  %s\n  want: %s", last_error(), want_); \
+    } while (0)
 
 static void named_case(void) {
     int64_t family = -1, state = 0;
@@ -1089,15 +1097,19 @@ static int case_spec_only(const mojolearn_conformance_case *k) {
 }
 
 /* ABI 10 (lane W1C-GEN's skip kinds, wired by W1C-CAPI): a META whose case needs nested estimators (NESTED 5: an
- * estimator list, an estimator param that is not a spec, a required estimator) and an estimator with no fit method
- * (NO_FIT 6: HostGBDT, fitted at NEW) are WHOLE skips of the generic replay: their own smoke parts test them. */
+ * estimator list, an estimator param that is not a spec, a required estimator) and a case the generic replay cannot
+ * run (OWN_SMOKE 6: no fit method, HostGBDT fitted at NEW; a required value neither conformance_construct nor
+ * conformance_fit gives, Sum / Product's kernel operands) are WHOLE skips of the generic replay: their own smoke
+ * parts test them. */
 static int case_nested_only(const mojolearn_conformance_case *k) {
     int skipped = 0;
 #ifdef MOJOLEARN_CONFORMANCE_SKIP_NESTED
     skipped = skipped || k->skip_kind == MOJOLEARN_CONFORMANCE_SKIP_NESTED;
 #endif
-#ifdef MOJOLEARN_CONFORMANCE_SKIP_NO_FIT
-    skipped = skipped || k->skip_kind == MOJOLEARN_CONFORMANCE_SKIP_NO_FIT;
+#ifdef MOJOLEARN_CONFORMANCE_SKIP_OWN_SMOKE
+    /* lane SFIX-CORE: the generator names this kind OWN_SMOKE (tools/ops/gen_member_schema.py SKIP_KINDS 6); the
+       NO_FIT this tested was never defined, so HostGBDT was driven through the fit case and crashed the smoke */
+    skipped = skipped || k->skip_kind == MOJOLEARN_CONFORMANCE_SKIP_OWN_SMOKE;
 #endif
     (void)k;
     return skipped;
@@ -1166,17 +1178,28 @@ static int64_t case_new(const mojolearn_conformance_case *k, const case_named *v
  * estimators read the fixture as n sequences of cols steps of one feature). Lane cfix-g SHARED FIX 1: a SERIES-MAJOR
  * fit (no X and a float y: the forecasters' "y:F32[s,o]", core/schema/forecast*.json) takes NO X and the fixture's y as
  * ONE series of `rows` observations; the label-only transformers (y codes / labels, no X) are left as they were. */
+/* Lane SFIX-CORE: THE CASE'S CONFORMANCE FIT (schema conformance_fit / conformance_before_fit, tools/ops/
+ * gen_member_schema.py `check_conformance_fit`): `k` keeps the case, so every fit of it (case_fit_call: the refusal
+ * at its fit stage, the unknown keyword, the digest's fixture fits; the labels and targets fits) passes the case's
+ * fit keywords (OrderedRMSE's permutation) after its X-less partial fit (AutoARIMA's search), and the fit forms
+ * Y_COLUMN / Y_PAIRS give y as the estimator's fit reads it. */
 typedef struct {
     const mojolearn_conformance_fixture *f;
     const float *x;
     int64_t x_rows, x_cols;
     const void *y;
     int64_t y_rows, y_cols, y_dtype, classes, x_flags;
+    const mojolearn_conformance_case *k;
 } case_fit;
+
+#ifdef MOJOLEARN_CONFORMANCE_FIT_Y_PAIRS
+/* Y_PAIRS: rows x 2 float32, each row's (class code, float y) (RandomSurvivalForest's (event, time)) */
+static float case_y_pairs[2 * MOJOLEARN_CONFORMANCE_MAX_ROWS];
+#endif
 
 static case_fit case_fit_of(const mojolearn_conformance_case *k) {
     const mojolearn_conformance_fixture *f = &MOJOLEARN_CONFORMANCE_FIXTURES[k->fixture];
-    case_fit c = {f, f->x, f->rows, f->cols, NULL, 0, 0, MOJOLEARN_DTYPE_F32, 0, 0};
+    case_fit c = {f, f->x, f->rows, f->cols, NULL, 0, 0, MOJOLEARN_DTYPE_F32, 0, 0, k};
     int64_t inputs = 0;
     OK(mojolearn_estimator_method(k->estimator, "fit", 0, NULL, 0, NULL, NULL, NULL, &inputs, NULL, NULL, NULL, NULL));
     if (inputs & MOJOLEARN_INPUT_Y_CODES) {
@@ -1214,16 +1237,89 @@ static case_fit case_fit_of(const mojolearn_conformance_case *k) {
         c.y_rows = 1;
         c.y_cols = f->rows;
     }
+#ifdef MOJOLEARN_CONFORMANCE_FIT_Y_PAIRS
+    if (k->fit_form == MOJOLEARN_CONFORMANCE_FIT_Y_COLUMN) {
+        /* no X; y the fixture's float y, one value per row (rows x 1: KaplanMeierFitter's durations) */
+        c.x = NULL;
+        c.x_rows = 0;
+        c.x_cols = 0;
+        c.y = f->y;
+        c.y_rows = f->rows;
+        c.y_cols = 1;
+        c.y_dtype = MOJOLEARN_DTYPE_F32;
+        c.classes = 0;
+    } else if (k->fit_form == MOJOLEARN_CONFORMANCE_FIT_Y_PAIRS) {
+        for (int64_t i = 0; i < f->rows && i < MOJOLEARN_CONFORMANCE_MAX_ROWS; i++) {
+            case_y_pairs[2 * i] = (float)f->y_codes[i];
+            case_y_pairs[2 * i + 1] = f->y[i];
+        }
+        c.y = case_y_pairs;
+        c.y_rows = f->rows;
+        c.y_cols = 2;
+        c.y_dtype = MOJOLEARN_DTYPE_F32;
+        c.classes = 0;
+    }
+#endif
     c.x_flags = (inputs & MOJOLEARN_INPUT_X3) ? MOJOLEARN_X_STEPS(f->cols) : 0;
     return c;
 }
 
-/* mojolearn_member_fit of the case's fit shape, with `n_keywords` fit keywords */
+/* the most fit keywords one generic fit passes: the case's conformance_fit keywords and one of the case's own */
+#define CASE_FIT_KEYWORDS_MAX (MOJOLEARN_CONFORMANCE_CONSTRUCT_MAX + 1)
+
+/* mojolearn_member_fit of the case's fit shape with the case's conformance_fit keywords and `n_keywords` more (the
+ * unknown keyword `bogus`); first the case's X-less partial fit when it names one (lane SFIX-CORE) */
 static int64_t case_fit_call(int64_t family, int64_t state, const case_fit *c, int64_t n_keywords,
                              const char *const *keywords, const int64_t *kinds, const double *numbers) {
+    const char *keys[CASE_FIT_KEYWORDS_MAX];
+    int64_t key_kinds[CASE_FIT_KEYWORDS_MAX], integers[CASE_FIT_KEYWORDS_MAX];
+    double key_numbers[CASE_FIT_KEYWORDS_MAX];
+    const char *texts[CASE_FIT_KEYWORDS_MAX];
+    const double *tuples[CASE_FIT_KEYWORDS_MAX];
+    int64_t n = 0;
+#ifdef MOJOLEARN_CONFORMANCE_FIT_Y_PAIRS
+    if (c->k != NULL && c->k->before_fit) {
+        /* conformance_before_fit (audit-p3-n-autoarima): the stage the estimator's fit needs first (AutoARIMA.search),
+           X-less and keyword-free */
+        int64_t rc = mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32,
+                                          NULL, 0, MOJOLEARN_DTYPE_F32, 0, c->k->before_fit, 0, NULL, 0, 0, 0, 0, NULL,
+                                          NULL, NULL, NULL, NULL, NULL);
+        if (rc != 0) return rc;
+    }
+    for (int64_t i = 0; c->k != NULL && i < c->k->fit_keyword_count && n < CASE_FIT_KEYWORDS_MAX - 1; i++, n++) {
+        keys[n] = c->k->fit_keyword_keys[i];
+        key_kinds[n] = c->k->fit_keyword_kinds[i];
+        key_numbers[n] = c->k->fit_keyword_numbers[i];
+        integers[n] = c->k->fit_keyword_integers[i];
+        texts[n] = c->k->fit_keyword_texts[i];
+        tuples[n] = c->k->fit_keyword_tuples[i];
+    }
+#endif
+    for (int64_t i = 0; i < n_keywords && n < CASE_FIT_KEYWORDS_MAX; i++, n++) {
+        keys[n] = keywords[i];
+        key_kinds[n] = kinds[i];
+        key_numbers[n] = numbers[i];
+        integers[n] = (int64_t)numbers[i];
+        texts[n] = NULL;
+        tuples[n] = NULL;
+    }
     return mojolearn_member_fit(family, state, c->x, c->x_rows, c->x_cols, MOJOLEARN_DTYPE_F32, c->y, c->y_rows,
                                 c->y_cols, c->y_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, c->classes, c->x_flags, 0, NULL, 0,
-                                0, 0, n_keywords, keywords, kinds, numbers, NULL, NULL, NULL);
+                                0, 0, n, n ? keys : NULL, n ? key_kinds : NULL, n ? key_numbers : NULL,
+                                n ? integers : NULL, n ? texts : NULL, n ? tuples : NULL);
+}
+
+/* mojolearn_member_fit of the case's fit with y given as the caller gives it (`y` rows x y_cols of y_dtype, classes):
+   the labels / targets fits, with the case's conformance_fit keywords (lane SFIX-CORE) */
+static int64_t case_fit_y(int64_t family, int64_t state, const case_fit *c, const void *y, int64_t y_cols,
+                          int64_t y_dtype, int64_t classes) {
+    case_fit given = *c;
+    given.y = y;
+    given.y_rows = c->f->rows;
+    given.y_cols = y_cols;
+    given.y_dtype = y_dtype;
+    given.classes = classes;
+    return case_fit_call(family, state, &given, 0, NULL, NULL, NULL);
 }
 
 static void conformance_case(void) {
@@ -1285,6 +1381,7 @@ static void conformance_case(void) {
         /* ABI 6: an unknown fit keyword, refused with Python's words, before anything is read */
         case_values(k, NULL, 0, 0.0, 0, NULL, &v);
         OK(case_new(k, &v, &family, &state));
+        if (state == 0) continue;  /* the construction's FAIL is printed; nothing after it has a state (lane SFIX-CORE) */
         const char *bogus[1] = {"bogus"};
         int64_t bool_kind[1] = {MOJOLEARN_VALUE_BOOL};
         double yes[1] = {1};
@@ -1295,9 +1392,7 @@ static void conformance_case(void) {
             double labels[MOJOLEARN_CONFORMANCE_MAX_ROWS], predicted[MOJOLEARN_CONFORMANCE_MAX_ROWS];
             double classes2[2] = {-1, -1};
             for (int64_t i = 0; i < f->rows; i++) labels[i] = 10.0 * f->y_codes[i];
-            OK(mojolearn_member_fit(family, state, fit.x, fit.x_rows, fit.x_cols, MOJOLEARN_DTYPE_F32, labels, f->rows, 1,
-                                    MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, fit.x_flags,
-                                    0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+            OK(case_fit_y(family, state, &fit, labels, 1, MOJOLEARN_DTYPE_F64, MOJOLEARN_CLASSES_LABELS));
             OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fit.x, fit.x_rows, fit.x_cols,
                                      MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, predicted, f->rows, 1,
                                      MOJOLEARN_DTYPE_F64, fit.x_flags, NULL));
@@ -1317,9 +1412,7 @@ static void conformance_case(void) {
                 y2[2 * i] = f->y[i];
                 y2[2 * i + 1] = 2.0f * f->y[i];
             }
-            OK(mojolearn_member_fit(family, state, fit.x, fit.x_rows, fit.x_cols, MOJOLEARN_DTYPE_F32, y2, f->rows,
-                                    k->targets, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, fit.x_flags, 0, NULL, 0,
-                                    0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+            OK(case_fit_y(family, state, &fit, y2, k->targets, MOJOLEARN_DTYPE_F32, 0));
             int64_t oc = -1, od = -1;
             OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 0, 0, fit.x_cols, k->targets, NULL, &oc,
                                         &od));
@@ -1406,7 +1499,12 @@ static int digest_or_refused(const char *est, int64_t family, int64_t state, cha
     const mojolearn_conformance_case *k = case_of_estimator(est);
     CHECK(k != NULL, "%s has no conformance case (its digest is served or refused by its case)", est);
     text[0] = '\0';
-    if (k != NULL && !k->digest) {
+    /* lane SFIX-CORE: THE CORE'S RULE (core/member_digest.mojo module note, lane M-DIGEST: "one for every estimator;
+     * no per-class tables"): every estimator the library SERVES answers the digest; only one it refuses by name at
+     * NEW (c_pending / unrouted) has none, and no state of it exists. A whole-skip case (spec, nested, own_smoke)
+     * carries digest 0 in conformance.h only because the generator writes no ABI 7 field for it: it is served,
+     * so its digest is answered (was refused here: the old spec C45 per-class contract, p3gbdt OrderedRMSE) */
+    if (k != NULL && !k->digest && case_refused_by_name(k)) {
         REFUSED(mojolearn_member_digest(family, state, text, 65, &length), "a digest the schema does not describe");
         CHECK(strstr(last_error(), DIGEST_REFUSED_WORDS) != NULL, "%s digest refusal: %s", est, last_error());
         text[0] = '\0';
@@ -1427,9 +1525,11 @@ static void fixture_digest(const mojolearn_conformance_case *k, char *text) {
     case_named v;
     case_values(k, NULL, 0, 0.0, 0, NULL, &v);
     OK(case_new(k, &v, &family, &state));
+    if (state == 0) return;  /* the construction's FAIL is printed (lane SFIX-CORE) */
     case_fit fit = case_fit_of(k);
-    OK(case_fit_call(family, state, &fit, 0, NULL, NULL, NULL));
-    (void)digest_or_refused(k->estimator, family, state, text);
+    int64_t rc = case_fit_call(family, state, &fit, 0, NULL, NULL, NULL);
+    CHECK(rc == 0, "%s fixture fit: %s", k->estimator, last_error());
+    if (rc == 0) (void)digest_or_refused(k->estimator, family, state, text);
     OK(mojolearn_member_free(family, state));
 }
 

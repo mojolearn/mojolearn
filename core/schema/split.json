@@ -208,6 +208,7 @@
       "python": "bindings/mojolearn/model_selection.py",
       "doc": "Leave-P-out cross-validator.",
       "signature": ["p", "*", "device"],
+      "conformance_construct": {"p": 2},
       "words": 18,
       "fixed": {"0": 7},
       "params": [
@@ -264,6 +265,7 @@
       "python": "bindings/mojolearn/model_selection.py",
       "doc": "Leave-P-groups-out cross-validator.",
       "signature": ["n_groups", "*", "device"],
+      "conformance_construct": {"n_groups": 1},
       "words": 18,
       "fixed": {"0": 9},
       "params": [
@@ -292,6 +294,7 @@
       "python": "bindings/mojolearn/model_selection.py",
       "doc": "Cross-validator with user-defined folds.",
       "signature": ["test_fold", "*", "device"],
+      "conformance_construct": {"test_fold": [0, 1, 0, 1]},
       "words": 18,
       "fixed": {"0": 10},
       "params": [

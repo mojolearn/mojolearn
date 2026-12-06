@@ -104,7 +104,11 @@ def _run_names() -> String:
     read (`_name_order`)."""
     return (String("|input_copied_|fortran_copied_|last_shards_|used_query_tile_|n_candidate_distances_")
         + "|grad_weight_|grad_bias_|grad_weight_r_|scorer_|fit_loop_|h_last_|k_last_|v_last_|theta_last_"
-        + "|n_boruvka_rounds_|numeric_mode_|numerical_profile_|")
+        + "|n_boruvka_rounds_|numeric_mode_|numerical_profile_"
+        # lane SFIX-CORE: GaussianProcessRegressor's clamp record of its LAST predict(return_std=True) call
+        # (core/schema/gp.json clamped_ / n_clamped_: set by a call, absent before one): a fit, then a predict_std,
+        # then a digest gave another digest than the same fit digested at once (smoke_fam2b.h:95)
+        + "|clamped_|n_clamped_|")
 
 
 def _refused(est: String, why: String) -> Error:
