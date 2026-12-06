@@ -181,6 +181,27 @@ the last reassignment, [5] the stream's high word, [6] its low word,
 `minibatch_partial` entry call; the state's centers, counts and labels
 become the step's, scalars [inertia, 0, 0] and the step block the carried
 stream.
+MEMBER_OP_PARTIAL_FIT of kind 0 with NO step words (`call.params` 0: the C
+library's MOJOLEARN_OP_PARTIAL_FIT, a meta-estimator's partial_fit; lane
+M-XCL, pass 3): the STATE keeps the stream the public door keeps on the
+model (`stream`: [batch, init mode, init size, high word, low word, steps
+since the last reassignment]), read and written in the door's
+`minibatch_public_partial_fit` order and words: a first step (the state was
+never fitted) checks n_clusters against the rows, takes the batch
+(`minibatch_partial_batch`), the init size (`minibatch_partial_init_size`;
+NEW word [9] 0 is None), the init mode (NEW word [2], or 2 with explicit
+starting centers in the NEW data words, refused as the fit refuses them) and
+the stream from the seed (NEW word [6]); a later step refuses a feature count
+other than the fitted one, and a state fitted by `fit` starts the stream from
+the seed with the batch of this X and init (0, 0), as the door. The auxiliary
+words (the starting centers, or the state's centers and counts, then the
+caller's `call.weights`) are laid out once per step. SCALARS become
+[inertia, the previous n_steps_ + 1 (1 on a first step), the previous
+n_iter_]; the step block the carried stream, as the door's form.
+The fit loop of the last `fit` (`fit_loop_`) is also kept by name in
+`MEMBER_BLOCK_FAMILY + 48` float64 [steps, milliseconds] (lane M-XCL), across
+partial steps, as the door keeps the attribute; the stream is kept across a
+`fit` too (the door's `_partial_state` outlives a fit).
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks: a
 slot never moves once minted, so an operation runs on its slot without the
@@ -226,6 +247,10 @@ from core.cluster_member_words import member_words_f32_slots
 from core.host_finite_scan import host_all_finite_f32
 from cluster.cluster_fit_door_run import meanshift_seed_features, affinity_similarity_square, affinity_preference_rows
 from cluster.cluster_fit_door_run import optics_precomputed_square, optics_fit_request
+from cluster.cluster_fit_door_run import (
+    cluster_rows_cover, minibatch_partial_batch, minibatch_partial_init_size, minibatch_seed_high, minibatch_seed_low,
+)
+from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_CAN_PARTIAL_FIT
 from mixture.mixture_door_run import (
     mixture_mean_prior_size, mixture_square_prior_refused, mixture_diag_prior_size, mixture_rows_cover,
     mixture_weights_size, mixture_means_shape, mixture_precision_values,
@@ -271,6 +296,8 @@ comptime _BLOCK_AFFINITY = MEMBER_BLOCK_FAMILY + 6
 comptime _BLOCK_MESSAGES = MEMBER_BLOCK_FAMILY + 7
 # MiniBatchKMeans' step words (fit loop or carried stream; lane typed-core-L4 wave 4f).
 comptime _BLOCK_STEP = MEMBER_BLOCK_FAMILY + 45
+# lane M-XCL (pass 3): MiniBatchKMeans' `fit_loop_` of the last fit, kept across partial steps (by name only)
+comptime _BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 48
 comptime _MB_STEP_WORDS = 9
 # The query kinds of the resident centers query (x_cluster/resident.mojo XC_RES_*).
 comptime _RES_PREDICT = 0
@@ -317,6 +344,12 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     # wave 4g): the state a warm_start refit resumes from, blocks [11, 4, 5,
     # 6, 1, 7, 2, 3] end to end (the public door's `_state` layout).
     var warm: List[Float32]
+    # MiniBatchKMeans (kind 0; lane M-XCL, pass 3): the last fit's loop
+    # [steps, milliseconds] (`fit_loop_`, kept across partial steps) and the
+    # stream a partial step with no step words carries (module note:
+    # [batch, init mode, init size, high, low, since]; empty: none yet).
+    var fit_loop: List[Float64]
+    var stream: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -344,6 +377,8 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.hierarchy = List[Int32]()
         self.step = List[Float64]()
         self.warm = List[Float32]()
+        self.fit_loop = List[Float64]()
+        self.stream = List[Float64]()
 
     def clear(mut self):
         self.fitted = False
@@ -366,6 +401,15 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.hierarchy = List[Int32]()
         self.step = List[Float64]()
         self.warm = List[Float32]()
+        # `fit_loop` and `stream` are NOT cleared here: a fit or a partial step clears the fitted blocks but the
+        # door keeps fit_loop_ across partial steps and _partial_state across a fit (module note); `forget` clears
+        # them when the slot is minted or released.
+
+    def forget(mut self):
+        """Everything, the kept fit loop and partial stream too (a slot minted or released)."""
+        self.clear()
+        self.fit_loop = List[Float64]()
+        self.stream = List[Float64]()
 
 
 struct XClusterMemberStore(Defaultable, Movable):
@@ -383,7 +427,8 @@ struct XClusterMemberStore(Defaultable, Movable):
 
 
 # V3 (audit XC, wave 6): XClusterMemberSlot gained `step`, `warm` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[XClusterMemberStore, "MojolearnXClusterMemberStoreV3", 3]
+# V4 (lane M-XCL, pass 3): it gained `fit_loop`, `stream` and the Harmony / SOM / FlowSOM blocks.
+comptime _STORE = SharedSlot[XClusterMemberStore, "MojolearnXClusterMemberStoreV4", 4]
 comptime _Slot = MutPointer[XClusterMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -501,7 +546,7 @@ def _mint(words: _Words, count: Int) raises -> Int:
         # One copy: the words may carry a data block (lane mf-clu6).
         slot[].words = List[Float64](unsafe_uninit_length=count)
         unsafe_memcpy(dest=slot[].words.unsafe_ptr(), src=words, count=count)
-        slot[].clear()
+        slot[].forget()
         slot[].handle = -1
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
@@ -525,7 +570,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
         if release:
             slot[].live = False
             slot[].handle = -1
-            slot[].clear()
+            slot[].forget()
             slot[].words = List[Float64]()
             store[].free.append(index)
         return address
@@ -688,6 +733,8 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     # `fit_loop_` (lane ab-loop-mode): the fit loop's steps and milliseconds, as the door published them.
     var step: List[Float64] = [Float64(result.storage[0].loop.iterations), result.storage[0].loop.milliseconds()]
     slot[].step = step^
+    # the same two words kept by name across partial steps (FAMILY + 48, lane M-XCL): two float64, once per fit
+    slot[].fit_loop = slot[].step.copy()
     slot[].features = cols
     slot[].fitted = True
     _fit_done(slot, call, output, rows)
@@ -709,8 +756,12 @@ def _minibatch_partial(slot: _Slot, call: _Call) raises:
     step words; the state takes the step's centers, counts and labels (no
     copy) and keeps the carried stream in its step block."""
     var kind = slot[].kind
+    if not call[].params or (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+        # no step words: the state carries the stream itself (lane M-XCL, pass 3; module note)
+        _minibatch_partial_kept(slot, call)
+        return
     _whole_x(call, kind)
-    if not call[].params or call[].param_count != _MB_STEP_WORDS:
+    if call[].param_count != _MB_STEP_WORDS:
         raise Error("member ABI: a MiniBatchKMeans partial_fit takes " + String(_MB_STEP_WORDS) + " step words")
     var rows = call[].x.rows
     var cols = call[].x.cols
@@ -731,6 +782,114 @@ def _minibatch_partial(slot: _Slot, call: _Call) raises:
     var step: List[Float64] = [Float64(result.storage[0].state_hi), Float64(result.storage[0].state_lo),
         Float64(result.storage[0].since_reassignment)]
     slot[].step = step^
+    slot[].features = cols
+    slot[].fitted = True
+
+
+comptime _MB_STREAM_WORDS = 6
+
+
+def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
+    """One `MiniBatchKMeans.partial_fit` step with the stream kept by the STATE (lane M-XCL, pass 3; module note):
+    the public door's `minibatch_public_partial_fit` (bindings/member_xcluster_public_door.mojo:717-836), read for
+    read, with the model's `_partial_batch` / `_partial_init` / `_partial_state` / `n_steps_` here in the slot.
+    The same entry call (`minibatch_partial`) on auxiliary words laid out once per step, as the door's
+    `VariantsAuxiliaryPins` lays them out (the first step's explicit starting centers, or the state's centers and
+    counts, then the weights). The state is replaced only when the step returns (a refused step keeps the previous
+    fit, as the door's model keeps its attributes). Once per partial_fit call; no loop over rows here."""
+    var kind = slot[].kind
+    _whole_x(call, kind)
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    var w = slot[].words.unsafe_ptr()
+    var k = Int(w[1])
+    var first = not slot[].fitted
+    if not first and len(slot[].stream) != _MB_STREAM_WORDS:
+        # a state fitted by `fit` (or imported): continue from its centers and counts with the stream started from
+        # the seed and this X's batch, as the door writes `_partial_batch`, `_partial_init` and `_partial_state`
+        # (:735-744) before its feature check
+        var seed0 = Int(bitcast[DType.int64](w[6]))
+        var started: List[Float64] = [Float64(minibatch_partial_batch(Int(w[7]), rows)), 0.0, 0.0,
+            Float64(minibatch_seed_high(seed0)), Float64(minibatch_seed_low(seed0)), 0.0]
+        slot[].stream = started^
+    if not first and cols != slot[].features:
+        raise Error("X has " + String(cols) + " features, MiniBatchKMeans was fitted with " + String(slot[].features))
+    var weights = _fit_weights(call, kind, rows)
+    var batch = 0
+    var mode = 0
+    var init_size = 0
+    var high = 0
+    var low = 0
+    var since = 0
+    var prev_steps = 0.0
+    var prev_iter = 0.0
+    var head = 0  # the auxiliary words before the weights
+    var aux = List[Float32]()
+    if first:
+        cluster_rows_cover(k, rows)
+        batch = minibatch_partial_batch(Int(w[7]), rows)
+        # NEW word [9] 0 is init_size=None (the schema's "none": 0)
+        init_size = minibatch_partial_init_size(w[9] != 0.0, Int(w[9]), batch, k, rows)
+        var has_init = len(slot[].words) > _param_count(kind)
+        mode = 2 if has_init else (1 if w[2] == 1.0 else 0)
+        if has_init:
+            # the door's `_init_array` refusals, in its order (a NaN or an infinity, then the shape), as the fit's
+            var start_rows = Int(w[11])
+            var start_cols = Int(w[12])
+            if not host_all_finite_f32(_data(slot, _MB_DATA), start_rows * start_cols):
+                raise Error("mojolearn: init contains NaN or infinity")
+            if start_rows != k or start_cols != cols:
+                raise Error("The shape of the initial centers (" + String(start_rows) + ", " + String(start_cols)
+                    + ") does not match the number of clusters " + String(k) + " and features " + String(cols) + ".")
+            head = k * cols
+            aux = List[Float32](unsafe_uninit_length=head + weights.count)
+            unsafe_memcpy(dest=aux.unsafe_ptr(), src=_data(slot, _MB_DATA), count=head)
+        var seed = Int(bitcast[DType.int64](w[6]))
+        high = minibatch_seed_high(seed)
+        low = minibatch_seed_low(seed)
+        since = 0
+    else:
+        batch = Int(slot[].stream[0])
+        mode = Int(slot[].stream[1])
+        init_size = Int(slot[].stream[2])
+        high = Int(slot[].stream[3])
+        low = Int(slot[].stream[4])
+        since = Int(slot[].stream[5])
+        if len(slot[].centers) != k * cols or len(slot[].counts) != k:
+            raise Error("member ABI: a MiniBatchKMeans partial_fit continues from the state's centers and counts;"
+                + " this state holds no counts (an import that did not give them)")
+        if len(slot[].scalars) >= 3:
+            prev_steps = slot[].scalars[1]
+            prev_iter = slot[].scalars[2]
+        head = k * cols + k
+        aux = List[Float32](unsafe_uninit_length=head + weights.count)
+        unsafe_memcpy(dest=aux.unsafe_ptr(), src=slot[].centers.unsafe_ptr(), count=k * cols)
+        unsafe_memcpy(dest=aux.unsafe_ptr() + k * cols, src=slot[].counts.unsafe_ptr(), count=k)
+    if weights.count > 0:
+        if len(aux) == 0:
+            aux = List[Float32](unsafe_uninit_length=weights.count)
+        unsafe_memcpy(dest=aux.unsafe_ptr() + head, src=_F32P(unsafe_from_address=weights.address),
+            count=weights.count)
+    var auxiliary = VariantsSpan(Int(aux.unsafe_ptr()), len(aux)) if len(aux) > 0 else VariantsSpan(0, 0)
+    var request = MiniBatchPartialRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k, first,
+        mode, init_size, batch, since, high, low, weights.count > 0, w[10])
+    var result = VariantsResultSlot()
+    _driver(call).minibatch_partial(request, result)
+    _ = len(aux)  # the auxiliary words outlive the entry
+    _release_resident(slot, call)
+    slot[].clear()  # the kept fit loop and stream stay (XClusterMemberSlot.clear)
+    swap(slot[].centers, result.storage[0].centers)
+    swap(slot[].counts, result.storage[0].counts)
+    swap(slot[].labels, result.storage[0].labels)
+    var scalars: List[Float64] = [result.storage[0].inertia, prev_steps + 1.0, prev_iter]
+    slot[].scalars = scalars^
+    var step: List[Float64] = [Float64(result.storage[0].state_hi), Float64(result.storage[0].state_lo),
+        Float64(result.storage[0].since_reassignment)]
+    slot[].step = step^
+    var stream: List[Float64] = [Float64(batch), Float64(mode), Float64(init_size),
+        Float64(result.storage[0].state_hi), Float64(result.storage[0].state_lo),
+        Float64(result.storage[0].since_reassignment)]
+    slot[].stream = stream^
     slot[].features = cols
     slot[].fitted = True
 
@@ -1493,6 +1652,11 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_STEP and kind == _KIND_MINIBATCH:
         call[].dst = MemberMatrix(Int(slot[].step.unsafe_ptr()) if len(slot[].step) else 0, 1, len(slot[].step),
             MEMBER_F64)
+    elif block == _BLOCK_FIT_LOOP and kind == _KIND_MINIBATCH:
+        # `fit_loop_` of the last fit (lane M-XCL): 1 x 2 float64, 0 x 0 before any fit
+        var words = len(slot[].fit_loop)
+        call[].dst = MemberMatrix(Int(slot[].fit_loop.unsafe_ptr()) if words > 0 else 0, 1 if words > 0 else 0,
+            words, MEMBER_F64)
     elif block == _BLOCK_EXEMPLARS and kind == _KIND_AFFINITY:
         call[].dst = _i32_view(slot[].exemplars, 1, len(slot[].exemplars))
     elif block == _BLOCK_AFFINITY and kind == _KIND_AFFINITY:
@@ -1603,9 +1767,12 @@ def _capabilities(kind: Int) -> Int:
     var centers = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_SCORE
         | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT)
     if kind < 0:
-        return centers | bgmm
-    # MiniBatchKMeans' MEMBER_OP_PARTIAL_FIT (lane typed-core-L4 wave 4f) is NOT advertised: its step words are
-    # this kind's own protocol for the public door, not the generic partial_fit a meta-estimator would send.
+        return centers | bgmm | MEMBER_CAN_PARTIAL_FIT
+    if kind == _KIND_MINIBATCH:
+        # MiniBatchKMeans' MEMBER_OP_PARTIAL_FIT: advertised since the state keeps its own stream (lane M-XCL, pass
+        # 3: a call with no step words is the generic partial_fit a meta-estimator or the C library sends; the
+        # public door's nine step words stay its own form, lane typed-core-L4 wave 4f)
+        return centers | MEMBER_CAN_PARTIAL_FIT
     return centers
 
 
