@@ -2104,8 +2104,11 @@ def signature_problems(gen, functions):
                         a["default_python"]))
                 continue
             has_none = isinstance(defaults.get(a["name"]), ast.Constant) and defaults[a["name"]].value is None
-            if bool(a.get("optional")) != has_none and not (a.get("optional") and a.get("none_positional")
-                                                            and a["name"] not in defaults):
+            # (lane GENFIX: an optional ARRAY LIST with min_items 0 is optional because an EMPTY list / dict lends no
+            # table, lowbit's weight dicts: Python takes it with no default)
+            empty_list = a.get("list") is True and a.get("min_items", 1) == 0 and a["name"] not in defaults
+            if bool(a.get("optional")) != has_none and not empty_list and not (
+                    a.get("optional") and a.get("none_positional") and a["name"] not in defaults):
                 # (audit-p3-f4 SN-NP: an optional array Python takes positionally with no default, accepting None)
                 problems.append("%s(%s): optional %s, Python default %s" % (
                     f["_path"], a["name"], bool(a.get("optional")),
