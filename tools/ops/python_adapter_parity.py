@@ -292,10 +292,17 @@ def self_attributes(fn):
     return out
 
 
+class _Arguments(list):
+    """A def's named arguments, with `positional`: those a caller may pass by position (lane AUDIT-A3-PYTHON)."""
+    positional = ()
+
+
 def call_arguments(fn):
-    """The named arguments of a def (no self / cls, no *args / **kwargs)."""
+    """The named arguments of a def (no self / cls, no *args / **kwargs); `.positional` the ones taken by position."""
     a = fn.args
-    return [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs if x.arg not in ("self", "cls")]
+    out = _Arguments(x.arg for x in a.posonlyargs + a.args + a.kwonlyargs if x.arg not in ("self", "cls"))
+    out.positional = tuple(x.arg for x in a.posonlyargs + a.args if x.arg not in ("self", "cls"))
+    return out
 
 
 def init_defaults(fn):
@@ -528,7 +535,7 @@ def describe(rows, manifest, source, lanes):
                     lacks.append("methods: %s" % ", ".join(m_lack))
                 # an offered method whose old form takes an argument the manifest's method does not (KMeans.score's
                 # sample_weight): the method is there, that capability is not
-                arg_lack = []
+                arg_lack, kw_lack = [], []
                 for m in (offered_e["offered_methods"] if offered_e else []):
                     old_args = method_args.get(m["name"])
                     if old_args is None:
@@ -538,8 +545,19 @@ def describe(rows, manifest, source, lanes):
                     missing = [x for x in old_args if x not in new_args]
                     if missing:
                         arg_lack.append("%s(%s)" % (m["name"], ", ".join(missing)))
+                    # lane AUDIT-A3-PYTHON: an argument the old method takes BY POSITION that is keyword-only here
+                    # (split(X, y, groups), transform(X, copy)): a caller passing it by position breaks
+                    new_positional = list(m.get("positional", ()))
+                    old_positional = list(getattr(old_args, "positional", ()))
+                    moved = [x for i, x in enumerate(old_positional) if x in new_args and (
+                        x not in new_positional or new_positional.index(x) != i)]
+                    if moved:
+                        kw_lack.append("%s(%s)" % (m["name"], ", ".join(moved)))
                 if arg_lack:
                     lacks.append("method arguments: %s" % "; ".join(arg_lack))
+                if kw_lack:
+                    lacks.append("method arguments keyword-only or moved here, positional in the old method: %s"
+                                 % "; ".join(kw_lack))
                 if a_lack:
                     lacks.append("attributes: %s" % ", ".join(a_lack))
             elif served.startswith("not in C") or served.startswith("adapter"):
