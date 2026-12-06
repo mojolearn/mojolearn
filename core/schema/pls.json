@@ -10,6 +10,7 @@
       "role": "regressor",
       "python": "bindings/mojolearn/_decomp_pls.py",
       "doc": "Partial least squares regression.",
+      "init_from": "_PLS",
       "signature": ["n_components", "*", "scale", "max_iter", "tol", "copy", "numeric_mode", "device"],
       "words": 8,
       "fixed": {"0": 0.0, "3": 0.0, "4": 0.0, "5": 0.0},
@@ -18,7 +19,7 @@
           "name": "numeric_mode", "type": "mode", "default": null,
           "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
           "enum_text": "numeric_mode must be fast, identical or None",
-          "stage": "fit", "value": "str|None",
+          "stage": "fit_xy", "kind_stage": "fit", "value": "str|None",
           "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
@@ -91,19 +92,19 @@
       "fixed": {"0": 1.0, "3": 0.0, "4": 1.0},
       "params": [
         {
-          "name": "numeric_mode", "type": "mode", "default": null,
-          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-          "enum_text": "numeric_mode must be fast, identical or None",
-          "stage": "fit", "value": "str|None",
-          "doc": "Numeric mode for this estimator; None uses the package default."
-        },
-        {
           "name": "algorithm", "type": "enum", "default": "nipals", "pack": {"word": 5},
           "spellings": {"nipals": 0, "svd": 1},
           "enum_text": "PLSCanonical: algorithm must be 'nipals' or 'svd'",
           "kind_texts": ["PLSCanonical: algorithm must be 'nipals' or 'svd'", "PLSCanonical: algorithm must be 'nipals' or 'svd'", "PLSCanonical: algorithm must be 'nipals' or 'svd'", "", "PLSCanonical: algorithm must be 'nipals' or 'svd'"],
-          "stage": "fit_xy", "value": "str",
+          "stage": "fit_xy", "kind_stage": "fit", "value": "str",
           "doc": "How the first singular vectors of each step are found."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit_xy", "kind_stage": "fit", "value": "str|None",
+          "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
           "name": "n_components", "type": "number", "default": 2, "pack": {"word": 1},
@@ -168,6 +169,7 @@
       "role": "regressor",
       "python": "bindings/mojolearn/_decomp_pls.py",
       "doc": "Canonical correlation analysis.",
+      "init_from": "_PLS",
       "signature": ["n_components", "*", "scale", "max_iter", "tol", "copy", "numeric_mode", "device"],
       "words": 8,
       "fixed": {"0": 2.0, "3": 1.0, "4": 1.0, "5": 0.0},
@@ -176,7 +178,7 @@
           "name": "numeric_mode", "type": "mode", "default": null,
           "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
           "enum_text": "numeric_mode must be fast, identical or None",
-          "stage": "fit", "value": "str|None",
+          "stage": "fit_xy", "kind_stage": "fit", "value": "str|None",
           "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
@@ -237,5 +239,5 @@
       ]
     }
   ],
-  "stages": "numeric_mode's type, the plain-scalar admission of n_components / scale / max_iter / tol / copy (a NumPy scalar or 0-d array only: a live Python object the schema does not see, kept in the door): fit, before X (`_pls_settings`); X, then Y (`pls_public_unpack`); algorithm's spelling (`pls_algorithm_check`), numeric_mode's spelling (`decomp_entries_routed`), then n_components / max_iter / scale / tol as `_pls_words` reads them: fit_xy; n_components against the data (1 <= n_components <= n_features, or min(n, p, q) when canonical): the member's own refusal at its fit (x_decomp/pls_member.mojo:438), on every path; device: construct."
+  "stages": "numeric_mode's type, then PLSCanonical's algorithm's type (bindings/pls_boundary_unpack.mojo :95, :100; `kind_stage` fit: audit lane afam1-e, the params were at stage fit, which refused a bad SPELLING before X on the C path where Python refuses it after X and Y), the plain-scalar admission of n_components / scale / max_iter / tol / copy (a NumPy scalar or 0-d array only: a live Python object the schema does not see, kept in the door): fit, before X (`_pls_settings`); X, then Y (`pls_public_unpack`); algorithm's spelling (`pls_algorithm_check`), numeric_mode's spelling (`decomp_entries_routed`), then n_components / max_iter / scale / tol as `_pls_words` reads them: fit_xy; n_components against the data (1 <= n_components <= n_features, or min(n, p, q) when canonical): the member's own refusal at its fit (x_decomp/pls_member.mojo:438), on every path; device: construct."
 }
