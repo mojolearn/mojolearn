@@ -1,0 +1,706 @@
+{
+  "family": "DISCRIMINANT",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_prep_classify.py LinearDiscriminantAnalysis.__init__ (solver='svd', shrinkage=None, priors=None, n_components=None, store_covariance=False, tol=1e-4, covariance_estimator=None, device=None) and QuadraticDiscriminantAnalysis.__init__ (*, solver='svd', shrinkage=None, priors=None, reg_param=0.0, store_covariance=False, tol=1e-4, covariance_estimator=None, device=None); bindings/member_discriminant_boundary_door.mojo:82 `discriminant_member_words` (defer_tail: the checks before X) and :156 `discriminant_member_words_tail` (after X, y and the class counts); bindings/prep_classify_common_door.mojo:427 `lda_n_components`, :397 `given_priors`, :406 `check_priors`, :513 `da_shrinkage`, :527 `da_check_estimator_shrinkage`, :532 `da_solver_is`; bindings/prep_lda_admission_door.mojo:75 `lda_native_initialize` (LDA device at construction); bindings/prep_classify_native_door.mojo:393-398 (QDA device read by the first data operation's route); core/discriminant_member.mojo (NEW words 13 + P, blocks, the class-count refusals at FIT)",
+  "estimators": [
+    {
+      "name": "LinearDiscriminantAnalysis",
+      "kind": 0,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_prep_classify.py",
+      "doc": "Linear discriminant analysis classifier and supervised dimensionality reduction.",
+      "signature": [
+        "solver",
+        "shrinkage",
+        "priors",
+        "n_components",
+        "store_covariance",
+        "tol",
+        "covariance_estimator",
+        "device"
+      ],
+      "words": 13,
+      "fixed": {
+        "0": 0.0,
+        "10": 1.0
+      },
+      "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "solver",
+          "type": "enum",
+          "default": "svd",
+          "pack": {
+            "word": 1
+          },
+          "spellings": {
+            "svd": 0,
+            "lsqr": 1,
+            "eigen": 2
+          },
+          "enum_text": "mojolearn: invalid solver {repr}",
+          "kind_texts": [
+            "mojolearn: invalid solver {repr}",
+            "mojolearn: invalid solver {repr}",
+            "mojolearn: invalid solver {repr}",
+            "",
+            "mojolearn: invalid solver {repr}"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "'svd' needs no covariance matrix; 'lsqr' solves with the pooled class covariance and has no transform; 'eigen' solves the generalized eigenproblem between the between-class and within-class scatter."
+        },
+        {
+          "name": "shrinkage",
+          "type": "number_or_spelling",
+          "default": null,
+          "given_word": 2,
+          "pack": {
+            "word": 3
+          },
+          "spellings": {
+            "auto": -1.0
+          },
+          "enum_text": "mojolearn: invalid shrinkage {repr}",
+          "refuse_when": [
+            {
+              "param": "solver",
+              "in": ["svd"],
+              "if": "not_none",
+              "text": "NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver."
+            }
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
+          },
+          "max": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
+          },
+          "nan_refused": true,
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
+          ],
+          "stage": "fit",
+          "value": "str|float|None",
+          "doc": "Covariance shrinkage for 'lsqr' and 'eigen': 'auto' uses the Ledoit-Wolf estimate on standardized classes, a float in [0, 1] sets it directly."
+        },
+        {
+          "name": "covariance_estimator",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_when": [
+            {
+              "param": "solver",
+              "in": ["svd"],
+              "if": "not_none",
+              "text": "mojolearn: covariance estimator is not supported with svd solver. Try another solver"
+            },
+            {
+              "param": "shrinkage",
+              "if": "both_not_none_and_nonzero",
+              "text": "mojolearn: covariance_estimator and shrinkage parameters are not None. Only one of the two can be set."
+            }
+          ],
+          "refuse_text": "TypeError: covariance_estimator cannot invoke Python callbacks; use covariance_estimator=None and the native solver/shrinkage configuration",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "None",
+          "doc": "Only None: the covariance is estimated natively from `solver` and `shrinkage`."
+        },
+        {
+          "name": "n_components",
+          "type": "number",
+          "truncate": true,
+          "none": -1,
+          "default": null,
+          "pack": {
+            "word": 6
+          },
+          "min": {
+            "value": 1,
+            "inclusive": true,
+            "text": "The 'n_components' parameter of LinearDiscriminantAnalysis must be an int in the range [1, inf) or None. Got {repr} instead."
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Number of components kept by transform, at most min(n_classes - 1, n_features); None keeps that maximum."
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.0001,
+          "pack": {
+            "word": 4
+          },
+          "read_when": {
+            "param": "solver",
+            "in": ["svd"]
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_data",
+          "value": "float",
+          "doc": "Threshold below which singular values are treated as zero by 'svd'."
+        },
+        {
+          "name": "priors",
+          "type": "number_list",
+          "default": null,
+          "length_rule": "classes",
+          "length_text": "mojolearn: LinearDiscriminantAnalysis: number of priors must match number of classes",
+          "nonnegative_text": "mojolearn: LinearDiscriminantAnalysis: priors must be non-negative",
+          "pack": {
+            "count_word": 12,
+            "tail": true
+          },
+          "kind_texts": [
+            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "",
+            ""
+          ],
+          "stage": "fit_data",
+          "value": "array|None",
+          "doc": "Class priors (nonnegative), renormalized when they do not sum to one; None uses the class frequencies."
+        },
+        {
+          "name": "store_covariance",
+          "type": "truthy",
+          "default": false,
+          "pack": {
+            "word": 5
+          },
+          "read_when": {
+            "param": "solver",
+            "in": ["svd"]
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_data",
+          "value": "bool",
+          "doc": "Store the pooled within-class covariance in covariance_ (always stored by 'lsqr' and 'eigen')."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:labels[n]"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "I32[n]",
+          "role": "class_codes"
+        },
+        {
+          "name": "predict_proba",
+          "op": "PREDICT_PROBA",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,k]"
+        },
+        {
+          "name": "predict_log_proba",
+          "op": "PREDICT_LOG_PROBA",
+          "query": 1,
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,k]"
+        },
+        {
+          "name": "predict_joint_log_proba",
+          "op": "PREDICT_JOINT_LOG_PROBA",
+          "query": 2,
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,k]"
+        },
+        {
+          "name": "decision_function",
+          "op": "DECISION",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,c]"
+        },
+        {
+          "name": "transform",
+          "op": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,c]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:labels[n]"
+          ],
+          "output": "F64"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "classes_",
+          "labels": true,
+          "shape": "[k]",
+          "dtype": "labels",
+          "doc": "Class labels."
+        },
+        {
+          "name": "coef_",
+          "block": "COEF",
+          "shape": "[c,d]",
+          "dtype": "F32",
+          "doc": "Weights of the decision function: one row per class, or one row for two classes."
+        },
+        {
+          "name": "intercept_",
+          "block": "INTERCEPT",
+          "row": 0,
+          "shape": "[c]",
+          "dtype": "F32",
+          "doc": "Intercepts of the decision function: one per class, or one for two classes."
+        },
+        {
+          "name": "means_",
+          "block": "FAMILY",
+          "shape": "[k,d]",
+          "dtype": "F32",
+          "doc": "Class means."
+        },
+        {
+          "name": "priors_",
+          "block": "FAMILY+1",
+          "row": 0,
+          "shape": "[k]",
+          "dtype": "F32",
+          "doc": "Class priors used."
+        },
+        {
+          "name": "xbar_",
+          "block": "FAMILY+2",
+          "row": 0,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Overall mean."
+        },
+        {
+          "name": "scalings_",
+          "block": "FAMILY+5",
+          "columns": "SCALARS:2",
+          "shape": "[d,r]",
+          "dtype": "F32",
+          "doc": "Projection directions."
+        },
+        {
+          "name": "explained_variance_ratio_",
+          "block": "FAMILY+6",
+          "row": 0,
+          "shape": "[c]",
+          "dtype": "F32",
+          "doc": "Share of between-class variance explained by each component."
+        },
+        {
+          "name": "covariance_",
+          "block": "FAMILY+7",
+          "shape": "[d,d]",
+          "dtype": "F32",
+          "doc": "Pooled within-class covariance, when stored."
+        },
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "Number of columns seen in fit."
+        }
+      ]
+    },
+    {
+      "name": "QuadraticDiscriminantAnalysis",
+      "kind": 1,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_prep_classify.py",
+      "doc": "Quadratic discriminant analysis classifier.",
+      "signature": [
+        "*",
+        "solver",
+        "shrinkage",
+        "priors",
+        "reg_param",
+        "store_covariance",
+        "tol",
+        "covariance_estimator",
+        "device"
+      ],
+      "words": 13,
+      "fixed": {
+        "0": 1.0,
+        "10": 1.0
+      },
+      "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "covariance_estimator",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "TypeError: covariance_estimator cannot invoke Python callbacks; use covariance_estimator=None and the native solver/shrinkage configuration",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "None",
+          "doc": "Only None: the covariance is estimated natively from `solver` and `shrinkage`."
+        },
+        {
+          "name": "solver",
+          "type": "enum",
+          "default": "svd",
+          "pack": {
+            "word": 1
+          },
+          "spellings": {
+            "svd": 0,
+            "eigen": 2
+          },
+          "enum_text": "mojolearn: invalid solver {repr}",
+          "kind_texts": [
+            "mojolearn: invalid solver {repr}",
+            "mojolearn: invalid solver {repr}",
+            "mojolearn: invalid solver {repr}",
+            "",
+            "mojolearn: invalid solver {repr}"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "'svd' regularizes with reg_param; 'eigen' uses the empirical (optionally shrunk) class covariances and ignores reg_param."
+        },
+        {
+          "name": "shrinkage",
+          "type": "number_or_spelling",
+          "default": null,
+          "given_word": 2,
+          "pack": {
+            "word": 3
+          },
+          "spellings": {
+            "auto": -1.0
+          },
+          "enum_text": "mojolearn: invalid shrinkage {repr}",
+          "refuse_when": [
+            {
+              "param": "solver",
+              "in": ["svd"],
+              "if": "not_none",
+              "text": "NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver."
+            }
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
+          },
+          "max": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
+          },
+          "nan_refused": true,
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
+          ],
+          "stage": "fit",
+          "value": "str|float|None",
+          "doc": "Covariance shrinkage for 'eigen': 'auto' uses the Ledoit-Wolf estimate, a float in [0, 1] sets it directly."
+        },
+        {
+          "name": "reg_param",
+          "type": "number",
+          "default": 0.0,
+          "pack": {
+            "word": 6
+          },
+          "read_when": {
+            "param": "solver",
+            "in": ["svd"]
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_data",
+          "value": "float",
+          "doc": "Regularization of the class covariances under 'svd'."
+        },
+        {
+          "name": "priors",
+          "type": "number_list",
+          "default": null,
+          "length_rule": "classes",
+          "length_text": "mojolearn: QuadraticDiscriminantAnalysis: number of priors must match number of classes",
+          "nonnegative_text": "mojolearn: QuadraticDiscriminantAnalysis: priors must be non-negative",
+          "pack": {
+            "count_word": 12,
+            "tail": true
+          },
+          "kind_texts": [
+            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "",
+            ""
+          ],
+          "stage": "fit_data",
+          "value": "array|None",
+          "doc": "Class priors (nonnegative); None uses the class frequencies."
+        },
+        {
+          "name": "store_covariance",
+          "type": "truthy",
+          "default": false,
+          "pack": {
+            "word": 5
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_data",
+          "value": "bool",
+          "doc": "Store each class covariance in covariance_."
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.0001,
+          "pack": {
+            "word": 4
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_data",
+          "value": "float",
+          "doc": "A class whose scalings are not all above tol is rejected (its covariance is not full rank)."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:labels[n]"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "I32[n]",
+          "role": "class_codes"
+        },
+        {
+          "name": "predict_proba",
+          "op": "PREDICT_PROBA",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,k]"
+        },
+        {
+          "name": "predict_log_proba",
+          "op": "PREDICT_LOG_PROBA",
+          "query": 1,
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,k]"
+        },
+        {
+          "name": "predict_joint_log_proba",
+          "op": "PREDICT_JOINT_LOG_PROBA",
+          "query": 2,
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,k]"
+        },
+        {
+          "name": "decision_function",
+          "op": "DECISION",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,c]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:labels[n]"
+          ],
+          "output": "F64"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "classes_",
+          "labels": true,
+          "shape": "[k]",
+          "dtype": "labels",
+          "doc": "Class labels."
+        },
+        {
+          "name": "means_",
+          "block": "FAMILY",
+          "shape": "[k,d]",
+          "dtype": "F32",
+          "doc": "Class means."
+        },
+        {
+          "name": "priors_",
+          "block": "FAMILY+1",
+          "row": 0,
+          "shape": "[k]",
+          "dtype": "F32",
+          "doc": "Class priors used."
+        },
+        {
+          "name": "rotations_",
+          "block": "FAMILY+12",
+          "shape": "[k,d,d]",
+          "dtype": "F32",
+          "doc": "Per class, the eigenvectors of its covariance."
+        },
+        {
+          "name": "scalings_",
+          "block": "FAMILY+13",
+          "shape": "[k,d]",
+          "dtype": "F32",
+          "doc": "Per class, the variances along those eigenvectors."
+        },
+        {
+          "name": "covariance_",
+          "block": "FAMILY+7",
+          "shape": "[k,d,d]",
+          "dtype": "F32",
+          "doc": "Per class covariance, when store_covariance=True."
+        },
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "Number of columns seen in fit."
+        }
+      ]
+    }
+  ],
+  "stages": "LDA device: construct (lda_native_initialize); QDA device: fit (the first data operation's route, prep_classify_native_door.mojo:393). Then, at fit before X (discriminant_member_words with defer_tail, in this order): QDA covariance_estimator (not None: refused first); solver; shrinkage with 'svd'; LDA covariance_estimator with 'svd', with a nonzero shrinkage, then any non-None; the shrinkage value; LDA n_components. Then X, y and the class-count refusals (core/discriminant_member.mojo :374 / :444, and the C path's core/classify_xprep_admit.mojo `discriminant_admit_counts` before the fit_data stage). Then fit_data (discriminant_member_words_tail): LDA 'svd' tol, priors (count, then values), LDA 'svd' store_covariance; QDA 'svd' reg_param, priors, store_covariance, tol."
+}
