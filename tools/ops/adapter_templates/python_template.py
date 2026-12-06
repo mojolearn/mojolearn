@@ -68,7 +68,9 @@ RUNTIME_METHODS = {"close", "get_params", "set_params", "fitted_digest", "digest
 # The names the package defines (python_capi/mojolearn_capi/__init__.py): an estimator, a top-level function or
 # constant, or a module of the same name is refused.
 RUNTIME_NAMES = {"Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
-                 "core_text", "core_version", "estimator_names", "__version__"}
+                 "core_text", "core_version", "estimator_names", "__version__",
+                 # lane AUDIT-A3-PYTHON: the package's `exceptions` module (the old package's mojolearn.exceptions)
+                 "exceptions"}
 # the inputs the runtime passes (X, y, sample_weight; partial_fit's classes as its keyword); a method argument of
 # another name is not a keyword name
 INPUT_NAMES = ("X", "y", "sample_weight", "classes")
@@ -521,8 +523,15 @@ def old_layout():
                     sk = found
     except (OSError, SyntaxError):
         pass
-    for module, where in lazy.items():
-        if where is not None or module.startswith("_") or not module.isidentifier():
+    modules = [m for m, where in lazy.items() if where is None]
+    # lane AUDIT-A3-PYTHON: the public module FILES too (naive_bayes.py, gaussian_process.py, tree/...: scikit-learn's
+    # modules the package added as their own files, importable as mojolearn.naive_bayes without a _LAZY_NAMES entry)
+    for path in sorted(OLD_PKG.iterdir()) if OLD_PKG.is_dir() else ():
+        stem = path.stem if path.suffix == ".py" else (path.name if (path / "__init__.py").is_file() else None)
+        if stem and stem not in modules and stem != "__init__":
+            modules.append(stem)
+    for module in modules:
+        if module.startswith("_") or not module.isidentifier():
             continue
         names = {n for n, w in lazy.items() if w == "." + module}
         names |= set(sk.get(module, ()))

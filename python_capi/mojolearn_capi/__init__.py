@@ -68,6 +68,16 @@ for _module, _names in (list(_functions.FUNCTIONS.items()) + list(_constants.CON
         setattr(_m, _n, _v)
         _m.__all__.append(_n)
 
+# the old package's `mojolearn.exceptions` (its NotFittedError, which is this package's: `from mojolearn.exceptions import
+# NotFittedError` keeps catching what an estimator raises)
+exceptions = _types.ModuleType(__name__ + ".exceptions", "The exceptions of the package.")
+exceptions.NotFittedError = NotFittedError
+exceptions.UndefinedMetricWarning = UndefinedMetricWarning
+exceptions.MojolearnError = MojolearnError
+exceptions.__all__ = ["NotFittedError", "UndefinedMetricWarning", "MojolearnError"]
+_sys.modules[exceptions.__name__] = exceptions
+_public.append("exceptions")
+
 __all__ = _public
 for _k in ("_module", "_names", "_m", "_name", "_n", "_ns", "_v", "_parent", "_path", "_part", "_full",
            "_estimator_modules"):

@@ -642,6 +642,12 @@ def test_the_old_module_layout():
     if "Ridge" in gen.ESTIMATORS and "linear_model" in gen.MODULES:
         from mojolearn_capi.linear_model import Ridge
         assert Ridge is ml.Ridge
+    # lane AUDIT-A3-PYTHON: the old package's own public module files (naive_bayes.py) and its exceptions module
+    if "GaussianNB" in gen.ESTIMATORS:
+        from mojolearn_capi.naive_bayes import GaussianNB
+        assert GaussianNB is ml.GaussianNB
+    from mojolearn_capi.exceptions import NotFittedError
+    assert NotFittedError is ml.NotFittedError
 
 
 def test_a_functions_outputs_as_python_returns_them():
