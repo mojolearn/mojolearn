@@ -55,6 +55,7 @@ const _CLASSES_LABELS = Int64(-1)
 # constants file generated before they were in the manifest still packs them
 const _VALUE_DATETIMES = Int64(13)
 const _VALUE_CALLABLE = Int64(14)
+const _LENT_MIN_ELEMENTS = 64              # MOJOLEARN_LENT_MIN_ELEMENTS: the smallest ARRAY the core borrows
 # the RESULT fields that carry its warnings (mojolearn_result_notice reads them): never an output of the call
 const _NOTICE_FIELDS = ("notices", "notice_categories")
 const _OP_FIT = Int64(3)
@@ -673,8 +674,8 @@ function _keywords(kwargs, types::Dict{String,String}, positions = ())
     return v
 end
 
-# LENT VALUES (ABI 11, decision (q); capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): every ARRAY / INTEGERS value of a
-# construction or of set_params! is lent for the state's life: its kind carries the flag (the manifest's
+# LENT VALUES (ABI 11, decision (q); capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): every ARRAY value of at least 64
+# elements of a construction or of set_params! is lent for the state's life: its kind carries the flag (the manifest's
 # value_flags.lent; 0 for a manifest without it: nothing changes) and the buffer it points into is returned, by name,
 # for the model to hold (`Estimator.lent`). A Vector{Float64} / Vector{Int64} the caller gave is that buffer (no copy);
 # any other array was converted once by `_pack!` and the model holds the copy. Do not modify an array a model was given.
@@ -682,8 +683,11 @@ function _lend!(v::_Named)
     held = Dict{String,Any}()
     _VALUE_LENT == 0 && return held
     for i in eachindex(v.kinds)
-        # (the header's three lendable kinds: ARRAY, INTEGERS, DATETIMES; a DATETIMES value's buffer is its one copy)
-        if v.kinds[i] == _VALUE.array || v.kinds[i] == _VALUE.integers || v.kinds[i] == _VALUE_DATETIMES
+        # lane LENT's rule (wiring-contracts.md "## LENT" (1)): the core borrows only an ARRAY of >= 64 float64 elements,
+        # contiguous row-major: `_pack!` hands exactly that (the caller's Vector{Float64} itself, else the one row-major
+        # Float64 copy of a Matrix, a view or another eltype), which the model keeps. A smaller ARRAY, and INTEGERS /
+        # DATETIMES (the flag would mean a copy there), go unflagged: the core copies them once, nothing is held
+        if v.kinds[i] == _VALUE.array && length(v.tuples[i]) >= _LENT_MIN_ELEMENTS
             v.kinds[i] |= _VALUE_LENT
             held[v.keys[i]] = v.tuples[i]
         end
@@ -1677,6 +1681,9 @@ function _state_attribute(m::Estimator, h::Int64, name::AbstractString)
     for (i, (c, hd, f)) in enumerate(zip(classes, hs, fs))
         try
             push!(models, _model(Estimator{c}, hd, f, Pair{Symbol,Any}[]))
+            # a state handed out of a lent state (MixedLM Results.model, a nested clone) borrows the same memory
+            # (lane LENT rule (2)): it keeps the parent's lent buffers too
+            merge!(models[end].lent, m.lent)
         catch
             for j in i+1:length(hs)
                 ccall(_fp_member_free[], Int64, (Int64, Int64), fs[j], hs[j])
@@ -1846,6 +1853,16 @@ function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
         _check("estimator_get_param", rc)
     end
     kd = kind[]
+    # lane LENT rule (3): a LENT value answers *handle = the address this model lent; then the value is the caller's own
+    # object (Python's get_params returns the same object), no element read. Not for a position parameter (its value
+    # went 0-based as a copy, and get_params converts what it returns in place)
+    if kd == _VALUE.array && handle[] != 0 && !(k in _position_params(typeof(m)))
+        held = get(m.lent, k, nothing)
+        if held !== nothing && UInt(pointer(held)) == reinterpret(UInt64, handle[])
+            i = findfirst(p -> String(first(p)) == k, m.params)
+            i === nothing || return last(m.params[i])
+        end
+    end
     kd == _VALUE.int && return integer[]
     kd == _VALUE.float && return number[]
     kd == _VALUE.bool && return number[] != 0
