@@ -642,7 +642,7 @@ comptime MEMBER_X_COO = 288230376151711744
 #: option words, spec C22), 2^32 XDECOMP_CODER_LENT, 2^33 XDECOMP_MDS_INIT_LENT, 2^35 MEMBER_FAMILY_QUERY (core: a
 #: method's query, spec C24), 2^47 XDECOMP_DEVICE_RELEASE, 2^48 XDECOMP_MANI_EXPORT_DEVICE, 2^51 MANIFOLD_FIT_IVF /
 #: XDECOMP_LDA_PERPLEXITY, 2^52 XDECOMP_MCD_SUPPORT_GIVEN, 2^53 XDECOMP_MCD_MAHALANOBIS, 2^56 TSNE_FIT_RESOLVE
-#: (x_ann/tsne_member.mojo) / XDECOMP_ISO_RECON / MANIFOLD_GRAPH_OUT, 2^57 KERNEL_RIDGE_Y_TESTED
+#: (x_ann/tsne_member.mojo) / XDECOMP_ISO_RECON / MANIFOLD_GRAPH_OUT / KERNEL_RIDGE_Y_TESTED
 #: (core/kernel_family_admit.mojo: set by the core admission), 2^58 MEMBER_X_COO; the bits named for one member
 #: family are read by that member only. A C caller sets none of them: capi/mojolearn_core_capi.mojo refuses a
 #: nonzero fit `flags` in words, and a call's flags are its query field only (ABI 8). Next free: 2^59.

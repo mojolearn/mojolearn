@@ -63,7 +63,7 @@ comptime KERNEL_WEIGHTS_ZERO: StaticString = "Sample weights must contain at lea
 #: `_fit`; core/member_abi.mojo's family-local note gives 2^57 as the next free bit): y was tested finite by
 #: `kernel_ridge_admit_fit` in the door's words, so the member does not scan y a second time (lane afam1-b: ONE
 #: pass over y on the C path). 0 (the default, every existing caller): the member tests y itself, in its own words.
-comptime KERNEL_RIDGE_Y_TESTED = 144115188075855872
+comptime KERNEL_RIDGE_Y_TESTED = 72057594037927936  # 2^56, family-local (2^57 is a reserved shared value: tools/ops/check_hand_numbers.py)
 
 
 def kernel_family_fit_flags(family: Int) -> Int:

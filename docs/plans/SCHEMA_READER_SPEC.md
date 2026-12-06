@@ -551,7 +551,7 @@ NOT this pass: gp_kernel, split_constraints, index_list, numbers_any (4.2).
 | 2^51 | MANIFOLD_FIT_IVF (core/manifold_member.mojo:171); XDECOMP_LDA_PERPLEXITY (:384) | | family-local (two families) |
 | 2^52 / 2^53 | XDECOMP_MCD_SUPPORT_GIVEN / XDECOMP_MCD_MAHALANOBIS | :351 / :361 | family-local |
 | 2^56 | TSNE_FIT_RESOLVE (x_ann/tsne_member.mojo:75); XDECOMP_ISO_RECON (:425); MANIFOLD_GRAPH_OUT (manifold_member.mojo:198) | | family-local |
-| 2^57 | KERNEL_RIDGE_Y_TESTED | core/kernel_family_admit.mojo:66 | core admission (C30) |
+| 2^56 | KERNEL_RIDGE_Y_TESTED | core/kernel_family_admit.mojo:66 | core admission (C30) |
 | 2^58 | the typed-core-L4 bit | core/member_abi.mojo:623 | family-local |
 - THE C ENTRY MASKS (READER, capi/mojolearn_core_capi.mojo:254 member_fit, :305 member_call): caller flags are
   ANDed with the documented caller mask (member_fit: 0; member_call: the query field, C24) before core sets its own;
