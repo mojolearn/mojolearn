@@ -41,13 +41,18 @@ PINNED DECISIONS (the family's hazard rows; docs/families/seqmc.md):
   draws           seqmc/streams.mojo: initial (filter, SEQ_INIT, j dx + d), move (filter, SEQ_MOVE, (t N + j) dx + d),
                   resampling (filter, SEQ_RESAMPLE, t) systematic or t N + j stratified
 
-ONE DISPATCHER, ONE TABLE. `pf_unit(op, u, t, cur, tab)` runs unit u of step `op`; `tab` is the Int64 table of
-sizes, options and buffer addresses (PT_* below; host addresses on the host column, device addresses in a device
-buffer on the device), so the host's split and the device's one kernel call the same bodies.
+ONE DISPATCHER, ONE TABLE. `pf_unit(op, u, t, cur, tab)` runs unit u of step `op`; `tab` (`PfTab`) is the Int64
+table of sizes, options and buffer places (PT_* below), so the host's split and the device's one kernel call the same
+bodies. A buffer's place is its host address on the host column; on the device it is the buffer's WORD OFFSET in the
+column's one float32 slab or one int32 slab, whose pointers are kernel arguments (`PfTab.fb`, `PfTab.ib`). A device
+pointer is never rebuilt from an Int: in a kernel that is an inttoptr into the generic address space, which Metal's
+AIR does not have, and on the Apple GPU every table read hit the wrong memory (lane tfix3-a, 2026-12-06; the
+weights came out flat, log N, and the GPU and CPU columns disagreed; x_linear/team.mojo `Team` has the same rule).
 
 Typed Mojo only; no Python, no allocation, no launch.
 """
 from std.memory import bitcast
+from std.sys.info import is_gpu
 from seqmc.arith import (
     F32P, I32P, I64P, f32p, i32p, ml, ad, sb, dv, ex, lg, sq, at2, wrap_angle, tree_sum, mx, LOG_2PI,
 )
@@ -92,10 +97,12 @@ comptime PT_AUX = 6
 comptime PT_SCHEME = 7
 comptime PT_SEED = 8
 comptime PT_ESSMIN = 9     # the float32 bits of ESSrmin
-comptime PT_UT = 10        # the user transition plan's address (0: the built-in transition)
-comptime PT_UO = 11        # the user observation plan's address (OBS_USER)
+comptime PT_UT = 10        # the user transition plan's place (read only when PT_HAS_UT)
+comptime PT_UO = 11        # the user observation plan's place (OBS_USER)
 comptime PT_USCR = 12      # the user programs' scratch (PT_UW words per particle)
 comptime PT_UW = 13
+comptime PT_HAS_UT = 14    # 1: a user transition program (PT_UT), 0: the built-in transition
+comptime PT_HAS_UO = 15    # 1: a user observation program (PT_UO)
 comptime PT_X0 = 16
 comptime PT_X1 = 17
 comptime PT_LW = 18
@@ -145,18 +152,48 @@ comptime PF_OP_VARTAKE = 15     # B
 comptime PF_OP_FINAL = 16       # B N
 
 
-@always_inline
-def _fp(tab: I64P, slot: Int) -> F32P:
-    return f32p(Int(tab[slot]))
+@fieldwise_init
+struct PfTab(ImplicitlyCopyable, Movable):
+    """The table of one request and, on the device, the two slabs its buffer places are offsets into (the module
+    docstring). Fields hold MutUntrackedOrigin pointers (a struct field cannot expose AnyOrigin, AGENTS.md part 6);
+    on the host column `fb` and `ib` are never read."""
+    var t: MutPointer[Int64, MutUntrackedOrigin]
+    var fb: MutPointer[Float32, MutUntrackedOrigin]
+    var ib: MutPointer[Int32, MutUntrackedOrigin]
+
+    @always_inline
+    def __getitem__(self, slot: Int) -> Int64:
+        return self.t[slot]
 
 
 @always_inline
-def _ip(tab: I64P, slot: Int) -> I32P:
-    return i32p(Int(tab[slot]))
+def pf_tab(tab: I64P, fb: F32P, ib: I32P) -> PfTab:
+    """The table of a launch: the table words and the two slabs (kernel arguments on the device; on the host any
+    pointers, unread)."""
+    return PfTab(tab.unsafe_origin_cast[MutUntrackedOrigin](), fb.unsafe_origin_cast[MutUntrackedOrigin](),
+                 ib.unsafe_origin_cast[MutUntrackedOrigin]())
 
 
 @always_inline
-def _ti(tab: I64P, slot: Int) -> Int:
+def _fp(tab: PfTab, slot: Int) -> F32P:
+    """Buffer `slot`: the slab pointer plus its word offset on a GPU (no pointer rebuilt from an Int in a kernel),
+    its host address on the host."""
+    comptime if is_gpu():
+        return (tab.fb + Int(tab.t[slot])).unsafe_origin_cast[MutAnyOrigin]()
+    else:
+        return f32p(Int(tab.t[slot]))
+
+
+@always_inline
+def _ip(tab: PfTab, slot: Int) -> I32P:
+    comptime if is_gpu():
+        return (tab.ib + Int(tab.t[slot])).unsafe_origin_cast[MutAnyOrigin]()
+    else:
+        return i32p(Int(tab.t[slot]))
+
+
+@always_inline
+def _ti(tab: PfTab, slot: Int) -> Int:
     return Int(tab[slot])
 
 
@@ -232,13 +269,13 @@ def search_body(cdf: F32P, n: Int, target: Float32) -> Int:
 
 
 @always_inline
-def _user_scr(tab: I64P, u: Int) -> F32P:
+def _user_scr(tab: PfTab, u: Int) -> F32P:
     return _fp(tab, PT_USCR) + u * _ti(tab, PT_UW)
 
 
 @always_inline
 def user_move_body(xin: F32P, xout: F32P, dx: Int, seed: UInt64, stream: UInt64, first: UInt64, draw: Bool,
-                   scr: F32P, tab: I64P, u: Int):
+                   scr: F32P, tab: PfTab, u: Int):
     """x' = the user's transition program at (x, z): z_d is draw first + d of the stream (the built-in move's
     words), or 0 for the look-ahead point; the inputs are staged in scr[0, 2 dx)."""
     for d in range(dx):  # small-loop(state dimensions)
@@ -248,7 +285,7 @@ def user_move_body(xin: F32P, xout: F32P, dx: Int, seed: UInt64, stream: UInt64,
 
 
 @always_inline
-def model_logp(x: F32P, y: F32P, mp: F32P, dx: Int, dy: Int, scr: F32P, tab: I64P, u: Int) -> Float32:
+def model_logp(x: F32P, y: F32P, mp: F32P, dx: Int, dy: Int, scr: F32P, tab: PfTab, u: Int) -> Float32:
     """log p(y | x): the user's observation program (OBS_USER; inputs staged in scr[0, dx + dy)) or the built-in
     `obs_logp_body`."""
     var obs = _ti(tab, PT_OBS)
@@ -265,7 +302,7 @@ def model_logp(x: F32P, y: F32P, mp: F32P, dx: Int, dy: Int, scr: F32P, tab: I64
 
 
 @always_inline
-def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: I64P):
+def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: PfTab):
     """Unit u of step `op` at time t; `cur` (0 or 1) names the particle buffer holding the current particles."""
     var nb = _ti(tab, PT_B)
     var n = _ti(tab, PT_N)
@@ -319,7 +356,7 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: I64P):
         var le = Float32(0.0)
         if t > 0 and tab[PT_AUX] != Int64(0):
             var m = scr + 12
-            if tab[PT_UT] != Int64(0):
+            if tab[PT_HAS_UT] != Int64(0):
                 user_move_body(xc + u * dx, m, dx, seed, UInt64(0), UInt64(0), False, scr, tab, u)
             else:
                 mean_body(xc + u * dx, m, mp, dx, scr)
@@ -356,7 +393,7 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: I64P):
         if t == 0:
             for d in range(dx):  # small-loop(state dimensions)
                 dst[d] = src[d]
-        elif tab[PT_UT] != Int64(0):
+        elif tab[PT_HAS_UT] != Int64(0):
             user_move_body(src, dst, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), True, scr, tab, u)
         else:
             move_body(src, dst, mp, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), scr)
@@ -395,7 +432,7 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: I64P):
 
 
 @always_inline
-def _filter_step(op: Int, b: Int, t: Int, tab: I64P, n: Int, dx: Int, slab: F32P, log_n: Float32):
+def _filter_step(op: Int, b: Int, t: Int, tab: PfTab, n: Int, dx: Int, slab: F32P, log_n: Float32):
     """The per-filter steps: each reads row 0 of its group of the slab (the row tree's result)."""
     var nt = _ti(tab, PT_T)
     if op == PF_OP_TAKE:
