@@ -166,12 +166,19 @@ that is already queued or running is left to finish: never cancel a job without 
 
 - **The contract (Andrew, 2026-10-13).** In `identical` mode the same bits come out on Apple, NVIDIA and AMD GPUs
   within one version. Identity is decided by the output hash each run already stores.
-- **Bits may change between versions (Andrew, 2026-11-05, restated 2026-11-08 and 2026-11-12).** Bits must be
+- **Bits may change between versions (Andrew, 2026-11-05, restated 2026-11-08, 2026-11-12 and 2026-12-06).** Bits must be
   consistent across VENDORS within one version. That is the whole bits rule: nothing is ever held, compared or
   re-verified for matching an older version's bits. Never hold a performance fix, a correctness fix, a smaller fixture, a
   better fold order, a refactor or a cleanup because it changes an older version's bits. "Keeps the old bits" is
   never a reason to keep a duplicate path, a slower kernel or a serial fold. Change every vendor column and the host
   column together, then record the new reference in the release's one verification.
+- **Bits and verify references change freely from version to version (Andrew, 2026-12-06).** The only bits
+  requirement is that the same version gives the same bits across GPUs (and the host column). A change of bits
+  against an older version is never a cost, never a risk to weigh and never a reason to delay, split or
+  re-plan a change, and no report lists it as one. Verify references are not fixed: they change whenever a lane
+  is re-recorded, and "the references move" is never an objection to a change. A change of a default, a
+  parameter or an API to what people expect needs no timing run ("Measurement is ad hoc": a measurement happens
+  only when Andrew asks for it); only a claim about speed needs a measurement.
 - **The CPU column is required (Andrew, 2026-11-09; where and when: 2026-12-01).** It is recorded once, from the
   CPU-only wheel, on whatever machine is free and at hand (the laptop, a GitHub runner, the CPU side of a box). It
   does not have to be first and does not have to be GitHub. The GPU columns are checked against it. The public
