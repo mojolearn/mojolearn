@@ -6,7 +6,9 @@ clustering.
 **THIS IS THE ENTRY THE PYTHON PACKAGE USES.**
 `bindings/_mojolearn_solver.mojo` calls `linkage_fit_host` and
 `python/mojolearn/_hierarchy_impl.py` calls that, so everything below is what
-a `mojolearn.AgglomerativeClustering().fit(X)` actually runs. The shape is
+a `mojolearn.AgglomerativeClustering(linkage='single').fit(X)` actually runs
+(the default linkage is 'ward' since 2026-12-06: the x_cluster tree route,
+`x_cluster/agglo.mojo`, not this entry). The shape is
 `dbscan/estimator.mojo`'s: host pointers in, device buffers owned here for
 exactly one call, results read back, nothing retained.
 

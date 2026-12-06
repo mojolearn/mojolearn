@@ -25,7 +25,6 @@
   {"kind": "default", "name": "algorithm", "class": ["KNeighbors*", "NearestNeighbors"], "reason": "Exact brute force on the GPU is the only kNN search here ('auto' means 'brute'); scikit-learn's 'auto' picks a CPU tree."},
   {"kind": "default", "name": "metric", "class": ["KNeighbors*", "NearestNeighbors"], "reason": "'euclidean' is scikit-learn's default 'minkowski' with p=2, the same distance; Mojolearn names it directly."},
   {"kind": "default", "class": "DBSCAN", "name": "algorithm", "reason": "'rbc' (exact random ball cover, cuML) is Mojolearn's GPU neighborhood search; scikit-learn's 'auto' picks a CPU tree."},
-  {"kind": "default", "class": "AgglomerativeClustering", "name": "linkage", "reason": "Single linkage is the GPU (Boruvka minimum spanning tree) route, as in cuML; 'ward' is accepted but is not the default route. Changing the default changes the clustering: an A/B, not a rename."},
   {"kind": "default", "class": ["ElasticNet", "Lasso"], "name": "tol", "reason": "cuML's default for the float32 coordinate descent; scikit-learn's 1e-4 is a float64 tolerance. Changing it changes iteration counts and results: an A/B, not a rename."},
   {"kind": "default", "class": "LogisticRegression", "name": "solver", "reason": "Only 'qn' (the GPU quasi-Newton solver, cuML's name) exists; scikit-learn's 'lbfgs' is a CPU SciPy solver."},
   {"kind": "default", "class": "LogisticRegression", "name": "max_iter", "reason": "cuML's default for the float32 quasi-Newton solver. Changing it changes results on unconverged fits: an A/B, not a rename."},

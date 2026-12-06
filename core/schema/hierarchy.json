@@ -2,7 +2,7 @@
   "family": "HIERARCHY",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "bindings/mojolearn/_hierarchy_impl.py AgglomerativeClustering.__init__ (n_clusters=2, *, metric='euclidean', connectivity=None, linkage='single', c=15, memory=None, compute_full_tree='auto', distance_threshold=None, compute_distances=False, prediction_data=False): stores. Fit: bindings/cfb_agglo_door.mojo:192 (X admitted first), bindings/member_hierarchy_boundary_door.mojo:784 `agglo_public_fit`: bindings/cfb_agglo_validate_unpack.mojo:33 `_agglo_validate` (linkage, connectivity, metric, the ward / metric pair, c, memory, compute_full_tree, the n_clusters / distance_threshold choice, the threshold / full-tree pair, compute_distances; texts in cluster/cfb_agglo_run.mojo (core) and the door), then prediction_data (exact bool), then n_clusters by PyNumber_Long and distance_threshold by PyNumber_Float (bindings/agglo_native_boundary_door.mojo:107/:118; their refusals deferred until after the route's checks), then the rows and the solver / tree checks (cluster/cfb_agglo_run.mojo). NEW words: hierarchy/hierarchy_member.mojo (17 + data).",
+  "source": "bindings/mojolearn/_hierarchy_impl.py AgglomerativeClustering.__init__ (n_clusters=2, *, metric='euclidean', connectivity=None, linkage='ward', c=15, memory=None, compute_full_tree='auto', distance_threshold=None, compute_distances=False, prediction_data=False): stores. Fit: bindings/cfb_agglo_door.mojo:192 (X admitted first), bindings/member_hierarchy_boundary_door.mojo:784 `agglo_public_fit`: bindings/cfb_agglo_validate_unpack.mojo:33 `_agglo_validate` (linkage, connectivity, metric, the ward / metric pair, c, memory, compute_full_tree, the n_clusters / distance_threshold choice, the threshold / full-tree pair, compute_distances; texts in cluster/cfb_agglo_run.mojo (core) and the door), then prediction_data (exact bool), then n_clusters by PyNumber_Long and distance_threshold by PyNumber_Float (bindings/agglo_native_boundary_door.mojo:107/:118; their refusals deferred until after the route's checks), then the rows and the solver / tree checks (cluster/cfb_agglo_run.mojo). NEW words: hierarchy/hierarchy_member.mojo (17 + data).",
   "estimators": [
     {
       "name": "AgglomerativeClustering",
@@ -17,7 +17,7 @@
         {
           "name": "linkage",
           "type": "enum",
-          "default": "single",
+          "default": "ward",
           "pack": {"word": 3},
           "spellings": {"ward": 0, "complete": 1, "average": 2, "single": 3},
           "enum_text": "linkage must be one of ['average', 'complete', 'single', 'ward'], got {repr}",
@@ -30,7 +30,8 @@
           ],
           "stage": "fit_xy",
           "value": "str",
-          "doc": "Merge criterion."
+          "note": "Default 'ward', scikit-learn's (Andrew, 2026-12-06; it was 'single', cuML's): a default fit takes the x_cluster tree route; only 'single' with a euclidean metric and no connectivity matrix, threshold or merge distances takes the Boruvka solver route, and only 'single' with a euclidean metric predicts.",
+          "doc": "Merge criterion. Only 'single' can predict."
         },
         {
           "name": "connectivity",
@@ -147,7 +148,7 @@
           ],
           "stage": "fit_xy",
           "value": "bool",
-          "doc": "Keep a copy of the training rows so that `predict` and `save` work."
+          "doc": "Keep a copy of the training rows so that `predict` and `save` work (only with linkage='single' and the 'euclidean' or 'l2' metric)."
         },
         {
           "name": "n_clusters",
@@ -169,7 +170,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels", "note": "Refusals at predict, raised by the member (hierarchy/hierarchy_member.mojo `_predict`) and both Python doors, one text each in core (cluster/cfb_agglo_run.mojo): a fitted linkage / metric with no predict rule (the default linkage 'ward' included): AGGLO_PREDICT_RULE_TEXT = \"NotImplementedError: mojolearn AgglomerativeClustering.predict: only linkage='single' with metric='euclidean' or 'l2' has a predict rule (the cluster of the nearest training row, DEVIATION 2740); fit with AgglomerativeClustering(linkage='single', prediction_data=True) to predict\"; then no stored rows: AGGLO_NO_PREDICTION_DATA_TEXT = \"mojolearn AgglomerativeClustering.predict: prediction data was not stored. Fit with AgglomerativeClustering(linkage='single', prediction_data=True)\". A fit with prediction_data=True and a linkage that cannot predict is accepted and keeps no rows (agglo_x_predicts)."}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
