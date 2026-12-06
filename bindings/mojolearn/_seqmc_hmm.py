@@ -7,7 +7,7 @@ bindings/seqmc_hmm_door.mojo), which reads the inputs, runs seqmc/hmm.mojo on th
 publishes the results.
 """
 from ._seqmc_door import CALL as _CALL, CONTEXT as _CONTEXT, HMM_FIT, HMM_INFER, GET_PARAMS, SET_PARAMS
-from ._mode import CheckMixin as _CheckMixin
+from ._mode import CheckMixin as _CheckMixin, SklearnTagsMixin as _SklearnTagsMixin
 from . import _digest_fields
 from . import _digest_rows_seqmc  # noqa: F401 - the family's digest rows, before any class (lane cov-nf-a)
 
@@ -66,6 +66,11 @@ class _BaseHMM:
     # check could not build its CPU side from the fitted state. Nothing per call.
     digest_ = vars(_CheckMixin)["digest_"]
     training_digest_ = vars(_CheckMixin)["training_digest_"]
+    # scikit-learn's tag protocol and fitted test (lane tfix-c, 2026-12-05): the two methods of _mode.SklearnTagsMixin,
+    # taken as the digest properties are, so `clone`, `Pipeline`, `GridSearchCV` and `check_is_fitted` accept the
+    # model as they accept hmmlearn's (an sklearn BaseEstimator). Read only when scikit-learn asks; nothing per call.
+    __sklearn_tags__ = vars(_SklearnTagsMixin)["__sklearn_tags__"]
+    __sklearn_is_fitted__ = vars(_SklearnTagsMixin)["__sklearn_is_fitted__"]
 
     def fit(self, X, lengths=None):
         """Estimate the parameters by Baum-Welch (expectation-maximization).

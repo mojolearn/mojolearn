@@ -10,7 +10,7 @@
 """Random survival forests."""
 from . import _backend as _rsf_backend
 from . import _native_family_bridge as _rsf_bridge
-from ._mode import CheckMixin
+from ._mode import CheckMixin, SklearnTagsMixin
 
 __all__ = ["RandomSurvivalForest"]
 
@@ -114,6 +114,12 @@ class RandomSurvivalForest(CheckMixin):
         self.max_leaf_nodes = max_leaf_nodes
         self.min_impurity_decrease = min_impurity_decrease
         self.device = device
+
+    # scikit-learn's tag protocol and fitted test (lane tfix-c, 2026-12-05): the two methods of _mode.SklearnTagsMixin,
+    # taken without its subclass hooks, so `clone`, `Pipeline`, `GridSearchCV` and `check_is_fitted` accept the forest
+    # as they accept scikit-survival's (an sklearn BaseEstimator). Read only when scikit-learn asks; nothing per call.
+    __sklearn_tags__ = vars(SklearnTagsMixin)["__sklearn_tags__"]
+    __sklearn_is_fitted__ = vars(SklearnTagsMixin)["__sklearn_is_fitted__"]
 
     def get_params(self, deep=True):
         """The estimator's parameters, by name.
