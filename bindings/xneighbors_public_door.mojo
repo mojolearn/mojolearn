@@ -40,6 +40,9 @@ SERIAL BY NATURE: one public call; the kernels run inside the member.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+# (the member fits / transforms there run with the GIL released, so their entries never change the GIL state)
+from bindings.device_work_released import DeviceWorkReleased
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_pack import family_field
 from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready
@@ -316,7 +319,7 @@ def _achi2_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
             call.fit_output = MEMBER_OP_TRANSFORM
             if sparse:
                 call.flags |= MEMBER_DST_NONZEROS
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -363,7 +366,7 @@ def _achi2_public_transform(model: PythonObject, args: PythonObject, context: Py
     if sparse:
         call.flags |= MEMBER_DST_NONZEROS
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -495,7 +498,7 @@ def _schi2_public_transform(model: PythonObject, args: PythonObject, context: Py
     call.x = MemberMatrix(_semi_at(x), n, d)
     call.dst = MemberMatrix(_semi_at(dst), n, components)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -536,7 +539,7 @@ def _schi2_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
     var call = member_new(plan)
     try:
         call.x = MemberMatrix(_semi_at(x), n, d)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -758,7 +761,7 @@ def _lof_public_fit(model: PythonObject, args: PythonObject, context: PythonObje
         if labels:
             call.dst = MemberMatrix(Int(py=classical_address(dst)), n, 1, MEMBER_I64)
             call.fit_output = MEMBER_OP_PREDICT
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -845,7 +848,7 @@ def _lof_public_query(model: PythonObject, args: PythonObject, context: PythonOb
         call.param_count = 1
         call.flags = XN_LOF_OFFSET_GIVEN
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, operation, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1104,7 +1107,7 @@ def _oc_public_fit(model: PythonObject, binding: PythonObject, source: PythonObj
         call.x = MemberMatrix(request.x, request.rows, request.features)
         if request.weighted:
             call.weights = MemberMatrix(request.weights, request.rows, 1)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1166,7 +1169,7 @@ def _oc_public_query(model: PythonObject, binding: PythonObject, source: PythonO
     call.x = MemberMatrix(Int(py=classical_address(q)), nq, Int(py=q.shape[1]))
     call.dst = MemberMatrix(result.address, nq, 1, MEMBER_I64 if labels else MEMBER_F32)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, operation, call)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1310,7 +1313,7 @@ def _imp_public_fit(model: PythonObject, args: PythonObject, context: PythonObje
     var call = member_new(plan)
     try:
         call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1438,7 +1441,7 @@ def _imp_public_transform(model: PythonObject, args: PythonObject, context: Pyth
     call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
     call.dst = MemberMatrix(Int(py=classical_address(dst)), n, width)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1532,7 +1535,7 @@ def xn_pcs_public_fit(model: PythonObject, fields: PythonObject, settings: Pytho
     var call = member_new(member)
     try:
         call.x = MemberMatrix(x_address, rows, plan.features)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(member.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1578,7 +1581,7 @@ def xn_pcs_public_transform(model: PythonObject, fields: PythonObject, settings:
     call.x = MemberMatrix(x_address, rows, cols)
     call.dst = MemberMatrix(Int(py=classical_address(dst)), rows, plan.options.components)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1817,7 +1820,7 @@ def _nc_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
         call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
         call.y = MemberMatrix(Int(py=classical_address(lab)), n, 1, MEMBER_I32)
         call.classes = count
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1887,7 +1890,7 @@ def _nc_public_predict(model: PythonObject, binding: PythonObject, source: Pytho
     call.x = MemberMatrix(Int(py=classical_address(q)), rows, Int(py=q.shape[1]))
     call.dst = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1932,7 +1935,7 @@ def _nc_public_scored(model: PythonObject, args: PythonObject, context: PythonOb
         if logarithmic:
             call.block = NC_PROBA_LOG
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, operation, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -2145,7 +2148,7 @@ def _lp_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
         call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
         call.y = MemberMatrix(Int(py=classical_address(codes)), n, 1, MEMBER_I32)
         call.classes = len(allc)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -2239,7 +2242,7 @@ def _lp_public_query(model: PythonObject, binding: PythonObject, source: PythonO
         result = _semi_out(Python.tuple(nq, c), "<f4", context)
         call.dst = MemberMatrix(Int(py=classical_address(result)), nq, c)
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT if want_labels else MEMBER_OP_PREDICT_PROBA, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -2406,7 +2409,7 @@ def _svgp_public_fit(model: PythonObject, args: PythonObject, context: PythonObj
     try:
         call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
         call.y = MemberMatrix(Int(py=classical_address(yv)), n, 1)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -2483,7 +2486,7 @@ def _svgp_public_query(model: PythonObject, args: PythonObject, which: Int, cont
             call.params = Int(noise.unsafe_ptr())
             call.param_count = 1
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -2628,7 +2631,7 @@ def _pagerank_public_fit(model: PythonObject, args: PythonObject, context: Pytho
     try:
         if not csr.present:
             call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -2740,7 +2743,7 @@ def _louvain_public_fit(model: PythonObject, args: PythonObject, context: Python
     try:
         if not csr.present:
             call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -2861,7 +2864,7 @@ def _leiden_public_fit(model: PythonObject, args: PythonObject, context: PythonO
     try:
         if not csr.present:
             call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -2979,7 +2982,7 @@ def _paga_public_fit(model: PythonObject, args: PythonObject, context: PythonObj
     try:
         if not csr.present:
             call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -3119,7 +3122,7 @@ def _phenograph_public_fit(model: PythonObject, args: PythonObject, context: Pyt
     try:
         if not csr.present:
             call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too

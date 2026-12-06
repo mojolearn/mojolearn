@@ -7,6 +7,8 @@ around the typed call. No arithmetic on data; every number comes from the
 typed kernels in x_neighbors/."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from x_neighbors.kapprox_dev import kpca_resident
 from x_neighbors.kfeat_dev import (
     kfeat_first_negative,
@@ -46,7 +48,7 @@ def kfeat_first_negative_binding(xaddr: PythonObject, n: PythonObject) raises ->
     var addr = Int(py=xaddr)
     var cnt = Int(py=n)
     var r = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         r = kfeat_first_negative(addr, cnt)
     return PythonObject(r)
 
@@ -58,7 +60,7 @@ def kfeat_schi2_fit_binding(p: PythonObject, w_out: PythonObject, off_out: Pytho
     var nc = Int(py=p[2])
     var w = Int(py=w_out)
     var off = Int(py=off_out)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         kfeat_schi2_fit(seed_word, d, nc, w, off)
     return PythonObject(0)
 
@@ -70,7 +72,7 @@ def kfeat_schi2_draw_binding(p: PythonObject, z_out: PythonObject, off_out: Pyth
     var nc = Int(py=p[2])
     var z = Int(py=z_out)
     var off = Int(py=off_out)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         kfeat_schi2_draw(seed_word, d, nc, z, off)
     return PythonObject(0)
 
@@ -80,7 +82,7 @@ def kfeat_schi2_weights_binding(z_addr: PythonObject, w_addr: PythonObject, n: P
     var z = Int(py=z_addr)
     var w = Int(py=w_addr)
     var count = Int(py=n)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         kfeat_schi2_weights(z, w, count)
     return PythonObject(0)
 
@@ -98,7 +100,7 @@ def kfeat_schi2_transform_binding(p: PythonObject, a: PythonObject, f: PythonObj
     var off = Int(py=a[3])
     var out = Int(py=a[4])
     var skew = Float64(py=f[0])
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         kfeat_schi2_transform(n, d, nc, pending, x, wz, wo, off, out, skew)
     return PythonObject(0)
 
@@ -110,7 +112,7 @@ def kfeat_schi2_fit_idn_binding(p: PythonObject, w_out: PythonObject, off_out: P
     var nc = Int(py=p[2])
     var w = Int(py=w_out)
     var off = Int(py=off_out)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         kfeat_schi2_fit_idn(seed_word, d, nc, w, off)
     return PythonObject(0)
 
@@ -122,7 +124,7 @@ def kfeat_pcs_draw_idn_binding(p: PythonObject, idx_out: PythonObject, sgn_out: 
     var total = Int(py=p[2])
     var idx = Int(py=idx_out)
     var sgn = Int(py=sgn_out)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         kfeat_pcs_draw_idn(seed_word, nc, total, idx, sgn)
     return PythonObject(0)
 
@@ -197,7 +199,7 @@ def _aux_call(op: Int, a_: PythonObject, i_: PythonObject, f_: PythonObject, na:
         p.append(Int(py=i_[k]))
     for k in range(nf):  # small-loop(the fixed scalar words of the named operation)
         f.append(Float64(py=f_[k]))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _ = xn_aux_execute(op, a, p, f)
 
 
