@@ -1,0 +1,40 @@
+# Mojolearn.jl
+
+Mojolearn for Julia: the estimators and functions of the Mojolearn core, called through its C library
+(`libmojolearn_core`). In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+
+```julia
+using Mojolearn
+X = rand(Float32, 200, 3)                    # one row per sample, one column per feature
+model = KMeans(n_clusters = 3, random_state = 7)
+fit!(model, X)                               # X goes to the core as it is: no copy, no transpose
+labels = predict(model, X)                   # Vector{Int32}, clusters numbered from 0
+centers = model.cluster_centers_             # 3 x 3 Matrix{Float32}
+fitted_digest(model)                         # 64 hex digits, the same for this fit on every column
+mojolearn_column()                           # (device = :cpu, vendor = :cpu, numeric_mode = :identical)
+close(model)                                 # optional: frees the native state now
+```
+
+## Install
+
+The package loads the core library when it is loaded. Build the library (`tools/ops/capi_build.sh`), then set:
+
+| variable | what it names |
+|---|---|
+| `MOJOLEARN_LIB_DIR` | the directory holding `libmojolearn_core.so` (Linux) or `.dylib` (macOS) |
+| `MOJOLEARN_RUNTIME_LIB_DIR` | the directory holding `libKGENCompilerRTShared` and `libAsyncRTMojoBindings` (the pixi environment's `lib`, `<repo>/.pixi/envs/default/lib`) |
+| `MOJOLEARN_LIB_NAME` | optional: `mojolearn_core` (the CPU column, the default) or `mojolearn_core_<target>_<identical\|fast>` (a GPU column, `target` = `metal`, `sm_80`, `sm_89` or `gfx942`) |
+
+```julia
+using Pkg
+Pkg.develop(path = "julia/Mojolearn.jl")     # from the repository root
+Pkg.test("Mojolearn")
+```
+
+A missing variable or library is refused when the package loads, with a message naming the variable. The package
+refuses a library of another C API version or estimator schema: regenerate the package
+(`python3 tools/ops/gen_adapters.py --lang julia`) from the checkout the library was built from.
+
+Julia 1.9 or later. No dependency beyond Julia's standard library (`Libdl`; `Test` for the tests).
+
+See [docs/index.md](docs/index.md) for the guide.
