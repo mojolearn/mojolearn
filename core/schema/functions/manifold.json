@@ -37,7 +37,7 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.manifold.functions.v1", "operation": 1, "host": "spectral/fn_entry.mojo manifold_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 1},
       "takes_estimator": true,
-      "sink": {"address": 1},
+      "entry_result": true,
       "arrays": [],
       "params": [
         {"name": "diffmap", "type": "estimator", "default": null, "required": true, "pack": {"int": 10}, "fitted": "prefit", "kind_texts": ["TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got <class '{type}'>", "TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got <class '{type}'>", "TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got <class '{type}'>", "TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got <class '{type}'>", "TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got <class '{type}'>", "TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got <class '{type}'>", "TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got <class '{type}'>", "TypeError: diffusion_pseudotime: the map must be a mojolearn.manifold.DiffusionMap, got <class '{type}'>", ""], "stage": "construct", "value": "estimator", "doc": "A fitted DiffusionMap, by its state handle (its class is checked by the entry)."},
@@ -47,7 +47,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "The computation runs where the map was fitted (this library); an explicit value must name this library's column."}
       ],
       "outputs": [
-        {"name": "pseudotime", "kind": "entry", "dtype": "F32", "doc": "The pseudotime of each node of the map (float32, one per node)."}
+        {"name": "pseudotime", "kind": "data", "entry": true, "dtype": "F32", "doc": "The pseudotime of each node of the map (float32, one per node)."}
       ],
       "conformance": {"refusal": {"param": "root", "kind": "bool", "value": true, "text": "TypeError: diffusion_pseudotime: root must be an integer, got a bool"}}
     }

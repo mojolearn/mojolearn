@@ -11,10 +11,9 @@ function entries of the graph, ANN and manifold functions.
                                    and core/member_route_rows_fam2e.mojo route the same families to: the Python
                                    door's binding on that column runs the same functions, so the bits are the door's)
   mojolearn.manifold.functions.v1  spectral/fn_entry.mojo `manifold_fn_entry_v1` (spectral_embedding,
-                                   diffusion_pseudotime). Its companion (address 2) is the column's spectral native
-                                   entry (`spectral_native_v1` over the host or the device kernels, as
-                                   core/member_route_rows_fam2d.mojo's SPECTRAL row); spectral_embedding makes its
-                                   member on the column itself (core/member_route_resolve.mojo `member_route`)
+                                   diffusion_pseudotime). No companion: spectral_embedding makes its member on the column
+                                   itself (core/member_route_resolve.mojo `member_route`), diffusion_pseudotime runs the
+                                   fitted map's own query on the map's route (audit-p3-f7)
 
 The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (p3-f7-RESULT.md WIRING LINES).
 No state (a plan holds the row it returns). Once per function per process (at its plan)."""
@@ -31,15 +30,9 @@ from x_ann.ops_entry_host import ann_ops_host_v1
 from x_ann.ops_entry_device import ann_ops_device_v1
 from umap.ops_entry_host import umap_ops_host_v1
 from umap.ops_entry_device import umap_ops_device_v1
-from spectral.spectral_native_provider import spectral_native_v1
-from spectral.spectral_native_host import SpectralHostKernels
-from spectral.spectral_native_device import SpectralDeviceKernels
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F7_ROUTE_TABLES = "mojolearn.graph.functions.v1, mojolearn.manifold.functions.v1"
-
-#: The spectral entry's address slot of the manifold request (spectral/fn_entry.mojo THE REQUEST).
-comptime _SPECTRAL_SLOT = 2
 
 
 def fn_f7_route_serves(table: String) -> Bool:
@@ -63,10 +56,7 @@ def fn_f7_route(table: String) raises -> FunctionRoute:
             route.companion(GRAPH_FN_UMAP, umap_ops_device_v1)
         return route^
     if table == MANIFOLD_FN_ABI:
-        var route = FunctionRoute(EntryRef(manifold_fn_entry_v1, entry_ref_word(m, v, MANIFOLD_FN_OPERATION_COUNT)))
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(_SPECTRAL_SLOT, spectral_native_v1[SpectralHostKernels])
-        else:
-            route.companion(_SPECTRAL_SLOT, spectral_native_v1[SpectralDeviceKernels])
-        return route^
+        # no companion (audit-p3-f7): spectral_embedding makes its member on this column and diffusion_pseudotime runs
+        # the map's own query on the map's route, so the spectral entry the lane lent at address 2 is read by nobody
+        return FunctionRoute(EntryRef(manifold_fn_entry_v1, entry_ref_word(m, v, MANIFOLD_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no graph / manifold function row for table '" + table + "'")

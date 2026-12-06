@@ -1,7 +1,7 @@
 {
   "module": "",
   "source": "lane P3-F7 FN-GRAPH (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F7 of 7.1: the 12 public graph functions of the top-level module (connected_components, shared_neighbors_graph, the five fingerprint functions, spatial_neighbors and the four spatial statistics: bindings/mojolearn/_neighbors_components.py, _neighbors_snn.py, _neighbors_fingerprint.py, _neighbors_spatial.py, _neighbors_spatial_stats.py) through the generic C function call, on the typed entry core/graph_fn_entry.mojo (the doors' sequences moved into core; ops 0-11).",
-  "note": "Every row: values are the C library's named values; dense arrays are borrowed or cast once by core/function_call.mojo; a graph argument may also be a mojolearn_sparse descriptor (CSR; its dtype word carries MOJOLEARN_LAYOUT_SPARSE: the \"sparse\" key, p3-f7-RESULT.md SHARED NEED F0-1), admitted by core/member_csr_input.mojo (the one CSR form). Data-sized results (a CSR graph, the statistics' tables) go to the RESULT through the call's sink (the \"sink\" key and the output kinds \"entry\" / \"sparse\": SHARED NEED F0-2); a sparse output NAME is the fields NAME.indptr (int64), NAME.indices (int32), NAME.data (float32), NAME.shape (int64 [2]) (docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.6). Labels are numeric (any of the four dtypes; TEXT labels: SHARED NEED F0-3). Parameter types are refused in the doors' words by the schema at construct; their values in the doors' words and order by the entry.",
+  "note": "Every row: values are the C library's named values; dense arrays are borrowed or cast once by core/function_call.mojo; a graph argument may also be a mojolearn_sparse descriptor (CSR; its dtype word carries MOJOLEARN_LAYOUT_SPARSE: the \"sparse\" key, p3-f7-RESULT.md SHARED NEED F0-1), admitted by core/member_csr_input.mojo (the one CSR form). Data-sized results (a CSR graph, the statistics' tables) go to a RESULT the entry mints (\"entry_result\": true, outputs \"entry\": true; \"sparse\": true marks a CSR output; audit-p3-f7: the one mechanism of lanes F2a S10 / F3b SN2); a sparse output NAME is the fields NAME.indptr (int64), NAME.indices (int32), NAME.data (float32), NAME.shape (int64 [2]) (docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.6). Labels are numeric (any of the four dtypes; TEXT labels: SHARED NEED F0-3). Parameter types are refused in the doors' words by the schema at construct; their values in the doors' words and order by the entry.",
   "functions": [
     {
       "name": "connected_components",
@@ -35,7 +35,7 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 1, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "k": {"int": 2}},
-      "sink": {"address": 4},
+      "entry_result": true,
       "arrays": [
         {"name": "knn", "role": "neighbors", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[n,k]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: shared_neighbors_graph: knn must be an (n, k) array of integer neighbor indices or a sparse kNN graph, got an array of kind 'f'", "doc": "Row i lists the k neighbors of node i (int32 / int64), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL)."}
       ],
@@ -45,7 +45,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "graph", "kind": "sparse", "dtype": "F32", "shape": "[n,n]", "doc": "The symmetric SNN graph (CSR: graph.indptr int64, graph.indices int32, graph.data float32 Jaccard weights, graph.shape), columns sorted within each row."}
+        {"name": "graph", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "The symmetric SNN graph (CSR: graph.indptr int64, graph.indices int32, graph.data float32 Jaccard weights, graph.shape), columns sorted within each row."}
       ],
       "conformance": {"refusal": {"param": "prune_snn", "kind": "str", "value": "half", "text": "ValueError: could not convert string to float: 'half'"}}
     },
@@ -58,17 +58,17 @@
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 2, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
       "fixed": [{"int": 6, "value": 0}],
-      "sink": {"address": 4},
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed fingerprints: int32 words (four bytes of packed bits each) or int64 words (eight); a float array is refused in the door's words."},
-        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set with the same bytes per row; absent: X with itself."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed fingerprints: int32 words (four bytes of packed bits each) or int64 words (eight); a float array is refused in the door's words."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set with the same bytes per row; absent: X with itself."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "similarity", "kind": "entry", "dtype": "F32", "shape": "[n,m]", "doc": "similarity[i, j]: the Tanimoto index of X[i] and Y[j] (n x m, float32)."}
+        {"name": "similarity", "kind": "data", "entry": true, "dtype": "F32", "shape": "[n,m]", "doc": "similarity[i, j]: the Tanimoto index of X[i] and Y[j] (n x m, float32)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -81,17 +81,17 @@
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 3, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
       "fixed": [{"int": 6, "value": 1}],
-      "sink": {"address": 4},
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Non-negative counts, read as float32 (an integer array converted once)."},
-        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set with the same features; absent: X with itself."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Non-negative counts, read as float32 (an integer array converted once)."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set with the same features; absent: X with itself."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "similarity", "kind": "entry", "dtype": "F32", "shape": "[n,m]", "doc": "The n x m MinMax index matrix (float32)."}
+        {"name": "similarity", "kind": "data", "entry": true, "dtype": "F32", "shape": "[n,m]", "doc": "The n x m MinMax index matrix (float32)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -103,10 +103,10 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 4, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
-      "sink": {"address": 4},
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed bit fingerprints (metric 'tanimoto') or non-negative counts (metric 'minmax')."},
-        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set in the same form; absent: X with itself."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Packed bit fingerprints (metric 'tanimoto') or non-negative counts (metric 'minmax')."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "A second set in the same form; absent: X with itself."}
       ],
       "params": [
         {"name": "metric", "type": "enum", "default": "tanimoto", "pack": {"int": 6}, "fold": "lower", "spellings": {"tanimoto": 0, "jaccard": 0, "minmax": 1}, "enum_text": "ValueError: fingerprint_distances: metric must be one of 'tanimoto', 'minmax', got '{str}'", "kind_texts": ["TypeError: fingerprint_distances: metric must be a string, got {type}", "TypeError: fingerprint_distances: metric must be a string, got {type}", "TypeError: fingerprint_distances: metric must be a string, got {type}", "", "TypeError: fingerprint_distances: metric must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive."},
@@ -114,7 +114,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "distances", "kind": "entry", "dtype": "F32", "shape": "[n,m]", "doc": "The n x m distance matrix (float32); two empty rows have distance 0."}
+        {"name": "distances", "kind": "data", "entry": true, "dtype": "F32", "shape": "[n,m]", "doc": "The n x m distance matrix (float32); two empty rows have distance 0."}
       ],
       "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "dice", "text": "ValueError: fingerprint_distances: metric must be one of 'tanimoto', 'minmax', got 'dice'"}}
     },
@@ -128,8 +128,8 @@
       "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}, "k": null},
       "dim_params": {"k": {"int": 7}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
-        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "The fingerprints searched; absent: X itself, each row left out of its own list."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "The fingerprints searched; absent: X itself, each row left out of its own list."}
       ],
       "params": [
         {"name": "metric", "type": "enum", "default": "tanimoto", "pack": {"int": 6}, "fold": "lower", "spellings": {"tanimoto": 0, "jaccard": 0, "minmax": 1}, "enum_text": "ValueError: fingerprint_kneighbors: metric must be one of 'tanimoto', 'minmax', got '{str}'", "kind_texts": ["TypeError: fingerprint_kneighbors: metric must be a string, got {type}", "TypeError: fingerprint_kneighbors: metric must be a string, got {type}", "TypeError: fingerprint_kneighbors: metric must be a string, got {type}", "", "TypeError: fingerprint_kneighbors: metric must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'tanimoto' (or 'jaccard') or 'minmax', case-insensitive."},
@@ -152,10 +152,10 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 6, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 2}, "w": {"int": 3}, "m": {"int": 4}, "v": {"int": 5}},
-      "sink": {"address": 4},
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
-        {"name": "Y", "role": "y", "dtypes": ["I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "The fingerprints searched; absent: X itself, each row left out of its own row."}
+        {"name": "X", "role": "x", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,w]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "doc": "Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'."},
+        {"name": "Y", "role": "y", "dtypes": ["U8", "I32", "I64", "F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,v]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 1}, "doc": "The fingerprints searched; absent: X itself, each row left out of its own row."}
       ],
       "params": [
         {"name": "radius", "type": "number", "default": 0.3, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float|int|bool|str", "doc": "Largest distance kept (float() of the value); negative or NaN refused."},
@@ -164,7 +164,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "graph", "kind": "sparse", "dtype": "F32", "shape": "[n,m]", "doc": "Every pair within radius (CSR: graph.indptr, graph.indices, graph.data float32 distances, graph.shape n x m), columns ascending within each row."}
+        {"name": "graph", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,m]", "doc": "Every pair within radius (CSR: graph.indptr, graph.indices, graph.data float32 distances, graph.shape n x m), columns ascending within each row."}
       ],
       "conformance": {"refusal": {"param": "metric", "kind": "int", "value": 3, "text": "TypeError: fingerprint_radius_neighbors_graph: metric must be a string, got int"}}
     },
@@ -176,7 +176,7 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 7, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "d": {"int": 2}},
-      "sink": {"address": 4},
+      "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 5}}],
       "arrays": [
         {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input coords contains NaN or infinity (spatial_neighbors).", "doc": "Point coordinates (n, 2) or (n, 3), read as float32; must be finite."}
@@ -194,8 +194,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "connectivities", "kind": "sparse", "dtype": "F32", "shape": "[n,n]", "doc": "The connectivities (obsp['spatial_connectivities']) as CSR, columns sorted within each row."},
-        {"name": "distances", "kind": "sparse", "dtype": "F32", "shape": "[n,n]", "doc": "The euclidean distances of the same edges (grid: their ring numbers), without the diagonal and zero distances."}
+        {"name": "connectivities", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "The connectivities (obsp['spatial_connectivities']) as CSR, columns sorted within each row."},
+        {"name": "distances", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "The euclidean distances of the same edges (grid: their ring numbers), without the diagonal and zero distances."}
       ],
       "conformance": {"refusal": {"param": "n_neighs", "kind": "float", "value": 6.0, "text": "TypeError: spatial_neighbors: n_neighs must be an int, got float"}}
     },
@@ -207,7 +207,7 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 8, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 2}, "f": {"int": 3}, "c": {"int": 4}, "c2": {"int": 5}, "g": {"int": 6}},
-      "sink": {"address": 4},
+      "entry_result": true,
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,f]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "doc": "Feature values (cells x features), read as float32; a CSR X is made dense once (the door's)."},
         {"name": "connectivities", "role": "graph", "dtypes": ["F32"], "cast": "F32", "shape": "[c,c2]", "pack": {"address": 1}, "dtype_pack": {"int": 1}, "sparse": {"rule": "kernel"}, "doc": "The cell graph: a CSR descriptor (rows sorted, no repeats; data NULL: every weight 1) or a dense square matrix."},
@@ -228,24 +228,24 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "genes", "kind": "entry", "dtype": "I32", "shape": "[g]", "doc": "The column of X of each row, rows sorted by the statistic (descending for Moran, ascending for Geary, NaN last)."},
-        {"name": "I", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 7, "equals": 0}, "doc": "Moran's I of each tested feature (mode 'moran')."},
-        {"name": "C", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 7, "equals": 1}, "doc": "Geary's C of each tested feature (mode 'geary')."},
-        {"name": "pval_norm", "kind": "entry", "dtype": "F32", "shape": "[g]", "doc": "Normal-approximation p-values."},
-        {"name": "var_norm", "kind": "entry", "dtype": "F32", "shape": "[g]", "doc": "Normality variances."},
-        {"name": "pval_z_sim", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 9, "not": -9223372036854775808}, "doc": "Permutation z p-values (with n_perms)."},
-        {"name": "pval_sim", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 9, "not": -9223372036854775808}, "doc": "Permutation p-values (with n_perms)."},
-        {"name": "var_sim", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 9, "not": -9223372036854775808}, "doc": "Permutation variances (with n_perms)."},
-        {"name": "pval_rand", "kind": "entry", "dtype": "F32", "shape": "[g]", "doc": "Randomisation p-values (esda)."},
-        {"name": "var_rand", "kind": "entry", "dtype": "F32", "shape": "[g]", "doc": "Randomisation variances (esda)."},
-        {"name": "pval_norm_fdr_bh", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Benjamini-Hochberg-corrected pval_norm (corr_method 'fdr_bh')."},
-        {"name": "pval_z_sim_fdr_bh", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Corrected pval_z_sim (corr_method 'fdr_bh', with n_perms only)."},
-        {"name": "pval_sim_fdr_bh", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Corrected pval_sim (corr_method 'fdr_bh', with n_perms only)."},
-        {"name": "pval_rand_fdr_bh", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Corrected pval_rand (corr_method 'fdr_bh')."},
-        {"name": "pval_norm_bonferroni", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Bonferroni-corrected pval_norm (corr_method 'bonferroni')."},
-        {"name": "pval_z_sim_bonferroni", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Corrected pval_z_sim (corr_method 'bonferroni', with n_perms only)."},
-        {"name": "pval_sim_bonferroni", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Corrected pval_sim (corr_method 'bonferroni', with n_perms only)."},
-        {"name": "pval_rand_bonferroni", "kind": "entry", "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Corrected pval_rand (corr_method 'bonferroni')."}
+        {"name": "genes", "kind": "data", "entry": true, "dtype": "I32", "shape": "[g]", "doc": "The column of X of each row, rows sorted by the statistic (descending for Moran, ascending for Geary, NaN last)."},
+        {"name": "I", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 7, "equals": 0}, "doc": "Moran's I of each tested feature (mode 'moran')."},
+        {"name": "C", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 7, "equals": 1}, "doc": "Geary's C of each tested feature (mode 'geary')."},
+        {"name": "pval_norm", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "doc": "Normal-approximation p-values."},
+        {"name": "var_norm", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "doc": "Normality variances."},
+        {"name": "pval_z_sim", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 9, "not": -9223372036854775808}, "doc": "Permutation z p-values (with n_perms)."},
+        {"name": "pval_sim", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 9, "not": -9223372036854775808}, "doc": "Permutation p-values (with n_perms)."},
+        {"name": "var_sim", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 9, "not": -9223372036854775808}, "doc": "Permutation variances (with n_perms)."},
+        {"name": "pval_rand", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "doc": "Randomisation p-values (esda)."},
+        {"name": "var_rand", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "doc": "Randomisation variances (esda)."},
+        {"name": "pval_norm_fdr_bh", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Benjamini-Hochberg-corrected pval_norm (corr_method 'fdr_bh')."},
+        {"name": "pval_z_sim_fdr_bh", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Corrected pval_z_sim (corr_method 'fdr_bh', with n_perms only)."},
+        {"name": "pval_sim_fdr_bh", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Corrected pval_sim (corr_method 'fdr_bh', with n_perms only)."},
+        {"name": "pval_rand_fdr_bh", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 0}, "doc": "Corrected pval_rand (corr_method 'fdr_bh')."},
+        {"name": "pval_norm_bonferroni", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Bonferroni-corrected pval_norm (corr_method 'bonferroni')."},
+        {"name": "pval_z_sim_bonferroni", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Corrected pval_z_sim (corr_method 'bonferroni', with n_perms only)."},
+        {"name": "pval_sim_bonferroni", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Corrected pval_sim (corr_method 'bonferroni', with n_perms only)."},
+        {"name": "pval_rand_bonferroni", "kind": "data", "entry": true, "dtype": "F32", "shape": "[g]", "when": {"int": 11, "equals": 1}, "doc": "Corrected pval_rand (corr_method 'bonferroni')."}
       ],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "getis", "text": "ValueError: spatial_autocorr: mode must be 'moran' or 'geary', got 'getis'"}}
     },
@@ -257,11 +257,11 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 9, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "nl": {"int": 3}, "s": {"int": 4}},
-      "sink": {"address": 4},
+      "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 13}}],
       "arrays": [
         {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input coords contains NaN or infinity (ripley).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
-        {"name": "clusters", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 0}, "shape": "[nl]", "pack": {"address": 1}, "doc": "The cluster label of every cell (numeric labels, any of the four dtypes)."},
+        {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[nl] or [nl,t]", "pack": {"address": 1}, "doc": "The cluster label of every cell: numbers (any of the four dtypes) or TEXT labels (values, bytes)."},
         {"name": "support", "role": "radii", "dtypes": ["F32"], "cast": "F32", "shape": "[s]", "optional": true, "pack": {"address": 2}, "doc": "The radii, non-negative and non-decreasing; replaces max_dist and n_steps."}
       ],
       "params": [
@@ -280,15 +280,15 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "F_stat", "kind": "entry", "dtype": "F32", "when": {"int": 5, "equals": 0}, "doc": "Squidpy's F_stat: n_clusters x n_steps, rows in the order of clusters (mode 'F')."},
-        {"name": "G_stat", "kind": "entry", "dtype": "F32", "when": {"int": 5, "equals": 1}, "doc": "G_stat (mode 'G')."},
-        {"name": "L_stat", "kind": "entry", "dtype": "F32", "when": {"int": 5, "equals": 2}, "doc": "L_stat (mode 'L')."},
-        {"name": "K_stat", "kind": "entry", "dtype": "F32", "when": {"int": 5, "equals": 3}, "doc": "K_stat (mode 'K')."},
-        {"name": "sims_stat", "kind": "entry", "dtype": "F32", "doc": "The simulations' function: n_simulations x n_steps."},
-        {"name": "bins", "kind": "entry", "dtype": "F32", "doc": "The radii (n_steps)."},
-        {"name": "pvalues", "kind": "entry", "dtype": "F32", "doc": "min(p, 1 - p) of each cluster and radius: n_clusters x n_steps."},
-        {"name": "clusters", "kind": "entry", "dtype": "I64", "doc": "The sorted cluster labels (int64 for integer labels, float64 for float labels)."},
-        {"name": "area", "kind": "entry", "dtype": "F64", "doc": "The window's area used for the intensity (a scalar field)."}
+        {"name": "F_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 0}, "doc": "Squidpy's F_stat: n_clusters x n_steps, rows in the order of clusters (mode 'F')."},
+        {"name": "G_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 1}, "doc": "G_stat (mode 'G')."},
+        {"name": "L_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 2}, "doc": "L_stat (mode 'L')."},
+        {"name": "K_stat", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 5, "equals": 3}, "doc": "K_stat (mode 'K')."},
+        {"name": "sims_stat", "kind": "data", "entry": true, "dtype": "F32", "doc": "The simulations' function: n_simulations x n_steps."},
+        {"name": "bins", "kind": "data", "entry": true, "dtype": "F32", "doc": "The radii (n_steps)."},
+        {"name": "pvalues", "kind": "data", "entry": true, "dtype": "F32", "doc": "min(p, 1 - p) of each cluster and radius: n_clusters x n_steps."},
+        {"name": "clusters", "kind": "data", "entry": true, "dtype": "I64", "doc": "The sorted cluster labels in the labels' own kind: int64 for integer labels, float64 for float labels, TEXT for TEXT labels (the field's dtype says which)."},
+        {"name": "area", "kind": "data", "entry": true, "dtype": "F64", "doc": "The window's area used for the intensity (a scalar field)."}
       ],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "H", "text": "ValueError: ripley: mode must be 'F', 'G', 'L' or 'K', got 'H'"}}
     },
@@ -300,11 +300,11 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 10, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 3}, "c": {"int": 4}, "c2": {"int": 5}, "l": {"int": 6}},
-      "sink": {"address": 4},
+      "entry_result": true,
       "arrays": [
-        {"name": "clusters", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 0}, "shape": "[n]", "pack": {"address": 0}, "doc": "The cluster label of every cell (numeric labels)."},
+        {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[n] or [n,t]", "pack": {"address": 0}, "doc": "The cluster label of every cell: numbers or TEXT labels (values, bytes)."},
         {"name": "connectivities", "role": "graph", "dtypes": ["F32"], "cast": "F32", "shape": "[c,c2]", "pack": {"address": 1}, "dtype_pack": {"int": 1}, "sparse": {"rule": "kernel"}, "doc": "The spatial graph: a CSR descriptor (every stored entry counts once) or a dense square matrix."},
-        {"name": "libraries", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[l]", "optional": true, "pack": {"address": 2}, "doc": "The library of every cell; the labels are then permuted within each library."}
+        {"name": "libraries", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 2}, "shape": "[l] or [l,t]", "optional": true, "pack": {"address": 2}, "doc": "The library of every cell; the labels are then permuted within each library."}
       ],
       "params": [
         {"name": "normalization", "type": "enum", "default": "none", "pack": {"int": 7}, "spellings": {"none": 0, "total": 1, "conditional": 2}, "enum_text": "ValueError: nhood_enrichment: normalization must be 'none' or 'total', got '{str}'", "kind_texts": ["TypeError: normalization must be one of 'none', 'total', got {type}", "TypeError: normalization must be one of 'none', 'total', got {type}", "TypeError: normalization must be one of 'none', 'total', got {type}", "", "TypeError: normalization must be one of 'none', 'total', got {type}"], "stage": "construct", "value": "str", "doc": "'none' or 'total' (the same z-scores and counts); 'conditional' is refused."},
@@ -320,8 +320,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "zscore", "kind": "entry", "dtype": "F32", "doc": "float32 z-scores, n_clusters x n_clusters in the order of the sorted labels."},
-        {"name": "count", "kind": "entry", "dtype": "I32", "doc": "int32 edge counts, n_clusters x n_clusters."}
+        {"name": "zscore", "kind": "data", "entry": true, "dtype": "F32", "doc": "float32 z-scores, n_clusters x n_clusters in the order of the sorted labels."},
+        {"name": "count", "kind": "data", "entry": true, "dtype": "I32", "doc": "int32 edge counts, n_clusters x n_clusters."}
       ],
       "conformance": {"refusal": {"param": "handle_nan", "kind": "str", "value": "drop", "text": "ValueError: nhood_enrichment: handle_nan must be 'keep' or 'zero', got 'drop'"}}
     },
@@ -333,14 +333,14 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 11, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "nl": {"int": 3}},
-      "sink": {"address": 4},
+      "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 4}}],
       "arrays": [
         {"name": "coords", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input coords contains NaN or infinity (co_occurrence).", "doc": "Cell coordinates (n, 2), read as float32; must be finite."},
-        {"name": "clusters", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 0}, "shape": "[nl]", "pack": {"address": 1}, "doc": "The cluster label of every cell (numeric labels)."}
+        {"name": "clusters", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[nl] or [nl,t]", "pack": {"address": 1}, "doc": "The cluster label of every cell: numbers or TEXT labels (values, bytes)."}
       ],
       "params": [
-        {"name": "interval", "type": "number_list", "default": 50, "pack": {"address": 7}, "scalar_as_list": "all", "kind_texts": ["", "", "", "", "", ""], "stage": "construct", "value": "int|list|tuple|array", "doc": "Number of thresholds (an int, at least 2) or the thresholds themselves (at least two, sorted first)."},
+        {"name": "interval", "type": "union", "default": 50, "pack": {"address": 7}, "forms": [{"accept": "int", "words": {"6": "value", "7": 1}}, {"accept": "array", "words": {"7": 2}}], "kind_texts": ["", "mojolearn: interval must be 1-D, got 0-D shape ()", "mojolearn: interval must be 1-D, got 0-D shape ()", "mojolearn: interval must be 1-D, got 0-D shape ()", "mojolearn: interval must be 1-D, got 0-D shape ()", "", ""], "note": "audit-p3-f7: the caller's VALUE KIND decides the form, never the length (bindings/neighbors_spatial_native_door.mojo:716-725: `type(interval) is int` is the count, anything else is admitted as a 1-D array of thresholds). An INT writes int 6 = the count and int 7 = 1; a list / array writes int 7 = 2 and is lent at address 7 (its count in int 4); absent (the default 50): int 7 = 0. A float, bool, str or None is not an int, so Python admits it as an array and refuses its 0-D shape (bindings/admitted_family_door.mojo:167-172, these words). It was a number_list with scalar_as_list: a one-element list read as the int form, and a float scalar truncated.", "stage": "construct", "value": "int|list|tuple|array", "doc": "Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first)."},
         {"name": "n_splits", "type": "number", "default": null, "pack": {"int": 5}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: co_occurrence: n_splits must be an int, got {type}", "TypeError: co_occurrence: n_splits must be an int, got {type}", "TypeError: co_occurrence: n_splits must be an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "None or 1 (the score over all pairs); other values are refused."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: co_occurrence: n_jobs must be None or an int, got {type}", "TypeError: co_occurrence: n_jobs must be None or an int, got {type}", "TypeError: co_occurrence: n_jobs must be None or an int, got {type}", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for compatibility with Squidpy; no effect."},
         {"name": "backend", "type": "ignored", "default": "loky", "kind_texts": ["TypeError: co_occurrence: backend must be a str, got {type}", "TypeError: co_occurrence: backend must be a str, got {type}", "TypeError: co_occurrence: backend must be a str, got {type}", "", "TypeError: co_occurrence: backend must be a str, got {type}"], "stage": "construct", "value": "str", "doc": "Accepted for compatibility with Squidpy; no effect."},
@@ -349,8 +349,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "occ", "kind": "entry", "dtype": "F32", "doc": "float32 scores, n_clusters x n_clusters x (len(interval) - 1), clusters in the order of the sorted labels (a rank-3 field)."},
-        {"name": "interval", "kind": "entry", "dtype": "F32", "doc": "The float32 thresholds."}
+        {"name": "occ", "kind": "data", "entry": true, "dtype": "F32", "doc": "float32 scores, n_clusters x n_clusters x (len(interval) - 1), clusters in the order of the sorted labels (a rank-3 field)."},
+        {"name": "interval", "kind": "data", "entry": true, "dtype": "F32", "doc": "The float32 thresholds."}
       ],
       "conformance": {"refusal": {"param": "n_splits", "kind": "float", "value": 2.0, "text": "TypeError: co_occurrence: n_splits must be an int, got float"}}
     }

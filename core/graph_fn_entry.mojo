@@ -33,10 +33,12 @@ pack each function's values into it):
     0 .. 3  the function's arrays, in its JSON order; a SPARSE array (its dtype word carries MEMBER_LAYOUT_SPARSE)
             is the address of the caller's twelve-word mojolearn_sparse descriptor, admitted here by THE one CSR
             admission (core/member_csr_input.mojo `member_csr_admit`, lane M-MANI)
-    4       THE RESULT SINK: the call's `List[ResultArray]`, into which the op appends its data-sized outputs
-            (core/function_call.mojo FUNCTION_OUTPUT_ENTRY, p3-f7-RESULT.md SHARED NEED F0-2); a sparse output
-            NAME is four fields NAME.indptr (I64, rows + 1), NAME.indices (I32), NAME.data (F32), NAME.shape (I64
-            [2]) (docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.6)
+    4       reserved (the caller passes 0): the entry puts here, in ITS OWN COPY of the address words, the list its
+            op appends its data-sized outputs to; the entry then mints them as ONE RESULT (core/result_store.mojo
+            `result_mint`) and answers its handle in the result word (audit-p3-f7: the "entry_result" form of lanes
+            F2a S10 / F3b SN2, one mechanism for every output sized after the call; the lane's "result sink" of
+            core/function_call.mojo is withdrawn). A sparse output NAME is four fields NAME.indptr (I64, rows + 1),
+            NAME.indices (I32), NAME.data (F32), NAME.shape (I64 [2]) (docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.6)
     5, 6    array outputs (the caller's dst or a core buffer) / a scalar frame word
     7, 8    values lent by address (float64 elements; their counts in the op's ints)
     9       the x_neighbors native entry of this column (a `NativeDescriptorCall`, the route row's companion)
@@ -46,8 +48,9 @@ pack each function's values into it):
 
 Labels (ripley, nhood_enrichment, co_occurrence): numeric labels of any of the four dtypes, encoded by THE core label
 encoder (core/labels_prepare.mojo `labels_prepare_targets`, the call the Python door's numeric path makes through
-`classical_encode_labels`): sorted classes, one int32 code per row. TEXT labels have no function array form yet
-(p3-f7-RESULT.md SHARED NEED F0-3).
+`classical_encode_labels`): sorted classes, one int32 code per row. TEXT labels (the function surface's TEXT array,
+dtype 5, lane F6b S-TEXT; audit-p3-f7) by THE str-label encoder the door's str path runs (core/member_labels.mojo
+`member_labels_encode_text`): classes in code-point order; "clusters" then comes back as a TEXT field.
 
 CARE: once per call: the doors' checks (a handful of compares), the CSR admission of a sparse input (borrowed or one
 parallel pass), the narrowing of its int64 offsets to the kernels' int32 (one parallel pass over rows + 1 words), the
@@ -59,17 +62,18 @@ process share nothing of it).
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.decomp_csr_impl import csr_index_words
-from core.result_store import ResultArray
+from core.result_store import ResultArray, result_mint
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
+from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
 from core.neighbors_native_driver import XnDriver
 from core.neighbors_entry_table_ann import ann_function_call, ANN_OP_REFINE, ANN_OP_KNN_GRAPH
 from core.neighbors_entry_table_umap import umap_neighbors_graph_call
@@ -174,7 +178,7 @@ def _entry(a: _IP, slot: Int, what: String) raises -> NativeDescriptorCall:
     return _CallPtr(unsafe_from_address=a[slot])[0]
 
 
-# ---- the result (the sink of core/function_call.mojo FUNCTION_OUTPUT_ENTRY)
+# ---- the result (the fields of the RESULT the entry mints: THE ENTRY below; "sink" in an op's note is that list)
 
 
 def _bytes(count: Int, item: Int) -> List[UInt8]:
@@ -350,18 +354,32 @@ struct _Labels(Movable):
     var classes: List[UInt64]
     var count: Int
     var dtype: Int
+    var text: List[UInt8]  # TEXT classes (dtype MEMBER_LABELS_TEXT): NUL-ended UTF-8 values in class order
 
     def __init__(out self):
         self.codes = List[Int32]()
         self.classes = List[UInt64]()
         self.count = 0
         self.dtype = MEMBER_I64
+        self.text = List[UInt8]()
 
 
 def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
     """THE core label encoder (`labels_prepare_targets`, the call `classical_encode_labels` makes for a numeric label
     vector): the sorted distinct labels and each row's class index. Once per call."""
     var base = dtype & _DTYPE_MASK
+    if base == MEMBER_LABELS_TEXT:
+        # TEXT labels (audit-p3-f7; the function surface's TEXT array of lane F6b S-TEXT: `n` NUL-ended UTF-8 values
+        # packed one after another): THE str-label encoder the Python door's str path runs (`classical_encode_labels`
+        # -> bindings/str_labels_native_door.mojo `str_encode`; core/member_labels.mojo `member_labels_encode_text`):
+        # the classes in code-point order, each label's code its class's rank. Once per call.
+        var text = _Labels()
+        var held = member_labels_encode_text(MemberMatrix(address, n, 1, MEMBER_LABELS_TEXT), "graph function",
+                                             text.codes)
+        text.count = held.count()
+        text.dtype = MEMBER_LABELS_TEXT
+        text.text = held.text_bytes()
+        return text^
     var code: Int
     if base == MEMBER_F32:
         code = 0
@@ -392,7 +410,11 @@ def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
 
 
 def _keep_classes(a: _IP, var name: String, labels: _Labels) raises:
-    """The sorted classes as a vector in the labels' own kind (int64 or float64), as Python returns them."""
+    """The sorted classes as a vector in the labels' own kind (int64 or float64), as Python returns them; TEXT
+    classes as a TEXT field (core/result_store.mojo TEXT form: `count` NUL-ended values back to back, rank 1)."""
+    if labels.dtype == MEMBER_LABELS_TEXT:
+        _keep(a, name^, MEMBER_LABELS_TEXT, 1, labels.count, 0, labels.text.copy())
+        return
     _keep(a, name^, labels.dtype, 1, labels.count, 0, _copied(Int(labels.classes.unsafe_ptr()), labels.count, 8))
 
 
@@ -500,11 +522,14 @@ def _fp_input(address: Int, dtype: Int, rows: Int, cols: Int, metric: Int, calle
         out.width = cols
         fp_shape_check(caller, rows, cols, name)
         return out^
-    if base != MEMBER_I32 and base != MEMBER_I64:
+    if base != MEMBER_U8 and base != MEMBER_I32 and base != MEMBER_I64:
         raise Error("TypeError: " + caller + ": " + name + " must hold bit-packed fingerprints as an integer "
                     + "array (numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve) "
                     + "or boolean rows with one column per bit, got an array of kind 'f'")
-    out.width = cols * (4 if base == MEMBER_I32 else 8)
+    # uint8 rows (audit-p3-f7; the function surface's U8 array, lane F6b S-U8): numpy.packbits' bytes, or boolean rows
+    # one byte a column (a 0 / 1 byte: the popcounts of the bytes count the set columns exactly, the door's
+    # bindings/fingerprint_input_unpack.mojo:56-66 note); int32 / int64 words four / eight bytes a column
+    out.width = cols * (1 if base == MEMBER_U8 else (4 if base == MEMBER_I32 else 8))
     fp_shape_check(caller, rows, out.width, name)
     return out^
 
@@ -875,25 +900,27 @@ def _nhood(a: _IP, q: _IP) raises:
     _ = labels^
 
 
-# ---- 11 co_occurrence (ints 0 clusters' dtype, 1 n, 2 d, 3 the clusters' count, 4 interval's count (its values lent
-#      at A7: one value is the int form), 5 n_splits (GRAPH_FN_NONE: None); sink: occ (F32 [k,k,steps-1]), interval)
+# ---- 11 co_occurrence (ints 0 clusters' dtype, 1 n, 2 d, 3 the clusters' count, 4 interval's count (a list / array lent
+#      at A7), 5 n_splits (GRAPH_FN_NONE: None), 6 interval as an int, 7 interval's form (0 absent, 1 int, 2 list);
+#      result: occ (F32 [k,k,steps-1]), interval)
 
 
 def _cooccur(a: _IP, q: _IP) raises:
     comptime who = "co_occurrence"
     var steps: Int
     var given = List[Float32]()
-    var values = _F64P(unsafe_from_address=a[GRAPH_FN_LENT0])
-    # interval: one lent value is the int form (Python's `type(interval) is int`), two or more the thresholds; none
-    # lent (the reader packs no value for an absent default) is Python's default 50
-    var has_given = q[4] > 1
-    if q[4] == 0:
+    # interval (audit-p3-f7): the caller's value KIND decides, never the length (the door's `type(interval) is int`,
+    # bindings/neighbors_spatial_native_door.mojo:716-725): int 7 is 1 for an int (its value in int 6), 2 for a list /
+    # array (lent at A7, its count in int 4), 0 when absent (Python's default 50)
+    var has_given = q[7] == 2
+    if q[7] == 0:
         steps = 50
     elif not has_given:
-        steps = Int(values[0])
+        steps = q[6]
         if steps < 2:
             raise Error("ValueError: " + who + ": interval must be at least 2, got " + String(steps))
     else:
+        var values = _F64P(unsafe_from_address=a[GRAPH_FN_LENT0])
         steps = q[4]
         if steps < 2:
             raise Error("ValueError: " + who + ": interval must hold at least two values")
@@ -1088,8 +1115,17 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: graph function entry: the request layout differs")
         if operation < 0 or operation >= GRAPH_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown graph function " + String(operation))
-        var a = _IP(unsafe_from_address=aa)
         var q = _IP(unsafe_from_address=pp)
+        # the fields of the RESULT this entry mints (audit-p3-f7: the one mechanism of lanes F2a S10 / F3b SN2,
+        # "entry_result": the entry's result word is a RESULT handle, 0 when the op keeps none). The ops append to
+        # `fields` through request slot GRAPH_FN_SINK of this entry's own copy of the twelve address words (the
+        # caller's words are borrowed and never written).
+        var fields = List[ResultArray]()
+        var own = List[Int](length=GRAPH_FN_ADDRESSES, fill=0)
+        unsafe_memcpy(dest=_IP(unsafe_from_address=Int(own.unsafe_ptr())), src=_IP(unsafe_from_address=aa),
+                      count=GRAPH_FN_ADDRESSES)
+        own[GRAPH_FN_SINK] = Int(MutPointer(to=fields))
+        var a = _IP(unsafe_from_address=Int(own.unsafe_ptr()))
         if operation == GRAPH_FN_CONNECTED_COMPONENTS:
             _connected_components(a, q)
         elif operation == GRAPH_FN_SNN:
@@ -1112,7 +1148,11 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _knn_graph(a, q)
         else:
             _neighbors_graph(a, q, ff)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        _ = len(own)  # read through `a` above
+        var handle = 0
+        if len(fields) > 0:
+            handle = result_mint(-1, fields^)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

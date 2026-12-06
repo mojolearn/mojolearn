@@ -66,7 +66,7 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 14, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "d": {"int": 2}},
-      "sink": {"address": 4},
+      "entry_result": true,
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "Input X contains NaN or infinity (neighbors_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
       ],
@@ -82,8 +82,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "distances", "kind": "sparse", "dtype": "F32", "shape": "[n,n]", "doc": "CSR of the euclidean distances from each row to its n_neighbors - 1 nearest other rows, ascending within a row (Python's (indptr int64, indices int32, data float32) tuple)."},
-        {"name": "connectivities", "kind": "sparse", "dtype": "F32", "shape": "[n,n]", "doc": "CSR of the symmetric fuzzy simplicial set (UMAP's graph_ for the same rows), columns ascending within a row."}
+        {"name": "distances", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "CSR of the euclidean distances from each row to its n_neighbors - 1 nearest other rows, ascending within a row (Python's (indptr int64, indices int32, data float32) tuple)."},
+        {"name": "connectivities", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "CSR of the symmetric fuzzy simplicial set (UMAP's graph_ for the same rows), columns ascending within a row."}
       ],
       "conformance": {"refusal": {"param": "set_op_mix_ratio", "kind": "str", "value": "half", "text": "TypeError: mojolearn neighbors_graph: set_op_mix_ratio must be a float, got str"}}
     }
