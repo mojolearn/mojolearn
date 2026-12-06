@@ -1,0 +1,80 @@
+# Mojolearn for C++
+
+A header-only C++17 library (it also builds as C++20 and C++23) over Mojolearn's C library, `libmojolearn_core`.
+Every estimator is a class with the scikit-learn names you know: its parameters, methods and fitted attributes. It
+depends on nothing but the standard library and the core library.
+
+In `identical` mode, Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs:
+`fitted_digest()` is the identity digest of a fitted model, the same string on every column.
+
+## Example
+
+```cpp
+#include <mojolearn/estimators.hpp>
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<double> X = {0, 0, 0, 1, 1, 0, 10, 10, 10, 11, 11, 10};  // 6 rows x 2 features, row-major
+    mojolearn::KMeans::Params params;
+    params.n_clusters = 2;
+    params.random_state = 0;
+    mojolearn::KMeans km(params);
+    km.fit(mojolearn::MatrixView<const double>(X, 6, 2));
+    mojolearn::Matrix<std::int32_t> labels = km.predict(mojolearn::MatrixView<const double>(X, 6, 2));
+    std::cout << labels(0, 0) << " " << labels(5, 0) << " " << km.fitted_digest() << "\n";
+}
+```
+
+## Building
+
+Point CMake at the core's C API and library (the same variables the R package uses), then add the directory:
+
+```sh
+export MOJOLEARN_CAPI_DIR=<repo>/capi
+export MOJOLEARN_LIB_DIR=<repo>/build/capi
+export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib   # libKGENCompilerRTShared, libAsyncRTMojoBindings
+cmake -S cpp -B build/cpp && cmake --build build/cpp -j && ctest --test-dir build/cpp -j
+```
+
+```cmake
+add_subdirectory(path/to/cpp)
+target_link_libraries(my_program PRIVATE mojolearn::cpp)
+```
+
+A program runs every model on the column of the core library it links: `libmojolearn_core` is the CPU column; set
+`MOJOLEARN_LIB_NAME=mojolearn_core_<target>_identical` (or `_fast`) to link a GPU library instead.
+`mojolearn::column()` says which device, vendor and numeric mode the program runs on. Both library directories are
+written into the program as run-time search paths.
+
+## Using it
+
+- **Parameters.** `Estimator::Params` has one field per Python parameter, in Python's order. A field you leave unset is
+  not sent, so the default is the library's. The C++ type of a value is its Python type: `3` is an int, `3.0` a float,
+  `"auto"` a str, `mojolearn::none` is None, `mojolearn::Value::numbers({0.0, 1.0})` a tuple. An invalid value is
+  refused with the same message Python gives, at the same point (the constructor or `fit`). With C++20 you can write
+  `KMeans km({.n_clusters = 2})`.
+- **Data in.** Any `const Input&` takes a `std::vector`, a `std::array`, a `std::span`, a `mojolearn::Matrix` or a
+  `MatrixView` (a pointer with its rows, columns and layout), of `float`, `double`, `int32_t` or `int64_t`, row-major
+  or column-major. Nothing is copied: a float32 row-major matrix is read as it is, and any other element type or
+  layout is converted once inside the library.
+- **Results out.** `predict`, `transform` and the other methods return a `mojolearn::Matrix<T>`, one allocation, in
+  the element type you ask for (`km.transform<double>(X)`); by default the model's own. Or pass your own writable view
+  as the second argument (`scaler.transform(X, out)`): it is written in place, in its element type and layout, and it
+  may be `X`'s own buffer.
+- **Labels.** A classifier takes numeric labels (`std::vector<double>`, ...) and predicts them back, or text labels
+  (`std::vector<std::string>`): then `predict_text(X)` returns them and `classes_text()` lists them.
+- **Keywords of a method** go by name: `forest.fit(X, y, {}, {{"feature_importances", true}})`.
+- **Fitted attributes** are methods of the same name (`km.cluster_centers_()`), and `attribute<T>("name")` reads any
+  of them by name.
+- **Errors** are `mojolearn::Error` (a `std::runtime_error`): `what()` is the library's message and `kind()` its
+  Python class (`"ValueError"`, `"TypeError"`, ...).
+- **Warnings** a fit raises are kept in `warnings()` and printed to stderr as Python prints them; change that with
+  `mojolearn::set_warning_handler`.
+- **Lifetime.** A model owns its native state: it frees it when destroyed, it can be moved but not copied, and a
+  moved-from model is empty. `reset()` frees it early.
+- **Threads.** Use a model from one thread at a time. Different models may run on different threads at once for the
+  estimators that allow it; the others run one call at a time per process.
+- **Any estimator by name:** `mojolearn::Estimator m("Ridge", {{"alpha", 0.5}}); m.fit(X, y);
+  m.call<double>("predict", X)`.
+- **Functions and constants** of a module are in its namespace: `mojolearn::astro::GM_EARTH`.
