@@ -116,7 +116,7 @@ struct _Case(Movable):
         prep_program_stage(program, SP_GATHER_DENSE, n * d, x, n, d, 0, perm, g, SP_PRE_CANON)
         prep_program_stage(program, SC_SEG_SORT, k * d, g, n, d, start)
         prep_program_stage(program, SC_STATS, ko * d, g, n, k, d, start, reference, stats)
-        # TIES (q[8]): the tie sum is folded only when the tie correction is asked (bindings/prep_markers_run.mojo)
+        # TIES (q[8]): the tie sum is folded only when the tie correction is asked (x_prep/prep_markers_run.mojo)
         var ties = 1 if (flags & RG_TIE_CORRECT) != 0 else 0
         if reference < 0:
             prep_program_stage(program, SC_RANKSUM, d, g, n, k, d, start, reference, cur, r2t, ties)
@@ -188,7 +188,7 @@ def _adjust(method: Int) raises -> List[Float32]:
         arena[pv_g + i] = p[i]
     var program = List[Int32]()
     prep_program_stage(program, P2M_BASE + 9, d, pv_g, d, 1, pv)
-    # the stages of bindings/prep_markers_run.mojo `marker_stage`: `sort_cols` (op 0) over the gene-major
+    # the stages of x_prep/prep_markers_run.mojo `marker_stage`: `sort_cols` (op 0) over the gene-major
     # p-values (d rows x one column), then the blocked cumulative minimum
     prep_program_stage(program, 0, 1, pv_g, d, 1, srt, 0)
     prep_program_stage(program, SC_BH_PART, 1, srt, d, part)

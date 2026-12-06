@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The function route rows of lane P3-F2a FN-STATS (2026-12-06; core/function_route.mojo THE ROUTE ROWS): the
+statistics functions' typed entry `mojolearn.stats.functions.v1` (x_prep/stats_entry.mojo) and the preprocessing
+functions' typed entry `mojolearn.preprocessing.functions.v1` (x_prep/prep_fn_entry.mojo). Each is ONE core entry for
+both columns: its programs and its Select member run on this library's x_prep route (x_prep/fn_prog_run.mojo
+`fn_select_plan`, compiled for this column), and the statistics entry's corrections run on the column's scorecard
+operations entry, which the row names by address (slot 6), as the Python door reads it from the image it selected
+(`x_prep_scorecard_native_key`: x_prep/host/scorecard_host.mojo on the CPU column, x_prep/scorecard_device.mojo on a
+GPU column). The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route`
+(~/mojolearn-evidence/briefs-20261206/p3-f2a-RESULT.md WIRING LINES). No state (a plan holds the row it returns)."""
+from core.function_call import FunctionRoute
+from core.entry_table import EntryRef, entry_ref_word
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from x_prep.stats_entry import stats_fn_entry_v1, STATS_FN_ABI, STATS_FN_OPERATION_COUNT
+from x_prep.prep_fn_entry import prep_fn_entry_v1, PREP_FN_ABI, PREP_FN_OPERATION_COUNT
+from x_prep.host.scorecard_host import scorecard_ops_host_v1
+from x_prep.scorecard_device import scorecard_ops_device_v1
+
+#: the tables this file routes, for the refusal's words (one line)
+comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.preprocessing.functions.v1"
+
+#: The corrections entry's address slot of the statistics request (x_prep/stats_entry.mojo THE REQUEST).
+comptime _CORRECTIONS_SLOT = 6
+
+
+def fn_f2a_route_serves(table: String) -> Bool:
+    """Two compares per table; no state."""
+    return table == STATS_FN_ABI or table == PREP_FN_ABI
+
+
+def fn_f2a_route(table: String) raises -> FunctionRoute:
+    """The row of `table` on this library's column (once per function per process, at its plan)."""
+    comptime m = MEMBER_ROUTE_MODE
+    comptime v = MEMBER_ROUTE_VENDOR
+    if table == STATS_FN_ABI:
+        var route = FunctionRoute(EntryRef(stats_fn_entry_v1, entry_ref_word(m, v, STATS_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.companion(_CORRECTIONS_SLOT, scorecard_ops_host_v1)
+        else:
+            route.companion(_CORRECTIONS_SLOT, scorecard_ops_device_v1)
+        return route^
+    if table == PREP_FN_ABI:
+        return FunctionRoute(EntryRef(prep_fn_entry_v1, entry_ref_word(m, v, PREP_FN_OPERATION_COUNT)))
+    raise Error("RuntimeError: mojolearn core: no F2a function row for table '" + table + "'")
