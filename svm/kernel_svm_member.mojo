@@ -178,6 +178,7 @@ from core.member_fold_x import (
     member_fold_take_into, member_fold_store_ready, member_fold_store, member_fold_take_view,
 )
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
+from core.kernel_family_admit import KERNEL_SVM_FP_ADMITTED
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_table_f64
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1058,7 +1059,13 @@ def _fit(slot: _Slot, call: _Call) raises:
         var n = src.rows
         gram = List[Float32](length=max(n * n, 1), fill=Float32(0))
         var rows = FpRows(src.x, src.x, n, n, src.cols, metric)
-        if (words & KSVM_FIT_FP_ADMITTED) != 0:
+        # The C library's admission (core/kernel_family_admit.mojo `kernel_svm_fp_admit_fit`) checks a C fit's MinMax
+        # counts where the Python door does, before the labels, and says so with the family-local KERNEL_SVM_FP_ADMITTED
+        # (lane audit-p3-m-svm: the counts were checked after y's rows and codes on the C path); read only from a
+        # caller that is not the public adapter, whose own bits say it.
+        var admitted = (words & KSVM_FIT_FP_ADMITTED) != 0 or (
+            not src.door and (call[].flags & KERNEL_SVM_FP_ADMITTED) != 0)
+        if admitted:
             # The caller admitted the rows where its old door did (`fp_admit_run`: the MinMax counts, before its
             # labels and weights): the same "fp_pairs" request with no second check (`fp_pairs_fitted_run`
             # admits only query rows that are not the index rows, and here they are the same rows).
@@ -1567,6 +1574,13 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
         if part == 0:
             return MemberMatrix(_f32(slot[].machines[q].dual), 1, n)
         if part == 1:
+            if len(slot[].machines[q].vectors) != n * slot[].machines[q].vector_cols:
+                # a machine that keeps no support rows (the one machine of a binary SVC / an SVR fitted on a
+                # fingerprint kernel: `_fit_svc` / `_fit_svr` keep no Gram rows; its public rows are `_fp_support_rows`)
+                # exports EMPTY (rows 0), never n rows over no words: a C by-index export (mojolearn_member_export,
+                # SAVE) copied n x n floats from address 0 (lane audit-p3-m-svm). The Python door reads this block
+                # only for a multiclass state, whose pair machines hold the Gram rows at their supports.
+                return MemberMatrix(0, 0, 0)
             return MemberMatrix(_f32(slot[].machines[q].vectors), n, slot[].machines[q].vector_cols)
         if len(slot[].machines[q].support) != n:
             # a pair whose support a query import could not hold (wave 6 lane ANC; never 'precomputed': `_import`)
@@ -1725,6 +1739,14 @@ def _import(slot: _Slot, call: _Call) raises:
     # A fingerprint state keeps no Gram support rows (its queries read the cross-kernel's columns at the
     # supports, as every precomputed state's); its fitted rows are the Gram matrix's width.
     var fp = slot[].fp_metric >= 0
+    if slot[].fp_kernel >= 0 and not fp:
+        # a state made with a fingerprint kernel code (KSVM_KERNEL_*; the C library's kernel='tanimoto' / 'minmax')
+        # is complete only with its fitted rows: without them it would answer as a 'precomputed' state, whose queries
+        # read a float32 cross-kernel, not fingerprint rows (lane audit-p3-m-svm; the C SAVE walk by index does not
+        # hold them, as Python's save refuses such a model: bindings/mojolearn/_svm_impl.py:1225-1228)
+        raise Error("member ABI: a fingerprint-kernel " + _name(slot) + " state imports its fitted fingerprint rows "
+                    + "(block FAMILY+7, by name) before MEMBER_IMPORT_DONE; save does not store a model fitted with "
+                    + "kernel='tanimoto' or 'minmax': keep the fingerprints and call fit again")
     if fp and slot[].fp_n != slot[].features:
         raise Error("member ABI: a fingerprint kernel SVM state's fitted rows are as many as its kernel's columns")
     # A 'precomputed'-coded state (a fingerprint one too) reads each machine's support at every query (the
