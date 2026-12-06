@@ -9,8 +9,8 @@ trap 'rm -rf "$native_stage"' EXIT
 # .mojoc contains non-elaborated Mojo; the consumer selects its supported target.
 # Pin the compiler ABI, just as the channel recipe does.
 case "$(mojo --version)" in
-  'Mojo 1.0.0 ('*) ;;
-  *) echo 'The native package requires Mojo 1.0.0' >&2; exit 1 ;;
+  'Mojo 1.2.0 ('*) ;;
+  *) echo 'The native package requires Mojo 1.2.0' >&2; exit 1 ;;
 esac
 cd "$native_root"
 sh tokenizer/tools/gen_unicode_table.sh

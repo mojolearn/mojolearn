@@ -779,7 +779,10 @@
         "mojolearn.Sequential"
       ],
       "whole_operation": true,
-      "operation_boundary": "Native ModelSpec fit owns one full epoch/batch/tape/backward/SGD update and predict; independent affine loss/gradient/prediction oracle. Public metadata/checkpoint adapters not exercised."
+      "operation_boundary": "Native ModelSpec fit owns one full epoch/batch/tape/backward/SGD update and predict; independent affine loss/gradient/prediction oracle. Public metadata/checkpoint adapters not exercised.",
+      "build_prerequisites": [
+        "python3 tools/gen_archive_unicode.py"
+      ]
     },
     {
       "id": "sequential_gpu",
@@ -801,7 +804,10 @@
         "mojolearn.Sequential"
       ],
       "whole_operation": true,
-      "operation_boundary": "Native ModelSpec fit owns one full epoch/batch/tape/backward/SGD update and predict; independent affine loss/gradient/prediction oracle. Public metadata/checkpoint adapters not exercised."
+      "operation_boundary": "Native ModelSpec fit owns one full epoch/batch/tape/backward/SGD update and predict; independent affine loss/gradient/prediction oracle. Public metadata/checkpoint adapters not exercised.",
+      "build_prerequisites": [
+        "python3 tools/gen_archive_unicode.py"
+      ]
     },
     {
       "id": "optimizer_cpu",
@@ -1542,7 +1548,10 @@
         "mojolearn.RMSprop"
       ],
       "whole_operation": true,
-      "operation_boundary": "Initialize resident parameter and moment buffers; advance native scalar state and apply six opt_step calls; synchronize, download and consume every parameter/moment/scalar/gradient word after each update; release buffers. Independent exact host oracle does not call the product update or scalar helper. Public ownership/adapters are not covered."
+      "operation_boundary": "Initialize resident parameter and moment buffers; advance native scalar state and apply six opt_step calls; synchronize, download and consume every parameter/moment/scalar/gradient word after each update; release buffers. Independent exact host oracle does not call the product update or scalar helper. Public ownership/adapters are not covered.",
+      "build_prerequisites": [
+        "python3 tools/gen_archive_unicode.py"
+      ]
     },
     {
       "id": "sequence_optimizer_gpu",
@@ -1572,7 +1581,10 @@
         "mojolearn.RMSprop"
       ],
       "whole_operation": true,
-      "operation_boundary": "Initialize resident parameter and moment buffers; advance native scalar state and apply six opt_step calls; synchronize, download and consume every parameter/moment/scalar/gradient word after each update; release buffers. Independent exact host oracle does not call the product update or scalar helper. Public ownership/adapters are not covered."
+      "operation_boundary": "Initialize resident parameter and moment buffers; advance native scalar state and apply six opt_step calls; synchronize, download and consume every parameter/moment/scalar/gradient word after each update; release buffers. Independent exact host oracle does not call the product update or scalar helper. Public ownership/adapters are not covered.",
+      "build_prerequisites": [
+        "python3 tools/gen_archive_unicode.py"
+      ]
     },
     {
       "id": "svc",
