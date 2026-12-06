@@ -6,25 +6,36 @@ RUN the door sequences"): the ten public scorecard and inference functions throu
 ONE BODY. The scorecard table (x_prep/scorecard_table.mojo, its operations SC_OP_*) is the RUN; everything the Python
 door bindings/prep_scorecard_native_door.mojo does between its UNPACK and that table, and its PACK of the table's
 words into the public values, is here, in the door's words and order: the parameters turned into the table's plan
-words (min_prebin = ceil(min_prebin_size * n), the bin bounds, the count bounds), the binary target's codes (THE core
-encoder, core/member_labels.mojo `member_labels_encode`: the larger label the event), the fitted binning's words
-read back, the points' scaling words, the PSI edges' status, the KS NaN policy and its first-letter alternative, the
-fitted LogisticRegression read from its state (S-EST below), the statsmodels values. The table runs on the column's
-image: the route row names its entry by address (slot SC_FN_TABLE_SLOT): x_prep/host/scorecard_host.mojo
-`scorecard_ops_host_v1` on the CPU column, x_prep/scorecard_device.mojo `scorecard_ops_device_v1` on a GPU column, the
-same operations with the same words the door passes on that column: the same bits. The Python pass switches the door
-to this entry and deletes its copies (bindings/prep_scorecard_native_door.mojo, its UNPACK and PACK of these ten).
+words (min_prebin = ceil(min_prebin_size * n), the bin bounds, the count bounds), the per-feature dtype list, the
+binary target's codes (THE core encoder, core/member_labels.mojo `member_labels_encode`: the larger label the event),
+the fitted binning's words read back, the points' scaling words, the PSI bins as a count or as interior edges, the KS
+NaN policy and its first-letter alternative, the fitted LogisticRegression read from its state (S-EST), the
+statsmodels values. The table runs on the column's image: the route row names its entry by address (slot
+SC_FN_TABLE_SLOT): x_prep/host/scorecard_host.mojo `scorecard_ops_host_v1` on the CPU column,
+x_prep/scorecard_device.mojo `scorecard_ops_device_v1` on a GPU column, the same operations with the same words the
+door passes on that column: the same bits. The Python pass switches the door to this entry and deletes its copies
+(bindings/prep_scorecard_native_door.mojo, its UNPACK and PACK of these ten).
 
-  SC_FN_WOE_BINNING (0)        woe_binning
-  SC_FN_WOE_TRANSFORM (1)      woe_transform
+  SC_FN_WOE_BINNING (0)        woe_binning                     RESULT minted here
+  SC_FN_WOE_TRANSFORM (1)      woe_transform                   RESULT minted here
   SC_FN_SELECT_BY_IV (2)       select_features_by_iv
-  SC_FN_POINTS (3)             scorecard_points
+  SC_FN_POINTS (3)             scorecard_points                RESULT minted here
   SC_FN_SCORE (4)              scorecard_score
-  SC_FN_PSI (5)                population_stability_index
-  SC_FN_CSI (6)                characteristic_stability_index
-  SC_FN_KS_2SAMP (7)           ks_2samp
+  SC_FN_PSI (5)                population_stability_index      RESULT minted here
+  SC_FN_CSI (6)                characteristic_stability_index  RESULT minted here
+  SC_FN_KS_2SAMP (7)           ks_2samp                        RESULT minted here
   SC_FN_SCORECARD_KS (8)       scorecard_ks
-  SC_FN_LOGISTIC_INFERENCE (9) logistic_inference
+  SC_FN_LOGISTIC_INFERENCE (9) logistic_inference              RESULT minted here
+
+PYTHON'S SHAPES (audit-p3-f2b). A function whose Python value has a shape the call layout cannot state from its dims
+(a table of n_features x a bound known after the run, a shape that follows the rank the caller gave, a list of
+arrays, a list of texts) MINTS ITS RESULT here (core/entry_result_fields.mojo; audit-p3-f3b SN2 "entry_result": the
+call body answers this entry's result word as the call's RESULT): every field has Python's rank, extents and
+orientation; a Python list of texts is a TEXT field (W1C-CORE decision (a)); a Python list of d arrays of different
+lengths (woe_binning's splits, categories, category_bins; CSI's edges) is their concatenation, feature by feature, the
+lengths in the field Python gives them by (n_bins - 1 for CSI's edges) or in a C field beside it (n_splits,
+n_categories). The rank of an input whose rank changes Python's answer arrives by the array's `rank_pack` (F9 SN7's
+`rank_slot`); None of a parameter is its absent-value flag (`none_flag_word`, audit-p3-f3b SN5), never a value of it.
 
 THE BINNING THROUGH C. Python's woe_binning returns a dict whose private keys (_table_int, _table_float, _kinds,
 _special, _categories, _category_bins, _n_special, _cstride) carry the fit to woe_transform, select_features_by_iv,
@@ -40,7 +51,7 @@ puts both matrices in the dicts (keys "_binning", "_points") and reads them back
 
 THE REQUEST: address SC_FN_TABLE_SLOT (0) the column's scorecard table entry (a `NativeDescriptorCall` address, the
 route row's companion); the inputs, outputs and words of each function are listed above its body below.
-THE RESULT: 0.
+THE RESULT: 0, or the RESULT handle minted here.
 
 CARE: once per call: the door's checks (each one scan or a model-sized loop the door ran), the label encoder's pass,
 the binning's words read back over the host's workers (one task per feature), ONE table call, the PACK over the
@@ -53,7 +64,7 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.host_parallel import host_parallelize
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MemberLabels, member_labels_encode
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL,
@@ -61,13 +72,20 @@ from core.member_schema_types import (
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, schema_attribute_read
 from core.member_state_table import MemberStatePtr, member_state_find
+from core.result_store import ResultArray
+from core.entry_result_fields import (
+    field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint,
+)
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT,
 )
 from x_prep.scorecard import (
-    SC_KIND_CATEGORICAL, SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_TREND, SCO_NCAT, SCO_NVALID, SCO_NPREBINS, SCO_HEAD,
-    SCF_IV, SCF_JS, SCF_HEAD, SC_METRIC_INDICES, SC_METRIC_SCORE, SC_SCALE_PDO_ODDS, SC_SCALE_MIN_MAX, SC_SCALE_NONE,
-    SC_KS_TWO_SIDED, SC_KS_LESS, SC_KS_GREATER, SC_KS_AUTO, SC_KS_OI, SC_KS_OF, SC_LOGIT_SCALARS, sc_rows, sc_oi_stride, sc_of_stride, sc_psi_oi_stride, sc_psi_of_stride,
+    SC_KIND_NUMERIC, SC_KIND_CATEGORICAL, SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_TREND, SCO_NCAT, SCO_NVALID,
+    SCO_NPREBINS, SCO_HEAD, SCF_IV, SCF_JS, SCF_HEAD, SC_METRIC_INDICES, SC_METRIC_SCORE, SC_SCALE_PDO_ODDS,
+    SC_SCALE_MIN_MAX, SC_SCALE_NONE, SC_KS_TWO_SIDED, SC_KS_LESS, SC_KS_GREATER, SC_KS_AUTO, SC_KS_OI, SC_KS_OF,
+    SC_LOGIT_SCALARS, SC_STATUS_OPTIMAL, SC_STATUS_INFEASIBLE, SC_TREND_ASCENDING, SC_TREND_DESCENDING, SC_TREND_PEAK,
+    SC_TREND_VALLEY, SC_TREND_AUTO, SC_TREND_AUTO_ASC_DESC, SC_PSI_GIVEN, sc_rows, sc_oi_stride, sc_of_stride,
+    sc_psi_oi_stride, sc_psi_of_stride,
 )
 
 comptime SC_FN_ABI = "mojolearn.preprocessing.scorecard.functions.v1"
@@ -96,10 +114,6 @@ comptime SC_FN_POINTS_TAG = 20261207.0
 comptime SC_FN_BINNING_HEAD = 5
 #: A points matrix's rows before the table's: the tag and the five scale words.
 comptime SC_FN_POINTS_HEAD = 6
-#: None of an int parameter packed into an int word (the schema's "none"): no integer a caller means is it.
-comptime SC_FN_NONE = -9223372036854775808
-#: woe_transform's metric_special / metric_missing 'empirical' (the schema's spelling code in the float word).
-comptime SC_FN_EMPIRICAL = 1.0e300
 
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]
 comptime _FP = MutPointer[Float64, MutUntrackedOrigin]
@@ -131,15 +145,9 @@ def _put_i64(address: Int, value: Int):
 
 
 @always_inline
-def _given(word: Int) -> Bool:
-    """An int parameter that is not None (SC_FN_NONE)."""
-    return word != SC_FN_NONE
-
-
-@always_inline
-def _given_f(word: Float64) -> Bool:
-    """A float parameter that is not None (NaN)."""
-    return word == word
+def _at(data: List[UInt8]) -> Int:
+    """The address of a field's bytes (core/entry_result_fields.mojo `field_bytes`: never empty)."""
+    return Int(data.unsafe_ptr())
 
 
 def _capacity(need: Int, capacity: Int, what: String) raises:
@@ -165,6 +173,17 @@ def _label_value(labels: MemberLabels, c: Int) -> Float64:
     if labels.dtype == MEMBER_F64:
         return bitcast[DType.float64](labels.words[c])
     return Float64(bitcast[DType.int64](labels.words[c]))
+
+
+def _item_is(bytes: _U8P, start: Int, end: Int, word: String) -> Bool:
+    """Bytes [start, end) of a lent text equal `word` (a model-sized compare)."""
+    if end - start != word.byte_length():
+        return False
+    var wb = word.as_bytes()
+    for k in range(end - start):  # small-loop(one word's bytes)
+        if bytes[start + k] != wb[k]:
+            return False
+    return True
 
 
 # ---- THE BINNING through C (module note)
@@ -274,27 +293,77 @@ def _bin_read_feature(j: Int, at: Int):
         bp[c] = Int32(Int(mm[(base_b + c) * d + j]))
 
 
-def _check_width(xd: Int, bn: _Bin, fn_name: String) raises:
-    """bindings/prep_scorecard_native_door.mojo `_check_width`."""
-    if xd != bn.d:
-        raise Error("ValueError: " + fn_name + ": X has " + String(xd) + " features, the binning has " + String(bn.d))
-
-
 # ---- woe_binning
 #
-# a  1 X (f32 n x d), 2 y (labels, dtype in ints 4), 3 special_codes (f32 s; 0: None)
-#    outputs 4 n_features (i64), 5 max_n_bins (i64), 6 n_bins, 7 n_prebins, 8 n_valid ([d] i32), 9 total_iv,
-#    10 total_js ([d] f32), 11 status_code, 12 monotonic_trend_code, 13 dtype_code, 14 n_splits, 15 n_categories
-#    ([d] i32), 16 count, 17 event, 18 non_event (i32), 19 event_rate, 20 woe, 21 iv, 22 js (f32): flat d x
-#    (max_n_bins + 3); 23 splits (f32 flat d x max_n_bins), 24 categories (f32 k x d), 25 category_bins (i32 k x d),
-#    26 _binning (f64 w x d), 27 sizes (4 i64: table cells, split cells, k, w)
-# ints 0 n, 1 d, 2 ny, 3 s, 4 y dtype, 5 dtype code, 6 prebinning method, 7 max_n_prebins, 8 min_n_bins, 9 max_n_bins,
-#    10 min_bin_n_nonevent, 11 max_bin_n_nonevent, 12 min_bin_n_event, 13 max_bin_n_event, 14 monotonic_trend code,
-#    15 max_pvalue_policy code, 16 .. 26 the capacities of outputs 16 .. 26
+# a  1 X (f32 n x d), 2 y (labels, dtype in ints 4), 3 special_codes (f32 s; 0: None), 4 dtype's text (lent, the
+#    per-feature list's items joined by "\x1f")
+# ints 0 n, 1 d, 2 ny, 3 s, 4 y dtype, 5 dtype code (0 'numerical' / None, 1 'categorical'), 6 prebinning method,
+#    7 max_n_prebins, 8 min_n_bins, 9 max_n_bins, 10 min_bin_n_nonevent, 11 max_bin_n_nonevent, 12 min_bin_n_event,
+#    13 max_bin_n_event, 14 monotonic_trend code, 15 max_pvalue_policy code, 16 dtype's text bytes, 17 dtype's item
+#    count (0 for one str: SHARED NEED S-TEXTCOUNT), 18 .. 26 the absent-value flags of min_n_bins, max_n_bins, the
+#    four count bounds, min_bin_size, max_bin_size, cat_cutoff (nonzero: given), 27 dtype was a text that is no type
+#    word (the union's text form)
 # floats 0 min_prebin_size, 1 min_bin_size, 2 max_bin_size, 3 min_event_rate_diff, 4 cat_cutoff, 5 gamma, 6 time_limit
+# RESULT (minted): n_features, max_n_bins (int64); dtype, status, monotonic_trend (TEXT [d]); n_bins, n_prebins,
+#    n_valid, n_splits, n_categories (int32 [d]); total_iv, total_js (float32 [d]); count, event, non_event (int32
+#    (d, max_n_bins + 3)), event_rate, woe, iv, js (float32 (d, max_n_bins + 3)); splits (float32, the features'
+#    lists concatenated, lengths n_splits), categories (float32) and category_bins (int32) (concatenated, lengths
+#    n_categories); _binning (float64 (w, d), module note)
+
+comptime _WB_GIVEN = 18
 
 
-def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
+def _kinds_of(a: _IP, q: _IP, d: Int, mut kinds: List[Int32]) raises -> Int:
+    """bindings/prep_scorecard_native_door.mojo `_woe_binning`'s dtype: one word for every feature or one per
+    feature, in the door's words; answers 1 when a feature is categorical."""
+    var listed = q[17]
+    if listed == 0 and q[27] == 0:
+        var kind = SC_KIND_CATEGORICAL if q[5] == 1 else SC_KIND_NUMERIC
+        for j in range(d):  # small-loop(features: the dtype words)
+            kinds[j] = Int32(kind)
+        return 1 if kind == SC_KIND_CATEGORICAL else 0
+    if listed == 0:
+        # one str that is no type word (the union's text form)
+        raise Error("ValueError: woe_binning: dtype must be 'numerical', 'categorical' or one of them per feature")
+    if listed != d:
+        raise Error("ValueError: woe_binning: dtype must name one type per feature (" + String(d) + ")")
+    var bytes = _U8P(unsafe_from_address=a[4])
+    var length = q[16]
+    var has_cat = 0
+    var start = 0
+    var j = 0
+    for i in range(length + 1):  # small-loop(the dtype list's bytes: model-sized)
+        if i == length or bytes[i] == UInt8(0x1F):
+            if _item_is(bytes, start, i, "categorical"):
+                kinds[j] = Int32(SC_KIND_CATEGORICAL)
+                has_cat = 1
+            elif _item_is(bytes, start, i, "numerical"):
+                kinds[j] = Int32(SC_KIND_NUMERIC)
+            else:
+                raise Error("ValueError: woe_binning: every dtype entry must be 'numerical' or 'categorical'")
+            j += 1
+            start = i + 1
+    return has_cat
+
+
+def _trend_name(code: Int) -> String:
+    """bindings/prep_scorecard_native_door.mojo `_trend_name`."""
+    if code == SC_TREND_ASCENDING:
+        return "ascending"
+    if code == SC_TREND_DESCENDING:
+        return "descending"
+    if code == SC_TREND_PEAK:
+        return "peak"
+    if code == SC_TREND_VALLEY:
+        return "valley"
+    if code == SC_TREND_AUTO:
+        return "auto"
+    if code == SC_TREND_AUTO_ASC_DESC:
+        return "auto_asc_desc"
+    return "none"
+
+
+def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("woe_binning")
     if f[5] != 0.0:
         raise Error("NotImplementedError: woe_binning: gamma (the IV regularization) must be 0")
@@ -306,9 +375,8 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
         raise Error("ValueError: woe_binning: X must not be empty")
     var codes = List[Int32]()
     var labels = _binary_codes(a[2], q[2], q[4], n, fn_name, codes)
-    var kind = q[5]
-    var has_cat = 1 if kind == SC_KIND_CATEGORICAL else 0
-    var kinds = List[Int32](length=d, fill=Int32(kind))
+    var kinds = List[Int32](length=d, fill=Int32(0))
+    var has_cat = _kinds_of(a, q, d, kinds)
     var method = q[6]
     var m_max = q[7]
     if m_max < 2 or m_max > 256:
@@ -318,12 +386,12 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
         raise Error("ValueError: woe_binning: min_prebin_size must be in (0, 0.5]")
     var min_prebin = max(Int(ceil(prebin_size * Float64(n))), 1)
     var min_nb = 0
-    if _given(q[8]):
+    if q[_WB_GIVEN] != 0:
         min_nb = q[8]
         if min_nb < 1:
             raise Error("ValueError: woe_binning: min_n_bins must be a positive integer or None")
     var max_nb = m_max
-    if _given(q[9]):
+    if q[_WB_GIVEN + 1] != 0:
         var v = q[9]
         if v < 1:
             raise Error("ValueError: woe_binning: max_n_bins must be a positive integer or None")
@@ -331,23 +399,24 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
             raise Error("ValueError: woe_binning: min_n_bins must be <= max_n_bins")
         max_nb = min(v, m_max)
     var min_bin = 0
-    if _given_f(f[1]):
+    var has_min_bin = q[_WB_GIVEN + 6] != 0
+    if has_min_bin:
         var v = f[1]
         if not (v > 0.0 and v <= 0.5):
             raise Error("ValueError: woe_binning: min_bin_size must be in (0, 0.5] or None")
         min_bin = Int(ceil(v * Float64(n)))
     var max_bin = 0
-    if _given_f(f[2]):
+    if q[_WB_GIVEN + 7] != 0:
         var v = f[2]
         if not (v > 0.0 and v <= 1.0):
             raise Error("ValueError: woe_binning: max_bin_size must be in (0, 1] or None")
         max_bin = max(Int(floor(v * Float64(n))), 1)
-        if _given_f(f[1]) and min_bin > max_bin:
+        if has_min_bin and min_bin > max_bin:
             raise Error("ValueError: woe_binning: min_bin_size must be <= max_bin_size")
     var counts = List[Int](length=4, fill=0)
     for c in range(4):  # small-loop(the four count bounds)
-        var v = q[10 + c]
-        if _given(v):
+        if q[_WB_GIVEN + 2 + c] != 0:
+            var v = q[10 + c]
             if v < (0 if c % 2 == 0 else 1):
                 raise Error("ValueError: woe_binning: min_bin_n_* must be >= 0 and max_bin_n_* >= 1")
             counts[c] = v
@@ -359,7 +428,7 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
     var no_special = List[Float32](length=1, fill=Float32(0.0))
     var special = a[3] if s > 0 else Int(no_special.unsafe_ptr())
     var cat_min = 0
-    if _given_f(f[4]):
+    if q[_WB_GIVEN + 8] != 0:
         var v = f[4]
         if not (v > 0.0 and v <= 1.0):
             raise Error("ValueError: woe_binning: cat_cutoff must be in (0, 1] or None")
@@ -381,32 +450,47 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
     _call(table, SC_OP_BIN_FIT, addresses, ints, floats)
     _ = len(codes)
     _ = labels.count()
-    _ = len(no_special)
-    # PACK: the category stride kept (perf-audit-12: the widest feature's category count, not the fit's rows)
+    # PACK. The category stride kept (perf-audit-12): the widest CATEGORICAL feature's category count (the door's
+    # rule: a numerical feature's NCAT word is never read). The ragged lists' offsets: model-sized prefix sums.
     var cstride = 0
+    var soff = List[Int](length=d + 1, fill=0)
+    var coff = List[Int](length=d + 1, fill=0)
     if has_cat != 0:
-        var cmax = 1
-        for j in range(d):  # small-loop(features: their category counts, model-sized)
-            cmax = max(cmax, Int(outi[j * oi + SCO_NCAT]))
-        cstride = cmax
+        cstride = 1
+    for j in range(d):  # small-loop(features: their split and category counts, model-sized)
+        var cat = Int(kinds[j]) == SC_KIND_CATEGORICAL
+        var nc = Int(outi[j * oi + SCO_NCAT]) if cat else 0
+        if cat:
+            cstride = max(cstride, nc)
+        soff[j + 1] = soff[j] + Int(outi[j * oi + SCO_NSPLITS])
+        coff[j + 1] = coff[j] + nc
     var rows = sc_rows(bmax)
     var w = _binning_rows(bmax, s, cstride)
-    _capacity(d * rows, q[16], "woe_binning's tables")
-    _capacity(d * bmax, q[23], "woe_binning's splits")
-    _capacity(cstride * d, q[24], "woe_binning's categories")
-    _capacity(w * d, q[26], "woe_binning's binning words")
-    _put_i64(a[4], d)
-    _put_i64(a[5], bmax)
-    var sizes = _I64P(unsafe_from_address=a[27])
-    sizes[0] = Int64(d * rows)
-    sizes[1] = Int64(d * bmax)
-    sizes[2] = Int64(cstride)
-    sizes[3] = Int64(w)
-    # one task per feature: its tables, splits, categories and binning column (model-sized words each)
+    var f_nbins = field_bytes(d, MEMBER_I32)
+    var f_nprebins = field_bytes(d, MEMBER_I32)
+    var f_nvalid = field_bytes(d, MEMBER_I32)
+    var f_tiv = field_bytes(d, MEMBER_F32)
+    var f_tjs = field_bytes(d, MEMBER_F32)
+    var f_nsplits = field_bytes(d, MEMBER_I32)
+    var f_ncat = field_bytes(d, MEMBER_I32)
+    var f_count = field_bytes(d * rows, MEMBER_I32)
+    var f_event = field_bytes(d * rows, MEMBER_I32)
+    var f_nonev = field_bytes(d * rows, MEMBER_I32)
+    var f_er = field_bytes(d * rows, MEMBER_F32)
+    var f_woe = field_bytes(d * rows, MEMBER_F32)
+    var f_iv = field_bytes(d * rows, MEMBER_F32)
+    var f_js = field_bytes(d * rows, MEMBER_F32)
+    var f_splits = field_bytes(soff[d], MEMBER_F32)
+    var f_cats = field_bytes(coff[d], MEMBER_F32)
+    var f_catbins = field_bytes(coff[d], MEMBER_I32)
+    var f_binning = field_bytes(w * d, MEMBER_F64)
+    # one task per feature: its vectors, table rows, list slices and binning column (model-sized words each)
     var words: List[Int] = [d, n, bmax, s, cstride, Int(kinds.unsafe_ptr()), special, Int(outi.unsafe_ptr()),
-                            Int(outf.unsafe_ptr()), Int(cv.unsafe_ptr()), Int(cb.unsafe_ptr())]
-    for k in range(6, 27):  # small-loop(the output addresses 6 .. 26)
-        words.append(a[k])
+                            Int(outf.unsafe_ptr()), Int(cv.unsafe_ptr()), Int(cb.unsafe_ptr()),
+                            Int(soff.unsafe_ptr()), Int(coff.unsafe_ptr()),
+                            _at(f_nbins), _at(f_nprebins), _at(f_nvalid), _at(f_tiv), _at(f_tjs), _at(f_nsplits),
+                            _at(f_ncat), _at(f_count), _at(f_event), _at(f_nonev), _at(f_er), _at(f_woe), _at(f_iv),
+                            _at(f_js), _at(f_splits), _at(f_cats), _at(f_catbins), _at(f_binning)]
     var at = Int(words.unsafe_ptr())
 
     def feature(j: Int) {imm at}:
@@ -414,17 +498,59 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
 
     host_parallelize(feature, d)
     _ = len(words)
-    _ = len(kinds)
-    _ = len(outi)
     _ = len(outf)
     _ = len(cv)
     _ = len(cb)
+    _ = len(no_special)
+    # the text lists (the door's per-feature words; model-sized)
+    var dtypes = List[String]()
+    var status = List[String]()
+    var trends = List[String]()
+    for j in range(d):  # small-loop(features: their words)
+        dtypes.append(String("categorical") if Int(kinds[j]) == SC_KIND_CATEGORICAL else String("numerical"))
+        var st = Int(outi[j * oi + SCO_STATUS])
+        if st == SC_STATUS_OPTIMAL:
+            status.append(String("OPTIMAL"))
+        elif st == SC_STATUS_INFEASIBLE:
+            status.append(String("INFEASIBLE"))
+        else:
+            status.append(String("NO_VALUES"))
+        trends.append(_trend_name(Int(outi[j * oi + SCO_TREND])))
+    _ = len(outi)
+    _ = len(kinds)
+    _ = len(soff)
+    _ = len(coff)
+    var fields = List[ResultArray]()
+    fields.append(field_i64("n_features", d))
+    fields.append(field_i64("max_n_bins", bmax))
+    fields.append(field_text("dtype", dtypes))
+    fields.append(field_vector("n_bins", MEMBER_I32, d, f_nbins^))
+    fields.append(field_vector("n_prebins", MEMBER_I32, d, f_nprebins^))
+    fields.append(field_vector("n_valid", MEMBER_I32, d, f_nvalid^))
+    fields.append(field_vector("splits", MEMBER_F32, soff[d], f_splits^))
+    fields.append(field_vector("n_splits", MEMBER_I32, d, f_nsplits^))
+    fields.append(field_vector("categories", MEMBER_F32, coff[d], f_cats^))
+    fields.append(field_vector("category_bins", MEMBER_I32, coff[d], f_catbins^))
+    fields.append(field_vector("n_categories", MEMBER_I32, d, f_ncat^))
+    fields.append(field_text("status", status))
+    fields.append(field_text("monotonic_trend", trends))
+    fields.append(field_matrix("count", MEMBER_I32, d, rows, f_count^))
+    fields.append(field_matrix("event", MEMBER_I32, d, rows, f_event^))
+    fields.append(field_matrix("non_event", MEMBER_I32, d, rows, f_nonev^))
+    fields.append(field_matrix("event_rate", MEMBER_F32, d, rows, f_er^))
+    fields.append(field_matrix("woe", MEMBER_F32, d, rows, f_woe^))
+    fields.append(field_matrix("iv", MEMBER_F32, d, rows, f_iv^))
+    fields.append(field_matrix("js", MEMBER_F32, d, rows, f_js^))
+    fields.append(field_vector("total_iv", MEMBER_F32, d, f_tiv^))
+    fields.append(field_vector("total_js", MEMBER_F32, d, f_tjs^))
+    fields.append(field_matrix("_binning", MEMBER_F64, w, d, f_binning^))
+    return fields_mint(fields^)
 
 
 def _bin_pack_feature(j: Int, at: Int):
     """Feature j's PACK of woe_binning (bindings/prep_scorecard_native_door.mojo `_woe_binning` PACK, one feature):
-    `at` the word list _woe_binning builds (d, n, bmax, s, cstride, kinds, special, outi, outf, cv, cb, then the
-    output addresses 6 .. 26 at 11 .. 31)."""
+    `at` the word list _woe_binning builds (d, n, bmax, s, cstride, kinds, special, outi, outf, cv, cb, soff, coff,
+    then the field buffers at 13 .. 30)."""
     var p = _IP(unsafe_from_address=at)
     var d = p[0]
     var n = p[1]
@@ -440,28 +566,27 @@ def _bin_pack_feature(j: Int, at: Int):
     var hf = _F32P(unsafe_from_address=p[8]) + j * of_
     var cvp = _F32P(unsafe_from_address=p[9]) + j * n
     var cbp = _I32P(unsafe_from_address=p[10]) + j * n
-    # the [d] vectors (outputs 6 .. 15 at 11 .. 20)
-    _I32P(unsafe_from_address=p[11])[j] = hi[SCO_NBINS]
-    _I32P(unsafe_from_address=p[12])[j] = hi[SCO_NPREBINS]
-    _I32P(unsafe_from_address=p[13])[j] = hi[SCO_NVALID]
-    _F32P(unsafe_from_address=p[14])[j] = hf[SCF_IV]
-    _F32P(unsafe_from_address=p[15])[j] = hf[SCF_JS]
-    _I32P(unsafe_from_address=p[16])[j] = hi[SCO_STATUS]
-    _I32P(unsafe_from_address=p[17])[j] = hi[SCO_TREND]
-    _I32P(unsafe_from_address=p[18])[j] = kinds[j]
+    var s0 = _IP(unsafe_from_address=p[11])[j]
+    var c0 = _IP(unsafe_from_address=p[12])[j]
     var nsp = Int(hi[SCO_NSPLITS])
-    _I32P(unsafe_from_address=p[19])[j] = Int32(nsp)
     var cat = Int(kinds[j]) == SC_KIND_CATEGORICAL
     var nc = Int(hi[SCO_NCAT]) if cat else 0
-    _I32P(unsafe_from_address=p[20])[j] = Int32(nc)
-    # the tables, row-major (d, rows) flat (outputs 16 .. 22 at 21 .. 27)
-    var pc = _I32P(unsafe_from_address=p[21]) + j * rows
-    var pe = _I32P(unsafe_from_address=p[22]) + j * rows
-    var pn = _I32P(unsafe_from_address=p[23]) + j * rows
-    var per = _F32P(unsafe_from_address=p[24]) + j * rows
-    var pw = _F32P(unsafe_from_address=p[25]) + j * rows
-    var pi = _F32P(unsafe_from_address=p[26]) + j * rows
-    var pj = _F32P(unsafe_from_address=p[27]) + j * rows
+    # the [d] vectors
+    _I32P(unsafe_from_address=p[13])[j] = hi[SCO_NBINS]
+    _I32P(unsafe_from_address=p[14])[j] = hi[SCO_NPREBINS]
+    _I32P(unsafe_from_address=p[15])[j] = hi[SCO_NVALID]
+    _F32P(unsafe_from_address=p[16])[j] = hf[SCF_IV]
+    _F32P(unsafe_from_address=p[17])[j] = hf[SCF_JS]
+    _I32P(unsafe_from_address=p[18])[j] = Int32(nsp)
+    _I32P(unsafe_from_address=p[19])[j] = Int32(nc)
+    # the tables, Python's (n_features, max_n_bins + 3): row j
+    var pc = _I32P(unsafe_from_address=p[20]) + j * rows
+    var pe = _I32P(unsafe_from_address=p[21]) + j * rows
+    var pn = _I32P(unsafe_from_address=p[22]) + j * rows
+    var per = _F32P(unsafe_from_address=p[23]) + j * rows
+    var pw = _F32P(unsafe_from_address=p[24]) + j * rows
+    var pi = _F32P(unsafe_from_address=p[25]) + j * rows
+    var pj = _F32P(unsafe_from_address=p[26]) + j * rows
     for r in range(rows):  # this feature's table rows
         pc[r] = hi[SCO_HEAD + 3 * r]
         pe[r] = hi[SCO_HEAD + 3 * r + 1]
@@ -470,18 +595,17 @@ def _bin_pack_feature(j: Int, at: Int):
         pw[r] = hf[SCF_HEAD + bmax + 4 * r + 1]
         pi[r] = hf[SCF_HEAD + bmax + 4 * r + 2]
         pj[r] = hf[SCF_HEAD + bmax + 4 * r + 3]
-    # the splits, (d, bmax) flat: feature j's first n_splits[j] words (output 23 at 28)
-    var ps = _F32P(unsafe_from_address=p[28]) + j * bmax
-    for i in range(bmax):  # this feature's split slots
-        ps[i] = hf[SCF_HEAD + i] if i < nsp else Float32(0.0)
-    # the categories and their bins, (k, d): column j (outputs 24, 25 at 29, 30)
-    var kv = _F32P(unsafe_from_address=p[29])
-    var kb = _I32P(unsafe_from_address=p[30])
-    for c in range(cstride):  # this feature's category slots
-        kv[c * d + j] = cvp[c] if c < nc else Float32(0.0)
-        kb[c * d + j] = cbp[c] if c < nc else Int32(0)
-    # the binning column (module note; output 26 at 31)
-    var m = _FP(unsafe_from_address=p[31])
+    # this feature's splits, categories and their bins: its slices of the concatenated lists
+    var ps = _F32P(unsafe_from_address=p[27]) + s0
+    for i in range(nsp):  # this feature's splits
+        ps[i] = hf[SCF_HEAD + i]
+    var kv = _F32P(unsafe_from_address=p[28]) + c0
+    var kb = _I32P(unsafe_from_address=p[29]) + c0
+    for c in range(nc):  # this feature's categories
+        kv[c] = cvp[c]
+        kb[c] = cbp[c]
+    # the binning column (module note)
+    var m = _FP(unsafe_from_address=p[30])
     var sp = max(s, 1)
     var cw = max(cstride, 1)
     m[0 * d + j] = SC_FN_BINNING_TAG
@@ -506,27 +630,30 @@ def _bin_pack_feature(j: Int, at: Int):
 
 # ---- woe_transform
 #
-# a  1 X (f32 n x d), 2 binning (f64 w x d), outputs 3 transformed (f32 n x d; metric != 'indices'), 4 indices
-#    (i32 n x d; metric 'indices')
-# ints 0 n, 1 d, 2 w, 3 metric code; floats 0 metric_special, 1 metric_missing (SC_FN_EMPIRICAL: 'empirical')
+# a  1 X (f32 n x d), 2 binning (f64 w x d)
+# ints 0 n, 1 d, 2 w, 3 metric code, 4 X's rank (rank_pack), 5 metric_special is 'empirical' (the union's spelling
+#    form: nonzero), 6 metric_missing is 'empirical'; floats 0 metric_special, 1 metric_missing (their numbers)
+# RESULT (minted): the float32 metric (metric 'woe' / 'event_rate') or the int32 rows ('indices') in X's shape: (n,)
+#    for a 1-D X, (n, d) for a 2-D one (the door's `shape`), one field named "transformed" / "indices"
 
 
-def _woe_transform(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
+def _woe_transform(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("woe_transform")
     var bn = _bin_read(a[2], q[2], q[1], fn_name)
     var metric = q[3]
     var consts = List[Float64](length=2, fill=0.0)
     var given = List[Int](length=2, fill=1)
     for c in range(2):  # small-loop(metric_special, metric_missing)
-        if f[c] == SC_FN_EMPIRICAL:
-            given[c] = 0
+        if q[5 + c] != 0:
+            given[c] = 0  # 'empirical': the bin's own metric
         else:
             consts[c] = f[c]
     var rows = q[0]
-    var fa = a[3] if metric != SC_METRIC_INDICES else 0
-    var ia = a[4] if metric == SC_METRIC_INDICES else 0
-    if fa == 0 and ia == 0:
-        raise Error("RuntimeError: woe_transform: no output buffer for the metric")
+    var indices = metric == SC_METRIC_INDICES
+    var dtype = MEMBER_I32 if indices else MEMBER_F32
+    var data = field_bytes(rows * bn.d, dtype)
+    var fa = 0 if indices else _at(data)
+    var ia = _at(data) if indices else 0
     var addresses: List[Int] = [a[1], Int(bn.kinds.unsafe_ptr()), Int(bn.special.unsafe_ptr()),
                                 Int(bn.bi.unsafe_ptr()), Int(bn.bf.unsafe_ptr()), Int(bn.cv.unsafe_ptr()),
                                 Int(bn.cb.unsafe_ptr()), 0, fa, ia]
@@ -534,22 +661,29 @@ def _woe_transform(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
     var floats: List[Float64] = [consts[0], consts[1], 0.0]
     _call(table, SC_OP_BIN_APPLY, addresses, ints, floats)
     _ = bn.d
+    var name = String("indices") if indices else String("transformed")
+    var fields = List[ResultArray]()
+    if q[4] == 1:
+        fields.append(field_vector(name, dtype, rows, data^))
+    else:
+        fields.append(field_matrix(name, dtype, rows, bn.d, data^))
+    return fields_mint(fields^)
 
 
 # ---- select_features_by_iv
 #
 # a  1 binning (f64 w x d), outputs 2 indices (i32, data: bound d), 3 sizes (1 i64: the count)
-# ints 0 w, 1 d, 2 top (SC_FN_NONE: None), 3 the capacity of output 2; floats 0 min_iv, 1 max_iv (NaN: None)
+# ints 0 w, 1 d, 2 top, 3 the capacity of output 2, 4 top's absent-value flag, 5 max_iv's; floats 0 min_iv, 1 max_iv
 
 
 def _select_by_iv(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
     var fn_name = String("select_features_by_iv")
     var bn = _bin_read(a[1], q[0], q[1], fn_name)
     var lo = f[0]
-    var has_hi = _given_f(f[1])
+    var has_hi = q[5] != 0
     var hi = f[1] if has_hi else 0.0
     var top = bn.d
-    if _given(q[2]):
+    if q[4] != 0:
         top = q[2]
         if top < 1:
             raise Error("ValueError: select_features_by_iv: top must be a positive integer or None")
@@ -571,13 +705,13 @@ def _select_by_iv(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
 
 # ---- scorecard_points
 #
-# a  1 binning (f64 w x d), 2 coef (f32 r or r x c), 3 intercept (one binary64: a number or a one-element array,
-#    lent), 4 scaling_method_params' values (binary64; 0: None), 5 their keys (UTF-8, "\x1f"-joined; S-DICT),
-#    outputs 6 points (f32 flat d x (max_n_bins + 3)), 7 factor, 8 offset, 9 min_log_odds, 10 max_log_odds,
-#    11 intercept_points (f64), 12 _points (f64 (6 + max_n_bins + 3) x d), 13 sizes (2 i64)
-# ints 0 w, 1 d, 2 r, 3 c, 4 the intercept's count, 5 scaling_method (0 None, 1 'pdo_odds', 2 'min_max'), 6 the
-#    params' count, 7 their keys'
-#    byte length, 8 intercept_based, 9 reverse_scorecard, 10 rounding, 11 the capacity of output 6, 12 of output 12
+# a  1 binning (f64 w x d), 2 coef (f32 r or r x c), 3 intercept (binary64 elements, lent), 4 scaling_method_params'
+#    values (binary64; 0: None), 5 their keys (UTF-8, "\x1f"-joined; S-DICT)
+# ints 0 w, 1 d, 2 r, 3 c, 4 the intercept's element count, 5 scaling_method (0 None, 1 'pdo_odds', 2 'min_max'),
+#    6 the params' count, 7 their keys' byte length, 8 intercept_based, 9 reverse_scorecard, 10 rounding, 11 coef's
+#    rank (rank_pack)
+# RESULT (minted): points (float32 (d, max_n_bins + 3)), factor, offset, min_log_odds, max_log_odds,
+#    intercept_points (float64), scaling_method (TEXT: one value, none for None), _points (float64, module note)
 
 
 def _dict_value(keys_at: Int, keys_length: Int, values_at: Int, count: Int, key: String,
@@ -592,27 +726,21 @@ def _dict_value(keys_at: Int, keys_length: Int, values_at: Int, count: Int, key:
     var index = 0
     for i in range(keys_length + 1):  # small-loop(the dict's key bytes)
         if i == keys_length or bytes[i] == UInt8(0x1F):
-            if index < count and i - start == key.byte_length():
-                var same = True
-                var kb = key.as_bytes()
-                for k in range(i - start):  # small-loop(one key's bytes)
-                    if bytes[start + k] != kb[k]:
-                        same = False
-                        break
-                if same:
-                    found = True
-                    return _FP(unsafe_from_address=values_at)[index]
+            if index < count and _item_is(bytes, start, i, key):
+                found = True
+                return _FP(unsafe_from_address=values_at)[index]
             index += 1
             start = i + 1
     return 0.0
 
 
-def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
+def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("scorecard_points")
     var bn = _bin_read(a[1], q[0], q[1], fn_name)
     var r = q[2]
     var c = q[3]
-    if r * c != bn.d:
+    # the door: `coef.rows * coef.cols != d or (coef.ndim == 2 and coef.rows != 1)` (a (d, 1) column is refused)
+    if r * c != bn.d or (q[11] == 2 and r != 1):
         raise Error("ValueError: scorecard_points: coef must hold one coefficient per binned feature (" + String(bn.d)
                     + "), as an (n_features,) or (1, n_features) array")
     if q[4] != 1 or a[3] == 0:
@@ -656,34 +784,41 @@ def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
         if not (smin < smax):
             raise Error("ValueError: scorecard_points: min must be < max")
     var rows = sc_rows(bn.bmax)
-    _capacity(bn.d * rows, q[11], "scorecard_points' points")
-    _capacity((SC_FN_POINTS_HEAD + rows) * bn.d, q[12], "scorecard_points' _points")
+    var d = bn.d
+    var f_points = field_bytes(d * rows, MEMBER_F32)
     var scale = List[Float32](length=5, fill=Float32(0.0))
     var addresses: List[Int] = [Int(bn.kinds.unsafe_ptr()), Int(bn.bi.unsafe_ptr()), Int(bn.bf.unsafe_ptr()), a[2],
-                                a[6], Int(scale.unsafe_ptr())]
-    var ints: List[Int] = [bn.d, bn.bmax, method, q[8], q[9], q[10]]
+                                _at(f_points), Int(scale.unsafe_ptr())]
+    var ints: List[Int] = [d, bn.bmax, method, q[8], q[9], q[10]]
     var floats: List[Float64] = [icpt, pdo, odds, pts0, smin, smax]
     _call(table, SC_OP_POINTS, addresses, ints, floats)
-    _put_f64(a[7], Float64(scale[0]))
-    _put_f64(a[8], Float64(scale[1]))
-    _put_f64(a[9], Float64(scale[2]))
-    _put_f64(a[10], Float64(scale[3]))
-    _put_f64(a[11], Float64(scale[4]))
-    var sizes = _I64P(unsafe_from_address=a[13])
-    sizes[0] = Int64(bn.d * rows)
-    sizes[1] = Int64(SC_FN_POINTS_HEAD + rows)
     # the points matrix (module note): (6 + rows) x d, column per feature (model-sized: d x rows words)
-    var m = _FP(unsafe_from_address=a[12])
-    var pts = _F32P(unsafe_from_address=a[6])
-    var d = bn.d
+    var f_matrix = field_bytes((SC_FN_POINTS_HEAD + rows) * d, MEMBER_F64)
+    var m = _FP(unsafe_from_address=_at(f_matrix))
+    var pts = _F32P(unsafe_from_address=_at(f_points))
     for j in range(d):  # small-loop(features: one column of model-sized words each)
         m[j] = SC_FN_POINTS_TAG
         for k in range(5):  # small-loop(the five scale words)
             m[(1 + k) * d + j] = Float64(scale[k])
         for i in range(rows):  # small-loop(this feature's points)
             m[(SC_FN_POINTS_HEAD + i) * d + j] = Float64(pts[j * rows + i])
+    var given = List[String]()
+    if method == SC_SCALE_PDO_ODDS:
+        given.append(String("pdo_odds"))
+    elif method == SC_SCALE_MIN_MAX:
+        given.append(String("min_max"))
+    var fields = List[ResultArray]()
+    fields.append(field_matrix("points", MEMBER_F32, d, rows, f_points^))
+    fields.append(field_f64("factor", Float64(scale[0])))
+    fields.append(field_f64("offset", Float64(scale[1])))
+    fields.append(field_f64("min_log_odds", Float64(scale[2])))
+    fields.append(field_f64("max_log_odds", Float64(scale[3])))
+    fields.append(field_f64("intercept_points", Float64(scale[4])))
+    fields.append(field_text("scaling_method", given))
+    fields.append(field_matrix("_points", MEMBER_F64, SC_FN_POINTS_HEAD + rows, d, f_matrix^))
     _ = len(scale)
     _ = bn.d
+    return fields_mint(fields^)
 
 
 # ---- scorecard_score
@@ -721,17 +856,17 @@ def _score(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
 
 # ---- population_stability_index / characteristic_stability_index
 #
-# a  1 expected (f32 ne x d), 2 actual (f32 na x da)
-#    PSI outputs 3 psi (f64), 4 edges (f32, data: bound b), 5 expected_count, 6 actual_count (i32), 7 expected_pct,
-#      8 actual_pct, 9 contribution (f32) (data: bound b + 1), 10 sizes (2 i64: the edges, the rows)
-#    CSI outputs 3 csi (f32 d), 4 n_bins (i32 d), 5 edges (f32 b x d, column j's first n_bins[j] - 1 rows),
-#      6 expected_count, 7 actual_count (i32 (b + 1) x d), 8 expected_pct, 9 actual_pct, 10 contribution (f32
-#      (b + 1) x d): Python's (d, b + 1) tables given transposed (column per feature)
-# ints 0 ne, 1 d, 2 na, 3 da, 4 bins, 5 strategy (SC_PSI_*), 6 .. 12 the capacities of outputs 4 .. 10;
-# floats 0 eps
+# a  1 expected (f32 ne x d), 2 actual (f32 na x da), 3 bins as interior edges (binary64 elements, lent by the union's
+#    array form; 0: bins is an integer)
+# ints 0 ne, 1 d, 2 na, 3 da, 4 the edges' element count (aux_counts), 5 strategy (SC_PSI_*), 6 expected's rank,
+#    7 actual's rank (rank_pack); floats 0 eps, 1 bins as an integer (the union's int form)
+# RESULT (minted). PSI: psi (float64), edges (float32 [n_edges]), then per bin, the missing bin last,
+#    expected_count, actual_count (int32), expected_pct, actual_pct, contribution (float32) [n_bins + 1].
+#    CSI: csi (float32 [d]), n_bins (int32 [d]), edges (float32: the columns' interior edges concatenated, column j's
+#    n_bins[j] - 1 of them: Python's list), and the per-bin tables (d, bins + 1) (rows past a column's bins 0)
 
 
-def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
+def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("characteristic_stability_index") if columns else String("population_stability_index")
     var ne = q[0]
     var d = q[1]
@@ -741,17 +876,36 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
         raise Error("ValueError: " + fn_name + ": expected must not be empty")
     if na < 1 or da < 1:
         raise Error("ValueError: " + fn_name + ": actual must not be empty")
+    # the door's rank rules, on the ranks the caller gave (a (n, 1) matrix is 2-D)
     if columns:
-        if d != da:
+        if q[6] != 2 or q[7] != 2 or d != da:
             raise Error("ValueError: characteristic_stability_index: expected and actual must be 2-D with the same "
                         + "columns")
-    elif d != 1 or da != 1:
+    elif q[6] != 1 or q[7] != 1:
         raise Error("ValueError: population_stability_index: expected and actual must be 1-D; use "
                     + "characteristic_stability_index for columns")
     var method = q[5]
-    var nb = q[4]
-    if nb < 2:
-        raise Error("ValueError: " + fn_name + ": bins must be an integer >= 2 or 1-D interior edges")
+    var nb = 10
+    var ngiven = 0
+    var edges32 = List[Float32](length=1, fill=Float32(0.0))
+    if a[3] == 0:
+        nb = Int(f[1])
+        if nb < 2:
+            raise Error("ValueError: " + fn_name + ": bins must be an integer >= 2 or 1-D interior edges")
+    else:
+        # the door's `_matrix(bins, ..., finite=True)` read as float32 words, then nb = edges + 1, SC_PSI_GIVEN
+        ngiven = q[4]
+        if ngiven < 1:
+            raise Error("ValueError: " + fn_name + ": bins must not be empty")
+        edges32 = List[Float32](length=ngiven, fill=Float32(0.0))
+        var src = _FP(unsafe_from_address=a[3])
+        for k in range(ngiven):  # small-loop(the caller's edges: model-sized)
+            var v = src[k]
+            if not (v == v and v - v == 0.0):
+                raise Error("ValueError: " + fn_name + ": bins must be finite")
+            edges32[k] = Float32(v)
+        nb = ngiven + 1
+        method = SC_PSI_GIVEN
     var eps = f[0]
     if not (eps > 0.0 and eps < 1.0):
         raise Error("ValueError: " + fn_name + ": eps must be in (0, 1)")
@@ -759,29 +913,33 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
     var of_s = sc_psi_of_stride(nb)
     var outi = List[Int32](length=d * oi_s, fill=Int32(0))
     var outf = List[Float32](length=d * of_s, fill=Float32(0.0))
-    var given = List[Float32](length=1, fill=Float32(0.0))
-    var addresses: List[Int] = [a[1], a[2], Int(given.unsafe_ptr()), Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
-    var ints: List[Int] = [ne, na, d, nb, method, 0]
+    var addresses: List[Int] = [a[1], a[2], Int(edges32.unsafe_ptr()), Int(outi.unsafe_ptr()),
+                                Int(outf.unsafe_ptr())]
+    var ints: List[Int] = [ne, na, d, nb, method, ngiven]
     var floats: List[Float64] = [eps]
     _call(table, SC_OP_PSI, addresses, ints, floats)
-    _ = len(given)
+    _ = len(edges32)
     for j in range(d):  # small-loop(columns: the status words)
         if Int(outi[j * oi_s + 1]) != 0:
             raise Error("ValueError: " + fn_name + ": bins edges must be strictly increasing")
+    var fields = List[ResultArray]()
     if not columns:
         var n_edges = Int(outi[0])
         var nbins = n_edges + 1
-        _capacity(n_edges, q[6], "the PSI edges")
-        _capacity(nbins + 1, q[7], "the PSI rows")
-        _put_f64(a[3], Float64(outf[0]))
-        var pe = _F32P(unsafe_from_address=a[4])
+        var f_edges = field_bytes(n_edges, MEMBER_F32)
+        var f_ec = field_bytes(nbins + 1, MEMBER_I32)
+        var f_ac = field_bytes(nbins + 1, MEMBER_I32)
+        var f_ep = field_bytes(nbins + 1, MEMBER_F32)
+        var f_ap = field_bytes(nbins + 1, MEMBER_F32)
+        var f_co = field_bytes(nbins + 1, MEMBER_F32)
+        var pe = _F32P(unsafe_from_address=_at(f_edges))
         for k in range(n_edges):  # small-loop(the edges)
             pe[k] = outf[4 + k]
-        var pec = _I32P(unsafe_from_address=a[5])
-        var pac = _I32P(unsafe_from_address=a[6])
-        var pep = _F32P(unsafe_from_address=a[7])
-        var pap = _F32P(unsafe_from_address=a[8])
-        var pco = _F32P(unsafe_from_address=a[9])
+        var pec = _I32P(unsafe_from_address=_at(f_ec))
+        var pac = _I32P(unsafe_from_address=_at(f_ac))
+        var pep = _F32P(unsafe_from_address=_at(f_ep))
+        var pap = _F32P(unsafe_from_address=_at(f_ap))
+        var pco = _F32P(unsafe_from_address=_at(f_co))
         for r in range(nbins + 1):  # small-loop(bins: the nbins bins, then the missing row)
             var src = r if r < nbins else nb
             pec[r] = outi[2 + src]
@@ -789,44 +947,72 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
             pep[r] = outf[4 + nb + src]
             pap[r] = outf[4 + nb + (nb + 1) + src]
             pco[r] = outf[4 + nb + 2 * (nb + 1) + src]
-        var sizes = _I64P(unsafe_from_address=a[10])
-        sizes[0] = Int64(n_edges)
-        sizes[1] = Int64(nbins + 1)
+        fields.append(field_f64("psi", Float64(outf[0])))
+        fields.append(field_vector("edges", MEMBER_F32, n_edges, f_edges^))
+        fields.append(field_vector("expected_count", MEMBER_I32, nbins + 1, f_ec^))
+        fields.append(field_vector("actual_count", MEMBER_I32, nbins + 1, f_ac^))
+        fields.append(field_vector("expected_pct", MEMBER_F32, nbins + 1, f_ep^))
+        fields.append(field_vector("actual_pct", MEMBER_F32, nbins + 1, f_ap^))
+        fields.append(field_vector("contribution", MEMBER_F32, nbins + 1, f_co^))
         _ = len(outi)
         _ = len(outf)
-        return
-    var pcs = _F32P(unsafe_from_address=a[3])
-    var pnb = _I32P(unsafe_from_address=a[4])
-    var pe = _F32P(unsafe_from_address=a[5])
-    var pec = _I32P(unsafe_from_address=a[6])
-    var pac = _I32P(unsafe_from_address=a[7])
-    var pep = _F32P(unsafe_from_address=a[8])
-    var pap = _F32P(unsafe_from_address=a[9])
-    var pco = _F32P(unsafe_from_address=a[10])
+        return fields_mint(fields^)
+    var total = 0
+    for j in range(d):  # small-loop(columns: their edge counts)
+        total += Int(outi[j * oi_s])
+    var w = nb + 1
+    var f_csi = field_bytes(d, MEMBER_F32)
+    var f_nb = field_bytes(d, MEMBER_I32)
+    var f_edges = field_bytes(total, MEMBER_F32)
+    var f_ec = field_bytes(d * w, MEMBER_I32)
+    var f_ac = field_bytes(d * w, MEMBER_I32)
+    var f_ep = field_bytes(d * w, MEMBER_F32)
+    var f_ap = field_bytes(d * w, MEMBER_F32)
+    var f_co = field_bytes(d * w, MEMBER_F32)
+    var pcs = _F32P(unsafe_from_address=_at(f_csi))
+    var pnb = _I32P(unsafe_from_address=_at(f_nb))
+    var pe = _F32P(unsafe_from_address=_at(f_edges))
+    var pec = _I32P(unsafe_from_address=_at(f_ec))
+    var pac = _I32P(unsafe_from_address=_at(f_ac))
+    var pep = _F32P(unsafe_from_address=_at(f_ep))
+    var pap = _F32P(unsafe_from_address=_at(f_ap))
+    var pco = _F32P(unsafe_from_address=_at(f_co))
+    var at = 0
     for j in range(d):  # small-loop(columns: the tables, model-sized)
         var hi = j * oi_s
         var hf = j * of_s
         pcs[j] = outf[hf]
         var n_edges = Int(outi[hi])
         pnb[j] = Int32(n_edges + 1)
-        for k in range(nb):  # small-loop(the edge rows: this column's first n_edges)
-            pe[k * d + j] = outf[hf + 4 + k] if k < n_edges else Float32(0.0)
-        for r in range(nb + 1):  # small-loop(bins)
-            pec[r * d + j] = outi[hi + 2 + r]
-            pac[r * d + j] = outi[hi + 2 + (nb + 1) + r]
-            pep[r * d + j] = outf[hf + 4 + nb + r]
-            pap[r * d + j] = outf[hf + 4 + nb + (nb + 1) + r]
-            pco[r * d + j] = outf[hf + 4 + nb + 2 * (nb + 1) + r]
+        for k in range(n_edges):  # small-loop(this column's edges)
+            pe[at + k] = outf[hf + 4 + k]
+        at += n_edges
+        for r in range(w):  # small-loop(bins: Python's row j)
+            pec[j * w + r] = outi[hi + 2 + r]
+            pac[j * w + r] = outi[hi + 2 + w + r]
+            pep[j * w + r] = outf[hf + 4 + nb + r]
+            pap[j * w + r] = outf[hf + 4 + nb + w + r]
+            pco[j * w + r] = outf[hf + 4 + nb + 2 * w + r]
     _ = len(outi)
     _ = len(outf)
+    fields.append(field_vector("csi", MEMBER_F32, d, f_csi^))
+    fields.append(field_vector("n_bins", MEMBER_I32, d, f_nb^))
+    fields.append(field_vector("edges", MEMBER_F32, total, f_edges^))
+    fields.append(field_matrix("expected_count", MEMBER_I32, d, w, f_ec^))
+    fields.append(field_matrix("actual_count", MEMBER_I32, d, w, f_ac^))
+    fields.append(field_matrix("expected_pct", MEMBER_F32, d, w, f_ep^))
+    fields.append(field_matrix("actual_pct", MEMBER_F32, d, w, f_ap^))
+    fields.append(field_matrix("contribution", MEMBER_F32, d, w, f_co^))
+    return fields_mint(fields^)
 
 
 # ---- ks_2samp
 #
-# a  1 data1 (f32 n1 x d), 2 data2 (f32 n2 x d2), 3 alternative (UTF-8, lent), outputs 4 statistic, 5 pvalue,
-#    6 statistic_location (f32 d), 7 statistic_sign (i32 d)
+# a  1 data1 (f32 n1 x d), 2 data2 (f32 n2 x d2), 3 alternative (UTF-8, lent)
 # ints 0 n1, 1 d, 2 n2, 3 d2, 4 the alternative's byte length, 5 method (SC_KS_*), 6 axis, 7 nan_policy (0 propagate,
-#    1 raise), 8 keepdims
+#    1 raise), 8 keepdims, 9 data1's rank, 10 data2's rank (rank_pack)
+# RESULT (minted): SciPy's KstestResult fields: statistic, pvalue, statistic_location (float64 numbers) and
+#    statistic_sign (int64) for 1-D samples; float32 / int32 [d] arrays for 2-D ones (the door's `_ks_pack`)
 
 
 def _alternative(at: Int, length: Int) raises -> Int:
@@ -843,7 +1029,7 @@ def _alternative(at: Int, length: Int) raises -> Int:
     raise Error("ValueError: ks_2samp: alternative must be 'two-sided', 'less' or 'greater'")
 
 
-def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
+def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var alternative = _alternative(a[3], q[4])
     if q[8] != 0:
         raise Error("NotImplementedError: ks_2samp: keepdims=True is not supported")
@@ -854,11 +1040,11 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
         raise Error("ValueError: ks_2samp: data1 must not be empty")
     if n2 < 1 or q[3] < 1:
         raise Error("ValueError: ks_2samp: data2 must not be empty")
-    if q[3] != d:
+    var rank = q[9]
+    if rank != q[10] or q[3] != d:
         raise Error("ValueError: ks_2samp: data1 and data2 must both be 1-D, or 2-D with the same columns")
     var axis = q[6]
-    # a 1-D sample through C is one column: axis 0 or -1 (1-D) and -2 (2-D) name its rows
-    if (axis != 0 and axis != -1 and axis != -2) or (d > 1 and axis == -1):
+    if (rank == 1 and axis != 0 and axis != -1) or (rank == 2 and axis != 0 and axis != -2):
         raise Error("NotImplementedError: ks_2samp: only axis=0 (the samples along the rows) is supported")
     var outi = List[Int32](length=d * SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=d * SC_KS_OF, fill=Float32(0.0))
@@ -869,10 +1055,23 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
         for j in range(d):  # small-loop(columns: the NaN words)
             if Int(outi[j * SC_KS_OI + 1]) == -1:
                 raise Error("ValueError: ks_2samp: the input contains NaN")
-    var pst = _F32P(unsafe_from_address=a[4])
-    var ppv = _F32P(unsafe_from_address=a[5])
-    var plc = _F32P(unsafe_from_address=a[6])
-    var psg = _I32P(unsafe_from_address=a[7])
+    var fields = List[ResultArray]()
+    if rank == 1:
+        fields.append(field_f64("statistic", Float64(outf[0])))
+        fields.append(field_f64("pvalue", Float64(outf[1])))
+        fields.append(field_f64("statistic_location", Float64(outf[2])))
+        fields.append(field_i64("statistic_sign", Int(outi[0])))
+        _ = len(outi)
+        _ = len(outf)
+        return fields_mint(fields^)
+    var f_st = field_bytes(d, MEMBER_F32)
+    var f_pv = field_bytes(d, MEMBER_F32)
+    var f_lc = field_bytes(d, MEMBER_F32)
+    var f_sg = field_bytes(d, MEMBER_I32)
+    var pst = _F32P(unsafe_from_address=_at(f_st))
+    var ppv = _F32P(unsafe_from_address=_at(f_pv))
+    var plc = _F32P(unsafe_from_address=_at(f_lc))
+    var psg = _I32P(unsafe_from_address=_at(f_sg))
     for j in range(d):  # small-loop(columns: the results)
         pst[j] = outf[j * SC_KS_OF]
         ppv[j] = outf[j * SC_KS_OF + 1]
@@ -880,6 +1079,11 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
         psg[j] = outi[j * SC_KS_OI]
     _ = len(outi)
     _ = len(outf)
+    fields.append(field_vector("statistic", MEMBER_F32, d, f_st^))
+    fields.append(field_vector("pvalue", MEMBER_F32, d, f_pv^))
+    fields.append(field_vector("statistic_location", MEMBER_F32, d, f_lc^))
+    fields.append(field_vector("statistic_sign", MEMBER_I32, d, f_sg^))
+    return fields_mint(fields^)
 
 
 # ---- scorecard_ks
@@ -910,12 +1114,12 @@ def _scorecard_ks(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
 
 # ---- logistic_inference
 #
-# a  1 X (f32 n x d), 2 y (labels, dtype in ints 3), outputs 3 params, 4 bse, 5 tvalues, 6 pvalues (f32, data: bound
-#    d + 1), 7 _conf_int (f32 flat k x 2), 8 _cov_params (f32 flat k x k), 9 llf, 10 llnull, 11 llr, 12 llr_pvalue,
-#    13 prsquared, 14 aic, 15 bic (f64), 16 df_model, 17 df_resid, 18 nobs, 19 k_constant, 20 penalized (i64),
-#    21 _alpha (f64), 22 sizes (3 i64: k, 2k, k * k)
-# ints 0 n, 1 d, 2 ny, 3 y dtype, 4 the estimator's state handle (S-EST), 5 cov_type (SC_COV_*), 6 .. 8 the
-#    capacities of outputs 3, 7, 8; floats 0 alpha
+# a  1 X (f32 n x d), 2 y (labels, dtype in ints 3)
+# ints 0 n, 1 d, 2 ny, 3 y dtype, 4 the estimator's state handle (S-EST), 5 cov_type (SC_COV_*); floats 0 alpha
+# RESULT (minted): statsmodels' Logit result names as the door sets them: params, bse, tvalues, pvalues (float32
+#    [k], the intercept first), _conf_int (float32 (k, 2)), _cov_params (float32 (k, k)), _alpha (float64),
+#    exog_names (TEXT [k]: 'const' with an intercept, then 'x1' ..), llf, llnull, llr, llr_pvalue, prsquared, aic, bic
+#    (float64), df_model, df_resid, nobs, k_constant (int64), cov_type (TEXT, one value), penalized (int64 0 / 1)
 
 
 struct _Model(Movable):
@@ -1016,7 +1220,9 @@ def _model(handle: Int) raises -> _Model:
                     + "matrix of unweighted records)")
     var fi = _param_value(record.keys, record.values, names, defaults, "fit_intercept")
     model.icpt = 0 if (fi.kind != SCHEMA_VALUE_NONE and fi.kind != SCHEMA_VALUE_TEXT and fi.number == 0.0) else 1
-    if coef.rows > 1 and coef.cols > 1:
+    # the door: `coef.ndim == 2 and coef.rows != 1` (coef_ is (n_targets, n_features): a multinomial fit has a row
+    # per class, also with ONE feature, which `rows > 1 and cols > 1` let through)
+    if coef.rows != 1 and coef.cols > 0:
         raise Error("NotImplementedError: logistic_inference: a multinomial fit (more than two classes) is not "
                     + "supported")
     var pf = max(coef.rows, 1) * max(coef.cols, 1)
@@ -1037,7 +1243,16 @@ def _model(handle: Int) raises -> _Model:
     return model^
 
 
-def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
+def _cov_word(cov_type: Int) -> String:
+    """cov_type as given (the schema's enum codes)."""
+    if cov_type == 1:
+        return "HC0"
+    if cov_type == 2:
+        return "HC1"
+    return "nonrobust"
+
+
+def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var model = _model(q[4])
     var pf = len(model.coef)
     var icpt = model.icpt
@@ -1061,9 +1276,6 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     var alpha = f[0]
     if not (alpha > 0.0 and alpha < 1.0):
         raise Error("ValueError: logistic_inference: alpha must be in (0, 1)")
-    _capacity(k, q[6], "logistic_inference's vectors")
-    _capacity(2 * k, q[7], "logistic_inference's conf_int")
-    _capacity(k * k, q[8], "logistic_inference's cov_params")
     # beta: the intercept first (statsmodels' const column), then the coefficients
     var beta = List[Float32](length=k, fill=Float32(0.0))
     if icpt != 0:
@@ -1071,10 +1283,11 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     for i in range(pf):  # small-loop(the coefficients)
         beta[icpt + i] = model.coef[i]
     var vec = List[Float32](length=6 * k, fill=Float32(0.0))
+    var f_cov = field_bytes(k * k, MEMBER_F32)
     var scal = List[Float32](length=SC_LOGIT_SCALARS + 1, fill=Float32(0.0))
     var status = List[Int32](length=1, fill=Int32(0))
-    var addresses: List[Int] = [a[1], Int(codes.unsafe_ptr()), Int(beta.unsafe_ptr()), Int(vec.unsafe_ptr()), a[8],
-                                Int(scal.unsafe_ptr()), Int(status.unsafe_ptr())]
+    var addresses: List[Int] = [a[1], Int(codes.unsafe_ptr()), Int(beta.unsafe_ptr()), Int(vec.unsafe_ptr()),
+                                _at(f_cov), Int(scal.unsafe_ptr()), Int(status.unsafe_ptr())]
     var ints: List[Int] = [n, pf, icpt, cov_type]
     var floats: List[Float64] = [model.lam, alpha]
     _call(table, SC_OP_LOGIT, addresses, ints, floats)
@@ -1084,28 +1297,46 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     if Int(status[0]) != 0:
         raise Error("ValueError: logistic_inference: the information matrix is not positive definite (perfect "
                     + "separation or collinear features)")
+    var fields = List[ResultArray]()
+    var vec_at = Int(vec.unsafe_ptr())
+    var names: List[String] = ["params", "bse", "tvalues", "pvalues"]
     for v in range(4):  # small-loop(params, bse, tvalues, pvalues: k words each)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=a[3 + v]),
-                      src=_F32P(unsafe_from_address=Int(vec.unsafe_ptr())) + v * k, count=k)
-    var ci = _F32P(unsafe_from_address=a[7])
+        var data = field_bytes(k, MEMBER_F32)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=_at(data)), src=_F32P(unsafe_from_address=vec_at) + v * k,
+                      count=k)
+        fields.append(field_vector(names[v], MEMBER_F32, k, data^))
+    var f_ci = field_bytes(2 * k, MEMBER_F32)
+    var ci = _F32P(unsafe_from_address=_at(f_ci))
     for i in range(k):  # small-loop(parameters: the intervals)
         ci[2 * i] = vec[4 * k + i]
         ci[2 * i + 1] = vec[5 * k + i]
-    for s in range(7):  # small-loop(llf, llnull, llr, llr_pvalue, prsquared, aic, bic)
-        _put_f64(a[9 + s], Float64(scal[s]))
-    _put_i64(a[16], k - icpt)
-    _put_i64(a[17], n - k)
-    _put_i64(a[18], n)
-    _put_i64(a[19], icpt)
-    _put_i64(a[20], 1 if model.lam > 0.0 else 0)
-    _put_f64(a[21], alpha)
-    var sizes = _I64P(unsafe_from_address=a[22])
-    sizes[0] = Int64(k)
-    sizes[1] = Int64(2 * k)
-    sizes[2] = Int64(k * k)
     _ = len(vec)
+    fields.append(field_matrix("_conf_int", MEMBER_F32, k, 2, f_ci^))
+    fields.append(field_matrix("_cov_params", MEMBER_F32, k, k, f_cov^))
+    fields.append(field_f64("_alpha", alpha))
+    var exog = List[String]()
+    if icpt != 0:
+        exog.append(String("const"))
+    for i in range(pf):  # small-loop(parameters: their names)
+        exog.append("x" + String(i + 1))
+    fields.append(field_text("exog_names", exog))
+    var scalar_names: List[String] = ["llf", "llnull", "llr", "llr_pvalue", "prsquared", "aic", "bic"]
+    for s in range(7):  # small-loop(llf, llnull, llr, llr_pvalue, prsquared, aic, bic)
+        fields.append(field_f64(scalar_names[s], Float64(scal[s])))
     _ = len(scal)
     _ = len(status)
+    # statsmodels 0.15 discrete_model.py:216 (DiscreteModel.initialize, "assumes constant"): df_model = rank(exog) - 1
+    # whether or not exog holds a constant, df_resid = nobs - rank (x_prep/scorecard.mojo sc_logit_solve_unit's llr
+    # tail uses the same df_model). The door publishes k - icpt (bindings/prep_scorecard_native_door.mojo:1137): one
+    # more without an intercept; the Python pass takes this entry's value.
+    fields.append(field_i64("df_model", k - 1))
+    fields.append(field_i64("df_resid", n - k))
+    fields.append(field_i64("nobs", n))
+    fields.append(field_i64("k_constant", icpt))
+    var cov_given: List[String] = [_cov_word(cov_type)]
+    fields.append(field_text("cov_type", cov_given))
+    fields.append(field_i64("penalized", 1 if model.lam > 0.0 else 0))
+    return fields_mint(fields^)
 
 
 # ---- THE ENTRY
@@ -1113,7 +1344,7 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
 
 def scorecard_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                           result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The scorecard and inference functions (module note); answers 0 in the result word."""
+    """The scorecard and inference functions (module note); answers 0, or the minted RESULT, in the result word."""
     try:
         if (na != SC_FN_ADDRESSES or np != SC_FN_INTS or nf != SC_FN_FLOATS or aa == 0 or pp == 0 or ff == 0
                 or result == 0):
@@ -1126,25 +1357,26 @@ def scorecard_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         if a[SC_FN_TABLE_SLOT] == 0:
             raise Error("RuntimeError: scorecard function entry: no table entry in slot " + String(SC_FN_TABLE_SLOT))
         var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[SC_FN_TABLE_SLOT])[0]
+        var minted = 0
         if operation == SC_FN_WOE_BINNING:
-            _woe_binning(a, q, f, table)
+            minted = _woe_binning(a, q, f, table)
         elif operation == SC_FN_WOE_TRANSFORM:
-            _woe_transform(a, q, f, table)
+            minted = _woe_transform(a, q, f, table)
         elif operation == SC_FN_SELECT_BY_IV:
             _select_by_iv(a, q, f, table)
         elif operation == SC_FN_POINTS:
-            _points(a, q, table)
+            minted = _points(a, q, table)
         elif operation == SC_FN_SCORE:
             _score(a, q, table)
         elif operation == SC_FN_PSI or operation == SC_FN_CSI:
-            _stability(operation == SC_FN_CSI, a, q, f, table)
+            minted = _stability(operation == SC_FN_CSI, a, q, f, table)
         elif operation == SC_FN_KS_2SAMP:
-            _ks_2samp(a, q, table)
+            minted = _ks_2samp(a, q, table)
         elif operation == SC_FN_SCORECARD_KS:
             _scorecard_ks(a, q, table)
         else:
-            _logistic_inference(a, q, f, table)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            minted = _logistic_inference(a, q, f, table)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
