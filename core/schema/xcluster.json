@@ -662,8 +662,9 @@
       "python": "bindings/mojolearn/_cluster_affinity.py",
       "doc": "Affinity propagation clustering.",
       "signature": ["*", "damping", "max_iter", "convergence_iter", "copy", "preference", "affinity", "verbose", "random_state", "numeric_mode", "device"],
-      "words": 7,
-      "fixed": {"0": 4.0},
+      "words": 9,
+      "fixed": {"0": 4.0, "8": 0.0},
+      "note": "NEW layout (x_cluster/xcluster_member.mojo `_word_count`): 7 scalar words, or 9 + the per-sample preference's f32 data: [7] affinity code, [8] the data count. The schema always packs affinity at [7], so it packs [8] too (0: the preference is a scalar or None; an array preference is lent as auxiliary buffer 0); 8 words were refused at NEW ('data words are incomplete', cfix-d).",
       "params": [
         {
           "name": "affinity",
