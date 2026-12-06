@@ -666,7 +666,7 @@ impl<'a> View<'a> {
     }
 
     /// No X (a method without X, MOJOLEARN_INPUT_NO_X: "takes x NULL").
-    pub(crate) fn none() -> View<'static> {
+    pub(crate) fn none() -> View<'a> {
         View { data: ptr::null(), rows: 0, cols: 0, dtype: 0, steps: 0, _borrow: PhantomData }
     }
 }
@@ -2768,7 +2768,7 @@ impl Estimator {
         }
     }
 
-    /// One number (a score, a count): `x` [`View::none`] for a method without X (it then goes through
+    /// One number (a score, a count): `x` none (View::none) for a method without X (it then goes through
     /// mojolearn_member_call_named, x NULL).
     pub(crate) fn call_scalar(&self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<f64> {
         let yarg = Estimator::call_y(y)?;
@@ -2791,7 +2791,7 @@ impl Estimator {
     /// A method whose outputs are a RESULT (MOJOLEARN_OUTPUT_RESULT: data-sized outputs, several named fields, a
     /// splitter's folds, a TEXT field): one mojolearn_member_call_named with no dst, then every field of the RESULT
     /// read by name in its order (mojolearn_result_count / _name / _shape / _get), the RESULT freed. `x`
-    /// [`View::none`] for a method without X; `y` SCORE's or TRANSFORM's as given. A SCORE-op method's number is the
+    /// none (View::none) for a method without X; `y` SCORE's or TRANSFORM's as given. A SCORE-op method's number is the
     /// field `"value"` when the RESULT holds no field of that name.
     pub(crate) fn call_result(&self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Outputs> {
         let yarg = Estimator::call_y(y)?;
