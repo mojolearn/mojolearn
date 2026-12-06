@@ -438,7 +438,7 @@ def main() raises:
     text_labels_case()
     function_case()
     unrouted_case()
-    # last: its predict_log_proba part waits on the core's size rule for a query of another op's shape (a2-r RESULT,
-    # SHARED NEEDS 1); every other case has run before it
+    # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
+    # AUDIT-W1B: core/schema "size_as": predict_log_proba as predict_proba): this case is expected to pass
     sizing_case()
     print("mojo_api_smoke: PASS")
