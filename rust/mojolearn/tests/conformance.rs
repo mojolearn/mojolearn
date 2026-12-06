@@ -13,10 +13,10 @@ mod cases;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use cases::{Case, CaseValue, Fixture, CASES, FIXTURES, FUNCTION_CASES, REFUSED_BY_NAME, SCHEMA_HASH};
+use cases::{Case, CaseValue, Fixture, FnArray, FnCase, CASES, FIXTURES, FUNCTION_CASES, REFUSED_BY_NAME, SCHEMA_HASH};
 use mojolearn::{
-    call_function, column, Attribute, Device, Error, Estimator, Labels, MatrixView, Mode, Options, Output, Params,
-    Target, Value,
+    call_function, column, ArrayData, ArrayRef, Attribute, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
+    Mode, Options, Output, Outputs, PackedText, Params, SavedState, Target, Value,
 };
 
 fn fixture(case: &Case) -> &'static Fixture {
@@ -191,6 +191,9 @@ fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
             if let Err(e) = labels_case(case, fx) {
                 failures.push(format!("{est}: numeric labels: {e}"));
             }
+            if let Err(e) = text_labels_case(case, fx) {
+                failures.push(format!("{est}: text labels: {e}"));
+            }
         }
         if case.targets > 0 {
             if let Err(e) = targets_case(case, fx) {
@@ -232,6 +235,51 @@ fn labels_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The text label of class code c, and the classes_ the core must answer for the first k of them: Python's str order,
+/// by code point ("B" 0x42 < "a" 0x61 < "b" 0x62 < "é" 0xC3 0xA9), written out, not computed here.
+const TEXT_LABELS: [&str; 4] = ["b", "B", "é", "a"];
+const TEXT_CLASSES: [&[&str]; 5] = [&[], &["b"], &["B", "b"], &["B", "b", "é"], &["B", "a", "b", "é"]];
+
+/// Text labels (capi/mojolearn_core.h "THE LABELS RULE"): fit on strings, classes_ in Python's order, predict gives
+/// the strings, score takes them, and a save / restore (through bytes) predicts the same strings.
+fn text_labels_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
+    let est = case.estimator;
+    if fx.classes > TEXT_LABELS.len() {
+        // a skip with its reason: the case writes its expected classes_ out for at most four labels
+        return Ok(());
+    }
+    let x = x_of(fx);
+    let strings: Vec<&str> = fx.y_codes.iter().map(|&c| TEXT_LABELS.get(c as usize).copied().unwrap_or("?")).collect();
+    let y = PackedText::new(&strings).map_err(|e| e.to_string())?;
+    let mut m = Estimator::new(est, &params(case, None)).map_err(|e| e.to_string())?;
+    m.fit(x, Some(Target::from(&y)), &Options::new()).map_err(|e| e.to_string())?;
+    let expected = TEXT_CLASSES[fx.classes];
+    match m.attribute("classes_").map_err(|e| e.to_string())? {
+        Attribute::Labels(Labels::Text(c)) if c.iter().eq(expected.iter().copied()) => {}
+        other => return Err(format!("classes_ is {other:?}, expected {expected:?}")),
+    }
+    let p = match m.call("predict", x, None, &Options::new()).map_err(|e| e.to_string())? {
+        Output::Labels(Labels::Text(p)) => p,
+        other => return Err(format!("predict gave {other:?}, expected text labels")),
+    };
+    if p.len() != fx.rows || !p.iter().all(|l| expected.contains(&l)) {
+        return Err(format!("predict gave {:?}, expected labels in {expected:?}", p.to_vec()));
+    }
+    if m.has_method("score") {
+        let hits = p.iter().zip(&strings).filter(|(a, b)| a == *b).count() as f64 / p.len() as f64;
+        match m.call("score", x, Some(Target::from(&y)), &Options::new()).map_err(|e| e.to_string())? {
+            Output::Scalar(s) if (s - hits).abs() <= 1e-12 => {}
+            other => return Err(format!("score gave {other:?}, expected {hits}")),
+        }
+    }
+    let bytes = m.save_state().and_then(|s| s.to_bytes()).map_err(|e| format!("save: {e}"))?;
+    let r = SavedState::from_bytes(&bytes).and_then(|s| s.restore()).map_err(|e| format!("restore: {e}"))?;
+    match r.call("predict", x, None, &Options::new()).map_err(|e| e.to_string())? {
+        Output::Labels(Labels::Text(q)) if q == p => Ok(()),
+        other => Err(format!("the restored model's predict gave {other:?}, expected {:?}", p.to_vec())),
+    }
 }
 
 /// A target axis: y of two columns is fitted; it gives predictions of two columns where the estimator has predict, and
@@ -335,14 +383,128 @@ fn the_abi_7_cases_column_device_mode_digest() {
     }));
 }
 
+/// A case array as the typed buffer its dtype word names (the case data are numbers; the call borrows the buffer).
+enum CaseArray {
+    F32(Vec<f32>),
+    F64(Vec<f64>),
+    I32(Vec<i32>),
+    I64(Vec<i64>),
+}
+
+impl CaseArray {
+    fn of(a: &FnArray) -> CaseArray {
+        // the case's integers are written as JSON numbers: `as` reads them back exactly
+        match a.dtype {
+            "F32" => CaseArray::F32(a.data.iter().map(|&v| v as f32).collect()),
+            "I32" => CaseArray::I32(a.data.iter().map(|&v| v as i32).collect()),
+            "I64" => CaseArray::I64(a.data.iter().map(|&v| v as i64).collect()),
+            _ => CaseArray::F64(a.data.to_vec()),
+        }
+    }
+
+    fn view<'a>(&'a self, a: &FnArray) -> Result<ArrayRef<'a>, Error> {
+        let shape: &[usize] = if a.cols == 0 { &[a.rows] } else { &[a.rows, a.cols] };
+        match self {
+            CaseArray::F32(v) => ArrayRef::new(v, shape),
+            CaseArray::F64(v) => ArrayRef::new(v, shape),
+            CaseArray::I32(v) => ArrayRef::new(v, shape),
+            CaseArray::I64(v) => ArrayRef::new(v, shape),
+        }
+    }
+}
+
+/// The function called with the case's arrays and values (plus `extra`, a keyword or the refused value).
+fn call_case(path: &str, case: Option<&FnCase>, extra: Option<(&str, Value)>) -> Result<Outputs, Error> {
+    let arrays = case.map_or(&[][..], |c| c.arrays);
+    let owned: Vec<CaseArray> = arrays.iter().map(CaseArray::of).collect();
+    let views = arrays.iter().zip(&owned).map(|(a, o)| Ok((a.key, o.view(a)?))).collect::<Result<Vec<_>, Error>>()?;
+    let mut values: Vec<(&str, Value)> =
+        case.map(|c| c.values.iter().map(|(k, v)| (*k, value(v))).collect()).unwrap_or_default();
+    if let Some(extra) = extra {
+        values.push(extra);
+    }
+    call_function(path, &views, &values)
+}
+
+/// An output's elements as numbers (a scalar is one).
+fn numbers(out: &FunctionOutput) -> Vec<f64> {
+    match out {
+        FunctionOutput::Scalar(v) => vec![*v],
+        FunctionOutput::Array(a) => match a.data() {
+            ArrayData::F32(v) => v.iter().map(|&x| f64::from(x)).collect(),
+            ArrayData::F64(v) => v.clone(),
+            ArrayData::I32(v) => v.iter().map(|&x| f64::from(x)).collect(),
+            ArrayData::I64(v) => v.iter().map(|&x| x as f64).collect(),
+            ArrayData::U8(v) => v.iter().map(|&x| f64::from(x)).collect(),
+        },
+    }
+}
+
+/// tolerance 0 is the same bits (NaN where NaN is expected); else within the tolerance.
+fn close(got: f64, want: f64, tolerance: f64) -> bool {
+    if want.is_nan() {
+        return got.is_nan();
+    }
+    if tolerance == 0.0 {
+        got.to_bits() == want.to_bits() || got == want
+    } else {
+        (got - want).abs() <= tolerance
+    }
+}
+
 #[test]
-fn every_served_function_without_required_arrays_refuses_an_unknown_keyword() {
-    // capi/tests/function_conformance.json: the unknown keyword in the function's words. A function with required
-    // arrays is not replayed here: the generic case carries no fixture arrays (its family's C smoke covers it).
+fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
+    // capi/tests/function_conformance.json, its cases INLINE (lane P3-W1B): each case's values and arrays, then its
+    // expected outputs (tolerance 0: the same bits) or its exact refusal; the same call twice gives the same outputs;
+    // the schema's refusal and the unknown keyword in the function's words, with the first case's arrays where the
+    // function requires arrays (a function with required arrays and no case owes one: owes_case, its C smoke covers it)
     report(each(FUNCTION_CASES, |f, failures| {
-        if f.skip.is_none() && f.required_arrays == 0 {
-            let got = call_function(f.path, &[], &[("bogus", Value::Bool(true))]).map(|_| ());
-            expect_refused(failures, f.path, got, f.unknown_keyword);
+        if f.skip.is_some() {
+            return;
+        }
+        for (k, case) in f.cases.iter().enumerate() {
+            let what = format!("{} case {k} ({})", f.path, case.source);
+            let got = call_case(f.path, Some(case), None);
+            if let Some(text) = case.refusal {
+                expect_refused(failures, &what, got.map(|_| ()), text);
+                continue;
+            }
+            let out = match got {
+                Ok(out) => out,
+                Err(e) => {
+                    failures.push(format!("{what}: refused: {e}"));
+                    continue;
+                }
+            };
+            for x in case.expect {
+                match out.get(x.name) {
+                    None => failures.push(format!("{what}: no output {}", x.name)),
+                    Some(o) => {
+                        let got = numbers(o);
+                        let ok = got.len() == x.values.len()
+                            && got.iter().zip(x.values).all(|(&g, &w)| close(g, w, x.tolerance));
+                        if !ok {
+                            failures.push(format!("{what}: {} is {got:?}, expected {:?} (tolerance {})", x.name, x.values, x.tolerance));
+                        }
+                    }
+                }
+            }
+            if f.twice {
+                match call_case(f.path, Some(case), None) {
+                    Ok(again) if again == out => {}
+                    other => failures.push(format!("{what}: the same call twice gave {other:?}")),
+                }
+            }
+        }
+        let first = f.cases.first();
+        if f.required_arrays > 0 && first.is_none() {
+            return; // owes_case: no arrays to call it with
+        }
+        let got = call_case(f.path, first, Some(("bogus", Value::Bool(true)))).map(|_| ());
+        expect_refused(failures, &format!("{} bogus=True", f.path), got, f.unknown_keyword);
+        if let Some(r) = &f.refusal {
+            let got = call_case(f.path, first, Some((r.param, value(&r.value)))).map(|_| ());
+            expect_refused(failures, &format!("{} {}={:?}", f.path, r.param, r.value), got, r.text);
         }
     }));
 }

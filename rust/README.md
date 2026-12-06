@@ -10,7 +10,7 @@ every default, check, refusal text, algorithm and route is the core's.
 | `mojolearn` | `src/runtime.rs`: values, views, handles with `Drop`, errors, the threads rule, functions | hand-written (the only `unsafe` besides the sys crate, each block with a `SAFETY` comment citing the header) |
 | | `src/estimators.rs`, `src/functions.rs`, `src/constants.rs` | GENERATED from `capi/mojolearn_api.json` |
 | | `tests/generated/conformance_cases.rs` | GENERATED from `capi/tests/conformance.json` and `function_conformance.json` |
-| | `tests/conformance.rs`, `tests/runtime.rs` | hand-written |
+| | `tests/conformance.rs`, `tests/runtime.rs`, `tests/text_buffer.rs` | hand-written |
 
 The template is `tools/ops/adapter_templates/rust_template.py`; its docstring states the naming rule.
 `samples/` holds hand-written samples of the generated files (three estimators of different kinds, one function, a
@@ -35,20 +35,36 @@ conformance cases are Rust data.
 
 - Inputs are passed by pointer from the caller's slices; the adapter copies none. The core reads a float32 row-major
   X as it is and converts any other accepted dtype (float64, int32, int64) or a column-major layout once. A
-  classifier takes numeric labels (the core encodes them) or class codes; text labels are not taken until the core
-  takes them through C (encoding them is computation, the core's). Parameter values are owned by the builder (an
-  array parameter is copied once into it, at construction).
+  classifier takes numeric labels, text labels or class codes; the core encodes labels (the header's LABELS RULE).
+  Text labels are the one copy: Rust strings are not NUL-ended, so `PackedText::new` copies them once into one buffer
+  of NUL-ended UTF-8 values, which every fit and score then borrows. A fit on text labels reads `classes_` once;
+  a prediction is the class index the core writes, read through it (`TextLabels`: an index lookup, no string built per
+  row). Parameter values are owned by the builder (an array parameter is copied once into it, at construction) and
+  moved into the estimator, which keeps them for `save_state`.
 - Outputs are one zero-filled `Vec` per call that the core writes in the requested dtype, or the caller's buffer
-  (`*_into`, no allocation). Rows outputs are sized by one `mojolearn_member_outputs` call; a function's data-sized
-  outputs are copied once out of its RESULT handle, which is then freed.
+  (`*_into`, no allocation). Every output is sized by the header's two-call protocol: one `mojolearn_member_outputs`
+  ask with the call's flags (its query) and X's rows, then an allocation of the rows x columns it answers; a fit's
+  output (`fit_transform`, `fit_predict`) is asked of the state before the fit. No width is guessed here. A function's
+  data-sized outputs are copied once out of its RESULT handle, which is then freed.
 - A method's operation, inputs, query and output are asked of the core once per process (a static `OnceLock`); a
-  function's id and outputs likewise. The per-call cost is the C call, the output allocation, the keyword packing
-  when keywords are given, and the process lock for a family without `MOJOLEARN_GIL_FREE`. Construction, the schema
-  reads, the functions and the result handles take the same lock, in one helper (`ffi_unruled` in runtime.rs), until
-  the header states a thread rule for them.
+  function's id, outputs and thread word likewise. The per-call cost is the sizing ask, the C call, the output
+  allocation, the keyword packing when keywords are given, and the family lock for a kind without
+  `MOJOLEARN_GIL_FREE`.
+- Locks, exactly as the header's THREADS paragraph states them: one lock per member family (resolved once at
+  construction; none for a `GIL_FREE` kind), held for each call that names a state; one lock for the public functions
+  (none for a function whose `mojolearn_function_describe` flags say `GIL_FREE`); no lock for the info calls, the
+  schema and function-description reads, construction, free and the RESULT reads (the core's own tables lock them).
+  The core's per-device lock guards the device only; it does not replace the family lock.
+- Text read from the core (a parameter's text, a function output's name) follows the text buffer protocol: ask the
+  length (buffer NULL), then read it into length + 1 bytes; no fixed buffer, never a cut text.
 - An `Estimator` owns its state: `Drop` frees it once; `close()` frees it and reports the status. `Send`, never
   `Sync`, no `Clone`. A handle given as a nested estimator (`Value::from(&est)`) is checked by the core's state table:
   a freed handle is refused in words.
+- `save_state` exports every fitted block by index (`mojolearn_member_export`) and a classifier's `classes_` as stored
+  (numbers or TEXT); `restore_state` makes the estimator by name from the kept values, imports every block (the last
+  with `MOJOLEARN_IMPORT_DONE`) and hands the classes back (`mojolearn_member_labels_restore`). `SavedState::to_bytes`
+  writes a small self-describing format (little-endian words, the machine's byte order recorded for the block bytes);
+  a nested estimator's handle is refused there (it lives in one process).
 
 ## What a publication to crates.io would need (nothing is published)
 

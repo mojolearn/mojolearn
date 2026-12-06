@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE RUST TEMPLATE (tools/ops/gen_adapters.py --lang rust; lane A-RUST, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json and capi/tests/conformance.json (the two files gen_adapters.py passes), the C
-header capi/mojolearn_core.h with the capi/mojolearn_estimators.h it includes, and capi/tests/function_conformance.json:
+Writes, from capi/mojolearn_api.json, capi/tests/conformance.json and capi/tests/function_conformance.json (the three
+files gen_adapters.py passes: `render(manifest, conformance, function_conformance=)`, the function cases INLINE, lane
+P3-W1B) and the C header capi/mojolearn_core.h with the capi/mojolearn_estimators.h it includes:
 
     rust/mojolearn-sys/src/lib.rs        the raw `extern "C"` declaration of EVERY function of the header and every
                                          #define of both headers as a constant (no bindgen dependency, nothing
@@ -25,6 +26,8 @@ THE NAMING RULE (one rule; a collision is refused here in words, never renamed s
   - a parameter setter, a method and an attribute accessor are the Python name in lower case (`copy_X` -> `copy_x`,
     `coef_` -> `coef_`), with `_` appended to a Rust keyword (`type` -> `type_`); the key sent to the core is the
     Python name exactly;
+  - a method takes its arguments in the manifest's `positional` order (Python's: X, then y where the schema lists
+    it; Python's ignored y=None is no argument, sample weights and keywords go by name in `Options`);
   - a method also gets `<name>_with` (taking `Options`: sample weights and the method's keywords) when it takes
     sample weights or keywords, and `<name>_into` (writing the caller's buffer) when it gives rows of numbers;
   - a function is its Python name in lower case in the module of its public path (`metrics.r2_score` ->
@@ -36,7 +39,6 @@ What is not offered (offer.py's rules, plus what Rust has no form for here) is l
 of the generated file; a value form, header form or name the template cannot express raises TemplateError.
 Reads a few files and writes five text files: serial by nature (well under a second).
 """
-import json
 import re
 from pathlib import Path
 
@@ -46,7 +48,6 @@ LANG = "rust"
 REPO = Path(__file__).resolve().parents[3]
 CORE_H = REPO / "capi" / "mojolearn_core.h"
 ESTIMATORS_H = REPO / "capi" / "mojolearn_estimators.h"
-FUNCTION_CONFORMANCE = REPO / "capi" / "tests" / "function_conformance.json"
 
 SYS_OUT = "rust/mojolearn-sys/src/lib.rs"
 EST_OUT = "rust/mojolearn/src/estimators.rs"
@@ -73,11 +74,11 @@ KEYWORDS = {"as", "break", "const", "continue", "crate", "else", "enum", "extern
 RUNTIME_NAMES = {"ArrayData", "ArrayRef", "Attribute", "Column", "ConstValue", "Device", "Dict", "Element", "Error",
                  "ErrorKind", "Estimator", "FunctionOutput", "Labels", "Layout", "Matrix", "MatrixView",
                  "MatrixViewMut", "MethodInfo", "Mode", "NdArray", "Nested", "Options", "Output", "Outputs",
-                 "ParamValue", "Params", "Result", "StateRef", "Target", "Value", "Vendor", "View",
-                 "Warning", "WarningCategory"}
+                 "PackedText", "ParamValue", "Params", "Result", "SavedState", "StateRef", "Target", "TextLabels",
+                 "Value", "Vendor", "View", "Warning", "WarningCategory"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)
 STRUCT_RESERVED = {"builder", "digest", "warnings", "as_estimator", "as_estimator_mut", "into_estimator", "close",
-                   "devices", "modes"}
+                   "devices", "modes", "save_state", "restore_state"}
 #: the methods every builder has
 BUILDER_RESERVED = {"set", "build"}
 #: the methods every function call builder has
@@ -87,6 +88,8 @@ CALL_RESERVED = {"keyword", "call"}
 RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mojolearn_core_last_error",
                  "mojolearn_core_column", "mojolearn_member_free", "mojolearn_member_capabilities",
                  "mojolearn_member_digest", "mojolearn_member_fit", "mojolearn_member_call", "mojolearn_member_outputs",
+                 "mojolearn_member_shape", "mojolearn_member_export", "mojolearn_member_import",
+                 "mojolearn_member_labels_restore",
                  "mojolearn_estimator_new_with_handles", "mojolearn_estimator_method",
                  "mojolearn_estimator_method_output", "mojolearn_estimator_attribute_info",
                  "mojolearn_estimator_attribute", "mojolearn_estimator_attribute_items",
@@ -482,17 +485,6 @@ def sys_text(manifest):
 # ---- what the Rust adapter offers -------------------------------------------------------------------------------
 
 ELEMENTS = {"F32": "f32", "F64": "f64", "I32": "i32", "I64": "i64"}
-WIDTHS = {"d": "Width::XCols", "t": "Width::YCols"}
-
-
-def fit_width(shape):
-    """A fit method's training output width before the fit, from the manifest's shape rule, or None."""
-    inner = (shape or "").strip("[]").split(",")
-    if len(inner) == 1 and inner[0]:
-        return "Width::One"
-    if len(inner) == 2:
-        return WIDTHS.get(inner[1])
-    return None
 
 
 def output_type(m):
@@ -514,13 +506,12 @@ def method_kind(m):
             return "fit", None, None
         return None, None, "returns the estimator from operation %s: no Rust form in this pass" % m["op"]
     if m["op"] == "FIT":
-        width = fit_width(m["output"]["shape"])
-        if width is None:
-            return None, None, "a training output of shape %s cannot be sized before the fit" % m["output"]["shape"]
+        # sized by the core before the fit (mojolearn_member_outputs asked of the state with op = fit_output; a member
+        # that cannot answer refuses in its words): no width is decided here
         out = output_type(m)
         if out is None:
             return None, None, "an output of dtype %s has no Rust form here" % m["output"]["dtype"]
-        return "fit_rows", (width, out), None
+        return "fit_rows", out, None
     if form == "rows":
         if "y" in names:
             return None, None, "takes y for an output of rows: mojolearn_member_call reads y for SCORE only"
@@ -552,7 +543,11 @@ def attribute_type(a):
         return ("f64", "attribute_f64"), None
     if served in ELEMENTS:
         return ("Matrix<%s>" % ELEMENTS[served], "attribute_matrix"), None
-    # a byte or bool array: read as int64, converted once by the core (dst_dtype)
+    if a["dtype"] == "U8":
+        # a BYTE array is copied as stored only (capi/mojolearn_core.h, mojolearn_estimator_attribute: "a converted
+        # dtype is refused"): its bytes, row-major, one 0 / 1 per element
+        return ("Vec<u8>", "attribute_bytes"), None
+    # a bool array stored as numbers (`as` BOOL): read as int64, converted once by the core (dst_dtype)
     return ("Matrix<i64>", "attribute_matrix"), None
 
 
@@ -664,11 +659,25 @@ def method_rs(e, m, kind, detail, cell, names):
     takes_w = "sample_weight" in ins
     keywords = bool(m.get("params"))
     name = names.take(rust_ident(m["name"], "%s.%s" % (e["name"], m["name"])), "method %s" % m["name"])
-    args = ["x: impl Into<View<'a>>"]
+    # the arguments in the manifest's `positional` order (Python's: X, y, then classes and the rest). Rust takes X and
+    # y as arguments; a y the schema does not list is Python's ignored y=None (nothing to pass, no argument); every
+    # other input (sample_weight, ...) travels by name in `Options`, partial_fit's classes as Target::codes' count
+    where = "%s.%s" % (e["name"], m["name"])
+    positional = m.get("positional")
+    if positional is None:
+        raise TemplateError("%s: the manifest method has no `positional` order (rerun python3 "
+                            "tools/ops/gen_member_schema.py)" % where)
+    if "X" not in positional or (has_y and "y" not in positional):
+        raise TemplateError("%s: positional %r does not name every argument the Rust method takes (X%s)"
+                            % (where, positional, ", y" if has_y else ""))
+    args = []
     y_expr = "None"
-    if has_y:
-        args.append("y: Option<Target<'a>>" if y_opt else "y: impl Into<Target<'a>>")
-        y_expr = "y" if y_opt else "Some(y.into())"
+    for arg in positional:
+        if arg == "X":
+            args.append("x: impl Into<View<'a>>")
+        elif arg == "y" and has_y:
+            args.append("y: Option<Target<'a>>" if y_opt else "y: impl Into<Target<'a>>")
+            y_expr = "y" if y_opt else "Some(y.into())"
     head = "    /// `%s` of the Python class: %s -> %s." % (m["name"], inputs_doc(m), output_doc(m))
     out = []
     variants = [(name, None)]
@@ -687,14 +696,13 @@ def method_rs(e, m, kind, detail, cell, names):
             lines.append("    pub fn %s<'a>(&mut self, %s) -> Result<()> {" % (ident, ", ".join(sig)))
             lines.append("        self.inner.fit_spec(%s.get()?, x.into(), %s, %s)" % (cell, y_expr, opt_expr))
         elif kind == "fit_rows":
-            width, out_t = detail
+            out_t = detail
             if out_t == "labels":
                 lines.append("    pub fn %s<'a>(&mut self, %s) -> Result<Labels> {" % (ident, ", ".join(sig)))
                 lines.append("        self.inner.fit_labels(%s.get()?, x.into(), %s, %s)" % (cell, y_expr, opt_expr))
             else:
                 lines.append("    pub fn %s<'a>(&mut self, %s) -> Result<Matrix<%s>> {" % (ident, ", ".join(sig), out_t))
-                lines.append("        self.inner.fit_rows(%s.get()?, x.into(), %s, %s, %s)" % (
-                    cell, y_expr, opt_expr, width))
+                lines.append("        self.inner.fit_rows(%s.get()?, x.into(), %s, %s)" % (cell, y_expr, opt_expr))
         elif kind == "rows":
             if detail == "labels":
                 lines.append("    pub fn %s<'a>(&self, %s) -> Result<Labels> {" % (ident, ", ".join(sig)))
@@ -781,7 +789,7 @@ def estimator_rs(e):
             "    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs",
             "    /// at fit, as in Python.",
             "    pub fn build(self) -> Result<%s> {" % name,
-            "        Ok(%s { inner: Estimator::make_static(%s, &self.params)? })" % (name, c_lit(name)),
+            "        Ok(%s { inner: Estimator::make_static(%s, self.params)? })" % (name, c_lit(name)),
             "    }",
             "}",
             ""]
@@ -813,6 +821,20 @@ def estimator_rs(e):
             "    /// The warnings the last fit left, in Python's words.",
             "    pub fn warnings(&self) -> &[Warning] {",
             "        self.inner.warnings()",
+            "    }",
+            "",
+            "    /// The fitted state as plain data ([`Estimator::save_state`]).",
+            "    pub fn save_state(&self) -> Result<SavedState> {",
+            "        self.inner.save_state()",
+            "    }",
+            "",
+            "    /// A fitted `%s` made again from a state it saved ([`Estimator::restore_state`]); a state of another" % name,
+            "    /// estimator is refused.",
+            "    pub fn restore_state(saved: &SavedState) -> Result<Self> {",
+            "        if saved.estimator() != %s {" % rust_str(name),
+            "            return Err(Error::adapter(\"TypeError\", format!(\"a saved {} state is no %s\", saved.estimator())));" % name,
+            "        }",
+            "        Ok(%s { inner: Estimator::restore_state(saved)? })" % name,
             "    }",
             "",
             "    /// The devices its family has kernels for (the manifest's).",
@@ -874,8 +896,8 @@ def estimators_text(manifest):
             "",
             "#[allow(unused_imports)]",
             "use crate::runtime::{",
-            "    Element, Estimator, Labels, Matrix, MatrixViewMut, MethodCell, Options, Params, Result, Target, Value, View,",
-            "    Warning, Width,",
+            "    Element, Error, Estimator, Labels, Matrix, MatrixViewMut, MethodCell, Options, Params, Result, SavedState,",
+            "    Target, Value, View, Warning,",
             "};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
@@ -1160,26 +1182,89 @@ def case_rs(c):
                 "true" if c.get("digest") else "false", device, mode))
 
 
-def function_cases(manifest):
-    """capi/tests/function_conformance.json's generic cases (its schema must be the manifest's)."""
-    if not FUNCTION_CONFORMANCE.exists():
-        return []
-    doc_ = json.loads(FUNCTION_CONFORMANCE.read_text())
-    if doc_.get("schema_hash") != manifest.get("schema_hash"):
+def number_word(v, where):
+    """A case number: a JSON number, or "inf" / "-inf" / "nan" (gen_function_schema.py `_is_number_word`)."""
+    if isinstance(v, str):
+        words = {"inf": "f64::INFINITY", "-inf": "f64::NEG_INFINITY", "nan": "f64::NAN"}
+        if v not in words:
+            raise TemplateError("%s: %r is no number word (inf, -inf, nan)" % (where, v))
+        return words[v]
+    return rust_f64(v, where)
+
+
+def number_words(values, where):
+    return ", ".join(number_word(v, where) for v in values)
+
+
+#: a case value's kind -> the Rust CaseValue made from its C words (gen_function_schema.py CASE_KINDS: the value
+#: carries number / integer / text / tuple as mojolearn_function_call takes them)
+def fn_case_value(v, where):
+    kind = v.get("kind")
+    if kind == "int":
+        return "CaseValue::Int(%s)" % rust_i64(int(v.get("integer", 0)), where)
+    if kind == "float":
+        return "CaseValue::Float(%s)" % number_word(v.get("number", 0.0), where)
+    if kind == "bool":
+        on = bool(v.get("integer", 0)) or bool(v.get("number", 0))
+        return "CaseValue::Bool(%s)" % ("true" if on else "false")
+    if kind == "str":
+        return "CaseValue::Str(%s)" % rust_str(v.get("text", ""))
+    if kind == "None":
+        return "CaseValue::None"
+    if kind == "numbers":
+        return "CaseValue::Numbers(&[%s])" % number_words(v.get("tuple", []), where)
+    raise TemplateError("%s: a function case value of kind %r the Rust template does not map" % (where, kind))
+
+
+def fn_case_rs(c, where):
+    """One inline case of a function (capi/tests/function_conformance.json `cases`, lane P3-W1B) as Rust data."""
+    values = ", ".join("(%s, %s)" % (rust_str(v["key"]), fn_case_value(v, where)) for v in c.get("values", []))
+    arrays = []
+    for a in c.get("arrays", []):
+        if a.get("dtype") not in ELEMENTS:
+            raise TemplateError("%s: array %s has dtype %r (F32 / F64 / I32 / I64)" % (where, a.get("key"), a.get("dtype")))
+        arrays.append("FnArray { key: %s, dtype: %s, rows: %d, cols: %d, data: &[%s] }" % (
+            rust_str(a["key"]), rust_str(a["dtype"]), int(a["rows"]), int(a.get("cols", 0)),
+            number_words(a["data"], where)))
+    expect = ", ".join("FnExpect { name: %s, values: &[%s], tolerance: %s }" % (
+        rust_str(x["name"]), number_words(x["values"], where), number_word(x.get("tolerance", 0), where))
+        for x in c.get("expect", []))
+    refusal = "None" if not c.get("refusal") else "Some(%s)" % rust_str(c["refusal"])
+    return ("FnCase { source: %s, values: &[%s], arrays: &[%s], expect: &[%s], refusal: %s }"
+            % (rust_str(c.get("source") or ""), values, ", ".join(arrays), expect, refusal))
+
+
+def function_cases(manifest, function_conformance):
+    """capi/tests/function_conformance.json's entries, handed over by gen_adapters.py (`function_conformance=`), with
+    their cases INLINE (values, arrays as data, expectations, refusal): tests/conformance.rs replays them. Its schema
+    must be the manifest's."""
+    if function_conformance is None:
+        raise TemplateError("render needs function_conformance= (tools/ops/gen_adapters.py passes "
+                            "capi/tests/function_conformance.json)")
+    if function_conformance.get("schema_hash") != manifest.get("schema_hash"):
         raise TemplateError("capi/tests/function_conformance.json and capi/mojolearn_api.json are of different "
-                            "schemas: rerun python3 tools/ops/gen_member_schema.py")
+                            "schemas: rerun python3 tools/ops/gen_member_schema.py and gen_function_schema.py")
     by_path = {f["path"]: f for f in manifest.get("functions", [])}
     out = []
-    for c in doc_.get("functions", []):
+    for c in function_conformance.get("functions", []):
         f = by_path.get(c["function"])
+        where = "function case %s" % c["function"]
         if f is None:
             raise TemplateError("capi/tests/function_conformance.json names %s, which the manifest does not list"
                                 % c["function"])
         required = sum(1 for a in f["arrays"] if not a["optional"])
+        r = c.get("refusal")
+        refusal = "None" if not r else "Some(Refusal { param: %s, value: %s, stage: %s, text: %s })" % (
+            rust_str(r["param"]), case_value(r["kind"], r["value"], None, where), rust_str(r.get("stage", "")),
+            rust_str(r["text"]))
+        cases = ",\n            ".join(fn_case_rs(k, where) for k in c.get("cases", []))
         out.append("    FunctionCase {\n        path: %s,\n        skip: %s,\n        unknown_keyword: %s,\n"
-                   "        required_arrays: %d,\n        owes_fixture: %s,\n    }" % (
+                   "        required_arrays: %d,\n        owes_case: %s,\n        refusal: %s,\n"
+                   "        twice: %s,\n        cases: &[%s],\n    }" % (
                        rust_str(c["function"]), "None" if not c.get("skip") else "Some(%s)" % rust_str(c["skip"]),
-                       rust_str(c.get("unknown_keyword", "")), required, "true" if c.get("owes_fixture") else "false"))
+                       rust_str(c.get("unknown_keyword", "")), required, "true" if c.get("owes_case") else "false",
+                       refusal, "true" if c.get("twice") else "false",
+                       ("\n            " + cases + ",\n        ") if cases else ""))
     return out
 
 
@@ -1248,19 +1333,51 @@ pub struct Case {
     pub mode: Option<ModeCase>,
 }
 
-/// One function's generic case.
+/// An array of a function case: its key, dtype word (F32 / F64 / I32 / I64), rows, cols (0: a vector) and elements.
+#[derive(Debug)]
+pub struct FnArray {
+    pub key: &'static str,
+    pub dtype: &'static str,
+    pub rows: usize,
+    pub cols: usize,
+    pub data: &'static [f64],
+}
+
+/// An expected output: its name, values and tolerance (0: the same bits).
+#[derive(Debug)]
+pub struct FnExpect {
+    pub name: &'static str,
+    pub values: &'static [f64],
+    pub tolerance: f64,
+}
+
+/// One inline case of a function: its values and arrays, then its expectations or its exact refusal text.
+#[derive(Debug)]
+pub struct FnCase {
+    pub source: &'static str,
+    pub values: &'static [(&'static str, CaseValue)],
+    pub arrays: &'static [FnArray],
+    pub expect: &'static [FnExpect],
+    pub refusal: Option<&'static str>,
+}
+
+/// One function's generic case: the unknown keyword, the schema's refusal, its inline cases (none: owes_case), and
+/// whether the same call twice gives the same outputs.
 #[derive(Debug)]
 pub struct FunctionCase {
     pub path: &'static str,
     pub skip: Option<&'static str>,
     pub unknown_keyword: &'static str,
     pub required_arrays: usize,
-    pub owes_fixture: bool,
+    pub owes_case: bool,
+    pub refusal: Option<Refusal>,
+    pub twice: bool,
+    pub cases: &'static [FnCase],
 }
 '''
 
 
-def cases_text(conformance, manifest):
+def cases_text(conformance, manifest, function_conformance):
     estimators, _ = rust_offered(manifest)
     fits = {e["name"] for e in estimators if any(k == "fit" for _, k, _ in e["rust_methods"])}
     reasons = {e["name"]: offer.estimator_reason(e) for e in manifest["estimators"]}
@@ -1299,16 +1416,19 @@ def cases_text(conformance, manifest):
            "",
            "pub static REFUSED_BY_NAME: &[&str] = &[%s];" % ", ".join(rust_str(n) for n in refused),
            ""]
-    fcases = function_cases(manifest)
+    fcases = function_cases(manifest, function_conformance)
     out += ["pub static FUNCTION_CASES: &[FunctionCase] = &[",
             (",\n".join(fcases) + ",") if fcases else "",
             "];"]
     return "\n".join(out) + "\n"
 
 
-def render(manifest, conformance):
+def render(manifest, conformance, function_conformance=None):
+    """The five files. `function_conformance` is capi/tests/function_conformance.json, handed over by
+    tools/ops/gen_adapters.py (lane P3-W1B: the function cases travel inline in it; this template reads no file of
+    its own for them)."""
     return {SYS_OUT: sys_text(manifest),
             EST_OUT: estimators_text(manifest),
             FN_OUT: functions_text(manifest),
             CONST_OUT: constants_text(manifest),
-            CASES_OUT: cases_text(conformance, manifest)}
+            CASES_OUT: cases_text(conformance, manifest, function_conformance)}

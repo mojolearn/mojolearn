@@ -60,6 +60,15 @@ extern "C" {
     // ...
     /// (the header's comment of mojolearn_member_call_named)
     pub fn mojolearn_member_call_named(family: i64, state: i64, op: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, weights: *const c_void, weights_len: i64, weights_dtype: i64, n_keywords: i64, keywords: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, arrays: *const *const c_void, ranks: *const i64, shapes: *const *const i64, array_dtypes: *const i64, n_dst: i64, dsts: *const *mut c_void, dst_ranks: *const i64, dst_shapes: *const *const i64, dst_dtypes: *const i64, flags: i64, value: *mut f64, result: *mut i64) -> i64;
+    // the four declarations ABI 9 amended (lane P3-W1B), as the template writes them from the header:
+    /// (the header's comment of mojolearn_member_outputs: THE TWO-CALL PROTOCOL)
+    pub fn mojolearn_member_outputs(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, out_rows: *mut i64, out_cols: *mut i64, out_dtype: *mut i64) -> i64;
+    /// (the header's comment of mojolearn_estimator_get_param: THE TEXT BUFFER PROTOCOL)
+    pub fn mojolearn_estimator_get_param(state: i64, key: *const c_char, kind: *mut i64, number: *mut f64, integer: *mut i64, text_buf: *mut c_char, text_cap: i64, text_length: *mut i64, handle: *mut i64) -> i64;
+    /// (the header's comment of mojolearn_function_describe: its thread word in *flags)
+    pub fn mojolearn_function_describe(function: i64, n_params: *mut i64, n_arrays: *mut i64, n_outputs: *mut i64, devices: *mut i64, modes: *mut i64, flags: *mut i64) -> i64;
+    /// (the header's comment of mojolearn_function_output: *length always written)
+    pub fn mojolearn_function_output(function: i64, index: i64, name_buf: *mut c_char, cap: i64, length: *mut i64, kind: *mut i64, dtype: *mut i64, rank: *mut i64) -> i64;
     // ...
 }
 
@@ -159,5 +168,19 @@ pub static SKIPPED: &[(&str, &str)] = &[
 
 pub static REFUSED_BY_NAME: &[&str] = &[/* the c_pending and unrouted estimators */];
 
+// capi/tests/function_conformance.json lists no function at this schema, so the generated table is empty. One entry
+// with an inline case (lane P3-W1B: `render(..., function_conformance=)`) is written as:
+//     FunctionCase {
+//         path: "metrics.r2_score",
+//         skip: None,
+//         unknown_keyword: "TypeError: r2_score() got an unexpected keyword argument 'bogus'",
+//         required_arrays: 2,
+//         owes_case: false,
+//         refusal: None,
+//         twice: true,
+//         cases: &[
+//             FnCase { source: "<oracle fixture>", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "r2_score", values: &[1.0], tolerance: 0.0 }], refusal: None },
+//         ],
+//     },
 pub static FUNCTION_CASES: &[FunctionCase] = &[
 ];
