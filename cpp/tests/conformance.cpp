@@ -306,6 +306,9 @@ void one_case(const Case &c, const mojolearn::Column &col) {
 
 // ---- the function cases ----
 
+/// What the runner leaves out, with its reason (a skip is never silent): printed, never counted as a pass or a failure.
+void note(const std::string &left) { std::printf("LEFT: %s\n", left.c_str()); }
+
 template <class T>
 Input case_array(const T *data, const conformance::FunctionArray &a) {
     if (a.cols > 0) return Input(data, a.rows, a.cols);
@@ -396,7 +399,10 @@ bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b) {
 
 void function_entry(const conformance::FunctionEntry &f) {
     const std::string path = f.function;
-    if (f.skip != nullptr) return;  // not served through the C library (the manifest's c_pending words)
+    if (f.skip != nullptr) {  // not called: c_pending, or not offered by the C++ adapter (its reason)
+        note(path + ": " + f.skip);
+        return;
+    }
     std::unique_ptr<mojolearn::detail::FunctionTable> table;
     check::expect_ok(__LINE__, [&] { table.reset(new mojolearn::detail::FunctionTable(f.function)); },
                      path + ": found by its path");
@@ -437,14 +443,31 @@ void function_entry(const conformance::FunctionEntry &f) {
     }
     // the unknown keyword and the schema's refusal, with the first case's arrays (the refusal is met after the arrays'
     // keys: tools/ops/gen_function_schema.py `conformance_entry`)
-    const Call first = f.cases.empty() ? Call() : call_of(f.cases[0]);
-    const Keywords base = f.cases.empty() ? Keywords() : f.cases[0].values;
+    // ... taken from the first case that SUCCEEDS (a refused case's own values would be refused first, in other words);
+    // a function that takes arrays and has no such case cannot be given them: both are left out, with the reason
+    // (lane AUDIT-A2-CPP; the R runner does the same)
+    const conformance::FunctionCase *good = nullptr;
+    for (const conformance::FunctionCase &c : f.cases) {
+        if (c.refusal == nullptr) {
+            good = &c;
+            break;
+        }
+    }
+    if (f.owes_case) note(path + " owes a case (no inline case in the schema)");
+    if (good == nullptr && f.required_arrays > 0) {
+        note(path + " takes " + std::to_string(f.required_arrays) +
+             " arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not "
+             "replayed");
+        return;
+    }
+    const Call first = good == nullptr ? Call() : call_of(*good);
+    const Keywords base = good == nullptr ? Keywords() : good->values;
     if (f.unknown_keyword != nullptr) {
         Keywords bogus = base;
         bogus.set("bogus", true);
         check::expect_error(__LINE__, [&] { (void)run(first, bogus); }, f.unknown_keyword, path + ": an unknown keyword");
     }
-    if (f.has_refusal && !f.cases.empty()) {
+    if (f.has_refusal) {
         Keywords bad;
         for (const auto &item : base.items()) {
             if (item.first != f.refusal_param) bad.set(item.first, item.second);

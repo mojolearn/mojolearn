@@ -54,7 +54,12 @@ conformance cases are Rust data.
   construction; none for a `GIL_FREE` kind), held for each call that names a state; one lock for the public functions
   (none for a function whose `mojolearn_function_describe` flags say `GIL_FREE`); no lock for the info calls, the
   schema and function-description reads, construction, free and the RESULT reads (the core's own tables lock them).
-  The core's per-device lock guards the device only; it does not replace the family lock.
+  The core's per-device lock guards the device only; it does not replace the family lock. A state handed out as a
+  nested value (`state_ref`, `Value::from(&est)`) gets a use lock from then on: its own calls and its free hold it, and
+  so does every call that passes it (a construction, `set_params`, `grid`, a method's or a function's keywords), all
+  such locks taken in one order before the family lock, so the core never reads a nested state while another thread
+  fits or frees it (the header: "do not free or fit that nested state on another thread during it"). A state never
+  handed out pays one atomic load per call for it.
 - Text read from the core (a parameter's text, a function output's name) follows the text buffer protocol: ask the
   length (buffer NULL), then read it into length + 1 bytes; no fixed buffer, never a cut text.
 - An `Estimator` owns its state: `Drop` frees it once; `close()` frees it and reports the status. `Send`, never
