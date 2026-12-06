@@ -1594,6 +1594,16 @@ GPU and fast story is its entry's: both columns, both modes, as each SharedSlot 
 | FOREST / GBDT import constructors | HostForest, HostGBDT, ImportedTreeModel (predict-only states from a file: SCHEMA_READER_SPEC.md:1169) | ensemble/host_entry_table_forest.mojo:351, gbdt/gbdt_host_native_entry.mojo:265 | M |
 | SIGNAL (new), FFT (new) | signal.Pelt, signal.WaveletPacket; fft.RealSHT, InverseRealSHT, RealVectorSHT, InverseRealVectorSHT (plans kept per state) | signal/host/native_entry.mojo:17, x_fft/host/native_entry.mojo:18 | M |
 
+GPU and fast, per family: the GPU column is the family's device entry of table 1.5 (every E and Ed family has one;
+STATS, PREPFN, SPEC and the decompositions of LINALG / DECOMPFN have none today and get one in their F / N lane, or
+their GPU library refuses them naming the CPU library, never a CPU substitute: capi/mojolearn_core.h:72-79); `fast`
+is the same entry compiled in the fast library: every family directory of table 1.5 reads GLOBAL_NUMERIC_MODE or
+names a ...FastV1 slot (rg over astro, bayes, causal, chem, conformal, geostat, image, medimg, mixedmodels, neuralops,
+optimize, pde, pharmadev, pkpd, pmx, portfolio, randstreams, resample, seqmc, signal, statespace, survival, survx,
+x_fft, mcrisk, x_ann, x_cluster, x_neighbors, x_prep: each matches); whether each family's fast library has a
+relaxation of its own or runs the identical kernels was not established per family (the rule for the answer is
+capi/mojolearn_core.h:75-79).
+
 SPEC values: the CU specification classes (the six GP kernels, the eight mixedmodels families and covariance
 structures, the four bayes models and three samplers, the four seqmc models, PermutationMethod, MonteCarloMethod,
 the schedulers when given as `lr_schedule`) become schema estimators with no fit (role "spec"), made by
@@ -1682,4 +1692,187 @@ digest and Python's are then the same string.
 
 ---------------------------------------------------------------------------------------------------------------------
 
-<!-- PART10 -->
+## 7. THE PASSES
+
+### 7.0 Rules every pass-3 lane follows (the pass 2 form, fam2-common.md:57-69)
+
+- A lane writes NEW files and the files of its own families (the member file, the family's schema JSON, its rows
+  file, its smoke file). Every shared file has ONE owner in the whole pass:
+
+| owner | shared files |
+|---|---|
+| R1 READER-3 | core/member_schema.mojo, core/member_schema_types.mojo, core/member_schema_run.mojo, core/member_schema_state.mojo, core/member_host_door.mojo (with the aux lending of 2.5), core/member_host_surface.mojo, core/member_labels.mojo, new core/function_schema.mojo |
+| R2 GEN-3 | tools/ops/gen_member_schema.py, tools/ops/gen_adapters.py, new tools/ops/gen_function_schema.py, tools/ops/adapter_templates/*.py, grammar fixes in core/schema/*.json |
+| W1 ABI9-WIRE | capi/mojolearn_core.h, capi/capi_abi.mojo, capi/mojolearn_core_capi.mojo, capi/capi_named.mojo, capi/tests/capi_smoke.c (the includes), tools/ops/check_capi_header.py, core/member_route_resolve.mojo (the dispatch lines and MEMBER_ROUTE_FAMILIES), core/member_families.mojo (new family numbers), core/member_abi.mojo (notes), core/member_state_table.mojo (O1), mojo_api/member.mojo, the R runtime (r/mojolearn, not generated files) |
+| E0 META-CORE | core/ensemble_member.mojo, new core/meta_admit.mojo, new core/member_route_rows_meta.mojo |
+| F0 FUNCTION-CORE | new core/function_route.mojo, core/function_call.mojo, core/result_store.mojo, capi/tests/function_smoke.c |
+
+- No generated file (core/member_schema_table.mojo, capi/mojolearn_api.json, capi/mojolearn_estimators.h, the
+  adapters' generated files); no bindings/ edit (Q11 asks about the import line of a moved RUN module).
+- A member lane's C cases go in capi/tests/smoke_<lane>.h (`static void smoke_<lane>(void)`), a function lane's in
+  capi/tests/function_conformance_<lane>.json: construct by name with non-default values, fit, every method, every
+  attribute, one refusal with its exact text (from the Python source, file:line in the case), the digest of two fits
+  equal; expectations from oracle fixtures or the Python behaviour's source, never invented.
+- RESULT file, Care rows, RUN OWED, doubts with file:line (_common.md "THE REPORT"); an AUDIT-AND-FIX lane follows each.
+- Bits: unchanged by C wiring (the member and entry bodies run as they run under Python); a lane that changes a body
+  says "bits change" and changes every column together.
+
+### 7.1 Wave 1: everything that can be written now against this contract (43 lanes, run together)
+
+| lane | scope | owns (besides its RESULT) | depends on | deciding test | size |
+|---|---|---|---|---|---|
+| R1 READER-3 | the reader side of: ESTIMATOR / ESTIMATOR_LIST values (3.3), `available_when` (LOF, 2.2), method keywords and several outputs and X-less calls (2.6), list / text attributes, RESULT handles' store use, the aux lending (2.5), the function schema reader | the R1 files of 7.0 | this spec | core/tests/core_member_smoke.mojo gains one case per new reading; the existing capi smoke cases unchanged | L |
+| R2 GEN-3 | the generator side of the same; function schema files; several schema files per family (ensemble_*.json); constants in the manifest; templates (R, Mojo) for META values, functions, results | the R2 files of 7.0 | this spec | `pytest tools/tests/test_gen_member_schema.py` and both generators `--check` rc 0 (orchestrator) | L |
+| M-GBDT | GradientBoosting, GBC, GBR, OrderedRMSE, ExperimentalTwoLevelFeatureFreq (2.1), HostGBDT, ensemble.catboost_auto_learning_rate, the GBDT GPU route | gbdt/*, core/schema/gbdt.json, new core/gbdt_schema.mojo, core/member_route_rows_p3gbdt.mojo, smoke_p3gbdt.h | R1 (hooks exist: C16, C18) | smoke_p3gbdt: the five by name, every rule group's refusal of afam1-c-gbdt-rules.md, digests; L40S digests equal the host's | L |
+| M-NBR | RadiusNeighbors x3, IVFIndex, kneighbors x3, IVFIndex.search; the four ANN index kinds | core/neighbors_member.mojo, x_ann/*, ivf/*, core/schema/neighbors.json, new core/schema/ann.json, rows file, smoke | R1 (several outputs, RESULT) | smoke_p3nbr | L |
+| M-HDB | HDBSCAN, its three attributes, hdbscan.approximate_predict / membership_vector / all_points_membership_vectors as queries | hdbscan/*, hdbscan.json, smoke | R1 | smoke_p3hdb | M |
+| M-PREP | LabelEncoder, LabelBinarizer (O4), TargetEncoder, MultiLabelBinarizer (kind 18, ragged input), Scrublet (kind 19) | core/prep_member.mojo, x_prep label / scrublet files, prep.json, smoke | R1 (y-only fit, ragged input) | smoke_p3prep | L |
+| M-XNB | LabelPropagation, LabelSpreading (-1), LOF availability marks, SVGP's aux, LogisticRegressionCV `Cs_` | core/xneighbors_member.mojo, core/xlinear_schema.mojo, xneighbors.json, xlinear.json (marks), smoke | R1 | smoke_p3xnb | M |
+| M-GP | GPR / GPC methods (predict_cov, sample_y, log_marginal_likelihood, latent_mean_and_variance), `log_marginal_likelihood_value_`, kernel objects: the six kernels as SPEC estimators | gaussian_process/*, gp.json, new core/schema/gp_kernels.json, smoke | R1 | smoke_p3gp (a kernel given by handle fits as Python's same kernel: stored fixture) | L |
+| M-MIX | GaussianMixture bic / aic / sample, its option route (n_init, warm_start, covariance_type, init_params) and three aux arrays; KernelDensity.sample; SVC.predict_log_proba; SVC / SVR tanimoto / minmax kernels | mixture/*, dbscan/density_member.mojo, svm/kernel_svm_member.mojo, mixture.json, density.json, kernel_svm.json, smoke | R1 | smoke_p3mix | L |
+| M-FCST | ARIMA.forecast / .predict, predict(h) of the seven FORECAST_SEQ classes, their `model_` | tsa/forecast_member.mojo, sequence/forecast_seq_member.mojo, forecast.json, forecast_seq.json, smoke | R1 (method keywords, X-less) | smoke_p3fcst | M |
+| M-NB | partial_fit of the five naive Bayes, CategoricalNB's two list attributes | core/naive_bayes_member.mojo, naive_bayes.json, smoke | R1 | smoke_p3nb | M |
+| M-MLPSEQ | MLPClassifier.partial_fit, the MLP list / text attributes, the RNN classifiers' partial_fit, the sequence refused values (output, optimizer_options, class_weight; lr_schedule waits for NN2's schedule SPEC) | training/mlp_member.mojo, sequence/sequence_member.mojo, mlp.json, sequence.json, smoke | R1; NN2 for lr_schedule | smoke_p3mlpseq | L |
+| M-XCL | MiniBatchKMeans.partial_fit; the aux arrays of MiniBatchKMeans, MeanShift, AffinityPropagation, BayesianGaussianMixture; Harmony, SelfOrganizingMap, FlowSOM as XCLUSTER kinds | x_cluster/*, xcluster.json, smoke | R1 | smoke_p3xcl | L |
+| M-XDEC | LatentDirichletAllocation.partial_fit, `fit_loop_` x4, NMF init='custom', FastICA `fun_args` dict, the random projections' pseudo-inverse (a gap on both adapters: bits change) | core/xdecomp_member.mojo, x_decomp/*, xdecomp.json, smoke | R1 | smoke_p3xdec | M |
+| M-TREES | splitter='random', class_weight='balanced' x3, RandomTreesEmbedding, HostForest and ImportedTreeModel as import constructors (with their file formats) | xtrees/*, ensemble/forest_member.mojo, extratrees/*, tree.json, forest.json, extra_trees.json, new core/schema/trees_extra.json, smoke | R1, S1 (import constructors read archives) | smoke_p3trees | L |
+| M-MANI | UMAP `graph_`, `input_copied_`, metric='precomputed' (sparse X), the categorical target | core/manifold_member.mojo, umap/*, manifold.json, smoke | R1 (sparse X) | smoke_p3mani | M |
+| M-DIGEST | O2: `mojolearn_member_digest` = `digest_`, per class: the answer-field tables (audit-wire-RESULT.md 4a) for the 145 served estimators | new core/member_digest_answers_*.mojo (one per family group), smoke | none | for each class a stored `digest_` string of the conformance fixture (written once from Python by the orchestrator, committed) equals the C digest | L |
+| N-SURV | SURVIVAL and SURVX families (10 NM) | new survival/survival_member.mojo, survx/survx_member.mojo, core/schema/survival.json, survx.json, rows, smoke | R1 | smoke_p3surv against checks/oracle_fixtures/survival | L |
+| N-SEQSS | SEQMC and STATESPACE families (7 NM, 7 CU as SPEC / attributes) | new seqmc/seqmc_member.mojo, statespace/statespace_member.mojo, schemas, rows, smoke | R1 (program values) | smoke_p3seqss against checks/oracle_fixtures/statespace | M |
+| N-MIXBAYES | MIXEDMODELS and BAYES families (4 NM; 19 CU as SPEC values and attributes) | new mixedmodels/mixedmodels_member.mojo, bayes/bayes_member.mojo, schemas, rows, smoke | R1 | smoke_p3mixbayes against checks/oracle_fixtures/mixedmodels, /bayes | L |
+| N-NLME | NonlinearMixedEffects (a typed fit entry, then the member), pharmacometrics.read_nmtran's parser to core | new nlme/nlme_member.mojo, nlme/fit_entry.mojo, schema, rows, smoke | R1 | smoke_p3nlme against checks/oracle_fixtures/pharmacometrics | L |
+| N-GEO | GEOSTAT, COPULA, RANDSTREAM families (13 NM) | new geostat/geostat_member.mojo, mcrisk/copula_member.mojo, randstreams/stream_member.mojo, schemas, rows, smoke | R1 | smoke_p3geo against checks/oracle_fixtures/geostat, /mcrisk, /randstreams | M |
+| N-FCST | FORECAST_X family (9 NM) | new sequence/forecast_x_member.mojo, tsa/forecast_x_rows.mojo, schema, smoke | R1 | smoke_p3fcstx | L |
+| N-GRAPH | GRAPH family (5 NM) | new x_neighbors/graph_member.mojo, schema, rows, smoke | R1 | smoke_p3graph | M |
+| N-SIGSPEC | DiffusionMap (a SPECTRAL kind in a new file), signal.Pelt, signal.WaveletPacket, the four SHT plans | new spectral/diffmap_member.mojo, signal/signal_member.mojo, x_fft/sht_member.mojo, schemas, rows, smoke | R1 | smoke_p3sigspec against checks/oracle_fixtures/signal, /sht | M |
+| N-SPLIT | SPLIT family: the 15 splitters, ParameterGrid / ParameterSampler, PermutationMethod / MonteCarloMethod as SPEC values | new core/split_member.mojo, core/schema/split.json, smoke | R1 | smoke_p3split (folds equal Python's on the fixture: checks/oracle_fixtures/model_selection) | M |
+| E0 META-CORE | the common admission, the ENSEMBLE route row (3.4), the two `xt_ref` reads (core/ensemble_member.mojo:1746, :1828) on the plan's glue | the E0 files of 7.0 | R1 | a native check: a META state built by meta_admit with no Python image loaded fits (checks/native_tests, new file) | M |
+| E1a META-VOTE | VotingClassifier / Regressor, StackingClassifier / Regressor, MultiOutputClassifier / Regressor, OneVsRestClassifier, CalibratedClassifierCV | new core/meta_admit_vote.mojo, core/schema/ensemble_vote.json, smoke | E0's contract (this spec) | smoke_p3vote (each with nested handles; the Python fallback list of 3.2 item 4: served or refused in words) | L |
+| E1b META-BOOST | BaggingClassifier / Regressor (with the batched route), AdaBoostClassifier / Regressor | new core/meta_admit_boost.mojo, ensemble_boost.json, smoke | E0 | smoke_p3boost | L |
+| E1c META-SEARCH | GridSearchCV, RandomizedSearchCV: grids, scorers, cv (SPLIT handles, explicit folds), refit, multi-metric | new core/meta_admit_search.mojo, ensemble_search.json, smoke | E0, N-SPLIT | smoke_p3search (cv_results_ against a stored fixture) | L |
+| E1d META-SELECT | RFE, IterativeImputer | new core/meta_admit_select.mojo, ensemble_select.json, smoke | E0 | smoke_p3select | M |
+| F0 FUNCTION-CORE | the function route table, the call body, the RESULT store, the C runner | the F0 files of 7.0 | R1 (function schema reader) | function_smoke.c replays a two-function fixture (r2_score, roc_curve) | L |
+| F1 FN-METRICS | the 69 metrics (log_loss's typed entry) | core/schema/functions/metrics.json, new core/metrics_log_loss_entry.mojo, function_conformance_metrics.json | F0's contract | function_smoke.c: the 69 cases against checks/oracle_fixtures | M |
+| F2 FN-STATS | stats 8, survival functions 8 (the survival host typed entry), prep functions 8 (a typed entry), scorecard 10; move bindings/prep_markers_run.mojo to x_prep/ (Q11) | functions/{stats,survival,prep,scorecard}.json, new x_prep/stats_entry.mojo, x_prep/prep_fn_entry.mojo, survival/host_entry.mojo | F0 | function_smoke.c, 34 cases | L |
+| F3 FN-LINALG | linalg 18, linalg_fast 6, lowbit 8 (+2 CU), matmul, fft 18, decomposition functions 7 (typed entries for the door-sequenced decompositions) | functions/{linalg,linalg_fast,lowbit,fft,decomposition}.json, new gemm/linalg_fn_entry.mojo, x_decomp/fn_entry.mojo | F0 | 58 cases | L |
+| F4 FN-SIGNAL | signal 26, image 7, medimg 21, neuralops 16 | functions/{signal,image,medimg,neuralops}.json | F0 | 70 cases | L |
+| F5 FN-SCI | astro 28 (+4 CONST), mcrisk 20, portfolio 4 (+result), optimize 3 (+4 CU, programs), pde 7, pharmadev 4, pharmacometrics 6 (read_nmtran with N-NLME) | functions/{astro,mcrisk,portfolio,optimize,pde,pharmadev,pharmacometrics}.json | F0 | 72 cases | L |
+| F6 FN-INFER | conformal 10, causal 9, resample 5 (+3 CU, 4 CONST), bayes 4, chem 6 (+1 CONST), geostat 2; host typed entries for conformal, causal, bayes, chem, geostat | functions/{conformal,causal,resample,bayes,chem,geostat}.json, new <family>/host_entry.mojo x5 | F0 | 36 cases | L |
+| F7 FN-GRAPH | graph 12, ann 3, manifold 2 | functions/{graph,ann,manifold}.json, new spectral/fn_entry.mojo | F0 | 17 cases | M |
+| F8 FN-MSEL | split_descriptor, default_folds, train_test_split, check_cv, get_scorer, get_scorer_names; move bindings/msel_cv_run.mojo to core (Q11) | functions/model_selection.json, new core/msel_fn_entry.mojo | F0, N-SPLIT | 6 cases | M |
+| F9 FN-RUN | runtime 10 (numeric_mode / vendor / gpu_arch / profiles / runtime_report / digest), host_model / host_predict / host_predict_proba, kpss_test, select_d | functions/{runtime,host,tsa}.json, new core/runtime_fn_entry.mojo, tsa/fn_entry.mojo | F0, S1 (host_model reads archives) | 15 cases | M |
+| S1 SAVE-LOAD | `mojolearn_model_save` / `_load` / `_format` bodies for the 33 core formats + the 7 Python-only tags; O3 (the fitted shape after an import) | new core/archive_member_*.mojo (one per format group) | M-DIGEST's fixtures; R1 | smoke_p3save: every Python-saved fixture file (committed under capi/tests/fixtures/archives/, written once by the orchestrator) loads and predicts its stored predictions; save -> load keeps the digest | L |
+| NN0 NN-DESIGN | the neural / LM surface design of 5.2, with the per-call cost rows | docs/plans/C_LIBRARY_NN_SURFACE.md (new) | this spec | Andrew's decision (Q4) | M |
+
+### 7.2 Wave 2: after wave 1 is merged (one merge, one gate: AGENTS.md "Nothing piecemeal")
+
+| lane | scope | owns | depends on | deciding test | size |
+|---|---|---|---|---|---|
+| W1 ABI9-WIRE | ABI 9: the value kinds 8 / 9 and `handles`; `mojolearn_estimator_set_params` / `_get_param` / `_grid` / `_folds`; `mojolearn_member_call_named` (keywords, several outputs, X-less); RESULT handles; list / text attributes; sparse X; `mojolearn_function_*`; `mojolearn_model_*`; `mojolearn_core_version`; the new family numbers; every lane's rows dispatch line and smoke include; O1 (the schema record in the state entry: no lock and no scan per call) | the W1 files of 7.0 | every wave 1 lane | `check_capi_header.py` rc 0; `pixi run capi-build && pixi run capi-smoke` PASS with every smoke file; function_smoke.c PASS; L40S identical and fast builds and smokes; digests of the host and the L40S equal | L |
+| E2 META-FN | cross_val_score, cross_validate, cross_val_predict, validation_curve, learning_curve, permutation_test_score over estimator handles | functions/model_selection_cv.json, new core/msel_cv_entry.mojo | E1c, F0, W1 | 6 cases against checks/oracle_fixtures/model_selection | M |
+| E3 META-OUT | CAUSAL (2 NM + 5 META + OverlapResult as a result), CONFORMAL (4 META), EXPLAIN (3 META) families | new causal/causal_member.mojo, conformal/conformal_member.mojo, xtrees/explain_member.mojo, schemas, rows, smoke | E0, F6 (host entries), W1 | smoke_p3metaout against checks/oracle_fixtures/causal, /conformal | L |
+| P1 MULTI-GPU | the 42 functions and 7 classes of PAR (drivers into core; devices as a value); the mixed-vendor coordinator per Q5 | new core/parallel_fn_entry.mojo, core/parallel_member.mojo, functions/parallel.json | F0, W1, Q5 | function cases on a two-GPU box (RUN OWED: a two-L40S pod) | L |
+| NN1 PROGRAM | ops.Session / Program / BatchSource / gradcheck as PROGRAM handles; program values for 5.3 | per NN0 | NN0, W1 | program conformance: a captured fixture program runs and its gradient equals checks/oracle_fixtures/blocks | L |
+| NN2 LAYERS | Sequential, UNet, LanguageModel, the 22 layers, SCVI, the 10 optimizers and 6 schedulers (SPEC), training.Generator, the 21 functions | per NN0 | NN1 | blocks fixtures | L |
+| NN3 BLOCKS | Mamba1/2/3 blocks and states and decode sessions, TransformerBlock / State / DecodeSession | per NN0 | NN1 | blocks fixtures | L |
+| LM1 TOKENIZE | BpeTokenizer (GPT2Tokenizer: Q15), BpeVocabularyTrainer, TrainedBpeVocabulary, lm_corpus (2 NM + 3 FN) | per NN0 | NN0 | tokenizer fixtures | M |
+| LM2 BYTE-LM | SmallByteLanguageModelTrainer, LanguageModelTrainer, LanguageModelInference, the two configs, checkpoints | per NN0 | NN1, LM1 | byte-LM fixtures | M |
+| LM3 HF-MODELS | models.* (CausalLM, CausalLMState, GenerationStream, Checkpoint, SafetensorsFile, Tokenizer, HFConfig, ModelPlan, catalog, plan_for, verify_catalog_entry, FAMILIES, PATTERNS), numeric profiles | per NN0 | NN3, LM1 | a catalog model's generation equals its stored tokens | L |
+
+### 7.3 Wave 3: the language adapters (after W1; each one lane: one generator template + a small runtime + the conformance runner)
+
+| lane | template | runtime (hand-written, small) | runner | deciding test |
+|---|---|---|---|---|
+| A-R (update) | tools/ops/adapter_templates/r_template.py: META values, functions, results, list attributes, set / get params, save / load bytes; O5 (partial_fit, rank-3 X: r_template.py:201) | r/mojolearn/src glue | r/mojolearn tests replaying capi/tests/conformance.json and function_conformance.json | PASS on the CPU library |
+| A-MOJO (update) | mojo_template.py, the same | mojo_api/member.mojo | mojo_api/tests | PASS |
+| A-CPP | new cpp_template.py: a header-only C++17 wrapper, RAII handles (destructor = mojolearn_member_free / _result_free), exceptions from the refusal text | capi/cpp/mojolearn.hpp runtime | capi/cpp/tests/conformance.cpp | PASS |
+| A-RS | new rust_template.py: a `-sys` crate (bindgen of the header) and a safe crate (Drop frees, Result<T, Error> carries the text) | rust/mojolearn-sys, rust/mojolearn | `cargo test` replaying the conformance JSON | PASS |
+| A-GO | new go_template.go.py: cgo package; finalizers free; `error` from the text | go/mojolearn | `go test` replaying the JSON | PASS |
+| A-JL | new julia_template.py: `ccall` wrappers, finalizers, column-major arrays passed as they are (MOJOLEARN_LAYOUT_COLUMN_MAJOR) | julia/Mojolearn.jl | `Pkg.test` replaying the JSON | PASS |
+
+### 7.4 Wave 4: the Python pass (last; AGENTS.md:226-232)
+
+| lane | scope | deciding test |
+|---|---|---|
+| PY0 RUNTIME | tools/ops/adapter_templates/python_template.py and the ctypes runtime: one library per column and mode loaded at import, handles freed by finalizers, `mojolearn.Array` over core-written buffers (no copy), the scikit-learn surface generic over the manifest (get_params / set_params through the C calls, clone, `__sklearn_tags__`, pickling through `mojolearn_model_save` bytes), refusal text -> exception class by its prefix | the generated classes of one family pass that family's existing pytest |
+| PY1..PY8 FAMILY SWITCH | per group (1 linear + SGD + SVM, 2 trees + boosting + META, 3 neighbors + cluster, 4 decomposition + manifold, 5 preprocessing + selection, 6 sequence + MLP + CNN + forecasting, 7 the function modules, 8 the new families and the neural surface): the family is served by the generated adapter; its hand-written doors (bindings/member_<family>_boundary_door.mojo, the *_door / *_unpack / *_pack files) are DELETED in the same change | the family's pytest; `tools/ops/wheel_verify_smoke.sh` (verify works and can fail: AGENTS.md:275-293) |
+| PY-DEF | the Python surface defects below that are not removed by the switch itself | each defect's test |
+
+The Python surface defects collected so far (one table; P1-P27 are SCHEMA_READER_SPEC.md:1182-1210, cited not
+copied; the rows after them are new):
+
+| # | finding | file:line | standing answer |
+|---|---|---|---|
+| P1-P27 | `device` missing from 18 signatures; parameters accepted and never read; ExtraTreesClassifier any str is 'balanced'; forest checks at construct; GBDT / IsolationForest host entries copied into bindings; numeric_mode wordings; GMM default route; samplers' random_state None; spectral shape texts; KMeans init=None / float / bool; RobustScaler texts name MaxAbsScaler; encoder params checked twice; MLP hidden_layer_sizes str; Theta `model`; season_length; ARIMA maxiter 0; Agglomerative linkage default (ANDREW'S CALL); HDBSCAN / TargetEncoder marks; the Cs grid in the door; DA dead words; CNN docstring; GPR alpha default; PolynomialFeatures / Binarizer NaN; LabelBinarizer / KBins bools; partial_fit positional classes; deviance target order; LogisticRegression weight text | SCHEMA_READER_SPEC.md:1184-1210 | as written there |
+| P28 | the x_prep image-word constants live in bindings/_mojolearn_x_prep.mojo; core restates them (two copies) | bindings/_mojolearn_x_prep.mojo:201, :214, :397; core/member_route_rows_fam2f.mojo `_FAST_UNIQUE` (fam2-f-RESULT.md:104-106; afam2-f-RESULT.md:46-53) | the bindings import them from x_prep/image_words.mojo; the door's copies deleted |
+| P29 | `prep_route_flags` lacks PREP_ROUTE_MAXABS_DIRECT; a duplicated check in the prep door | bindings/member_prep_route_unpack.mojo:137; bindings/member_prep_boundary_door.mojo:168-169 (afam2-f-RESULT.md:52-53) | add the flag; delete the duplicate |
+| P30 | the GPR door still writes word 7; the DA door writes dead words 7-9 and 11 | bindings/gpr_member_public_door.mojo:228, :374; bindings/member_discriminant_boundary_door.mojo:145-148 (afam2-b-RESULT.md:39; P20) | delete with P20 |
+| P31 | a Python identical UMAP in a process whose default is 'fast' starts on the fast image (the second image labelled with the package default) | core/member_route_rows (afam2-e-RESULT.md D3, `_umap_init_images` :181) | the image of the estimator's own mode |
+| P32 | IncrementalPCA on the GPU: the door clears RESIDENT under a NumPy output context; C keeps the resident copies | bindings/member_xdecomp_boundary_door.mojo:4058 (afam2-e-RESULT.md D4) | one rule in core; the door's branch deleted |
+| P33 | locals named `read` remain in bindings/ (removed from the language) | `rg -n '\bvar read\b' bindings` (audit-wire-RESULT.md F5) | rename |
+| P34 | `digest_` and the C digest hash different fields | audit-wire-RESULT.md 4a, O2 | one digest (M-DIGEST) |
+| P35 | SelectKBest: C encodes y before refusing score_func; Python refuses score_func first | afam2-f-RESULT.md:67-69 (capi/tests/smoke_fam2f.h:780; core/member_host_door.mojo:386, :402 at that time) | the Python order, in core (R1) |
+| P36 | random projections' inverse_transform without compute_inverse_components refused (scikit-learn returns the pseudo-inverse) | cfix-e-RESULT.md:133; audit-wire-RESULT.md section 5 | compute it in core (M-XDEC), both adapters |
+| P37 | DictionaryLearning family: positive_code read by int() for lasso coding and by truth elsewhere | bindings/member_xdecomp_boundary_door.mojo:4484, :4487, :4601 (afam1-e2-RESULT.md F1) | the schema's truth reading |
+| P38 | IncrementalPCA whiten, the DL coding options, SparsePCA ridge_alpha, LDA total_samples are refused at transform / partial_fit, not at fit | afam1-e2-RESULT.md F2 | the schema's stages, as written |
+| P39 | MiniBatchSparsePCA accepts a callback and never calls it | afam1-e2-RESULT.md F3 | refuse in words (AGENTS.md:148-152) |
+| P40 | FastICA fun_args alpha outside [1, 2] refused only for a dict | afam1-e2-RESULT.md F4 (:435) | with the dict reading (M-XDEC) |
+| P41 | MinCovDet / EllipticEnvelope support_fraction as a str repeats the string | afam1-e2-RESULT.md F5 | refuse by kind |
+| P42 | FactorAnalysis noise_variance_init as a str becomes one value per character | afam1-e2-RESULT.md F6 | refuse by kind |
+| P43 | EllipticEnvelope score_samples / decision_function documented float64, return float32 | afam1-e2-RESULT.md F7 (`_mcd_unfilled` :3492) | fix the docstring or the dtype (the reference returns float64) |
+| P44 | LatentDirichletAllocation n_components=0 ZeroDivisionError | bindings/lda_native_door.mojo:147 (afam1-e2-RESULT.md F8) | refuse in words |
+
+### 7.5 What the orchestrator runs at each merge (lanes run nothing)
+
+| after | step | command | must give |
+|---|---|---|---|
+| wave 1 | generators | `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py`, each `--check` | rc 0 |
+| wave 1 | -O0 compile check | `bash tools/compile_slot.sh bash tools/ops/core_only_build.sh --stage-only capi/mojolearn_core_capi.mojo` | compiles; no adapter in the closure |
+| wave 1 | merge checks | `bash tools/ops/merge_checks.sh <logdir>` | all pass |
+| wave 2 (W1) | the C library and every smoke | GitHub build, then `pixi run capi-build && pixi run capi-smoke` and the function runner on the CPU column; `bash tools/ops/capi_build.sh --target sm_89 --mode identical` (and fast) + `capi_smoke.sh` on the L40S | PASS; host and L40S identical digests equal |
+| each adapter | its runner | as 7.3 | PASS |
+| each Python lane | pytest of the family; `tools/ops/wheel_verify_smoke.sh` | PASS; verify works and can fail |
+
+The deciding test of the whole pass 3: after W1, every row of section 1.6 that is not MOD, AO or CONST is reached by a
+C conformance case (a member smoke case or a function case), and the counts of section 2 are 0 c_pending, 0 refused
+values and 0 unlent aux arrays.
+
+### 7.6 Count
+
+Wave 1: 43 lanes (R1, R2, 15 M, 9 N, E0, E1a-d, F0-F9, S1, NN0). Wave 2: 11 (W1, E2, E3, P1, NN1-3, LM1-3). Wave 3: 6
+adapters. Wave 4: 10 (PY0, PY1-PY8, PY-DEF). **70 lanes**, each followed by its audit lane.
+Every name of section 1 has an owner: MP 15 (M-GBDT 5, M-HDB 1, M-NBR 4, M-PREP 3, M-XNB 2); META 28 (E1a 8, E1b 4,
+E1c 2, E1d 2, E3 12); FN 456 (F1 69, F2 34, F3 58, F4 70, F5 72, F6 36, F7 17, F8 6, F9 15, M-HDB 3, M-GBDT 1, E2 6,
+P1 42, NN1-2 / LM1-3 27); NM 147 (N-SURV 10, N-SEQSS 7, N-MIXBAYES 4, N-NLME 1, N-GEO 13, N-FCST 9, N-GRAPH 5,
+N-SIGSPEC 7, M-XCL 3, M-NBR 4, M-PREP 2, M-TREES 3, M-GBDT 1, E3 2, NN1-3 54, LM1-3 15, P1 7); CU 73 (M-GP 6, NN 4,
+LM 5, N-SPLIT 19, N-SEQSS 7, E3 1, N-MIXBAYES 19, P1 2, F3 2, F5 5, F6 3); CONST 43 (R2: manifest constants; W1:
+`__version__`); AO 10 (the Python pass keeps them; each adapter has its idiom); MOD 53 (each adapter's layout); MS 143
+(their remaining gaps: section 2's lanes; their Python doors: PY1-PY8).
+
+---------------------------------------------------------------------------------------------------------------------
+
+## 8. OPEN QUESTIONS FOR ANDREW (each with a recommendation)
+
+| Q | question | recommendation |
+|---|---|---|
+| Q1 | How does a C caller name a nested estimator: a state handle, or a nested (name, params) tree? | A state handle (3.3): prefit models need fitted state, the handle already carries validated finals, nested META needs no recursive encoding, every adapter already holds handles. |
+| Q2 | User-supplied functions in C: captured ops programs only, or also C function pointers with a context? | Programs only (5.3): every user function the product takes today is already a captured program; a callback breaks "the core makes no call into a language" (AGENTS.md:214-216), cannot run inside a device kernel, and would not give the same bits in every language. |
+| Q3 | No public Pipeline, ColumnTransformer, FeatureUnion, TransformedTargetRegressor (3.1); the PIPELINE family (41) is a placeholder. Add them? | Yes, as PIPELINE kinds with the handle form, one lane (E1e) in wave 2: a scikit-learn user expects them ("Parameters are what people expect"); it is a new capability, so it is your decision. |
+| Q4 | The neural and language-model surface (110 names): a PROGRAM handle surface with layers as program builders, or members per block? And are the Hugging Face models and the byte-LM trainers in scope for every language? | Program handles (5.2 (a)); in scope (AGENTS.md:226-228: "every algorithm and public operation"). The NN0 design lane writes it for your decision. |
+| Q5 | Mixed-vendor execution (cross_vendor Coordinator / Worker): one library is one column, so where does the coordination live? | In core: the CPU library loads the column libraries it coordinates (by their C ABI) and runs the protocol; no adapter holds it (AGENTS.md:222-225). |
+| Q6 | RandomizedSearchCV `param_distributions` with distribution objects: accepted today? and their C form | Not established by reading. If accepted: named distribution SPEC values (uniform, loguniform, randint, ...) made by new_named and passed in `mojolearn_estimator_grid`. |
+| Q7 | GP kernel algebra (`k1 + k2`, `k1 * k2`): supported today? | Not established by reading. If supported: Sum / Product SPEC kernels taking two kernel handles. |
+| Q8 | `set_numeric_mode` in another language: an adapter-side default choosing which library a construction uses, or a core default? | Adapter-side (AO): the numeric mode is the library's (capi/mojolearn_core.h:65-79), there is no process default in the core to set. |
+| Q9 | New member family numbers: take the two spares (44, 45) first, then 46 onwards, MOJOLEARN_FAMILY_COUNT growing? | Yes; numbers are never reused (capi/mojolearn_core.h:257), the spares have never been used. |
+| Q10 | audit-wire-RESULT.md A1: the per-call named-slot fetch in `member_state_at` | (a) as recommended there: keep it until Mojo has a library-local static (ask M1); W1 removes the far larger cost O1 (the locked scan per call). |
+| Q11 | Python-free RUN modules still under bindings/ (bindings/msel_cv_run.mojo, bindings/prep_markers_run.mojo, and any other found) must move to core for the C library; the move changes one import line in a Python door, which AGENTS.md:229-231 says pass work does not edit. | Allow import-path-only edits of doors for a move (as SPLIT step 2, 9bcc888f24, did); no door logic changes. |
+| Q12 | `make_scorer` in other languages | A scorer is a name of `get_scorer_names` (plus a metric's keyword values); make_scorer stays Python's (AO). |
+| Q13 | statsmodels-style Results objects (GEEResults, MixedLMResults, UnobservedComponentsResults) and Python's result classes of functions | Results are the fitted state's attributes; function results are RESULT handles read by name (4.2). |
+| Q14 | Constants (43) in other languages | Manifest data each generator turns into its language's constants; no C symbols. |
+| Q15 | GPT2Tokenizer (deprecated since 2026-09-18, __init__.py:632-635) in other languages | Not offered outside Python. |
+| Q16 | `parallel_training.ordered_sum_gradients` (parallel_training.py:209) is reachable but in no `__all__` | Not established whether it is meant public; recommend adding it to the module's `__all__` (and so to C through P1) or renaming it private. |
+| Q17 | Is `linalg_fast.to_bf16` (the native `fast_to_bf16`, linalg_fast.py:61) the same function as `linalg.to_bf16`? | A run decides: `mojolearn.linalg_fast.to_bf16 is mojolearn.linalg.to_bf16`; either way both public paths get a C name. |
+| Q18 | Which META configurations fall back to the Python door today (3.2 item 4)? | A run that logs every `_admit_nested` False across the META tests (bindings/member_ensemble_boundary_door.mojo:410-492) before E1 starts; each fallback is then served or refused in words by E1. |
+| Q19 | `check` and `recipe` (verify tooling a user calls) in other languages | Python only (AO): verification tooling is not the core (AGENTS.md:275-283). |
+
