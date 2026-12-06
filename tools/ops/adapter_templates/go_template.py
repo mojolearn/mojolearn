@@ -66,7 +66,8 @@ RUNTIME_NAMES = {
     "resultField", "rank1or2", "abiVersion", "schemaHash", "estimatorInfos", "conformanceSchemaHash",
     "conformanceFixtures", "conformanceCases", "conformanceSkipped", "functionCases", "conformanceFixture",
     "conformanceRefusal", "conformanceDevice", "conformanceMode", "conformanceCase", "conformanceSkip",
-    "functionCase", "posInf", "negInf", "nanValue",
+    "functionCase", "posInf", "negInf", "nanValue", "fixtureOf", "infoOf", "caseY", "withParam", "expectRefusal",
+    "refusedAtStage", "mustModel", "floats", "expectOwnRefusal",
 }
 # The methods every estimator type has from the embedded *Model, and the embedded field itself: a generated
 # method or accessor of the same name would hide or clash with it.
