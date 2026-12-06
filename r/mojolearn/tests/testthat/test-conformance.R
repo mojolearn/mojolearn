@@ -93,6 +93,8 @@ test_that("a forest fit keyword serves feature_importances_; float64 weights rea
 })
 
 test_that("KMeans accepts tol = Inf, as scikit-learn and the core do", {
-  # the pre-ADAPTER-GEN R check refused it (audit-o1); the core takes any float tol
+  # the pre-ADAPTER-GEN R check refused it (audit-o1); the core takes tol >= 0, Inf included, and refuses a negative or NaN
+  # tol (cluster/impl/kmeans_params.mojo `kmeans_validate_params`); Inf stops after the first iteration (the shift
+  # threshold is +Inf on the host and the device, `kmeans_shift_threshold`), as scikit-learn's tol = Inf does
   expect_s3_class(fit(k_means(n_clusters = 2L, tol = Inf, random_state = 7L), smoke_kmeans_x()), "mojolearn_model")
 })
