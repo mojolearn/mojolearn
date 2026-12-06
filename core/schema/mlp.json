@@ -14,12 +14,29 @@
         "hidden_layer_sizes", "activation", "*", "solver", "alpha", "batch_size", "learning_rate",
         "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start",
         "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon",
-        "n_iter_no_change", "max_fun", "numeric_mode"
+        "n_iter_no_change", "max_fun", "numeric_mode", "device"
       ],
       "inherits_init": "_BaseMLP",
       "words": 21,
       "fixed": {"0": 0.0},
       "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "python_pending": true,
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
         {
           "name": "solver",
           "type": "enum",
@@ -141,6 +158,8 @@
           ],
           "min": {"value": 1.0, "inclusive": true, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
           "range_after": "alpha",
+          "int_stage": "fit_xy",
+          "int_after": "shuffle",
           "stage": "fit",
           "value": "int",
           "doc": "Maximum number of epochs (>= 1)."
@@ -417,12 +436,45 @@
         "hidden_layer_sizes", "activation", "*", "solver", "alpha", "batch_size", "learning_rate",
         "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start",
         "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon",
-        "n_iter_no_change", "max_fun", "numeric_mode"
+        "n_iter_no_change", "max_fun", "numeric_mode", "device"
       ],
       "inherits_init": "_BaseMLP",
       "words": 21,
       "fixed": {"0": 1.0},
       "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "python_pending": true,
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode. None uses the library default."
+        },
         {
           "name": "solver",
           "type": "enum",
@@ -544,6 +596,8 @@
           ],
           "min": {"value": 1.0, "inclusive": true, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
           "range_after": "alpha",
+          "int_stage": "fit_xy",
+          "int_after": "shuffle",
           "stage": "fit",
           "value": "int",
           "doc": "Maximum number of epochs (>= 1)."
@@ -581,22 +635,6 @@
           "stage": "fit_xy",
           "value": "int|tuple",
           "doc": "Width of each hidden layer; every width must be > 0."
-        },
-        {
-          "name": "numeric_mode",
-          "type": "mode",
-          "default": null,
-          "kind_texts": [
-            "numeric_mode must be fast, identical or None",
-            "numeric_mode must be fast, identical or None",
-            "numeric_mode must be fast, identical or None",
-            "",
-            ""
-          ],
-          "enum_text": "numeric_mode must be fast, identical or None",
-          "stage": "fit_xy",
-          "value": "str|None",
-          "doc": "Numeric mode. None uses the library default."
         },
         {
           "name": "batch_size",
@@ -813,5 +851,5 @@
       ]
     }
   ],
-  "stages": "fit (before any data in the C path; the Python door admits the regressor's y / the classifier's labels first, then these, then X: bindings/member_mlp_boundary_door.mojo:826-866 then :633): solver, activation, learning_rate, early_stopping, warm_start, verbose, then float() of learning_rate_init, max_iter, alpha and their ONE joint range text (`xseq_run_mlp_scalars_check`; the three ranges are checked after alpha's kind: range_after). fit_xy (after X, :635 `_mlp_owner`): hidden_layer_sizes (`_mlp_hidden`), numeric_mode (the route), then the NEW words in list order (:142-165): batch_size, random_state, beta_1, beta_2, epsilon, momentum, power_t, tol, nesterovs_momentum, shuffle, n_iter_no_change (its < 1 refusal is the member NEW's own words, training/mlp_member.mojo:898, reached by Python after the shape check). validation_fraction / max_fun: never read."
+  "stages": "MLPClassifier (audit afam1-g): its door resolves the route (device, then numeric_mode) BEFORE `_mlp_check` (bindings/member_mlp_boundary_door.mojo:843 `label_route`, after y's rank check), so its numeric_mode is the FIRST fit-stage check; the regressor's route comes after X and hidden_layer_sizes (fit_xy, below). device: documented, not yet in the Python signature (`python_pending`: the Python pass adds it; construct stage as every class with device). max_iter: float() and the joint range at fit, its int() (NaN / infinity refusal in Python's words) at fit_xy after shuffle (`int_stage` / `int_after`: member door :161). fit (before any data in the C path; the Python door admits the regressor's y / the classifier's labels first, then these, then X: bindings/member_mlp_boundary_door.mojo:826-866 then :633): solver, activation, learning_rate, early_stopping, warm_start, verbose, then float() of learning_rate_init, max_iter, alpha and their ONE joint range text (`xseq_run_mlp_scalars_check`; the three ranges are checked after alpha's kind: range_after). fit_xy (after X, :635 `_mlp_owner`): hidden_layer_sizes (`_mlp_hidden`), numeric_mode (the route), then the NEW words in list order (:142-165): batch_size, random_state, beta_1, beta_2, epsilon, momentum, power_t, tol, nesterovs_momentum, shuffle, n_iter_no_change (its < 1 refusal is the member NEW's own words, training/mlp_member.mojo:898, reached by Python after the shape check). validation_fraction / max_fun: never read."
 }
