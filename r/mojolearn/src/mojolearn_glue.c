@@ -80,6 +80,19 @@ static void ml_raise_core(const char *what, int64_t rc) {
     Rf_error("%s", text);
 }
 
+/* As ml_raise_core, for a refusal met while a RESULT handle is held: the refusal's text is read FIRST (the header's
+ * THREADS: before this thread's next call that may refuse), then the result is freed, then the error raised. */
+static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) {
+    char text[ML_ERROR_CAP];
+    text[0] = '\0';
+    int64_t len = mojolearn_core_last_error(text, (int64_t)sizeof text);
+    (void)mojolearn_result_free(result);
+    if (len <= 0) {
+        Rf_error("mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
+    }
+    Rf_error("%s", text);
+}
+
 #define ML_CHECK(what, call)                         \
     do {                                             \
         int64_t ml_rc_ = (call);                     \
@@ -589,10 +602,7 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
         int64_t rows = 0, cols = 0, dtype = 0, rank = 0, shape[MOJOLEARN_FUNCTION_RANK_MAX];
         int64_t rc = mojolearn_result_shape(result, oname[k], &rank, shape);
         if (rc == 0) rc = mojolearn_result_get(result, oname[k], NULL, 0, -1, &rows, &cols, &dtype);
-        if (rc != 0) {
-            (void)mojolearn_result_free(result);
-            ml_raise_core("result_get", rc);
-        }
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         int64_t width = cols > 0 ? cols : 1;
         SEXP obj;
         if (rank <= 2) {
@@ -615,10 +625,7 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
         }
         SET_VECTOR_ELT(out, (R_xlen_t)k, obj);
         UNPROTECT(1); /* obj: held by `out` */
-        if (rc != 0) {
-            (void)mojolearn_result_free(result);
-            ml_raise_core("result_get", rc);
-        }
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     }
     (void)mojolearn_result_free(result);
     Rf_setAttrib(out, R_NamesSymbol, out_names);
