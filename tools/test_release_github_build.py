@@ -292,6 +292,21 @@ class MergedPlan(unittest.TestCase):
         # the heaviest group goes onto shard 0
         self.assertTrue(rows[0]["only"].startswith("identical:merged_build.sh:"))
 
+    def test_units_at_once_fill_the_runner_at_one_compiler_thread(self):
+        # ONE compiler thread per unit (Andrew 2026-12-06): a runner's units at once are its vCPUs, and the
+        # workflow's `jobs` input defaults to auto (tools/gha_release_box.sh: the runner's cores).
+        self.assertEqual(rgb.UNITS_PER_JOB, rgb.RUNNER_VCPU)
+        self.assertEqual(rgb.units_at_once("auto"), "auto")
+        self.assertEqual(rgb.units_at_once("4"), "4")
+        for bad in ("0", "17", "two", "04", ""):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                rgb.units_at_once(bad)
+        wf = (Path(rgb.__file__).resolve().parents[1] / ".github/workflows/release-linux-build.yml").read_text()
+        self.assertIn('default: "auto"', wf.split("jobs:", 1)[1].split("modes:", 1)[0])
+        box = (Path(rgb.__file__).resolve().parent / "gha_release_box.sh").read_text()
+        self.assertIn('JOBS=${GHA_BUILD_JOBS:-auto}', box)
+        self.assertIn('[[ "$JOBS" = auto ]] && JOBS=$(nproc)', box)
+
     def test_pack_units_fits_the_recorded_peaks_and_keeps_indices(self):
         def r(i, group, tier="host"):
             entry = f"{tier}:merged_build.sh:{group}"

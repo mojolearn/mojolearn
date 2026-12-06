@@ -501,11 +501,13 @@ RECORDED_UNIT_PEAK_GIB = {
     ("host", "_mojolearn_native_metrics_host", "cuda"): 6.0,
     ("host", "_mojolearn_native_linalg_host", "cuda"): 6.0,
 }
-#: MERGED UNITS SIDE BY SIDE ON ONE RUNNER: a merged compile runs 2 compiler workers (MOJOLEARN_COMPILE_JOBS=2,
-#: tools/gha_release_box.sh) and the free runner has 4 vCPU, so two fill its cores; the workflow's `jobs` input
-#: (default 2) runs them at once (bindings/linux/build_sets.sh pool). One job of fixed cost (free disk, image,
-#: checkouts: 5.2 of a 13.4 minute shard, the 15:58Z arm batch of 2026-11-18) then carries two compiles.
-UNITS_PER_JOB = 2
+#: MERGED UNITS SIDE BY SIDE ON ONE RUNNER: a merged compile runs ONE compiler thread (MOJOLEARN_COMPILE_JOBS,
+#: default 1: AGENTS.md "Compiles", Andrew 2026-12-06; until then two) and the free runner has 4 vCPU, so up to four
+#: units fill its cores, as many as their recorded peaks fit its RAM (pack_units); the workflow's `jobs` input
+#: (default auto: the runner's cores) runs them at once (bindings/linux/build_sets.sh pool). One job of fixed cost
+#: (free disk, image, checkouts: 5.2 of a 13.4 minute shard, the 15:58Z arm batch of 2026-11-18) then carries
+#: several compiles.
+UNITS_PER_JOB = 4   # = RUNNER_VCPU below at one compiler thread per unit
 #: A per-binding build: two at a time fit a free runner (0.8.24..0.8.52 runs).
 PER_BINDING_PEAK_GIB = 6
 #: The host producer (tools/release_host_build.py) compiles the host groups one
@@ -532,6 +534,14 @@ CPU_BOX_VCPU, RUNNER_VCPU = 16, 4
 #: 40275379578, 78af017e2), measured paging that a group that fits the runner
 #: does not do.
 UNIT_SECONDS_RUNNER = {}
+
+
+def units_at_once(text):
+    """The workflow's `jobs` input: `auto` (the runner's cores, tools/gha_release_box.sh) or 1..16."""
+    text = str(text).strip()
+    if text == "auto" or (text.isdigit() and 1 <= int(text) <= 16 and not text.startswith("0")):
+        return text
+    raise argparse.ArgumentTypeError("--jobs must be auto or 1..16")
 
 
 def unit_tier(entry):
@@ -2148,7 +2158,9 @@ def main(argv=None):
     p.add_argument("--out", required=True)
     p.add_argument("--ref", default="", help="the pushed branch holding this checkout's HEAD (default: the current branch)")
     p.add_argument("--shards", type=int, default=6)
-    p.add_argument("--jobs", type=int, default=2, help="builds at once per runner (MOJOLEARN_BUILD_JOBS)")
+    p.add_argument("--jobs", type=units_at_once, default="auto",
+                   help="units compiled at once per runner, one compiler thread each (MOJOLEARN_BUILD_JOBS; "
+                        "default auto: the runner's cores)")
     p.add_argument("--no-bincache", action="store_true",
                    help="no R2: the runners reuse their actions/cache hot archives instead")
     p.add_argument("--allow-cold-amd", action="store_true")

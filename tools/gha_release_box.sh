@@ -98,8 +98,14 @@ case "$MODE:$ARCH" in
     *) echo "unknown arch $ARCH" >&2; exit 2 ;;
 esac
 [[ "${MOJOLEARN_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || { echo "MOJOLEARN_COMMIT must be a full SHA" >&2; exit 2; }
-JOBS=${GHA_BUILD_JOBS:-2}
-[[ "$JOBS" =~ ^[1-9][0-9]?$ && "$JOBS" -le 16 ]] || { echo "GHA_BUILD_JOBS must be 1..16" >&2; exit 2; }
+# Units compiled at once (the workflow's `jobs`): ONE compiler thread per unit (AGENTS.md "Compiles", Andrew
+# 2026-12-06; bindings/compile_jobs.sh), so `auto` (the default) is the runner's cores. Which units share this job
+# is the planner's (tools/release_github_build.py pack_units: their recorded peaks fit the runner's RAM), so every
+# unit of the job may run at once.
+JOBS=${GHA_BUILD_JOBS:-auto}
+[[ "$JOBS" = auto ]] && JOBS=$(nproc)
+[[ "$JOBS" =~ ^[1-9][0-9]?$ && "$JOBS" -le 16 ]] || { echo "GHA_BUILD_JOBS must be auto or 1..16" >&2; exit 2; }
+echo "gha_release_box: $JOBS unit(s) at once x ${MOJOLEARN_COMPILE_JOBS:-1} compiler thread(s) per unit"
 if [[ "$MODE" = shard && -z "${GHA_SHARD_ONLY:-}" ]]; then echo "a shard needs GHA_SHARD_ONLY" >&2; exit 2; fi
 mkdir -p "$OUT/GHA"
 G="$OUT/GHA"
