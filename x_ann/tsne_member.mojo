@@ -33,9 +33,11 @@ n_components (the door checked its shape in its words and keeps it alive through
 X's finite test is the entries' own, as before (the PCA fit's status word for init='pca', the t-SNE fit's for the
 others): MEMBER_CAN_TEST_ROWS.
 
-Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order: `MEMBER_BLOCK_SCALARS` float64 1 x 5
+Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order: `MEMBER_BLOCK_SCALARS` float64 1 x 7
 [n, n_features_in_, n_components, kl_divergence_ (the float32 word, widened), the gradient loop's nanoseconds
-(`fit_loop_`)]; `MEMBER_BLOCK_FAMILY` (64) float32 n x n_components, embedding_. An import needs both.
+(`fit_loop_`), learning_rate_ (the rate the fit used: 'auto' resolved), n_iter_ (max_iter: every iteration runs)]
+(words [5] and [6] appended by audit lane afam1-e, 2026-12-06, so the schema's C path serves learning_rate_ and
+n_iter_ as the Python door publishes them; the door reads [3] and [4] only); `MEMBER_BLOCK_FAMILY` (64) float32 n x n_components, embedding_. An import needs both.
 
 LIFETIME: the state owns its embedding; nothing points into a fit buffer after FIT returns (no
 MEMBER_BORROWS_FIT). THE GIL: MEMBER_GIL_DOOR (the old door released the GIL around the same two entry calls; the
@@ -72,7 +74,7 @@ comptime TSNE_KIND = 0
 #: are the door's, as before. Bit 2^56, the next family-local bit core/member_abi.mojo's note names as free.
 comptime TSNE_FIT_RESOLVE = 72057594037927936
 comptime TSNE_PARAM_COUNT = 11
-comptime TSNE_SCALAR_COUNT = 5
+comptime TSNE_SCALAR_COUNT = 7
 comptime TSNE_BLOCK_EMBEDDING = MEMBER_BLOCK_FAMILY
 
 comptime _CHUNK = 256
@@ -245,6 +247,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         w = _F64P(unsafe_from_address=Int(resolved.unsafe_ptr()))
     var k = Int(w[1])
     var mode = Int(w[8])
+    var rate = w[6]  # learning_rate_ and n_iter_ (scalars [5], [6]): read here, before `resolved` goes
+    var iterations = Int(bitcast[DType.int64](w[2]))
     slot[].fitted = False
     # the old door's start buffer: a 2-word placeholder for the starts x_ann builds, the PCA projection, or the
     # caller's admitted array
@@ -283,6 +287,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     scalars[2] = Float64(k)
     scalars[3] = Float64(kl[0])
     scalars[4] = Float64(loop_ns[0])
+    scalars[5] = rate
+    scalars[6] = Float64(iterations)
     _ = kl^
     _ = loop_ns^
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -324,7 +330,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: the TSNE scalars block is " + String(TSNE_SCALAR_COUNT) + " host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](length=TSNE_SCALAR_COUNT, fill=0.0)
-        for i in range(TSNE_SCALAR_COUNT):  # small-loop(the five fitted scalars)
+        for i in range(TSNE_SCALAR_COUNT):  # small-loop(the seven fitted scalars)
             scalars[i] = source[i]
         slot[].fitted = False
         slot[].scalars = scalars^

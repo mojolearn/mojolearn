@@ -215,7 +215,7 @@ def decomp_families_host_shape(plan: MemberPlan, state: Int, kind: Int) raises -
                      manifold kinds ([n, features, n_components, ..])
       Manifold       the training-rows block (rows x features) and the embedding block (rows x n_components)
       Cholesky       [n, info, nb, logdet, jitter]                    -> (n, n)
-      Tsne           [n, features, n_components, kl, loop]            -> (s1, s2)
+      Tsne           [n, features, n_components, kl, loop, rate, n_iter] -> (s1, s2)
     Once per attribute read: no loop over data."""
     var shape = List[Int](length=3, fill=0)
     var family = plan.family

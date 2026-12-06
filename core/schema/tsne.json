@@ -10,11 +10,16 @@
       "role": "transformer",
       "python": "bindings/mojolearn/_manifold_tsne.py",
       "doc": "t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.",
-      "signature": ["n_components", "perplexity", "early_exaggeration", "learning_rate", "max_iter", "init", "random_state", "post_exaggeration_learning_rate_factor", "*", "verbose", "n_jobs", "device"],
+      "signature": ["n_components", "perplexity", "early_exaggeration", "learning_rate", "max_iter", "init", "random_state", "post_exaggeration_learning_rate_factor", "*", "verbose", "n_jobs", "device", "numeric_mode"],
+      "added_at_import": ["numeric_mode"],
       "words": 11,
       "fixed": {"0": 0.0},
       "fit_flag": "TSNE_FIT_RESOLVE",
       "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null,
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit_xy", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`."},
         {"name": "n_components", "type": "number", "default": 2, "pack": {"word": 1},
          "min": {"value": 1, "inclusive": true, "text": "mojolearn TSNE: n_components must be 1 or 2, got {repr}"},
          "max": {"value": 2, "inclusive": true, "text": "mojolearn TSNE: n_components must be 1 or 2, got {repr}"},
@@ -66,9 +71,11 @@
       "attributes": [
         {"name": "embedding_", "block": "FAMILY", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "kl_divergence_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Kullback-Leibler divergence after optimization."},
+        {"name": "learning_rate_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "The learning rate used, after resolving 'auto'."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run (always `max_iter`)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }
   ],
-  "stages": "X (bindings/manifold_native_pack.mojo `manifold_input`: no finite scan; the member's entries test X), then the 2-sample minimum (core/decomp_families_host_admit.mojo `tsne_host_admit` on the C path), then every parameter in `_tsne_fit`'s order: fit_data. The checks against the data (perplexity < n_samples, the PCA start's n_components <= n_features) and the derived words ('auto' learning rate, the exploration iterations, the seed's halves) are the member's at its fit with TSNE_FIT_RESOLVE (x_ann/mani_tsne_run.mojo `tsne_resolve_fit_words`). TSNE has no numeric_mode keyword (NumericModeMixin reads the process mode). device: construct (bindings/mojolearn/_native_full_reset_params.py: TSNE is in _EVENTS and names device itself)."
+  "stages": "X (bindings/manifold_native_pack.mojo `manifold_input`: no finite scan; the member's entries test X), then the 2-sample minimum (core/decomp_families_host_admit.mojo `tsne_host_admit` on the C path), then every parameter in `_tsne_fit`'s order: fit_data. The checks against the data (perplexity < n_samples, the PCA start's n_components <= n_features) and the derived words ('auto' learning rate, the exploration iterations, the seed's halves) are the member's at its fit with TSNE_FIT_RESOLVE (x_ann/mani_tsne_run.mojo `tsne_resolve_fit_words`). numeric_mode: TSNE's own __init__ does not name it, but NumericModeMixin's wrapper adds it at import, keyword-only, default None, after device (bindings/mojolearn/_mode.py `_install_numeric_mode`; bindings/mojolearn/_native_full_reset_params.py _EVENTS['TSNE'] carries it), so TSNE(numeric_mode=...) is taken; the door reads it at `_tsne_fit` through `estimator_binding_routed` (bindings/estimator_binding_pyapi_door.mojo `_selected_mode`: 'ValueError: numeric_mode must be fast, identical or None' for a non-str or another spelling, after `strip().lower()`), after X and before the 2-sample minimum: fit_xy is the nearest stage (the C path's 2-sample check runs in the admission, before fit_xy: an X of one row with a bad numeric_mode is refused for the rows on the C path, for the mode in Python; audit lane afam1-e doubt). device: construct (bindings/mojolearn/_native_full_reset_params.py: TSNE is in _EVENTS and names device itself)."
 }
