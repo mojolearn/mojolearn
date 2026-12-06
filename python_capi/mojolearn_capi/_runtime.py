@@ -1296,6 +1296,8 @@ class _Estimator:
     _GRID_PARAMS = frozenset()
     # the parameters that may take explicit (train, test) folds (the manifest's "reading": "folds"; none yet)
     _FOLD_PARAMS = frozenset()
+    # the constructor takes **kwargs (another library's spelling of a parameter: the manifest's "kwargs")
+    _KWARGS = False
     _ATTRIBUTE_NAMES = ()
     _FIT = None
     _estimator_type = None
@@ -1492,6 +1494,18 @@ class _Estimator:
                 nested.setdefault(head, {})[rest] = value
             elif key in self._PARAM_SET:
                 plain[key] = value
+            elif self._KWARGS:
+                # a **kwargs class (the manifest's "kwargs"): another library's spelling, which the core maps onto
+                # the class's own parameter or refuses in its words
+                named = _pack(_Named(), key.encode("utf-8"), value, "")
+                n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+                with d["_lock"]:
+                    rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
+                if rc:
+                    _raise("estimator_set_params", rc)
+                extra = d.get("_extra") or {}
+                extra[key] = value
+                d["_extra"] = extra
             else:
                 # not a parameter: the core refuses it as scikit-learn does, in its words (the key is what is
                 # refused; its value is sent as None so that a value the runtime cannot pack does not raise first)
@@ -1940,10 +1954,12 @@ class _Estimator:
         if fit and d["_pending"]:
             self._apply_pending()
         x = self._call_x(slot, X)
-        if fit and y is not None and slot.takes_y:
-            ya = _array_in(y, _CORE_REALS, (1, 2), "y")
+        if y is None or not slot.takes_y:
+            ya = _NO_IN
+        elif not fit and _is_text_labels(y):
+            ya = _labels_in(y)[0]  # a splitter's text labels (TEXT y: SCORE's and TRANSFORM's)
         else:
-            ya = self._call_y(slot, y)
+            ya = _array_in(y, _CORE_REALS, (1, 2), "y")  # labels or targets as given; the member reads them
         wa = _NO_IN if w is None else _weights_in(w)
         named = _keywords(kw)
         if named is None:

@@ -58,7 +58,21 @@ def make(case, **extra):
     return estimator_class(case["estimator"])(**params_of(case, **extra))
 
 
+FIT_FORMS = {c["estimator"]: (c.get("fit_form", "xy"), c.get("gpu_only", False)) for c in C.CASES}
+
+
 def fit_case(model, X, y, **kw):
+    """The case's fit in its conformance form (lane W1C-GEN `fit_form`): xy, y_only (a fit without X: a label
+    transformer, a forecaster), label_counts (X a column of ones); a gpu_only estimator's fit on a CPU library is
+    refused in the core's words (checked), and the case's later steps are skipped."""
+    form, gpu_only = FIT_FORMS.get(model._NAME, ("xy", False))
+    if gpu_only and COLUMN["device"] == "cpu":
+        refuses(lambda: model.fit(X, y, **kw) if y is not None else model.fit(X, **kw), "GPU")
+        pytest.skip("gpu_only: %s's fit is refused on a CPU library (checked)" % model._NAME)
+    if form == "y_only":
+        return model.fit(y, **kw)
+    if form == "label_counts":
+        X = np.ones((np.asarray(X).shape[0], 1))
     return model.fit(X, **kw) if y is None else model.fit(X, y, **kw)
 
 
@@ -279,6 +293,20 @@ def same(got, want, tolerance):
     return bool(np.allclose(got, want, rtol=tolerance, atol=tolerance, equal_nan=True))
 
 
+def by_name(path, out):
+    """A function's return as {output name: value} for the expectations (lane A3-PYTHON: a function returns its
+    outputs as the Python function does: one itself, several a tuple of those present, a result object by attribute):
+    a tuple of every output is read by position; a shorter one holds the outputs present, in order."""
+    from mojolearn_capi import _generated_functions as gf
+    slot = getattr(gf, "_F_" + "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in path))
+    names = slot.out_names
+    if hasattr(out, "_fields"):
+        return {n: getattr(out, f) for n, f in zip(names, out._fields)}
+    if isinstance(out, tuple):
+        return dict(zip(names, out))
+    return out if len(names) == 1 else {names[0]: out}
+
+
 FUNCTION_CASES = [f for f in C.FUNCTION_CASES if not f.get("skip")]
 
 
@@ -300,15 +328,16 @@ def test_function_cases(entry):
         if case.get("refusal"):
             refuses(lambda: fn(**kwargs), case["refusal"])
             continue
-        out = fn(**kwargs)
-        again = fn(**kwargs)
+        out = by_name(entry["function"], fn(**kwargs))
+        again = by_name(entry["function"], fn(**kwargs))
         for expect in case.get("expect", []):
             got = out if not isinstance(out, dict) else out[expect["name"]]
             assert same(got, expect["values"], expect.get("tolerance", 0)), (entry["function"], expect["name"])
         if entry.get("twice"):
             if isinstance(out, dict):
                 for k in out:
-                    assert same(again[k], np.ravel(np.asarray(out[k], dtype=np.float64)).tolist(), 0)
+                    if out[k] is not None:
+                        assert same(again[k], np.ravel(np.asarray(out[k], dtype=np.float64)).tolist(), 0)
             elif out is not None and not (isinstance(out, float) and math.isnan(out)):
                 assert same(again, np.ravel(np.asarray(out, dtype=np.float64)).tolist(), 0)
     passable = [c for c in entry["cases"] if not case_left(c)]

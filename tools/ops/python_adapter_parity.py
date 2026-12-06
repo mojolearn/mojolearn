@@ -51,6 +51,8 @@ CLASS_KINDS = ("MS", "MP", "META", "NM", "CU")
 # what the generated adapter's runtime gives every estimator (python_capi/mojolearn_capi/_runtime.py `_Estimator`):
 # the old class's method of that name is not a lack
 RUNTIME_METHODS = {"get_params", "set_params", "close", "fitted_digest", "digest_", "fitted_training_digest",
+                   # lane A3-PYTHON (ABI 10): mojolearn_member_used, mojolearn_model_save / _load, scikit-learn's clone
+                   "numeric_mode_used", "vendor_used", "save", "load", "save_bytes", "load_bytes", "__sklearn_clone__",
                    "training_digest_"}
 # lane M-DIGEST: training_digest_ is the core's training digest (mojolearn_member_training_digest)
 RUNTIME_ATTRIBUTES = {"digest_", "training_digest_"}
