@@ -12,7 +12,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from portfolio.words import (
     PORTFOLIO_NATIVE_ABI_NAME, PORTFOLIO_NATIVE_MAX_FLOATS, PF_OP_NUMERIC_MODE, PF_OP_QP, portfolio_native_words,
 )
-from portfolio.host.host import portfolio_qp_host, portfolio_rp_host
+from portfolio.host.host import portfolio_qp_host, portfolio_rp_host, portfolio_cvar_host
+from portfolio.words import PF_OP_CVAR
 
 
 def portfolio_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -23,6 +24,8 @@ def portfolio_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Floa
     portfolio_native_words(op, a, p, f)
     if op == PF_OP_QP:
         portfolio_qp_host(a, p, f)
+    elif op == PF_OP_CVAR:
+        portfolio_cvar_host(a, p, f)
     else:
         portfolio_rp_host(a, p, f)  # PF_OP_RISK_PARITY (portfolio_native_words refused every other code)
     return 0

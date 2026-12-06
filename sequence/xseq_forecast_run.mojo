@@ -19,9 +19,10 @@ from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
 from core.base_helpers_calls import base_reduce_stat
 from core.xseq_entry_table import (
-    XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH,
+    XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_GARCH_SIMULATE,
 )
 from sequence.xseq_door_run import xseq_run_glue
+from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_T
 
 comptime ForecastF32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime ForecastU8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -246,8 +247,61 @@ def forecast_run_garch_stall(mut words: List[Int], iterations: Int, drop: Float6
     words.append(forecast_run_round_half_even(drop * 1e9))
 
 
+def forecast_run_garch_dist_code(dist: String) raises -> Int:
+    """arch's `arch_model(dist=...)` spelling (lower-cased, as arch lower-cases it) as the fit's innovation word
+    (sequence/garch.mojo GARCH_DIST_*): 'normal' / 'gaussian' 0, 't' / 'studentst' 1; arch's other densities are
+    refused naming what is served; any other text is arch's own refusal (lane new-finance, 2026-12-06)."""
+    var d = dist.lower()
+    if d == "normal" or d == "gaussian":
+        return GARCH_DIST_NORMAL
+    if d == "t" or d == "studentst":
+        return GARCH_DIST_T
+    if d == "skewstudent" or d == "skewt" or d == "ged" or d == "generalized error":
+        raise Error("NotImplementedError: GARCH: dist='" + dist + "' is not implemented (served: 'normal', "
+                    + "'gaussian', 't', 'studentst')")
+    raise Error("ValueError: Unknown model type in dist")
+
+
+def forecast_run_garch_dist(mut words: List[Int], dist: Int):
+    """The fit words' tenth word, the innovation density (sequence/ops_impl.mojo `garch_impl`): appended after the
+    stall words, which are filled with -1 (the default stop) when the caller gave none. Nothing is appended for
+    the normal density without stall words (the 7-word form, the Python door's)."""
+    if dist == GARCH_DIST_NORMAL and len(words) == 7:
+        return
+    if len(words) == 7:
+        words.append(-1)
+        words.append(-1)
+    words.append(dist)
+
+
+def forecast_run_garch_width(p: Int, o: Int, q: Int, dist: Int) -> Int:
+    """The params row of one series: mu, omega, alpha[p], gamma[o], beta[q] and, with Student-t innovations, nu
+    (arch's parameter order)."""
+    return 2 + p + o + q + (1 if dist == GARCH_DIST_T else 0)
+
+
 def forecast_run_garch(entry: EntryRef, y: Int, params: Int, info: Int, sigma: Int, forecast: Int,
                        words: List[Int]) raises:
     """The GARCH fit and forecast (`XS_GARCH`)."""
     var addresses: List[Int] = [y, params, info, sigma, forecast]
     _ = xseq_run_glue(entry, XS_GARCH, addresses, words, List[Float64]())
+
+
+def forecast_run_garch_simulate_words(batch: Int, simulations: Int, length: Int, p: Int, o: Int, q: Int,
+                                      burn_or_n: Int, mode: Int, dist: Int, seed: Int) -> List[Int]:
+    """The words of `XS_GARCH_SIMULATE` (sequence/garch_sim_impl.mojo; audit-new-finance): mode 0 arch's
+    `simulate(params, nobs=length, burn=burn_or_n)`, mode 1 the simulation forecast of `length` steps from the end
+    of a fitted series of `burn_or_n` observations; `seed` a 64-bit word split into its 32-bit halves."""
+    var words: List[Int] = [batch, simulations, length, p, o, q, burn_or_n, mode, dist, seed & 0xFFFFFFFF,
+                            (seed >> 32) & 0xFFFFFFFF]
+    return words^
+
+
+def forecast_run_garch_simulate(entry: EntryRef, params: Int, y: Int, sigma: Int, values: Int, second: Int,
+                                mean_variance: Int, words: List[Int]) raises:
+    """GARCH simulation (`XS_GARCH_SIMULATE`): `params` the fitted rows (B x (2 + p + o + q (+ 1 for nu))), `y` and
+    `sigma` the fitted series and its conditional volatility (forecast mode; 0 in simulate mode), `values` and
+    `second` (B S x L: the simulated values, and their volatility (simulate) or variance (forecast)), and
+    `mean_variance` (B x L, forecast mode: the variance forecast, the mean over the S paths; 0 in simulate mode)."""
+    var addresses: List[Int] = [params, y, sigma, values, second, mean_variance]
+    _ = xseq_run_glue(entry, XS_GARCH_SIMULATE, addresses, words, List[Float64]())

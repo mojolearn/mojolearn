@@ -44,6 +44,10 @@ from x_linear.team import team_barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log, identical_sqrt
 from sequence.fold32 import FOLD_L, tree32
 from sequence.garch import GARCH_CHUNKS, GARCH_COOP_IDN, GARCH_FOLD32, GARCH_SNAP, LOG_2PI, _backcast, _garch_step_reg, _grid, _pers, _var_bounds, garch_sigma2
+# lane new-finance (2026-12-06): the innovation density (sequence/garch.mojo `GarchDist`, `garch_term`: the one
+# per-observation term of the host column and this team), arch's nu start and bounds
+from sequence.garch import GarchDist, garch_term, garch_nu_start, GARCH_NU_LO, GARCH_NU_HI
+from sequence.garch_words import GARCH_DIST_T
 from sequence.nm import NMState, Objective, nm_finish, nm_start, nm_steps
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from sequence.prophet import MEM, LBState, ProphetFG, _fg_prior_v, lbfgs_start, lbfgs_steps
@@ -200,10 +204,11 @@ def garch_slots_off(n: Int) -> Int:
 
 
 @always_inline
-def garch_nll_team(team: SeqTeam, par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float32,
-                   vb: FP, s2: FP, terms: FP) -> Float32:
+def garch_nll_team[T: Bool](team: SeqTeam, par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float32,
+                            vb: FP, s2: FP, terms: FP, dist: GarchDist) -> Float32:
     """garch_nll over a block: the recursion on the lead, the n terms dealt
-    out, their sum every thread's own ascending fold (garch_nll's words)."""
+    out, their sum every thread's own ascending fold (garch_nll's words).
+    T: the innovation density (sequence/garch.mojo `garch_term`)."""
     if team.lead():
         comptime if GARCH_LEAD_REG:
             if p <= 1 and o <= 1 and q <= 1:
@@ -226,7 +231,7 @@ def garch_nll_team(team: SeqTeam, par: FP, r: FP, n: Int, p: Int, o: Int, q: Int
             for t in range(s, n, FOLD_L):
                 var v = ld(s2, t)
                 var x = ld(r, t)
-                acc = add(acc, add(add(LOG_2PI, ftz(identical_log(v))), ftz(identical_div(mul(x, x), v))))
+                acc = add(acc, garch_term[T](x, v, dist))
             st(slots, s, acc)
         team.sync()
         var sl = Array[Float32, FOLD_L](fill=Float32(0.0))
@@ -237,7 +242,7 @@ def garch_nll_team(team: SeqTeam, par: FP, r: FP, n: Int, p: Int, o: Int, q: Int
         for t in range(team.tid, n, team.nt):
             var v = ld(s2, t)
             var x = ld(r, t)
-            st(terms, t, add(add(LOG_2PI, ftz(identical_log(v))), ftz(identical_div(mul(x, x), v))))
+            st(terms, t, garch_term[T](x, v, dist))
         team.sync()
         for t in range(n):
             ll = add(ll, ld(terms, t))
@@ -248,8 +253,9 @@ def garch_nll_team(team: SeqTeam, par: FP, r: FP, n: Int, p: Int, o: Int, q: Int
 
 
 @always_inline
-def garch_nll_coop(team: SeqTeam, w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32,
-                   n: Int, p: Int, o: Int, q: Int, backcast: Float32, vb: FP, cs: FP) -> Tuple[Float32, Bool]:
+def garch_nll_coop[T: Bool](team: SeqTeam, w: Float32, pa: Float32, pg: Float32, pb: Float32, y: FP, mu: Float32,
+                            n: Int, p: Int, o: Int, q: Int, backcast: Float32, vb: FP, cs: FP,
+                            dist: GarchDist) -> Tuple[Float32, Bool]:
     """GARCH_COOP: -loglik of (omega, alpha, gamma, beta) = (w, pa, pg, pb)
     (unused ones 0), p, o, q <= 1, r_t = y_t - mu, over the block as one
     chunk per thread (the GARCH_COOP comment). cs: the maps [2 nt], the sums
@@ -324,7 +330,7 @@ def garch_nll_coop(team: SeqTeam, w: Float32, pa: Float32, pg: Float32, pb: Floa
             bad = Float32(1.0)
             v = _garch_step_reg(w, pa, pg, pb, p, o, q, t, rp, sp, backcast, lo, hi)
         var x = sub(ld(y, t), mu)
-        part = add(part, add(add(LOG_2PI, ftz(identical_log(v))), ftz(identical_div(mul(x, x), v))))
+        part = add(part, garch_term[T](x, v, dist))
         rp = x
         sp = v
     st(cs, 2 * nt + tid, part)
@@ -359,10 +365,13 @@ struct GarchTeamObj(Objective):
     var s2: FP
     var terms: FP
     var cs: FP
+    #: Student-t innovations (lane new-finance; sequence/garch.mojo `GarchObj`): nu at coordinate `nu_at`
+    var dist_t: Bool
+    var nu_at: Int
 
     @always_inline
     def __init__(out self, team: SeqTeam, y: FP, r: FP, n: Int, p: Int, o: Int, q: Int, has_mean: Bool,
-                 backcast: Float32, vb: FP, s2: FP, terms: FP):
+                 backcast: Float32, vb: FP, s2: FP, terms: FP, dist_t: Bool):
         self.team = team
         self.y = y
         self.r = r
@@ -376,9 +385,33 @@ struct GarchTeamObj(Objective):
         self.s2 = s2
         self.terms = terms
         self.cs = terms + n
+        self.dist_t = dist_t
+        self.nu_at = (1 if has_mean else 0) + 1 + p + o + q
 
     @always_inline
     def eval(mut self, x: FP) -> Float32:
+        """One branch per evaluation (uniform across the block: every thread holds the same words), then the
+        density's compiled form."""
+        if self.dist_t:
+            return self._eval[True](x)
+        return self._eval[False](x)
+
+    @always_inline
+    def eval_stored(mut self, x: FP) -> Float32:
+        """The objective with the residuals and sigma2 left in r and s2."""
+        if self.dist_t:
+            return self._eval_stored[True](x)
+        return self._eval_stored[False](x)
+
+    @always_inline
+    def _dist[T: Bool](self, x: FP) -> GarchDist:
+        comptime if T:
+            return GarchDist(ld(x, self.nu_at))
+        else:
+            return GarchDist()
+
+    @always_inline
+    def _eval[T: Bool](mut self, x: FP) -> Float32:
         comptime if GARCH_COOP:
             if self.p <= 1 and self.o <= 1 and self.q <= 1:
                 var vol = x + 1 if self.has_mean else x
@@ -395,15 +428,14 @@ struct GarchTeamObj(Objective):
                 var pa = ld(vol, 1) if self.p > 0 else Float32(0.0)
                 var pg = ld(vol, 1 + self.p) if self.o > 0 else Float32(0.0)
                 var pb = ld(vol, 1 + self.p + self.o) if self.q > 0 else Float32(0.0)
-                var res = garch_nll_coop(self.team, ld(vol, 0), pa, pg, pb, self.y, mu, self.n, self.p, self.o,
-                                         self.q, self.backcast, self.vb, self.cs)
+                var res = garch_nll_coop[T](self.team, ld(vol, 0), pa, pg, pb, self.y, mu, self.n, self.p, self.o,
+                                            self.q, self.backcast, self.vb, self.cs, self._dist[T](x))
                 if res[1]:
                     return res[0]
-        return self.eval_stored(x)
+        return self._eval_stored[T](x)
 
     @always_inline
-    def eval_stored(mut self, x: FP) -> Float32:
-        """The objective with the residuals and sigma2 left in r and s2."""
+    def _eval_stored[T: Bool](mut self, x: FP) -> Float32:
         var vol = x + 1 if self.has_mean else x
         var s = Float32(0.0)
         for j in range(self.p):
@@ -418,8 +450,8 @@ struct GarchTeamObj(Objective):
         for t in range(self.team.tid, self.n, self.team.nt):
             st(self.r, t, sub(ld(self.y, t), mu))
         self.team.sync()
-        return garch_nll_team(self.team, vol, self.r, self.n, self.p, self.o, self.q, self.backcast,
-                              self.vb, self.s2, self.terms)
+        return garch_nll_team[T](self.team, vol, self.r, self.n, self.p, self.o, self.q, self.backcast,
+                                 self.vb, self.s2, self.terms, self._dist[T](x))
 
 
 @always_inline
@@ -463,8 +495,11 @@ def garch_team(slot: Int, team: SeqTeam, a: Args):
     var o = a.i3
     var q = a.i4
     var has_mean = a.i5 != 0
+    # f1: the innovations (sequence/garch.mojo op_garch's word: GARCH_DIST_T 1.0 the Student-t, nu the last
+    # coordinate; lane new-finance)
+    var dist_t = a.f1 == Float32(GARCH_DIST_T)
     var k = 1 + p + o + q
-    var np_ = k + (1 if has_mean else 0)
+    var np_ = k + (1 if has_mean else 0) + (1 if dist_t else 0)
     var off = 1 if has_mean else 0
     var y = a.p0 + b * n
     var sh = a.p5 + slot * a.i11
@@ -482,7 +517,7 @@ def garch_team(slot: Int, team: SeqTeam, a: Args):
     var snap = pv + (a.i10 - GARCH_SNAP)
     var phase = _ldi(rec, 0)
     var left = a.i9
-    var obj = GarchTeamObj(team, y, r, n, p, o, q, has_mean, rec.unsafe_load(1), vb, s2, terms)
+    var obj = GarchTeamObj(team, y, r, n, p, o, q, has_mean, rec.unsafe_load(1), vb, s2, terms, dist_t)
     while phase < GT_DONE and left != 0:
         if phase == 0:
             var mu0 = Float32(0.0)
@@ -523,18 +558,21 @@ def garch_team(slot: Int, team: SeqTeam, a: Args):
                                 st(cand, 1 + p + o + j, ftz(identical_div(agb, Float32(q))))
                         var nll = Float32(0.0)
                         var done = False
+                        # the starting values are scored by the normal likelihood whatever the fit's density
+                        # (arch's GARCH.starting_values; sequence/garch.mojo op_garch)
                         comptime if GARCH_COOP:
                             if p <= 1 and o <= 1 and q <= 1:
-                                var res = garch_nll_coop(
+                                var res = garch_nll_coop[False](
                                     team, ld(cand, 0), ld(cand, 1) if p > 0 else Float32(0.0),
                                     ld(cand, 1 + p) if o > 0 else Float32(0.0),
                                     ld(cand, 1 + p + o) if q > 0 else Float32(0.0),
-                                    y, mu0, n, p, o, q, backcast, vb, obj.cs)
+                                    y, mu0, n, p, o, q, backcast, vb, obj.cs, GarchDist())
                                 if res[1]:
                                     nll = res[0]
                                     done = True
                         if not done:
-                            nll = garch_nll_team(team, cand, r, n, p, o, q, backcast, vb, s2, terms)
+                            nll = garch_nll_team[False](team, cand, r, n, p, o, q, backcast, vb, s2, terms,
+                                                        GarchDist())
                         if nll < best:
                             best = nll
                             for j in range(k):
@@ -559,6 +597,17 @@ def garch_team(slot: Int, team: SeqTeam, a: Args):
             for j in range(q):
                 st(lo, off + 1 + p + o + j, Float32(0.0))
                 st(hi, off + 1 + p + o + j, Float32(1.0))
+            if dist_t:
+                # nu's start from the standardized residuals at the volatility's starting values (op_garch's
+                # words): the recursion on the lead, then every thread the same three ascending passes
+                if team.lead():
+                    garch_sigma2(x + off, r, n, p, o, q, backcast, vb, s2)
+                team.sync()
+                st(x, off + k, garch_nu_start(r, s2, n))
+                st(lo, off + k, GARCH_NU_LO)
+                st(hi, off + k, GARCH_NU_HI)
+                # s2 is rewritten by the next objective's recursion only after every thread read it here
+                team.sync()
             obj.backcast = backcast
             rec.unsafe_store(1, backcast)
             _sti(rec, 2, 0)
@@ -585,9 +634,10 @@ def garch_team(slot: Int, team: SeqTeam, a: Args):
             # the sigma output and the forecast read r and s2
             var nll = obj.eval_stored(x)
             if team.lead():
-                var outp = a.p1 + b * (1 + k)
+                var width = 1 + k + (1 if dist_t else 0)
+                var outp = a.p1 + b * width
                 st(outp, 0, ld(x, 0) if has_mean else Float32(0.0))
-                for j in range(k):
+                for j in range(width - 1):
                     st(outp, 1 + j, ld(x, off + j))
                 var info = a.p2 + b * 4
                 st(info, 0, -nll)
