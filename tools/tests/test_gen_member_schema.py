@@ -1664,6 +1664,18 @@ def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
     formats = gen.model_formats()
     assert formats["KMeans"] == (True, "mojolearn-kmeans-1") and formats["Ridge"] == (True, "mojolearn-linear-2")
     assert "GaussianProcessRegressor" not in formats
+    # lane GENFIX3 (META-SAVE's FOR GENFIX): the meta-estimators' format is core/member_meta_archive.mojo's
+    meta = tmp_path / "member_meta_archive.mojo"
+    meta.write_text('def meta_class_format(name: String) -> String:\n'
+                    '    """Doc."""\n'
+                    '    if (name == "VotingClassifier" or name == "VotingRegressor"\n'
+                    '            or name == "RFE"):\n'
+                    '        return String("mojolearn-meta-1")\n'
+                    '    return archive_class_format(name)\n')
+    monkeypatch.setattr(gen, "META_ARCHIVE", meta)
+    formats = gen.model_formats()
+    assert formats["VotingClassifier"] == (True, "mojolearn-meta-1") and formats["RFE"] == (True, "mojolearn-meta-1")
+    assert formats["KMeans"] == (True, "mojolearn-kmeans-1")
     # audit-new-finance SN1 / new-biomed SN1: a core-first estimator's signature is not read
     assert gen.signature_problems([est([param()], python=""), est([param()], python="mojolearn.CoxTime")]) == []
 

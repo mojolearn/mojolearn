@@ -3888,6 +3888,7 @@ PROTOCOLS = {"__len__": "len", "__iter__": "iter", "__getitem__": "getitem",
 
 
 ARCHIVE_ENTRY = REPO / "core" / "archive_member_entry.mojo"
+META_ARCHIVE = REPO / "core" / "member_meta_archive.mojo"  # lane META-SAVE's meta-estimator archive
 _TAG_RE = re.compile(r'"(mojolearn[-.][A-Za-z0-9_.-]+)"')
 
 
@@ -3936,6 +3937,25 @@ def model_formats():
             for name in names:
                 tags[name] = found.group(1) if found else None
             names = []
+    # lane GENFIX3 (wiring-contracts.md "## META-SAVE" FOR GENFIX): the meta-estimators save through
+    # core/member_meta_archive.mojo (its `meta_class_format`, the same if / or / return shape): each class it names is
+    # served (model_file true) with its tag ("mojolearn-meta-1"); nothing when the file is absent
+    if META_ARCHIVE.exists():
+        meta_text = META_ARCHIVE.read_text()
+        found_fn = re.search(r"^def meta_class_format\(.*?(?=^def |\Z)", meta_text, re.M | re.S)
+        names = []
+        for line in (found_fn.group(0) if found_fn else "").splitlines():
+            if re.match(r"^\s+(el)?if ", line):
+                names = re.findall(r'name == "(\w+)"', line)
+            elif re.match(r"^\s+or ", line):
+                names += re.findall(r'name == "(\w+)"', line)
+            elif re.match(r"^\s+return ", line):
+                found = _TAG_RE.search(line)
+                if found:
+                    for name in names:
+                        served.add(name)
+                        tags[name] = found.group(1)
+                names = []
     out = {}
     for name in served | set(tags):
         out[name] = (name in served, tags.get(name) if name in served else None)
