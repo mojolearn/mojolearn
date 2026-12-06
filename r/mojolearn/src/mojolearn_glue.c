@@ -626,6 +626,26 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     return out;
 }
 
+/* A TEST PROBE of THE TEXT BUFFER PROTOCOL (ABI 9 amended; tests/testthat/test-sizing.R; not exported): output
+ * `index`'s name of function `id` asked with a buffer of `cap` bytes, as list(rc, length, name): a short buffer is
+ * refused (rc != 0) with *length written and nothing in the buffer; cap = length + 1 answers the name. */
+SEXP ml_text_protocol(SEXP id_, SEXP index_, SEXP cap_) {
+    int64_t cap = (int64_t)Rf_asInteger(cap_);
+    if (cap < 1) Rf_error("mojolearn: cap is at least 1");
+    char *buf = (char *)ml_alloc(cap, 1);
+    memset(buf, 0, (size_t)cap);
+    int64_t length = -1, kind = 0, dtype = 0, rank = 0;
+    int64_t rc = mojolearn_function_output((int64_t)Rf_asInteger(id_), (int64_t)Rf_asInteger(index_), buf, cap,
+                                           &length, &kind, &dtype, &rank);
+    static const char *names[] = {"rc", "length", "name"};
+    SEXP out = PROTECT(ml_named_list(3, names));
+    SET_VECTOR_ELT(out, 0, Rf_ScalarReal((double)rc));
+    SET_VECTOR_ELT(out, 1, Rf_ScalarReal((double)length));
+    SET_VECTOR_ELT(out, 2, Rf_mkString(buf));
+    UNPROTECT(1);
+    return out;
+}
+
 /* ---- the method of a name (the core's words) ----------------------------------------------------- */
 
 /* c(op, fit_output, inputs, output, output_dtype, role, query) of `method` of `estimator` (query -1: none; ABI 8);

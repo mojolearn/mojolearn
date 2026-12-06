@@ -13,6 +13,7 @@ SEXP ml_grid(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_notices(SEXP);
 SEXP ml_function_find(SEXP);
 SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_text_protocol(SEXP, SEXP, SEXP);
 SEXP ml_method(SEXP, SEXP);
 SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
@@ -33,6 +34,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_notices", (DL_FUNC)&ml_notices, 1},
     {"ml_function_find", (DL_FUNC)&ml_function_find, 1},
     {"ml_function_call", (DL_FUNC)&ml_function_call, 11},
+    {"ml_text_protocol", (DL_FUNC)&ml_text_protocol, 3},
     {"ml_method", (DL_FUNC)&ml_method, 2},
     {"ml_fit", (DL_FUNC)&ml_fit, 8},
     {"ml_call", (DL_FUNC)&ml_call, 6},

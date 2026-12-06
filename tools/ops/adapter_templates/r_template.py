@@ -795,12 +795,139 @@ def man_pages(manifest):
     return {"r/mojolearn/man/%s.Rd" % name: text for name, text in pages.items()}
 
 
+# ---- THE FUNCTION CONFORMANCE CASES (lane A2-R; capi/tests/function_conformance.json, its cases INLINE: lane
+# P3-W1B): r/mojolearn/tests/testthat/helper-function_conformance_generated.R, replayed by
+# test-function-conformance.R through the runtime's `.ml_function_outputs`. Every number is written as R reads it
+# EXACTLY: a double as a C99 hexadecimal constant (float.hex(): R's parser reads hex exactly, where a 17-digit
+# decimal can be off by an ulp, and tolerance 0 is the same bits), an int32 as an R integer.
+
+R_SPECIAL = {"inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
+
+
+def r_double(x):
+    """A JSON number (or "inf" / "-inf" / "nan") as an R double literal that reads back to the same bits."""
+    if isinstance(x, str):
+        return R_SPECIAL[x]
+    v = float(x)
+    if v != v:
+        return "NaN"
+    if v in (float("inf"), float("-inf")):
+        return "Inf" if v > 0 else "-Inf"
+    if v == 0.0:
+        return "-0" if str(v).startswith("-") else "0"
+    return v.hex()
+
+
+def r_int_or_double(x):
+    """An integer as an R integer when int32 holds it (`7L`), else as an exact double (R has no int64 literal)."""
+    if isinstance(x, str):
+        return R_SPECIAL[x]
+    if float(x) == int(x) and -2147483647 <= int(x) <= 2147483647:
+        return "%dL" % int(x)
+    return r_double(x)
+
+
+def case_array_r(a):
+    """A case's array (row-major data, cols 0: a vector) as the R value `.ml_function_array` takes: a vector, or a
+    matrix filled by rows (R holds it column-major; the glue passes it with its layout, no copy)."""
+    whole = a["dtype"] in ("I32", "I64") and all(not isinstance(x, str) and float(x) == int(x) and
+                                                 -2147483647 <= int(x) <= 2147483647 for x in a["data"])
+    data = "c(%s)" % ", ".join((r_int_or_double(x) if whole else r_double(x)) for x in a["data"])
+    if whole and not a["data"]:
+        data = "integer(0)"
+    elif not a["data"]:
+        data = "double(0)"
+    if a.get("cols", 0):
+        return "matrix(%s, nrow = %dL, ncol = %dL, byrow = TRUE)" % (data, a["rows"], a["cols"])
+    return data
+
+
+def case_value_r(v):
+    """A case's named value as the R value `.ml_values` sorts into the same kind: an int an R integer (or an exact
+    whole double above int32), a float a double, a bool TRUE / FALSE, a str a string, None NULL, numbers a vector."""
+    kind = v["kind"]
+    if kind == "int":
+        return r_int_or_double(v.get("integer", v.get("number", 0)))
+    if kind == "float":
+        return r_double(v.get("number", 0.0))
+    if kind == "bool":
+        return "TRUE" if (v.get("integer") or v.get("number")) else "FALSE"
+    if kind == "str":
+        return json.dumps(v.get("text", ""))
+    if kind == "None":
+        return "NULL"
+    return "c(%s)" % ", ".join(r_double(x) for x in v.get("tuple", []))
+
+
+def case_skip_reason(c):
+    """Why R cannot pass a case's values as the case gives them, or None (a NUMBERS value of one element is read by
+    `.ml_values` as one number, not a tuple: construct_reason's rule)."""
+    for v in c.get("values", []):
+        if v["kind"] == "numbers" and len(v.get("tuple", [])) == 1:
+            return "R cannot pass the value %s as a tuple of one number" % v["key"]
+    return None
+
+
+def refusal_value_r(r):
+    """The stated refusal's value (gen_member_schema.py refusal_case: kind int / float / bool / str / None)."""
+    return case_value_r({"kind": r["kind"], "integer": r.get("value"), "number": r.get("value"),
+                         "text": r.get("value"), "tuple": r.get("value") or []})
+
+
+def function_conformance_r(function_conformance, manifest):
+    """The function cases as R data: one entry per function of capi/tests/function_conformance.json (a c_pending one,
+    or one R does not offer, with its `skip` reason), each with its unknown-keyword text, its stated refusal, its
+    required array count (the manifest's) and its inline cases (values, arrays as R values, expectations row-major,
+    refusal text; a case R cannot pass carries `skip`)."""
+    doc = function_conformance or {"schema_hash": manifest["schema_hash"], "functions": []}
+    offered = {f["path"]: f for f in r_functions(manifest)[0]}
+    rows = []
+    for fc in doc.get("functions", []):
+        path = fc["function"]
+        f = offered.get(path)
+        if fc.get("skip") or f is None:
+            reason = fc.get("skip") or "not offered by the R adapter (capi/mojolearn_api.json)"
+            rows.append("    list(path = %s, skip = %s)" % (json.dumps(path), json.dumps(reason)))
+            continue
+        r = fc.get("refusal")
+        refusal = "NULL" if not r else "list(param = %s, value = %s, text = %s)" % (
+            json.dumps(r["param"]), refusal_value_r(r), json.dumps(r["text"]))
+        cases = []
+        for c in fc.get("cases", []):
+            why = case_skip_reason(c)
+            values = ", ".join("%s = %s" % (json.dumps(v["key"]), case_value_r(v)) for v in c.get("values", []))
+            arrays = ", ".join("%s = %s" % (json.dumps(a["key"]), case_array_r(a)) for a in c.get("arrays", []))
+            expect = ", ".join("list(name = %s, values = c(%s), tolerance = %s)" % (
+                json.dumps(x["name"]), ", ".join(r_double(v) for v in x["values"]), r_double(x.get("tolerance", 0)))
+                for x in c.get("expect", []))
+            cases.append("      list(source = %s, skip = %s,\n           values = list(%s),\n"
+                         "           arrays = list(%s),\n           expect = list(%s),\n           refusal = %s)" % (
+                             json.dumps(c.get("source") or ""), json.dumps(why) if why else "NULL", values, arrays,
+                             expect, json.dumps(c["refusal"]) if c.get("refusal") else "NULL"))
+        required = sum(1 for a in f["arrays"] if not a.get("optional"))
+        rows.append("    list(path = %s, skip = NULL, unknown_keyword = %s, refusal = %s,\n"
+                    "         required_arrays = %dL, owes_case = %s, twice = %s,\n         cases = list(\n%s))" % (
+                        json.dumps(path), json.dumps(fc.get("unknown_keyword", "")), refusal, required,
+                        "TRUE" if fc.get("owes_case") else "FALSE", "TRUE" if fc.get("twice", True) else "FALSE",
+                        ",\n".join(cases)))
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/gen_adapters.py --lang r from capi/tests/function_conformance.json; do not edit.",
+           "# The public functions' conformance cases as R data (their cases inline: values, arrays, expectations",
+           "# row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);",
+           "# test-function-conformance.R replays them.",
+           "function_conformance <- list(",
+           "  schema_hash = %s," % json.dumps(str(doc.get("schema_hash", manifest["schema_hash"]))),
+           "  functions = list(", ",\n".join(rows), "  ))"]
+    return "\n".join(out) + "\n"
+
+
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py; the
-    # R function replay is lane A-R's (spec 7.3), so nothing is written from it yet
-    _ = function_conformance
+    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py;
+    # lane A2-R: its cases as R data, replayed by tests/testthat/test-function-conformance.R
     out = {"r/mojolearn/R/estimators_generated.R": generated_r(manifest),
            "r/mojolearn/NAMESPACE": namespace(manifest),
-           "r/mojolearn/tests/testthat/helper-conformance_generated.R": conformance_r(conformance, manifest)}
+           "r/mojolearn/tests/testthat/helper-conformance_generated.R": conformance_r(conformance, manifest),
+           "r/mojolearn/tests/testthat/helper-function_conformance_generated.R":
+               function_conformance_r(function_conformance, manifest)}
     out.update(man_pages(manifest))
     return out

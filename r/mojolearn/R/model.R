@@ -643,6 +643,13 @@ print.mojolearn_model <- function(x, ...) {
 # with the defaults' own values); `extra` (the wrapper's `...`) reaches the core, which refuses an unknown keyword in
 # Python's words. Returns the visible outputs: one output as itself, several as a named list.
 .ml_function_call <- function(path, arrays, values, extra) {
+  out <- .ml_function_outputs(path, arrays, values, extra)
+  if (length(out) == 1L) out[[1L]] else out
+}
+
+# The call of `.ml_function_call`, its visible outputs ALWAYS as a named list (an output absent for these values is
+# not in it): the conformance replay (tests/testthat/test-function-conformance.R) reads each output by name.
+.ml_function_outputs <- function(path, arrays, values, extra) {
   id <- .ml_function_ids[[path]]
   if (is.null(id)) {
     id <- .Call(C_ml_function_find, path)
@@ -658,11 +665,12 @@ print.mojolearn_model <- function(x, ...) {
   given <- c(values, extra)
   types <- .ml_functions[[path]]$values
   v <- .ml_values(path, given, if (is.null(types)) character(0) else types, readings = NULL)
+  # names() of an empty list is NULL; the glue takes a character vector for every count, zero included
+  array_keys <- if (length(arrays) == 0L) character(0) else names(arrays)
   out <- .Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples, v$handles,
-               names(arrays), lapply(arrays, .ml_function_array))
+               array_keys, lapply(arrays, .ml_function_array))
   out <- lapply(out, .ml_function_output)
-  out <- out[!vapply(out, is.null, logical(1))]
-  if (length(out) == 1L) out[[1L]] else out
+  out[!vapply(out, is.null, logical(1))]
 }
 
 # ---- load-time check -----------------------------------------------------------------------------------------
