@@ -515,7 +515,9 @@ static void schema_case(void) {
 
     /* methods: KMeans fit_predict by name, then the count and method 0 by index. Six methods (core/schema/kmeans.json:
      * fit, predict, fit_predict, transform, fit_transform, score; scikit-learn's KMeans has the six): lane fam1-d
-     * added fit_transform (e56fed451f) after the ABI 7 table was generated (edeac8bf1e) (lane AUDIT-GEN) */
+     * added fit_transform (e56fed451f) after the ABI 7 table was generated (edeac8bf1e) (lane AUDIT-GEN). Seven
+     * since pass 3 (lane SFIX-CORE): get_feature_names_out (scikit-learn's KMeans has it, ClassNamePrefixFeaturesOutMixin;
+     * core/schema/kmeans.json "op": "NAMES") */
     int64_t count = -1, op = -1, fo = -1, in = -1, out = -1, dt = -2, role = -1;
     char mname[64];
     int64_t query = -2;
@@ -525,13 +527,15 @@ static void schema_case(void) {
     CHECK(query == -1, "KMeans.fit_predict query %lld (expected -1)", (long long)query);
     CHECK(strcmp(mname, "fit_predict") == 0 && op == MOJOLEARN_OP_FIT && fo == MOJOLEARN_OP_PREDICT &&
               in == (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS) && out == MOJOLEARN_OUTPUT_ROWS &&
-              dt == MOJOLEARN_DTYPE_I32 && role == MOJOLEARN_ROLE_CLUSTER_LABELS && count == 6,
+              dt == MOJOLEARN_DTYPE_I32 && role == MOJOLEARN_ROLE_CLUSTER_LABELS && count == 7,
           "KMeans.fit_predict: op %lld fit_output %lld inputs %lld output %lld dtype %lld role %lld count %lld",
           (long long)op, (long long)fo, (long long)in, (long long)out, (long long)dt, (long long)role, (long long)count);
     count = -1;
     OK(mojolearn_estimator_method(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, NULL, -1, NULL, 0, &count, NULL, NULL, NULL,
                                   NULL, NULL, NULL, NULL));
-    CHECK(count == 4, "RandomForestClassifier method count %lld", (long long)count);
+    /* seven (lane SFIX-CORE): fit, predict, predict_proba, score and the forest protocol's apply, staged_predict,
+       predict_with_leaves (bindings/mojolearn/_forest_protocol.py:120-132; core/schema/forest.json, lane M-TREES) */
+    CHECK(count == 7, "RandomForestClassifier method count %lld", (long long)count);
     OK(mojolearn_estimator_method(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, "predict", 0, NULL, 0, NULL, &op, NULL, &in,
                                   &out, &dt, &role, NULL));
     CHECK(op == MOJOLEARN_OP_PREDICT && role == MOJOLEARN_ROLE_CLASS_CODES && dt == MOJOLEARN_DTYPE_I32,
@@ -558,7 +562,9 @@ static void schema_case(void) {
     int64_t rank = -1;
     count = -1;
     OK(mojolearn_estimator_attribute_info(MOJOLEARN_EST_RIDGE, "coef_", 0, NULL, 0, &count, &rank, &dt));
-    CHECK(rank == 2 && dt == MOJOLEARN_DTYPE_F32 && count == 3, "Ridge.coef_ rank %lld dtype %lld count %lld",
+    /* five attributes (lane SFIX-CORE): coef_, intercept_, solver_ (scikit-learn's Ridge sets solver_ at fit, 'eig'
+       here; lane M-NB d1621961f4), n_features_in_ and input_copied_ (the Python package's, W1C-GEN 1e1b046d36) */
+    CHECK(rank == 2 && dt == MOJOLEARN_DTYPE_F32 && count == 5, "Ridge.coef_ rank %lld dtype %lld count %lld",
           (long long)rank, (long long)dt, (long long)count);
     char aname[64];
     OK(mojolearn_estimator_attribute_info(MOJOLEARN_EST_KMEANS, NULL, 0, aname, sizeof aname, NULL, &rank, &dt));
