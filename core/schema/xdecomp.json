@@ -87,6 +87,7 @@
          "stage": "fit_xy", "value": "str", "doc": "'cd' (coordinate descent) or 'mu' (multiplicative update)."},
         {"name": "n_components", "type": "union", "default": "auto", "none": -1, "pack": {"word": 1},
          "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"auto": -1}}, {"accept": "int"}, {"accept": "float"}],
+         "truncate": true,
          "note": "FILE FIX auto_int (auto -1): None and 'auto' pack -1, an int itself (another str int()'d: text_read after the spelling).",
          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
          "stage": "fit_xy", "value": "int|str|None", "doc": "Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`)."},
