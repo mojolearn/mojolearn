@@ -32,7 +32,8 @@
         "max_samples",
         "monotonic_cst",
         "device",
-        "inference_engine"
+        "inference_engine",
+        "numeric_mode"
       ],
       "words": 13,
       "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
@@ -76,6 +77,22 @@
           "stage": "construct",
           "value": "str|None",
           "doc": "Where the model is fitted and predicts."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
         },
         {
           "name": "inference_engine",
@@ -563,7 +580,8 @@
         "max_samples",
         "monotonic_cst",
         "device",
-        "inference_engine"
+        "inference_engine",
+        "numeric_mode"
       ],
       "words": 13,
       "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
@@ -608,6 +626,22 @@
           "stage": "construct",
           "value": "str|None",
           "doc": "Where the model is fitted and predicts."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
         },
         {
           "name": "inference_engine",

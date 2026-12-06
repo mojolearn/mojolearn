@@ -23,9 +23,10 @@
         "n_jobs",
         "verbose",
         "output_type",
+        "numeric_mode",
         "device"
       ],
-      "signature_wrapper": ["device"],
+      "signature_wrapper": ["numeric_mode", "device"],
       "words": 13,
       "fixed": {
         "0": 0.0
@@ -284,6 +285,22 @@
           "stage": "fit",
           "value": "bool",
           "doc": "Draw each tree's subsample with replacement."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
         }
       ],
       "methods": [
