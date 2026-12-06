@@ -54,7 +54,8 @@ MEMBER_CLASSES_LABELS takes y as the caller's numeric labels; core/member_labels
 admission (the Python door's order), the member fits the codes, and the classes are kept for the state: PREDICT
 then writes labels, SCORE takes its y as labels, `classes_` reads them by name.
 
-`plan` is the route core/member_route_resolve.mojo `member_route_host` resolved; `call` the caller's
+`plan` is the route core/member_route_resolve.mojo `member_route` resolved (the library's column: the CPU, or one
+GPU vendor whose kernels upload the caller's host buffers once per call, as under the Python door); `call` the caller's
 `MemberCall` with its views filled (`call.state` the member's state). A refusal raises the member's or the
 admission's words unchanged. The Python adapter keeps its own doors (bindings/) until it joins.
 
@@ -65,8 +66,11 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT,
     MEMBER_OP_SCORE, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_CLASSIFIER, MEMBER_FIT_OPTIONS,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES,
+    MEMBER_HOME_HOST,
 )
+from core.fitted_digest import fitted_digest_hex
+from core.native_archive_write import NativeArchiveMember, archive_owned
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_convert import member_convert
@@ -85,8 +89,8 @@ from core.member_schema_types import (
     SCHEMA_STAGE_FIT_DATA,
 )
 from core.member_schema_table import schema_estimator
-from core.member_route_resolve import member_route_host
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.member_route_resolve import member_route
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
@@ -447,16 +451,115 @@ def member_host_labels_restore(plan: MemberPlan, state: Int, dtype: Int, words: 
     member_labels_put(plan.family, state, MemberLabels(dtype, held^))
 
 
+# ---- the fitted digest (lane CAPI-DEVICES, ABI 7)
+
+
+def _digest_dtype(dtype: Int) raises -> String:
+    """The archive's dtype word of a member dtype (core/native_archive_write.mojo writes "<f8", "<i8")."""
+    if dtype == MEMBER_F32:
+        return String("<f4")
+    if dtype == MEMBER_F64:
+        return String("<f8")
+    if dtype == MEMBER_I32:
+        return String("<i4")
+    if dtype == MEMBER_I64:
+        return String("<i8")
+    if dtype == MEMBER_U8:
+        return String("|u1")
+    raise Error("RuntimeError: mojolearn core: a fitted block of dtype " + String(dtype) + " has no digest word")
+
+
+def _digest_block_name(block: Int) -> String:
+    """A fitted block's member name: "block" and its MEMBER_BLOCK_* name word in six digits, so the members' NAME
+    order (the digest's order, as `digest_` sorts its fields) is the blocks' numeric order."""
+    var digits = String(block)
+    var name = String("block")
+    for _ in range(6 - digits.byte_length()):  # small-loop(the padding of one six-digit name)
+        name += "0"
+    return name + digits
+
+
+def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
+    """THE FITTED DIGEST of a member state (lane CAPI-DEVICES, ABI 7: `mojolearn_member_digest`, the Mojo API's
+    `Member.digest`): 64 lowercase hex digits from core/fitted_digest.mojo `fitted_digest_hex`, the ONE digest
+    function `model.digest_` and `python -m mojolearn verify` use, over this state's fitted fields in NAME order
+    under the public class name of its kind:
+      * every block the state exports by index (MEMBER_BLOCK_BY_INDEX: exactly what a SAVE writes), named
+        `_digest_block_name(name word)`, its dtype, its shape (rows, cols) and its bytes read in place through the
+        export's view (no copy; the views stay valid until the state's next fit, import or free); the notices block
+        (how the fit ran, not what the model answers) is left out, as `digest_` leaves out the training record;
+      * `classes_`, the sorted classes of a fit on numeric labels the core keeps (core/member_labels.mojo), when it
+        keeps them: they decide what PREDICT answers.
+    Nothing of the route, device or vendor is hashed: the same fit gives the same digest on every column, and the
+    `identical` contract is that it does. An unfitted state is refused by its export, in the member's words.
+    Once per digest read; never on a fit or a call. The block walk is serial by nature (a handful of exports); the
+    hash is split over the host's cores inside `fitted_digest_hex`."""
+    var mask = member_host_mask(plan, state)
+    var est = member_host_estimator(plan.family, mask)
+    var probe = MemberCall(plan.route, state)
+    probe.block = 0
+    probe.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, probe)  # refuses an unfitted state in the member's words
+    var count = probe.out_cols
+    var names = List[String]()
+    var views = List[MemberMatrix]()
+    for i in range(count):  # driver-loop: over the state's fitted blocks (a handful)
+        var call = MemberCall(plan.route, state)
+        call.block = i
+        call.flags = MEMBER_BLOCK_BY_INDEX
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        if call.block == MEMBER_BLOCK_NOTICES:
+            continue
+        if call.dst.given() and call.dst.home != MEMBER_HOME_HOST:
+            raise Error("RuntimeError: mojolearn core: " + est + " exports block " + String(call.block)
+                + " off the host; its digest reads host words")
+        names.append(_digest_block_name(call.block))
+        views.append(call.dst)
+    var classes = _labels_of(plan, state, mask)
+    # the members in NAME order: a handful, ordered by an insertion of indices
+    var order = List[Int]()
+    for i in range(len(names)):  # small-loop(the state's blocks: insertion by name)
+        var at = len(order)
+        while at > 0 and names[order[at - 1]] > names[i]:
+            at -= 1
+        order.insert(at, i)
+    var members = List[NativeArchiveMember]()
+    for k in range(len(order)):  # small-loop(the state's blocks, in name order)
+        var view = views[order[k]]
+        var width = view.element_bytes()
+        var rows = view.rows if view.given() else 0
+        var cols = view.cols if view.cols > 0 else 0
+        var first = view.data + view.offset * view.stride * width if rows > 0 else 0
+        var shape: List[Int] = [rows, cols]
+        var strides: List[Int] = [view.stride * width, width]
+        members.append(NativeArchiveMember(names[order[k]].copy(), _digest_dtype(view.dtype), shape^, strides^,
+                                           first, rows * cols * width, width, List[UInt8]()))
+    if len(classes) > 0:
+        # "classes_" sorts after every "block..." name
+        var n = classes[0].count()
+        var bytes = List[UInt8](length=8 * n, fill=0)
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=classes[0].address())
+        for b in range(8 * n):  # small-loop(the fit's classes, 8 bytes each, once per digest)
+            bytes[b] = src[b]
+        members.append(archive_owned(String("classes_"), _digest_dtype(classes[0].dtype),
+                                     List[Int](length=1, fill=n), 8, bytes^))
+    var digest = fitted_digest_hex(est, members)
+    _ = len(classes)  # the label words were copied above; the block views are the state's (kept by the store)
+    return digest^
+
+
 def member_host_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
     """A state of schema estimator `index` from named values (moved here from the C library root, lane
     ADAPTER-GEN, so the C and Mojo adapters run one copy). Refuses only what the Python constructor refuses: an
     unknown or repeated name and the construct-stage checks; the packed words never refuse (a value a later stage
-    refuses packs its default; core/member_schema.mojo `schema_words_staged`). The plan is the host route of the device
-    the values name, in this binary's numeric mode. Once per construction."""
+    refuses packs its default; core/member_schema.mojo `schema_words_staged`). The plan is this library's route
+    (core/member_route_resolve.mojo `member_route`) for the device the values name (None: the library's column; a
+    device of another column is refused in words, at construction: the `device` parameter's stage), in the
+    library's numeric mode (`numeric_mode` is checked at its own stage, the fit). Once per construction."""
     var e = schema_estimator(index)
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
     var packed = schema_words_staged(index, keys, values)
-    var plan = member_route_host(e.family, packed.device, Int(GLOBAL_NUMERIC_MODE), 0)
+    var plan = member_route(e.family, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
     var call = MemberCall(plan.route)
     call.params = Int(packed.words.unsafe_ptr())
     call.param_count = len(packed.words)
