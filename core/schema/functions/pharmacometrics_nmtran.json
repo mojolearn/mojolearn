@@ -1,0 +1,28 @@
+{
+  "module": "pharmacometrics",
+  "source": "lane N-NLME (pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row N-NLME: read_nmtran whole). bindings/mojolearn/_pmx_estimator.py:573 `read_nmtran(control_stream)` -> bindings/nlme_native_door.mojo operation 4 -> bindings/nlme_nmtran_door.mojo `nmtran_read` (:261): `_nm_text` (the text, or a file read in Mojo), nlme/nmtran.mojo `nmtran_parse`, `_spec` (a dict). THE C FORM: nlme/nmtran_entry.mojo `nmtran_entry_v1` (`nmtran_text`, the same parse, `nmtran_spec_json`): the specification as ONE data output `value` (F9's form for a JSON value), the UTF-8 bytes of exactly Python's json.dumps(read_nmtran(control_stream)) (keys in the dict's order, tuples as arrays, None as null, floats as repr, the open THETA bounds -Infinity / Infinity), read through the RESULT handle. Lane F5 FN-SCI owns pharmacometrics' other five functions (core/schema/functions/pharmacometrics.json); this file holds read_nmtran only (no two lanes write one file: spec 4.3).",
+  "functions": [
+    {
+      "name": "read_nmtran",
+      "python": "bindings/mojolearn/_pmx_estimator.py read_nmtran",
+      "doc": "Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.",
+      "signature": ["control_stream"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.pharmacometrics.nmtran.v1", "operation": 0, "host": "nlme/nmtran_entry.mojo nmtran_entry_v1", "device": "nlme/nmtran_entry.mojo nmtran_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 2, "floats": 0},
+      "arrays": [],
+      "params": [
+        {"name": "control_stream", "type": "ignored", "required": true, "default": null,
+         "kind_texts": ["TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)", "TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)", "TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)", "", "TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)"],
+         "stage": "construct", "value": "str", "doc": "The control stream's text (anything holding a newline or a '$'), or the path of its file.",
+         "note": "Lent to the entry as its UTF-8 bytes (\"texts\"); the kind texts are bindings/nlme_nmtran_door.mojo:36-38's."}
+      ],
+      "texts": [{"param": "control_stream", "address": 0, "length": {"int": 0}}],
+      "outputs": [
+        {"name": "value", "kind": "data", "dtype": "U8", "pack": {"address": 1}, "capacity": {"int": 1}, "bound": "262144", "count": "result", "doc": "The specification: the UTF-8 bytes of json.dumps of the dict Python returns ('estimator', 'problem', 'advan', 'trans', 'model', 'parameters', 'nonmem_parameters', 'input', 'columns', 'cov_columns', 'data', 'theta_init', 'theta_lower', 'theta_upper', 'theta_fix', 'theta_roles', 'eta_index', 'tables', 'notes'), no NUL."}
+      ],
+      "conformance": {"refusal": {"param": "control_stream", "kind": "int", "value": 5, "text": "TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)"}},
+      "note": "A JSON value as F9's runtime functions return theirs (audit p3-n-nlme, one form): ONE U8 data output named `value`, which gains \"text\": \"json\" (the manifest key every adapter decodes as JSON: wiring-contracts.md W1C-GEN 'function outputs gain \"text\": \"json\"') in the same pass that adds it to F9's runtime.json / host.json outputs (GEN's OUTPUT_KEYS refuses the key until W1C-GEN lands it); dtype U8 is F9 SN5 / SN6 (= FORMATS' need 2, F6b's S-U8 output half): GEN accepts output dtype \"U8\" (MEMBER_U8 4) and core/result_store.mojo `result_item_bytes` answers 1. A specification above 262144 bytes is refused by the entry in words (a control stream of a few hundred lines writes a few kilobytes)."
+    }
+  ]
+}
