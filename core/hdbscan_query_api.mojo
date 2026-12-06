@@ -18,6 +18,13 @@ comptime HDBSCAN_QUERY_ALL_POINTS = 4
 comptime HDBSCAN_QUERY_PREPARE = 5
 #: Release a snapshot handle (one integer); quiet for a released handle.
 comptime HDBSCAN_QUERY_RELEASE = 6
+#: Audit lane AUDIT-P3-M-HDB (2026-12-06): the snapshot KIND (a PREPARE plan's `kind`, never an operation) that
+#: serves EVERY query of one fitted state: the union of the three kinds' arrays (membership_vector's set: the rows,
+#: core distances, labels, the tree, the exemplars and their offsets), so approximate_predict, membership_vector and
+#: all_points_membership_vectors read ONE device copy of the training rows and the tree. Taken by a C-form state
+#: (hdbscan/hdbscan_member.mojo `_query_owned`, whose arrays are the state's own, never a caller's); the Python
+#: door's three records still take one snapshot of their own kind each.
+comptime HDBSCAN_QUERY_EVERY = 8
 
 
 @fieldwise_init
@@ -58,13 +65,16 @@ struct HdbscanQueryRequest(Copyable, Movable):
 
     def validate(self, operation: Int) raises:
         var d = self.dimensions.copy()
-        if operation == HDBSCAN_QUERY_APPROXIMATE:
+        if operation == HDBSCAN_QUERY_APPROXIMATE or operation == HDBSCAN_QUERY_EVERY:
             if d.rows < 2 or d.features < 1 or d.edges < 1 or d.condensed < 1 or d.clusters < 0 or self.query_rows < 1:
                 raise Error("hdbscan_approximate_predict: shape refused by name (m=" + String(d.rows)
                     + ", d=" + String(d.features) + ", n_edges=" + String(d.edges)
                     + ", n_clusters=" + String(d.condensed) + ", n_selected="
                     + String(d.clusters) + ", nq=" + String(self.query_rows) + ")")
-            return
+            # HDBSCAN_QUERY_EVERY: approximate_predict's rule, and the soft kinds' too when a soft query can reach
+            # its kernel (a selected cluster: with none, membership_vector returns its empty result before any run)
+            if operation == HDBSCAN_QUERY_APPROXIMATE or d.clusters < 1:
+                return
         var name = String("hdbscan_all_points_membership_vectors") if operation == HDBSCAN_QUERY_ALL_POINTS else String("hdbscan_membership_vector")
         var words: List[Int] = [d.rows, d.features, d.edges, d.condensed, d.clusters, d.exemplars, self.query_rows]
         hdbscan_soft_shape_refusal(name, words)

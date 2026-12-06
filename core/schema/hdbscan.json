@@ -2,18 +2,19 @@
   "family": "HDBSCAN",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "bindings/mojolearn/hdbscan.py HDBSCAN.__init__ (min_cluster_size=5, min_samples=None, cluster_selection_epsilon=0.0, max_cluster_size=0, metric='euclidean', alpha=1.0, cluster_selection_method='eom', allow_single_cluster=False, prediction_data=False, *, numeric_mode=None, device=None): the constructor stores. Fit: bindings/hdbscan_fit_boundary_pack.mojo:53 `hdbscan_fit` (X admitted; `hdbscan_fit_rows`, now also hdbscan/hdbscan_admit.mojo; bindings/hdbscan_fit_boundary_unpack.mojo:141 `hdbscan_fit_settings` in order min_cluster_size, max_cluster_size, min_samples, metric, cluster_selection_method, alpha, cluster_selection_epsilon, prediction_data; the mode; :189 `hdbscan_fit_stage` int() / float() / bool() of the values; the member's NEW words :82-85 of the pack file). The ranges of min_cluster_size, min_samples and alpha are the member entry's own refusals (hdbscan/checks/hdbscan_check.mojo:444-453 exercise them). NEW words: hdbscan/hdbscan_member.mojo (10).",
+  "source": "bindings/mojolearn/hdbscan.py HDBSCAN.__init__ (min_cluster_size=5, min_samples=None, cluster_selection_epsilon=0.0, max_cluster_size=0, metric='euclidean', alpha=1.0, cluster_selection_method='eom', allow_single_cluster=False, prediction_data=False, *, numeric_mode=None, device=None): the constructor stores. Fit: bindings/hdbscan_fit_boundary_pack.mojo:53 `hdbscan_fit` (X admitted; `hdbscan_fit_rows`, now also hdbscan/hdbscan_admit.mojo; bindings/hdbscan_fit_boundary_unpack.mojo:141 `hdbscan_fit_settings` in order min_cluster_size, max_cluster_size, min_samples, metric, cluster_selection_method, alpha, cluster_selection_epsilon, prediction_data; the mode; :189 `hdbscan_fit_stage` int() / float() / bool() of the values; the member's NEW words :82-85 of the pack file). The ranges of min_cluster_size, min_samples and alpha are the member entry's own refusals (hdbscan/checks/hdbscan_check.mojo:444-453 exercise them). NEW words: hdbscan/hdbscan_member.mojo (the door's 10; the C path's 11, word 10 the derived `device given`). The queries: bindings/mojolearn/hdbscan.py:314, :366, :421 and their door bindings/hdbscan_public_lifecycle_pyapi_pack.mojo `hdbscan_public_operation` / `_query`.",
   "estimators": [
     {
       "name": "HDBSCAN",
-      "c_pending": "NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)",
+      "note": "Served through C by lane M-HDB (pass 3): the member's C form (hdbscan/hdbscan_member.mojo THE C FORM) owns labels_, core_distances_, probabilities_ and the prediction data, and serves the module functions hdbscan.approximate_predict / membership_vector / all_points_membership_vectors as this estimator's methods of the same names (the C_LIBRARY_PASS3_SPEC.md HDBX row). Word 10 (derived) tells the member whether the constructor's device was given, for a query's device refusal (core/function_device_fitted.mojo's rule); the Python door packs its own ten words and never reads it.",
       "kind": 0,
       "role": "clusterer",
       "python": "bindings/mojolearn/hdbscan.py",
       "doc": "Hierarchical density-based clustering (HDBSCAN).",
       "signature": ["min_cluster_size", "min_samples", "cluster_selection_epsilon", "max_cluster_size", "metric", "alpha", "cluster_selection_method", "allow_single_cluster", "prediction_data", "*", "numeric_mode", "device"],
-      "words": 10,
+      "words": 11,
       "fixed": {"0": 0.0},
+      "derived_words": {"10": {"any_not_none": ["device"]}},
       "params": [
         {
           "name": "min_cluster_size",
@@ -27,7 +28,7 @@
             "TypeError: mojolearn HDBSCAN: min_cluster_size must be an int, got str",
             "TypeError: mojolearn HDBSCAN: min_cluster_size must be an int, got NoneType"
           ],
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "value": "int",
           "doc": "Smallest group of points that counts as a cluster."
         },
@@ -43,7 +44,7 @@
             "TypeError: mojolearn HDBSCAN: max_cluster_size must be an int, got str",
             "TypeError: mojolearn HDBSCAN: max_cluster_size must be an int, got NoneType"
           ],
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "value": "int",
           "doc": "Largest cluster the excess-of-mass selection may return; 0 means no limit."
         },
@@ -60,7 +61,7 @@
             "TypeError: mojolearn HDBSCAN: min_samples must be an int or None",
             ""
           ],
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "value": "int|None",
           "doc": "Number of neighbors used for the core distance; None means `min_cluster_size`."
         },
@@ -72,7 +73,7 @@
           "spellings": {"euclidean": 1, "l2": 1},
           "enum_text": "mojolearn HDBSCAN: metric must be 'euclidean' (cuML's L2SqrtExpanded, the one fit_hdbscan accepts), got {repr}",
           "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "value": "str|int",
           "doc": "Distance metric; only 'euclidean' (or 'l2')."
         },
@@ -84,7 +85,7 @@
           "spellings": {"eom": 0, "leaf": 1},
           "enum_text": "mojolearn HDBSCAN: cluster_selection_method must be 'eom' or 'leaf', got {repr}",
           "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "value": "str|int",
           "doc": "'eom' selects by excess of mass; 'leaf' selects the leaves of the condensed tree."
         },
@@ -100,7 +101,7 @@
             "TypeError: mojolearn HDBSCAN: alpha must be a real number",
             "TypeError: mojolearn HDBSCAN: alpha must be a real number"
           ],
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "value": "float",
           "doc": "Distance scaling in the robust single linkage."
         },
@@ -119,7 +120,7 @@
           "min": {"value": 0, "inclusive": true, "text": "mojolearn HDBSCAN: cluster_selection_epsilon must be a finite number >= 0, got {repr} (scikit-learn's range)"},
           "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn HDBSCAN: cluster_selection_epsilon must be a finite number >= 0, got {repr} (scikit-learn's range)"},
           "nan_refused": true,
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "value": "float",
           "doc": "A selected cluster born below this distance is merged into its first parent above it."
         },
@@ -135,19 +136,9 @@
             "TypeError: mojolearn HDBSCAN: prediction_data must be a bool",
             "TypeError: mojolearn HDBSCAN: prediction_data must be a bool"
           ],
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "value": "bool",
           "doc": "Keep the condensed tree and build prediction data during `fit`."
-        },
-        {
-          "name": "allow_single_cluster",
-          "type": "truthy",
-          "default": false,
-          "pack": {"word": 4},
-          "kind_texts": ["", "", "", "", ""],
-          "stage": "fit_xy",
-          "value": "bool",
-          "doc": "Allow the result to be a single cluster."
         },
         {
           "name": "numeric_mode",
@@ -155,9 +146,19 @@
           "default": null,
           "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
-          "stage": "fit_xy",
+          "stage": "fit_data",
           "value": "str|None",
           "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "allow_single_cluster",
+          "type": "truthy",
+          "default": false,
+          "pack": {"word": 4},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data",
+          "value": "bool",
+          "doc": "Allow the result to be a single cluster."
         },
         {
           "name": "device",
@@ -171,17 +172,41 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "fit_writes [labels_, core_distances_, probabilities_]: fit output buffers (4.2), the attributes are c_pending"},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "the member's C form keeps labels_, core_distances_ and probabilities_ (blocks FAMILY+6 .. +8) and, with prediction_data, the prediction data and its own copy of X (hdbscan/hdbscan_member.mojo `_fit_owned`). y optional and ignored, as Python's fit(X, y=None) (bindings/mojolearn/hdbscan.py:188), but admitted as the door admits it (bindings/estimator_tabular_boundary_pyapi_unpack.mojo:16-32 `_target`: its rows against X's, a float y's finite scan) by hdbscan/hdbscan_admit.mojo `hdbscan_fit_y` (audit lane AUDIT-P3-M-HDB)"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "I32[n]", "role": "cluster_labels", "note": "y as fit's (bindings/mojolearn/hdbscan.py:215 fit_predict(X, y=None))"},
+        {"name": "approximate_predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+          "note": "the module function hdbscan.approximate_predict(clusterer, points_to_predict, *, device=None) (bindings/mojolearn/hdbscan.py:314) as a method of the fitted state; X is points_to_predict. Output 0 the labels (dst), output 1 the probabilities (the member's call.y). Its UserWarning for a clusterer with no cluster is the state's notice (mojolearn_estimator_notice).",
+          "outputs": [
+            {"name": "labels", "dtype": "I32", "shape": "[n]", "role": "cluster_labels", "doc": "Cluster of each point, -1 where its nearest mutual-reachability neighbor is noise or it falls outside its cluster's lambda range."},
+            {"name": "probabilities", "dtype": "F32", "shape": "[n]", "doc": "Strength of each point's membership in its predicted cluster."}
+          ],
+          "params": [
+            {"name": "device", "type": "enum", "default": null, "pack": {"option": 0}, "spellings": {"cpu": 1, "gpu": 2}, "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "stage": "call", "value": "str|None", "doc": "Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side.", "note": "bindings/device_route_boundary_door.mojo `device_unpack`'s reading (exact 'gpu' / 'cpu', core/device_route.mojo `device_refusal` words); option word 0 = 0 None, 1 'cpu', 2 'gpu'; the member refuses a side that differs from the clusterer's (hdbscan/hdbscan_member.mojo `_device_check`)."}
+          ]},
+        {"name": "membership_vector", "op": "TRANSFORM", "query": 105, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+          "note": "the module function hdbscan.membership_vector(clusterer, points_to_predict, batch_size=4096, *, device=None) (bindings/mojolearn/hdbscan.py:366); query 105 is HDB_QUERY_MEMBERSHIP (MEMBER_BLOCK_FAMILY + 41, hdbscan/hdbscan_member.mojo); c is n_clusters_ (a fitted size: the dst is the documented shape, read n_clusters_ first; with no cluster the result is n x 0 and nothing is written).",
+          "params": [
+            {"name": "batch_size", "type": "number", "default": 4096, "pack": {"option": 0}, "kind_texts": ["", "TypeError: mojolearn membership_vector: batch_size must be an int", "TypeError: mojolearn membership_vector: batch_size must be an int", "TypeError: mojolearn membership_vector: batch_size must be an int", "TypeError: mojolearn membership_vector: batch_size must be an int"], "stage": "call", "value": "int", "doc": "Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive.", "note": "the type refusal of bindings/hdbscan_public_lifecycle_pyapi_unpack.mojo:301; its > 0 refusal is the member's, after the fitted checks as the door orders it (hdbscan/hdbscan_admit.mojo `hdbscan_query_batch`)."},
+            {"name": "device", "type": "enum", "default": null, "pack": {"option": 1}, "spellings": {"cpu": 1, "gpu": 2}, "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "stage": "call", "value": "str|None", "doc": "Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."}
+          ]},
+        {"name": "all_points_membership_vectors", "op": "TRANSFORM", "query": 106, "inputs": [], "output": "F32[s,c]",
+          "note": "the module function hdbscan.all_points_membership_vectors(clusterer, batch_size=4096, *, device=None) (bindings/mojolearn/hdbscan.py:421): no X, the clusterer's own training points; query 106 is HDB_QUERY_ALL_POINTS (MEMBER_BLOCK_FAMILY + 42); s the fit's rows, c n_clusters_ (the dst is the documented shape).",
+          "params": [
+            {"name": "batch_size", "type": "number", "default": 4096, "pack": {"option": 0}, "kind_texts": ["", "TypeError: mojolearn all_points_membership_vectors: batch_size must be an int", "TypeError: mojolearn all_points_membership_vectors: batch_size must be an int", "TypeError: mojolearn all_points_membership_vectors: batch_size must be an int", "TypeError: mojolearn all_points_membership_vectors: batch_size must be an int"], "stage": "call", "value": "int", "doc": "Maximum number of training rows computed per call; rows are independent, so it does not change the result. Must be positive."},
+            {"name": "device", "type": "enum", "default": null, "pack": {"option": 1}, "spellings": {"cpu": 1, "gpu": 2}, "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "stage": "call", "value": "str|None", "doc": "Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."}
+          ]}
       ],
       "attributes": [
-        {"name": "labels_", "c_pending": "AttributeError: mojolearn core C API: labels_ is not served yet (fit output buffer 0 of HDBSCAN's fit: 4.2)", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training point, or -1 for noise."},
-        {"name": "core_distances_", "c_pending": "AttributeError: mojolearn core C API: core_distances_ is not served yet (fit output buffer 1 of HDBSCAN's fit: 4.2)", "shape": "[n]", "dtype": "F32", "doc": "Distance from each point to its min_samples-th nearest neighbor."},
-        {"name": "probabilities_", "c_pending": "AttributeError: mojolearn core C API: probabilities_ is not served yet (fit output buffer 2 of HDBSCAN's fit: 4.2)", "shape": "[n]", "dtype": "F32", "doc": "Strength of each point's membership in its cluster, 0 for noise."},
+        {"name": "labels_", "block": "FAMILY+6", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training point, or -1 for noise."},
+        {"name": "core_distances_", "block": "FAMILY+7", "shape": "[n]", "dtype": "F32", "doc": "Distance from each point to its min_samples-th nearest neighbor."},
+        {"name": "probabilities_", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "Strength of each point's membership in its cluster, 0 for noise."},
         {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters found."},
+        {"name": "n_outliers_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of noise points.", "note": "the door's PACK: n_outliers_ = info[1] of the fit (bindings/hdbscan_fit_boundary_pack.mojo:138; SCALARS = [n_clusters, info[0..4]])"},
+        {"name": "n_boruvka_rounds_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of Boruvka rounds the minimum spanning tree took.", "note": "bindings/hdbscan_fit_boundary_pack.mojo:139"},
+        {"name": "n_condensed_clusters_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters in the condensed tree.", "note": "bindings/hdbscan_fit_boundary_pack.mojo:140"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }
   ],
-  "stages": "X is admitted first, then at least two rows (hdbscan/hdbscan_admit.mojo `hdbscan_fit_rows`), then every parameter's type in the order min_cluster_size, max_cluster_size (exact int), min_samples (int or None), metric and cluster_selection_method (a name in the table, or int() of a code), alpha and cluster_selection_epsilon (int or float, not bool; epsilon finite and >= 0), prediction_data (exact bool), then [the mode], then allow_single_cluster (bool()): all fit_xy. The member's entry refuses min_cluster_size < 2, min_samples beyond the rows and alpha <= 0 in its own words at FIT."
+  "stages": "X is admitted first (its non-finite refusal: hdbscan/hdbscan_admit.mojo `hdbscan_fit_finite`, from the C door's admission: lane M-HDB SHARED NEED), then a given y (its rows against X's, a float y's finite scan: `hdbscan_fit_y`, the same admission: audit lane AUDIT-P3-M-HDB SHARED NEED), then at least two rows (hdbscan/hdbscan_admit.mojo `hdbscan_fit_rows`, the C door's after-FIT_XY step), then every parameter's type in the order min_cluster_size, max_cluster_size (exact int), min_samples (int or None), metric and cluster_selection_method (a name in the table, or int() of a code), alpha and cluster_selection_epsilon (int or float, not bool; epsilon finite and >= 0), prediction_data (exact bool), then the mode, then allow_single_cluster (bool()): all fit_data (lane M-HDB: they were fit_xy, which the C door checks BEFORE the row floor; the Python door refuses the rows first, bindings/hdbscan_fit_boundary_pack.mojo:70-71). The member's entry refuses min_cluster_size < 2, min_samples beyond the rows and alpha <= 0 in its own words at FIT. THE QUERIES (approximate_predict, membership_vector, all_points_membership_vectors): the keywords' types at the call (the reader), then in the member, in the door's order: device, fitted, prediction data, batch_size > 0, the no-cluster notice, the points (empty, finite, width), the empty result, min_samples against the rows (the C door's generic empty-X check is skipped for HDBSCAN's queries: audit lane AUDIT-P3-M-HDB SHARED NEED)."
 }
