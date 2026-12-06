@@ -22,6 +22,8 @@ from core.admitted_input import (
     admitted_cast_f32_words, admitted_cast_f64, admitted_f64_overflow_refuse, ADMITTED_ALL_FINITE,
 )
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 #: The MEMBER dtype codes an array taken as given may carry (core/member_abi.mojo; U8 needs SHARED NEED X4).
 comptime FN_F32 = 0
@@ -187,6 +189,38 @@ def fn_table_call(call_address: Int, operation: Int, addresses: List[Int], ints:
             + " lends none)")
     var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=call_address)[0]
     return native_descriptor_call(call, operation, addresses, ints, floats)
+
+
+def fn_text(address: Int, length: Int) raises -> String:
+    """A TEXT value the call lends by address (its UTF-8 bytes and their count: the layout's `texts`), copied once
+    (the form of core/transport_header.mojo). Address 0 or no bytes: the empty text."""
+    if address == 0 or length <= 0:
+        return String("")
+    var bytes = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=address), length=length)
+    return String(from_utf8=bytes)
+
+
+def fn_widen_u8_i32(src: Int, dst: Int, n: Int):
+    """`n` uint8 words at `src` widened to int32 words at `dst` (a 0/1 mask a kernel writes as bytes, returned
+    through the function surface as int32 until it carries uint8 outputs: SHARED NEED X4). Contiguous element
+    tasks over the host's cores (core/host_predict_threads.mojo's grain); the words do not depend on the split."""
+    if n <= 0:
+        return
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _part(t: Int) {imm src, imm dst, imm n, imm chunk}:
+        var s = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
+        var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # this task's elements
+            d[i] = Int32(s[i])
+
+    if tasks <= 1:
+        _part(0)
+    else:
+        host_parallelize(_part, tasks)
 
 
 def fn_shape_text(dims: List[Int]) -> String:
