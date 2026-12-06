@@ -62,7 +62,14 @@ from bindings.trees_public_forest_door import (
     forest_kind, forest_get_params, forest_config, forest_capture_mode, forest_prediction_engine, forest_key,
     forest_refresh, _rf_derive, _et_derive,
 )
-from core.forest_config_run import ForestConfig, forest_target_need, FOREST_TARGET_ANY, FOREST_FEATURES_REFUSED
+from core.forest_config_run import (
+    ForestConfig, forest_target_need, FOREST_TARGET_ANY, FOREST_FEATURES_REFUSED, FOREST_FEATURES_SQRT,
+    FOREST_FEATURES_LOG2, FOREST_FEATURES_COUNT, FOREST_FEATURES_FRACTION, FOREST_RF_SLOT_MAX_SAMPLES,
+    FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_BOOTSTRAP,
+)
+from core.member_schema import schema_words
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.member_schema_table import SCHEMA_INDEX_RANDOMFORESTCLASSIFIER, SCHEMA_INDEX_RANDOMFORESTREGRESSOR
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.forest_member_run import FM_WORD_OOB, FM_HEAD, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE, FM_FLAG_BORROW
 from core.member_abi import (
@@ -128,7 +135,7 @@ def forest_member_admit_common(model: PythonObject, kind_word: Int, prefix: Stri
         raise Error(config.features.refusal)
     var native = trees_table(run, mode, "_mojolearn_trees" if et else "_mojolearn_rf")
     owner.plan.route = forest_member_route(native, et)
-    var words = forest_member_words(config, classifier, et, mode, engine)
+    var words = forest_member_words(config, classifier, et, mode, engine, kind)
     owner.plan.params = words^
     owner.pins = Python.tuple(native, run)
     return True
@@ -148,9 +155,20 @@ def forest_member_route(native: PythonObject, et: Bool) raises -> DeviceRoute:
 
 
 def forest_member_words(config: ForestConfig, classifier: Bool, et: Bool, mode: String,
-    engine: String) -> List[Float64]:
+    engine: String, kind: String) raises -> List[Float64]:
     """MEMBER_OP_NEW words of core/forest_member_run.mojo from a resolved configuration, fit mode and predict
-    engine (word 10 0: no importance fit unless the caller asks; word 11 the estimator's oob_score)."""
+    engine (word 10 0: no importance fit unless the caller asks; word 11 the estimator's oob_score).
+
+    RandomForestClassifier / RandomForestRegressor (kind rf_*): PACKED BY THE CORE SCHEMA (core/schema/forest.json
+    through core/member_schema.mojo `schema_words`, the C path's packing; lane CAPI, staged schema) from the
+    configuration the constructor admitted (`_cfg` as `forest_config` read it); word 8 is this door's fit mode (the
+    C library is identical-only). DecisionTree* (the RF layout with fixed single-tree arguments and a regressor's
+    image bin count) and ExtraTrees* (the ET layout) keep the per-slot copy below until their own schema entries
+    exist (their family lanes)."""
+    if kind == "rf_classifier" or kind == "rf_regressor":
+        var words = _rf_schema_words(config, classifier, engine)
+        words[8] = 1.0 if mode == "fast" else 0.0
+        return words^
     var slots = len(config.ints)
     var words = List[Float64](capacity=FM_HEAD + 3 * slots)
     words.append(0.0 if classifier else 1.0)
@@ -171,6 +189,72 @@ def forest_member_words(config: ForestConfig, classifier: Bool, et: Bool, mode: 
         words.append(config.floats[k])
         words.append(1.0 if config.bad[k] != 0 else 0.0)
     return words^
+
+
+def _int_slot(mut keys: List[String], mut values: List[SchemaValue], name: String, value: Int):
+    keys.append(name)
+    values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(value), String("")))
+
+
+def _float_slot(mut keys: List[String], mut values: List[SchemaValue], name: String, value: Float64):
+    keys.append(name)
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, value, String("")))
+
+
+def _rf_schema_words(config: ForestConfig, classifier: Bool, engine: String) raises -> List[Float64]:
+    """The RF words from the core schema: each slot's admitted value (the cfg's int / float reading: the float
+    view where the parameter is a float, the int view where it is an int) named as the schema names it; the
+    feature form as its spelling; the criterion as its code. Once per fit / plan."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+
+    # the criterion's spelling of its code (randomforest.py _CLS_CRITERIA / _REG_CRITERIA; the schema's spellings)
+    keys.append(String("criterion"))
+    var spelling = String("gini")
+    if config.criterion == 1:
+        spelling = "entropy"
+    elif config.criterion == 2:
+        spelling = "squared_error"
+    elif config.criterion == 4:
+        spelling = "poisson"
+    elif config.criterion == 5:
+        spelling = "gamma"
+    elif config.criterion == 6:
+        spelling = "inverse_gaussian"
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, spelling^))
+    if len(config.ints) > 16:
+        _float_slot(keys, values, "min_weight_fraction_leaf", config.floats[16])
+    keys.append(String("oob_score"))
+    values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if config.oob_score else 0.0, String("")))
+    _float_slot(keys, values, "max_samples", config.floats[FOREST_RF_SLOT_MAX_SAMPLES])
+    _int_slot(keys, values, "n_estimators", config.ints[3])
+    _int_slot(keys, values, "max_depth", config.ints[4])
+    _int_slot(keys, values, "max_leaves", config.ints[5])
+    keys.append(String("max_features"))
+    if config.features.form == FOREST_FEATURES_SQRT:
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sqrt")))
+    elif config.features.form == FOREST_FEATURES_LOG2:
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("log2")))
+    elif config.features.form == FOREST_FEATURES_COUNT:
+        values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(config.features.count), String("")))
+    elif config.features.form == FOREST_FEATURES_FRACTION:
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, config.features.fraction, String("")))
+    else:
+        values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    _int_slot(keys, values, "n_bins", config.ints[FOREST_RF_SLOT_BINS])
+    _int_slot(keys, values, "min_samples_leaf", config.ints[8])
+    _int_slot(keys, values, "min_samples_split", config.ints[9])
+    _float_slot(keys, values, "min_impurity_decrease", config.floats[10])
+    keys.append(String("bootstrap"))
+    values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if config.ints[FOREST_RF_SLOT_BOOTSTRAP] != 0 else 0.0, String("")))
+    _int_slot(keys, values, "random_state", config.ints[13])
+    _int_slot(keys, values, "n_streams", config.ints[14])
+    _int_slot(keys, values, "max_batch_size", config.ints[15])
+    keys.append(String("inference_engine"))
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, engine.copy()))
+    var packed = schema_words(SCHEMA_INDEX_RANDOMFORESTCLASSIFIER if classifier else SCHEMA_INDEX_RANDOMFORESTREGRESSOR,
+                              keys, values)
+    return packed.words.copy()
 
 
 def forest_member_host_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:

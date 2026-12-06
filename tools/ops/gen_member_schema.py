@@ -21,14 +21,19 @@ THE JSON (one file per family; core/schema/scaler.json is the smallest example, 
                    "fixed_slots": {"<slot>": int},
                    "params": [<in the order the Python door CHECKS them>],
                    "methods": [{"name", "op", "fit_output"?, "inputs", "output"}],
-                   "attributes": [{"name", "block" | "shape_query", "row"? "at"?, "shape", "dtype"}]}]}
-  a param: {"name", "type": ignored | truthy | number | enum | mode | device | refuse_unless_default |
+                   "attributes": [{"name", "block" | "shape_query", "row"? "at"?, "shape", "dtype"}]}],
+   "stages": "<where the Python door raises each stage's checks>"}
+  a param: {"name", "stage": construct | fit | fit_xy | fit_data (WHEN the Python surface raises its checks:
+            the constructor; fit before any data; fit after X and y, before the weights; fit after every data
+            check), "type": ignored | truthy | number | enum | mode | device | refuse_unless_default |
             max_leaves | max_features, "default": JSON value (true/false -> bool, int, float, string, null),
             "kind_texts": [5 texts for a value of kind int, float, bool, text, None; "" = accepted],
             "pack": {"word": i} | {"word_bits": i} | {"slot": k} | {"append_slot": true} (absent: none),
             "truncate": true (number read by Python int()), "none": number (None packs it),
-            "min" / "max": {"value", "inclusive", "text"}, "spellings": {text: code}, "refused": {text: refusal},
-            "enum_text", "refuse_if": "truthy" | "not_none", "refuse_text", "requires": {"param", "text"}}
+            "min" / "max": {"value", "inclusive", "text"}, "nan_refused": true (the door's test is "inside the range", so
+            NaN fails it with the low text; without it NaN passes, as an "outside" test such as alpha < 0), "spellings": {text: code}, "refused": {text: refusal},
+            "enum_text", "refuse_if": "truthy" | "not_none", "refuse_text", "requires": {"param", "text"},
+            "c_refused": {text: refusal} (a spelling Python takes that the C path cannot serve yet)}
   Texts take {repr} {str} {type} {estimator}.
 
 The families are independent units but there are four small files: serial by nature (well under a second).
@@ -50,6 +55,8 @@ READS = {"ignored": "SCHEMA_IGNORED", "truthy": "SCHEMA_TRUTHY", "number": "SCHE
          "max_leaves": "SCHEMA_MAX_LEAVES", "max_features": "SCHEMA_MAX_FEATURES"}
 PACKS = {"word": "SCHEMA_PACK_WORD", "word_bits": "SCHEMA_PACK_WORD_BITS", "slot": "SCHEMA_PACK_SLOT",
          "append_slot": "SCHEMA_PACK_APPEND_SLOT"}
+STAGES = {"construct": "SCHEMA_STAGE_CONSTRUCT", "fit": "SCHEMA_STAGE_FIT", "fit_xy": "SCHEMA_STAGE_FIT_XY",
+          "fit_data": "SCHEMA_STAGE_FIT_DATA"}
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
 
@@ -117,6 +124,8 @@ def check(e):
         if p["name"] in seen:
             raise SchemaError("%s: parameter %s twice" % (where, p["name"]))
         seen.add(p["name"])
+        if p.get("stage") not in STAGES:
+            raise SchemaError("%s: %s: stage %r (construct | fit | fit_xy | fit_data)" % (where, p["name"], p.get("stage")))
         if p.get("type") not in READS:
             raise SchemaError("%s: %s: type %r" % (where, p["name"], p.get("type")))
         if len(p.get("kind_texts", [])) != 5:
@@ -146,6 +155,7 @@ from core.member_schema_types import (
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
     SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES,
     SCHEMA_PACK_NONE, SCHEMA_PACK_WORD, SCHEMA_PACK_WORD_BITS, SCHEMA_PACK_SLOT, SCHEMA_PACK_APPEND_SLOT,
+    SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
 '''
 
@@ -170,6 +180,8 @@ def param_texts(e, p):
             out.append((const_name(e, p, what), p[key]))
     if "requires" in p:
         out.append((const_name(e, p, "REQUIRES"), p["requires"]["text"]))
+    for spelling, refusal in p.get("c_refused", {}).items():
+        out.append((const_name(e, p, "C_REFUSED_" + re.sub(r"[^A-Z0-9]", "_", spelling.upper())), refusal))
     return out
 
 
@@ -187,6 +199,8 @@ def mojo_param(lines, p, v_name, e):
             lines.append("    " + v_name + ".index = %d" % index)
     if p.get("truncate"):
         lines.append("    " + v_name + ".truncate = True")
+    if p.get("nan_refused"):
+        lines.append("    " + v_name + ".nan_refused = True")
     if "none" in p:
         lines.append("    " + v_name + ".none_number = %s" % mojo_float(p["none"]))
     for key, field in (("min", "low"), ("max", "high")):
@@ -210,6 +224,10 @@ def mojo_param(lines, p, v_name, e):
     if "requires" in p:
         lines.append("    " + v_name + ".requires = %s" % mojo_str(p["requires"]["param"]))
         lines.append("    " + v_name + ".requires_text = String(%s)" % const_name(e, p, "REQUIRES"))
+    lines.append("    " + v_name + ".stage = %s" % STAGES[p["stage"]])
+    for text in p.get("c_refused", {}):
+        lines.append("    " + v_name + ".c_refused.append(%s)" % mojo_str(text))
+        lines.append("    " + v_name + ".c_refused_texts.append(String(%s))" % const_name(e, p, "C_REFUSED_" + re.sub(r"[^A-Z0-9]", "_", text.upper())))
     lines.append("    e.params.append(" + v_name + "^)")
 
 
@@ -277,7 +295,7 @@ def c_text(estimators):
         out.append("#define MOJOLEARN_EST_%s_PARAMS %d" % (n, len(e["params"])))
         out.append("/* %s parameters:" % e["name"])
         for p in e["params"]:
-            out.append(" *   %-26s %-22s default %s" % (p["name"], p["type"], json.dumps(p.get("default"))))
+            out.append(" *   %-26s %-22s %-9s default %s" % (p["name"], p["type"], p["stage"], json.dumps(p.get("default"))))
         out.append(" * %s methods:" % e["name"])
         for m in e["methods"]:
             fo = (" fit_output " + m["fit_output"]) if "fit_output" in m else ""
