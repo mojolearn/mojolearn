@@ -434,6 +434,23 @@ extern "C" {
 #define MOJOLEARN_OUTPUT_SELF 0
 #define MOJOLEARN_OUTPUT_ROWS 1
 #define MOJOLEARN_OUTPUT_SCALAR 2
+/* ABI 9: the method's outputs are kept in a RESULT handle (mojolearn_member_call_named's *result; read by name with
+ * mojolearn_result_get): data-sized outputs (radius_neighbors) */
+#define MOJOLEARN_OUTPUT_RESULT 3
+/* The STAGE of a parameter's checks (the manifest's "stages"; capi/mojolearn_estimators.h lists each parameter's):
+ * where its refusal is raised (the "STAGES" paragraph below). */
+#define MOJOLEARN_STAGE_CONSTRUCT 0
+#define MOJOLEARN_STAGE_FIT 1
+#define MOJOLEARN_STAGE_FIT_XY 2
+#define MOJOLEARN_STAGE_FIT_DATA 3
+#define MOJOLEARN_STAGE_FIT_X 4
+#define MOJOLEARN_STAGE_CALL 5
+/* How a SCORE method is answered (the manifest's "scores", a method's "score"): the member's own score, or the core's
+ * predict then accuracy / R^2 / R^2 with sample_weight (mojolearn_member_call SCORE). */
+#define MOJOLEARN_SCORE_MEMBER 0
+#define MOJOLEARN_SCORE_ACCURACY 1
+#define MOJOLEARN_SCORE_R2 2
+#define MOJOLEARN_SCORE_R2_WEIGHTED 3
 /* What the output's numbers are: values; class codes (map them back to the caller's labels); cluster numbers
  * from 0 (a language numbering from 1 adds 1). */
 #define MOJOLEARN_ROLE_VALUES 0
