@@ -347,7 +347,8 @@ def rfe_step_count(d: Int, is_fraction: Bool, fraction: Float64, count: Int) rai
     return step
 
 
-@always_inline  # the pack never crosses a call (core/preprocessing_program.mojo prep_program_stage, nfix 2026-12-06)
+# the Int pack never crosses a call (core/preprocessing_program.mojo prep_program_stage, nfix 2026-12-06)
+@always_inline
 def _cls_stage(mut prog: ClsProgram, op: Int, total: Int, *params: Int):
     # `_Prog.stage`: op, total, the parameters, zero padding.
     var words = List[Int](capacity=len(params))
