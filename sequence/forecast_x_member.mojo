@@ -1,0 +1,1201 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE FORECAST_X MEMBER (family 58 `MEMBER_FAMILY_FORECAST_X`; lane P3-N-FCST, C_LIBRARY_PASS3_SPEC.md 5.1 and row
+N-FCST of 7.1): the forecasters that had no C form, as one member entry, `forecast_x_member_v2`, compiled into the C
+library and the Mojo API. It runs the family's EXISTING typed RUN over the entry its route names (tsa/
+forecast_x_rows.mojo: the x_sequence glue entry for kinds 0-5, the Holt-Winters operations entry for kind 6), the same
+entries and argument words the Python doors use, so the same kernels and the same bits:
+
+  kind 0 CrostonClassic, 1 CrostonOptimized, 2 CrostonSBA   sequence/xseq_forecast_run.mojo `forecast_run_croston*`
+                                                              (bindings/xseq_forecast_native_door.mojo _croston_fit /
+                                                              _croston_predict / _forecast_operation)
+  kind 3 GARCH                                                `forecast_run_garch*` (the door's _garch_fit and the
+                                                              GARCH branch of _forecast_operation)
+  kind 4 VAR (and its VARResults)                             XS_VAR_FIT / XS_VAR_FORECAST + core/xseq_marshal.mojo
+                                                              `xseq_var_blocks` (bindings/forecast_matrix_pyapi_door
+                                                              .mojo _var_fit / _var_forecast / _var_publish)
+  kind 5 STL (and its DecomposeResult)                        XS_STL (forecast_matrix_pyapi_door.mojo _stl_initialize /
+                                                              _stl_fit)
+  kind 6 ExponentialSmoothing                                 core/tsa_hw_run.mojo (bindings/tsa_hw_native_door.mojo
+                                                              hw_fit / hw_forecast / hw_predict / hw_score /
+                                                              hw_component, the resident query of a GPU route)
+
+ONE BODY (AGENTS.md "One body per operation"): every kernel call, word list, refusal text that a core RUN function
+already raises (`forecast_run_croston_check_n`, `_check_h`, `forecast_run_garch_check_n`, `_check_finite`,
+`_horizon`, `_words`) and every derived array (`xseq_var_blocks`, `xseq_column_copy_f32` / `_i64`,
+`hw_component_gather`) is the one the Python door calls. What lived ONLY in a Python door (VAR / STL / Holt-Winters
+argument refusals, the STL default smoother lengths, GARCH's refit on a longer forecast, Holt-Winters' result shapes)
+is written here once, in the door's words; the doors switch to this member in the Python pass (C_LIBRARY_PASS3_SPEC.md
+7.4) and their copies go then. Nothing in a kernel changes: no bits change.
+
+THE C FORMS (core/schema/forecast_x.json):
+  * a series y is SERIES x OBSERVATIONS (y.rows the series, y.cols the observations): Croston and GARCH fit(y). A
+    one-series Python input (n_obs,) is one row here; Python's one-series results squeeze that row away, the C results
+    keep it (1 x ...), as the theta / ETS members' C form.
+  * the constructor's `endog` (VAR, STL, ExponentialSmoothing) is an ARRAY parameter the core lends at every FIT as
+    `call.y` (core/member_host_door.mojo `_aux_lend`, MEMBER_SEEDS_LENT; schema "aux_lent"): its own rows x cols
+    (VAR: observations x variables; STL / ExponentialSmoothing: series x observations, a vector one series).
+  * a method's keywords arrive as option words (MEMBER_FIT_OPTIONS, `call.params`); a call with no keyword carries
+    none and the member applies Python's defaults (a required keyword missing is Python's argument TypeError).
+  * an X-less method (Croston predict(h), GARCH forecast(horizon), the Holt-Winters queries) reads no X; Python's
+    "Unused" X of Croston's predict is ignored, as Python ignores it.
+  * PREDICT queries (MEMBER_FAMILY_QUERY, `call.block`), ExponentialSmoothing only: FX_QUERY_HW_FORECAST 1
+    forecast(h, index), _SCORE 2 score(index), _LEVEL 3 / _TREND 4 / _SEASON 5 get_level / get_trend / get_season
+    (index); its plain PREDICT is predict(start, end, index).
+
+FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 the stored series; no IMPORT: save / load is lane S1's):
+  MEMBER_BLOCK_SCALARS  float64 x 7: [kind, series (VAR: neqs), observations, w3, w4, w5, w6]
+                        (VAR: w3 k_ar, w4 k_trend, w5 nobs, w6 df_resid; ExponentialSmoothing: w3 seasonal_periods)
+  FAMILY      the stored series as the fit read it: Croston none (0 rows), GARCH y (series x n), VAR endog (n x k),
+              STL `observed` (series x n), ExponentialSmoothing endog (ts_num x n)
+  FAMILY+1..  by kind (`_export`): Croston +1 mean_ (s x 1); GARCH +1 params_ (s x (2+p+o+q)), +2
+              conditional_volatility_ (s x n), +3 loglikelihood_ (s x 1), +4 n_iter_ (s x 1 int64); VAR +1 params
+              (m x k), +2 coefs ((k_ar * k) x k: coefs[i] stacked), +3 intercept (k x 1), +4 sigma_u (k x k), +5 resid
+              (nobs x k), +6 fittedvalues (nobs x k); STL +1 seasonal, +2 trend, +3 resid, +4 weights (s x n each);
+              ExponentialSmoothing +1 level_, +2 trend_, +3 season_ (ts_num x (n - seasonal_periods), series-major,
+              made at their first EXPORT after a fit, as Python's lazy `__getattr__`), +4 sse_, +5 alpha_, +6 beta_,
+              +7 gamma_ (ts_num x 1 float32), +8 n_iter_, +9 criterion_ (ts_num x 1 int32).
+
+THE STATE is OWNED here, in a process-wide store of fixed chunks (core/shared_slot.mojo), as the theta / ETS member's:
+a slot never moves; the store's lock covers only mint, free and the handle lookup. ONE STATE, ONE THREAD (the C
+library's THREADS rule, capi/mojolearn_core.h): GARCH's refit inside forecast and ExponentialSmoothing's lazy
+components and resident copy are written by the call that reads them. The GPU resident copy of the Holt-Winters
+components (TSA_HAS_RESIDENT routes, as the Python door's `_hw_mint`) is minted at the first query after a fit, kept
+with the state and released by the next fit and by FREE through the state's own route.
+
+Cost (AGENTS.md "Care"): every refusal and option read is once per public call; the series copies are one memcpy per
+fit (the Python doors keep their own copy too: `_y`, `_endog`, `_data`); no loop over rows is added beside the
+kernels' own. The few host loops here are publication loops over one result (one task per call), as the doors'.
+"""
+from std.sys.info import size_of
+from std.math import ceil
+from std.memory import unsafe_memcpy
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
+    MEMBER_GIL_DOOR, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
+    member_call_from_spans, member_unsupported,
+)
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.host_finite_scan import host_all_finite_f32
+from core.entry_table import entry_ref_call
+from core.xseq_entry_table import XS_VAR_FIT, XS_VAR_FORECAST, XS_STL
+from core.xseq_marshal import xseq_var_blocks, xseq_column_copy_f32, xseq_column_copy_i64
+from core.tsa_hw_run import (
+    tsa_hw_fit_run, tsa_hw_forecast_run, tsa_hw_predict_run, tsa_hw_resident_prepare_run,
+    tsa_hw_resident_release_run, tsa_hw_query_resident_run, tsa_hw_route_fits, tsa_hw_route_resident,
+)
+from sequence.xseq_forecast_run import (
+    forecast_run_croston_check_n, forecast_run_croston_check_h, forecast_run_croston, forecast_run_croston_forecast,
+    forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_horizon, forecast_run_garch_words,
+    forecast_run_garch,
+)
+from tsa.tsa_hw_run import hw_component_gather
+
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+# The kinds (core/schema/forecast_x.json "kind"; NEW word 0).
+comptime FX_KIND_CROSTON_CLASSIC = 0
+comptime FX_KIND_CROSTON_OPTIMIZED = 1
+comptime FX_KIND_CROSTON_SBA = 2
+comptime FX_KIND_GARCH = 3
+comptime FX_KIND_VAR = 4
+comptime FX_KIND_STL = 5
+comptime FX_KIND_HW = 6
+comptime FX_KIND_COUNT = 7
+# The PREDICT queries of ExponentialSmoothing (core/schema/forecast_x.json "query").
+comptime FX_QUERY_HW_FORECAST = 1
+comptime FX_QUERY_HW_SCORE = 2
+comptime FX_QUERY_HW_LEVEL = 3
+comptime FX_QUERY_HW_TREND = 4
+comptime FX_QUERY_HW_SEASON = 5
+comptime _SCALAR_WORDS = 7
+comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _HW = "mojolearn ExponentialSmoothing: "
+comptime _INT_MAX = 9223372036854775807
+
+
+struct ForecastXSlot(Copyable, Movable, Defaultable):
+    """One state. The float32 result lists b1 .. b6 hold, by kind (module note FITTED BLOCKS): Croston b1 mean_;
+    GARCH b1 params_, b2 info rows (s x 4), b3 conditional_volatility_, b4 the stored forecast (s x fh), b5
+    loglikelihood_; VAR b1 params, b2 sigma_u, b3 resid, b4 intercept, b5 coefs, b6 fittedvalues; STL b1 seasonal, b2
+    trend, b3 weights, b4 resid; ExponentialSmoothing b1 the packed time-major components (3 x cl), b2 the statistics
+    (sse, alpha, beta, gamma: 4 x ts_num), b3 / b4 / b5 the series-major level_ / trend_ / season_ (made at their first
+    EXPORT). `i32` ExponentialSmoothing's flags (n_iter, criterion: 2 x ts_num); `i64` GARCH's n_iter_."""
+    var generation: Int
+    var live: Bool
+    var kind: Int
+    var fitted: Bool
+    var words: List[Float64]
+    var series: List[Float32]
+    var batch: Int
+    var n: Int
+    var b1: List[Float32]
+    var b2: List[Float32]
+    var b3: List[Float32]
+    var b4: List[Float32]
+    var b5: List[Float32]
+    var b6: List[Float32]
+    var i32: List[Int32]
+    var i64: List[Int64]
+    # GARCH: the stored forecast's horizon (Python's `_fc` width); VAR: the lag order p; HW: seasonal_periods
+    var width: Int
+    # ExponentialSmoothing: which of level_ / trend_ / season_ were made since the fit (bits 1, 2, 4)
+    var made: Int
+    # ExponentialSmoothing on a TSA_HAS_RESIDENT route: the resident components' handle (0 none)
+    var resident: Int
+    var scalars: List[Float64]
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.kind = 0
+        self.fitted = False
+        self.words = List[Float64]()
+        self.series = List[Float32]()
+        self.batch = 0
+        self.n = 0
+        self.b1 = List[Float32]()
+        self.b2 = List[Float32]()
+        self.b3 = List[Float32]()
+        self.b4 = List[Float32]()
+        self.b5 = List[Float32]()
+        self.b6 = List[Float32]()
+        self.i32 = List[Int32]()
+        self.i64 = List[Int64]()
+        self.width = 0
+        self.made = 0
+        self.resident = 0
+        self.scalars = List[Float64]()
+
+
+struct ForecastXStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[ForecastXSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        # Side-effect-free even when the process slot's initializers race.
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[ForecastXSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+# V1 (lane P3-N-FCST): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
+comptime _STORE = SharedSlot[ForecastXStore, "MojolearnForecastXMemberStoreV1", 1]
+
+comptime _SlotP = MutPointer[ForecastXSlot, MutUntrackedOrigin]
+comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    # Under the store's lock; a chunk never grows, so the address stays valid.
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ForecastXSlot]()
+
+
+def _drop_results(slot: _SlotP):
+    """Every fitted list of the state (the series and the scalars included); the resident handle is the caller's."""
+    slot[].fitted = False
+    slot[].series = List[Float32]()
+    slot[].batch = 0
+    slot[].n = 0
+    slot[].b1 = List[Float32]()
+    slot[].b2 = List[Float32]()
+    slot[].b3 = List[Float32]()
+    slot[].b4 = List[Float32]()
+    slot[].b5 = List[Float32]()
+    slot[].b6 = List[Float32]()
+    slot[].i32 = List[Int32]()
+    slot[].i64 = List[Int64]()
+    slot[].width = 0
+    slot[].made = 0
+    slot[].scalars = List[Float64]()
+
+
+def _release_resident(slot: _SlotP, call: _CallP) raises:
+    """Return the Holt-Winters resident components through the state's own route (the entry that minted them: a
+    state's route is fixed at its construction). Once per refit or free of a state that minted them."""
+    if slot[].resident != 0:
+        var handle = slot[].resident
+        slot[].resident = 0
+        tsa_hw_resident_release_run(call[].route, handle)
+
+
+def _mint(var words: List[Float64]) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live forecaster member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[ForecastXSlot](length=_CHUNK, fill=ForecastXSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _SlotP(unsafe_from_address=_slot_address(index))
+        slot[].generation += 1
+        slot[].live = True
+        slot[].kind = Int(words[0])
+        _drop_results(slot)
+        slot[].resident = 0
+        slot[].words = words^
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int) raises -> Int:
+    """The slot address of a live handle; a stale or foreign handle is refused, never read."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _SlotP(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _free(handle: Int, call: _CallP) raises:
+    """FREE: the resident copy returned through the state's route (outside the store's lock: a device call), then
+    the slot released under the lock."""
+    var slot = _SlotP(unsafe_from_address=_lookup(handle))
+    _release_resident(slot, call)
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if slot[].live and slot[].generation == handle // _INDEX_SPAN:
+            slot[].live = False
+            slot[].words = List[Float64]()
+            _drop_results(slot)
+            store[].free.append(index)
+    finally:
+        shared_slot_unlock(lock)
+
+
+# ---------------------------------------------------------------- shared readings
+
+
+def _class(kind: Int) -> String:
+    """The public class of a kind (Croston's three: `{estimator}`, the class the caller made, which the C library
+    fills on the raise edge: lane AUDIT-P3-M-FCST SHARED NEED A)."""
+    if kind == FX_KIND_GARCH:
+        return "GARCH"
+    if kind == FX_KIND_VAR:
+        return "VAR"
+    if kind == FX_KIND_STL:
+        return "STL"
+    if kind == FX_KIND_HW:
+        return "ExponentialSmoothing"
+    return "{estimator}"
+
+
+def _croston(kind: Int) -> Bool:
+    return kind == FX_KIND_CROSTON_CLASSIC or kind == FX_KIND_CROSTON_OPTIMIZED or kind == FX_KIND_CROSTON_SBA
+
+
+def _options(call: _CallP) -> Int:
+    """The number of this call's option words (MEMBER_FIT_OPTIONS: the method's keywords packed by the schema, every
+    keyword of the method with its default when any was given), 0 when it carries none."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
+        return 0
+    return call[].param_count
+
+
+@always_inline
+def _option(call: _CallP, k: Int) -> Float64:
+    return _F64P(unsafe_from_address=call[].params)[k]
+
+
+def _option_int(call: _CallP, k: Int, default: Int) -> Int:
+    """Option word k as Python's int (the schema truncated it), or `default` when the call carries no options."""
+    if _options(call) <= k:
+        return default
+    return Int(_option(call, k))
+
+
+def _query(call: _CallP) -> Int:
+    """The PREDICT query of this call (MEMBER_FAMILY_QUERY: `call.block`), 0 none."""
+    if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        return 0
+    return call[].block
+
+
+def _whole(call: _CallP, estimator: String) raises:
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
+
+
+def _dense_in(view: MemberMatrix, what: String, estimator: String) raises:
+    if not view.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
+
+
+def _dst(call: _CallP, rows: Int, cols: Int, method: String) raises:
+    """The output buffer of a method writing rows x cols float32 (a vector of `rows * cols` values is taken in
+    either orientation: one row or one column): refused in words otherwise."""
+    ref d = call[].dst
+    var host = d.home == MEMBER_HOME_HOST and d.dtype == MEMBER_F32 and d.offset == 0
+    var dense = d.stride == d.cols or d.rows <= 1
+    var exact = d.rows == rows and d.cols == cols
+    var vector = (rows == 1 or cols == 1) and (d.rows == 1 or d.cols == 1) and d.rows * d.cols == rows * cols
+    if not host or not dense or not (exact or vector) or (rows * cols > 0 and d.data == 0):
+        raise Error("ValueError: " + method + " writes " + String(rows) + " x " + String(cols)
+            + " float32 values; the output buffer is " + String(d.rows) + " x " + String(d.cols))
+
+
+def _copy(src: Int, dst: Int, count: Int):
+    if count > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=src), count=count)
+
+
+def _keep_series(slot: _SlotP, view: MemberMatrix):
+    """The state's own copy of the series the fit read (dense rows x cols float32): one memcpy per fit, as the doors
+    keep theirs (`_y`, `_endog`, `_data`)."""
+    var count = view.rows * view.cols
+    var words = List[Float32](length=count, fill=0.0)
+    _copy(view.data, Int(words.unsafe_ptr()), count)
+    slot[].series = words^
+
+
+def _scalars(slot: _SlotP, w3: Int, w4: Int, w5: Int, w6: Int):
+    slot[].scalars = [Float64(slot[].kind), Float64(slot[].batch), Float64(slot[].n), Float64(w3), Float64(w4),
+                      Float64(w5), Float64(w6)]
+
+
+def _no_attribute(estimator: String, name: String) -> String:
+    """Python's refusal of an attribute the object does not have (before its fit, or the fit's result object's
+    attribute asked of the estimator): "'<Class>' object has no attribute '<name>'"."""
+    return "AttributeError: '" + estimator + "' object has no attribute '" + name + "'"
+
+
+# ---------------------------------------------------------------- Croston (kinds 0-2)
+
+
+def _croston_fit(slot: _SlotP, call: _CallP) raises:
+    """fit(y, X=None) (bindings/xseq_forecast_native_door.mojo `_croston_fit`): X refused in the door's words; the
+    series checked by the RUN's own check; one `forecast_run_croston` (the variant is the kind)."""
+    var estimator = String("Croston")
+    _whole(call, estimator)
+    if call[].x.rows > 0:
+        raise Error("NotImplementedError: Croston: exogenous regressors are not supported (nor in the reference)")
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a Croston member fits without sample weights")
+    if not call[].y.given():
+        raise Error("TypeError: _Croston.fit() missing 1 required positional argument: 'y'")
+    _dense_in(call[].y, "the series y (series x observations)", estimator)
+    var batch = call[].y.rows
+    var n = call[].y.cols
+    _drop_results(slot)
+    forecast_run_croston_check_n(n)
+    var mean = List[Float32](length=batch, fill=0.0)
+    forecast_run_croston(call[].route.entry, call[].y.data, Int(mean.unsafe_ptr()), batch, n, slot[].kind)
+    slot[].b1 = mean^
+    slot[].batch = batch
+    slot[].n = n
+    _scalars(slot, 0, 0, 0, 0)
+    slot[].fitted = True
+
+
+def _croston_predict(slot: _SlotP, call: _CallP, method: String) raises:
+    """predict(h, X=None, level=None) (`_croston_predict`; `level` is the schema's refusal, X Python's "Unused"):
+    every row of the forecast its series' mean."""
+    if _options(call) < 1:
+        raise Error("TypeError: _Croston." + method + "() missing 1 required positional argument: 'h'")
+    if not slot[].fitted:
+        # Python's guard before the arguments are read (bindings/xseq_forecast_native_door.mojo `xseq_forecast` step
+        # 3: `classical_require_fitted`, classical_exceptions_door.mojo:82, with type(model).__name__)
+        raise Error("NotFittedError: This {estimator} instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using predict.")
+    var h = Int(_option(call, 0))
+    forecast_run_croston_check_h(h)
+    _dst(call, slot[].batch, h, "Croston." + method)
+    if h > 0:
+        forecast_run_croston_forecast(call[].route.entry, Int(slot[].b1.unsafe_ptr()), call[].dst.data,
+                                      slot[].batch, h)
+
+
+# ---------------------------------------------------------------- GARCH (kind 3)
+
+
+def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: Int) raises:
+    """The door's `_garch_fit` after its admission: the checks, the fit and forecast at `max(1, horizon)`, and the
+    published attributes. `y` is series-major batch x n float32 (the caller's, or the state's stored series on a
+    refit: copied first, so the state's own list may be replaced below)."""
+    forecast_run_garch_check_n(n)
+    forecast_run_garch_check_finite(host_all_finite_f32(_F32P(unsafe_from_address=y), batch * n))
+    var h = forecast_run_garch_horizon(horizon)
+    ref w = slot[].words
+    var p = Int(w[1])
+    var o = Int(w[2])
+    var q = Int(w[3])
+    var k = 1 + p + o + q
+    var params = List[Float32](length=batch * (1 + k), fill=0.0)
+    var info = List[Float32](length=batch * 4, fill=0.0)
+    var sigma = List[Float32](length=batch * n, fill=0.0)
+    var forecast = List[Float32](length=batch * h, fill=0.0)
+    var words = forecast_run_garch_words(batch, n, h, p, o, q, w[4] != 0.0)
+    forecast_run_garch(call[].route.entry, y, Int(params.unsafe_ptr()), Int(info.unsafe_ptr()),
+                       Int(sigma.unsafe_ptr()), Int(forecast.unsafe_ptr()), words)
+    var loglik = List[Float32](length=batch, fill=0.0)
+    var iterations = List[Int64](length=batch, fill=Int64(0))
+    xseq_column_copy_f32(_F32P(unsafe_from_address=Int(info.unsafe_ptr())),
+                         _F32P(unsafe_from_address=Int(loglik.unsafe_ptr())), batch, 4, 0)
+    xseq_column_copy_i64(_F32P(unsafe_from_address=Int(info.unsafe_ptr())),
+                         _I64P(unsafe_from_address=Int(iterations.unsafe_ptr())), batch, 4, 1)
+    slot[].b1 = params^
+    slot[].b2 = info^
+    slot[].b3 = sigma^
+    slot[].b4 = forecast^
+    slot[].b5 = loglik^
+    slot[].i64 = iterations^
+    slot[].width = h
+    slot[].batch = batch
+    slot[].n = n
+    _scalars(slot, p, o, q, 0)
+    slot[].fitted = True
+
+
+def _garch_fit(slot: _SlotP, call: _CallP) raises:
+    """fit(y, horizon=1) (`_garch_fit`): the series kept (Python's `_y`, read again by a longer forecast)."""
+    var estimator = String("GARCH")
+    _whole(call, estimator)
+    if call[].x.rows > 0:
+        raise Error("TypeError: GARCH.fit() takes a series y and no X")
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a GARCH member fits without sample weights")
+    if not call[].y.given():
+        raise Error("TypeError: GARCH.fit() missing 1 required positional argument: 'y'")
+    _dense_in(call[].y, "the series y (series x observations)", estimator)
+    var batch = call[].y.rows
+    var n = call[].y.cols
+    var horizon = _option_int(call, 0, 1)
+    _drop_results(slot)
+    _keep_series(slot, call[].y)
+    # `_garch_run` reads the kept series and replaces only the result lists
+    _garch_run(slot, call, Int(slot[].series.unsafe_ptr()), batch, n, horizon)
+
+
+def _garch_forecast(slot: _SlotP, call: _CallP) raises:
+    """forecast(horizon=1) (the GARCH branch of `_forecast_operation`): the stored forecast's first `horizon` columns
+    (Python's `forecast[:, :h]`, so a horizon <= 0 is the slice's: 0 gives no column, -j drops the last j); a horizon
+    longer than the stored one refits the stored series at that horizon first, as Python does."""
+    if not slot[].fitted:
+        raise Error("AttributeError: GARCH: call fit() before forecast()")
+    var h = _option_int(call, 0, 1)
+    if h > slot[].width:
+        # the stored series refitted at the longer horizon (the door's `_garch_fit(model, fields, (y, h))`): every
+        # fitted attribute is replaced, as Python's; the series itself is read, never replaced
+        _garch_run(slot, call, Int(slot[].series.unsafe_ptr()), slot[].batch, slot[].n, h)
+    var width = h if h >= 0 else max(0, slot[].width + h)
+    width = min(width, slot[].width)
+    _dst(call, slot[].batch, width, "GARCH.forecast")
+    var src = Int(slot[].b4.unsafe_ptr())
+    for s in range(slot[].batch):  # native result publication: one row per series
+        _copy(src + s * slot[].width * 4, call[].dst.data + s * width * 4, width)
+
+
+# ---------------------------------------------------------------- VAR (kind 4)
+
+
+def _var_fit(slot: _SlotP, call: _CallP) raises:
+    """VAR(endog).fit(maxlags=1, method='ols', ic=None, trend='c') (bindings/forecast_matrix_pyapi_door.mojo
+    `_var_fit` and `_var_publish`): ic / method / trend are refused by the schema in the door's words; endog is the
+    constructor's array, lent as `call.y` (n_obs x n_variables). Python returns a VARResults; the C state answers its
+    attributes and its forecast."""
+    var estimator = String("VAR")
+    _whole(call, estimator)
+    if call[].x.rows > 0 or call[].weights.rows > 0:
+        raise Error("TypeError: VAR.fit() takes no data: endog is the constructor's")
+    if not call[].y.given() or call[].y.cols < 1:
+        raise Error("ValueError: VAR: endog must be (n_obs, n_variables)")
+    _dense_in(call[].y, "endog (n_obs x n_variables)", estimator)
+    var p = _option_int(call, 0, 1)
+    var kt = _option_int(call, 1, 1)
+    var n = call[].y.rows
+    var k = call[].y.cols
+    if p < 0 or p >= n:
+        raise Error("ValueError: VAR.fit needs a matrix with 0 <= maxlags < observations")
+    var m = k * p + kt
+    var rows = n - p
+    _drop_results(slot)
+    _keep_series(slot, call[].y)
+    var params = List[Float32](length=m * k, fill=0.0)
+    var sigma = List[Float32](length=k * k, fill=0.0)
+    var resid = List[Float32](length=rows * k, fill=0.0)
+    var addresses: List[Int] = [Int(slot[].series.unsafe_ptr()), Int(params.unsafe_ptr()), Int(sigma.unsafe_ptr()),
+                                Int(resid.unsafe_ptr())]
+    var ints: List[Int] = [n, k, p, kt]
+    var code = entry_ref_call(call[].route.entry, XS_VAR_FIT, addresses, ints, List[Float64]())
+    if code:
+        _drop_results(slot)
+        raise Error("LinAlgError: VAR.fit: the lagged design is rank deficient (Cholesky pivot of column "
+            + String(code - 1) + ")")
+    var intercept = List[Float32](length=k, fill=0.0)
+    var coefs = List[Float32](length=p * k * k, fill=0.0)
+    var fitted = List[Float32](length=rows * k, fill=0.0)
+    xseq_var_blocks(_F32P(unsafe_from_address=Int(params.unsafe_ptr())),
+                    _F32P(unsafe_from_address=Int(slot[].series.unsafe_ptr())),
+                    _F32P(unsafe_from_address=Int(resid.unsafe_ptr())),
+                    _F32P(unsafe_from_address=Int(intercept.unsafe_ptr())),
+                    _F32P(unsafe_from_address=Int(coefs.unsafe_ptr())),
+                    _F32P(unsafe_from_address=Int(fitted.unsafe_ptr())), p, kt, k, rows)
+    slot[].b1 = params^
+    slot[].b2 = sigma^
+    slot[].b3 = resid^
+    slot[].b4 = intercept^
+    slot[].b5 = coefs^
+    slot[].b6 = fitted^
+    slot[].batch = k
+    slot[].n = n
+    slot[].width = p
+    _scalars(slot, p, kt, rows, rows - m)
+    slot[].fitted = True
+
+
+def _var_forecast(slot: _SlotP, call: _CallP) raises:
+    """VARResults.forecast(y, steps) (`_var_forecast`): `steps` ahead from the last k_ar rows of X (the history,
+    rows x neqs float32); dst steps x neqs."""
+    if not slot[].fitted:
+        # Python's VAR has no forecast; its VARResults (fit's result) has
+        raise Error(_no_attribute("VAR", "forecast"))
+    if not call[].x.given():
+        raise Error("TypeError: VARResults.forecast() missing 1 required positional argument: 'y'")
+    if _options(call) < 1:
+        raise Error("TypeError: VARResults.forecast() missing 1 required positional argument: 'steps'")
+    _whole(call, "VAR")
+    _dense_in(call[].x, "the history y (rows x neqs)", "VAR")
+    var steps = Int(_option(call, 0))
+    var k = slot[].batch
+    var p = slot[].width
+    var kt = Int(slot[].scalars[4])
+    if steps < 0 or call[].x.cols != k or call[].x.rows < p:
+        raise Error("ValueError: VAR forecast requires nonnegative steps and sufficient history columns/rows")
+    _dst(call, steps, k, "VARResults.forecast")
+    var history = call[].x.data + (call[].x.rows - p) * k * 4
+    var addresses: List[Int] = [history, Int(slot[].b1.unsafe_ptr()), call[].dst.data]
+    var ints: List[Int] = [k, p, kt, steps]
+    _ = entry_ref_call(call[].route.entry, XS_VAR_FORECAST, addresses, ints, List[Float64]())
+
+
+# ---------------------------------------------------------------- STL (kind 5)
+
+
+def _stl_fit(slot: _SlotP, call: _CallP) raises:
+    """STL(endog, ...).fit(inner_iter=None, outer_iter=None) (`_stl_fit`): the plan words in the door's order, one
+    XS_STL; Python returns a DecomposeResult (observed, seasonal, trend, resid, weights), the C state answers them."""
+    var estimator = String("STL")
+    _whole(call, estimator)
+    if call[].x.rows > 0 or call[].weights.rows > 0:
+        raise Error("TypeError: STL.fit() takes no data: endog is the constructor's")
+    if not call[].y.given() or call[].y.cols < 1:
+        raise Error("ValueError: STL: endog must be (n_obs,) or (batch_size, n_obs)")
+    _dense_in(call[].y, "endog (series x observations)", estimator)
+    ref w = slot[].words
+    var robust = w[10] != 0.0
+    # inner_iter (option 0, given flag 1), outer_iter (option 2, given flag 3): None is statsmodels' default
+    var inner = 2 if robust else 5
+    var outer = 15 if robust else 0
+    if _options(call) >= 4:
+        if _option(call, 1) != 0.0:
+            inner = Int(_option(call, 0))
+        if _option(call, 3) != 0.0:
+            outer = Int(_option(call, 2))
+    var batch = call[].y.rows
+    var n = call[].y.cols
+    _drop_results(slot)
+    _keep_series(slot, call[].y)
+    var count = batch * n
+    var season = List[Float32](length=count, fill=0.0)
+    var trend = List[Float32](length=count, fill=0.0)
+    var weights = List[Float32](length=count, fill=0.0)
+    var resid = List[Float32](length=count, fill=0.0)
+    # batch, n, period, seasonal, trend, low_pass, the degree bits, the three jumps, inner, outer
+    var plan: List[Int] = [batch, n, Int(w[1]), Int(w[2]), Int(w[3]), Int(w[5]),
+                           Int(w[7]) + 2 * Int(w[8]) + 4 * Int(w[9]), Int(w[11]), Int(w[12]), Int(w[13]), inner, outer]
+    var addresses: List[Int] = [Int(slot[].series.unsafe_ptr()), Int(season.unsafe_ptr()), Int(trend.unsafe_ptr()),
+                                Int(weights.unsafe_ptr()), Int(resid.unsafe_ptr())]
+    _ = entry_ref_call(call[].route.entry, XS_STL, addresses, plan, List[Float64]())
+    slot[].b1 = season^
+    slot[].b2 = trend^
+    slot[].b3 = weights^
+    slot[].b4 = resid^
+    slot[].batch = batch
+    slot[].n = n
+    _scalars(slot, 0, 0, 0, 0)
+    slot[].fitted = True
+
+
+# ---------------------------------------------------------------- ExponentialSmoothing (kind 6)
+
+
+def _hw_fit(slot: _SlotP, call: _CallP) raises:
+    """ExponentialSmoothing(endog, ...).fit() (bindings/tsa_hw_native_door.mojo `hw_fit`, `_check_dims`,
+    `_set_fitted`): endog lent as `call.y` (ts_num x n), the door's checks in its words and order, one
+    `tsa_hw_fit_run`; the kernel's own refusals (cuML's constraints) are its words."""
+    var estimator = String("ExponentialSmoothing")
+    _whole(call, estimator)
+    if call[].x.rows > 0 or call[].weights.rows > 0:
+        raise Error("TypeError: ExponentialSmoothing.fit() takes no data: endog is the constructor's")
+    ref w = slot[].words
+    var ts_num = Int(w[4])
+    var period = Int(w[2])
+    if not call[].y.given() or call[].y.rows * call[].y.cols == 0:
+        raise Error("ValueError: " + _HW + "endog is empty")
+    _dense_in(call[].y, "endog (ts_num x n)", estimator)
+    var rows = call[].y.rows
+    var n = call[].y.cols
+    if ts_num != rows:
+        raise Error("ValueError: " + _HW + "initialized series count disagrees with data")
+    if ts_num < 1 or n <= period or n - period > _INT_MAX // 12 // ts_num:
+        raise Error("ValueError: Holt-Winters fitted extent is invalid")
+    var cl = (n - period) * ts_num
+    if not tsa_hw_route_fits(call[].route):
+        raise Error("AttributeError: the forecast binding has no holtwinters_fit")
+    _release_resident(slot, call)
+    _drop_results(slot)
+    _keep_series(slot, call[].y)
+    var comps = List[Float32](length=3 * cl, fill=0.0)
+    var stats = List[Float32](length=4 * ts_num, fill=0.0)
+    var flags = List[Int32](length=2 * ts_num, fill=Int32(0))
+    _ = tsa_hw_fit_run(call[].route, Int(slot[].series.unsafe_ptr()), Int(comps.unsafe_ptr()),
+                       Int(stats.unsafe_ptr()), Int(flags.unsafe_ptr()), n, ts_num, period, Int(w[3]), Int(w[6]),
+                       Int(w[1]), w[5])
+    slot[].b1 = comps^
+    slot[].b2 = stats^
+    slot[].i32 = flags^
+    slot[].batch = ts_num
+    slot[].n = n
+    slot[].width = period
+    _scalars(slot, period, 0, 0, 0)
+    slot[].fitted = True
+
+
+def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, mut whole: List[Float32]) raises:
+    """Steps [start, end) of every series, time-major ((end - start) x ts_num): the resident query on a
+    TSA_HAS_RESIDENT route (minted once after a fit, as the door's `_hw_mint`), else the per-call in-sample
+    prediction and / or forecast (the door's `hw_predict_fields`)."""
+    var b = slot[].batch
+    var n = slot[].n
+    var period = slot[].width
+    var steps = end - start
+    var seasonal = Int(slot[].words[1])
+    var comps = Int(slot[].b1.unsafe_ptr())
+    whole = List[Float32](length=steps * b, fill=0.0)
+    if tsa_hw_route_resident(call[].route):
+        if slot[].resident == 0:
+            slot[].resident = tsa_hw_resident_prepare_run(call[].route, comps, n, b, period)
+        _ = tsa_hw_query_resident_run(call[].route, slot[].resident, Int(whole.unsafe_ptr()), start, end, seasonal)
+        return
+    if start >= n:
+        var fc = List[Float32](length=(end - n) * b, fill=0.0)
+        _ = tsa_hw_forecast_run(call[].route, comps, Int(fc.unsafe_ptr()), n, b, period, end - n, seasonal)
+        _copy(Int(fc.unsafe_ptr()) + 4 * (start - n) * b, Int(whole.unsafe_ptr()), steps * b)
+        return
+    var k_in = min(end, n) - start
+    var base = Int(whole.unsafe_ptr())
+    _ = tsa_hw_predict_run(call[].route, comps, base, n, b, period, start, start + k_in, seasonal)
+    if end > n:
+        _ = tsa_hw_forecast_run(call[].route, comps, base + 4 * k_in * b, n, b, period, end - n, seasonal)
+
+
+def _hw_shaped(slot: _SlotP, call: _CallP, src: Int, steps: Int, index: Int, method: String) raises:
+    """The door's `_shaped` over a time-major steps x ts_num block at `src`: one series' column (index >= 0), else
+    the whole block (steps x ts_num; one series is steps x 1)."""
+    var b = slot[].batch
+    if index >= 0:
+        _dst(call, steps, 1, method)
+        xseq_column_copy_f32(_F32P(unsafe_from_address=src), _F32P(unsafe_from_address=call[].dst.data), steps, b,
+                             index)
+        return
+    _dst(call, steps, b, method)
+    _copy(src, call[].dst.data, steps * b)
+
+
+def _given(call: _CallP, flag: Int) -> Bool:
+    """Whether an `=None` keyword was given a value (its given flag, option word `flag`: the schema's
+    none_flag_word); a call with no option words gave none."""
+    return _options(call) > flag and _option(call, flag) != 0.0
+
+
+def _hw_forecast(slot: _SlotP, call: _CallP) raises:
+    """forecast(h=1, index=None) (`hw_forecast`): h (option 0), index (option 1, given flag 2)."""
+    if not slot[].fitted:
+        raise Error("ValueError: " + _HW + "fit() the model before forecast()")
+    var h = _option_int(call, 0, 1)
+    var given = _given(call, 2)
+    var index = Int(_option(call, 1)) if given else -1
+    var b = slot[].batch
+    if h <= 0:
+        raise Error("ValueError: " + _HW + "h must be > 0")
+    if given and (index < 0 or index >= b):
+        raise Error("IndexError: " + _HW + "index outside series range")
+    if h > _INT_MAX // 4 // b:
+        raise Error("ValueError: Holt-Winters forecast extent exceeds native indexing bounds")
+    var whole = List[Float32]()
+    _hw_steps(slot, call, slot[].n, slot[].n + h, whole)
+    _hw_shaped(slot, call, Int(whole.unsafe_ptr()), h, index, "ExponentialSmoothing.forecast")
+    _ = whole^
+
+
+def _hw_predict(slot: _SlotP, call: _CallP) raises:
+    """predict(start=0, end=None, index=None) (`hw_predict`): start (option 0), end (option 1, given flag 2; None:
+    n), index (option 3, given flag 4)."""
+    if not slot[].fitted:
+        raise Error("ValueError: " + _HW + "fit() the model before predict()")
+    var n = slot[].n
+    var b = slot[].batch
+    var start = _option_int(call, 0, 0)
+    var end = n
+    if _given(call, 2):
+        end = Int(_option(call, 1))
+    var given = _given(call, 4)
+    var index = Int(_option(call, 3)) if given else -1
+    if start < 0 or end <= start:
+        raise Error("ValueError: " + _HW + "need 0 <= start < end (start=" + String(start) + ", end=" + String(end)
+            + ")")
+    if given and (index < 0 or index >= b):
+        raise Error("IndexError: " + _HW + "index input: " + String(index) + " outside of range [0, " + String(b)
+            + ")")
+    var steps = end - start
+    if steps > _INT_MAX // 4 // b or (end > n and end - n > _INT_MAX // 4 // b):
+        raise Error("ValueError: Holt-Winters prediction extent exceeds native indexing bounds")
+    var whole = List[Float32]()
+    _hw_steps(slot, call, start, end, whole)
+    _hw_shaped(slot, call, Int(whole.unsafe_ptr()), steps, index, "ExponentialSmoothing.predict")
+    _ = whole^
+
+
+def _hw_score(slot: _SlotP, call: _CallP) raises:
+    """score(index=None) (`hw_score`): every series' SSE (ts_num values), or one series' (one value)."""
+    if not slot[].fitted:
+        raise Error("ValueError: " + _HW + "fit() the model before score()")
+    var b = slot[].batch
+    var given = _given(call, 1)
+    var sse = Int(slot[].b2.unsafe_ptr())
+    if not given:
+        _dst(call, b, 1, "ExponentialSmoothing.score")
+        _copy(sse, call[].dst.data, b)
+        return
+    var index = Int(_option(call, 0))
+    if index < 0 or index >= b:
+        raise Error("IndexError: " + _HW + "index input: " + String(index) + " outside of range [0, " + String(b)
+            + ")")
+    _dst(call, 1, 1, "ExponentialSmoothing.score")
+    _copy(sse + 4 * index, call[].dst.data, 1)
+
+
+def _hw_component(slot: _SlotP, call: _CallP, which: Int, method: String) raises:
+    """get_level / get_trend / get_season(index=None) (`hw_component`): the time-major component block ((n -
+    seasonal_periods) x ts_num; one series' column with index)."""
+    if not slot[].fitted:
+        raise Error("ValueError: " + _HW + "fit() the model to get components")
+    var b = slot[].batch
+    var rows = slot[].n - slot[].width
+    var given = _given(call, 1)
+    var index = Int(_option(call, 0)) if given else -1
+    if given and (index < 0 or index >= b):
+        raise Error("IndexError: " + _HW + "index outside series range")
+    var src = Int(slot[].b1.unsafe_ptr()) + 4 * which * rows * b
+    _hw_shaped(slot, call, src, rows, index, method)
+
+
+def _hw_component_block(slot: _SlotP, which: Int) raises -> Int:
+    """The series-major level_ / trend_ / season_ (ts_num x rows), made from the packed components at its first
+    EXPORT after a fit (Python's lazy `__getattr__` component, `hw_component(attribute=True)`), kept until the next
+    fit. Returns its address."""
+    var b = slot[].batch
+    var rows = slot[].n - slot[].width
+    var bit = 1 << which
+    if (slot[].made & bit) == 0:
+        var out = List[Float32](length=b * rows, fill=0.0)
+        hw_component_gather(Int(slot[].b1.unsafe_ptr()), Int(out.unsafe_ptr()), which, rows, b)
+        if which == 0:
+            slot[].b3 = out^
+        elif which == 1:
+            slot[].b4 = out^
+        else:
+            slot[].b5 = out^
+        slot[].made |= bit
+    if which == 0:
+        return Int(slot[].b3.unsafe_ptr())
+    if which == 1:
+        return Int(slot[].b4.unsafe_ptr())
+    return Int(slot[].b5.unsafe_ptr())
+
+
+# ---------------------------------------------------------------- fit, predict, export
+
+
+def _fit(slot: _SlotP, call: _CallP) raises:
+    var kind = slot[].kind
+    if _croston(kind):
+        # forecast(y, h, X=None, X_future=None, level=None, fitted=False) (`_forecast_operation`): fitted / level are
+        # the schema's refusals at the fit stage; Croston's X and X_future are ignored, as Python's door ignores them
+        var forecast = call[].fit_output == MEMBER_OP_PREDICT
+        if call[].fit_output != 0 and not forecast:
+            member_unsupported("Croston", call[].fit_output)
+        if forecast and _options(call) < 1:
+            # Python binds the arguments before the body runs: no fit without h
+            raise Error("TypeError: _Croston.forecast() missing 1 required positional argument: 'h'")
+        if forecast:
+            call[].x = MemberMatrix()
+        _croston_fit(slot, call)
+        if forecast:
+            _croston_predict(slot, call, String("forecast"))
+        return
+    if call[].fit_output != 0:
+        member_unsupported(_class(kind), call[].fit_output)
+    if kind == FX_KIND_GARCH:
+        _garch_fit(slot, call)
+    elif kind == FX_KIND_VAR:
+        _var_fit(slot, call)
+    elif kind == FX_KIND_STL:
+        _stl_fit(slot, call)
+    else:
+        _hw_fit(slot, call)
+
+
+def _predict(slot: _SlotP, call: _CallP) raises:
+    var kind = slot[].kind
+    var query = _query(call)
+    if kind != FX_KIND_HW and query != 0:
+        raise Error("member ABI: a " + _class(kind) + " member answers no PREDICT query " + String(query))
+    if _croston(kind):
+        _croston_predict(slot, call, String("predict"))
+    elif kind == FX_KIND_GARCH:
+        _garch_forecast(slot, call)
+    elif kind == FX_KIND_VAR:
+        _var_forecast(slot, call)
+    elif kind == FX_KIND_STL:
+        # Python's STL and its DecomposeResult have no predict
+        raise Error(_no_attribute("STL", "predict"))
+    elif query == 0:
+        _hw_predict(slot, call)
+    elif query == FX_QUERY_HW_FORECAST:
+        _hw_forecast(slot, call)
+    elif query == FX_QUERY_HW_SCORE:
+        _hw_score(slot, call)
+    elif query == FX_QUERY_HW_LEVEL:
+        _hw_component(slot, call, 0, String("ExponentialSmoothing.get_level"))
+    elif query == FX_QUERY_HW_TREND:
+        _hw_component(slot, call, 1, String("ExponentialSmoothing.get_trend"))
+    elif query == FX_QUERY_HW_SEASON:
+        _hw_component(slot, call, 2, String("ExponentialSmoothing.get_season"))
+    else:
+        raise Error("member ABI: an ExponentialSmoothing member answers PREDICT queries 1 .. 5, not "
+            + String(query))
+
+
+def _attribute_name(kind: Int, block: Int) -> String:
+    """The public name of a by-name block of `kind` (for the refusal words), "" for a block the kind lacks."""
+    var k = block - MEMBER_BLOCK_FAMILY
+    if _croston(kind):
+        return "mean_" if k == 1 else ""
+    if kind == FX_KIND_GARCH:
+        if k == 1:
+            return "params_"
+        if k == 2:
+            return "conditional_volatility_"
+        if k == 3:
+            return "loglikelihood_"
+        if k == 4:
+            return "n_iter_"
+        return ""
+    if kind == FX_KIND_VAR:
+        if k == 1:
+            return "params"
+        if k == 2:
+            return "coefs"
+        if k == 3:
+            return "intercept"
+        if k == 4:
+            return "sigma_u"
+        if k == 5:
+            return "resid"
+        if k == 6:
+            return "fittedvalues"
+        return ""
+    if kind == FX_KIND_STL:
+        if k == 0:
+            return "observed"
+        if k == 1:
+            return "seasonal"
+        if k == 2:
+            return "trend"
+        if k == 3:
+            return "resid"
+        if k == 4:
+            return "weights"
+        return ""
+    if k == 1:
+        return "level_"
+    if k == 2:
+        return "trend_"
+    if k == 3:
+        return "season_"
+    if k == 4:
+        return "sse_"
+    if k == 5:
+        return "alpha_"
+    if k == 6:
+        return "beta_"
+    if k == 7:
+        return "gamma_"
+    if k == 8:
+        return "n_iter_"
+    if k == 9:
+        return "criterion_"
+    return ""
+
+
+def _unfitted_attribute(kind: Int, block: Int) raises:
+    """An attribute read before a fit, in Python's words: Croston / GARCH set theirs in fit ("'<Class>' object has
+    no attribute ..."); VAR's and STL's live on fit's result object, which does not exist yet; ExponentialSmoothing's
+    `__getattr__` refuses a lazy component "has no fitted component" and any other name "has no such attribute"
+    (bindings/tsa_public_native_door.mojo:298-306, tsa_hw_native_door.mojo:684)."""
+    var name = _attribute_name(kind, block)
+    if kind == FX_KIND_HW:
+        if block >= MEMBER_BLOCK_FAMILY + 1 and block <= MEMBER_BLOCK_FAMILY + 3:
+            raise Error("AttributeError: ExponentialSmoothing has no fitted component")
+        raise Error("AttributeError: ExponentialSmoothing has no such attribute")
+    if name.byte_length() > 0:
+        raise Error(_no_attribute(_class(kind), name))
+    raise Error("NotFittedError: this " + _class(kind) + " member is not fitted yet")
+
+
+def _export(slot: _SlotP, call: _CallP) raises:
+    """A view of one fitted block, valid until this state's next fit or free (module note FITTED BLOCKS). The state
+    never borrows a fit buffer, so MEMBER_EXPORT_OWN has nothing to copy."""
+    if (call[].flags & MEMBER_EXPORT_OWN) != 0 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        if not slot[].fitted:
+            raise Error("NotFittedError: this " + _class(slot[].kind) + " member is not fitted yet")
+        return
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block > 1:
+            raise Error("member ABI: a FORECAST_X member has two fitted blocks by index (scalars, series)")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_SERIES
+    var kind = slot[].kind
+    if not slot[].fitted:
+        if block == MEMBER_BLOCK_SCALARS or (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+            # the fitted shape's reading and the by-index walk (not a public attribute)
+            raise Error("NotFittedError: this " + _class(kind) + " member is not fitted yet")
+        _unfitted_attribute(kind, block)
+    var b = slot[].batch
+    var n = slot[].n
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == _BLOCK_SERIES:
+        if _croston(kind):
+            call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), 0, 0)
+        elif kind == FX_KIND_VAR:
+            call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), n, b)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), b, n)
+    elif _attribute_name(kind, block).byte_length() == 0:
+        raise Error("member ABI: a " + _class(kind) + " member has no fitted block " + String(block))
+    else:
+        var k = block - MEMBER_BLOCK_FAMILY
+        if _croston(kind):
+            call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), b, 1)
+        elif kind == FX_KIND_GARCH:
+            if k == 1:
+                call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), b, len(slot[].b1) // b if b > 0 else 0)
+            elif k == 2:
+                call[].dst = MemberMatrix(Int(slot[].b3.unsafe_ptr()), b, n)
+            elif k == 3:
+                call[].dst = MemberMatrix(Int(slot[].b5.unsafe_ptr()), b, 1)
+            else:
+                call[].dst = MemberMatrix(Int(slot[].i64.unsafe_ptr()), b, 1, MEMBER_I64)
+        elif kind == FX_KIND_VAR:
+            var p = slot[].width
+            var rows = Int(slot[].scalars[5])
+            if k == 1:
+                call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), len(slot[].b1) // b, b)
+            elif k == 2:
+                call[].dst = MemberMatrix(Int(slot[].b5.unsafe_ptr()), p * b, b)
+            elif k == 3:
+                call[].dst = MemberMatrix(Int(slot[].b4.unsafe_ptr()), b, 1)
+            elif k == 4:
+                call[].dst = MemberMatrix(Int(slot[].b2.unsafe_ptr()), b, b)
+            elif k == 5:
+                call[].dst = MemberMatrix(Int(slot[].b3.unsafe_ptr()), rows, b)
+            else:
+                call[].dst = MemberMatrix(Int(slot[].b6.unsafe_ptr()), rows, b)
+        elif kind == FX_KIND_STL:
+            if k == 1:
+                call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), b, n)
+            elif k == 2:
+                call[].dst = MemberMatrix(Int(slot[].b2.unsafe_ptr()), b, n)
+            elif k == 3:
+                call[].dst = MemberMatrix(Int(slot[].b4.unsafe_ptr()), b, n)
+            else:
+                call[].dst = MemberMatrix(Int(slot[].b3.unsafe_ptr()), b, n)
+        else:
+            var rows = n - slot[].width
+            if k <= 3:
+                call[].dst = MemberMatrix(_hw_component_block(slot, k - 1), b, rows)
+            elif k <= 7:
+                call[].dst = MemberMatrix(Int(slot[].b2.unsafe_ptr()) + 4 * (k - 4) * b, b, 1)
+            else:
+                call[].dst = MemberMatrix(Int(slot[].i32.unsafe_ptr()) + 4 * (k - 8) * b, b, 1, MEMBER_I32)
+    call[].block = block
+    call[].out_cols = 2
+
+
+def _outputs(call: _CallP, fitted_batch: Int) raises:
+    """OUTPUTS: PREDICT writes float32, one column per series (VAR: per variable) of the fitted state; the rows are
+    the method's keywords' (h, horizon, steps, end - start): the caller sizes dst from them (the theta / ETS form)."""
+    if call[].flags != MEMBER_OP_PREDICT:
+        member_unsupported("a FORECAST_X member", call[].flags)
+    call[].classes = 0
+    call[].out_cols = fitted_batch if fitted_batch > 0 else max(1, call[].y.cols)
+    call[].out_dtype = MEMBER_F32
+
+
+def _capabilities() -> Int:
+    # no MEMBER_CAN_IMPORT: a state is not rebuilt from blocks here (save / load is lane S1's, C_LIBRARY_PASS3_SPEC.md
+    # 6; RESULT owed work); no MEMBER_BORROWS_FIT: every fit copies what the state reads later
+    return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_FORECAST
+
+
+# ---------------------------------------------------------------- NEW
+
+
+def _new_garch(w: _F64P) raises:
+    """GARCH's construction rules after the schema's kind checks (bindings/forecast_initialize_pyapi_pack.mojo:71-84,
+    in its order: mean, dist and power are the schema's; then the orders)."""
+    var p = Int(w[1])
+    var o = Int(w[2])
+    var q = Int(w[3])
+    if min(p, min(o, q)) < 0 or p + o + q < 1:
+        raise Error("ValueError: GARCH: p, o, q >= 0 with at least one term")
+    if o > 0 and p == 0:
+        raise Error("ValueError: GARCH: o > 0 needs p > 0 (arch refuses it too)")
+
+
+def _new_stl(mut words: List[Float64]) raises:
+    """STL's construction rules (bindings/forecast_matrix_pyapi_door.mojo `_stl_initialize`, in its order after the
+    kind checks): period required and >= 2; the default trend and low-pass lengths (statsmodels', computed once here
+    in float64 as the door's `1.5 * period / (1.0 - 1.5 / seasonal)` and math.ceil); the degrees 0 or 1. Words: [1]
+    period, [2] seasonal (as given), [3] trend, [4] trend given, [5] low_pass, [6] low_pass given, [7..9] the degrees,
+    [10] robust, [11..13] the jumps, [14] period given."""
+    if words[14] == 0.0:
+        raise Error("ValueError: STL: period is required")
+    var period = Int(words[1])
+    if period < 2:
+        raise Error("ValueError: period must be a positive integer >= 2")
+    if words[4] == 0.0:
+        var seasonal = words[2]
+        if seasonal == 0.0 or seasonal == 1.5:
+            raise Error("ZeroDivisionError: STL default trend smoother has a zero denominator")
+        var value = 1.5 * Float64(period) / (1.0 - 1.5 / seasonal)
+        var calculated = Int(ceil(value))
+        words[3] = Float64(calculated + (1 if calculated % 2 == 0 else 0))
+    if words[6] == 0.0:
+        words[5] = Float64(period + 1 + (1 if (period + 1) % 2 == 0 else 0))
+    for i in range(7, 10):  # small-loop(the three smoother degrees, once per construction)
+        if words[i] != 0.0 and words[i] != 1.0:
+            raise Error("ValueError: STL smoother degrees must be 0 or 1")
+
+
+def _word_count(kind: Int) -> Int:
+    """The NEW words of each kind (core/schema/forecast_x.json "words")."""
+    if kind == FX_KIND_GARCH:
+        return 5
+    if kind == FX_KIND_STL:
+        return 15
+    if kind == FX_KIND_HW:
+        return 7
+    return 1
+
+
+def _new(call: _CallP) raises:
+    if not call[].params or call[].param_count < 1:
+        raise Error("member ABI: a FORECAST_X member takes its kind word first")
+    var w = _F64P(unsafe_from_address=call[].params)
+    var kind = Int(w[0])
+    if Float64(kind) != w[0] or kind < 0 or kind >= FX_KIND_COUNT:
+        raise Error("member ABI: unknown FORECAST_X member kind")
+    var count = _word_count(kind)
+    if call[].param_count != count:
+        raise Error("member ABI: a FORECAST_X member of kind " + String(kind) + " takes " + String(count)
+            + " parameters")
+    var words = List[Float64](length=count, fill=0.0)
+    unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=count)
+    if kind == FX_KIND_GARCH:
+        _new_garch(w)
+    elif kind == FX_KIND_STL:
+        _new_stl(words)
+    call[].state = _mint(words^)
+
+
+def _forecast_x_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallP(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        # MEMBER_GIL_DOOR (THE GIL RULE, as the theta / ETS member): one operation at a time on the calling thread;
+        # the glue and Holt-Winters entries are the ones the Python doors call with the GIL released. Not
+        # MEMBER_GIL_FREE (the images are not traced).
+        return _capabilities() | MEMBER_GIL_DOOR
+    if operation == MEMBER_OP_NEW:
+        _new(call)
+        return 0
+    if operation == MEMBER_OP_OUTPUTS and call[].state == 0:
+        _outputs(call, 0)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        _free(call[].state, call)
+        call[].state = 0
+        return 0
+    var slot = _SlotP(unsafe_from_address=_lookup(call[].state))
+    if operation == MEMBER_OP_FIT:
+        _fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT:
+        _predict(slot, call)
+    elif operation == MEMBER_OP_OUTPUTS:
+        _outputs(call, slot[].batch if slot[].fitted else 0)
+    elif operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        raise Error("NotImplementedError: mojolearn core C API: a " + _class(slot[].kind) + " state is not imported "
+            + "from blocks yet (owed: lane S1's save / load of the FORECAST_X family, C_LIBRARY_PASS3_SPEC.md 6)")
+    else:
+        member_unsupported(_class(slot[].kind), operation)
+    return 0
+
+
+def forecast_x_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the FORECAST_X forecasters (schema `MEMBER_ABI`)."""
+    try:
+        var word = _forecast_x_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
