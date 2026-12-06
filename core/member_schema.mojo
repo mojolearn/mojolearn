@@ -639,9 +639,9 @@ def _sequence(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: Li
     if p.seq_then == 1:
         _ = _refuse(validate, schema_format_at(p.kind_texts[SCHEMA_VALUE_TEXT], value, e, finals, at))
         return _Read(False, False, value.copy())
-    var read = SchemaValue(numbers^)
-    read.text = "'" + value.text + "'"  # {repr} keeps the str the caller gave
-    return _Read(True, False, read^)
+    var chars = SchemaValue(numbers^)
+    chars.text = "'" + value.text + "'"  # {repr} keeps the str the caller gave
+    return _Read(True, False, chars^)
 
 
 def _numeric_text(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
@@ -959,8 +959,8 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
         for k in range(1, n):  # small-loop(the elements of one tuple value)
             if not Float32(numbers[k - 1]) < Float32(numbers[k]):
                 return _refuse(validate, schema_format_at(p.increasing32_text, value, e, finals, at))
-    var read = SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, value.cols, List[String]())
-    _array_pack(e, p, read, sink)
+    var listed = SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, value.cols, List[String]())
+    _array_pack(e, p, listed, sink)
     return False
 
 
@@ -1097,10 +1097,10 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
             var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
             if _number_checks(e, p, value, value.number, finals, at, validate, range_on, False):
                 return True
-        var read = finals.copy()
-        if j < len(read):
-            read[j] = value.copy()
-        schema_hook(p.hook, e, j, read, sink.words, validate)
+        var seen = finals.copy()
+        if j < len(seen):
+            seen[j] = value.copy()
+        schema_hook(p.hook, e, j, seen, sink.words, validate)
     else:
         refused = _refuse(validate, "RuntimeError: mojolearn core: schema parameter " + p.name + " of " + e.name
             + " has reading " + String(p.reads))
@@ -1221,18 +1221,18 @@ def _param(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[SchemaVa
         if phase != _PHASE_KIND and phase != _PHASE_TRUNC and (p.read_when < 0 or _cond(e, p.read_when, finals, at)):
             return _rows_checks(e, p, value, finals, at, validate)
         return False
-    var read = _kind_phase(e, j, value, finals, at, validate and phase != _PHASE_VALUE and phase != _PHASE_TRUNC,
-                           c_path, given)
-    if not read.ok:
+    var kind_read = _kind_phase(e, j, value, finals, at, validate and phase != _PHASE_VALUE and phase != _PHASE_TRUNC,
+                                c_path, given)
+    if not kind_read.ok:
         return True
     if phase == _PHASE_KIND:
         return False
-    if read.unread:
+    if kind_read.unread:
         if phase == _PHASE_TRUNC:
             return False
         # the default is packed and nothing is examined (read_when false)
         return _value_phase(e, j, e.params[j].default_value, finals, at, sink, False, c_path, _PHASE_ALL)
-    return _value_phase(e, j, read.value, finals, at, sink, validate, c_path, phase)
+    return _value_phase(e, j, kind_read.value, finals, at, sink, validate, c_path, phase)
 
 
 # ---- the named values

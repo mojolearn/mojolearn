@@ -131,10 +131,10 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
             var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
             for b in range(len(bytes)):  # small-loop(the bytes of one constant text, once per read)
                 dst[b] = bytes[b]
-            var read = SchemaAttributeRead(words^, MEMBER_U8)
-            read.cols = len(bytes)
-            read.stride = len(bytes)
-            return read^
+            var text_words = SchemaAttributeRead(words^, MEMBER_U8)
+            text_words.cols = len(bytes)
+            text_words.stride = len(bytes)
+            return text_words^
         var one = List[UInt64](length=1, fill=bitcast[DType.uint64](a.constant))
         return SchemaAttributeRead(one^, MEMBER_F64)
     if a.source == SCHEMA_ATTR_SHAPE:
@@ -219,11 +219,11 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
                     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
                 if code >= 0 and code < found[0].count():
                     labels[i * view.cols + j] = found[0].words[code]
-        var read = SchemaAttributeRead(labels^, found[0].dtype)
-        read.rows = view.rows
-        read.cols = view.cols
-        read.stride = view.cols
-        return read^
+        var as_labels = SchemaAttributeRead(labels^, found[0].dtype)
+        as_labels.rows = view.rows
+        as_labels.cols = view.cols
+        as_labels.stride = view.cols
+        return as_labels^
     # the original sources, then C26's modifiers (`as`, `negate`; none: the view as it is, no copy)
     if a.source == SCHEMA_ATTR_BLOCK_ROW:
         if a.index >= view.rows:
@@ -253,51 +253,51 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
     return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
 
 
-def _element(read: SchemaAttributeRead, i: Int, j: Int) -> Float64:
-    """Element (i, j) of a view read, as a float64 (float32 / float64 / int32 / int64 words)."""
-    var width = read.element_bytes()
-    var at = read.data + (i * read.stride + j) * width
-    if read.dtype == MEMBER_F64:
+def _element(view: SchemaAttributeRead, i: Int, j: Int) -> Float64:
+    """Element (i, j) of a view, as a float64 (float32 / float64 / int32 / int64 words)."""
+    var width = view.element_bytes()
+    var at = view.data + (i * view.stride + j) * width
+    if view.dtype == MEMBER_F64:
         return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[]
-    if read.dtype == MEMBER_F32:
+    if view.dtype == MEMBER_F32:
         return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[])
-    if read.dtype == MEMBER_I32:
+    if view.dtype == MEMBER_I32:
         return Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[]))
     return Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[]))
 
 
-def _converted(a: SchemaAttribute, var read: SchemaAttributeRead) -> SchemaAttributeRead:
-    """The C26 modifiers of a view read: `negate` (float64 words, negated), `as_dtype` MEMBER_I64 (a float64 word
+def _converted(a: SchemaAttribute, var view: SchemaAttributeRead) -> SchemaAttributeRead:
+    """The C26 modifiers of a view: `negate` (float64 words, negated), `as_dtype` MEMBER_I64 (a float64 word
     given as a Python int) or MEMBER_U8 (as a bool, one byte 0 / 1); none: the view as it is. One copy of the
-    attribute's elements, once per read."""
+    attribute's elements, once per attribute read."""
     if not a.negate and a.as_dtype < 0:
-        return read^
-    var n = read.rows * read.cols
+        return view^
+    var n = view.rows * view.cols
     if a.as_dtype == MEMBER_U8:
-        var words = List[UInt64](length=(n + 7) // 8 + 1, fill=UInt64(0))
-        var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
-        for i in range(read.rows):  # small-loop(the rows of one fitted attribute, once per read)
-            for j in range(read.cols):  # small-loop(the columns of one row)
-                dst[i * read.cols + j] = UInt8(1) if _element(read, i, j) != 0.0 else UInt8(0)
-        var held = SchemaAttributeRead(words^, MEMBER_U8)
-        held.rows = read.rows
-        held.cols = read.cols
-        held.stride = read.cols
-        return held^
+        var bits = List[UInt64](length=(n + 7) // 8 + 1, fill=UInt64(0))
+        var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bits.unsafe_ptr()))
+        for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per attribute read)
+            for j in range(view.cols):  # small-loop(the columns of one row)
+                dst[i * view.cols + j] = UInt8(1) if _element(view, i, j) != 0.0 else UInt8(0)
+        var flags = SchemaAttributeRead(bits^, MEMBER_U8)
+        flags.rows = view.rows
+        flags.cols = view.cols
+        flags.stride = view.cols
+        return flags^
     var words = List[UInt64](length=n, fill=UInt64(0))
-    for i in range(read.rows):  # small-loop(the rows of one fitted attribute, once per read)
-        for j in range(read.cols):  # small-loop(the columns of one row)
-            var v = _element(read, i, j)
+    for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per attribute read)
+        for j in range(view.cols):  # small-loop(the columns of one row)
+            var v = _element(view, i, j)
             if a.negate:
                 v = -v
             if a.as_dtype == MEMBER_I64:
-                words[i * read.cols + j] = bitcast[DType.uint64](Int64(Int(v)))
+                words[i * view.cols + j] = bitcast[DType.uint64](Int64(Int(v)))
             else:
-                words[i * read.cols + j] = bitcast[DType.uint64](v)
+                words[i * view.cols + j] = bitcast[DType.uint64](v)
     var held = SchemaAttributeRead(words^, MEMBER_I64 if a.as_dtype == MEMBER_I64 else MEMBER_F64)
-    held.rows = read.rows
-    held.cols = read.cols
-    held.stride = read.cols
+    held.rows = view.rows
+    held.cols = view.cols
+    held.stride = view.cols
     return held^
 
 
