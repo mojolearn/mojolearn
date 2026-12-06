@@ -29,6 +29,19 @@ the state, so no call looks it up:
                      fitted shape of a family whose member has no shape reading of its own (lane PASS2-WIRE)
   labels             the classes of a fit on numeric labels (core/member_labels.mojo; empty: a fit on codes, or no
                      fit): was the process-wide labels store, deleted with this move
+  (lane R1 READER-3, docs/plans/C_LIBRARY_PASS3_SPEC.md 2.5, 2.6, 3.3; ABI 9:)
+  role               the schema estimator's role (SCHEMA_ESTIMATOR_*; -1 not made by name): what a META reads of a
+                     nested handle (core/member_host_door.mojo `member_host_nested`)
+  aux, aux_*         the array parameters lent to every fit as the member's auxiliary words (spec 2.5): the state's
+                     OWN float32 copy of each, made once at construction, end to end in aux-index order
+                     (`aux_parts`: per array its aux index, first word, rows, cols); `member_host_fit` lends them
+  no_x_*             the (operation, query) of the methods that take no X (a forecaster's predict(h), sample,
+                     log_marginal_likelihood: spec 2.6), so their calls skip X's cast and admission
+  result_*           the (operation, query) of the methods whose outputs are data-sized (a RESULT the core keeps)
+  grid_*             param_grid / param_distributions entries given through mojolearn_estimator_grid (spec 3.3): the
+                     dict index, the key and its candidate values (`grid_counts` per entry, the values end to end)
+  fold_*             explicit folds given through mojolearn_estimator_folds (spec 3.3 "cv"): each fold's train and test
+                     row numbers end to end (`fold_*_ends`: where each fold's rows end)
 
 THE CHANGE (lane CAPI-STATE): until now the record, the named values and the labels each lived in a process-wide
 named slot under a lock word, and EVERY public call took the lock and scanned all live states' records to find
@@ -61,6 +74,21 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var pending_texts: List[String]
     var fitted_shape: List[Int]
     var labels: List[MemberLabels]
+    var role: Int
+    var aux: List[Float32]
+    var aux_parts: List[Int]
+    var no_x_ops: List[Int]
+    var no_x_queries: List[Int]
+    var result_ops: List[Int]
+    var result_queries: List[Int]
+    var grid_dicts: List[Int]
+    var grid_keys: List[String]
+    var grid_counts: List[Int]
+    var grid_values: List[SchemaValue]
+    var fold_train: List[Int64]
+    var fold_train_ends: List[Int]
+    var fold_test: List[Int64]
+    var fold_test_ends: List[Int]
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -83,6 +111,21 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.pending_texts = List[String]()
         self.fitted_shape = List[Int]()
         self.labels = List[MemberLabels]()
+        self.role = -1
+        self.aux = List[Float32]()
+        self.aux_parts = List[Int]()
+        self.no_x_ops = List[Int]()
+        self.no_x_queries = List[Int]()
+        self.result_ops = List[Int]()
+        self.result_queries = List[Int]()
+        self.grid_dicts = List[Int]()
+        self.grid_keys = List[String]()
+        self.grid_counts = List[Int]()
+        self.grid_values = List[SchemaValue]()
+        self.fold_train = List[Int64]()
+        self.fold_train_ends = List[Int]()
+        self.fold_test = List[Int64]()
+        self.fold_test_ends = List[Int]()
 
     def named(self) -> Bool:
         """The state was made by name (it has a schema estimator)."""
@@ -104,6 +147,21 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         var held = List[MemberLabels]()
         held.append(labels^)
         self.labels = held^
+
+    def no_x(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` (-1 none) takes no X (spec 2.6: x NULL, its rows from the
+        keywords). A state with no such method pays one length test."""
+        for k in range(len(self.no_x_ops)):  # small-loop(the X-less methods of one estimator: none to three)
+            if self.no_x_ops[k] == operation and self.no_x_queries[k] == query:
+                return True
+        return False
+
+    def returns_result(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` returns a RESULT (spec 2.6: data-sized outputs the core keeps)."""
+        for k in range(len(self.result_ops)):  # small-loop(the RESULT methods of one estimator: none to three)
+            if self.result_ops[k] == operation and self.result_queries[k] == query:
+                return True
+        return False
 
     def forget_fit(mut self):
         """At an IMPORT (the imported blocks replace the fit): the fit's labels, its call-stage refusal and its

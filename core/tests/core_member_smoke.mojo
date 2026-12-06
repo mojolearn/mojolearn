@@ -44,6 +44,7 @@ from core.member_route_rows import scaler_route_row, kmeans_route_row
 from core.kmeans_native_host import kmeans_host_native_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.tests.schema_reader_suite import run_checks as schema_reader_checks
+from core.tests.schema_reader3_suite import run_checks as schema_reader3_checks
 
 comptime _N = 8
 comptime _D = 3
@@ -224,4 +225,6 @@ def main() raises:
     kmeans_case()
     # the schema reader's cases (lane SCHEMA-READER: docs/plans/SCHEMA_READER_SPEC.md 3.3 step 7)
     schema_reader_checks()
+    # the reader's ABI 9 cases (lane R1 READER-3: docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row R1)
+    schema_reader3_checks()
     print("core_member_smoke: PASS")

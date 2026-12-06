@@ -49,6 +49,14 @@ THE C PATH ONLY (`c_path` True): a TEXT value of a `text_read` parameter is pars
 it (C2) and a str is read as the sequence of its characters (C3). A Python door hands its own conversions and keeps
 its own texts (bindings/ unchanged until the Python pass), so with `c_path` False a text is a text, as before.
 
+NESTED ESTIMATORS AND THE FUNCTION REQUEST (lane R1 READER-3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3,
+4.3; ABI 9): a value of kind SCHEMA_VALUE_ESTIMATOR / _ESTIMATOR_LIST names nested estimators by their state handles,
+read by the readings SCHEMA_ESTIMATOR ... SCHEMA_PROGRAM (`_nested_reading`: role, needs, prefit; nothing packed: the
+values stay in the state's named values for the META admission). A nested value given to any other reading is
+refused in words. A FUNCTION's params (core/function_schema.mojo) are read by this same machinery over its keyword
+view (`function` empty: Python's TypeError names the function), packing its int / float request slots
+(SCHEMA_PACK_INT / _FLOAT into SchemaPacked.ints / .floats).
+
 Cost: once per construction, per fit stage and once after a fit (a few dozen parameters, no loop over data; a
 condition is a handful of compares). Nothing here runs per row or per call of a fitted state. Serial by nature.
 """
@@ -79,6 +87,15 @@ from core.member_schema_types import (
     SCHEMA_ACCEPT_TEXT, SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_ARRAY, SCHEMA_ACCEPT_DICT,
     SCHEMA_FORM_WORD_VALUE, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_COUNT, SCHEMA_FORM_WORD_FRACTION,
     SCHEMA_FORM_WORD_CONSTANT,
+    SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
+    SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_LIST, SCHEMA_PARAM_GRID, SCHEMA_SCORER, SCHEMA_CV, SCHEMA_PROGRAM,
+    SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER, SCHEMA_PACK_INT, SCHEMA_PACK_FLOAT, schema_role_name,
+)
+from core.member_abi import (
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
+    MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_SCORE_SAMPLES,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_COEF,
+    MEMBER_CAN_IMPORTANCES, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_PREDICT_STD,
 )
 from core.member_schema_text import (
     schema_repr_text, schema_text_repr, schema_text_str, schema_text_type, schema_text_fill, schema_text_format,
@@ -100,6 +117,10 @@ struct SchemaPacked(Movable):
     var aux_index: List[Int]
     var aux: List[SchemaValue]
     var fit_flags: Int
+    # a FUNCTION's descriptor request (lane R1 READER-3, core/function_schema.mojo): the int and float slots its
+    # params pack ({"int": k} / {"float": k}); empty for an estimator (an empty List allocates nothing)
+    var ints: List[Int64]
+    var floats: List[Float64]
 
     def __init__(out self, var words: List[Float64], device: Int):
         self.words = words^
@@ -109,6 +130,8 @@ struct SchemaPacked(Movable):
         self.aux_index = List[Int]()
         self.aux = List[SchemaValue]()
         self.fit_flags = 0
+        self.ints = List[Int64]()
+        self.floats = List[Float64]()
 
 
 struct SchemaAt(Copyable, Movable):
@@ -256,6 +279,10 @@ def _truthy(value: SchemaValue) -> Bool:
         return False
     if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DICT:
         return len(value.numbers) > 0 or len(value.keys) > 0
+    if value.kind == SCHEMA_VALUE_ESTIMATOR:
+        return True  # an estimator object is truthy (lane R1 READER-3)
+    if value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+        return len(value.handles) > 0
     return value.number != 0.0
 
 
@@ -281,6 +308,12 @@ def _differs(a: SchemaValue, b: SchemaValue) -> Bool:
             return True
     for k in range(len(a.keys)):  # small-loop(the keys of one dict value)
         if a.keys[k] != b.keys[k]:
+            return True
+    # a nested estimator (lane R1 READER-3): Python compares the objects by identity, the core by their handles
+    if len(a.handles) != len(b.handles):
+        return True
+    for k in range(len(a.handles)):  # small-loop(the handles of one estimator value)
+        if a.handles[k] != b.handles[k]:
             return True
     return False
 
@@ -534,6 +567,13 @@ def _put(e: SchemaEstimator, p: SchemaParam, mut sink: SchemaPacked, x_in: Float
         _option(sink.fit_words, p.index, x)
     elif p.pack == SCHEMA_PACK_CALL_OPTION:
         _option(sink.call_words, p.index, x)
+    elif p.pack == SCHEMA_PACK_INT:
+        # a function's int slot (lane R1 READER-3): the exact integer (a float read as an int is its int())
+        while len(sink.ints) <= p.index:  # small-loop(the int slots of one function request, once per pack)
+            sink.ints.append(Int64(0))
+        sink.ints[p.index] = integer
+    elif p.pack == SCHEMA_PACK_FLOAT:
+        _option(sink.floats, p.index, x)
     for k in range(len(p.packs2)):  # small-loop(a second SPLIT32 target of one value: none or one)
         if p.packs2[k] >= 0:
             _split32(sink, p.packs2[k], integer)
@@ -557,9 +597,11 @@ def _put_modifiers(p: SchemaParam, mut sink: SchemaPacked, value: SchemaValue):
 
 
 def _packs_int64(p: SchemaParam) -> Bool:
-    """The parameter lands in an int64 word (a seed's bits, a forest slot's int word, SPLIT32, WORD_AND_BITS)."""
+    """The parameter lands in an int64 word (a seed's bits, a forest slot's int word, SPLIT32, WORD_AND_BITS, a
+    function's int slot)."""
     return (p.pack == SCHEMA_PACK_WORD_BITS or p.pack == SCHEMA_PACK_SLOT or p.pack == SCHEMA_PACK_APPEND_SLOT
-            or p.pack == SCHEMA_PACK_SPLIT32 or p.pack == SCHEMA_PACK_WORD_AND_BITS or p.low_bits > 0)
+            or p.pack == SCHEMA_PACK_SPLIT32 or p.pack == SCHEMA_PACK_WORD_AND_BITS or p.low_bits > 0
+            or p.pack == SCHEMA_PACK_INT)
 
 
 def _exact(p: SchemaParam, value: SchemaValue, integer: Int64) raises:
@@ -781,12 +823,19 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         listed.text = schema_repr(value)
         value = listed^
     if (p.reads != SCHEMA_UNION and not (p.reads == SCHEMA_HOOK and value.kind == SCHEMA_VALUE_TEXT)
-            and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS):
+            and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS and value.kind < len(p.kind_texts)):
         var kind_text = p.kind_texts[value.kind]
         if kind_text.byte_length() > 0 and not (p.text_of_any and value.kind != SCHEMA_VALUE_TEXT
                                                 and value.kind != SCHEMA_VALUE_NONE):
             _ = _refuse(validate, schema_format_at(kind_text, value, e, finals, at))
             return _Read(False, False, value^)
+    if ((value.kind == SCHEMA_VALUE_ESTIMATOR or value.kind == SCHEMA_VALUE_ESTIMATOR_LIST)
+            and not _takes_estimators(p) and p.reads != SCHEMA_PARAM_GRID):
+        # a nested estimator given to a parameter that reads none (ABI 9, lane R1 READER-3): refused in words when
+        # the table gives the kind no text of its own, never read as a number (its `number` is 0)
+        _ = _refuse(validate, schema_format_at("TypeError: {estimator}: " + p.name + "={repr} is an estimator, which "
+            + p.name + " does not take", value, e, finals, at))
+        return _Read(False, False, value^)
     for k in range(len(p.refuse_conds)):  # small-loop(the refuse_when entries of one parameter, in order)
         if k < len(p.refuse_first) and p.refuse_first[k]:
             continue  # checked before the kind above
@@ -1265,6 +1314,9 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
         if j < len(seen):
             seen[j] = value.copy()
         schema_hook(p.hook, e, j, seen, sink.words, validate)
+    elif (p.reads == SCHEMA_ESTIMATOR or p.reads == SCHEMA_ESTIMATOR_LIST or p.reads == SCHEMA_PARAM_GRID
+            or p.reads == SCHEMA_SCORER or p.reads == SCHEMA_CV or p.reads == SCHEMA_PROGRAM):
+        refused = _nested_reading(e, p, value, finals, at, sink, validate)
     else:
         refused = _refuse(validate, "RuntimeError: mojolearn core: schema parameter " + p.name + " of " + e.name
             + " has reading " + String(p.reads))
@@ -1377,6 +1429,231 @@ def _mode(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     return False
 
 
+# ---- the nested readings (docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51; lane R1 READER-3, ABI 9)
+#
+# A nested estimator is named by its STATE HANDLE (SCHEMA_VALUE_ESTIMATOR / _LIST). The adapter that resolves the
+# handle (the C library, through its state table: core/member_host_door.mojo `member_host_nested`) fills the value's
+# `nested` descriptions BEFORE the reader runs, once per construction; the reader then checks, at the parameter's
+# stage, what Python's meta-estimator checks of the object: its role (`est_roles`), its capabilities (`est_needs`),
+# that a prefit one is fitted. Nothing is packed into the NEW words (a handle is 64 bits; a float64 word holds 53):
+# the value stays in the state's named values (MemberSchemaRecord.values), where the META admission (lane E0,
+# core/meta_admit.mojo) and the function call read it. Cost: a few compares per nested estimator, once per
+# construction (and once at the parameter's stage when it is a fit stage); nothing per call or per row.
+
+
+def _takes_estimators(p: SchemaParam) -> Bool:
+    """The parameter's reading takes a nested estimator value (an ESTIMATOR or an ESTIMATOR_LIST)."""
+    return (p.reads == SCHEMA_ESTIMATOR or p.reads == SCHEMA_ESTIMATOR_LIST or p.reads == SCHEMA_SCORER
+            or p.reads == SCHEMA_CV)
+
+
+def schema_need_mask(need: String) -> Int:
+    """The MEMBER_CAN_* bit of a capability name of `needs` (the JSON's words: the method or attribute a
+    meta-estimator calls on its nested estimator), 0 for a name the reader does not know (the generator refuses it:
+    rule zero; the reader refuses a 0 in words)."""
+    if need == "fit":
+        return MEMBER_CAN_FIT
+    if need == "predict":
+        return MEMBER_CAN_PREDICT
+    if need == "predict_proba":
+        return MEMBER_CAN_PREDICT_PROBA
+    if need == "decision_function":
+        return MEMBER_CAN_DECISION
+    if need == "score":
+        return MEMBER_CAN_SCORE
+    if need == "transform":
+        return MEMBER_CAN_TRANSFORM
+    if need == "inverse_transform":
+        return MEMBER_CAN_INVERSE_TRANSFORM
+    if need == "partial_fit":
+        return MEMBER_CAN_PARTIAL_FIT
+    if need == "score_samples":
+        return MEMBER_CAN_SCORE_SAMPLES
+    if need == "sample_weight":
+        return MEMBER_CAN_SAMPLE_WEIGHT
+    if need == "classifier":
+        return MEMBER_CAN_CLASSIFIER
+    if need == "multi_output":
+        return MEMBER_CAN_MULTI_OUTPUT
+    if need == "coef_":
+        return MEMBER_CAN_COEF
+    if need == "feature_importances_":
+        return MEMBER_CAN_IMPORTANCES
+    if need == "export":
+        return MEMBER_CAN_EXPORT
+    if need == "import":
+        return MEMBER_CAN_IMPORT
+    if need == "return_std":
+        return MEMBER_CAN_PREDICT_STD
+    return 0
+
+
+def _nested_text(text: String, value: SchemaValue, e: SchemaEstimator, finals: List[SchemaValue], at: SchemaAt,
+                 nested_name: String, role: Int) -> String:
+    """A nested-estimator refusal with its placeholders: the common ones, {nested} (the nested class) and {role}
+    (its role word)."""
+    return schema_format_at(text, value, e, finals, at).replace("{nested}", nested_name).replace(
+        "{role}", schema_role_name(role))
+
+
+def _prefit(e: SchemaEstimator, p: SchemaParam, finals: List[SchemaValue], at: SchemaAt) -> Bool:
+    """The nested estimator is used FITTED ("fitted": "prefit", or its `prefit_when` cond: cv == 'prefit')."""
+    return p.est_prefit or (p.est_prefit_when >= 0 and _cond(e, p.est_prefit_when, finals, at))
+
+
+def _nested_one(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, k: Int, finals: List[SchemaValue],
+                at: SchemaAt, validate: Bool, roles: List[Int]) raises -> Bool:
+    """Nested estimator `k` of `value`: resolved (a live state of this library), of a role in `roles` (empty: any),
+    with every capability of `needs`, fitted when it is used prefit. True when refused (packing mode)."""
+    var handle = value.handles[k] if k < len(value.handles) else Int64(0)
+    if k >= len(value.nested) or value.nested[k].family < 0:
+        return _refuse(validate, schema_format_at("ValueError: mojolearn core C API: {estimator}: " + p.name
+            + " names state " + String(Int(handle)) + ", which is not a live estimator state of this library (a "
+            + "state of another library, a freed one, or 0)", value, e, finals, at))
+    ref nested = value.nested[k]
+    if len(roles) > 0:
+        var found = False
+        for r in range(len(roles)):  # small-loop(the roles a parameter lists)
+            if roles[r] == nested.role:
+                found = True
+                break
+        if not found:
+            var text = p.est_role_text.copy()
+            if text.byte_length() == 0:
+                var listed = String("")
+                for r in range(len(roles)):  # small-loop(the roles a parameter lists, in a refusal text)
+                    if r > 0:
+                        listed += " or "
+                    listed += schema_role_name(roles[r])
+                text = "TypeError: {estimator}: " + p.name + " must be a " + listed + ", got {nested} (a {role})"
+            return _refuse(validate, _nested_text(text, value, e, finals, at, nested.name, nested.role))
+    for n in range(len(p.est_needs)):  # small-loop(the capabilities a parameter needs)
+        var bit = schema_need_mask(p.est_needs[n])
+        if bit == 0:
+            return _refuse(validate, "RuntimeError: mojolearn core: schema parameter " + p.name + " of " + e.name
+                + " needs '" + p.est_needs[n] + "', which is no capability the core knows")
+        if (nested.mask & bit) == 0:
+            var text = p.est_need_texts[n].copy() if n < len(p.est_need_texts) else String("")
+            if text.byte_length() == 0:
+                text = "TypeError: {estimator}: " + p.name + "={nested} has no " + p.est_needs[n]
+            return _refuse(validate, _nested_text(text, value, e, finals, at, nested.name, nested.role))
+    if _prefit(e, p, finals, at) and not nested.fitted:
+        # scikit-learn's check_is_fitted words (the prefit estimator is used as it is: CalibratedClassifierCV
+        # cv='prefit', the conformal estimators' prefit=True, the explainers of a fitted model)
+        return _refuse(validate, "NotFittedError: This " + nested.name + " instance is not fitted yet. Call 'fit' with "
+            + "appropriate arguments before using this estimator.")
+    return False
+
+
+def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
+                    mut sink: SchemaPacked, validate: Bool) raises -> Bool:
+    """The readings SCHEMA_ESTIMATOR, _ESTIMATOR_LIST, _PARAM_GRID, _SCORER, _CV and _PROGRAM (C46-C51). None is
+    accepted by each (its meaning, a default estimator or the default scorer / folds, is the META's: `est_default_*`).
+    A number a CV parameter takes (its fold count) is range-checked as a number and packed by its pack when it has
+    one. True when refused (packing mode)."""
+    if value.kind == SCHEMA_VALUE_NONE:
+        return False
+    if p.reads == SCHEMA_PARAM_GRID:
+        # filled through mojolearn_estimator_grid only (core/member_host_door.mojo `member_host_grid`): a value given
+        # by name is refused in the spec's words (3.3)
+        return _refuse(validate, "TypeError: mojolearn core C API: pass " + p.name + " through mojolearn_estimator_grid")
+    if p.reads == SCHEMA_ESTIMATOR:
+        if value.kind != SCHEMA_VALUE_ESTIMATOR:
+            return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name
+                + " takes an estimator (a state handle of this library) or None, got {repr}"), value, e, finals, at))
+        return _nested_one(e, p, value, 0, finals, at, validate, p.est_roles)
+    if p.reads == SCHEMA_ESTIMATOR_LIST:
+        if value.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            var what = String("(name, estimator) pairs") if p.est_named else String("estimators")
+            return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name
+                + " takes a list of " + what + ", got {repr}"), value, e, finals, at))
+        var n = len(value.handles)
+        if p.est_named and len(value.keys) != n:
+            return _refuse(validate, schema_format_at("TypeError: {estimator}: " + p.name + " takes a list of (name, "
+                + "estimator) pairs: " + String(n) + " estimators, " + String(len(value.keys)) + " names",
+                value, e, finals, at))
+        if not p.est_named and len(value.keys) > 0:
+            return _refuse(validate, schema_format_at("TypeError: {estimator}: " + p.name + " takes a list of "
+                + "estimators, not (name, estimator) pairs", value, e, finals, at))
+        for k in range(n):  # small-loop(the estimators of one list value, once per check)
+            var h = value.handles[k]
+            if h == Int64(SCHEMA_HANDLE_DROP) or h == Int64(SCHEMA_HANDLE_PASSTHROUGH):
+                var drop = h == Int64(SCHEMA_HANDLE_DROP)
+                if (drop and not p.est_allow_drop) or (not drop and not p.est_allow_passthrough):
+                    var word = String("drop") if drop else String("passthrough")
+                    return _refuse(validate, schema_format_at("ValueError: {estimator}: " + p.name + " takes no '"
+                        + word + "' entry", value, e, finals, at))
+                continue
+            if _nested_one(e, p, value, k, finals, at, validate, p.est_roles):
+                return True
+        return False
+    if p.reads == SCHEMA_SCORER:
+        # a scorer name (get_scorer_names: the search's own check names an unknown one, core/msel_scorer_run.mojo),
+        # several names joined by "\x1f" (a list; `scorer_multi`), a make_scorer specification (an ESTIMATOR of role
+        # spec) or a dict name -> specification (a named ESTIMATOR_LIST, `scorer_multi`); a callable has no C form
+        var spec: List[Int] = [SCHEMA_ESTIMATOR_SPEC]
+        if len(p.est_roles) > 0:
+            spec = p.est_roles.copy()
+        if value.kind == SCHEMA_VALUE_TEXT:
+            if value.text.find(chr(31)) >= 0 and not p.scorer_multi:
+                return _refuse(validate, schema_format_at("ValueError: {estimator}: " + p.name + " takes one scorer, "
+                    + "got several ({repr})", value, e, finals, at))
+            return False
+        if value.kind == SCHEMA_VALUE_ESTIMATOR:
+            return _nested_one(e, p, value, 0, finals, at, validate, spec)
+        if value.kind == SCHEMA_VALUE_ESTIMATOR_LIST and p.scorer_multi and len(value.keys) == len(value.handles):
+            for k in range(len(value.handles)):  # small-loop(the scorers of one dict value)
+                if _nested_one(e, p, value, k, finals, at, validate, spec):
+                    return True
+            return False
+        return _refuse(validate, schema_format_at(_kind_words(p, "ValueError: {estimator}: " + p.name + "={repr} is "
+            + "not a scorer name, a list of names, a make_scorer specification or a dict of them (a callable is not "
+            + "supported)"), value, e, finals, at))
+    if p.reads == SCHEMA_CV:
+        # an int (the fold count, checked as a number), a splitter (an ESTIMATOR of role splitter), a spelling the
+        # parameter lists ('prefit'); explicit folds come through mojolearn_estimator_folds (never a value)
+        if _is_number(value) and value.kind != SCHEMA_VALUE_BOOL:
+            if validate:
+                var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
+                if _number_checks(e, SchemaCheck(p), value, value.number, finals, at, validate, range_on, False):
+                    return True
+            if p.pack != SCHEMA_PACK_NONE:
+                var integer = value.integer if value.kind == SCHEMA_VALUE_INT else _int64_of(value.number)
+                _exact(p, value, integer)
+                _put(e, p, sink, value.number, integer)
+            return False
+        if value.kind == SCHEMA_VALUE_ESTIMATOR:
+            var splitter: List[Int] = [SCHEMA_ESTIMATOR_SPLITTER]
+            if len(p.est_roles) > 0:
+                splitter = p.est_roles.copy()
+            return _nested_one(e, p, value, 0, finals, at, validate, splitter)
+        if value.kind == SCHEMA_VALUE_TEXT:
+            var s = _fold(p.fold, value.text)
+            for k in range(len(p.spellings)):  # small-loop(the spellings of one parameter: 'prefit')
+                if p.spellings[k] == s:
+                    if p.pack != SCHEMA_PACK_NONE:
+                        _put(e, p, sink, p.codes[k], _int64_of(p.codes[k]))
+                    return False
+        # the estimator's own words (its door's: bindings/member_ensemble_boundary_door.mojo `_split_cv` raises the
+        # `words` its caller gives) through `enum_text`; else scikit-learn's check_cv words (model_selection/_split.py)
+        return _refuse(validate, schema_format_at(_kind_words(p, "ValueError: Expected cv as an integer, cross-"
+            + "validation object (from sklearn.model_selection) or an iterable. Got {repr}."), value, e, finals, at))
+    # SCHEMA_PROGRAM: a captured ops program, given as its saved file's path (C_LIBRARY_PASS3_SPEC.md 5.3; a PROGRAM
+    # handle comes with the program surface, lane NN1)
+    if value.kind == SCHEMA_VALUE_TEXT and value.text.byte_length() > 0:
+        return False
+    return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name + " takes a captured "
+        + "program (the path of its saved file), got {repr}"), value, e, finals, at))
+
+
+def _kind_words(p: SchemaParam, generic: String) -> String:
+    """The refusal of a value of a kind a nested reading does not take: the parameter's `enum_text` (the Python
+    class's own words, which the schema gives), else the reader's `generic` words."""
+    if p.enum_text.byte_length() > 0:
+        return p.enum_text.copy()
+    return generic.copy()
+
+
 def _max_leaves(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
                 mut sink: SchemaPacked, validate: Bool) raises -> Bool:
     if value.kind == SCHEMA_VALUE_NONE:
@@ -1475,6 +1752,14 @@ def _param(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[SchemaVa
 # ---- the named values
 
 
+def _callable(e: SchemaEstimator) -> String:
+    """The callable Python's TypeError names: `<Class>.<method>` for an estimator or a method's keyword view, the
+    function's own name for a FUNCTION (core/function_schema.mojo: `function` empty; lane R1 READER-3)."""
+    if e.function.byte_length() == 0:
+        return e.name.copy()
+    return e.name + "." + e.function
+
+
 def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> List[Int]:
     """For each parameter, the index of its given value in `values` (-1: not given), after the key checks
     (an unknown or repeated name: Python's construct-time words)."""
@@ -1487,11 +1772,10 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
                 break
         if at < 0 or e.params[at].alias_fixed:
             # (an alias's fixed param is no keyword of the alias: Python's own words, lane AUDIT-GEN, spec C9)
-            raise Error("TypeError: " + e.name + "." + e.function + "() got an unexpected keyword argument '" + keys[k]
-                + "'")
+            raise Error("TypeError: " + _callable(e) + "() got an unexpected keyword argument '" + keys[k] + "'")
         if given[at] >= 0:
-            raise Error("TypeError: " + e.name + "." + e.function + "() got multiple values for keyword argument '"
-                + keys[k] + "'")
+            raise Error("TypeError: " + _callable(e) + "() got multiple values for keyword argument '" + keys[k]
+                + "'")
         if values[k].kind < 0 or values[k].kind >= SCHEMA_VALUE_KINDS:
             raise Error("ValueError: mojolearn core: value kind " + String(values[k].kind) + " of " + keys[k]
                 + " is not one of MOJOLEARN_VALUE_*")
@@ -1527,8 +1811,10 @@ def _layout(e: SchemaEstimator) -> SchemaPacked:
 def _missing(e: SchemaEstimator, given: List[Int]) raises:
     """C7: a required parameter that was not given, in Python's words (before any other check)."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
-        if e.params[j].required and given[j] < 0:
-            raise Error("TypeError: " + e.name + "." + e.function + "() missing 1 required positional argument: '"
+        # a param_grid is never given by name (C_LIBRARY_PASS3_SPEC.md 3.3: it is filled by mojolearn_estimator_grid
+        # before the fit, which refuses a search without one): not a missing argument here (lane R1 READER-3)
+        if e.params[j].required and given[j] < 0 and e.params[j].reads != SCHEMA_PARAM_GRID:
+            raise Error("TypeError: " + _callable(e) + "() missing 1 required positional argument: '"
                 + e.params[j].name + "'")
 
 
@@ -1601,6 +1887,31 @@ def schema_names_check(e: SchemaEstimator, keys: List[String], values: List[Sche
     """Only the key checks (an unknown or repeated name, a value kind outside SCHEMA_VALUE_*): what Python's call
     itself refuses before the callee runs (a method's keywords: `schema_method_estimator`)."""
     _ = _given(e, keys, values)
+
+
+def schema_check_param(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], j: Int, c_path: Bool,
+                       at: SchemaAt) raises:
+    """Both phases of ONE parameter `j` (given or not), with every other parameter's final value as its conds read
+    them: a check a door makes ahead of its stage (SelectKBest's score_func before y is read: the parameter that
+    chooses y's form, spec C41; lane R1 READER-3, C_LIBRARY_PASS3_SPEC.md P35). The stage check of `j` later gives
+    the same verdict. Once per fit of such an estimator."""
+    if j < 0 or j >= len(e.params):
+        return
+    var given = _given(e, keys, values)
+    var finals = _finals(e, given, values)
+    var sink = _layout(e)
+    _ = _param(e, j, finals[j], finals, at, sink, True, c_path, _PHASE_ALL, given[j] >= 0)
+
+
+def schema_cond_holds(e: SchemaEstimator, which: Int, keys: List[String], values: List[SchemaValue]) raises -> Bool:
+    """Whether cond node `which` of `e` holds for the named values (given, else the defaults) before any data (a
+    method's `available_when`: LocalOutlierFactor's predict exists only with novelty=True; C_LIBRARY_PASS3_SPEC.md
+    2.2, lane R1 READER-3). -1 holds. Once per construction."""
+    if which < 0:
+        return True
+    var given = _given(e, keys, values)
+    var finals = _finals(e, given, values)
+    return _cond(e, which, finals, SchemaAt())
 
 
 def schema_method_estimator(e: SchemaEstimator, which: Int) raises -> SchemaEstimator:
