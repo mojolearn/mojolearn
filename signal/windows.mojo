@@ -33,6 +33,10 @@ comptime WIN_TUKEY = 17
 comptime WIN_EXPONENTIAL = 18
 comptime WIN_LANCZOS = 19
 comptime WIN_GENERAL_HAMMING = 20
+#: the first Slepian taper, scipy.signal.windows.dpss(M, NW, sym=sym) with Kmax=None (norm 'approximate'): lane
+#: new-signal, 2026-12-06. NOT a point formula: the design runners compute it whole (signal/dpss.mojo through
+#: signal/host/dpss_host.mojo / signal/device/dpss_device.mojo), get_window and firwin alike.
+comptime WIN_DPSS = 21
 #: scipy.signal.windows names that exist and are not implemented here (refused in words, never computed otherwise).
 comptime WIN_NOT_BUILT = -2
 
@@ -81,7 +85,9 @@ def window_code(name: String) -> Int:
         return WIN_LANCZOS
     if name == "general_hamming":
         return WIN_GENERAL_HAMMING
-    if (name == "taylor" or name == "taylorwin" or name == "dpss" or name == "chebwin" or name == "cheb"
+    if name == "dpss":
+        return WIN_DPSS
+    if (name == "taylor" or name == "taylorwin" or name == "chebwin" or name == "cheb"
             or name == "general_cosine" or name == "kaiser_bessel_derived" or name == "kbd"):
         return WIN_NOT_BUILT
     return -1
@@ -89,7 +95,7 @@ def window_code(name: String) -> Int:
 
 def window_params_required(code: Int) -> Int:
     """How many parameters a window needs (scipy's `_needs_param` windows need them passed in a tuple)."""
-    if code == WIN_KAISER or code == WIN_GAUSSIAN or code == WIN_GENERAL_HAMMING:
+    if code == WIN_KAISER or code == WIN_GAUSSIAN or code == WIN_GENERAL_HAMMING or code == WIN_DPSS:
         return 1
     if code == WIN_GENERAL_GAUSSIAN:
         return 2

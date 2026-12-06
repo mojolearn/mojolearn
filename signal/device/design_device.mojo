@@ -17,7 +17,10 @@ up once, every stage runs in stream order, the output words and the status word 
 No module state beyond the signal binding's context."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.d64_words import ddiv
+from core.d64_words import ddiv, dmul
+from signal.windows import WIN_DPSS, WIN_BOXCAR
+from signal.dpss import DPSS_NORM_APPROXIMATE
+from signal.device.dpss_device import dpss_device_into
 from signal.design_words import (
     DW, DS_OK, win_value_unit, fir_tap_unit, fir_scale_frequency, fir_gain_unit, fir_gain_sum, iir_unit,
     iir_ws_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit,
@@ -50,6 +53,13 @@ def design_fir_tap_kernel(numtaps: Int32, edges: DW, ne: Int32, code: Int32, p0:
     var i = _tid()
     if i < Int(numtaps):
         dst[i] = fir_tap_unit(i, Int(numtaps), edges, Int(ne), Int(code), p0, p1, Int(count), center_none != 0)
+
+
+def design_win_mul_kernel(numtaps: Int32, win: DW, dst: DW):
+    """firwin with a 'dpss' window (lane new-signal): tap i times the taper's word i."""
+    var i = _tid()
+    if i < Int(numtaps):
+        dst[i] = dmul(dst[i], win[i])
 
 
 def design_fir_gain_kernel(numtaps: Int32, edges: DW, dst: DW, g: DW):
@@ -123,16 +133,31 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
         ws_words = 3 * p.p0
     var ws = ctx.enqueue_create_buffer[DType.uint64](max(ws_words, 1))
     var has_status = p.nc == DS_IIR or p.nc == DS_LFILTER_ZI or p.nc == DS_SOSFILT_ZI
-    if p.nc == DS_WINDOW:
+    # lane new-signal: 'dpss' is the whole first Slepian taper (signal/device/dpss_device.mojo), never a point formula
+    var dpss_win = (p.nc == DS_WINDOW or p.nc == DS_FIRWIN) and p.p0 == WIN_DPSS
+    var hold = List[DeviceBuffer[DType.uint64]]()
+    if p.nc == DS_WINDOW and dpss_win:
+        dpss_device_into(ctx, n_out, UInt64(p.w19), 1, DPSS_NORM_APPROXIMATE, p.p3 != 0, False, y, ws, hold)
+    elif p.nc == DS_WINDOW:
         ctx.enqueue_function[design_window_kernel](
             Int32(p.p0), UInt64(p.w19), UInt64(p.w20), Int32(p.p1), Int32(p.p2), Int32(n_out), Int32(p.p3),
             y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
         )
     elif p.nc == DS_FIRWIN:
         ctx.enqueue_function[design_fir_tap_kernel](
-            Int32(n_out), x.unsafe_ptr(), Int32(p.n), Int32(p.p0), UInt64(p.w19), UInt64(p.w20), Int32(p.p1),
-            Int32(p.p2), y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
+            Int32(n_out), x.unsafe_ptr(), Int32(p.n), Int32(WIN_BOXCAR if dpss_win else p.p0), UInt64(p.w19),
+            UInt64(p.w20), Int32(p.p1), Int32(p.p2), y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
         )
+        if dpss_win:
+            # scipy's `h *= get_window(('dpss', NW), numtaps, fftbins=False)` (signal/host/design_host.mojo's order)
+            var win = ctx.enqueue_create_buffer[DType.uint64](max(n_out, 1))
+            var spare = ctx.enqueue_create_buffer[DType.uint64](1)
+            dpss_device_into(ctx, n_out, UInt64(p.w19), 1, DPSS_NORM_APPROXIMATE, True, False, win, spare, hold)
+            ctx.enqueue_function[design_win_mul_kernel](
+                Int32(n_out), win.unsafe_ptr(), y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
+            )
+            hold.append(win^)
+            hold.append(spare^)
         if p.p3 != 0:
             var g: DW = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var s: DW = g + n_out
@@ -173,6 +198,7 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     ctx.synchronize()
     if not has_status:
         status_out[0] = Int64(DS_OK)
+    _ = hold^  # the dpss workspaces, drained by the wait above
     _ = x^
     _ = y^
     _ = status^

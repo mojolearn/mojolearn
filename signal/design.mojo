@@ -27,7 +27,8 @@ PINNED DECISIONS (the family's hazard rows; every tie has one stated rule):
 """
 from core.d64_words import dw, dv
 from signal.sig_math import C64, m64, pow64, PI64
-from signal.windows import WinSpec, WIN_EXPONENTIAL
+from signal.windows import WinSpec, WIN_EXPONENTIAL, WIN_DPSS
+from signal.spectral_admit import dpss_nw_check
 from signal.design_words import (
     DW, FT_BUTTER as _FT_BUTTER, FT_CHEBY1 as _FT_CHEBY1, FT_CHEBY2 as _FT_CHEBY2, BT_LOWPASS as _BT_LOWPASS,
     BT_HIGHPASS as _BT_HIGHPASS, BT_BANDPASS as _BT_BANDPASS, BT_BANDSTOP as _BT_BANDSTOP, IIR_ZPK, DS_OK,
@@ -76,6 +77,9 @@ def window_check(spec: WinSpec, length: Int, sym: Bool) raises:
         raise Error("ValueError: Window length M must be a non-negative integer")
     if length > 1 and spec.code == WIN_EXPONENTIAL and sym and spec.count >= 1 and not spec.center_none:
         raise Error("ValueError: If sym==True, center must be None.")
+    if length > 1 and spec.code == WIN_DPSS:
+        # scipy.signal.windows.dpss's refusals, its order (after `_len_guards`, before `_extend`; lane new-signal)
+        dpss_nw_check(spec.p0, length)
 
 
 def window_values(spec: WinSpec, length: Int, sym: Bool) raises -> List[Float64]:

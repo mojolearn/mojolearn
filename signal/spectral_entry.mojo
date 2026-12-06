@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE SPECTRAL ESTIMATORS' FUNCTION ENTRY (lane new-signal, 2026-12-06): one Python-free `NativeDescriptorCall` per
+column for the public functions signal.dpss (scipy.signal.windows.dpss), signal.psd_array_multitaper (MNE),
+signal.multitaper_ftest (Thomson's harmonic F-test), signal.lombscargle (SciPy, with frequency_unit),
+signal.lombscargle_model and signal.lombscargle_false_alarm_probability (astropy). The host entry
+(signal/host/spectral_entry_host.mojo `signal_spectral_host_v1`) runs the host column, the device entry
+(signal/device/spectral_entry_device.mojo `signal_spectral_device_v1`) the GPU columns; both decode the request here
+and run the same bodies (bits: the host column and every GPU column agree word for word: the float64 designs and the
+Lomb-Scargle words through core/d64_words.mojo, the float32 estimates through signal/sig_body.mojo's pinned forms).
+
+THE OPERATION WORD: SPECTRAL_OP_* below (the C path never sets an ADMITTED bit; every refusal runs here).
+THE REQUEST (all words borrowed until return): SPECTRAL_ADDRESSES addresses, SPECTRAL_INTS ints, SPECTRAL_FLOATS
+floats (binary64), per operation:
+  DPSS          a0 windows out (F64, k x M; k = Kmax, or 1 for Kmax None), a1 ratios out (F64, k)
+                i0 M, i1 Kmax (DPSS_WORD_NONE: None), i2 sym, i3 norm (DPSS_WORD_NONE None, DPSS_NORM_WORD_* the
+                spellings, else the int given: 2 the l2 norm, any other refused), i4 return_ratios, i5 windows
+                capacity, i6 ratios capacity;  f0 NW
+  MULTITAPER,   a0 x (F32, S x T), a1 the estimate out (F32: power S x F; complex S x K' x F x 2; F-test S x F),
+  FTEST         a2 freqs out (F64, F), a3 weights out (F64, K'; F-test: the amplitudes F32 S x F x 2), a4 sizes out
+                (I64: [F, K'])
+                i0 S, i1 T, i2 adaptive, i3 low_bias, i4 normalization (0 'length', 1 'full'), i5 output (0 'power',
+                1 'complex'), i6 remove_dc, i7 max_iter, i8 unused (0), i9 estimate capacity, i10 freqs
+                capacity, i11 weights (amplitudes) capacity;  f0 sfreq, f1 fmin, f2 fmax, f3 bandwidth (NaN: None)
+  LOMBSCARGLE   a0 x, a1 y, a2 freqs, a3 weights (0: None), a4 out (F64: F, or F x 2 for 'amplitude')
+                i0 N, i1 F, i2 precenter, i3 normalize (0 'power', 1 'normalize', 2 'amplitude'), i4 floating_mean,
+                i5 frequency_unit (0 'angular', 1 'cycles'), i6 out capacity
+  LS_MODEL      a0 x, a1 y, a2 x_fit, a3 weights, a4 out (F64, M);  i0 N, i1 M, i2 precenter, i4 floating_mean,
+                i5 frequency_unit, i6 capacity;  f0 the frequency
+  LS_FAP        a0 x, a2 power, a3 dy (0: None), a4 out (F64, P);  i0 N, i1 P, i5 frequency_unit, i6 capacity,
+                i7 method (LS_FAP_*);  f0 fmax
+THE RESULT WORD: the warning bits (multitaper.mojo MT_WARN_*: the adapters raise MNE's RuntimeWarnings from them,
+texts in SPECTRAL_WARNING_TEXTS); 0 otherwise.
+Cost: the decode is a handful of word reads once per call; nothing here is in a loop over data."""
+from std.memory import bitcast
+from core.d64_words import dw, dv
+from std.math import isnan
+from signal.dpss import DPSS_NORM_L2, DPSS_NORM_APPROXIMATE, DPSS_NORM_SUBSAMPLE
+from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX, mt_plan
+from signal.host.mt_host import MtRequest, MT_OUTPUT_FTEST
+from signal.host.ls_host import LsRequest, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
+from signal.lombscargle import LS_NORM_AMPLITUDE
+from signal.spectral_admit import (
+    dpss_admit, ls_admit_shapes, ls_admit_weights, ls_admit_dy, ls_admit_fap, mt_admit,
+)
+
+comptime SIGNAL_SPECTRAL_ABI = "mojolearn.signal.spectral.v1"
+comptime SPECTRAL_OP_DPSS = 0
+comptime SPECTRAL_OP_MULTITAPER = 1
+comptime SPECTRAL_OP_FTEST = 2
+comptime SPECTRAL_OP_LOMBSCARGLE = 3
+comptime SPECTRAL_OP_LS_MODEL = 4
+comptime SPECTRAL_OP_LS_FAP = 5
+comptime SIGNAL_SPECTRAL_OPERATION_COUNT = 6
+comptime SIGNAL_SPECTRAL_ADDRESSES = 5
+comptime SIGNAL_SPECTRAL_INTS = 12
+comptime SIGNAL_SPECTRAL_FLOATS = 4
+
+#: The operation list a later tool reads to generate adapters (code, public name, the float words' parameters).
+comptime SIGNAL_SPECTRAL_OPERATIONS = "0 dpss NW;1 psd_array_multitaper sfreq;2 multitaper_ftest sfreq;3 lombscargle -;4 lombscargle_model frequency;5 lombscargle_false_alarm_probability fmax"
+
+#: The warning texts of the result word's bits (MNE's own; bit 1, 2, 4)
+comptime SPECTRAL_WARNING_TEXTS = "1 RuntimeWarning: Not adaptively combining the spectral estimators due to a low number of tapers (< 3).;2 RuntimeWarning: Could not properly use low_bias, keeping lowest-bias taper;4 RuntimeWarning: Iterative multi-taper PSD computation did not converge."
+
+#: dpss's None (Kmax, norm) and norm's two spellings in the request (core/schema/functions/signal_spectral.json
+#: `none` / `spellings`): words an int argument is not expected to take, so an int Kmax or norm reaches the decode as
+#: itself and gets SciPy's refusal (-2^63, -2^62, -1.5 x 2^62: exact in the reader's float64 codes)
+comptime DPSS_WORD_NONE = Int.MIN
+comptime DPSS_NORM_WORD_APPROXIMATE = -4611686018427387904
+comptime DPSS_NORM_WORD_SUBSAMPLE = -6917529027641081856
+
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+struct SpectralWords(Movable):
+    """The request's three spans, read in place."""
+    var a: _IntP
+    var q: _IntP
+    var f: _F64P
+
+    def __init__(out self, aa: Int, pp: Int, ff: Int):
+        self.a = _IntP(unsafe_from_address=aa)
+        self.q = _IntP(unsafe_from_address=pp)
+        self.f = _F64P(unsafe_from_address=ff)
+
+
+def spectral_layout_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
+    if (na != SIGNAL_SPECTRAL_ADDRESSES or np != SIGNAL_SPECTRAL_INTS or nf != SIGNAL_SPECTRAL_FLOATS or not aa
+            or not pp or not ff or not result):
+        raise Error("RuntimeError: signal spectral entry: the request layout differs")
+    if operation < 0 or operation >= SIGNAL_SPECTRAL_OPERATION_COUNT:
+        raise Error("RuntimeError: unknown signal spectral operation " + String(operation))
+
+
+def _need(capacity: Int, words: Int, what: String) raises:
+    if capacity < words:
+        raise Error("RuntimeError: signal spectral entry: " + what + " needs " + String(words) + " words, the buffer "
+                    + "holds " + String(capacity))
+
+
+struct DpssCall(Movable):
+    """A decided dpss call."""
+    var m: Int
+    var nw: UInt64
+    var kmax: Int
+    var norm: Int
+    var sym: Bool
+    var ratios: Bool
+    var dst: Int
+    var rdst: Int
+
+    def __init__(out self):
+        self.m = 0
+        self.nw = 0
+        self.kmax = 1
+        self.norm = DPSS_NORM_APPROXIMATE
+        self.sym = True
+        self.ratios = False
+        self.dst = 0
+        self.rdst = 0
+
+
+def spectral_dpss_decode(w: SpectralWords) raises -> DpssCall:
+    """scipy.signal.windows.dpss(M, NW, Kmax=None, sym=True, norm=None, return_ratios=False): norm None is
+    'approximate' with Kmax None and 2 with Kmax given (SciPy's rule). The words: Kmax DPSS_WORD_NONE for None,
+    else the int; norm DPSS_WORD_NONE, DPSS_NORM_WORD_APPROXIMATE, DPSS_NORM_WORD_SUBSAMPLE, else the int as given
+    (int_code), refused unless 2 (AUDIT FIX, audit-new-signal: None was -1 and the spellings 0 / 1, so Kmax=-1 read as
+    None and norm=-1 / 0 / 1 as None / 'approximate' / 'subsample', where SciPy refuses all of them)."""
+    var c = DpssCall()
+    c.m = w.q[0]
+    var has_kmax = w.q[1] != DPSS_WORD_NONE
+    var nw = w.f[0]
+    var word = w.q[3]
+    var norm = DPSS_NORM_L2
+    if word == DPSS_WORD_NONE:
+        norm = DPSS_NORM_APPROXIMATE if not has_kmax else DPSS_NORM_L2
+    elif word == DPSS_NORM_WORD_APPROXIMATE:
+        norm = DPSS_NORM_APPROXIMATE
+    elif word == DPSS_NORM_WORD_SUBSAMPLE:
+        norm = DPSS_NORM_SUBSAMPLE
+    elif word != 2 and c.m > 1:
+        # SciPy's order: after `_len_guards` (M <= 1 returns ones before it), before Kmax and NW; its f-string
+        # prints str(norm)
+        raise Error("ValueError: norm must be one of (2, 'approximate', 'subsample'), got " + String(word))
+    dpss_admit(c.m, nw, w.q[1], has_kmax)
+    c.kmax = w.q[1] if has_kmax else 1
+    c.nw = dw(nw)
+    c.sym = w.q[2] != 0
+    c.norm = norm
+    c.ratios = w.q[4] != 0
+    var words = c.kmax * max(c.m, 0)
+    _need(w.q[5], words, "windows")
+    if c.ratios:
+        _need(w.q[6], c.kmax, "ratios")
+    c.dst = w.a[0]
+    c.rdst = w.a[1] if c.ratios else 0
+    return c^
+
+
+def spectral_mt_decode(operation: Int, w: SpectralWords) raises -> MtRequest:
+    """psd_array_multitaper(x, sfreq, fmin=0.0, fmax=inf, bandwidth=None, adaptive=False, low_bias=True,
+    normalization='length', remove_dc=True, output='power', n_jobs=None, *, max_iter=150, verbose=None) and the
+    F-test: the plan (MNE's refusals) and the sizes into a4 = [F, K'] after the run (the caller's buffers hold the
+    bounds: F <= T // 2 + 1, K' <= int(2 NW))."""
+    var r = MtRequest()
+    r.signals = w.q[0]
+    r.n_times = w.q[1]
+    var sfreq = w.f[0]
+    r.max_iter = w.q[7]
+    mt_admit(r.signals, r.n_times, sfreq, r.max_iter)
+    # bandwidth None is NaN (the schema's `none`; AUDIT FIX, audit-new-signal: "bandwidth given" was int 8, which no
+    # schema word set, so every C call took the default half-bandwidth 4)
+    var plan = mt_plan(r.n_times, sfreq, not isnan(w.f[3]), w.f[3], w.f[1], w.f[2])
+    r.x = w.a[0]
+    r.half_nbw = plan.half_nbw
+    r.kmax = plan.kmax
+    r.adaptive = w.q[2] != 0
+    r.low_bias = w.q[3] != 0
+    r.sfreq_div = Float32(sfreq) if w.q[4] == 1 else Float32(0)
+    r.output = MT_OUTPUT_FTEST if operation == SPECTRAL_OP_FTEST else w.q[5]
+    r.remove_dc = w.q[6] != 0
+    r.f_lo = plan.f_lo
+    r.nf = plan.nf
+    r.y = w.a[1]
+    var est_words = r.signals * plan.nf
+    if r.output == MT_OUTPUT_COMPLEX:
+        est_words = 2 * r.signals * plan.kmax * plan.nf
+    _need(w.q[9], est_words, "the estimate")
+    _need(w.q[10], plan.nf, "freqs")
+    if r.output == MT_OUTPUT_FTEST:
+        _need(w.q[11], 2 * r.signals * plan.nf, "the amplitudes")
+        r.amp = w.a[3]
+    else:
+        _need(w.q[11], plan.kmax, "weights")
+        r.weights = w.a[3]
+    var fd = _F64P(unsafe_from_address=w.a[2])
+    for i in range(plan.nf):  # small-loop(the kept frequencies, once per call)
+        fd[i] = plan.freqs[i]
+    return r^
+
+
+def spectral_mt_finish(r: MtRequest, w: SpectralWords, result: Int):
+    """The sizes [F, K'] and the warning bits (the result word)."""
+    var sizes = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[4])
+    sizes[0] = Int64(r.nf)
+    sizes[1] = Int64(r.kk)
+    _IntP(unsafe_from_address=result)[] = r.warn
+
+
+def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
+    """lombscargle / lombscargle_model / lombscargle_false_alarm_probability: SciPy's (and astropy's) refusals."""
+    var r = LsRequest()
+    r.x = w.a[0]
+    r.n = w.q[0]
+    r.unit = w.q[5]
+    r.dst = w.a[4]
+    var has_w = w.a[3] != 0
+    r.weights = w.a[3]
+    if operation == SPECTRAL_OP_LOMBSCARGLE:
+        r.op = LS_OP_PERIODOGRAM
+        r.y = w.a[1]
+        r.freqs = w.a[2]
+        r.nfreq = w.q[1]
+        ls_admit_shapes(r.n, r.n, r.n, has_w, r.nfreq)
+        if has_w:
+            ls_admit_weights(_F64P(unsafe_from_address=w.a[3]), r.n)
+        r.precenter = w.q[2] != 0
+        r.norm = w.q[3]
+        r.floating = w.q[4] != 0
+        _need(w.q[6], r.nfreq * (2 if r.norm == LS_NORM_AMPLITUDE else 1), "the periodogram")
+    elif operation == SPECTRAL_OP_LS_MODEL:
+        r.op = LS_OP_MODEL
+        r.y = w.a[1]
+        r.t_fit = w.a[2]
+        r.n_fit = w.q[1]
+        ls_admit_shapes(r.n, r.n, r.n, has_w, 1)
+        if has_w:
+            ls_admit_weights(_F64P(unsafe_from_address=w.a[3]), r.n)
+        r.precenter = w.q[2] != 0
+        r.floating = w.q[4] != 0
+        r.freq = dw(w.f[0])
+        _need(w.q[6], r.n_fit, "the model")
+    else:
+        r.op = LS_OP_FAP
+        r.power = w.a[2]
+        r.n_power = w.q[1]
+        ls_admit_fap(r.n, w.q[7])
+        if has_w:
+            ls_admit_dy(_F64P(unsafe_from_address=w.a[3]), r.n)
+        r.method = w.q[7]
+        r.fmax = dw(w.f[0])
+        r.floating = True
+        _need(w.q[6], r.n_power, "the probabilities")
+    return r^
