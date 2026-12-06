@@ -58,6 +58,7 @@ import "C"
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -2054,13 +2055,33 @@ func (m *Model) MarshalBinary() ([]byte, error) {
 	return out, nil
 }
 
-// WriteFile writes the model file of the fitted model (MarshalBinary) to path.
+// WriteFile writes the model file of the fitted model (MarshalBinary) to path. The bytes go to a new file beside path
+// that replaces path only once it is written and closed whole, so a failed write never leaves a cut model file at
+// path (a file that is already there stays as it was).
 func (m *Model) WriteFile(path string) error {
 	b, err := m.MarshalBinary()
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, b, 0o644)
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	_, err = f.Write(b)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(tmp, 0o644)
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+	}
+	return err
 }
 
 // ModelFormat returns the format tag of a model file ("mojolearn-kmeans-1", ...) without loading it
@@ -2080,7 +2101,8 @@ func ModelFormat(data []byte) (string, error) {
 
 // loadModel makes a fitted model of estimator from a model file's bytes (mojolearn_model_load, on the library's
 // column): the core reads and checks the file, the hyperparameters included. The generated Load<Estimator>
-// functions call it; a file of another estimator is refused by the core when the model is first read.
+// functions call it; a file of another family is refused here (the loaded state freed), one of another class of the
+// same family by the core at the first attribute read (until the header answers a state's class).
 func loadModel(estimator string, data []byte) (*Model, error) {
 	if err := checkLibrary(); err != nil {
 		return nil, err
@@ -2100,7 +2122,25 @@ func loadModel(estimator string, data []byte) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := wrapState(estimator, C.CString(estimator), int64(family), int64(state))
+	// the file's estimator must be the one asked for: the header answers the loaded state's FAMILY only (the class
+	// name of a state is SHARED NEED 1 of audit-a3-go), so a file of another family is refused here, once per load
+	// (mojolearn_estimator_describe reads the library's tables); a file of another class of the SAME family is not
+	// caught until the core answers the class
+	cname := C.CString(estimator)
+	var want, kind, nParams C.int64_t
+	err = ccall("estimator_describe", func() C.int64_t {
+		return C.mojolearn_estimator_describe(cname, &want, &kind, &nParams)
+	})
+	if err == nil && want != family {
+		err = newError("ValueError", fmt.Sprintf("mojolearn: this model file holds an estimator of member family %d, "+
+			"not a %s (family %d): load it with its own Load function", int64(family), estimator, int64(want)))
+	}
+	if err != nil {
+		C.free(unsafe.Pointer(cname))
+		_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(family, state) })
+		return nil, err
+	}
+	m := wrapState(estimator, cname, int64(family), int64(state))
 	// a loaded classifier on labels serves classes_ and predicts labels from the file (the core keeps them)
 	if err := m.afterLoad(); err != nil {
 		_ = m.Close()
@@ -2260,23 +2300,38 @@ func (m *Model) Estimators(name string) ([]*Model, error) {
 		return nil, err
 	}
 	defer C.mojolearn_result_free(result)
-	handles, err := resultField(result, name, cn)
-	if err != nil {
-		return nil, err
-	}
+	// the family field first: every handle the RESULT holds is a NEW state this call owns until it is wrapped, and a
+	// state is freed by (family, handle); a read that fails after it frees them, never leaks them
 	fname := C.CString("family")
 	defer C.free(unsafe.Pointer(fname))
 	families, err := resultField(result, "family", fname)
 	if err != nil {
 		return nil, err
 	}
-	h, ok1 := handles.(*Matrix[int64])
-	f, ok2 := families.(*Matrix[int64])
-	if !ok1 || !ok2 || len(h.Data) != len(f.Data) {
-		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered no int64 handles",
+	f, ok := families.(*Matrix[int64])
+	if !ok {
+		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered no int64 families",
 			m.name, name))
 	}
+	handles, err := resultField(result, name, cn)
+	h, ok := handles.(*Matrix[int64])
+	if err == nil && (!ok || len(h.Data) != len(f.Data)) {
+		err = newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered no int64 handles", m.name,
+			name))
+	}
+	if err != nil {
+		if ok {
+			for i := range h.Data {
+				if i < len(f.Data) {
+					fam, st := C.int64_t(f.Data[i]), C.int64_t(h.Data[i])
+					_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(fam, st) })
+				}
+			}
+		}
+		return nil, err
+	}
 	out := make([]*Model, len(h.Data))
+	// driver-loop: over the attribute's states (one, or a list's items: one capability read each)
 	for i := range h.Data {
 		out[i] = wrapState("", nil, f.Data[i], h.Data[i])
 	}
@@ -2461,7 +2516,8 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 		return nil, err
 	}
 	var words []string
-	if textLength > 0 {
+	if textLength > 0 || (kind == C.MOJOLEARN_VALUE_TEXTS && n > 0) {
+		// a TEXTS value of n items is n texts even when they are all empty (no bytes: one empty text per item)
 		words = strings.Split(string(text[:textLength]), "\x1f")
 	}
 	switch kind {
