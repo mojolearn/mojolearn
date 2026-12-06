@@ -74,23 +74,23 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"],
-         "note": "X: one column of symbols (non-negative integers). lengths: the fit's keyword (count_tail at option 0).",
+         "note": "X: one column of symbols (non-negative integers). lengths: the fit's keyword (given 1 / None 0 at option 0, count_tail at option 1: whether it was given decides, never its emptiness, so lengths=[] is refused as the door refuses it).",
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
             "stage": "fit", "value": "list|None", "doc": "Length of each sequence in X; they must sum to n_samples. None means X is one sequence."}
          ],
          "output": "self"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
@@ -100,22 +100,22 @@
          ]},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64[n,k]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "I64[n]"},
         {"name": "decode", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"],
-         "note": "Option words: algorithm at 0 (0 the model's, 1 viterbi, 2 map), lengths' count at 1 and its values after it.",
+         "note": "Option words: algorithm at 0 (0 the model's, 1 viterbi, 2 map), lengths given (1) or None (0) at 1, its count at 2 and its values after it.",
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 2}, "none_flag_word": 1,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."},
            {"name": "algorithm", "type": "union", "default": null,
@@ -225,21 +225,21 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
             "stage": "fit", "value": "list|None", "doc": "Length of each sequence in X; they must sum to n_samples. None means X is one sequence."}
          ],
          "output": "self"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
@@ -249,21 +249,21 @@
          ]},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64[n,k]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 0},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "I64[n]"},
         {"name": "decode", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"],
          "params": [
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1},
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 2}, "none_flag_word": 1,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."},
            {"name": "algorithm", "type": "union", "default": null,

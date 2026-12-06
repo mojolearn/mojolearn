@@ -30,10 +30,10 @@ MEMBER_OP_NEW words (core/schema/seqmc.json; float64 each):
     [1] mu [2] rho [3] sigma. BearingsOnly (11 + sigma0): [1] sigmaX [2] sigmaY [3] dt [4..7] x0 [8] [9] sensor
     [10] sigma0's count, its values after word 10. UserStateSpace (7 + data): mu0 header 1, cov0 header 4.
 
-THE CALLS. HMMs: FIT (X, the fit's option words: lengths' count at 0 and its values after it), SCORE (call.value),
-SCORE_SAMPLES (dst one value, the log-likelihood; call.y n x K float64 posteriors), PREDICT_PROBA (dst n x K),
-PREDICT (dst n states), PREDICT + MEMBER_FAMILY_QUERY 0 = decode (dst one value; call.y n int64 states; option word 0
-the algorithm, 1 lengths' count). X: categorical one column of symbols; Gaussian n x D. Every dst is written in the
+THE CALLS. HMMs: FIT (X, the fit's option words: lengths given (1) or None (0) at 0, its count at 1 and its values
+after it), SCORE (call.value), SCORE_SAMPLES (dst one value, the log-likelihood; call.y n x K float64 posteriors),
+PREDICT_PROBA (dst n x K), PREDICT (dst n states), PREDICT + MEMBER_FAMILY_QUERY 0 = decode (dst one value; call.y n
+int64 states; option word 0 the algorithm, 1 lengths given, 2 lengths' count). X: categorical one column of symbols; Gaussian n x D. Every dst is written in the
 dtype the core hands it (float32 / float64 / int32 / int64). IMPORT (float64 or float32 host words) of FAMILY ..
 FAMILY+3 and SCALARS on any state: hmmlearn's way to start a fit or answer from set parameters. ParticleFilter: FIT =
 `filter(data)` (X: one filter of x.rows steps, or x.steps = T with x.rows filters).
@@ -395,19 +395,26 @@ def seqmc_symbols(x: MemberMatrix, who: String, mut dst: List[Int32]) raises -> 
 
 def seqmc_lengths(options: Int, option_count: Int, at: Int, n: Int, who: String, mut off: List[Int32],
                   mut lens: List[Int32]) raises:
-    """hmmlearn's `lengths` (the door's `seq_lengths`) from the call's option words: the count at word `at`, the
-    values after it (count_tail); none: one sequence of every row; else positive integers summing to n."""
+    """hmmlearn's `lengths` (the door's `seq_lengths`) from the call's option words: the given flag at word `at - 1`
+    (the schema's none_flag_word: 1 for a given list, 0 for None), the count at word `at`, the values after it
+    (count_tail); None (no keyword, or the flag 0): one sequence of every row; else positive integers summing to n.
+    WHETHER lengths was given decides, never its emptiness (audit-p3-n-seqss: a count of 0 read as None, so
+    lengths=[] fitted one sequence where the door refuses it: 0 rows sum to n only for n 0, refused before)."""
     off = List[Int32]()
     lens = List[Int32]()
     if n >= SEQMC_INDEX_LIMIT:
         raise Error("ValueError: " + who + ": at most " + String(SEQMC_INDEX_LIMIT - 1) + " rows, got " + String(n))
+    var given = False
     var count = 0
-    if options != 0 and option_count > at:
+    if options != 0 and at >= 1 and option_count > at:
+        given = _F64P(unsafe_from_address=options)[at - 1] != 0.0
         count = Int(_F64P(unsafe_from_address=options)[at])
-    if count <= 0:
+    if not given:
         off.append(Int32(0))
         lens.append(Int32(n))
         return
+    if count < 0:
+        raise Error("member ABI: the lengths' count word is negative")
     if at + 1 + count > option_count:
         raise Error("member ABI: the lengths' option words end before their values")
     var p = _F64P(unsafe_from_address=options)
@@ -610,7 +617,7 @@ def seqmc_hmm_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var seed = Int(w[8])
     var spherical = w[13] != 0.0
     var opts = _options(call)
-    var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 0, who)
+    var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 1, who)
     # hmmlearn's `_needs_init`: a letter in init_params, or a parameter that is not set yet
     if not slot[].given[0]:
         iflags |= HMM_P_START
@@ -715,7 +722,7 @@ def seqmc_hmm_infer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if algorithm != 1 and algorithm != 2:
             raise Error("ValueError: " + who + ": algorithm must be 'viterbi' or 'map'")
         viterbi = algorithm == 1
-    var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 1 if decode else 0, who)
+    var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 2 if decode else 1, who)
     var dm = o.d
     if kind == SEQMC_KIND_CATEGORICAL:
         var known = slot[].fitted_features if slot[].fitted_features > 0 else (Int(w[5]) if w[6] != 0.0 else -1)
