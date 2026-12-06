@@ -333,6 +333,61 @@ static void nbr_radius_estimators_case(void) {
                              0, 0, pred, NBR_Q, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
     CHECK(nbr_close(pred[0], 0.5f) && nbr_close(pred[1], 7.5f), "RadiusNeighborsRegressor predict %g %g (expected 0.5 "
           "7.5)", pred[0], pred[1]);
+    /* lane AUDIT-P3-M-NBR: no notice after a predict whose rows all have neighbours; then a row with none (14.0:
+     * the nearest rows 8 and 20 are 6 away) predicts NaN with scikit-learn's UserWarning
+     * (bindings/radius_estimators_door.mojo:652-654), read as the state's notice */
+    int64_t notes = -1, nlen = -1, ncat = -1;
+    OK(mojolearn_estimator_notice(family, state, -1, NULL, 0, NULL, NULL, &notes));
+    CHECK(notes == 0, "RadiusNeighborsRegressor: %lld notices after a predict with neighbours (expected 0)",
+          (long long)notes);
+    float far_pred[1] = {0.0f};
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, far, 1, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL,
+                             0, 0, far_pred, 1, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    CHECK(isnan(far_pred[0]), "RadiusNeighborsRegressor predicts %g for a row with no neighbour (expected NaN)",
+          far_pred[0]);
+    OK(mojolearn_estimator_notice(family, state, -1, NULL, 0, NULL, NULL, &notes));
+    CHECK(notes == 1, "RadiusNeighborsRegressor: %lld notices after a row with no neighbour (expected 1)",
+          (long long)notes);
+    if (notes == 1) {
+        char note[160];
+        const char *nan_want = "One or more samples have no neighbors within specified radius; predicting NaN.";
+        OK(mojolearn_estimator_notice(family, state, 0, note, (int64_t)sizeof note, &nlen, &ncat, NULL));
+        CHECK(strcmp(note, nan_want) == 0, "RadiusNeighborsRegressor notice\n  got:  %s\n  want: %s", note, nan_want);
+        CHECK(ncat == MOJOLEARN_NOTICE_CATEGORY_USER, "notice category %lld (expected UserWarning)", (long long)ncat);
+    }
+    /* effective_metric_ (scikit-learn: minkowski at p = 2 is 'euclidean'; bindings/radius_estimators_door.mojo:115) */
+    char eff[16];
+    int64_t er = 0, ec = 0, et = 0;
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR, state, "effective_metric_", eff,
+                                     (int64_t)sizeof eff, -1, &er, &ec, &et));
+    CHECK(et == MOJOLEARN_DTYPE_TEXT && !strcmp(eff, "euclidean"), "effective_metric_ '%s' (expected 'euclidean')",
+          eff);
+    OK(mojolearn_member_free(family, state));
+    /* metric='l1' keeps the caller's spelling; minkowski at p = 1 is 'manhattan', at p = 3 'minkowski' */
+    const char *mk[2] = {"radius", "metric"};
+    int64_t mkind[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_TEXT};
+    double mnum[2] = {1.5, 0.0};
+    const char *mtext[2] = {NULL, "l1"};
+    nbr_new(MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR, 2, mk, mkind, mnum, mtext, &family, &state);
+    OK(nbr_fit(family, state, yr, MOJOLEARN_DTYPE_F32, 0));
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR, state, "effective_metric_", eff,
+                                     (int64_t)sizeof eff, -1, &er, &ec, &et));
+    CHECK(!strcmp(eff, "l1"), "effective_metric_ '%s' (expected 'l1')", eff);
+    OK(mojolearn_member_free(family, state));
+    const char *pk[2] = {"radius", "p"};
+    int64_t pkind[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT};
+    double p1[2] = {1.5, 1.0}, p3[2] = {1.5, 3.0};
+    nbr_new(MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR, 2, pk, pkind, p1, NULL, &family, &state);
+    OK(nbr_fit(family, state, yr, MOJOLEARN_DTYPE_F32, 0));
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR, state, "effective_metric_", eff,
+                                     (int64_t)sizeof eff, -1, &er, &ec, &et));
+    CHECK(!strcmp(eff, "manhattan"), "effective_metric_ at p=1 '%s' (expected 'manhattan')", eff);
+    OK(mojolearn_member_free(family, state));
+    nbr_new(MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR, 2, pk, pkind, p3, NULL, &family, &state);
+    OK(nbr_fit(family, state, yr, MOJOLEARN_DTYPE_F32, 0));
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR, state, "effective_metric_", eff,
+                                     (int64_t)sizeof eff, -1, &er, &ec, &et));
+    CHECK(!strcmp(eff, "minkowski"), "effective_metric_ at p=3 '%s' (expected 'minkowski')", eff);
     OK(mojolearn_member_free(family, state));
 }
 
