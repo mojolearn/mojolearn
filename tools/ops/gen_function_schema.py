@@ -141,7 +141,13 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # SN-RESULT); the axis a data output's count sizes (new-csp 2); rows + one more symbol (audit-new-biomed
                # SN-1); an ARRAY output of another array's full shape (audit-p3-f3a S-SHAPE-OF); the position mark of
                # decision (m)
-               "entry", "list", "per_item", "sparse", "count_axis", "bound_plus", "shape_of", "positions"}
+               "entry", "list", "per_item", "sparse", "count_axis", "bound_plus", "shape_of", "positions",
+               # audit-p3-f1b THE ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / _categories / _texts): the
+               # notices an I64 "result" word's bits stand for, left on the RESULT ("notices", "notice_categories")
+               "notices"}
+#: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
+#: 3 UndefinedMetricWarning)
+NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
 #: spec 4.2 / F0: before any array is read (construct, fit), after the shapes (fit_x, fit_xy), after the contents
 FUNCTION_STAGES = ("construct", "fit", "fit_x", "fit_xy", "fit_data")
 #: estimator-param keys that name NEW words or core functions an estimator has and a function does not (W2-GEN:
@@ -678,12 +684,18 @@ def check_array(gen, f, a, w, req):
         sp = a["sparse"]
         if not isinstance(sp, dict) or set(sp) != {"rule"} or sp["rule"] not in ("kernel", "densify"):
             gen.problem(w, "sparse is {\"rule\": \"kernel\" | \"densify\"} (a CSR descriptor is taken as given)")
-    list_keys = [k for k in ("named", "any_rank", "same_rows", "min_items", "max_items", "min_text") if k in a]
+    if "any_rank" in a and a["any_rank"] is not True:
+        gen.problem(w, "any_rank takes true")
+    if a.get("any_rank") and not a.get("list") and not ("rank_pack" in a and "extents_pack" in a):
+        # p3-f3a N9 as W2-CORE fixed it: a plain any-rank array keeps its declared shape (its symbols bind when the given
+        # rank equals it) and hands the entry its rank and extents (FunctionArraySpec.any_rank, rank_slot, extents_slot)
+        gen.problem(w, "a plain any_rank array gives rank_pack and extents_pack (the entry reads its rank and extents)")
+    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text") if k in a]
     if "list" in a or list_keys:
         # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; W2-GEN)
         if a.get("list") is not True:
             gen.problem(w, "%s belong to an ARRAY LIST (\"list\": true)" % list_keys)
-        for key in ("named", "any_rank", "same_rows"):
+        for key in ("named", "same_rows"):
             if key in a and not isinstance(a[key], bool):
                 gen.problem(w, "%s is true / false" % key)
         lo = a.get("min_items", 1)
@@ -869,6 +881,23 @@ def check_output_tail(gen, f, o, w, req, outs, kind, dims, entry):
             # core/function_call.mojo `function_output_shape`: an ARRAY's rows are dims[dim0] * mul // div + add
             gen.problem(w, "an array output's bound names its shape's first symbol (rfft: shape \"[m]\", bound "
                            "\"m // 2 + 1\")")
+    if "notices" in o:
+        # audit-p3-f1b ONE LIST row 2: [{"bit": b, "category": user | runtime | undefined_metric, "text": ...}] on an
+        # I64 output of the entry's result word
+        ns = o["notices"]
+        if o.get("result") is not True or o.get("dtype") != "I64" or not isinstance(ns, list) or not ns:
+            gen.problem(w, "notices is a nonempty list, on an I64 \"result\": true output")
+        else:
+            bits = []
+            for k, n in enumerate(ns):
+                wn = "%s notices[%d]" % (w, k)
+                if not isinstance(n, dict) or set(n) != {"bit", "category", "text"} or not gen._is_int(n.get("bit")) \
+                        or not 0 <= n["bit"] < 63 or n.get("category") not in NOTICE_CATEGORIES or n["bit"] in bits:
+                    gen.problem(wn, "is {\"bit\": 0 .. 62 (once), \"category\": %s, \"text\"}"
+                                % " | ".join(NOTICE_CATEGORIES))
+                    continue
+                bits.append(n["bit"])
+                gen.check_text(n["text"], wn + " text", as_estimator(f), SURFACE_PLACEHOLDERS)
     if "bound_plus" in o:
         # audit-new-biomed SN-1: rows = the bound + the named symbol (FunctionOutputSpec.bound_dim2)
         if kind != "data" or "bound" not in o:
@@ -1208,10 +1237,11 @@ def manifest_array(a):
            "optional": bool(a.get("optional")), "inplace": bool(a.get("inplace")),
            # audit-p3-f9 SN A3: R / Julia / Fortran-order callers pass their native matrices with no copy
            "order": a.get("order", "C")}
+    if a.get("any_rank"):
+        out["any_rank"] = True
     if a.get("list"):
         out["list"] = True
-        for key in ("named", "any_rank"):
-            out[key] = bool(a.get(key))
+        out["named"] = bool(a.get("named"))
         out["same_rows"] = a.get("same_rows", True)
         out["min_items"] = a.get("min_items", 1)
         if "max_items" in a:
@@ -1398,13 +1428,15 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.extents_slot = %d" % (v, next(iter(a["extents_pack"].values()))))  # audit-p3-f3b SN1
         if "sparse" in a:
             out.append("    %s.sparse = True" % v)  # audit-p3-f7 R2-1 / audit-p3-f2a S-CSR
+        if a.get("any_rank"):
+            # p3-f3a N9 (W2-CORE's FunctionArraySpec.any_rank): a list's items carry their shape block; a plain array
+            # binds its declared shape's symbols only when the given rank equals it
+            out.append("    %s.any_rank = True" % v)
         if a.get("list"):
             # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; FunctionArraySpec, W2-CORE)
             out.append("    %s.list = True" % v)
             if a.get("named"):
                 out.append("    %s.named = True" % v)
-            if a.get("any_rank"):
-                out.append("    %s.any_rank = True" % v)
             if a.get("same_rows", True) is False:
                 out.append("    %s.same_rows = False" % v)
             if a.get("min_items", 1) != 1:
@@ -1474,6 +1506,12 @@ def layout_lines(gen, i, f, abi, texts):
         if "shape_of" in o:
             # audit-p3-f3a S-SHAPE-OF (FunctionOutputSpec.shape_of: the array's index)
             out.append("    %s.shape_of = %d" % (v, [a["name"] for a in f["arrays"]].index(o["shape_of"])))
+        for j, n in enumerate(o.get("notices", [])):
+            # audit-p3-f1b ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / notice_categories / notice_texts)
+            out.append("    %s.notice_bits.append(%d)" % (v, n["bit"]))
+            out.append("    %s.notice_categories.append(%d)" % (v, NOTICE_CATEGORIES[n["category"]]))
+            out.append("    %s.notice_texts.append(String(%s))" % (v, texts.add("%s_%s_NOTICE%d" % (
+                tname, gen._what(o["name"]), j), n["text"])))
         if "when" in o:
             w = o["when"]
             slot = next(w[key] for key in ("int", "word") if key in w)
