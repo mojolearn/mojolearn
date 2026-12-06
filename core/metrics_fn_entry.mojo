@@ -54,6 +54,7 @@ from core.metrics_fn_request import (
     FN_R2, FN_RMSE,
 )
 from core.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC
+from core.fn_entry_kit import fn_given  # lane AUDIT-W2-CORE: pos_label's none flag
 from core.metrics_fn_cls import metrics_fn_cls
 from core.metrics_fn_cluster import metrics_fn_cluster
 from core.metrics_fn_scores import metrics_fn_scores
@@ -66,6 +67,9 @@ comptime METRICS_FN_DET_CURVE = 2
 comptime METRICS_FN_OPERATION_COUNT = 50
 #: pos_label None (the schema's union packs None as this Int64; no label of a real target is it)
 comptime METRICS_FN_NONE = FN_NONE
+#: lane AUDIT-W2-CORE: pos_label's none_flag_word (core/schema/functions/metrics.json roc_curve / det_curve: nonzero
+#: when the caller gave a value, 0 for None)
+comptime _FI_POS_GIVEN = 18
 #: The int32 indexing bound of the log-loss program (bindings/mcls_classify_door.mojo `MC_INT32_MAX`).
 comptime _INT32_MAX = 2147483647
 
@@ -202,7 +206,9 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", caller)
     fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
     var lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
-    var pos_none = a[FA_POS_TEXT] == 0 and q[FI_POS] == FN_NONE
+    # lane AUDIT-W2-CORE: metrics.json packs pos_label None as 0 into int 2 with its none_flag_word 18; the FN_NONE
+    # sentinel is never written, so None read as the int label 0. The flag decides (fn_given).
+    var pos_none = not fn_given(q, _FI_POS_GIVEN)
     if lab.classes.count() > 2 and pos_none:
         raise Error("multiclass format is not supported")
     var pos = FnClasses(False)

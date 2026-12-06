@@ -145,8 +145,10 @@ struct _Axis(Copyable, Movable):
     var which: Int
 
 
-def _axis(word: Int) -> _Axis:
-    if word == STATS_FN_NONE:
+def _axis(word: Int, given: Int) -> _Axis:
+    # lane AUDIT-W2-CORE: axis None is its none_flag_word int 13 (stats.json, W2-GEN: None packs 0 into int 8; the
+    # STATS_FN_NONE sentinel is no longer written, so None was read as axis 0)
+    if given == 0:
         return _Axis(True, 0)
     return _Axis(False, word)
 
@@ -292,7 +294,7 @@ def _rank_sum(mwu: Bool, a: _IntP, q: _IntP) raises -> Int:
     """`stats_rank_sum(mwu)`: mannwhitneyu / ranksums."""
     var who = String("mannwhitneyu") if mwu else String("ranksums")
     var alt = _alternative(q[6])
-    var ax = _axis(q[8])
+    var ax = _axis(q[8], q[13])
     var cont = mwu and q[11] != 0
     var method = ST_M_ASYMPTOTIC
     var resampled = False
@@ -351,7 +353,7 @@ def _wilcoxon(a: _IntP, q: _IntP) raises -> Int:
         resampled = True
     else:
         method = _method_word(q[10])
-    var ax = _axis(q[8])
+    var ax = _axis(q[8], q[13])
     var policy = q[7]
     var keepdims = q[9] != 0
     var paired = a[1] != 0
@@ -387,7 +389,7 @@ def _wilcoxon(a: _IntP, q: _IntP) raises -> Int:
 def _ttest_ind(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`stats_ttest_ind`: Student / Welch / Yuen; a resampling method's null for the p-value."""
     var who = String("ttest_ind")
-    var ax = _axis(q[8])
+    var ax = _axis(q[8], q[13])
     var equal_var = q[11] != 0
     var policy = q[7]
     var alt = _alternative(q[6])
@@ -422,7 +424,7 @@ def _ttest_one(paired: Bool, a: _IntP, q: _IntP) raises -> Int:
     """`stats_ttest_one(paired)`: ttest_rel (a - b against 0) / ttest_1samp (a against popmean: one value, or one
     per feature)."""
     var who = String("ttest_rel") if paired else String("ttest_1samp")
-    var ax = _axis(q[8])
+    var ax = _axis(q[8], q[13])
     var policy = q[7]
     var alt = _alternative(q[6])
     var keepdims = q[9] != 0
@@ -477,7 +479,7 @@ def _fdr(a: _IntP, q: _IntP) raises -> Int:
     vector as n x 1, where Python returns (n,) and axis=None's flat (m * d,)): (m * d,) for axis=None or a vector,
     ps's (rows, cols) otherwise; no p-values come back in ps's own shape."""
     var who = String("false_discovery_control")
-    var ax = _axis(q[8])
+    var ax = _axis(q[8], q[13])
     var nd = _rank_of(q[4])
     var rows = q[0]
     var cols = q[1] if nd == 2 else 1
@@ -530,7 +532,7 @@ def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var m = q[0]
     # maxiter (statsmodels :128-134, fdrcorrection_twostage :689-691): None or -1 is m stages
     var maxiter = m
-    if q[13] != STATS_FN_NONE:
+    if q[8] != 0:  # lane AUDIT-W2-CORE: maxiter's none_flag_word int 8 (stats.json), not the STATS_FN_NONE sentinel
         maxiter = q[13]
         if maxiter == -1:
             maxiter = m

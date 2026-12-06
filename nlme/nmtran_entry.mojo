@@ -68,50 +68,50 @@ def nmtran_text(arg: String, mut base_dir: String) raises -> String:
 
 def _hex4(code: Int) -> String:
     """`\\u` and four lower-case hex digits (json.dumps' escape)."""
-    var out = String("\\u")
+    var js =String("\\u")
     var shift = 12
     while shift >= 0:  # small-loop(four hex digits)
         var d = (code >> shift) & 15
-        out += chr(d + 48) if d < 10 else chr(d - 10 + 97)
+        js +=chr(d + 48) if d < 10 else chr(d - 10 + 97)
         shift -= 4
-    return out^
+    return js^
 
 
 def _json_str(s: String) -> String:
     """A str as json.dumps writes it (ensure_ascii: every code point above 0x7e escaped, \\uXXXX, a surrogate pair
     above 0xffff; the short escapes of '"', '\\', '\\n', '\\r', '\\t', '\\b', '\\f')."""
     var b = s.as_bytes()
-    var out = String("\"")
+    var js =String("\"")
     var i = 0
     var n = len(b)
     while i < n:  # small-loop(the bytes of one str of the specification)
         var c = Int(b[i])
         if c == 34:
-            out += "\\\""
+            js +="\\\""
             i += 1
         elif c == 92:
-            out += "\\\\"
+            js +="\\\\"
             i += 1
         elif c == 10:
-            out += "\\n"
+            js +="\\n"
             i += 1
         elif c == 13:
-            out += "\\r"
+            js +="\\r"
             i += 1
         elif c == 9:
-            out += "\\t"
+            js +="\\t"
             i += 1
         elif c == 8:
-            out += "\\b"
+            js +="\\b"
             i += 1
         elif c == 12:
-            out += "\\f"
+            js +="\\f"
             i += 1
         elif c < 32 or c == 127:
-            out += _hex4(c)
+            js +=_hex4(c)
             i += 1
         elif c < 128:
-            out += chr(c)
+            js +=chr(c)
             i += 1
         else:
             # one UTF-8 sequence -> its code point
@@ -132,12 +132,12 @@ def _json_str(s: String) -> String:
             i += 1 + extra
             if cp > 0xFFFF:
                 var v = cp - 0x10000
-                out += _hex4(0xD800 + (v >> 10))
-                out += _hex4(0xDC00 + (v & 1023))
+                js +=_hex4(0xD800 + (v >> 10))
+                js +=_hex4(0xDC00 + (v & 1023))
             else:
-                out += _hex4(cp)
-    out += "\""
-    return out^
+                js +=_hex4(cp)
+    js +="\""
+    return js^
 
 
 def _json_float(x: Float64) -> String:
@@ -156,40 +156,41 @@ def _json_bool(v: Bool) -> String:
 
 
 def _floats(values: List[Float64]) -> String:
-    var out = String("[")
+    var js =String("[")
     for i in range(len(values)):  # small-loop(a model-size vector)
         if i > 0:
-            out += ", "
-        out += _json_float(values[i])
-    out += "]"
-    return out^
+            js +=", "
+        js +=_json_float(values[i])
+    js +="]"
+    return js^
 
 
 def _strs(values: List[String]) -> String:
-    var out = String("[")
+    var js =String("[")
     for i in range(len(values)):  # small-loop(a model-size list of names)
         if i > 0:
-            out += ", "
-        out += _json_str(values[i])
-    out += "]"
-    return out^
+            js +=", "
+        js +=_json_str(values[i])
+    js +="]"
+    return js^
 
 
 def _bools(values: List[Bool]) -> String:
-    var out = String("[")
+    var js =String("[")
     for i in range(len(values)):  # small-loop(a model-size vector)
         if i > 0:
-            out += ", "
-        out += _json_bool(values[i])
-    out += "]"
-    return out^
+            js +=", "
+        js +=_json_bool(values[i])
+    js +="]"
+    return js^
 
 
-def _key(mut out: String, first: Bool, key: String):
+def _key(mut js: String, first: Bool, key: String):
+    # lane AUDIT-W2-CORE: `out` is a reserved word (an argument convention): the JSON text is `js` in this file
     if not first:
-        out += ", "
-    out += _json_str(key)
-    out += ": "
+        js +=", "
+    js +=_json_str(key)
+    js +=": "
 
 
 def _flags_object(flags: List[Bool]) -> String:
@@ -212,150 +213,150 @@ def _bounds_object(has_lo: List[Bool], lo: List[Float64], has_hi: List[Bool], hi
             seen = True
     if not seen:
         return String("null")
-    var out = String("[")
+    var js =String("[")
     for i in range(len(has_lo)):  # small-loop(a model-size vector)
         if i > 0:
-            out += ", "
+            js +=", "
         if not has_lo[i] and not has_hi[i]:
-            out += "null"
+            js +="null"
         else:
-            out += "["
-            out += _json_float(lo[i]) if has_lo[i] else String("null")
-            out += ", "
-            out += _json_float(hi[i]) if has_hi[i] else String("null")
-            out += "]"
-    out += "]"
-    return out^
+            js +="["
+            js +=_json_float(lo[i]) if has_lo[i] else String("null")
+            js +=", "
+            js +=_json_float(hi[i]) if has_hi[i] else String("null")
+            js +="]"
+    js +="]"
+    return js^
 
 
 def _estimator_json(m: NmModel) -> String:
     """The door's `_estimator_kwargs` (bindings/nlme_nmtran_door.mojo:126-179), its keys in its order."""
-    var out = String("{")
-    _key(out, True, "model")
-    out += _json_str(m.model_word)
-    _key(out, False, "parameterization")
-    out += _json_str(m.param_word)
-    _key(out, False, "method")
-    out += _json_str(m.method_word)
-    _key(out, False, "theta")
-    out += _floats(m.theta)
-    _key(out, False, "omega")
+    var js =String("{")
+    _key(js,True, "model")
+    js +=_json_str(m.model_word)
+    _key(js,False, "parameterization")
+    js +=_json_str(m.param_word)
+    _key(js,False, "method")
+    js +=_json_str(m.method_word)
+    _key(js,False, "theta")
+    js +=_floats(m.theta)
+    _key(js,False, "omega")
     var q = len(m.eta_names)
     if not m.omega_full:
-        out += _floats(m.omega)
+        js +=_floats(m.omega)
     else:
-        out += "["
+        js +="["
         for a in range(q):  # small-loop(OMEGA's rows)
             if a > 0:
-                out += ", "
-            out += "["
+                js +=", "
+            js +="["
             for b in range(q):  # small-loop(OMEGA's columns)
                 if b > 0:
-                    out += ", "
-                out += _json_float(m.omega[a * q + b])
-            out += "]"
-        out += "]"
-    _key(out, False, "sigma")
-    out += _floats(m.sigma)
-    _key(out, False, "eta")
-    out += _strs(m.eta_names)
-    _key(out, False, "eta_model")
-    out += _strs(m.eta_models)
-    _key(out, False, "error")
-    out += _json_str(m.error_word)
-    _key(out, False, "covariates")
+                    js +=", "
+                js +=_json_float(m.omega[a * q + b])
+            js +="]"
+        js +="]"
+    _key(js,False, "sigma")
+    js +=_floats(m.sigma)
+    _key(js,False, "eta")
+    js +=_strs(m.eta_names)
+    _key(js,False, "eta_model")
+    js +=_strs(m.eta_models)
+    _key(js,False, "error")
+    js +=_json_str(m.error_word)
+    _key(js,False, "covariates")
     if len(m.cv_param) == 0:
-        out += "null"
+        js +="null"
     else:
-        out += "["
+        js +="["
         for e in range(len(m.cv_param)):  # small-loop(the covariate effects, at most 8)
             if e > 0:
-                out += ", "
-            out += "[" + _json_str(m.cv_param[e]) + ", " + String(m.cv_col[e]) + ", " + _json_str(m.cv_kind[e]) + ", "
-            out += _json_float(m.cv_ref[e]) + ", " + _json_float(m.cv_init[e]) + "]"
-        out += "]"
-    _key(out, False, "theta_bounds")
-    out += _bounds_object(m.t_has_lo, m.t_lo, m.t_has_hi, m.t_hi)
-    _key(out, False, "theta_fixed")
-    out += _flags_object(m.t_fixed)
-    _key(out, False, "covariate_bounds")
-    out += _bounds_object(m.c_has_lo, m.c_lo, m.c_has_hi, m.c_hi)
-    _key(out, False, "covariate_fixed")
-    out += _flags_object(m.c_fixed)
-    _key(out, False, "omega_fixed")
+                js +=", "
+            js +="[" + _json_str(m.cv_param[e]) + ", " + String(m.cv_col[e]) + ", " + _json_str(m.cv_kind[e]) + ", "
+            js +=_json_float(m.cv_ref[e]) + ", " + _json_float(m.cv_init[e]) + "]"
+        js +="]"
+    _key(js,False, "theta_bounds")
+    js +=_bounds_object(m.t_has_lo, m.t_lo, m.t_has_hi, m.t_hi)
+    _key(js,False, "theta_fixed")
+    js +=_flags_object(m.t_fixed)
+    _key(js,False, "covariate_bounds")
+    js +=_bounds_object(m.c_has_lo, m.c_lo, m.c_has_hi, m.c_hi)
+    _key(js,False, "covariate_fixed")
+    js +=_flags_object(m.c_fixed)
+    _key(js,False, "omega_fixed")
     if m.om_block_fixed:
-        out += "true"
+        js +="true"
     else:
-        out += _flags_object(m.om_fixed)
-    _key(out, False, "sigma_fixed")
-    out += _flags_object(m.sg_fixed)
-    _key(out, False, "dose_parameters")
+        js +=_flags_object(m.om_fixed)
+    _key(js,False, "sigma_fixed")
+    js +=_flags_object(m.sg_fixed)
+    _key(js,False, "dose_parameters")
     if m.dose_alag or m.dose_f:
         var dp = List[String]()
         if m.dose_alag:
             dp.append(String("ALAG1"))
         if m.dose_f:
             dp.append(String("F1"))
-        out += _strs(dp)
+        js +=_strs(dp)
     else:
-        out += "null"
-    _key(out, False, "covariance")
-    out += _json_bool(m.covariance)
-    _key(out, False, "covariance_matrix")
-    out += _json_str(m.matrix_word)
+        js +="null"
+    _key(js,False, "covariance")
+    js +=_json_bool(m.covariance)
+    _key(js,False, "covariance_matrix")
+    js +=_json_str(m.matrix_word)
     if m.has_max_iter:
-        _key(out, False, "max_iter")
-        out += String(m.max_iter)
+        _key(js,False, "max_iter")
+        js +=String(m.max_iter)
     if m.has_tol:
-        _key(out, False, "tol")
-        out += _json_float(m.tol)
+        _key(js,False, "tol")
+        js +=_json_float(m.tol)
     if m.has_n_exploratory:
-        _key(out, False, "n_exploratory")
-        out += String(m.n_exploratory)
+        _key(js,False, "n_exploratory")
+        js +=String(m.n_exploratory)
     if m.has_n_smoothing:
-        _key(out, False, "n_smoothing")
-        out += String(m.n_smoothing)
+        _key(js,False, "n_smoothing")
+        js +=String(m.n_smoothing)
     if m.has_n_chains:
-        _key(out, False, "n_chains")
-        out += String(m.n_chains)
+        _key(js,False, "n_chains")
+        js +=String(m.n_chains)
     if m.has_seed:
-        _key(out, False, "seed")
-        out += String(m.seed)
+        _key(js,False, "seed")
+        js +=String(m.seed)
     if m.has_n_is:
-        _key(out, False, "n_is_samples")
-        out += String(m.n_is)
-    out += "}"
-    return out^
+        _key(js,False, "n_is_samples")
+        js +=String(m.n_is)
+    js +="}"
+    return js^
 
 
 def nmtran_spec_json(m: NmModel) -> String:
     """The door's `_spec` (bindings/nlme_nmtran_door.mojo:182-258) as json.dumps writes the dict (module note)."""
     var inf = Float64(1.0) / Float64(0.0)
-    var out = String("{")
-    _key(out, True, "problem")
-    out += _json_str(m.problem)
-    _key(out, False, "advan")
-    out += String(m.advan)
-    _key(out, False, "trans")
-    out += String(m.trans)
-    _key(out, False, "model")
-    out += _json_str(m.model_word)
-    _key(out, False, "estimator")
-    out += _estimator_json(m)
-    _key(out, False, "parameters")
-    out += _strs(m.param_names)
-    _key(out, False, "nonmem_parameters")
-    out += _strs(m.nm_param_names)
+    var js =String("{")
+    _key(js,True, "problem")
+    js +=_json_str(m.problem)
+    _key(js,False, "advan")
+    js +=String(m.advan)
+    _key(js,False, "trans")
+    js +=String(m.trans)
+    _key(js,False, "model")
+    js +=_json_str(m.model_word)
+    _key(js,False, "estimator")
+    js +=_estimator_json(m)
+    _key(js,False, "parameters")
+    js +=_strs(m.param_names)
+    _key(js,False, "nonmem_parameters")
+    js +=_strs(m.nm_param_names)
     # $INPUT and the positions of the reserved items in the data file (0-based, dropped columns counted); a name
     # given twice keeps its first place in the dict and its last position (Python's dict assignment)
-    _key(out, False, "input")
-    out += "["
+    _key(js,False, "input")
+    js +="["
     var pos_names = List[String]()
     var pos_values = List[Int]()
     for i in range(len(m.in_name)):  # small-loop($INPUT's columns)
         if i > 0:
-            out += ", "
-        out += "[" + _json_str(m.in_name[i]) + ", " + _json_str(m.in_alias[i]) + ", " + _json_bool(m.in_drop[i]) + "]"
+            js +=", "
+        js +="[" + _json_str(m.in_name[i]) + ", " + _json_str(m.in_alias[i]) + ", " + _json_bool(m.in_drop[i]) + "]"
         if not m.in_drop[i]:
             var found = -1
             for j in range(len(pos_names)):  # small-loop(the positions so far)
@@ -366,33 +367,33 @@ def nmtran_spec_json(m: NmModel) -> String:
             else:
                 pos_names.append(m.in_name[i])
                 pos_values.append(i)
-    out += "]"
-    _key(out, False, "columns")
-    out += "{"
+    js +="]"
+    _key(js,False, "columns")
+    js +="{"
     for j in range(len(pos_names)):  # small-loop(the positions)
-        _key(out, j == 0, pos_names[j])
-        out += String(pos_values[j])
-    out += "}"
-    _key(out, False, "cov_columns")
-    out += "["
+        _key(js,j == 0, pos_names[j])
+        js +=String(pos_values[j])
+    js +="}"
+    _key(js,False, "cov_columns")
+    js +="["
     for i in range(len(m.cc_label)):  # small-loop(the COV columns)
         if i > 0:
-            out += ", "
-        out += "[" + _json_str(m.cc_label[i]) + ", " + _json_str(m.cc_source[i]) + ", "
+            js +=", "
+        js +="[" + _json_str(m.cc_label[i]) + ", " + _json_str(m.cc_source[i]) + ", "
         if m.cc_has_eq[i]:
-            out += "[" + _json_str(m.cc_op[i]) + ", " + _json_float(m.cc_eq[i]) + "]"
+            js +="[" + _json_str(m.cc_op[i]) + ", " + _json_float(m.cc_eq[i]) + "]"
         else:
-            out += "null"
-        out += "]"
-    out += "]"
-    _key(out, False, "data")
-    out += "{"
-    _key(out, True, "file")
-    out += _json_str(m.data_file)
-    _key(out, False, "path")
-    out += _json_str(m.data_path)
-    _key(out, False, "ignore")
-    out += _json_str(m.ignore_char)
+            js +="null"
+        js +="]"
+    js +="]"
+    _key(js,False, "data")
+    js +="{"
+    _key(js,True, "file")
+    js +=_json_str(m.data_file)
+    _key(js,False, "path")
+    js +=_json_str(m.data_path)
+    _key(js,False, "ignore")
+    js +=_json_str(m.ignore_char)
     var ign = String("[")
     var acc = String("[")
     var n_ign = 0
@@ -405,66 +406,66 @@ def nmtran_spec_json(m: NmModel) -> String:
         else:
             ign += (", " if n_ign > 0 else "") + c
             n_ign += 1
-    _key(out, False, "ignore_conditions")
-    out += ign + "]"
-    _key(out, False, "accept_conditions")
-    out += acc + "]"
-    out += "}"
+    _key(js,False, "ignore_conditions")
+    js +=ign + "]"
+    _key(js,False, "accept_conditions")
+    js +=acc + "]"
+    js +="}"
     # THETA, in NONMEM's order
     var lo = List[Float64]()
     var hi = List[Float64]()
     for i in range(len(m.th_init)):  # small-loop(the THETAs)
         lo.append(m.th_lo[i] if m.th_has_lo[i] else -inf)
         hi.append(m.th_hi[i] if m.th_has_hi[i] else inf)
-    _key(out, False, "theta_init")
-    out += _floats(m.th_init)
-    _key(out, False, "theta_lower")
-    out += _floats(lo)
-    _key(out, False, "theta_upper")
-    out += _floats(hi)
-    _key(out, False, "theta_fix")
-    out += _bools(m.th_fix)
-    _key(out, False, "theta_roles")
-    out += "["
+    _key(js,False, "theta_init")
+    js +=_floats(m.th_init)
+    _key(js,False, "theta_lower")
+    js +=_floats(lo)
+    _key(js,False, "theta_upper")
+    js +=_floats(hi)
+    _key(js,False, "theta_fix")
+    js +=_bools(m.th_fix)
+    _key(js,False, "theta_roles")
+    js +="["
     for i in range(len(m.th_init)):  # small-loop(the THETAs)
         if i > 0:
-            out += ", "
-        out += ("[" + _json_str("THETA(" + String(i + 1) + ")") + ", " + _json_str(m.th_desc[i]) + ", "
+            js +=", "
+        js +=("[" + _json_str("THETA(" + String(i + 1) + ")") + ", " + _json_str(m.th_desc[i]) + ", "
                 + _json_str(m.th_label[i]) + "]")
-    out += "]"
-    _key(out, False, "eta_index")
-    out += "["
+    js +="]"
+    _key(js,False, "eta_index")
+    js +="["
     for j in range(m.n_eta):  # small-loop(the ETAs)
         if j > 0:
-            out += ", "
-        out += String(m.eta_our[j]) if m.eta_our[j] >= 0 else String("null")
-    out += "]"
+            js +=", "
+        js +=String(m.eta_our[j]) if m.eta_our[j] >= 0 else String("null")
+    js +="]"
     # $TABLE
-    _key(out, False, "tables")
-    out += "["
+    _key(js,False, "tables")
+    js +="["
     for t in range(len(m.tbl_file)):  # small-loop(the tables)
         if t > 0:
-            out += ", "
-        out += "{"
-        _key(out, True, "file")
-        out += _json_str(m.tbl_file[t])
-        _key(out, False, "items")
-        out += "["
+            js +=", "
+        js +="{"
+        _key(js,True, "file")
+        js +=_json_str(m.tbl_file[t])
+        _key(js,False, "items")
+        js +="["
         var first = True
         for i in range(len(m.tb_item)):  # small-loop(the table items)
             if m.tb_of[i] == t:
                 if not first:
-                    out += ", "
+                    js +=", "
                 first = False
-                out += "[" + _json_str(m.tb_item[i]) + ", "
-                out += _json_str(m.tb_src[i]) if m.tb_src[i] != "" else String("null")
-                out += "]"
-        out += "]}"
-    out += "]"
-    _key(out, False, "notes")
-    out += _strs(m.notes)
-    out += "}"
-    return out^
+                js +="[" + _json_str(m.tb_item[i]) + ", "
+                js +=_json_str(m.tb_src[i]) if m.tb_src[i] != "" else String("null")
+                js +="]"
+        js +="]}"
+    js +="]"
+    _key(js,False, "notes")
+    js +=_strs(m.notes)
+    js +="}"
+    return js^
 
 
 # ---------------------------------------------------------------- the entry

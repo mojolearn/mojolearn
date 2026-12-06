@@ -68,12 +68,16 @@ from std.memory import unsafe_memcpy
 from std.math import floor, isfinite
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MemberCall, member_call, MEMBER_OP_FREE
+from core.member_abi import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MemberCall, MemberMatrix, member_call, MEMBER_OP_FREE,
+)
+from core.member_labels import member_labels_encode_text
 from core.member_families import MEMBER_FAMILY_SPLIT
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_ESTIMATOR_CLASSIFIER,
+    SCHEMA_DTYPE_TEXT,
 )
 from core.member_schema_text import schema_float_repr
 from core.member_host_door import member_host_new_named, member_host_named_refusal
@@ -194,6 +198,15 @@ def _all_whole(address: Int, dtype: Int, n: Int) -> Bool:
 def _codes(address: Int, dtype: Int, n: Int) raises -> MselTargetCodes:
     """n labels as sorted-order int32 codes (np.unique's inverse, the door's encoder order): core/msel_split_spec_run.mojo
     `msel_target_codes_run`, the widen and the encoder across the host's workers."""
+    if dtype == SCHEMA_DTYPE_TEXT:
+        # lane AUDIT-W2-CORE: a "labels" array lends TEXT labels (NUL-ended values, dtype word 5: core/function_call.mojo
+        # lends a labels spec's buffer dtype); the lane read their bytes as int64. The str-label encoder (code-point
+        # order = np.unique's order for str), one int32 code per row
+        var found = MselTargetCodes()
+        var classes = member_labels_encode_text(MemberMatrix(address, n, 1, dtype), String("model_selection"),
+                                                found.codes)
+        found.m = classes.count()
+        return found^
     if dtype == MEMBER_F32:
         return msel_target_codes_run(address, n, 0, 0)
     var given = MSEL_GIVEN_F64 if dtype == MEMBER_F64 else (MSEL_GIVEN_I32 if dtype == MEMBER_I32 else MSEL_GIVEN_I64)
@@ -221,9 +234,10 @@ def _group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
             _F64P(unsafe_from_address=wide_at)[i] = _at(address, dtype, i)
 
     host_parallelize(widen, max(tasks, 1))
-    var out = _value_codes(wide_at, n, String("groups"))
+    # lane AUDIT-W2-CORE: `out` is a reserved word (an argument convention), not a local name
+    var found = _value_codes(wide_at, n, String("groups"))
     _ = len(wide)  # read through its address by the encoder above
-    return out^
+    return found^
 
 
 # ---------------------------------------------------------------- the folds
@@ -293,7 +307,8 @@ def _default_folds_op(a: _IntP, q: _IntP) raises:
     var n = q[0]
     var k = q[2]
     if k > n:
-        raise Error("cv cannot exceed the number of samples")
+        # lane AUDIT-W2-CORE: the class word (an unprefixed text reaches C callers as no Python class)
+        raise Error("ValueError: cv cannot exceed the number of samples")
     var folds = _default_folds(meta_route_entries().split, n, k, a[0], q[1], q[3] != 0)
     var counts = _I64P(unsafe_from_address=a[5])
     counts[0] = Int64(_flat(folds.train, a[1], q[6], a[2], q[7]))
@@ -390,7 +405,8 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises:
     var test_rows = List[Int64]()
     if q[3] == 0:
         if a[2] != 0:
-            raise Error("Stratified train/test split is not implemented for shuffle=False")
+            # lane AUDIT-W2-CORE: the class word
+            raise Error("ValueError: Stratified train/test split is not implemented for shuffle=False")
         train_rows = _range_rows(0, n_train)
         test_rows = _range_rows(n_train, n_train + n_test)
     else:
@@ -556,10 +572,11 @@ def _put_text(dst: Int, capacity: Int, at: Int, text: String) raises -> Int:
     if at + size + 1 > capacity:
         raise Error("RuntimeError: model-selection function entry: a text output of " + String(at + size + 1)
             + " bytes, room for " + String(capacity))
-    var out = _U8P(unsafe_from_address=dst)
+    # lane AUDIT-W2-CORE: `out` is a reserved word (an argument convention), not a local name
+    var dst_bytes = _U8P(unsafe_from_address=dst)
     for i in range(size):  # small-loop(one name's bytes)
-        out[at + i] = bytes[i]
-    out[at + size] = 0
+        dst_bytes[at + i] = bytes[i]
+    dst_bytes[at + size] = 0
     return at + size + 1
 
 
@@ -619,13 +636,14 @@ def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
     if cv < MSEL_FN_HANDLE_FLOOR:
         if a[2] != 0:
             # `msel_fold_source` :175-179 (audit p3-f8: the lane read groups and ignored them here)
-            raise Error("mojolearn cross_val_score: groups is read only by a splitter passed as cv; the default "
+            # lane AUDIT-W2-CORE: the class word on this and the refusals below
+            raise Error("ValueError: mojolearn cross_val_score: groups is read only by a splitter passed as cv; the default "
                 + "unshuffled folds would ignore it, so it is refused (pass cv=<splitter with .split(X, y, groups)>)")
         var k = 5 if cv == 0 else cv
         if k < 2:
-            raise Error("cv must specify at least two folds")
+            raise Error("ValueError: cv must specify at least two folds")
         if k > n:
-            raise Error("cv cannot exceed the number of samples")
+            raise Error("ValueError: cv cannot exceed the number of samples")
         var classifier = False
         if q[5] != 0:
             classifier = member_state_find(q[5])[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
@@ -642,7 +660,7 @@ def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
     if a[2] != 0:
         groups = _group_codes(a[2], q[4], n)
     elif msel_spec_grouped(spec.kind):
-        raise Error("The 'groups' parameter should not be None.")
+        raise Error("ValueError: The 'groups' parameter should not be None.")
     var sides = msel_spec_sides(spec, n, codes, classes, groups)
     _ = len(held.codes)  # the plans and fills read the codes through their address
     _ = len(groups.codes)
@@ -655,11 +673,12 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
     var n = q[0]
     var d = q[1]
     if q[6] < MSEL_FN_HANDLE_FLOOR and q[5] == 0:
-        raise Error("split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so "
+        # lane AUDIT-W2-CORE: the class word on this and the refusal below
+        raise Error("ValueError: split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so "
             + "estimator is required when cv is None or an integer (pass the estimator cross_val_score was given)")
     var folds = _descriptor_folds(a, q)
     if len(folds.test) == 0:
-        raise Error("cv must produce at least one fold")
+        raise Error("ValueError: cv must produce at least one fold")
     var counts = _I64P(unsafe_from_address=a[12])
     # the fold sizes (n_train, n_test per fold) and the folds' digest
     var sizes = _I64P(unsafe_from_address=a[9])

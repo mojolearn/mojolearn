@@ -55,7 +55,7 @@ from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.result_store import ResultArray, result_mint
-from core.member_abi import MEMBER_F32
+from core.member_abi import MEMBER_F32, MEMBER_C64
 from core.member_schema_text import schema_float_repr
 from core.tensor_view import shape_text
 from x_fft.native_abi import FFT_OP_RUN_WORDS
@@ -77,8 +77,9 @@ comptime FFT_FN_FLOATS = 1
 # TOMBSTONE-NOTE (audit P3-F3b, 2026-12-06): FFT_FN_NONE (n=None packed as -2**62, so a caller giving exactly that n
 # got None's meaning) is gone: n's absent-value flag is int 29 (SN5).
 #: complex64 (interleaved float32 pairs): MOJOLEARN_DTYPE_C64 / core/member_abi.mojo MEMBER_C64 of SHARED NEED SN4
-#: (8 is claimed by the CSR / ESTIMATOR proposals: 9 here); the wiring lane imports MEMBER_C64 in its place
-comptime FFT_FN_DTYPE_C64 = 9
+#: lane AUDIT-W2-CORE: was 9 (MEMBER_U32 in the ONE dtype table): the call writes MEMBER_C64 (11) in a's / out's
+#: dtype_pack words, and a RESULT field of code 9 reads as uint32; now the table's own word
+comptime FFT_FN_DTYPE_C64 = MEMBER_C64
 #: the largest rank of a C array or RESULT field (core/function_call.mojo FUNCTION_RANK_MAX)
 comptime FFT_FN_RANK_MAX = 8
 

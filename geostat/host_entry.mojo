@@ -92,7 +92,8 @@ def _finite(address: Int, count: Int, name: String) raises:
     """The door's `admit_family(..., finite=True)` refusal of a non-finite input, in its words
     (bindings/admitted_family_door.mojo:259): one scan over the cast words."""
     if count > 0 and not host_all_finite_f32_strided(address, count * 4, 4, 1, count):
-        raise Error("Input " + name + " contains NaN or infinity")
+        # lane AUDIT-W2-CORE: the refusal carries Python's exception class word (the door's ValueError)
+        raise Error("ValueError: Input " + name + " contains NaN or infinity")
 
 
 def _pos(a: _API, q: _API) raises -> List[Float32]:

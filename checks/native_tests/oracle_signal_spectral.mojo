@@ -124,6 +124,8 @@ def _multitaper(c: OracleCase, op: Int) raises -> List[List[Float64]]:
     r.f[1] = c.real("FMIN", 0.0)
     r.f[2] = c.real("FMAX", inf[DType.float64]())
     r.f[3] = c.real("BW", nan[DType.float64]())
+    # lane AUDIT-W2-CORE: bandwidth's None is its none_flag_word int 8 (signal_spectral.json), as the entry reads it
+    r.q[8] = 0 if r.f[3] != r.f[3] else 1
     r.a[0] = Int(x.unsafe_ptr())
     r.a[1] = Int(est.unsafe_ptr())
     r.a[2] = _addr(freqs)

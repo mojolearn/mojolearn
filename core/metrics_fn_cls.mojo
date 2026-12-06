@@ -41,12 +41,13 @@ from core.metrics_entry_table import (
 from core.metrics_fn_labels import (
     FnClasses, FnLab, FnPair, fn_lab, fn_pair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped,
     fn_pair_codes, fn_pos_label, fn_list_text, fn_given_labels, fn_text_values, fn_refuse_multilabel, fn_label_cols,
-    fn_refuse_rank2, fn_i32_labels, FN_NONE, FN_INT32_MAX, FN_FLOAT_LABELS,
+    fn_refuse_rank2, fn_i32_labels, FN_INT32_MAX, FN_FLOAT_LABELS,
 )
 from core.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_zero_division, fn_zd_warns,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_CLUSTER, FA_POS_TEXT, FA_NAMES, FA_R2, FA_WARN_FOR, FI_CAP1,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH, FI_LABELS_DTYPE,
+    FI_POS_GIVEN,
     FI_LABELS_COUNT, FI_NAMES_COUNT, FI_NAMES_DTYPE, FI_TRUE_COLS, FI_PRED_COLS, FI_PRED_ROWS, FI_K,
     FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK, FI_NAMES_RANK,
     FF_PARAM, FF_PARAM2, FF_ZD_NUMBER,
@@ -160,7 +161,8 @@ def _pos(a: FnWords, q: FnWords) -> FnClasses:
 
 
 def _pos_given(a: FnWords, q: FnWords) -> Bool:
-    return a[FA_POS_TEXT] != 0 or q[FI_POS] != FN_NONE
+    # lane AUDIT-W2-CORE: pos_label's none flag (FI_POS_GIVEN), not the FN_NONE sentinel metrics.json no longer packs
+    return a[FA_POS_TEXT] != 0 or q[FI_POS_GIVEN] != 0
 
 
 def _pos_listed(a: FnWords, q: FnWords) raises -> FnClasses:

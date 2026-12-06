@@ -591,6 +591,7 @@ def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est
         member_labels_codes(labels[j], MemberMatrix(Int(column.unsafe_ptr()), rows, 1, dtype), est, one)
         member_convert(Int(one.unsafe_ptr()), MEMBER_I32, rows, Int(table.unsafe_ptr()) + 4 * j * rows, MEMBER_I32,
                        1, rows, False)
+        _ = len(one)  # lane AUDIT-W2-CORE: `one` is read through its pointer by the convert above; keep it alive past it
     _ = len(column)
     codes = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
     member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(codes.unsafe_ptr()), MEMBER_I32, outputs, rows, True)

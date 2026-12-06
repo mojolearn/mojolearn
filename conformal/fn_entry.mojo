@@ -39,8 +39,9 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     0 .. 4  rows of arrays 0 .. 4; 5 .. 9 their second extent (a vector given as (n,) reads 1); 10 the third extent of
     the block of ops 2-5; 11 the level count; 12 13 out 0 / out 1 capacities; 14 the option code (conformity_score,
     method); 15 the second option (include_last_label: 0 False, 1 True, 2 'randomized'; symmetric_correction);
-    16 k_reg (-1: None); 17 allow_infinite_bounds; 18 random_state (CONF_FN_NONE: None); 19 n_samples; 20 n_splits;
-    21 window (0: None); 22 the constant 2 and 23 the constant 1 (shape symbols of the outputs)
+    16 k_reg (None: 0, its absent-value flag int 9; the request's -1 estimates it); 17 allow_infinite_bounds;
+    18 random_state (None: 0, its absent-value flag int 10); 19 n_samples; 20 n_splits; 21 window (0: None)
+    (ints 9 / 10 are the flags only in ops 1 and 6, which have no fifth array and no third extent)
   floats (CONF_FN_FLOATS): 0 lambda_reg / gamma, 1 the one confidence level of ops 8 and 9
 THE RESULT: 0. A refusal is the native error sink's text, the door's words.
 
@@ -80,8 +81,8 @@ comptime CONF_FN_OPERATION_COUNT = 10
 comptime CONF_FN_ADDRESSES = 9
 comptime CONF_FN_INTS = 24
 comptime CONF_FN_FLOATS = 2
-#: random_state None (the schema's "none"; a non-negative seed never reads as it: the reader refuses a negative one)
-comptime CONF_FN_NONE = -9223372036854775808
+# lane AUDIT-W2-CORE: CONF_FN_NONE (random_state None as -2**63, an in-band sentinel) deleted: conformal.json packs
+# None as 0 with the absent-value flag int 10 (none_flag_word), and k_reg's flag int 9; read through `_given`.
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime CONF_FN_OPERATIONS = "0 split_conformal_interval -;1 split_conformal_set lambda_reg;2 regression_coverage_score -;3 regression_mean_width_score -;4 classification_coverage_score -;5 classification_mean_width_score -;6 conformal_folds -;7 cross_conformal_interval -;8 conformalized_quantile_interval confidence_level;9 adaptive_conformal_interval gamma,confidence_level"
@@ -105,6 +106,9 @@ comptime _I_SEED = 18
 comptime _I_N = 19
 comptime _I_SPLITS = 20
 comptime _I_WINDOW = 21
+# lane AUDIT-W2-CORE: the absent-value flags conformal.json names (none_flag_word): k_reg 9, random_state 10
+comptime _I_KREG_GIVEN = 9
+comptime _I_SEED_GIVEN = 10
 comptime _F_PARAM = 0
 comptime _F_LEVEL = 1
 
@@ -235,9 +239,10 @@ def _seed(q: WP, who: String) raises -> UInt64:
     """`conf_seed`: the reader admitted a non-negative int or None; None draws eight bytes of OS entropy
     (`getentropy`, the source `os.urandom` reads: int.from_bytes(..., 'little')), masked to its low 63 bits as the
     door masks it."""
-    var s = q[_I_SEED]
-    if s != CONF_FN_NONE:
-        return UInt64(s)
+    # lane AUDIT-W2-CORE: None is the flag (int 10 zero), never a value: the reader writes None's word 18 as 0, which
+    # the old sentinel test read as the seed 0
+    if q[_I_SEED_GIVEN] != 0:
+        return UInt64(q[_I_SEED])
     var raw = List[UInt8](length=8, fill=0)
     var status = external_call["getentropy", Int32](raw.unsafe_ptr(), Int(8))
     if status != 0:
@@ -341,7 +346,8 @@ def _split_set(a: WP, q: WP, f: FP) raises:
     req.k = k_classes
     req.kind = kind
     req.last = last
-    req.kreg = q[_I_KREG]
+    # lane AUDIT-W2-CORE: k_reg None is its flag (int 9 zero) and the request's -1 (estimate); its word 16 reads 0 then
+    req.kreg = q[_I_KREG] if q[_I_KREG_GIVEN] != 0 else -1
     req.w0 = dw(f[_F_PARAM])
     req.seed = seed
     req.out0 = a[_A_OUT0]

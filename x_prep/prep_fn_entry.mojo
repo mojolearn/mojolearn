@@ -45,8 +45,8 @@ THE REQUEST (all words borrowed until return):
     0 1 X's rows and columns (a: rows, cols; a vector n, 1), 2 y's rows, 3 y's MEMBER dtype code, 4 a's rank,
     5 center / rankdata method (PREP_FN_RD_*) / rank_genes_groups method (PREP_FN_RG_*),
     6 force_finite / rankdata nan_policy (PREP_FN_NP_*) / corr_method (0 benjamini-hochberg, 1 bonferroni),
-    7 n_neighbors / rankdata axis (PREP_FN_NONE: None) / n_genes (-1: None),
-    8 random_state (int(); None 0) / rankby_abs, 9 discrete_features' index count / pts, 10 tie_correct,
+    7 n_neighbors / rankdata axis (None: ints 8 is 0) / n_genes (None: 0, its flag ints 4),
+    8 random_state (int(); None 0) / rankby_abs / rankdata axis' none flag (nonzero: given), 9 discrete_features' index count / pts, 10 tie_correct,
     11 groups' label count, 12 X's dtype word (rank_genes_groups), 13 reference's exact integer (when ints 14 is 1),
     14 reference given as an integer, 15 16 the TEXT lengths of addresses 6 and 7, 17 groups' words are int64,
     18 a TEXT label array's byte count (its second symbol)
@@ -113,6 +113,7 @@ from x_prep.prep_markers_run import (
     MARKER_T_TEST_OV,
 )
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from core.fn_entry_kit import fn_given, fn_word_int  # lane AUDIT-W2-CORE: rankdata axis' none flag and union word
 
 comptime PREP_FN_ABI = "mojolearn.preprocessing.functions.v1"
 comptime PREP_FN_F_CLASSIF = 0
@@ -198,7 +199,8 @@ struct _Labels(Movable):
         var stop = Int(self.classes[c + 1]) - 1 if c + 1 < len(self.classes) else len(self.text) - 1
         return (start, stop - start)
 
-    def text(self, c: Int) -> String:
+    # lane AUDIT-W2-CORE: was `text`, the name of the field above (a method and a field of one name do not compile)
+    def label_text(self, c: Int) -> String:
         """Class c as Python's str() prints it (an integer, a float, or the text itself). Refusals only."""
         if self.kind == _LABELS_FLOAT:
             return String(self.float_value(c))
@@ -470,10 +472,12 @@ def _rankdata(a: _IntP, q: _IntP) raises -> Int:
     var rows = q[0] if nd == 2 else 1
     var cols = q[1] if nd == 2 else q[0]
     var total = rows * cols
-    var flat = q[7] == PREP_FN_NONE
+    # lane AUDIT-W2-CORE: prep.json packs axis None as 0 into int 7 with its none_flag_word 8 (the PREP_FN_NONE
+    # sentinel is never written: None read as axis 0); the int form's word through fn_word_int
+    var flat = not fn_given(q, 8)
     var by_column = False
     if not flat:
-        var axis = q[7]
+        var axis = fn_word_int(q, 7)
         if axis < -nd or axis >= nd:
             raise Error("ValueError: rankdata: axis " + String(axis) + " is out of bounds for an array of dimension "
                         + String(nd))
@@ -759,7 +763,7 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             seen[reference] = True
     var small = codes_first_small_group_of(Int(labels.codes.unsafe_ptr()), n, k, 2, seen)
     if small >= 0:
-        raise Error("ValueError: rank_genes_groups: could not calculate statistics for group " + labels.text(small)
+        raise Error("ValueError: rank_genes_groups: could not calculate statistics for group " + labels.label_text(small)
                     + " since it holds fewer than two cells")
     var kept = len(keep)
     # RUN: ONE program; X's owners first (dense: owner 0; CSR: indptr 0, indices 1, data 2), then the codes (the

@@ -42,8 +42,11 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_door import (
     MemberNamed, member_host_new_named, member_host_new_admitted, member_host_nested_fit, member_host_names,
-    member_host_set_params_refusal, member_host_shape,
+    member_host_set_params_refusal,
 )
+# lane AUDIT-W2-CORE: member_host_shape is defined in member_host_surface (member_host_door only imports it); import
+# it from its own module, not through another module's import
+from core.member_host_surface import member_host_shape
 from core.meta_admit import MetaNested, meta_admit_release
 from core.meta_admit_named import meta_admit_named
 from core.meta_admit_search import meta_admit_search_serves
