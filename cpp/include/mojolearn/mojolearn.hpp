@@ -851,6 +851,18 @@ inline Method method_of(const char *estimator, const char *method) {
 /// The query field of a call's flags (capi/mojolearn_core.h mojolearn_member_call: the query + 1, 0 none).
 constexpr std::int64_t query_flags(const Method &m) noexcept { return m.query >= 0 ? m.query + 1 : 0; }
 
+/// Frees a RESULT handle when it goes (mojolearn_result_free: 0 is nothing to free; a refused free is ignored). Declared
+/// before the call that fills it, so a refusal's Error is built (its text read) before the destructor's C call.
+struct ResultGuard {
+    std::int64_t handle = 0;
+    ResultGuard() noexcept = default;
+    ResultGuard(const ResultGuard &) = delete;
+    ResultGuard &operator=(const ResultGuard &) = delete;
+    ~ResultGuard() {
+        if (handle != 0) (void)mojolearn_result_free(handle);
+    }
+};
+
 } // namespace detail
 
 // ---- warnings -------------------------------------------------------------------------------------------------------
@@ -1197,14 +1209,16 @@ private:
         const std::int64_t ranks[1] = {rank};
         const std::int64_t dtypes[1] = {dst_dtype};
         const std::int64_t n_dst = dst != nullptr ? 1 : 0;
-        std::int64_t result = 0;
-        const std::int64_t rc = mojolearn_member_call_named(
-            family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y.data(), y.rows(), y.cols(), y.dtype(),
-            w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(), kw.integers(), kw.texts(),
-            kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr, nullptr, n_dst, n_dst ? dsts : nullptr,
-            n_dst ? ranks : nullptr, n_dst ? shapes : nullptr, n_dst ? dtypes : nullptr, flags, value, &result);
-        if (result != 0) (void)mojolearn_result_free(result);  // a method of this pass keeps no RESULT
-        detail::check(rc, "call");
+        // A method of this pass keeps no RESULT; one it keeps anyway is freed by the guard AFTER a refusal's text was
+        // read (detail::check builds the Error before the guard's destructor makes another C call on this thread).
+        detail::ResultGuard kept;
+        detail::check(mojolearn_member_call_named(
+                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y.data(), y.rows(), y.cols(),
+                          y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
+                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
+                          nullptr, n_dst, n_dst ? dsts : nullptr, n_dst ? ranks : nullptr, n_dst ? shapes : nullptr,
+                          n_dst ? dtypes : nullptr, flags, value, &kept.handle),
+                      "call");
     }
 
     /// The fit's warnings (capi/mojolearn_core.h mojolearn_estimator_notice), read after a SUCCESSFUL fit. A notice read
@@ -1411,17 +1425,6 @@ private:
 };
 
 namespace detail {
-
-/// Frees a RESULT handle when it goes (mojolearn_result_free: 0 is nothing to free).
-struct ResultGuard {
-    std::int64_t handle = 0;
-    ResultGuard() noexcept = default;
-    ResultGuard(const ResultGuard &) = delete;
-    ResultGuard &operator=(const ResultGuard &) = delete;
-    ~ResultGuard() {
-        if (handle != 0) (void)mojolearn_result_free(handle);
-    }
-};
 
 /// One public function, found ONCE by its path (a generated wrapper keeps it in a function-local static) with its
 /// visible outputs' names and kinds; then called by id (no name lookup per call).
