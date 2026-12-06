@@ -139,6 +139,8 @@ from core.result_store import ResultArray
 # a random_state=None seed drawn once per admission), and ParameterSampler's draw: ONE body for both
 # (audit p3-e1c: this file imported a guessed `split_member_spec` and drew the sampler's permutation itself)
 from core.split_member import split_spec_of_handle, split_sampler_order
+# the grid's expansion (audit-p3-n-split MERGE NOTE A: one body with the SPLIT family's ParameterGrid)
+from core.split_grid import SplitGridLayout, split_grid_layout, split_grid_expand
 # best_estimator_ as a state of the C state table (audit p3-e1c): made by name as every C state is, its fitted blocks
 # copied in from the search's refitted member: the one clone body of every handle attribute (lane p3-e0b)
 from core.meta_admit_result import meta_fitted_clone
@@ -549,46 +551,21 @@ def _grid_candidates(record: MemberSchemaRecord) raises -> List[_Candidate]:
     msel_parameter_grid_run.mojo): each dict in order (a dict index the caller gave no entry for is an empty dict,
     one candidate {}), its keys SORTED, the product with the rightmost key fastest. No grid entry at all: the one
     empty dict (ParameterGrid({}) is [{}]). A key given twice in one dict is refused. Once per fit (and once per
-    cv_results_ read); a handful of entries."""
-    var dicts = 0
-    for k in range(len(record.grid_dicts)):  # small-loop(the grid entries)
-        dicts = max(dicts, record.grid_dicts[k] + 1)
-    var out = List[_Candidate]()
-    var n_entries = len(record.grid_dicts)
-    if dicts == 0:
-        out.append(_Candidate(0, List[Int](length=n_entries, fill=-1)))
-        return out^
-    for d in range(dicts):  # small-loop(the dicts of the grid list)
-        var members = List[Int]()
-        for k in range(n_entries):  # small-loop(the grid entries)
-            if record.grid_dicts[k] != d:
-                continue
-            for q in range(len(members)):  # small-loop(this dict's keys so far)
-                if record.grid_keys[members[q]] == record.grid_keys[k]:
-                    raise Error("ValueError: mojolearn core C API: grid " + String(d) + " names "
-                        + schema_repr_text(record.grid_keys[k]) + " twice")
-            # insertion in sorted key order (ParameterGrid sorts each dict's items)
-            var at = len(members)
-            while at > 0 and _byte_less(record.grid_keys[k], record.grid_keys[members[at - 1]]):  # small-loop(a dict's keys)
-                at -= 1
-            members.insert(at, k)
-        var positions = List[Int](length=len(members), fill=0)
-        while True:  # driver-loop: over one dict's candidates (the odometer, rightmost key fastest)
-            var picks = List[Int](length=n_entries, fill=-1)
-            for q in range(len(members)):  # small-loop(this dict's keys)
-                picks[members[q]] = positions[q]
-            out.append(_Candidate(d, picks^))
-            var axis = len(members) - 1
-            var more = False
-            while axis >= 0:  # small-loop(the odometer's carry)
-                positions[axis] += 1
-                if positions[axis] < record.grid_counts[members[axis]]:
-                    more = True
-                    break
-                positions[axis] = 0
-                axis -= 1
-            if not more:
-                break
+    cv_results_ read); a handful of entries. THE ONE BODY of the expansion is lane N-SPLIT's core/split_grid.mojo
+    (`split_grid_layout` / `split_grid_expand`, core/msel_parameter_grid_run.mojo's odometer; audit-p3-n-split MERGE
+    NOTE A, applied by audit-p3-e0b: this file expanded the grid a second time, with its own odometer); the picks
+    keep their meaning (-1: an entry of another dict)."""
+    var layout = split_grid_layout(record.grid_dicts, record.grid_keys, record.grid_counts)
+    var dicts = List[Int64]()
+    var choices = List[Int64]()
+    split_grid_expand(layout, dicts, choices)
+    var width = layout.entries
+    var out = List[_Candidate](capacity=len(dicts))
+    for c in range(len(dicts)):  # driver-loop: over the candidates (one picks row each, once per fit)
+        var picks = List[Int](length=width, fill=-1)
+        for k in range(width):  # small-loop(the grid entries)
+            picks[k] = Int(choices[c * width + k])
+        out.append(_Candidate(Int(dicts[c]), picks^))
     return out^
 
 
