@@ -83,13 +83,13 @@
           "type": "mode",
           "default": null,
           "kind_texts": [
-            "numeric_mode must be fast, identical or None",
-            "numeric_mode must be fast, identical or None",
-            "numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
             "",
             ""
           ],
-          "enum_text": "numeric_mode must be fast, identical or None",
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit",
           "value": "str|None",
           "doc": "Numeric mode; None uses the library default."
@@ -270,13 +270,13 @@
           "type": "mode",
           "default": null,
           "kind_texts": [
-            "numeric_mode must be fast, identical or None",
-            "numeric_mode must be fast, identical or None",
-            "numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
             "",
             ""
           ],
-          "enum_text": "numeric_mode must be fast, identical or None",
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit",
           "value": "str|None",
           "doc": "Numeric mode; None uses the library default."
