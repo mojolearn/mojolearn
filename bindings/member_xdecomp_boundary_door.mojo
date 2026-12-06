@@ -5995,6 +5995,12 @@ def _als_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, 
         if member_held_object_extra(held, 0, user_field, _rp_field_address(user_field)):
             return held^
     imported = True
+    # THE MISS RELEASE (lane AUDIT-T2NEIGH, 2026-12-06): the state the model holds now is being replaced, and no query
+    # reaches it again (every later hold keys on the re-pointed views). Its host words stay alive while an older
+    # view pins its owner (`item_factors_` after an assigned `item_factors`), but its device copies are unreachable:
+    # they are released here, once per import, as a refit releases them (`_refit_release_device`; the old door
+    # dropped its resident record when the array was replaced). A hit pays nothing.
+    _refit_release_device(model, XDECOMP_KIND_ALS)
     var plan = _kit_public_plan(model, XDECOMP_KIND_ALS, XDECOMP_ALS_PARAM_COUNT, entries, mode, context)
     var state = _als_state(fields, context, plan, users_needed)
     held.keeper = _als_pack_views(model, fields, context, plan, state, entries, False, users_needed)
