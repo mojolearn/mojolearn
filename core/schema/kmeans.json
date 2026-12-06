@@ -38,11 +38,10 @@
           },
           "spellings": {
             "k-means++": 0,
-            "random": 1
+            "random": 1,
+            "array": 2
           },
-          "refused": {
-            "array": "NotImplementedError: mojolearn core C API: init='array' (explicit initial centers) is not supported yet"
-          },
+          "array_into": {"code": 2, "param": "init_centroids"},
           "enum_text": "mojolearn: init must be one of ['array', 'k-means++', 'random'], got {repr}",
           "kind_texts": [
             "",
@@ -57,10 +56,12 @@
         },
         {
           "name": "init_centroids",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "array",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn core C API: init_centroids (explicit initial centers) is not supported yet",
+          "pack": {
+            "matrix_f32_words": 8
+          },
+          "read_when": {"param": "init", "codes": [2]},
           "kind_texts": [
             "",
             "",
@@ -313,6 +314,16 @@
           "output": "F32[n,k]"
         },
         {
+          "name": "fit_transform",
+          "op": "FIT",
+          "fit_output": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "F32[n,k]"
+        },
+        {
           "name": "score",
           "op": "SCORE",
           "inputs": [
@@ -330,6 +341,31 @@
           "doc": "The fitted centers."
         },
         {
+          "name": "labels_",
+          "block": "FAMILY",
+          "offset": 1,
+          "shape": "[n]",
+          "dtype": "I32",
+          "doc": "The cluster of each training row, assigned against the final centers."
+        },
+        {
+          "name": "inertia_",
+          "block": "SCALARS",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "Weighted sum of distances (under `metric`) from each row to its final center."
+        },
+        {
+          "name": "n_iter_",
+          "block": "SCALARS",
+          "at": 1,
+          "shape": "scalar",
+          "dtype": "F64",
+          "integer": true,
+          "doc": "Number of iterations run."
+        },
+        {
           "name": "n_features_in_",
           "shape_query": "features",
           "shape": "scalar",
@@ -339,5 +375,5 @@
       ]
     }
   ],
-  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (core/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN); its range is checked after n_init's kind (\"range_after\": the member's NEW comes after the three integers' kind checks, so a call with n_clusters < 1 and a wrongly typed max_iter reports max_iter first on every path, lane CORE-ADMIT)."
+  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (core/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN); its range is checked after n_init's kind (\"range_after\": the member's NEW comes after the three integers' kind checks, so a call with n_clusters < 1 and a wrongly typed max_iter reports max_iter first on every path, lane CORE-ADMIT). Explicit starting centers (lane fam1-d): init='array' (code 2) or an array given as init takes init_centroids (a float32 n_clusters x features matrix) into NEW words [8] given, [9] rows, [10] columns, then the float32 words two per word (core/kmeans_member.mojo NEW, core/cluster_member_words.mojo `member_words_append_f32`, as bindings/member_kmeans_boundary_door.mojo:187 packs them); the member refuses an absent array, a wrong shape and a NaN or infinity in it at its FIT, in the door's words and order (core/kmeans_member.mojo `_start_check`)."
 }
