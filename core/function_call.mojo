@@ -50,8 +50,10 @@ next to the params schema; the struct and its words are this file's):
       int slot `when_slot` of the packed request equals `when_value`, or differs from it: r2_score's 'raw_values'
       [d] array beside its scalar) and `bound_div` (rows = dims[dim0] * bound_mul // bound_div + bound_add, for an
       ARRAY too: rfft's n // 2 + 1); the layout's `dim_param_slots` / `dim_fallback` (a shape symbol taken from a
-      packed int param when it is >= 0, else from the symbol `dim_fallback` names: fft's n) and `texts` (a TEXT
-      param lent to the entry as its UTF-8 bytes' address and length: a captured program's path).
+      packed int param when it is >= 0, else from the symbol `dim_fallback` names: fft's n), `texts` (a TEXT
+      param lent to the entry as its UTF-8 bytes' address and length: a captured program's path) and
+      `aux_count_index` / `aux_count_slot` (the element count of a value lent by address, into an int slot, so the
+      entry can refuse a wrong length before it reads: r2_score's custom multioutput weights).
 
 THE CALL (`function_call_body`), in the Python function's order:
   0. `c_pending` (a function the C path does not serve yet) and the route's refusal (no kernel on this column);
@@ -252,6 +254,8 @@ struct FunctionLayout(Movable):
     var dim_param_slots: List[Int]
     var dim_fallback: List[Int]
     var texts: List[FunctionTextSpec]
+    var aux_count_index: List[Int]
+    var aux_count_slot: List[Int]
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -277,6 +281,10 @@ struct FunctionLayout(Movable):
         self.dim_param_slots = List[Int]()
         self.dim_fallback = List[Int]()
         self.texts = List[FunctionTextSpec]()
+        # a value lent by address ({"address": k}) whose element count the entry must see (r2_score's custom
+        # multioutput weights: the door refuses a count other than d before the entry, which reads d words)
+        self.aux_count_index = List[Int]()
+        self.aux_count_slot = List[Int]()
 
 
 struct FunctionRoute(Copyable, Movable):
@@ -445,6 +453,11 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     for i in range(len(layout.arrays)):  # small-loop(the function's arrays: in-place ones are taken as given)
         if layout.arrays[i].inplace and layout.arrays[i].optional:
             raise Error(what + "makes the in-place array " + layout.arrays[i].name + " optional")
+    if len(layout.aux_count_index) != len(layout.aux_count_slot):
+        raise Error(what + "gives aux_count_index and aux_count_slot of different lengths")
+    for c in range(len(layout.aux_count_slot)):  # small-loop(the lent values' count words)
+        if layout.aux_count_slot[c] < 0 or layout.aux_count_slot[c] >= layout.ints:
+            raise Error(what + "puts a lent value's count outside its ints")
     var text_params = List[Int]()
     for t in range(len(layout.texts)):  # small-loop(the function's lent texts)
         var at = -1
@@ -945,6 +958,9 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             addresses[packed.aux_index[k]] = address
         else:
             _put_int(packed.words, packed.aux_index[k], address)
+        for c in range(len(lay.aux_count_index)):  # small-loop(the lent values' count words: none or one each)
+            if lay.aux_count_index[c] == packed.aux_index[k]:
+                _put_int(packed.words, lay.aux_count_slot[c], len(packed.aux[k].numbers))
     for t in range(len(lay.texts)):  # small-loop(the TEXT params lent by address: a program's path)
         var j = plan.text_params[t]
         var k = given_at[j]
