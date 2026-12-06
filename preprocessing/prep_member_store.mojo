@@ -35,9 +35,10 @@ from preprocessing.estimator import (
 )
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
 
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
 comptime _STORE_NAME = (
-    "MojolearnPrepMemberStoreIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnPrepMemberStoreFastV2"
+    "MojolearnPrepMemberStoreIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnPrepMemberStoreFastV3"
 )
 comptime PREP_MEMBER_STORE = SharedSlot[DeviceStore, _STORE_NAME, 3]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

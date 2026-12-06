@@ -745,7 +745,8 @@ struct ParallelKeys(Defaultable, Movable):
 # maps and token on its native owner, bindings/parallel_shard_native_door.mojo `ParallelIvfOwner`).
 # V4 (lane p090n-sambafix, 2026-12-01): `ops_neural` (ParallelNeuralTrainer's codes) and the unread `k_mlp_slot`
 # and `k_checked_of` (the SMALL_MLP_TRAINER removal) removed; a new name because the layout changed.
-comptime _PARALLEL_KEYS = SharedSlot[ParallelKeys, "MojolearnParallelKeysV4", 2]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime _PARALLEL_KEYS = SharedSlot[ParallelKeys, "MojolearnParallelKeysV4", 4]
 
 
 def _parallel_keys_fill(nk: UnsafePointer[ParallelKeys, MutUntrackedOrigin]) raises:

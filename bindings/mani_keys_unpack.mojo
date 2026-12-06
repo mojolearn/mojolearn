@@ -222,7 +222,8 @@ struct ManiKeys(Defaultable, Movable):
 
 
 # V3 (lane LEFT, wave 6): `k__umap_graph_record` became `k__umap_graph_words` and `k__umap_graph_target`.
-comptime _MANI_KEYS = SharedSlot[ManiKeys, "MojolearnManiKeysV3", 2]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime _MANI_KEYS = SharedSlot[ManiKeys, "MojolearnManiKeysV3", 3]
 
 
 def _mani_keys_fill(nk: UnsafePointer[ManiKeys, MutUntrackedOrigin]) raises:

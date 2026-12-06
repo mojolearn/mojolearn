@@ -28,9 +28,10 @@ from core.shared_slot import SharedSlot
 from sequence.exec_device import sequence_ctx
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
 
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
 comptime _STORE_NAME = (
-    "MojolearnSeqMemberStoreIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnSeqMemberStoreFastV2"
+    "MojolearnSeqMemberStoreIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSeqMemberStoreFastV3"
 )
 comptime SEQ_MEMBER_STORE = SharedSlot[DeviceStore, _STORE_NAME, 3]
 
