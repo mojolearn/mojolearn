@@ -483,7 +483,9 @@ def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitF
     if dtype != MEMBER_I32 and dtype != MEMBER_I64 and dtype != MEMBER_F32 and dtype != MEMBER_F64:
         raise Error("NotImplementedError: mojolearn core C API: " + name + " takes a multi-output y as numeric labels "
             + "(float32, float64, int32 or int64 columns); TEXT labels are one column")
-    var bytes = y.element_bytes()
+    # the element size of the DTYPE part (audit-p3-e0b: `y.element_bytes()` read the whole word, so a column-major
+    # float32 / int32 y, dtype | 256 as R and Julia hand it, was walked as 8-byte words)
+    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
     var column = List[UInt8](length=max(rows * bytes, 1), fill=UInt8(0))
     var table = List[Int32](length=max(outputs * rows, 1), fill=Int32(0))
     var first = y.data + y.offset * y.stride * bytes
