@@ -140,14 +140,6 @@ def _forest_family(kind: String) -> Int:
     return MEMBER_FAMILY_TREE
 
 
-def _forest_prefix(kind: String) -> String:
-    if kind.startswith("et_"):
-        return String("et_")
-    if kind.startswith("rf_"):
-        return String("rf_")
-    return String("dt_")
-
-
 def _forest_table(context: PythonObject, mode: String, et: Bool) raises -> PythonObject:
     """The forest image of `mode`: ExtraTrees' `_mojolearn_trees`, every other family's `_mojolearn_rf`."""
     return trees_table(context, mode, "_mojolearn_trees" if et else "_mojolearn_rf")
@@ -591,18 +583,11 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
     # `forest_member_fitted_words`), never from its constructor parameters, so a deep copy, an unpickle or a model
     # with a parameter deleted or reassigned by hand predicts as the recorded model does, as scikit-learn's
     # predict reads no constructor parameter. Before, this miss re-ran `forest_member_admit_common`
-    # (`forest_get_params`: a deleted parameter raised AttributeError on the copy only). Without `_cfg` the
-    # admission is kept.
+    # (`forest_get_params`: a deleted parameter raised AttributeError on the copy only). A fitted forest whose `_cfg`
+    # was deleted or edited by hand is refused in words naming it (audit-decisions: the lane fell back to the
+    # constructor parameters, the admission this replaces).
     if forest_has_constructor_parameters(fields, py_type(model)):
-        var fitted = forest_member_fitted_words(model, kind, mode, groves, context)
-        if fitted:
-            plan.params = fitted.take()
-        else:
-            var owner = MemberOwner()
-            if not forest_member_admit_common(model, plan.kind, _forest_prefix(kind), context, owner,
-                                              caller_rows=True):
-                raise Error("RuntimeError: mojolearn: this forest has no member configuration")
-            plan.params = owner.plan.params.copy()
+        plan.params = forest_member_fitted_words(model, kind, mode, groves, context)
     else:
         # An inference-only archive (a loaded model: no constructor parameters) predicts on an IMPORTED state,
         # which reads only the head words (kind, layout, tier, engine), as the old door's predict read only the

@@ -52,7 +52,7 @@ and five block copies); a caller runs its members in parallel.
 from std.memory import unsafe_memcpy, bitcast
 from std.python import Python, PythonObject
 from bindings.member_owner_unpack import MemberOwner, member_labels_take
-from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields
+from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_type
 from bindings.admitted_input_unpack import admitted_vector, admitted_array, classical_view, admitted_dtype
 from bindings.classical_arrays_door import classical_address, classical_c_order
 from bindings.trees_public_inputs_door import trees_builtins, trees_table, trees_freeze, trees_address
@@ -143,26 +143,47 @@ def forest_member_admit_common(model: PythonObject, kind_word: Int, prefix: Stri
     return True
 
 
+def _fitted_config(fields: PythonObject, cfg: PythonObject, kind: String, classifier: Bool, run: PythonObject,
+    who: String) raises -> ForestConfig:
+    """`forest_config` of a fitted forest's `_cfg`; a read that raises (a key removed, a value of the wrong type)
+    is refused in words naming `_cfg` (`forest_member_fitted_words`)."""
+    try:
+        return forest_config(fields, cfg, kind, not classifier, run)
+    except error:
+        raise Error("RuntimeError: mojolearn: this fitted " + who + "'s stored fitted configuration (_cfg) was"
+                    + " edited by hand and cannot be read (" + String(error) + "); fit it again")
+
+
 def forest_member_fitted_words(model: PythonObject, kind: String, mode: String, groves: Bool,
-    context: PythonObject) raises -> Optional[List[Float64]]:
+    context: PythonObject) raises -> List[Float64]:
     """The MEMBER_OP_NEW words of a FITTED forest's predict state from its STORED FITTED CONFIGURATION (Andrew
     2026-12-06: as scikit-learn, whose predict reads no constructor parameter): the `_cfg` (and an Extra Trees'
     `_criterion_code`) the fit's refresh stored, through the same `forest_config` and `forest_member_words` the
     admission uses, with the predict's mode and engine. A hold miss (`_tree_hold`: a deep copy, an unpickle, an
     edited field) used `forest_member_admit_common`, which re-reads every constructor parameter
     (`forest_get_params`): a parameter deleted (or reassigned) by hand after the fit made the copy refuse while the
-    recorded model (a hold hit) predicted. Empty when the model holds no `_cfg` (the caller keeps the admission).
-    Once per hold miss; nothing on a hit."""
+    recorded model (a hold hit) predicted. Every constructed forest holds `_cfg` (the constructor derives it; a
+    pickle and a deep copy carry the whole instance dictionary), so a fitted one without it, or with one no fit
+    would accept, had it deleted or edited by hand: refused here in words that name it (audit-decisions,
+    orchestrator's decision 2026-12-06; the lane fell back to the constructor parameters). Once per hold miss;
+    nothing on a hit."""
     var fields = py_fields(model)
     var cfg = py_get(fields, trees_keys()[].k__cfg)
-    if cfg is None:
-        return Optional[List[Float64]]()
+    var who = String(py_type(model).__name__)
+    if cfg is None or not Bool(py=py_call(trees_builtins().isinstance, cfg, trees_builtins().dict)):
+        raise Error("RuntimeError: mojolearn: this fitted " + who + " has lost its stored fitted configuration"
+                    + " (_cfg, deleted or replaced by hand); fit it again")
     var run = trees_route_context(model, context)
     var classifier = kind.endswith("_classifier")
     var et = _family_of(kind) == "et"
-    var config = forest_config(fields, cfg, kind, not classifier, run)
-    var words = forest_member_words(config, classifier, et, mode, "parallel_groves" if groves else "sequential", kind)
-    return Optional(words^)
+    var config = _fitted_config(fields, cfg, kind, classifier, run, who)
+    var refused = config.refusal if config.refusal != "" else config.refusal_late
+    if refused == "" and config.features.form == FOREST_FEATURES_REFUSED:
+        refused = config.features.refusal
+    if refused != "":
+        raise Error("RuntimeError: mojolearn: this fitted " + who + "'s stored fitted configuration (_cfg) was"
+                    + " edited by hand into one no fit accepts (" + refused + "); fit it again")
+    return forest_member_words(config, classifier, et, mode, "parallel_groves" if groves else "sequential", kind)
 
 
 def forest_member_route(native: PythonObject, et: Bool) raises -> DeviceRoute:
