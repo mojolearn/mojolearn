@@ -1,0 +1,462 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * function_smoke.c: THE CORE'S PUBLIC FUNCTIONS FROM PLAIN C (lane P3-F0, 2026-12-06; docs/plans/
+ * C_LIBRARY_PASS3_SPEC.md 4.2 and 4.5). No Python, no Mojo in this program: it links build/capi/libmojolearn_core
+ * (tools/ops/capi_build.sh) and calls the generic function surface of capi/mojolearn_core.h (ABI 9):
+ * mojolearn_function_find once per name, then mojolearn_function_call by id; data-sized outputs read BY NAME from a
+ * RESULT handle (mojolearn_result_get / _count / _free).
+ *
+ * THE TWO-FUNCTION FIXTURE (the lane's deciding test), every expectation from its source, never from our output:
+ *   metrics.r2_score   y_true [3, -0.5, 2, 7], y_pred [2.5, 0, 2, 8]: 0.948608137044967 (scikit-learn's r2_score
+ *                      docstring example, sklearn/metrics/_regression.py; here every input is dyadic, so the sums are
+ *                      exact in float32: 1 - 1.5 / 29.1875), to 1e-6 (Mojolearn computes R^2 in float32:
+ *                      bindings/mojolearn/_metrics_impl.py:605); y_pred = y_true gives 1.0 exactly (the definition:
+ *                      a zero residual sum); the same numbers as float32 and as float64 give the same bits (float64
+ *                      input is converted to float32 once, _metrics_impl.py:614-616, and these are exact in both);
+ *                      a NaN in y_true is refused with "mojolearn r2_score: y_true contains NaN or infinity" (the
+ *                      Python door's words, core/metrics_reg_run.mojo:689 `reg_check_target`); multioutput=
+ *                      'raw_values' on the docstring's two-output data answers 'scores' (2 values, by the
+ *                      definition) and no 'score' (an output that exists only for a param value; audit P3-F0-AUDIT).
+ *   metrics.roc_curve  y_true [0, 0, 1, 1], y_score float32 [0.1, 0.4, 0.35, 0.8], drop_intermediate True: fpr
+ *                      [0, 0, 0.5, 0.5, 1], tpr [0, 0.5, 0.5, 1, 1], thresholds [inf, 0.8, 0.4, 0.35, 0.1] as the
+ *                      float32 scores widened (scikit-learn's roc_curve docstring example, sklearn/metrics/
+ *                      _ranking.py, with the positive class 1 of {0, 1}; float64 outputs and a first threshold of
+ *                      +inf: bindings/mojolearn/_metrics_curves.py:26-28), read from the RESULT handle (a data-sized
+ *                      output: its length is known only after the run).
+ *   both               an unknown keyword is refused in Python's own words ("<fn>() got an unexpected keyword
+ *                      argument 'bogus'"); the same call twice gives the same bits; a freed result is refused and a
+ *                      second free is a no-op.
+ *
+ * THE GENERATED CASES (when present): capi/tests/function_conformance.h, written by tools/ops/gen_function_schema.py
+ * from the function lanes' capi/tests/function_conformance_<lane>.json, is replayed case by case by `replay_case`
+ * (the struct below is its contract: the lane P3-F0 RESULT, SHARED NEEDS for R2).
+ *
+ *   cc -std=c11 -O1 -Wall -Wextra -I capi -I capi/tests -o build/capi/function_smoke capi/tests/function_smoke.c \
+ *      -L build/capi -lmojolearn_core -Wl,-rpath,"$PWD/build/capi" -lm && build/capi/function_smoke
+ *   (prints function_smoke: PASS; `function_smoke r2` / `roc` / `generated` run one part)
+ * One small test program, serial by nature (its cases share one library load).
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "mojolearn_core.h"
+
+static int failures = 0;
+
+#define CHECK(cond, ...)                                                                    \
+    do {                                                                                    \
+        if (!(cond)) {                                                                      \
+            fflush(stdout);                                                                 \
+            fprintf(stderr, "function_smoke: FAIL %s:%d: ", __FILE__, __LINE__);            \
+            fprintf(stderr, __VA_ARGS__);                                                   \
+            fprintf(stderr, "\n");                                                          \
+            failures++;                                                                     \
+        }                                                                                   \
+    } while (0)
+
+static const char *last_error(void) {
+    static char text[4096];
+    mojolearn_core_last_error(text, (int64_t)sizeof text);
+    return text;
+}
+
+#define OK(call)                                                                            \
+    do {                                                                                    \
+        int64_t rc_ = (call);                                                               \
+        CHECK(rc_ == 0, "%s returned %lld: %s", #call, (long long)rc_, last_error());       \
+    } while (0)
+
+/* `call` is refused with exactly `text` */
+#define REFUSED_WITH(call, text)                                                            \
+    do {                                                                                    \
+        int64_t rc_ = (call);                                                               \
+        CHECK(rc_ != 0, "%s was not refused (expected: %s)", #call, (text));                \
+        if (rc_ != 0) CHECK(strcmp(last_error(), (text)) == 0, "%s refused with \"%s\", expected \"%s\"", #call, \
+                            last_error(), (text));                                          \
+    } while (0)
+
+/* `call` is refused with a nonempty text */
+#define REFUSED(call, what)                                                                 \
+    do {                                                                                    \
+        int64_t rc_ = (call);                                                               \
+        CHECK(rc_ != 0, "%s was not refused (%s)", #call, what);                            \
+        CHECK(mojolearn_core_last_error(NULL, 0) > 0, "%s: refused with no text (%s)", #call, what); \
+    } while (0)
+
+static int same_bits(double a, double b) { return memcmp(&a, &b, sizeof a) == 0; }
+
+/* ---- one call by name: the case form the generated cases share ---------------------------------------------- */
+
+typedef struct {
+    const char *function;          /* the public path ("metrics.r2_score") */
+    const char *fixture;           /* the oracle fixture the expectations come from, or the source (file:line) */
+    int64_t n_values;              /* the named values, as mojolearn_function_call takes them (MOJOLEARN_VALUE_*) */
+    const char *const *keys;
+    const int64_t *kinds;
+    const double *numbers;
+    const int64_t *integers;
+    const char *const *texts;
+    const double *const *tuples;
+    int64_t n_arrays;              /* the arrays: key, data, rows, cols (0: a vector), dtype word */
+    const char *const *array_keys;
+    const void *const *arrays;
+    const int64_t *rows;
+    const int64_t *cols;
+    const int64_t *dtypes;
+    int64_t n_expect;              /* the expected outputs by name: their float64 elements and a tolerance (0: bits) */
+    const char *const *expect_names;
+    const double *const *expect_values;
+    const int64_t *expect_counts;
+    const double *expect_tolerances;
+    const char *refusal;           /* NULL: the call succeeds; else it is refused with exactly this text */
+} mojolearn_function_case;
+
+#if defined(__has_include)
+#if __has_include("function_conformance.h")
+#include "function_conformance.h" /* GENERATED: MOJOLEARN_FUNCTION_CASES, MOJOLEARN_FUNCTION_CASE_COUNT */
+#define HAVE_GENERATED_CASES 1
+#endif
+#endif
+
+/* An output of `function` by name: its index among the visible outputs, its kind, and (for a scalar) its place in
+   `values`; -1 when the function has no such output. */
+static int64_t output_index(int64_t function, const char *name, int64_t *kind, int64_t *scalar_at) {
+    int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0;
+    if (mojolearn_function_describe(function, &n_params, &n_arrays, &n_outputs, &devices, &modes) != 0) return -1;
+    int64_t scalars = 0;
+    for (int64_t i = 0; i < n_outputs; i++) {
+        char buf[256];
+        int64_t k = -1, dtype = -1, rank = -1;
+        if (mojolearn_function_output(function, i, buf, (int64_t)sizeof buf, &k, &dtype, &rank) != 0) return -1;
+        if (!strcmp(buf, name)) {
+            *kind = k;
+            *scalar_at = k == MOJOLEARN_OUTPUT_KIND_SCALAR ? scalars : -1;
+            return i;
+        }
+        if (k == MOJOLEARN_OUTPUT_KIND_SCALAR) scalars++;
+    }
+    return -1;
+}
+
+/* One call of `c` with every array output kept in the RESULT (no dst); its scalars in `values` (at most 64). The
+   RESULT handle in *result (0: none). Returns the call's return word. */
+static int64_t call_case(int64_t function, const mojolearn_function_case *c, double *values, int64_t *result) {
+    *result = 0;
+    return mojolearn_function_call(function, c->n_values, c->keys, c->kinds, c->numbers, c->integers, c->texts,
+                                   c->tuples, NULL, c->n_arrays, c->array_keys, c->arrays, c->rows, c->cols,
+                                   c->dtypes, 0, NULL, NULL, NULL, NULL, values, 64, result);
+}
+
+/* The float64 elements of output `name` after a call: from `values` (a scalar) or the RESULT. *count its element
+   count; returns a malloc'd buffer (NULL when absent). */
+static double *read_output(int64_t function, const char *name, const double *values, int64_t result,
+                           int64_t *count) {
+    int64_t kind = -1, scalar_at = -1;
+    *count = 0;
+    if (output_index(function, name, &kind, &scalar_at) < 0) return NULL;
+    if (kind == MOJOLEARN_OUTPUT_KIND_SCALAR && scalar_at >= 0) {
+        double *one = malloc(sizeof(double));
+        one[0] = values[scalar_at];
+        *count = 1;
+        return one;
+    }
+    int64_t rows = 0, cols = 0, dtype = -1;
+    if (mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype) != 0) return NULL;
+    int64_t n = rows * (cols > 0 ? cols : 1);
+    double *buf = malloc(sizeof(double) * (size_t)(n > 0 ? n : 1));
+    if (mojolearn_result_get(result, name, buf, (int64_t)sizeof(double) * n, MOJOLEARN_DTYPE_F64, &rows, &cols,
+                             &dtype) != 0) {
+        free(buf);
+        return NULL;
+    }
+    *count = n;
+    return buf;
+}
+
+/* Replay one case: the call (refused with its text, or succeeding), each expected output by name within its
+   tolerance (0: the same bits), and the same call twice giving the same bits. */
+static void replay_case(const mojolearn_function_case *c) {
+    int64_t function = -1;
+    if (mojolearn_function_find(c->function, &function) != 0) {
+        CHECK(0, "%s: mojolearn_function_find refused: %s", c->function, last_error());
+        return;
+    }
+    double values[64], again[64];
+    int64_t result = 0, result2 = 0;
+    int64_t rc = call_case(function, c, values, &result);
+    if (c->refusal) {
+        CHECK(rc != 0, "%s (%s) was not refused (expected: %s)", c->function, c->fixture, c->refusal);
+        if (rc != 0)
+            CHECK(strcmp(last_error(), c->refusal) == 0, "%s (%s) refused with \"%s\", expected \"%s\"", c->function,
+                  c->fixture, last_error(), c->refusal);
+        if (rc == 0) mojolearn_result_free(result);
+        return;
+    }
+    CHECK(rc == 0, "%s (%s): refused: %s", c->function, c->fixture, last_error());
+    if (rc != 0) return;
+    int64_t rc2 = call_case(function, c, again, &result2);
+    CHECK(rc2 == 0, "%s (%s): the second call refused: %s", c->function, c->fixture, last_error());
+    for (int64_t e = 0; e < c->n_expect; e++) {
+        int64_t count = 0, count2 = 0;
+        double *got = read_output(function, c->expect_names[e], values, result, &count);
+        double *got2 = rc2 == 0 ? read_output(function, c->expect_names[e], again, result2, &count2) : NULL;
+        CHECK(got != NULL, "%s: no output named %s: %s", c->function, c->expect_names[e], last_error());
+        if (!got) { free(got2); continue; }
+        CHECK(count == c->expect_counts[e], "%s %s: %lld elements, expected %lld (%s)", c->function,
+              c->expect_names[e], (long long)count, (long long)c->expect_counts[e], c->fixture);
+        for (int64_t i = 0; i < count && i < c->expect_counts[e]; i++) {
+            double want = c->expect_values[e][i];
+            double tol = c->expect_tolerances[e];
+            int good = tol == 0.0 ? same_bits(got[i], want)
+                                  : (isinf(want) ? got[i] == want : fabs(got[i] - want) <= tol);
+            CHECK(good, "%s %s[%lld] = %.17g, expected %.17g (tolerance %g; %s)", c->function, c->expect_names[e],
+                  (long long)i, got[i], want, tol, c->fixture);
+        }
+        if (got2) {
+            CHECK(count2 == count, "%s %s: the second call gave %lld elements, the first %lld", c->function,
+                  c->expect_names[e], (long long)count2, (long long)count);
+            for (int64_t i = 0; i < count && i < count2; i++)
+                CHECK(same_bits(got[i], got2[i]), "%s %s[%lld]: two calls differ (%.17g, %.17g)", c->function,
+                      c->expect_names[e], (long long)i, got[i], got2[i]);
+        }
+        free(got);
+        free(got2);
+    }
+    OK(mojolearn_result_free(result));
+    OK(mojolearn_result_free(result2));
+}
+
+/* ---- metrics.r2_score -------------------------------------------------------------------------------------- */
+
+static const char *const R2_KEYS[] = {"y_true", "y_pred"};
+static const int64_t R2_ROWS[] = {4, 4};
+static const int64_t R2_COLS[] = {0, 0};
+static const int64_t R2_F64[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
+static const int64_t R2_F32[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32};
+static const double R2_TRUE[] = {3.0, -0.5, 2.0, 7.0};
+static const double R2_PRED[] = {2.5, 0.0, 2.0, 8.0};
+static const float R2_TRUE32[] = {3.0f, -0.5f, 2.0f, 7.0f};
+static const float R2_PRED32[] = {2.5f, 0.0f, 2.0f, 8.0f};
+static const double R2_NAN[] = {3.0, NAN, 2.0, 7.0};
+static const char *const R2_OUT[] = {"score"};
+static const double R2_DOC[] = {0.948608137044967};
+static const double R2_ONE[] = {1.0};
+static const double *const R2_DOC_VALUES[] = {R2_DOC};
+static const double *const R2_ONE_VALUES[] = {R2_ONE};
+static const int64_t ONE_COUNT[] = {1};
+static const double TOL_DOC[] = {1e-6};
+static const double TOL_BITS[] = {0.0};
+
+static void r2_case(void) {
+    const void *docs[] = {R2_TRUE, R2_PRED};
+    const void *perfect[] = {R2_TRUE, R2_TRUE};
+    const void *nan_true[] = {R2_NAN, R2_PRED};
+    mojolearn_function_case doc = {
+        "metrics.r2_score", "scikit-learn r2_score docstring example (sklearn/metrics/_regression.py)",
+        0, NULL, NULL, NULL, NULL, NULL, NULL,
+        2, R2_KEYS, docs, R2_ROWS, R2_COLS, R2_F64,
+        1, R2_OUT, R2_DOC_VALUES, ONE_COUNT, TOL_DOC, NULL};
+    replay_case(&doc);
+    mojolearn_function_case one = doc;
+    one.fixture = "the definition: a zero residual sum gives 1 - 0 / ssto = 1.0";
+    one.arrays = perfect;
+    one.expect_values = R2_ONE_VALUES;
+    one.expect_tolerances = TOL_BITS;
+    replay_case(&one);
+    mojolearn_function_case nan = doc;
+    nan.fixture = "core/metrics_reg_run.mojo:689 reg_check_target (the Python door's words)";
+    nan.arrays = nan_true;
+    nan.refusal = "mojolearn r2_score: y_true contains NaN or infinity";
+    replay_case(&nan);
+
+    int64_t function = -1;
+    OK(mojolearn_function_find("metrics.r2_score", &function));
+    if (function < 0) return;
+    /* the sizes before the call: one scalar, (1, 0); the raw_values array absent (dtype -1) */
+    int64_t dst_rows[8] = {0}, dst_cols[8] = {0}, dst_dtypes[8] = {0};
+    OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, R2_ROWS, R2_COLS,
+                                  dst_rows, dst_cols, dst_dtypes));
+    CHECK(dst_rows[0] == 1 && dst_cols[0] == 0, "r2_score's score is %lld x %lld, expected a scalar (1 x 0)",
+          (long long)dst_rows[0], (long long)dst_cols[0]);
+    CHECK(dst_dtypes[1] == -1, "r2_score's scores exist without multioutput='raw_values' (dtype %lld)",
+          (long long)dst_dtypes[1]);
+    /* float32 and float64 inputs of the same (exact) numbers: the same bits */
+    double v64[64], v32[64];
+    int64_t result = 0;
+    const void *as32[] = {R2_TRUE32, R2_PRED32};
+    OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, docs, R2_ROWS,
+                               R2_COLS, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result));
+    CHECK(result == 0, "r2_score kept a result (%lld): it has no data-sized output", (long long)result);
+    OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, as32, R2_ROWS,
+                               R2_COLS, R2_F32, 0, NULL, NULL, NULL, NULL, v32, 64, &result));
+    CHECK(same_bits(v64[0], v32[0]), "r2_score of float64 %.17g and of float32 %.17g differ", v64[0], v32[0]);
+    /* an unknown keyword, in Python's own words */
+    const char *bogus_key[] = {"bogus"};
+    const int64_t bogus_kind[] = {MOJOLEARN_VALUE_INT};
+    const double bogus_number[] = {1.0};
+    const int64_t bogus_integer[] = {1};
+    REFUSED_WITH(mojolearn_function_call(function, 1, bogus_key, bogus_kind, bogus_number, bogus_integer, NULL, NULL,
+                                         NULL, 2, R2_KEYS, docs, R2_ROWS, R2_COLS, R2_F64, 0, NULL, NULL, NULL, NULL,
+                                         v64, 64, &result),
+                 "TypeError: r2_score() got an unexpected keyword argument 'bogus'");
+    /* a missing array, in Python's own words */
+    REFUSED_WITH(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, R2_KEYS, docs,
+                                         R2_ROWS, R2_COLS, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result),
+                 "TypeError: r2_score() missing 1 required positional argument: 'y_pred'");
+
+    /* multioutput='raw_values' (audit P3-F0-AUDIT: an output that exists only for a param value): scikit-learn's
+       two-output docstring data (sklearn/metrics/_regression.py r2_score: y_true [[0.5, 1], [-1, 1], [7, -6]],
+       y_pred [[0, 2], [-1, 2], [8, -5]]), each column's R^2 by the definition 1 - SSres / SStot, exact fractions:
+       column 0 1 - 1.25 / (217 / 6) = 209.5 / 217, column 1 1 - 3 / (98 / 3) = 89 / 98 (their mean is the
+       docstring's uniform_average 0.936...), to 1e-5 (float32 sums). The scalar 'score' does not exist then: its
+       place in `values` holds NaN and the sizes answer it dtype -1; 'scores' is 2 float64 values. */
+    static const double MO_TRUE[] = {0.5, 1.0, -1.0, 1.0, 7.0, -6.0};
+    static const double MO_PRED[] = {0.0, 2.0, -1.0, 2.0, 8.0, -5.0};
+    static const int64_t MO_ROWS[] = {3, 3};
+    static const int64_t MO_COLS[] = {2, 2};
+    static const char *const MO_KEY[] = {"multioutput"};
+    static const int64_t MO_KIND[] = {MOJOLEARN_VALUE_TEXT};
+    static const double MO_NUMBER[] = {0.0};
+    static const int64_t MO_INTEGER[] = {0};
+    static const char *const MO_TEXT[] = {"raw_values"};
+    const void *mo_arrays[] = {MO_TRUE, MO_PRED};
+    static const char *const MO_OUT[] = {"scores"};
+    static const double MO_SCORES[] = {209.5 / 217.0, 89.0 / 98.0};
+    static const double *const MO_VALUES[] = {MO_SCORES};
+    static const int64_t MO_COUNT[] = {2};
+    static const double TOL_F32[] = {1e-5};
+    mojolearn_function_case raw = {
+        "metrics.r2_score", "scikit-learn r2_score two-output docstring data, multioutput='raw_values', the definition",
+        1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL,
+        2, R2_KEYS, mo_arrays, MO_ROWS, MO_COLS, R2_F64,
+        1, MO_OUT, MO_VALUES, MO_COUNT, TOL_F32, NULL};
+    replay_case(&raw);
+    OK(mojolearn_function_outputs(function, 1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL, NULL, 2, R2_KEYS,
+                                  MO_ROWS, MO_COLS, dst_rows, dst_cols, dst_dtypes));
+    CHECK(dst_dtypes[0] == -1 && dst_rows[1] == 2 && dst_cols[1] == 0 && dst_dtypes[1] == MOJOLEARN_DTYPE_F64,
+          "r2_score raw_values sizes: score dtype %lld, scores %lld x %lld dtype %lld", (long long)dst_dtypes[0],
+          (long long)dst_rows[1], (long long)dst_cols[1], (long long)dst_dtypes[1]);
+    double raw_values[64];
+    OK(mojolearn_function_call(function, 1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL, NULL, 2, R2_KEYS,
+                               mo_arrays, MO_ROWS, MO_COLS, R2_F64, 0, NULL, NULL, NULL, NULL, raw_values, 64, &result));
+    CHECK(isnan(raw_values[0]), "r2_score raw_values: the absent 'score' place holds %.17g, not NaN", raw_values[0]);
+    OK(mojolearn_result_free(result));
+}
+
+/* ---- metrics.roc_curve ------------------------------------------------------------------------------------- */
+
+static const char *const ROC_KEYS[] = {"y_true", "y_score"};
+static const int64_t ROC_ROWS[] = {4, 4};
+static const int64_t ROC_COLS[] = {0, 0};
+static const int64_t ROC_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};
+static const double ROC_TRUE[] = {0.0, 0.0, 1.0, 1.0};
+static const float ROC_SCORE[] = {0.1f, 0.4f, 0.35f, 0.8f};
+static const char *const ROC_OUT[] = {"fpr", "tpr", "thresholds"};
+static const double ROC_FPR[] = {0.0, 0.0, 0.5, 0.5, 1.0};
+static const double ROC_TPR[] = {0.0, 0.5, 0.5, 1.0, 1.0};
+static const int64_t ROC_COUNTS[] = {5, 5, 5};
+static const double ROC_TOL[] = {0.0, 0.0, 0.0};
+static const char *const ROC_DROP_KEY[] = {"drop_intermediate"};
+static const int64_t ROC_DROP_KIND[] = {MOJOLEARN_VALUE_BOOL};
+static const double ROC_DROP_TRUE[] = {1.0};
+static const int64_t ROC_DROP_INT[] = {1};
+
+static void roc_case(void) {
+    /* the thresholds are the float32 scores widened, the first +inf (computed from the inputs, not our output) */
+    const double thresholds[5] = {INFINITY, (double)0.8f, (double)0.4f, (double)0.35f, (double)0.1f};
+    const double *expect[] = {ROC_FPR, ROC_TPR, thresholds};
+    const void *arrays[] = {ROC_TRUE, ROC_SCORE};
+    mojolearn_function_case doc = {
+        "metrics.roc_curve", "scikit-learn roc_curve docstring example (sklearn/metrics/_ranking.py), labels {0, 1}",
+        1, ROC_DROP_KEY, ROC_DROP_KIND, ROC_DROP_TRUE, ROC_DROP_INT, NULL, NULL,
+        2, ROC_KEYS, arrays, ROC_ROWS, ROC_COLS, ROC_DTYPES,
+        3, ROC_OUT, expect, ROC_COUNTS, ROC_TOL, NULL};
+    replay_case(&doc);
+    mojolearn_function_case defaults = doc;
+    defaults.fixture = "the same example with drop_intermediate left at its default (True)";
+    defaults.n_values = 0;
+    replay_case(&defaults);
+
+    int64_t function = -1;
+    OK(mojolearn_function_find("metrics.roc_curve", &function));
+    if (function < 0) return;
+    /* the sizes before the call: three data-sized outputs (rows -1: known after the call) */
+    int64_t dst_rows[8] = {0}, dst_cols[8] = {0}, dst_dtypes[8] = {0};
+    OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, ROC_ROWS,
+                                  ROC_COLS, dst_rows, dst_cols, dst_dtypes));
+    for (int i = 0; i < 3; i++)
+        CHECK(dst_rows[i] == -1 && dst_dtypes[i] == MOJOLEARN_DTYPE_F64,
+              "roc_curve output %d: rows %lld dtype %lld, expected data-sized (-1) float64", i, (long long)dst_rows[i],
+              (long long)dst_dtypes[i]);
+    /* the RESULT handle: three fields, read by name, freed once; a stale handle refused; a second free a no-op */
+    double values[64];
+    int64_t result = 0;
+    OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, arrays, ROC_ROWS,
+                               ROC_COLS, ROC_DTYPES, 0, NULL, NULL, NULL, NULL, values, 64, &result));
+    CHECK(result != 0, "roc_curve kept no result");
+    int64_t count = -1;
+    OK(mojolearn_result_count(result, &count));
+    CHECK(count == 3, "roc_curve's result has %lld fields, expected 3", (long long)count);
+    int64_t rows = -1, cols = -1, dtype = -1;
+    OK(mojolearn_result_get(result, "fpr", NULL, 0, -1, &rows, &cols, &dtype));
+    CHECK(rows == 5 && cols == 0 && dtype == MOJOLEARN_DTYPE_F64, "fpr is %lld x %lld of dtype %lld",
+          (long long)rows, (long long)cols, (long long)dtype);
+    float narrow[5];
+    REFUSED(mojolearn_result_get(result, "fpr", narrow, 4, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype),
+            "a result buffer too short");
+    OK(mojolearn_result_get(result, "fpr", narrow, (int64_t)sizeof narrow, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
+    CHECK(narrow[2] == 0.5f && narrow[4] == 1.0f, "fpr read as float32: %g %g", narrow[2], narrow[4]);
+    REFUSED(mojolearn_result_get(result, "auc", NULL, 0, -1, &rows, &cols, &dtype), "a field the result lacks");
+    OK(mojolearn_result_free(result));
+    REFUSED(mojolearn_result_get(result, "fpr", NULL, 0, -1, &rows, &cols, &dtype), "a freed result");
+    OK(mojolearn_result_free(result)); /* a second free: a no-op */
+    const char *bogus_key[] = {"bogus"};
+    const int64_t bogus_kind[] = {MOJOLEARN_VALUE_INT};
+    const double bogus_number[] = {1.0};
+    const int64_t bogus_integer[] = {1};
+    REFUSED_WITH(mojolearn_function_call(function, 1, bogus_key, bogus_kind, bogus_number, bogus_integer, NULL, NULL,
+                                         NULL, 2, ROC_KEYS, arrays, ROC_ROWS, ROC_COLS, ROC_DTYPES, 0, NULL, NULL,
+                                         NULL, NULL, values, 64, &result),
+                 "TypeError: roc_curve() got an unexpected keyword argument 'bogus'");
+}
+
+/* ---- the surface ------------------------------------------------------------------------------------------- */
+
+static void surface_case(void) {
+    int64_t n = mojolearn_function_count();
+    CHECK(n > 0, "the library describes %lld functions", (long long)n);
+    for (int64_t i = 0; i < n; i++) {
+        char name[256];
+        int64_t length = -1, back = -1;
+        OK(mojolearn_function_name(i, name, (int64_t)sizeof name, &length));
+        CHECK(length > 0 && length < (int64_t)sizeof name, "function %lld's name has length %lld", (long long)i,
+              (long long)length);
+        OK(mojolearn_function_find(name, &back));
+        CHECK(back == i, "%s: find answers %lld, its index is %lld", name, (long long)back, (long long)i);
+    }
+    int64_t none = -1;
+    REFUSED(mojolearn_function_find("metrics.no_such_function", &none), "an unknown function");
+    REFUSED(mojolearn_result_count(12345, &none), "a made-up result handle");
+}
+
+int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    const char *part = argc > 1 ? argv[1] : NULL;
+    CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
+          (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
+    if (!part || !strcmp(part, "surface")) surface_case();
+    if (!part || !strcmp(part, "r2")) r2_case();
+    if (!part || !strcmp(part, "roc")) roc_case();
+#ifdef HAVE_GENERATED_CASES
+    if (!part || !strcmp(part, "generated"))
+        for (int64_t i = 0; i < MOJOLEARN_FUNCTION_CASE_COUNT; i++) replay_case(&MOJOLEARN_FUNCTION_CASES[i]);
+#endif
+    if (failures) {
+        printf("function_smoke: %d FAILED\n", failures);
+        return 1;
+    }
+    printf("function_smoke: PASS\n");
+    return 0;
+}
