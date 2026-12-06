@@ -230,8 +230,9 @@ refuse_unless_zero {"at": k, "text" (with {value})}.
 | {fixed6} | every text | format(float(v), 'f') (xcluster.json MeanShift bandwidth) |
 | {value} | attribute refuse_unless_zero.text only | the word as an int |
 
-Formatting in core: {repr} of a FLOAT and {repr_float} print with core's float formatting (`String(Float64)`), as
-`schema_repr` does today (open question Q1 decides whether that equals Python's repr for every value).
+Formatting in core: {repr} of a FLOAT and {repr_float} print with `schema_float_repr` (C38), {fixed6} with
+`schema_float_fixed`: exact integer arithmetic, never `String(Float64)` (Q1 answered NO by the first core-only run,
+lane CFIX-2).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -791,7 +792,9 @@ NOT this pass: gp_kernel, split_constraints, index_list, numbers_any (4.2).
 ### C38 Python's float repr (afam1-e2 A1; lane AUDIT-READER)
 - Spelling: none (a reader rule; GEN keeps "{float}" respelled to "{repr_float}"). Python: `repr(float)` / `str(float)`.
 - Reader: core/member_schema_text.mojo `schema_float_repr(x)`: CPython's 'r' layout of the shortest round-trip
-  digits (exponent form when the point position is <= -4 or > 16: "1e-05", "1e+16"; else "0.0001", "100.0"; "inf",
+  digits, computed from the exact binary value by integer arithmetic and checked by an exact decimal-to-binary64
+  conversion (lane CFIX-2; the same conversion reads C2's float() strings, and `schema_float_fixed` gives '%.Nf'
+  for {fixed6}; `schema_float32_repr` gives repr(float(np.float32(x)))) (exponent form when the point position is <= -4 or > 16: "1e-05", "1e+16"; else "0.0001", "100.0"; "inf",
   "-inf", "nan", "-0.0"). Used by {repr} / {str} / {repr_float} of a FLOAT, the elements of a tuple / array / dict,
   and the core texts that print a float the door prints (x_ann/mani_tsne_run.mojo perplexity, core/density_schema.mojo
   minkowski p, core/xdecomp_member.mojo RandomProjection eps / density). Q1 is decided by

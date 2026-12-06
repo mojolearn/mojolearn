@@ -22,7 +22,7 @@ from core.member_schema_types import (
 )
 from core.trees_dart_words import dart_schema_finish
 from core.member_score import member_score_accuracy, member_score_r2, member_score_r2_weighted
-from core.member_schema_text import schema_float_repr
+from core.member_schema_text import schema_float_repr, schema_float32_repr, schema_float_fixed, schema_parse_float
 from core.cluster_member_words import member_words_take_f32
 
 
@@ -256,11 +256,86 @@ def score_case() raises:
     _ = len(near)
 
 
+def _f64(bits: UInt64) -> Float64:
+    return bitcast[DType.float64](bits)
+
+
+def _bits(x: Float64) -> UInt64:
+    return bitcast[DType.uint64](x)
+
+
+def _repr_is(x: Float64, expected: String) raises:
+    var shown = schema_float_repr(x)
+    _require(shown == expected, "repr: expected " + expected + ", got " + shown)
+
+
+def _fixed_is(x: Float64, places: Int, expected: String) raises:
+    var shown = schema_float_fixed(x, places)
+    _require(shown == expected, "'%." + String(places) + "f': expected " + expected + ", got " + shown)
+
+
+def _parses_to(text: String, bits: UInt64) raises:
+    var parsed = schema_parse_float(text)
+    _require(parsed.ok and _bits(parsed.number) == bits, "float('" + text + "'): not the expected double")
+
+
 def float_repr_case() raises:
     """A1 / spec Q1: Python's repr(float) (CPython's documented 'r' layout: shortest round-trip digits, exponent
-    form below 1e-4 and from 1e16): each expectation is what `repr(x)` prints in CPython 3."""
+    form below 1e-4 and from 1e16): each expectation is what `repr(x)` prints in CPython 3.
+
+    0.1 + 0.2 is built from its IEEE bits (0x3FD3333333333334) and as a runtime Float64 sum: a Mojo float LITERAL
+    expression (`0.1 + 0.2`) is folded at compile time in the literal's own precision, so it is exactly 0.3 and
+    prints "0.3" (the likely cause of the first core-only failure, lane CFIX-2)."""
     _require(schema_float_repr(1e-05) == "1e-05", "repr(1e-05): " + schema_float_repr(1e-05))
-    _require(schema_float_repr(0.1 + 0.2) == "0.30000000000000004", "repr(0.1 + 0.2): " + schema_float_repr(0.1 + 0.2))
+    var tenth = Float64(0.1)
+    var fifth = Float64(0.2)
+    var summed = tenth + fifth
+    _require(_bits(summed) == UInt64(0x3FD3333333333334), "Float64(0.1) + Float64(0.2) is not the IEEE sum")
+    _repr_is(summed, "0.30000000000000004")
+    _repr_is(_f64(UInt64(0x3FD3333333333334)), "0.30000000000000004")
+    _repr_is(_f64(UInt64(0x3FD3333333333333)), "0.3")
+    _repr_is(0.1, "0.1")
+    _repr_is(1.0, "1.0")
+    _repr_is(2.5, "2.5")
+    _repr_is(0.001, "0.001")
+    _repr_is(0.00001, "1e-05")
+    _repr_is(1.5e-05, "1.5e-05")
+    _repr_is(123456789.123, "123456789.123")
+    _repr_is(1e22, "1e+22")
+    _repr_is(_f64(UInt64(1)), "5e-324")  # the smallest subnormal
+    _repr_is(_f64(UInt64(0x7FEFFFFFFFFFFFFF)), "1.7976931348623157e+308")  # the largest double
+    _repr_is(_f64(UInt64(0x0010000000000000)), "2.2250738585072014e-308")  # the smallest normal
+    _repr_is(_f64(UInt64(0x4340000000000000)), "9007199254740992.0")  # 2**53: decpt 16, fixed
+    _repr_is(-1.5, "-1.5")
+    # float32 shown as Python shows float(np.float32(x)): the float64 repr of the float32's exact value
+    var f32 = bitcast[DType.float32](UInt32(0x3DCCCCCD))  # np.float32(0.1)
+    _require(schema_float32_repr(f32) == "0.10000000149011612", "repr(float(np.float32(0.1))): " + schema_float32_repr(f32))
+    _require(schema_float32_repr(Float32(0.5)) == "0.5", "repr(float(np.float32(0.5)))")
+    # '%.Nf' (format(x, '.Nf')): the exact binary value rounded half to even
+    _fixed_is(0.1, 6, "0.100000")
+    _fixed_is(2.5, 0, "2")  # an exact tie: to even
+    _fixed_is(3.5, 0, "4")
+    _fixed_is(0.125, 2, "0.12")  # an exact tie: to even
+    _fixed_is(0.375, 2, "0.38")
+    _fixed_is(2.675, 2, "2.67")  # 2.675 is 2.67499999... in binary (the Python tutorial's example)
+    _fixed_is(-0.000000001, 6, "-0.000000")  # the sign stays on a zero
+    _fixed_is(-0.0, 6, "-0.000000")
+    _fixed_is(1e20, 6, "100000000000000000000.000000")
+    _fixed_is(1.5, 3, "1.500")
+    # Python's float() of a str, correctly rounded (C2, read by the same exact conversion)
+    _parses_to("0.1", UInt64(0x3FB999999999999A))
+    _parses_to("0.30000000000000004", UInt64(0x3FD3333333333334))
+    _parses_to("5e-324", UInt64(1))
+    _parses_to("2.4703282292062328e-324", UInt64(1))  # just above half the smallest subnormal: rounds up
+    _parses_to("2.4703282292062327e-324", UInt64(0))  # just below it: rounds to zero
+    _parses_to("1.7976931348623157e308", UInt64(0x7FEFFFFFFFFFFFFF))
+    _parses_to("1.7976931348623159e308", UInt64(0x7FF0000000000000))  # past max + half an ulp: inf
+    _parses_to("1e400", UInt64(0x7FF0000000000000))
+    _parses_to("9007199254740993", UInt64(0x4340000000000000))  # 2**53 + 1: a tie, to even
+    _parses_to("-0", UInt64(0x8000000000000000))
+    _parses_to("000.000123e2", _bits(0.0123))
+    _parses_to("0.0000000000000000000000000000001e331", _bits(1e300))  # leading zeros carry no digit: 1e-31 * 1e331
+    _parses_to("1e-400", UInt64(0))
     _require(schema_float_repr(1e16) == "1e+16", "repr(1e16): " + schema_float_repr(1e16))
     _require(schema_float_repr(1e15) == "1000000000000000.0", "repr(1e15): " + schema_float_repr(1e15))
     _require(schema_float_repr(0.0001) == "0.0001", "repr(0.0001): " + schema_float_repr(0.0001))
