@@ -231,8 +231,8 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
 
 
 def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
-                       mut kept: List[DeviceBuffer[DType.float32]]) raises:
-    """The device run; with `on_device` the results stay on the device, appended to `kept` in the order y, then
+                       mut results: List[DeviceBuffer[DType.float32]]) raises:
+    """The device run; with `on_device` the results stay on the device, appended to `results` in the order y, then
     psd (req.psd != 0), then the adaptive weights (req.dk != 0 and the run stayed adaptive), each the size the host
     form would have downloaded (audit-new-csp: the cross-spectral functions read the spectra in place)."""
     var S = req.signals
@@ -299,7 +299,7 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
         ctx.enqueue_function[mt_complex_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(pairs), Int32(nf),
                                                 Int32(kk), Int32(req.f_lo), Int32(keep), Int32(NF),
                                                 Float32(1.0 / sqrt(2.0)), sd, grid_dim=_grid(pairs), block_dim=_TPB)
-        _give(ctx, y^, 2 * pairs, req.y, on_device, kept)
+        _give(ctx, y^, 2 * pairs, req.y, on_device, results)
         if req.psd != 0:
             var pouts = S * nf
             var py = ctx.enqueue_create_buffer[DType.float32](max(pouts, 1))
@@ -307,7 +307,7 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
                                                   Int32(req.f_lo), Int32(kk), Int32(keep), Int32(NF),
                                                   lam.unsafe_ptr(), two_over, sd, grid_dim=_grid(pouts),
                                                   block_dim=_TPB)
-            _give(ctx, py^, pouts, req.psd, on_device, kept)
+            _give(ctx, py^, pouts, req.psd, on_device, results)
     if req.output == MT_OUTPUT_FTEST:
         var outs = S * nf
         var u0 = ctx.enqueue_create_buffer[DType.float32](max(kk, 1))
@@ -318,7 +318,7 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
         ctx.enqueue_function[mt_ftest_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), amp.unsafe_ptr(), Int32(outs),
                                               Int32(nf), Int32(req.f_lo), Int32(kk), Int32(keep), u0.unsafe_ptr(),
                                               grid_dim=_grid(outs), block_dim=_TPB)
-        _give(ctx, y^, outs, req.y, on_device, kept)
+        _give(ctx, y^, outs, req.y, on_device, results)
         _down(ctx, amp, 2 * outs, req.amp)
         _ = u0^
         _ = amp^
@@ -341,11 +341,11 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
             var dkb = ctx.enqueue_create_buffer[DType.float32](max(dwords, 1))
             ctx.enqueue_function[mt_d_kernel](ws.unsafe_ptr(), Int32(per), dkb.unsafe_ptr(), Int32(dwords),
                                               Int32(kk), Int32(nf), grid_dim=_grid(dwords), block_dim=_TPB)
-            _give(ctx, dkb^, dwords, req.dk, on_device, kept)
+            _give(ctx, dkb^, dwords, req.dk, on_device, results)
             ctx.synchronize()
             _ = y^  # the kernel's scratch estimate, named past the wait
         else:
-            _give(ctx, y^, S * nf, req.y, on_device, kept)
+            _give(ctx, y^, S * nf, req.y, on_device, results)
         ctx.synchronize()
         for s in range(S):  # the signals' warning flags (one pass, after the wait)
             if fl[s] != 0:
@@ -359,7 +359,7 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
         ctx.enqueue_function[mt_power_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(outs), Int32(nf),
                                               Int32(req.f_lo), Int32(kk), Int32(keep), Int32(NF), lam.unsafe_ptr(),
                                               two_over, sd, grid_dim=_grid(outs), block_dim=_TPB)
-        _give(ctx, y^, outs, req.y, on_device, kept)
+        _give(ctx, y^, outs, req.y, on_device, results)
     # every buffer below was read by launches the downloads' waits drained
     _ = hold^
     _ = hold64^

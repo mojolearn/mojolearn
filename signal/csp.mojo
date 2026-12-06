@@ -1351,7 +1351,7 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     # ---- 3. the regularized estimates, each in its rank-r_u subspace (MNE `_compute_covariance_auto`): with a
     # rank below the channels, B_u = the top r_u eigenvectors of the estimate's own empirical covariance, the sums
     # B_u' G B_u, the estimator there, and B_u S B_u' back; the empirical estimate is truncated the same way
-    var work = est                # the estimates' sums, d x d
+    var est_d = est               # the estimates' sums, d x d
     var src = -1                  # the data the estimators read (X, or its projection into the subspaces)
     if reduced:
         col.scale_rows(units, cc, est, nsamp, 0, Float32(1), empc)
@@ -1361,7 +1361,7 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
         var cd = c * d
         col.matmul(units, c, d, c, est, cc, c, 1, bas, cd, d, 1, bt, cd)            # G_u B_u      (c x d)
         col.matmul(units, d, d, c, bas, cd, 1, d, bt, cd, d, 1, sub_sums, d * d)    # B_u' G_u B_u (d x d)
-        work = sub_sums
+        est_d = sub_sums
         if ydata >= 0:
             col.project_basis(n, c, t, d, bas, not epoch_mode, ydata)
             src = ydata
@@ -1370,7 +1370,7 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
         # the held-out folds' Grams, train = total - held out, each over its sample count
         col.range_gram(units, folds, d, t, not epoch_mode, kk, counts, src, cv_te)
         # train = the estimate's sums - the fold's held-out sums (one launch over every (unit, fold) word)
-        col.cv_train(units, folds, dd, work, cv_te, cv_tr)
+        col.cv_train(units, folds, dd, est_d, cv_te, cv_tr)
         # the divisors: per (unit, fold) the train and test sample counts. An epoch's counts are the same for
         # every epoch (T samples), so they are one period of `folds` words; a class's are listed per class.
         var period = folds if epoch_mode else 0
@@ -1403,14 +1403,14 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
             col.matmul(n, 1, 1, t, four, t, t, 1, ones, 0, 1, 0, epoch_beta, 1)
             col.fold(epoch_beta, 1, n, kk, True, -1, -1, Float32(1), beta)
     # the empirical covariance of each estimate (in its subspace): its sums over its sample count
-    col.scale_rows(units, dd, work, nsamp, 0, Float32(1), work)
+    col.scale_rows(units, dd, est_d, nsamp, 0, Float32(1), est_d)
     if req.reg != CSP_REG_EMPIRICAL:
-        col.shrink(units, d, rk, req.reg, work, lam, beta, nsamp, info)
+        col.shrink(units, d, rk, req.reg, est_d, lam, beta, nsamp, info)
     var emp = est
     if reduced:
         # back to the channels: B_u S_u B_u' (MNE `np.dot(eigvec.T, np.dot(cov, eigvec))`)
         var cd = c * d
-        col.matmul(units, c, d, d, bas, cd, d, 1, work, dd, d, 1, bt, cd)           # B_u S_u   (c x d)
+        col.matmul(units, c, d, d, bas, cd, d, 1, est_d, dd, d, 1, bt, cd)          # B_u S_u   (c x d)
         col.matmul(units, c, c, d, bt, cd, d, 1, bas, cd, 1, d, emp, cc)            # (B_u S_u) B_u'
     # MNE's unbiasing, n / (n - 1)
     col.scale_rows(units, cc, emp, unb, 0, Float32(1), emp)
