@@ -11,6 +11,8 @@
 #[path = "generated/conformance_cases.rs"]
 mod cases;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use cases::{Case, CaseValue, Fixture, CASES, FIXTURES, FUNCTION_CASES, REFUSED_BY_NAME, SCHEMA_HASH};
 use mojolearn::{
     call_function, column, Attribute, Device, Error, Estimator, Labels, MatrixView, Mode, Options, Output, Params,
@@ -84,8 +86,46 @@ fn expect_refused(failures: &mut Vec<String>, what: &str, got: Result<(), Error>
     }
 }
 
-fn report(failures: Vec<String>) {
+fn report(mut failures: Vec<String>) {
+    failures.sort();
     assert!(failures.is_empty(), "{} failing case(s):\n{}", failures.len(), failures.join("\n"));
+}
+
+/// The cases are independent: they run over every core of the machine (MOJOLEARN_TEST_WORKERS caps the workers,
+/// e.g. 4 on a laptop), each worker taking the next case; the core serializes the families that are not
+/// free-threaded itself. Returns every failure.
+fn each_case(check: impl Fn(&'static Case, &mut Vec<String>) + Sync) -> Vec<String> {
+    each(CASES, check)
+}
+
+fn each<T: Sync>(items: &'static [T], check: impl Fn(&'static T, &mut Vec<String>) + Sync) -> Vec<String> {
+    let workers = std::env::var("MOJOLEARN_TEST_WORKERS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
+        .clamp(1, items.len().max(1));
+    let next = AtomicUsize::new(0);
+    let mut failures = Vec::new();
+    std::thread::scope(|s| {
+        let running: Vec<_> = (0..workers)
+            .map(|_| {
+                s.spawn(|| {
+                    let mut out = Vec::new();
+                    while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        check(item, &mut out);
+                    }
+                    out
+                })
+            })
+            .collect();
+        for worker in running {
+            match worker.join() {
+                Ok(out) => failures.extend(out),
+                Err(_) => failures.push("a worker panicked".to_owned()),
+            }
+        }
+    });
+    failures
 }
 
 #[test]
@@ -95,13 +135,12 @@ fn the_cases_are_of_the_crates_schema() {
 
 #[test]
 fn every_estimator_constructs_and_refuses_as_the_core_does() {
-    let mut failures = Vec::new();
-    for case in CASES {
+    report(each_case(|case, failures| {
         if let Err(e) = Estimator::new(case.estimator, &params(case, None)) {
             failures.push(format!("{}: the defaults are refused: {e}", case.estimator));
-            continue;
+            return;
         }
-        let Some(r) = &case.refusal else { continue }; // skip kind no_refusal: its other cases replay
+        let Some(r) = &case.refusal else { return }; // skip kind no_refusal: its other cases replay
         let p = params(case, Some((r.param, value(&r.value))));
         let what = format!("{} {}={:?} at {}", case.estimator, r.param, r.value, r.stage);
         let got = if r.stage == "construct" {
@@ -109,21 +148,18 @@ fn every_estimator_constructs_and_refuses_as_the_core_does() {
         } else {
             fit_case(case, &p).map(|_| ())
         };
-        expect_refused(&mut failures, &what, got, r.text);
-    }
-    report(failures);
+        expect_refused(failures, &what, got, r.text);
+    }));
 }
 
 #[test]
 fn an_estimator_the_c_path_does_not_serve_is_refused_by_name() {
     // conformance.json "skip": c_pending or unrouted: mojolearn_estimator_new_named refuses it before any parameter
-    let mut failures = Vec::new();
-    for name in REFUSED_BY_NAME {
+    report(each(REFUSED_BY_NAME, |name, failures| {
         if Estimator::new(name, &Params::new()).is_ok() {
             failures.push(format!("{name}: made, and the library should refuse it by name"));
         }
-    }
-    report(failures);
+    }));
 }
 
 fn shape(out: &Output) -> (usize, usize) {
@@ -140,8 +176,7 @@ fn shape(out: &Output) -> (usize, usize) {
 #[test]
 fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
     // test-conformance.R:67-114
-    let mut failures = Vec::new();
-    for case in CASES {
+    report(each_case(|case, failures| {
         let est = case.estimator;
         let fx = fixture(case);
         let x = x_of(fx);
@@ -149,7 +184,7 @@ fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
             let y = y_of(&model, fx)?;
             model.fit(x, y, &Options::new().keyword("bogus", true))
         });
-        expect_refused(&mut failures, &format!("{est} fit(bogus=True)"), got, case.unknown_keyword);
+        expect_refused(failures, &format!("{est} fit(bogus=True)"), got, case.unknown_keyword);
         if case.labels {
             if let Err(e) = labels_case(case, fx) {
                 failures.push(format!("{est}: numeric labels: {e}"));
@@ -160,8 +195,7 @@ fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
                 failures.push(format!("{est}: target axis: {e}"));
             }
         }
-    }
-    report(failures);
+    }));
 }
 
 /// Numeric labels: the core encodes them, keeps classes_ and predicts them back (test-conformance.R:83-99).
@@ -241,14 +275,13 @@ fn the_abi_7_cases_column_device_mode_digest() {
         Ok(c) => c,
         Err(e) => panic!("column: {e}"),
     };
-    let mut failures = Vec::new();
-    for case in CASES {
+    report(each_case(|case, failures| {
         let est = case.estimator;
         if case.digest {
             let a = fit_case(case, &params(case, None)).and_then(|m| m.digest());
             if col.mode == Mode::Fast {
                 // a fast library's model has no digest, in digest_'s words (fast promises no identical bits)
-                expect_refused(&mut failures, &format!("{est} digest"), a.map(|_| ()), "digest_ exists in identical mode only");
+                expect_refused(failures, &format!("{est} digest"), a.map(|_| ()), "digest_ exists in identical mode only");
             } else {
                 let b = fit_case(case, &params(case, None)).and_then(|m| m.digest());
                 match (a, b) {
@@ -272,7 +305,7 @@ fn the_abi_7_cases_column_device_mode_digest() {
             } else {
                 fit_case(case, &bad).map(|_| ())
             };
-            expect_refused(&mut failures, &format!("{est} {}={other}", d.param), got, text);
+            expect_refused(failures, &format!("{est} {}={other}", d.param), got, text);
         }
         if let Some(md) = &case.mode {
             let other = match col.mode {
@@ -282,30 +315,23 @@ fn the_abi_7_cases_column_device_mode_digest() {
             let p = params(case, Some((md.param, Value::from(other.as_str()))));
             let got = fit_case(case, &p).map(|_| ());
             if col.mode == Mode::Fast {
-                expect_refused(&mut failures, &format!("{est} {}=identical", md.param), got, md.on_fast);
+                expect_refused(failures, &format!("{est} {}=identical", md.param), got, md.on_fast);
             } else if let Err(e) = got {
                 // an identical library answers `fast` with its identical kernels, on every platform: the fit runs
                 failures.push(format!("{est}: {}=fast refused on an identical library: {e}", md.param));
             }
         }
-    }
-    report(failures);
+    }));
 }
 
 #[test]
-fn every_served_function_is_found_and_refuses_an_unknown_keyword() {
-    // capi/tests/function_conformance.json: the unknown keyword in the function's words; a function with required
-    // arrays is only looked up here (its fixture arrays are not in the generic case)
-    let mut failures = Vec::new();
-    for f in FUNCTION_CASES {
-        if f.skip.is_some() {
-            continue;
+fn every_served_function_without_required_arrays_refuses_an_unknown_keyword() {
+    // capi/tests/function_conformance.json: the unknown keyword in the function's words. A function with required
+    // arrays is not replayed here: the generic case carries no fixture arrays (its family's C smoke covers it).
+    report(each(FUNCTION_CASES, |f, failures| {
+        if f.skip.is_none() && f.required_arrays == 0 {
+            let got = call_function(f.path, &[], &[("bogus", Value::Bool(true))]).map(|_| ());
+            expect_refused(failures, f.path, got, f.unknown_keyword);
         }
-        if f.required_arrays > 0 {
-            continue;
-        }
-        let got = call_function(f.path, &[], &[("bogus", Value::Bool(true))]).map(|_| ());
-        expect_refused(&mut failures, f.path, got, f.unknown_keyword);
-    }
-    report(failures);
+    }));
 }
