@@ -236,6 +236,11 @@ _SIGNATURES = {
     # ABI 11 (lane W2-CAPI, decision (m)): the Python class name of a state (made by name, loaded, cloned, or minted
     # as a handle-valued attribute), the text buffer protocol
     "mojolearn_estimator_class": (_I, _V, _I, _PI),
+    # ABI 11 (lane W2-CAPI, THE ONE LIST row 2): the warnings a function's or a method's RESULT carries; *category
+    # BEFORE buf (capi/mojolearn_core.h: result, index, category, buf, cap, length)
+    "mojolearn_result_notice": (_I, _I, _PI, _V, _I, _PI),
+    # ABI 11 (decision (m)): the model file format a class saves ("" none), the text buffer protocol
+    "mojolearn_estimator_model_format": (_S, _V, _I, _PI),
     "mojolearn_member_fit": (_I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _I, _I, _V, _I, _I, _I,
                              _I, _PS, _PI, _PD, _PI, _PS, _V),
     "mojolearn_member_call": (_I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _V, _I, _I, _I, _I, _PD),
@@ -365,6 +370,8 @@ _function_call = _C["mojolearn_function_call"]
 _result_get = _C["mojolearn_result_get"]
 _result_shape = _C["mojolearn_result_shape"]
 _result_free = _C["mojolearn_result_free"]
+_result_notice = _C["mojolearn_result_notice"]
+_estimator_model_format = _C["mojolearn_estimator_model_format"]
 
 
 def _check_library():
@@ -1155,6 +1162,13 @@ _NUMBER_ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"], _VALUE["dict"]
 _LENDABLE = frozenset((_VALUE["array"], _VALUE["integers"], _DATETIMES_KIND))
 
 
+def _lent_now(est):
+    """The buffers an estimator's state holds lent right now (its `_lent` values, a snapshot: a set_params replacing
+    one releases it from the estimator, not from a state the core cloned from it)."""
+    lent = est.__dict__.get("_lent")
+    return tuple(lent.values()) if lent else ()
+
+
 def _pack_held(named, key, value, vtype, held, name):
     """`_pack` of one constructor / set_params value, recording in `held[name]` the objects whose buffers it lends to
     the state (the caller's array itself when it is passed by pointer, else the one converted copy): the estimator
@@ -1272,7 +1286,9 @@ def _pack(named, key, x, vtype):
             raise ValueError("%s holds a NUL character" % key.decode())
         named.push(key, _STR_KIND, text=x.encode("utf-8"))
     elif isinstance(x, _Estimator):
-        named.keep.append(x)
+        # the nested estimator AND the buffers it lent its state NOW (ABI 11, decision (q)): the core's clone borrows
+        # them for the clone's life, which a later set_params or close() of the nested estimator does not end
+        named.keep.append((x, _lent_now(x)))
         named.push(key, _VALUE["estimator"], integer=x._live())  # the core clones its settings at once
     elif isinstance(x, dict):
         _pack_dict(named, key, x)
@@ -1285,7 +1301,7 @@ def _pack(named, key, x, vtype):
             words = _K.LIST_WORDS
             handles = (c_int64 * len(items))(*[e._live() if isinstance(e, _Estimator) else words[e] for e in items])
             named.keep.append(handles)
-            named.keep.append(items)
+            named.keep.append((items, [_lent_now(e) for e in items if isinstance(e, _Estimator)]))
             named.push(key, _VALUE["estimator_list"], integer=len(items),
                        text=names.encode("utf-8") if names is not None else None,
                        handles_addr=ctypes.addressof(handles))
@@ -1546,10 +1562,11 @@ def _class_for(name):
     return cls
 
 
-def _wrap_state(family, state, cls=None, fitted=True):
+def _wrap_state(family, state, cls=None, fitted=True, lent=None):
     """A state the core minted for this process (a model load, a handle-valued attribute) as an estimator of ITS
     class (`cls`, or the class `_class_name` names), its parameters read once as the state holds them. The state is
-    freed (never leaked) when the wrapping fails."""
+    freed (never leaked) when the wrapping fails. `lent`: the buffers the minting state was lent (a handle-valued
+    attribute's states are clones that borrow them: ABI 11 decision (q)), held until this state is freed."""
     try:
         if cls is None:
             cls = _class_for(_class_name(state))
@@ -1560,7 +1577,7 @@ def _wrap_state(family, state, cls=None, fitted=True):
     d = obj.__dict__
     d["_handle"] = 0
     try:
-        obj._adopt(family, state, fitted=fitted)
+        obj._adopt(family, state, fitted=fitted, lent=lent)
     except BaseException:
         _release_adopted(obj, family, state)
         raise
@@ -2559,9 +2576,13 @@ class _Estimator:
                                     None, (slot.fit_output if fit else slot.flags) | (x.steps << X_STEPS_SHIFT),
                                     byref(value), byref(result))
             text = _text_of_error("call_named", rc) if rc else None  # read before any other call on this thread
+            notes = ()
             try:
                 if text is not None:
                     raise _exception(text)
+                if result.value:
+                    # ABI 11: a method's warnings ride on its RESULT (mojolearn_result_notice); read before the free
+                    notes = _result_warnings(result.value)
                 if not result.value:
                     fields = {}
                 elif slot.read_all or slot.nested:
@@ -2580,6 +2601,8 @@ class _Estimator:
                 d["_labels"], d["_classes"] = None, None
             if d["_mask"] & CAN_NOTICES:
                 found = self._notices(h)
+        for message, category in notes:
+            warnings.warn(message, category, stacklevel=3)
         if found:
             for message, category in found:
                 warnings.warn(message, category, stacklevel=3)
@@ -2663,10 +2686,17 @@ class _Estimator:
         # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
         # mojolearn_core_last_error ... before that thread's next call that may refuse")
         text = _text_of_error("call_named", rc) if rc else None
+        notes = ()
         if result.value:
-            _result_free(result.value)  # an offered method writes its one output into dst; a RESULT kept is freed
+            try:
+                if text is None:
+                    notes = _result_warnings(result.value)  # ABI 11: its warnings, read before the free
+            finally:
+                _result_free(result.value)  # an offered method writes its one output into dst; a RESULT kept is freed
         if text is not None:
             raise _exception(text)
+        for message, category in notes:
+            warnings.warn(message, category, stacklevel=4)  # the user's line: _call <- _apply <- the method
 
     # ---- attributes by name
 
@@ -2761,9 +2791,11 @@ class _Estimator:
         finally:
             _result_free(result.value)
         out = []
+        # the minted states are clones of this state's nested estimators: they borrow what this state was lent
+        lent = d["_lent"]
         try:
             for i, (h, fam) in enumerate(zip(handles, families)):
-                out.append(_wrap_state(fam, h))
+                out.append(_wrap_state(fam, h, lent=dict(lent) if lent else None))
         except BaseException:
             for h, fam in list(zip(handles, families))[len(out) + 1:]:
                 _member_free(fam, h)  # the handles not wrapped yet (the failing one was freed by _wrap_state)
@@ -3354,7 +3386,11 @@ def _function_call(f, arrays, values, outs=()):
             if result.value:
                 _result_free(result.value)
             raise _exception(text)
+        notes = ()
         try:
+            if result.value:
+                # ABI 11: the function's warnings ride on its RESULT (mojolearn_result_notice); read before the free
+                notes = _result_warnings(result.value)
             scalar = 0
             for k in range(no):
                 if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
@@ -3377,6 +3413,8 @@ def _function_call(f, arrays, values, outs=()):
             if result.value:
                 _result_free(result.value)
     del keep, ins, held
+    for message, category in notes:
+        warnings.warn(message, category, stacklevel=3)
     if f.result_type is not None:
         return f.result_type(*outputs)
     if no == 1:
@@ -3473,6 +3511,27 @@ _DST_CODES = frozenset((DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DT
                         DTYPE_C64, DTYPE_C128))
 #: the RESULT fields the core reserves for notices (W2-CAPI mojolearn_result_notice): never an output
 _RESERVED_FIELDS = frozenset(("notices", "notice_categories"))
+
+
+def _result_warnings(result):
+    """The warnings a RESULT carries (ABI 11 mojolearn_result_notice), as [(text, warning class)] in Python's order:
+    notice 0, 1, ... until *category is -1 (past the end). One call when there is none; two per warning (the length,
+    then the text). Read before the RESULT is freed; raised by the caller after its lock is released."""
+    found = []
+    i = 0
+    while True:
+        length, category = c_int64(0), c_int64(-1)
+        rc = _result_notice(result, i, byref(category), None, 0, byref(length))
+        if rc:
+            _raise("result_notice", rc)
+        if category.value < 0:
+            return found
+        buf = ctypes.create_string_buffer(length.value + 1)
+        rc = _result_notice(result, i, byref(category), ctypes.addressof(buf), length.value + 1, byref(length))
+        if rc:
+            _raise("result_notice", rc)
+        found.append((buf.raw[:length.value].decode("utf-8"), _warning_class(category.value)))
+        i += 1
 
 
 def _result_names(result):
