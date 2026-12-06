@@ -768,6 +768,57 @@ NOT this pass: gp_kernel, split_constraints, index_list, numbers_any (4.2).
   Python door gives its own display text in SchemaValue.text, which schema_repr already prints. No reader change:
   recorded so no lane changes it (Af R4).
 
+### C38 Python's float repr (afam1-e2 A1; lane AUDIT-READER)
+- Spelling: none (a reader rule; GEN keeps "{float}" respelled to "{repr_float}"). Python: `repr(float)` / `str(float)`.
+- Reader: core/member_schema_text.mojo `schema_float_repr(x)`: CPython's 'r' layout of the shortest round-trip
+  digits (exponent form when the point position is <= -4 or > 16: "1e-05", "1e+16"; else "0.0001", "100.0"; "inf",
+  "-inf", "nan", "-0.0"). Used by {repr} / {str} / {repr_float} of a FLOAT, the elements of a tuple / array / dict,
+  and the core texts that print a float the door prints (x_ann/mani_tsne_run.mojo perplexity, core/density_schema.mojo
+  minkowski p, core/xdecomp_member.mojo RandomProjection eps / density). Q1 is decided by
+  core/tests/schema_reader_suite.mojo `float_repr_case`. Also {int} (A3: str(int(v))) and {repr_repeated_n} (A8:
+  repr(v * n_samples), a str repeated; fit_x stage or later).
+
+### C39 pack_also (afam1-e2 A4)
+- Spelling (param): `"pack_also": [{"word": i, "when": cond (optional), "int": true (optional)}]`: the value is ALSO
+  packed into NEW word i while the cond holds: Python's int() of it with "int", else its truth 1 / 0 (DL / MBDL
+  transform_max_iter -> 4 under 'lasso_*'; positive_code -> 5 (int) and 6 (truth); SparseCoder the same).
+- Table: SchemaParam.also_word: List[Int], .also_cond: List[Int] (cond index, -1 always), .also_int: List[Bool]
+  (GEN appends one entry to each per pack_also entry). Reader: core/member_schema.mojo `_pack_also`, after the gates.
+
+### C40 refuse_when before the kind (afam1-e2 A14)
+- Spelling: a refuse_when entry's `"before_kind": true` (respells cross_refuse's "before_spelling"): checked before the
+  param's kind texts and before a str's int() / float() (NMF solver=1 with beta_loss 'kullback-leibler').
+- Table: SchemaParam.refuse_first: List[Bool], one per refuse_conds entry (missing entries: False).
+
+### C41 y chosen by a parameter (C32's y_by_param)
+- Spelling (estimator): `"y_by_param": {param: {spelling: "labels" | "F32"}}` as today.
+- Table: SchemaEstimator.y_by_param: Int (the param index, -1 none), .y_labels_spellings: List[String] (the spellings
+  whose y is labels). Reader: core/member_host_door.mojo `_fit_takes_labels`: a labelled fit is accepted when the
+  param's final spelling is one of them; any other spelling takes float32 targets.
+
+### C42 the class count as a fit option (C33's data_words)
+- Spelling (estimator): `"classes_option": k` (respells HighlyVariableGenes' data_words word 9: a NEW word cannot be
+  written after NEW, so the class count of a labelled fit travels as fit option word k, MEMBER_FIT_OPTIONS).
+- Table: SchemaEstimator.classes_option: Int = -1. Reader: `_fit_steps`. The member's reading is pass 2's (4.1).
+
+### C43 unlabeled -1 (xneighbors LabelPropagation / LabelSpreading)
+- Spelling (estimator): `"unlabeled": true` (respells the "unlabeled_marker" -1). Table: SchemaEstimator.unlabeled:
+  Bool. Reader: PASS 2 (4.1): core/member_labels.mojo `member_labels_encode` gains "a label -1 passes as code -1"; the
+  family is unrouted (C31 refuses it first), so nothing is silently wrong meanwhile.
+
+### C44 requires_range's own fields (C34)
+- Spelling: as C34. Table: SchemaParam.req_param: Int (-1 none), .req_low, .req_high: Float64 (OPEN bounds),
+  .req_increasing: Bool, .req_text: String. GEN emits these and NO refuse_when entry for it (a refuse_when on
+  "@self truthy" refuses every value). Reader: core/member_schema.mojo `_requires_range` (value phase, while the
+  param is truthy).
+
+Also (lane AUDIT-READER, no new spelling): attribute "list_from": k -> source SCHEMA_ATTR_LIST_FROM 14 with arg0 = k
+(A6); attribute "as": "BOOL" is SCHEMA_AS_BOOL -2 (as GEN writes it); A5 query_param is pass 2 (4.1: a param read
+per query packs per call into call.params; until then its NEW word); A9 EllipticEnvelope.score is method "score":
+"accuracy" (C25: predict's +1 / -1 against y given as int32); A13 LDA n_components 0 is "excluded" (C14); A12 is the
+staged fit's call of core/decomp_families_host_admit.mojo `tsne_host_after_fit_xy` after FIT_XY
+(core/member_host_surface.mojo `member_host_admit_after_xy`; the function comes with lane afam1-e2's merge).
+
 ### 1.99 FILE FIXES (GEN; each row: the use, where, the exact replacement)
 
 Keys (counts are occurrences at ed38d75d4d; "all" = every occurrence in the file):
@@ -983,6 +1034,58 @@ core/member_schema.mojo grows by those modules (pure functions, no state: two co
 | mojo_api/member.mojo (READER) | named_array / named_dict helpers; `call(..., query)`; the `kind` it passes to admission |
 | r/mojolearn/R/*.R runtime (READER: the hand-written runtime only) | ARRAY from a matrix / vector, DICT from a named list; the query flag |
 The schema hash changes (the manifest body changes): every adapter regenerated in the same merge.
+
+### 2.5 THE CONTRACT AS IMPLEMENTED (lane AUDIT-READER, 2026-12-06: READER's deviations accepted; GEN emits to these)
+
+core/member_schema_types.mojo is the source; where 2.1 / 2.2 above differ, this section wins.
+
+Deviations from 2.2, accepted:
+1. `SchemaForm.check` and `SchemaGate.check` are `SchemaCheck` (a struct may not hold itself), with SchemaParam's
+   field NAMES: kind_texts, truncate, nan_refused, has_low, low, low_inclusive, low_text, has_high, high,
+   high_inclusive, high_text, finite_text, nan_text, integral_only, whole_text, excluded, excluded_text. GEN assigns
+   them field by field (`fv.check.has_low = True`); `SchemaCheck(p)` is an EXPLICIT constructor from a SchemaParam
+   (no implicit conversion: the `@implicit` form compiled nowhere in the tree). A gate's "none_text" is
+   `check.kind_texts[SCHEMA_VALUE_NONE]`.
+2. `SchemaParam.value_stage` defaults to -1 = "the param's `stage`" (GEN writes it explicitly; either is read).
+3. Admission: `member_host_admit(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)`,
+   `member_host_admit_weights(family, kind, weights, rows)`, plus `member_host_admit_shape(family, kind, operation,
+   x, est)` (before FIT_X), `member_host_admit_settings(family, kind, operation, x, est, settings, precomputed, mode,
+   fitted_n)` (rows that read a NEW word of the state: PCA whiten / solver, a precomputed square X, Cholesky's n) and
+   `member_host_admit_after_xy(family, kind, kind_mask, operation, x, y, est, settings)` (forest deviance targets,
+   HDBSCAN's floor, TSNE's sample floor, Prep / Select data checks). A state's class name is its schema estimator
+   (core/member_schema_state.mojo keeps the index per state), else `member_host_estimator(family, mask)`.
+4. `SchemaForm.word_what`: SCHEMA_FORM_WORD_VALUE 0, CODE 1, COUNT 2, FRACTION 3, CONSTANT 4. A form with no words
+   packs through the param's own pack; a form WITH words that accepts an array / dict also packs the value by the
+   param's own pack (KMeans init=<array>: word 1 = 2 and the matrix words).
+5. MATRIX_WORDS packs the float32 elements TWO PER WORD (core/cluster_member_words.mojo `member_words_append_f32`,
+   the KMeans door's layout), after `index` 1.0, `index + 1` rows, `index + 2` cols.
+6. Attribute "as": "I64" -> MEMBER_I64, "BOOL" -> SCHEMA_AS_BOOL -2.
+
+Constructors GEN calls (positional, as written):
+- `SchemaEstimator(name: String, family: Int, kind: Int, words: Int)`
+- `SchemaParam(name: String, reads: Int)`
+- `SchemaValue(kind: Int, number: Float64, text: String)`; `SchemaValue(kind, number, integer: Int64, text)`;
+  `SchemaValue(numbers: List[Float64])` (NUMBERS); `SchemaValue(kind, numbers: List[Float64], cols: Int,
+  keys: List[String])` (ARRAY / DICT)
+- `SchemaCond(op: Int, param: Int)` (also `SchemaCond()`, `SchemaCond(op, param, other)`)
+- `SchemaForm(accept: Int)` (also `SchemaForm()`)
+- `SchemaGate(cond: Int)` (also `SchemaGate()`)
+- `SchemaCheck()`, `SchemaCheck(p: SchemaParam)`
+- `SchemaMethod(name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int, role: Int)`
+- `SchemaAttribute(name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int)`
+- the dispatch GEN writes calls `<finish>(kind: Int, mut words: List[Float64]) raises` and `<hook>(e: SchemaEstimator,
+  at: Int, finals: List[SchemaValue], mut words: List[Float64], validate: Bool) raises` positionally.
+
+Fields after 2.2 (C38-C44): SchemaParam also_word / also_cond / also_int, refuse_first, req_param / req_low / req_high
+/ req_increasing / req_text; SchemaEstimator y_by_param / y_labels_spellings, classes_option, unlabeled;
+constants SCHEMA_ATTR_LIST_FROM 14, SCHEMA_AS_BOOL -2. Every one has its default in `__init__`.
+
+READER-side behaviour GEN must not work around: a "when" gate also checks a param that was not given (its default);
+`_cond` needs the children-first order of 2.2 (a child index not below its parent holds); a dict / array value an
+enum's kind texts accept, and a dict class-weight tail (pack word / count_tail), are refused on the C path in words
+until pass 2; a method's `c_pending` is refused at mojolearn_member_call of its op and query (a FIT method at
+mojolearn_member_fit of its fit_output); StandardScaler(copy=False) is the caller passing X as the transform's dst
+(the core never writes x; the "in_place" note needs no table field).
 
 ---------------------------------------------------------------------------------------------------------------------
 

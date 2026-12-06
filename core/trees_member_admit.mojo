@@ -89,19 +89,16 @@ def trees_member_admit(family: Int, kind_mask: Int, operation: Int, x: MemberMat
         if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
             raise Error(String(TREES_IFOREST_NONFINITE))
         return
-    var forest_like = _forest_like(family)
-    if forest_like and x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data),
-                                                                            x.rows * x.cols):
-        raise Error(admitted_finite_wording(est, "X"))
-    if operation != MEMBER_OP_FIT or not (forest_like or family == MEMBER_FAMILY_DART):
+    # TOMBSTONE-NOTE (lane SCHEMA-READER, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C30): the Tree / ExtraTrees
+    # branch (X's finite test, the class codes, a regressor's finite y) is gone: core/member_host_surface.mojo
+    # `member_host_admit` runs the Forest body for families 13 and 15 (one body); recoverable at the parent of the
+    # commit that removed it. What stays here: IsolationForest (above) and DART's class codes.
+    if operation != MEMBER_OP_FIT or family != MEMBER_FAMILY_DART:
         return
     if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0:
         if y.dense_host(MEMBER_I32) and classes > 0 and not admitted_codes_in_range(y.data, y.rows * y.cols, 0, classes):
             raise Error("ValueError: y holds a class code outside 0 .. " + String(classes - 1)
                 + " (the C API takes the labels encoded as codes; " + est + ")")
-    elif forest_like and y.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=y.data),
-                                                                              y.rows * y.cols):
-        raise Error(admitted_finite_wording(est, "y"))
 
 
 def _criterion(params: List[Float64]) -> Int:

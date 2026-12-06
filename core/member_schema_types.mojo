@@ -22,7 +22,11 @@ comptime SCHEMA_VALUE_BOOL = 2
 comptime SCHEMA_VALUE_TEXT = 3
 comptime SCHEMA_VALUE_NONE = 4
 comptime SCHEMA_VALUE_NUMBERS = 5          # a tuple of numbers (Python's tuple / list of floats); lane AUDIT-GEN
-comptime SCHEMA_VALUE_KINDS = 6
+comptime SCHEMA_VALUE_ARRAY = 6            # a float64 matrix or vector: `numbers` row-major, `cols` its columns (0: a
+                                           # vector); docs/plans/SCHEMA_READER_SPEC.md C5 (ABI 8)
+comptime SCHEMA_VALUE_DICT = 7             # a dict: text keys in `keys` and n values in `numbers`; numeric keys: `keys`
+                                           # empty and `numbers` = n keys then n values (C5, ABI 8)
+comptime SCHEMA_VALUE_KINDS = 8
 
 #: How an accepted value is read (core/member_schema.mojo `_param`).
 comptime SCHEMA_IGNORED = 0                # accepted (by its kind texts), packs nothing (copy, verbose, copy_x)
@@ -37,6 +41,13 @@ comptime SCHEMA_MAX_FEATURES = 8           # RandomForest max_features: None / '
 comptime SCHEMA_NUMBERS = 9                # a tuple of `length` numbers (`length_text`); `finite32_text`: each finite
                                            # in float32 range; `increasing32_text`: strictly increasing after the
                                            # float32 rounding; packed by SCHEMA_PACK_WORDS (`round32`: as float32)
+comptime SCHEMA_NUMBER_LIST = 10           # a list of numbers of any length (`length` -1) or `length`; C6
+comptime SCHEMA_INT_LIST = 11              # a list of whole numbers (`element_text` refuses a fraction; `truncate`:
+                                           # Python int() of each); C6
+comptime SCHEMA_ARRAY = 12                 # an ARRAY value (pack MATRIX_WORDS / AUX); C5
+comptime SCHEMA_DICT = 13                  # a DICT value (class_weight: the member's class-weight tail); C5
+comptime SCHEMA_UNION = 14                 # the first of `forms` that accepts the value reads it (SchemaForm); C15
+comptime SCHEMA_HOOK = 15                  # a core function reads and packs it (`hook`: the table's schema_hook code); C16
 
 #: WHEN the Python surface raises a parameter's checks (core/schema/<family>.json "stage"; every adapter follows
 #: the same stages: core/member_schema.mojo `schema_check_stage`). An unknown parameter name is always refused at
@@ -45,6 +56,8 @@ comptime SCHEMA_STAGE_CONSTRUCT = 0        # the constructor
 comptime SCHEMA_STAGE_FIT = 1              # fit, before any data is read
 comptime SCHEMA_STAGE_FIT_XY = 2           # fit, after X and y were admitted, before the sample weights
 comptime SCHEMA_STAGE_FIT_DATA = 3         # fit, after every data check (labels, weights, finiteness)
+comptime SCHEMA_STAGE_FIT_X = 4            # fit, after X's shape admission, before the other fit-stage params (C11)
+comptime SCHEMA_STAGE_CALL = 5             # once after a successful fit; refused at the state's next non-fit call (C11)
 
 #: Where it lands in the NEW words.
 comptime SCHEMA_PACK_NONE = 0
@@ -53,6 +66,71 @@ comptime SCHEMA_PACK_WORD_BITS = 2         # words[index] = the bits of Int64(va
 comptime SCHEMA_PACK_SLOT = 3              # forest slot `index`: (int bits, value, 0) at slot_head + 3 * index
 comptime SCHEMA_PACK_APPEND_SLOT = 4       # a forest slot appended when the value is not 0 (count word + 1)
 comptime SCHEMA_PACK_WORDS = 5             # a tuple: words[index + k] = element k (rounded to float32 with `round32`)
+comptime SCHEMA_PACK_SPLIT32 = 6           # Python int() masked to 64 bits: low 32 -> words[index], high -> index + 1 (C17)
+comptime SCHEMA_PACK_WORD_AND_BITS = 7     # the float -> words[index], the int64 bits -> words[index2] (C17)
+comptime SCHEMA_PACK_COUNT_TAIL = 8        # words[index] = element count; the elements appended after the words (C6)
+comptime SCHEMA_PACK_MATRIX_WORDS = 9      # words[index] given, index+1 rows, index+2 cols, then rows*cols float32 (C5)
+comptime SCHEMA_PACK_AUX = 10              # the array lent as the member's auxiliary buffer `index` (C5)
+comptime SCHEMA_PACK_FIT_OPTION = 11       # option word `index` of every FIT of the state (MEMBER_FIT_OPTIONS; C21)
+comptime SCHEMA_PACK_CALL_OPTION = 12      # option word `index` of every non-fit call of the state (C22)
+
+#: CONDITIONS (SchemaCond.op; C10): `param` P's final value (after its fold) tested; ALL / ANY over `children`.
+comptime SCHEMA_COND_IN = 0                # P is a str equal to one of `texts`
+comptime SCHEMA_COND_NOT_IN = 1            # P is not a str equal to any of `texts`
+comptime SCHEMA_COND_CODES = 2             # P's packed code is one of `numbers`
+comptime SCHEMA_COND_NOT_CODES = 3         # P's packed code is none of `numbers`
+comptime SCHEMA_COND_TRUTHY = 4            # Python truthiness of P is True
+comptime SCHEMA_COND_FALSY = 5             # Python truthiness of P is False
+comptime SCHEMA_COND_NONE = 6              # P is None
+comptime SCHEMA_COND_NOT_NONE = 7          # P is not None
+comptime SCHEMA_COND_DIFFERS = 8           # P != its default (Python ==: 3 == 3.0, True == 1, '3' != 3)
+comptime SCHEMA_COND_EQUALS = 9            # P's number == numbers[0]
+comptime SCHEMA_COND_NOT_EQUALS = 10       # P's number != numbers[0] (NaN: True)
+comptime SCHEMA_COND_POSITIVE = 11         # P is a number > 0
+comptime SCHEMA_COND_LT_PARAM = 12         # P's number < param `other`'s number (False with a None / a str)
+comptime SCHEMA_COND_LE_PARAM = 13
+comptime SCHEMA_COND_GT_PARAM = 14
+comptime SCHEMA_COND_GE_PARAM = 15
+comptime SCHEMA_COND_LT = 16               # P's number < numbers[0] (False for None, a str, NaN)
+comptime SCHEMA_COND_LE = 17
+comptime SCHEMA_COND_GT = 18
+comptime SCHEMA_COND_GE = 19
+comptime SCHEMA_COND_BELOW_ROWS = 20       # P's number < X's rows (fit_x or later)
+comptime SCHEMA_COND_ALL = 21              # every child holds
+comptime SCHEMA_COND_ANY = 22              # some child holds
+comptime SCHEMA_COND_INPUT_Y = 23          # the fit was given y
+
+#: What a union FORM accepts (SchemaForm.accept; C15).
+comptime SCHEMA_ACCEPT_NONE = 0
+comptime SCHEMA_ACCEPT_BOOL = 1
+comptime SCHEMA_ACCEPT_INT = 2
+comptime SCHEMA_ACCEPT_FLOAT = 3
+comptime SCHEMA_ACCEPT_NUMBER = 4          # an int or a float, not a bool
+comptime SCHEMA_ACCEPT_TEXT = 5            # any str
+comptime SCHEMA_ACCEPT_SPELLING = 6        # a str (after the param's fold) that is one of the form's spellings
+comptime SCHEMA_ACCEPT_ARRAY = 7
+comptime SCHEMA_ACCEPT_DICT = 8
+
+#: What a form writes into a word (SchemaForm.word_what).
+comptime SCHEMA_FORM_WORD_VALUE = 0        # the number
+comptime SCHEMA_FORM_WORD_CODE = 1         # the spelling's code
+comptime SCHEMA_FORM_WORD_COUNT = 2        # the number as a count (an int)
+comptime SCHEMA_FORM_WORD_FRACTION = 3     # the number as a fraction
+comptime SCHEMA_FORM_WORD_CONSTANT = 4     # word_const
+
+#: A method's score (SchemaMethod.score; C25).
+comptime SCHEMA_SCORE_MEMBER = 0           # the member's own MEMBER_OP_SCORE
+comptime SCHEMA_SCORE_ACCURACY = 1         # PREDICT then accuracy (weighted with sample_weight)
+comptime SCHEMA_SCORE_R2 = 2               # PREDICT then R^2 in float64
+comptime SCHEMA_SCORE_R2_WEIGHTED = 3      # PREDICT then R^2 with sample_weight, uniform over targets
+
+#: The role of an estimator (SchemaEstimator.role; C23).
+comptime SCHEMA_ESTIMATOR_TRANSFORMER = 0
+comptime SCHEMA_ESTIMATOR_CLUSTERER = 1
+comptime SCHEMA_ESTIMATOR_REGRESSOR = 2
+comptime SCHEMA_ESTIMATOR_CLASSIFIER = 3
+comptime SCHEMA_ESTIMATOR_OUTLIER_DETECTOR = 4
+comptime SCHEMA_ESTIMATOR_FORECASTER = 5
 
 
 #: A METHOD's inputs (a mask), its output form and the role of its output (lane ADAPTER-GEN, 2026-12-05; capi
@@ -65,6 +143,12 @@ comptime SCHEMA_INPUT_WEIGHTS = 8          # optional float32 sample weights
 comptime SCHEMA_INPUT_Y_LABELS = 16        # y may be the caller's NUMERIC labels (float / int, `classes` =
                                            # MEMBER_CLASSES_LABELS): the core encodes them, keeps `classes_` and maps
                                            # the predictions back (core/member_labels.mojo; lane CORE-ADMIT)
+comptime SCHEMA_INPUT_CLASSES = 32         # partial_fit's `classes` (labels, optional; C23)
+comptime SCHEMA_INPUT_EXOG = 64            # a forecaster's exogenous matrix (optional)
+comptime SCHEMA_INPUT_LENGTHS = 128        # a sequence fit's per-row lengths (optional)
+comptime SCHEMA_INPUT_NO_X = 256           # a method without X (a forecaster's fit, a y-only transformer)
+comptime SCHEMA_INPUT_X3 = 512             # X of rank 3 (rows x steps x features: x.steps = steps)
+comptime SCHEMA_INPUT_SCALARS = 1024       # scalar arguments (steps / h / start / end)
 comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
@@ -82,17 +166,40 @@ comptime SCHEMA_ATTR_BLOCK_LEAD = 4        # the first `outputs` elements (the f
                                            # CORE-ADMIT: "at 0" read the first target's only)
 comptime SCHEMA_ATTR_LABELS = 5            # the classes of a fit on numeric labels (core/member_labels.mojo), in
                                            # their own dtype (float64 or int64: `dtype` -1); lane CORE-ADMIT
+comptime SCHEMA_ATTR_COLUMN = 6            # column `arg0` of the block (a vector); C26
+comptime SCHEMA_ATTR_STRIDE = 7            # every `arg1`-th element of the block from element `arg0`
+comptime SCHEMA_ATTR_COLUMNS = 8           # the first SCALARS[`arg0`] columns of the block
+comptime SCHEMA_ATTR_BLOCK_DIM = 9         # the block's row (`arg0` 0) or column (`arg0` 1) count, a scalar
+comptime SCHEMA_ATTR_CONSTANT = 10         # a fixed value (`constant`, or `text` for dtype text)
+comptime SCHEMA_ATTR_CODES_AS_LABELS = 11  # the block's class codes printed as the fit's labels
+comptime SCHEMA_ATTR_PART = 12             # the `arg0`-th of `arg1` equal parts of a 1 x m block
+comptime SCHEMA_ATTR_PENDING = 13          # not served by the C library yet: refused with `text`
+comptime SCHEMA_ATTR_LIST_FROM = 14        # the words of the block from element `arg0` to its end, a vector (A6)
+#: SchemaAttribute.as_dtype: -1 none, MEMBER_I64 (a float64 word given as a Python int), or this (a float64 word, or a
+#: float32 0 / 1 word, given as a Python bool: one byte 0 / 1). The generator writes -2 for "as": "BOOL"
+#: (tools/ops/gen_member_schema.py AS_DTYPES); lane AUDIT-READER: the reader tested MEMBER_U8 and missed it.
+comptime SCHEMA_AS_BOOL = -2
+
+#: Fitted-shape queries (SchemaAttribute.index of SCHEMA_ATTR_SHAPE).
+comptime SCHEMA_SHAPE_FEATURES = 0
+comptime SCHEMA_SHAPE_OUTPUTS = 1
+comptime SCHEMA_SHAPE_CLASSES = 2
+comptime SCHEMA_SHAPE_ROWS = 3             # the fit's sample count (n_samples_fit_; C26)
 
 
 struct SchemaValue(Copyable, Movable):
     """A named value. `integer` is the EXACT value of an INT (and the 0 / 1 of a BOOL): an int64 travels whole
     (lane ADAPTER-GEN item 2: a float64 alone rounds a whole number above 2**53); `number` is its float64 view.
-    `numbers` holds a NUMBERS value's elements (empty for every other kind: an empty List allocates nothing)."""
+    `numbers` holds a NUMBERS value's elements (empty for every other kind: an empty List allocates nothing).
+    An ARRAY (C5) holds its elements row-major in `numbers` and its column count in `cols` (0: a vector); a DICT
+    its text keys in `keys` and their values in `numbers`, or (numeric keys, `keys` empty) n keys then n values."""
     var kind: Int
     var number: Float64
     var integer: Int64
     var text: String
     var numbers: List[Float64]
+    var cols: Int
+    var keys: List[String]
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
         """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger
@@ -104,6 +211,8 @@ struct SchemaValue(Copyable, Movable):
             self.integer = Int64(Int(number))
         self.text = text^
         self.numbers = List[Float64]()
+        self.cols = 0
+        self.keys = List[String]()
 
     def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
         """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
@@ -112,6 +221,8 @@ struct SchemaValue(Copyable, Movable):
         self.integer = integer
         self.text = text^
         self.numbers = List[Float64]()
+        self.cols = 0
+        self.keys = List[String]()
 
     def __init__(out self, var numbers: List[Float64]):
         """A NUMBERS value (a tuple of numbers), owning its elements."""
@@ -120,6 +231,19 @@ struct SchemaValue(Copyable, Movable):
         self.integer = Int64(0)
         self.text = String("")
         self.numbers = numbers^
+        self.cols = 0
+        self.keys = List[String]()
+
+    def __init__(out self, kind: Int, var numbers: List[Float64], cols: Int, var keys: List[String]):
+        """An ARRAY (`numbers` row-major, `cols` columns, 0 a vector) or a DICT (`keys` text keys and their values
+        in `numbers`; numeric keys: `keys` empty, `numbers` n keys then n values), owning its elements (C5)."""
+        self.kind = kind
+        self.number = 0.0
+        self.integer = Int64(0)
+        self.text = String("")
+        self.numbers = numbers^
+        self.cols = cols
+        self.keys = keys^
 
 
 struct SchemaParam(Copyable, Movable):
@@ -168,6 +292,90 @@ struct SchemaParam(Copyable, Movable):
                                # (its kind and reading at its own place): the order of a door whose range check
                                # is made later than its kind check (KMeans n_clusters < 1 by the member's NEW,
                                # after n_init's kind; lane CORE-ADMIT)
+    # ---- docs/plans/SCHEMA_READER_SPEC.md section 2.2 (lane SCHEMA-READER, 2026-12-06): every field below has
+    # the default its __init__ sets; core/member_schema.mojo reads them, tools/ops/gen_member_schema.py writes them.
+    var text_read: Int         # C2: 0 none, 1 Python int() of a str, 2 Python float() of a str
+    var text_parsed_text: String  # C2: a str that parses is refused with this text
+    var whole_text: String     # C14: int(v) != v refused (and a parsed str with C2)
+    var seq_element: Int       # C3: 0 none, 1 int, 2 float: a str read as the sequence of its characters
+    var seq_length: Int        # C3: -1 any
+    var seq_length_text: String
+    var seq_element_text: String
+    var seq_then: Int          # C3: 0 the characters are the value, 1 refused with kind_texts[TEXT] after parsing
+    var finite_text: String    # C14: NaN or +-inf refused
+    var nan_text: String       # C14: NaN refused with its own text
+    var float32_finite_text: String  # C14: not finite in float32 refused
+    var subnormal32_text: String     # C14: a float32-subnormal value refused
+    var integral_only: Bool    # C14: a FLOAT refused with its kind text even when whole
+    var excluded: List[Float64]  # C14: these values refused with `excluded_text`
+    var excluded_text: String
+    var has_clamp: Bool        # C14: below `clamp_min` packs clamp_min (never refused)
+    var clamp_min: Float64
+    var relax_cond: Int        # C14: -1, or a cond index: when it holds the low bound is inclusive (relax_inclusive)
+    var relax_floor: Float64   #      and max(value, relax_floor) is packed
+    var relax_inclusive: Bool
+    var fold: Int              # C12: 0 none, 1 lower, 2 strip_lower (the refusal shows the original spelling)
+    var text_of_any: Bool      # C12: a non-str is looked up as its str() (refused with enum_text)
+    var int_code: Bool         # C13: an INT is the raw code (no range)
+    var has_min_code: Bool     # C13: an int code below min_code refused
+    var min_code: Float64
+    var min_code_text: String
+    var truthy_otherwise: Bool # C13: a listed spelling's code, else 0 / 1 by truthiness
+    var falsy_as: Int          # C13: 0 no, 1 a falsy value reads as the default, 2 as None
+    var none_from: Int         # C13: -1, or the param index whose final value a None takes
+    var value_stage: Int       # C11: the stage of the VALUE phase; -1: `stage` (the generator may write it either way)
+    var truncate_stage: Int    # C11: -1, or the stage at which Python's int() of the value is taken
+    var truncate_after: Int    #      and the param index it is taken after (-1: at the param's place)
+    var read_when: Int         # C10: -1, or a cond index: when it is false the DEFAULT is packed, the value unread
+    var unread_text: String    #      ... except a value that differs from the default, refused with this text
+    var range_when: Int        # C10: -1, or a cond index gating the range (min / max / nan / finite) only
+    var gates: List[SchemaGate]  # C10: "when" entries
+    var refuse_conds: List[Int]  # C10: "refuse_when": cond indexes, checked before the value checks, in order
+    var refuse_cond_texts: List[String]
+    var forms: List[SchemaForm]  # C15: the union's forms, tried in order
+    var hook: Int              # C16: the table's schema_hook code (0 none)
+    var length_rule: Int       # C6: 0 none, 1 the list's length must be the class count (fit_data)
+    var nonnegative_text: String  # C6
+    var sum_one_text: String   # C6
+    var empty_text: String     # C6
+    var element_text: String   # C6
+    var has_element_min: Bool  # C6
+    var element_min: Float64
+    var element_min_inclusive: Bool
+    var element_min_text: String
+    var scalar_as_list: Int    # C6: 0 no, 1 an int / float / bool is a one-element list, 2 only a float
+    var dict_text_keys: Bool   # C5: dict_keys "text" (else "labels")
+    var required: Bool         # C7: no default; refused at construction when not given
+    var python_pending: Bool   # C8
+    var c_refuse_default_text: String  # C27: the C path refuses a value whose reading differs from the default's
+    var rows_text: String      # C36: an int above X's rows ({n_samples})
+    var fitted_rows_text: String  # C36: an int above the fitted rows ({n_samples_fit}), call stage
+    var width_text: String     # C36: an ARRAY whose columns are not X's ({array_cols} {n_features})
+    var index2: Int            # C17: WORD_AND_BITS' second word (-1 none)
+    var low_bits: Int          # C17: an int masked to its low n bits before packing (0 none)
+    var none_flag_word: Int    # 0.8: -1, or the word that is 1 when the value is not None (else none_flag_value)
+    var none_flag_value: Float64
+    var none_flag_bit: Int     # 0.8: -1, or a bit OR-ed (2^b) into none_flag_word instead of writing it
+    var fresh_word: Int        # 0.8: -1, or the word that is 1 when the value is None (a fresh seed per fit)
+    var packs2: List[Int]      # 0.8: a second SPLIT32 word pair for the same value (-1 none)
+    var elem_low: Float64      # C34: element_range
+    var elem_high: Float64
+    var has_elem_range: Bool
+    var elem_nondecreasing: Bool
+    var elem_text: String
+    var elem_text_no_repr: String
+    var refuse_falsy: Bool     # refuse_if "falsy" (SCHEMA_REFUSE_UNLESS_DEFAULT)
+    var refuse_differs: Bool   # refuse_if "differs_from_default"
+    # ---- after the spec (lane AUDIT-READER, the reader side of afam1-e2's A1-A15; spec C38-C44)
+    var also_word: List[Int]   # C39 pack_also: word also_word[k] gets the value too, while cond also_cond[k] holds
+    var also_cond: List[Int]   #     (-1 always): Python's int() of it (also_int[k]) or its truth 1 / 0
+    var also_int: List[Bool]
+    var refuse_first: List[Bool]  # C40: refuse_when entry k is checked BEFORE the kind texts (default: after them)
+    var req_param: Int         # C34 requires_range (C44: its own fields, not a refuse_when): -1, or the NUMBERS param
+    var req_low: Float64       #     whose every element must be inside the OPEN range (req_low, req_high), and
+    var req_high: Float64      #     strictly increasing with req_increasing, while this param is truthy; else req_text
+    var req_increasing: Bool
+    var req_text: String
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -208,6 +416,255 @@ struct SchemaParam(Copyable, Movable):
         self.round32 = False
         self.count_text = String("")
         self.range_after = -1
+        self.text_read = 0
+        self.text_parsed_text = String("")
+        self.whole_text = String("")
+        self.seq_element = 0
+        self.seq_length = -1
+        self.seq_length_text = String("")
+        self.seq_element_text = String("")
+        self.seq_then = 0
+        self.finite_text = String("")
+        self.nan_text = String("")
+        self.float32_finite_text = String("")
+        self.subnormal32_text = String("")
+        self.integral_only = False
+        self.excluded = List[Float64]()
+        self.excluded_text = String("")
+        self.has_clamp = False
+        self.clamp_min = 0.0
+        self.relax_cond = -1
+        self.relax_floor = 0.0
+        self.relax_inclusive = False
+        self.fold = 0
+        self.text_of_any = False
+        self.int_code = False
+        self.has_min_code = False
+        self.min_code = 0.0
+        self.min_code_text = String("")
+        self.truthy_otherwise = False
+        self.falsy_as = 0
+        self.none_from = -1
+        self.value_stage = -1
+        self.truncate_stage = -1
+        self.truncate_after = -1
+        self.read_when = -1
+        self.unread_text = String("")
+        self.range_when = -1
+        self.gates = List[SchemaGate]()
+        self.refuse_conds = List[Int]()
+        self.refuse_cond_texts = List[String]()
+        self.forms = List[SchemaForm]()
+        self.hook = 0
+        self.length_rule = 0
+        self.nonnegative_text = String("")
+        self.sum_one_text = String("")
+        self.empty_text = String("")
+        self.element_text = String("")
+        self.has_element_min = False
+        self.element_min = 0.0
+        self.element_min_inclusive = True
+        self.element_min_text = String("")
+        self.scalar_as_list = 0
+        self.dict_text_keys = False
+        self.required = False
+        self.python_pending = False
+        self.c_refuse_default_text = String("")
+        self.rows_text = String("")
+        self.fitted_rows_text = String("")
+        self.width_text = String("")
+        self.index2 = -1
+        self.low_bits = 0
+        self.none_flag_word = -1
+        self.none_flag_value = 0.0
+        self.none_flag_bit = -1
+        self.fresh_word = -1
+        self.packs2 = List[Int]()
+        self.elem_low = 0.0
+        self.elem_high = 0.0
+        self.has_elem_range = False
+        self.elem_nondecreasing = False
+        self.elem_text = String("")
+        self.elem_text_no_repr = String("")
+        self.refuse_falsy = False
+        self.refuse_differs = False
+        self.also_word = List[Int]()
+        self.also_cond = List[Int]()
+        self.also_int = List[Bool]()
+        self.refuse_first = List[Bool]()
+        self.req_param = -1
+        self.req_low = 0.0
+        self.req_high = 0.0
+        self.req_increasing = False
+        self.req_text = String("")
+
+
+struct SchemaCheck(Copyable, Movable):
+    """The CHECK-ONLY part of a parameter a union form (SchemaForm.check) or a "when" entry (SchemaGate.check)
+    carries: its kind texts, None text (kind_texts[NONE]), range and number checks. Its fields have the NAMES of
+    SchemaParam's (`f.check.has_low = True` reads the same as on a param); `SchemaCheck(p)` copies a SchemaParam's
+    check fields (an EXPLICIT constructor: lane AUDIT-READER removed the `@implicit` form, which nothing in the tree
+    compiled before, and the generator assigns the fields one by one). (Not a SchemaParam itself: a SchemaParam
+    holds its forms and gates, and a struct may not hold itself.)"""
+    var kind_texts: List[String]
+    var truncate: Bool
+    var nan_refused: Bool
+    var has_low: Bool
+    var low: Float64
+    var low_inclusive: Bool
+    var low_text: String
+    var has_high: Bool
+    var high: Float64
+    var high_inclusive: Bool
+    var high_text: String
+    var finite_text: String
+    var nan_text: String
+    var integral_only: Bool
+    var whole_text: String
+    var excluded: List[Float64]
+    var excluded_text: String
+
+    def __init__(out self):
+        self.kind_texts = List[String](length=SCHEMA_VALUE_KINDS, fill=String(""))
+        self.truncate = False
+        self.nan_refused = False
+        self.has_low = False
+        self.low = 0.0
+        self.low_inclusive = True
+        self.low_text = String("")
+        self.has_high = False
+        self.high = 0.0
+        self.high_inclusive = True
+        self.high_text = String("")
+        self.finite_text = String("")
+        self.nan_text = String("")
+        self.integral_only = False
+        self.whole_text = String("")
+        self.excluded = List[Float64]()
+        self.excluded_text = String("")
+
+    def __init__(out self, p: SchemaParam):
+        self.kind_texts = p.kind_texts.copy()
+        self.truncate = p.truncate
+        self.nan_refused = p.nan_refused
+        self.has_low = p.has_low
+        self.low = p.low
+        self.low_inclusive = p.low_inclusive
+        self.low_text = p.low_text.copy()
+        self.has_high = p.has_high
+        self.high = p.high
+        self.high_inclusive = p.high_inclusive
+        self.high_text = p.high_text.copy()
+        self.finite_text = p.finite_text.copy()
+        self.nan_text = p.nan_text.copy()
+        self.integral_only = p.integral_only
+        self.whole_text = p.whole_text.copy()
+        self.excluded = p.excluded.copy()
+        self.excluded_text = p.excluded_text.copy()
+
+
+struct SchemaCond(Copyable, Movable):
+    """One condition node (C10): `op` SCHEMA_COND_*, `param` the tested parameter's index (-1 none: ALL / ANY /
+    INPUT_Y), `other` the *_PARAM test's second parameter, `texts` (IN / NOT_IN), `numbers` (CODES / NOT_CODES, the
+    number of EQUALS ... GE), `children` (ALL / ANY: indexes into the estimator's `conds`)."""
+    var op: Int
+    var param: Int
+    var other: Int
+    var texts: List[String]
+    var numbers: List[Float64]
+    var children: List[Int]
+
+    def __init__(out self):
+        self.op = SCHEMA_COND_ALL
+        self.param = -1
+        self.other = -1
+        self.texts = List[String]()
+        self.numbers = List[Float64]()
+        self.children = List[Int]()
+
+    def __init__(out self, op: Int, param: Int):
+        self.op = op
+        self.param = param
+        self.other = -1
+        self.texts = List[String]()
+        self.numbers = List[Float64]()
+        self.children = List[Int]()
+
+    def __init__(out self, op: Int, param: Int, other: Int):
+        self.op = op
+        self.param = param
+        self.other = other
+        self.texts = List[String]()
+        self.numbers = List[Float64]()
+        self.children = List[Int]()
+
+
+struct SchemaForm(Copyable, Movable):
+    """One form of a union (C15): what it accepts, its spellings and their codes (ACCEPT_SPELLING), its own range
+    (`check`, when `has_check`), the words it writes (`word_index[k]` gets SCHEMA_FORM_WORD_* `word_what[k]`, a
+    constant `word_const[k]`), a refusal `text` (an accepted value this form refuses), and a per-spelling fit flag."""
+    var accept: Int
+    var spellings: List[String]
+    var codes: List[Float64]
+    var enum_text: String
+    var check: SchemaCheck
+    var has_check: Bool
+    var word_index: List[Int]
+    var word_what: List[Int]
+    var word_const: List[Float64]
+    var text: String
+    var fit_flag: Int
+
+    def __init__(out self):
+        self.accept = SCHEMA_ACCEPT_NONE
+        self.spellings = List[String]()
+        self.codes = List[Float64]()
+        self.enum_text = String("")
+        self.check = SchemaCheck()
+        self.has_check = False
+        self.word_index = List[Int]()
+        self.word_what = List[Int]()
+        self.word_const = List[Float64]()
+        self.text = String("")
+        self.fit_flag = 0
+
+    def __init__(out self, accept: Int):
+        self.accept = accept
+        self.spellings = List[String]()
+        self.codes = List[Float64]()
+        self.enum_text = String("")
+        self.check = SchemaCheck()
+        self.has_check = False
+        self.word_index = List[Int]()
+        self.word_what = List[Int]()
+        self.word_const = List[Float64]()
+        self.text = String("")
+        self.fit_flag = 0
+
+
+struct SchemaGate(Copyable, Movable):
+    """One "when" entry (C10): when cond `cond` holds, the `check` (range / nan / kind texts / None text) applies,
+    the words `words_index[k]` = `words_value[k]` are packed after the param's own pack, and a nonempty `text`
+    refuses."""
+    var cond: Int
+    var check: SchemaCheck
+    var words_index: List[Int]
+    var words_value: List[Float64]
+    var text: String
+
+    def __init__(out self):
+        self.cond = -1
+        self.check = SchemaCheck()
+        self.words_index = List[Int]()
+        self.words_value = List[Float64]()
+        self.text = String("")
+
+    def __init__(out self, cond: Int):
+        self.cond = cond
+        self.check = SchemaCheck()
+        self.words_index = List[Int]()
+        self.words_value = List[Float64]()
+        self.text = String("")
 
 
 struct SchemaMethod(Copyable, Movable):
@@ -226,6 +683,9 @@ struct SchemaMethod(Copyable, Movable):
     var role: Int
     var params: List[SchemaParam]
     var options: Int
+    var query: Int             # C24: -1 none; else the op runs with MEMBER_FAMILY_QUERY and call.block = query
+    var score: Int             # C25: SCHEMA_SCORE_*
+    var c_pending: String      # C27: the C path refuses this method in these words ("" served)
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -238,6 +698,9 @@ struct SchemaMethod(Copyable, Movable):
         self.role = role
         self.params = List[SchemaParam]()
         self.options = 0
+        self.query = -1
+        self.score = SCHEMA_SCORE_MEMBER
+        self.c_pending = String("")
 
 
 struct SchemaAttribute(Copyable, Movable):
@@ -249,6 +712,13 @@ struct SchemaAttribute(Copyable, Movable):
     var index: Int
     var rank: Int
     var dtype: Int
+    var as_dtype: Int          # C26: -1, MEMBER_I64 or SCHEMA_AS_BOOL (-2): a float64 word given as an int / a bool
+    var negate: Bool           # C26
+    var arg0: Int              # C26: the column / offset / part i / SCALARS k / block_dim (0 rows, 1 cols)
+    var arg1: Int              # C26: the step / part count n
+    var text: String           # C26: constant_text, the c_pending text, or refuse_unless_zero's text
+    var constant: Float64      # C26
+    var zero_at: Int           # C26: refuse_unless_zero's element (-1 none)
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -257,6 +727,13 @@ struct SchemaAttribute(Copyable, Movable):
         self.index = index
         self.rank = rank
         self.dtype = dtype
+        self.as_dtype = -1
+        self.negate = False
+        self.arg0 = 0
+        self.arg1 = 0
+        self.text = String("")
+        self.constant = 0.0
+        self.zero_at = -1
 
 
 struct SchemaEstimator(Movable):
@@ -290,6 +767,25 @@ struct SchemaEstimator(Movable):
     # 1 << DEVICE_* and 1 << mode (1 identical, 0 fast).
     var devices: Int
     var modes: Int
+    # docs/plans/SCHEMA_READER_SPEC.md section 2.2 (lane SCHEMA-READER)
+    var role: Int              # C23: SCHEMA_ESTIMATOR_*
+    var conds: List[SchemaCond]  # C10: every cond node of the estimator (children before parents)
+    var finish: Int            # C18: the table's schema_finish code (0 none)
+    var fit_flags: Int         # C19: OR-ed into every fit's call.flags
+    var routed: Bool           # C31: its family has a route row in this library
+    var c_pending: String      # C27: the C path refuses the estimator in these words ("" served)
+    var route_words: List[Int] # C20: words the route row writes (pass 2)
+    var fixture: Int           # C29: 0 shared, 1 counts
+    var fit_options: Int       # C21: the option words the constructor's fit_option params fill
+    var call_options: Int      # C22: the option words the call-stage params fill
+    var derived_index: List[Int]  # C33: word derived_index[k] = 1 when cond derived_cond[k] holds, else 0
+    var derived_cond: List[Int]
+    # ---- after the spec (lane AUDIT-READER; spec C41-C43)
+    var y_by_param: Int        # C41 (C32's y_by_param): -1, or the param whose final spelling chooses y's form:
+    var y_labels_spellings: List[String]  # these spellings take y as labels (the rest as float32 targets)
+    var classes_option: Int    # C42 (C33's data_words): -1, or the fit option word the staged fit writes the class
+                               # count of a labelled fit into (HighlyVariableGenes' batch count)
+    var unlabeled: Bool        # C43: a label -1 is "unlabeled" (LabelPropagation / LabelSpreading): pass 2
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -312,3 +808,19 @@ struct SchemaEstimator(Movable):
         self.mode_fast = 0.0
         self.devices = 0
         self.modes = 0
+        self.role = SCHEMA_ESTIMATOR_TRANSFORMER
+        self.conds = List[SchemaCond]()
+        self.finish = 0
+        self.fit_flags = 0
+        self.routed = True
+        self.c_pending = String("")
+        self.route_words = List[Int]()
+        self.fixture = 0
+        self.fit_options = 0
+        self.call_options = 0
+        self.derived_index = List[Int]()
+        self.derived_cond = List[Int]()
+        self.y_by_param = -1
+        self.y_labels_spellings = List[String]()
+        self.classes_option = -1
+        self.unlabeled = False

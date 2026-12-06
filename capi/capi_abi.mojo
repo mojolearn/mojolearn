@@ -3,7 +3,15 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 7
+comptime CAPI_ABI_VERSION = 8
+#: 8 (2026-12-06, lane SCHEMA-READER, ONE bump for all of it: docs/plans/SCHEMA_READER_SPEC.md 2.4): value kinds
+#:   MOJOLEARN_VALUE_ARRAY 6 (integers[i] elements, numbers[i] columns, tuples[i] row-major) and MOJOLEARN_VALUE_DICT 7
+#:   (integers[i] entries; texts[i] the keys joined by "\x1f" and tuples[i] the values, or texts[i] NULL and tuples[i]
+#:   n keys then n values); MOJOLEARN_INPUT_CLASSES / _EXOG / _LENGTHS / _NO_X / _X3 / _SCALARS;
+#:   mojolearn_estimator_method answers `*query`; mojolearn_member_call's `flags` IS the query field (k + 1, 0 none),
+#:   every other bit refused in words; mojolearn_member_fit's `flags` must be 0 (core sets its own flags; a caller bit
+#:   is refused in words: the orchestrator's decision on the spec's Q18); mojolearn_estimator_param's *reads 10-15;
+#:   new_named refuses a c_pending estimator and an unrouted family first; stages fit_x 4 and call 5.
 #: 7 (2026-12-06, lane CAPI-DEVICES, ONE bump for all of it): ONE LIBRARY PER COLUMN AND MODE (the host
 #:   libmojolearn_core, identical; libmojolearn_core_<target>_<identical|fast> for metal, sm_80, sm_89, gfx942;
 #:   core/member_route_rule.mojo), the route of the library's column (core/member_route_resolve.mojo `member_route`);
