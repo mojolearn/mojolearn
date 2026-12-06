@@ -320,6 +320,21 @@ def method_form(e, m):
                           "refuses numeric labels there), which the C++ runtime does not pass in this pass")
         return "partial_fit", None
     if form == "rows":
+        dims = shape_dims(m["output"].get("shape"))
+        if not dims or dims[0] != "n":
+            return None, ("C++ runtime: an output of shape %s does not have X's rows; the runtime sizes a rows output as "
+                          "X's rows x mojolearn_member_outputs' columns" % m["output"].get("shape"))
+        if m.get("query") is not None:
+            # mojolearn_member_outputs (capi/mojolearn_core.h:548-553) takes the operation, not its query word, so a
+            # query method is sized as its base operation: offered only when the base operation's rows output has
+            # the same shape (predict_log_proba as predict_proba); else the core need is a `flags` (query) argument
+            # on mojolearn_member_outputs
+            base = next((b for b in e["methods"] if b["op"] == op and b.get("query") is None
+                         and b["output"]["form"] == "rows"), None)
+            if base is None or base["output"].get("shape") != m["output"].get("shape"):
+                return None, ("C++ runtime: query method of shape %s; mojolearn_member_outputs sizes the base operation "
+                              "%s only (it takes no query word), so its width cannot be asked of the core"
+                              % (m["output"].get("shape"), op))
         if y is not None and not y.get("optional"):
             return None, "C++ runtime: takes y for a rows output (mojolearn_member_call reads y for SCORE only)"
         if input_of(m, "sample_weight") is not None:
