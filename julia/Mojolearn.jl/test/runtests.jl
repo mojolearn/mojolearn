@@ -368,6 +368,19 @@ end
     # the training rows' output of fit_predict! is the fit's labels_
     labels = fit_predict!(KMeans(n_clusters = 2, random_state = 7), X)
     @test labels == m.labels_
+    # a fit output is sized by the core (the two-call protocol): the model itself before its first fit, an unfitted
+    # twin on a refit (rows and width from this call's X, never from the last fit's)
+    k = KMeans(n_clusters = 2, random_state = 7)
+    @test size(fit_transform!(k, X)) == (size(X, 1), 2)
+    handle = k.handle
+    half = X[1:6, :]
+    @test size(fit_transform!(k, half)) == (6, 2)              # a refit: the twin is asked and freed
+    @test k.handle == handle                                    # the model keeps its own state
+    @test length(fit_predict!(k, half)) == 6
+    # a one-column documented shape is a Vector only when the core answers one column
+    pslot = slot("KMeans", "predict")
+    @test Mojolearn._out_vector(pslot, 1, false)
+    @test !Mojolearn._out_vector(pslot, 2, false)
 end
 
 @testset "attributes by name" begin
@@ -452,6 +465,15 @@ end
         @test outer isa Estimator || (outer isa MojolearnError && outer.kind in (:TypeError, :ValueError))
         close(inner)                            # cloned at construction: the outer model does not need it
         outer isa Estimator && @test outer.handle != 0
+        outer isa Estimator || continue
+        # an unfitted copy of the outer model (a refit's twin, a restore) is made although its nested model was closed:
+        # the nested model is made again from its own values for the construction, then closed
+        made = Mojolearn.AbstractEstimator[]
+        twin = Mojolearn._remake(typeof(outer), outer.params, made)
+        @test twin.handle != 0 && twin.handle != outer.handle
+        @test length(made) == 1 && made[1] isa LinearRegression && made[1] !== inner
+        foreach(close, made)
+        close(twin)
     end
 end
 
@@ -503,7 +525,8 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
                 @test length(a) == length(x.values)
                 for i in 1:min(length(a), length(x.values))
                     want = x.values[i]
-                    good = x.tolerance == 0 ? same_bits(a[i], want) :
+                    # a NaN is expected as a NaN (its payload is the platform's, not the case's literal)
+                    good = isnan(want) ? isnan(a[i]) : x.tolerance == 0 ? same_bits(a[i], want) :
                            isinf(want) ? a[i] == want : abs(a[i] - want) <= x.tolerance
                     good || @error "function output differs" entry.path x.name i got = a[i] want c.source
                     @test good
