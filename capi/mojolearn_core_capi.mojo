@@ -50,8 +50,9 @@ from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
 from core.member_host_door import (
     member_host_fit, member_host_apply, member_host_new_named, member_host_outputs, member_host_labels_restore,
-    member_host_digest, member_host_named_refusal, member_host_partial_fit, member_host_record,
+    member_host_named_refusal, member_host_partial_fit, member_host_record,
 )
+from core.member_digest import member_digest_hex
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_route_resolve import (
     member_route, member_route_refusal, member_route_serves, member_route_new_kind, MEMBER_ROUTE_KIND_ANY,
@@ -243,13 +244,15 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
 @export
 def mojolearn_member_digest(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """THE FITTED DIGEST (ABI 7): 64 lowercase hex digits of core/fitted_digest.mojo `fitted_digest_hex` over the
-    state's fitted blocks (core/member_host_door.mojo `member_host_digest`), into buf (NUL-terminated; cap >= 65),
-    *length 64. buf NULL: the length alone. A buffer too short is refused, nothing written."""
+    members Python's `digest_` hashes for the estimator (core/member_digest.mojo `member_digest_hex`, lane
+    CAPI-STATE: the same string as `model.digest_` for the same fit, or refused in words), into buf
+    (NUL-terminated; cap >= 65), *length 64. buf NULL: the length alone. A buffer too short is refused, nothing
+    written."""
     if state == 0:
         return _arguments("mojolearn_member_digest: state is 0 (a fitted state)")
     try:
         var entry = _entry(family, state)
-        var digest = member_host_digest(entry[].plan, entry[].record, entry[].state)
+        var digest = member_digest_hex(entry[].plan, entry[].record, entry[].state)
         _copy_name(digest, buf, cap, "the digest")  # a short buffer: refused, nothing written
         if length != 0:
             _put(length, digest.byte_length())

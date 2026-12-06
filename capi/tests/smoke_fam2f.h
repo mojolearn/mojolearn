@@ -140,7 +140,7 @@ static int64_t f2f_call(int64_t family, int64_t state, int64_t op, const float *
  * Returns the first state (fitted; the caller frees it), 0 when construction failed. */
 static int64_t f2f_run(const char *est, const char *tag, const f2f_values *v, const f2f_data *dt, float *out,
                        int64_t *width, int64_t *family) {
-    int64_t dtype = -1, family2 = -1, length = 0;
+    int64_t dtype = -1, family2 = -1;
     *width = 0;
     int64_t state = f2f_new(est, v, family);
     if (state == 0) return 0;
@@ -166,11 +166,11 @@ static int64_t f2f_run(const char *est, const char *tag, const f2f_values *v, co
         }
     if (f2f_mode == MOJOLEARN_MODE_IDENTICAL) {
         char a[65], b[65];
-        OK(mojolearn_member_digest(*family, state, a, 65, &length));
-        CHECK(is_hex64(a, length), "%s digest '%s'", tag, a);
-        OK(mojolearn_member_digest(family2, state2, b, 65, &length));
+        /* lane CAPI-STATE: served (Python's digest_) or refused in words (text ""), as the estimator's case says */
+        int served = digest_or_refused(est, *family, state, a);
+        (void)digest_or_refused(est, family2, state2, b);
         CHECK(strcmp(a, b) == 0, "%s: two equal fits gave digests %s and %s", tag, a, b);
-        printf("capi_smoke: digest %s %s\n", tag, a);
+        printf("capi_smoke: digest %s %s\n", tag, served ? a : "refused");
     }
     OK(mojolearn_member_free(family2, state2));
     return state;

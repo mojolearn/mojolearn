@@ -205,11 +205,10 @@ static void fam2d_attributes(const char *est, int64_t state) {
 
 /* the fitted digest (identical library): 64 hex digits, printed for the cross-column comparison; *text 65 bytes */
 static void fam2d_digest(const char *est, int64_t family, int64_t state, char *text) {
-    int64_t length = 0;
     text[0] = '\0';
     if (fam2d_mode != MOJOLEARN_MODE_IDENTICAL) return; /* a fast library's state has no digest (devices_case) */
-    OK(mojolearn_member_digest(family, state, text, 65, &length));
-    CHECK(is_hex64(text, length), "%s digest '%s' is not 64 lowercase hex digits", est, text);
+    /* lane CAPI-STATE: served (Python's digest_, 64 hex digits) or refused in words (text ""), as its case says */
+    (void)digest_or_refused(est, family, state, text);
 }
 
 /* a case: NEW by name with `p`, fit, every method and attribute, the digest of two equal fits; the first state is

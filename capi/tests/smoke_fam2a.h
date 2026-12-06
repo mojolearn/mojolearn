@@ -236,15 +236,16 @@ static void fam2a_run(const fam2a_case *k, int64_t column_mode) {
     /* determinism: two equal fits, one digest (identical columns only: a fast state has no digest) */
     if (column_mode == MOJOLEARN_MODE_IDENTICAL) {
         char a[65] = "", b[65] = "";
-        int64_t length = 0, family2 = -1, inputs2 = 0;
-        OK(mojolearn_member_digest(family, state, a, 65, &length));
+        int64_t family2 = -1, inputs2 = 0;
+        /* lane CAPI-STATE: served (Python's digest_) or refused in words, as the estimator's conformance case says */
+        int served = digest_or_refused(k->est, family, state, a);
         int64_t again = fam2a_fit(k, x, cols, y, &family2, &inputs2);
         if (again) {
-            OK(mojolearn_member_digest(family2, again, b, 65, &length));
-            CHECK(strcmp(a, b) == 0 && length == 64, "%s: two equal fits gave digests %s and %s", k->est, a, b);
+            (void)digest_or_refused(k->est, family2, again, b);
+            CHECK(strcmp(a, b) == 0, "%s: two equal fits gave digests %s and %s", k->est, a, b);
             OK(mojolearn_member_free(family2, again));
         }
-        printf("capi_smoke: fam2a digest %s %s\n", k->est, a);
+        printf("capi_smoke: fam2a digest %s %s\n", k->est, served ? a : "refused");
     }
     OK(mojolearn_member_free(family, state));
     /* the refusal, at its stage, with the exact text */

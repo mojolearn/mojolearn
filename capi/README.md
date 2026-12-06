@@ -20,6 +20,7 @@ import core modules; core never imports `capi/`; `capi/` never imports `bindings
 | `tests/conformance.json`, `.h` | GENERATED: the conformance cases every adapter replays |
 | (core) `core/member_schema*.mojo` | the schema: table, packing and stages, methods and attributes by name |
 | (core) `core/member_host_door.mojo` | admission + fit / call + the lifetime rule, named construction: shared with `mojo_api/` |
+| (core) `core/member_digest.mojo` | the fitted digest: Python's `digest_` members from the schema's "digest" (spec C45), shared with `mojo_api/` |
 | (core) `core/member_route_resolve.mojo` | the member routes of the library's column (host or one GPU vendor), no Python, no image |
 | (core) `core/member_route_rule.mojo` | the library's column and mode, and the request rule (device, mode) with its refusal texts (ABI 7) |
 | (core) `core/member_route_rows.mojo` | each routed family's ONE route row, shared with the Python adapter's member doors (ABI 7) |
@@ -240,9 +241,10 @@ No signature of the header grows: every adapter calls only the generic functions
   column and mode ("The libraries" above; tools/ops/capi_build.sh `--target`, `--mode`); `MOJOLEARN_DEVICE_DEFAULT`,
   `MOJOLEARN_MODE_*`, `MOJOLEARN_VENDOR_*`; `mojolearn_core_column(&device, &vendor, &mode)`;
   `mojolearn_member_route_check(family, device, mode)`; `mojolearn_member_capabilities(family, state, &mask, &devices,
-  &modes)`; `mojolearn_member_digest(family, state, buf, cap, &length)` (core/fitted_digest.mojo `fitted_digest_hex`
-  over the state's fitted blocks in name order and a labelled fit's classes_: core/member_host_door.mojo
-  `member_host_digest`; Mojo `Member.digest`, R `fitted_digest()`). Schema: a family file's `"devices"` / `"modes"`
+  &modes)`; `mojolearn_member_digest(family, state, buf, cap, &length)` (core/fitted_digest.mojo `fitted_digest_hex`;
+  since lane CAPI-STATE over the members Python's `digest_` hashes, as the estimator's schema "digest" describes them
+  (spec C45): core/member_digest.mojo `member_digest_hex`, the same string as `model.digest_`, or refused in words;
+  Mojo `Member.digest`, R `fitted_digest()`). Schema: a family file's `"devices"` / `"modes"`
   (the manifest's per-estimator data, `MOJOLEARN_EST_<X>_DEVICES` / `_MODES`), an estimator's `"mode_word"` (the
   scalers' word 5, the forests' word 8, written from the library's mode), an enum's `"fast_spellings"` (the forests'
   inference_engine `auto` is parallel_groves in fast); `device=None` of a state made by name is the library's column,

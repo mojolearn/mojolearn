@@ -65,7 +65,11 @@
         {"name": "var_", "block": "FAMILY+1", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed variance of each feature per class."},
         {"name": "epsilon_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Value added to the variances."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
-      ]
+      ],
+      "digest": {
+        "refused": "AttributeError: GaussianNB has no digest_ through the C library yet: its digest_ hashes every public fitted attribute and the private _const and _raw_var arrays the Python door keeps (bindings/mojolearn/_digest_fields.py EXTRA_BY_NAME), and the C blocks of _const and _raw_var (their dtype, shape and bytes) are not traced into the core schema",
+        "note": "spec C45 (lane CAPI-STATE): owed: read bindings/prep_classify_native_door.mojo's GaussianNB pack for _const / _raw_var (and the public attributes' dtypes: classes_ as a list, epsilon_ a float), map each to a member block or attribute, then replace this refusal with members."
+      }
     },
     {
       "name": "MultinomialNB",

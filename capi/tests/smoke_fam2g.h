@@ -62,13 +62,10 @@ static int64_t fam2g_attr_size(const char *est, int64_t state, const char *name)
     return r * c;
 }
 
-/* the digest of a fitted state (identical mode only), checked to be 64 hex digits */
+/* the digest of a fitted state (identical mode only): 64 hex digits when served, "" when refused in words (lane
+ * CAPI-STATE: capi_smoke.c `digest_or_refused`, as the estimator's conformance case says) */
 static void fam2g_digest(int64_t family, int64_t state, const char *est, char *text) {
-    int64_t length = 0;
-    text[0] = '\0';
-    OK(mojolearn_member_digest(family, state, text, 65, &length));
-    CHECK(is_hex64(text, length), "%s digest '%s' (length %lld) is not 64 lowercase hex digits", est, text,
-          (long long)length);
+    (void)digest_or_refused(est, family, state, text);
 }
 
 /* R^2 of float32 predictions against float32 targets, in float64 (1 - SS_res / SS_tot) */

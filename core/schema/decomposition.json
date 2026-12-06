@@ -121,7 +121,25 @@
         {"name": "n_components_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of components kept."},
         {"name": "n_samples_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
-      ]
+      ],
+      "digest": {
+        "note": "spec C45 (lane CAPI-STATE): Python's digest_ of PCA is its save schema's answer members (bindings/mojolearn/decomposition.py `_native_archive_bridge.register(PCA, ...)`): format, estimator, numeric_mode, svd_solver as given (str), the five float32 arrays as bindings/member_decomposition_boundary_door.mojo `_pca_pack_views` publishes them (components_ (k, d), the rest vectors), noise_variance <f8 [noise_variance_ = SCALARS 0], meta <i8 [n_components_, n_features_in_, n_samples_ (SCALARS 1, 2, 3), whiten (NEW word 5, truthy)].",
+        "members": [
+          {"name": "components", "attribute": "components_", "form": "matrix"},
+          {"name": "estimator", "text_of": "class"},
+          {"name": "explained_variance", "attribute": "explained_variance_", "form": "vector"},
+          {"name": "explained_variance_ratio", "attribute": "explained_variance_ratio_", "form": "vector"},
+          {"name": "format", "text": "mojolearn-pca-1"},
+          {"name": "mean", "attribute": "mean_", "form": "vector"},
+          {"name": "meta", "pack": "I64", "items": [
+            {"block": "SCALARS", "at": 1}, {"block": "SCALARS", "at": 2}, {"block": "SCALARS", "at": 3}, {"word": 5}
+          ]},
+          {"name": "noise_variance", "pack": "F64", "items": [{"block": "SCALARS", "at": 0}]},
+          {"name": "numeric_mode", "text_of": "mode"},
+          {"name": "singular_values", "attribute": "singular_values_", "form": "vector"},
+          {"name": "svd_solver", "text_of": "param", "param": "svd_solver"}
+        ]
+      }
     },
     {
       "name": "TruncatedSVD",
@@ -226,7 +244,19 @@
         {"name": "singular_values_", "block": "FAMILY+4", "shape": "[c]", "dtype": "F32", "doc": "Singular values."},
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
-      ]
+      ],
+      "digest": {
+        "note": "spec C45 (lane CAPI-STATE): Python's digest_ of TruncatedSVD is its save schema's answer members (bindings/mojolearn/decomposition.py `_native_archive_bridge.register(TruncatedSVD, ...)`): format, estimator, numeric_mode, algorithm as given (str), components (k, d) and singular_values float32 as bindings/member_decomposition_boundary_door.mojo `decomposition_member_pack` publishes them, meta <i8 [n_components_, n_features_in_] (SCALARS 0, 1).",
+        "members": [
+          {"name": "algorithm", "text_of": "param", "param": "algorithm"},
+          {"name": "components", "attribute": "components_", "form": "matrix"},
+          {"name": "estimator", "text_of": "class"},
+          {"name": "format", "text": "mojolearn-tsvd-1"},
+          {"name": "meta", "pack": "I64", "items": [{"block": "SCALARS", "at": 0}, {"block": "SCALARS", "at": 1}]},
+          {"name": "numeric_mode", "text_of": "mode"},
+          {"name": "singular_values", "attribute": "singular_values_", "form": "vector"}
+        ]
+      }
     }
   ],
   "stages": "PCA: numeric_mode's type (pca_fit_fields) and spelling (the route), svd_solver, tol, whiten: fit, before X; n_components (its kind read by exact type tests, its int() / float() conversion and its range after the shape checks) and, with svd_solver='randomized' only, power_iteration_normalizer, random_state, n_oversamples, iterated_power: fit_data, after X's shape. TruncatedSVD: tol, algorithm, numeric_mode (the route): fit, before X; n_components and, with algorithm='randomized' only, power_iteration_normalizer, n_iter, n_oversamples, random_state: fit_data. The shape refusals (2 x 2 minimum), the n_components range against X ([1, n_features]; 'mle' needs n_samples >= n_features; 'full' / 'randomized' count limits) are the member's own on every path (core/decomposition_member.mojo:616-764, :853-921). device: construct (the installed keyword)."

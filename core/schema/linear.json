@@ -116,7 +116,18 @@
           "dtype": "I64",
           "doc": "The number of features seen in `fit`."
         }
-      ]
+      ],
+      "digest": {
+        "note": "spec C45 (lane CAPI-STATE): Python's digest_ of LinearRegression is its public fitted attributes (docs/api/DIGEST_FIELDS.md), as bindings/member_linear_boundary_door.mojo `_linear_pack_views` publishes them for one target: coef_ a float32 view (d,) of the COEF block, intercept_ the float SCALARS[0], n_features_in_ an int; input_copied_ is not state (digest_ skips it), _x_mean / _y_mean are private and unlisted. A multi-target fit (coef_ (t, d), intercept_ (t,)) is guarded.",
+        "members": [
+          {"name": "coef_", "attribute": "coef_", "form": "squeeze"},
+          {"name": "intercept_", "attribute": "intercept_", "form": "scalar"},
+          {"name": "n_features_in_", "attribute": "n_features_in_", "form": "scalar"}
+        ],
+        "guards": [
+          {"block": "COEF", "dim": "rows", "equals": 1, "text": "AttributeError: LinearRegression has no digest_ through the C library yet: a multi-target fit's intercept_ (one per target) is not described in the core schema"}
+        ]
+      }
     },
     {
       "name": "Ridge",
@@ -296,7 +307,16 @@
           "dtype": "I64",
           "doc": "The number of features seen in `fit`."
         }
-      ]
+      ],
+      "digest": {
+        "note": "spec C45 (lane CAPI-STATE): Python's digest_ of Ridge is its public fitted attributes (docs/api/DIGEST_FIELDS.md), as bindings/member_linear_boundary_door.mojo `_linear_pack_views` publishes them: coef_ a float32 view of the COEF block, (d,) for one target, (t, d) for t; intercept_ the float SCALARS[0] for one target, a float64 view (t,) of SCALARS[0 .. t) for t (either is '<f8' of shape (t,)); n_features_in_ an int; solver_ the text 'eig' (every Ridge fit of this door); input_copied_ is not state.",
+        "members": [
+          {"name": "coef_", "attribute": "coef_", "form": "squeeze"},
+          {"name": "intercept_", "attribute": "intercept_", "form": "vector"},
+          {"name": "n_features_in_", "attribute": "n_features_in_", "form": "scalar"},
+          {"name": "solver_", "text": "eig"}
+        ]
+      }
     }
   ],
   "stages": "LinearRegression fit_intercept: fit (read before X; truthy, never refused); Ridge alpha / solver / normalize / fit_intercept: fit_xy (`_ridge_public_fit`: X, then y, then these, then the weights); device: construct."

@@ -161,7 +161,9 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   # spec C42 / C43 (lane AUDIT-READER, after section 2.2)
                   "classes_option", "unlabeled",
                   # spec C29 (lane cfix-shared): the values the generic conformance cases construct with
-                  "conformance_construct"}
+                  "conformance_construct",
+                  # spec C45 (lane CAPI-STATE): the members of Python's digest_, for mojolearn_member_digest
+                  "digest"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -202,6 +204,21 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note"}
+# spec C45 (lane CAPI-STATE): an estimator's "digest" (core/member_schema_types.mojo SCHEMA_DIGEST_*; built by
+# core/member_digest.mojo). "members": Python's digest_ members, each one source; "guards": conditions of the whole
+# digest; "refused": the words of an estimator with no members (its owed work)
+DIGEST_KEYS = {"members", "guards", "refused", "note"}
+DIGEST_MEMBER_KEYS = {"name", "text", "text_of", "param", "codes", "attribute", "block", "dtype", "form", "pack",
+                      "items", "classes", "when", "note"}
+DIGEST_ITEM_KEYS = {"word", "word_bits", "word_f32", "block", "at", "dim", "shape", "const", "note"}
+DIGEST_WHEN_KEYS = {"words", "nonzero"}
+DIGEST_GUARD_KEYS = {"block", "at", "dim", "equals", "text"}
+DIGEST_SOURCES = {"text": 0, "class": 1, "mode": 2, "param": 3, "attribute": 4, "block": 5, "pack": 6, "classes": 7}
+DIGEST_FORMS = {"scalar": 0, "vector": 1, "matrix": 2, "squeeze": 3}
+DIGEST_ITEMS = {"word": 0, "word_bits": 1, "word_f32": 2, "at": 3, "dim": 4, "shape": 5, "const": 6}
+DIGEST_DIMS = {"rows": 0, "cols": 1, "size": 2}
+DIGEST_BLOCK_DTYPES = ("F32", "F64", "I32", "I64")
+DIGEST_PACK_DTYPES = ("I64", "F64", "BOOL")
 COND_TESTS = {"in", "not_in", "codes", "not_codes", "truthy", "none", "differs_from_default", "equals", "not_equals",
               "positive", "lt_param", "le_param", "gt_param", "ge_param", "lt", "le", "gt", "ge", "below_rows"}
 
@@ -329,6 +346,13 @@ def core_words():
     for key, code in ESTIMATOR_ROLES.items():
         out["SCHEMA_ESTIMATOR_" + key.upper()] = code
     out["SCHEMA_AS_BOOL"] = AS_DTYPES["BOOL"]  # the table writes it as a number (attribute "as": "BOOL")
+    # spec C45 (lane CAPI-STATE): the digest's words, written as numbers by `digest_lines`
+    for key, code in DIGEST_SOURCES.items():
+        out["SCHEMA_DIGEST_" + ("PARAM_TEXT" if key == "param" else key.upper())] = code
+    for key, code in DIGEST_FORMS.items():
+        out["SCHEMA_DIGEST_FORM_" + key.upper()] = code
+    for key, code in DIGEST_ITEMS.items():
+        out["SCHEMA_DIGEST_ITEM_" + {"at": "BLOCK_AT", "dim": "BLOCK_DIM"}.get(key, key.upper())] = code
     out.update({"SCHEMA_INPUT_X": INPUT_BITS["X"], "SCHEMA_INPUT_Y": INPUT_BITS["y"],
                 "SCHEMA_INPUT_Y_CODES": INPUT_BITS["codes"], "SCHEMA_INPUT_WEIGHTS": INPUT_BITS["sample_weight"],
                 "SCHEMA_INPUT_Y_LABELS": INPUT_BITS["labels"], "SCHEMA_INPUT_CLASSES": INPUT_BITS["classes"],
@@ -1151,6 +1175,8 @@ def check_estimator(e, file_doc):
                         % sorted(fit_words & own))
     for a in e["attributes"]:
         check_attribute(e, a, where)
+    if "digest" in e:
+        check_digest(e, e["digest"], where)
     for what, items in (("method", e["methods"]), ("attribute", e["attributes"])):
         seen = [x.get("name") for x in items if isinstance(x, dict)]
         twice = sorted({n for n in seen if seen.count(n) > 1})
@@ -1274,7 +1300,9 @@ def resolve_aliases(estimators):
         if not isinstance(fixed, dict) or not fixed:
             problem(where, "an alias has fixed_params {param: value} (C9)")
             continue
-        alias = copy.deepcopy({k: v for k, v in parent.items() if not k.startswith("_") or k in (
+        # not the parent's "digest" (spec C45): Python hashes a CPU twin under its PUBLIC class's name
+        # (bindings/mojolearn/_digest_fields.py CANONICAL), which the twin's own C state does not carry: refused
+        alias = copy.deepcopy({k: v for k, v in parent.items() if (not k.startswith("_") and k != "digest") or k in (
             "_family", "_family_name", "_devices", "_modes")})
         alias.update({"name": e["name"], "python": e["python"], "doc": e["doc"], "_file": e["_file"],
                       "_alias": {"of": e["alias_of"], "fixed": dict(fixed)}})
@@ -1346,6 +1374,7 @@ def load():
         for e in estimators:
             e["_methods"] = [method_words(m, abi) for m in e["methods"]]
             e["_attributes"] = [attribute_words(a, abi) for a in e["attributes"]]
+            e["_digest"] = digest_words(e, abi)
     names = [e.get("name") for e in estimators]
     if len(set(names)) != len(names):
         problem("core/schema", "an estimator name appears twice: %s" % sorted(n for n in names if names.count(n) > 1))
@@ -1516,6 +1545,235 @@ def attribute_words(a, abi):
     return ATTR_SOURCES["block"], block, 0, rank, dt(), extra
 
 
+# ---- spec C45 (lane CAPI-STATE): THE DIGEST'S MEMBERS. Python's `digest_` of a class (bindings/fitted_digest_door.mojo)
+# hashes either its save schema's answer members (bindings/mojolearn/_digest_fields.py `answer_steps`) or its public
+# fitted attributes; "digest" names, per member, where the C state holds the same dtype, shape and bytes, so
+# core/member_digest.mojo builds the same `fitted_digest_hex` input and `mojolearn_member_digest` is `digest_`.
+
+
+def _digest_item(e, item, w):
+    """(source, block, index, constant) of one packed element; raises SchemaError."""
+    if not isinstance(item, dict) or not _keys(item, DIGEST_ITEM_KEYS, w):
+        raise SchemaError("an item is an object of %s" % sorted(DIGEST_ITEM_KEYS))
+    kinds = [k for k in ("word", "word_bits", "word_f32", "at", "dim", "shape", "const") if k in item]
+    if len(kinds) != 1:
+        raise SchemaError("an item has exactly one of word / word_bits / word_f32 / at / dim / shape / const, got %s"
+                          % kinds)
+    kind = kinds[0]
+    if kind in ("at", "dim") and "block" not in item:
+        raise SchemaError("an \"%s\" item names its \"block\"" % kind)
+    if kind not in ("at", "dim") and "block" in item:
+        raise SchemaError("only an \"at\" or \"dim\" item names a block")
+    if kind in ("at", "dim"):
+        _block_number(item["block"], None)  # "NAME" / "NAME+k" (its number is the abi's, in `digest_words`)
+    if kind in ("word", "word_bits", "word_f32"):
+        if not _is_int(item[kind]) or not 0 <= item[kind] < e["words"]:
+            raise SchemaError("%s %r is a NEW word of %s (0 .. %d)" % (kind, item[kind], e["name"], e["words"] - 1))
+        return DIGEST_ITEMS[kind], 0, item[kind], 0.0
+    if kind == "at":
+        if not _is_int(item["at"]) or item["at"] < 0:
+            raise SchemaError("at is an element index")
+        return DIGEST_ITEMS["at"], item["block"], item["at"], 0.0
+    if kind == "dim":
+        if item["dim"] not in DIGEST_DIMS:
+            raise SchemaError("dim is rows / cols / size")
+        return DIGEST_ITEMS["dim"], item["block"], DIGEST_DIMS[item["dim"]], 0.0
+    if kind == "shape":
+        if item["shape"] not in ("features", "outputs", "classes"):
+            raise SchemaError("shape is features / outputs / classes")
+        return DIGEST_ITEMS["shape"], 0, SHAPE_QUERIES[item["shape"]], 0.0
+    if not _is_number_word(item["const"]):
+        raise SchemaError("const is a number")
+    return DIGEST_ITEMS["const"], 0, 0, number_of(item["const"])
+
+
+def _digest_member(e, m, w):
+    """The fields of one digest member as a dict (blocks still as their JSON names); raises SchemaError."""
+    if not isinstance(m, dict) or not _keys(m, DIGEST_MEMBER_KEYS, w):
+        raise SchemaError("a member is an object of %s" % sorted(DIGEST_MEMBER_KEYS))
+    if not isinstance(m.get("name"), str) or not m["name"]:
+        raise SchemaError("a member has a \"name\" (the name digest_ hashes it under)")
+    sources = [k for k in ("text", "text_of", "attribute", "block", "pack", "classes") if k in m]
+    if len(sources) != 1:
+        raise SchemaError("member %s has exactly one of text / text_of / attribute / block / pack / classes, got %s"
+                          % (m["name"], sources))
+    out = {"name": m["name"], "text": None, "param": -1, "codes": [], "attribute": -1, "block": None, "dtype": None,
+           "form": DIGEST_FORMS["scalar"], "items": [], "when_words": [], "when_nonzero": True}
+    source = sources[0]
+    if source == "text":
+        if not isinstance(m["text"], str):
+            raise SchemaError("text is the member's constant text")
+        out["source"] = DIGEST_SOURCES["text"]
+        out["text"] = m["text"]
+    elif source == "text_of":
+        if m["text_of"] not in ("class", "mode", "param"):
+            raise SchemaError("text_of is class / mode / param")
+        out["source"] = DIGEST_SOURCES[m["text_of"]]
+        if m["text_of"] == "param":
+            names = [p["name"] for p in e["params"]]
+            if m.get("param") not in names:
+                raise SchemaError("text_of param names a parameter of %s, got %r" % (e["name"], m.get("param")))
+            out["param"] = names.index(m["param"])
+            codes = m.get("codes", [])
+            if not isinstance(codes, list) or not all(isinstance(c, str) for c in codes):
+                raise SchemaError("codes is the list of names by int code")
+            out["codes"] = codes
+        elif "param" in m or "codes" in m:
+            raise SchemaError("param / codes belong to text_of param")
+    elif source == "attribute":
+        names = [a["name"] for a in e["attributes"]]
+        if m["attribute"] not in names:
+            raise SchemaError("attribute %r is not an attribute of %s" % (m["attribute"], e["name"]))
+        out["source"] = DIGEST_SOURCES["attribute"]
+        out["attribute"] = names.index(m["attribute"])
+    elif source == "block":
+        if m.get("dtype") not in DIGEST_BLOCK_DTYPES:
+            raise SchemaError("a block member's dtype is one of %s" % (DIGEST_BLOCK_DTYPES,))
+        _block_number(m["block"], None)
+        out["source"] = DIGEST_SOURCES["block"]
+        out["block"] = m["block"]
+        out["dtype"] = m["dtype"]
+    elif source == "pack":
+        if m["pack"] not in DIGEST_PACK_DTYPES:
+            raise SchemaError("pack is one of %s" % (DIGEST_PACK_DTYPES,))
+        if not isinstance(m.get("items"), list) or not m["items"]:
+            raise SchemaError("a pack member has a nonempty \"items\" list")
+        out["source"] = DIGEST_SOURCES["pack"]
+        out["dtype"] = m["pack"]
+        out["items"] = [_digest_item(e, x, w) for x in m["items"]]
+        out["form"] = DIGEST_FORMS["vector"]
+    else:
+        if m["classes"] is not True:
+            raise SchemaError("classes takes true")
+        out["source"] = DIGEST_SOURCES["classes"]
+        out["form"] = DIGEST_FORMS["vector"]
+    if source in ("attribute", "block"):
+        if m.get("form") not in DIGEST_FORMS:
+            raise SchemaError("an attribute / block member has a form: %s" % " | ".join(DIGEST_FORMS))
+        out["form"] = DIGEST_FORMS[m["form"]]
+    elif "form" in m:
+        raise SchemaError("form belongs to an attribute or block member")
+    if "dtype" in m and source != "block":
+        raise SchemaError("dtype belongs to a block member (an attribute has its own)")
+    if "items" in m and source != "pack":
+        raise SchemaError("items belong to a pack member")
+    if "when" in m:
+        when = m["when"]
+        if not isinstance(when, dict) or not _keys(when, DIGEST_WHEN_KEYS, w + " when"):
+            raise SchemaError("when is {\"words\": [NEW words], \"nonzero\": true | false}")
+        words = when.get("words")
+        if not isinstance(words, list) or not words or not all(_is_int(x) and 0 <= x < e["words"] for x in words):
+            raise SchemaError("when.words lists NEW words of %s" % e["name"])
+        if when.get("nonzero", True) not in (True, False):
+            raise SchemaError("when.nonzero is true (some word nonzero) or false (every word zero)")
+        out["when_words"] = list(words)
+        out["when_nonzero"] = when.get("nonzero", True)
+    return out
+
+
+def check_digest(e, d, where):
+    """Rule zero of an estimator's "digest" (spec C45): its keys, one source per member, the names unique, members or
+    a refusal (never both)."""
+    w = "%s digest" % where
+    if not isinstance(d, dict) or not _keys(d, DIGEST_KEYS, w):
+        return
+    if ("members" in d) == ("refused" in d):
+        problem(w, "a digest has \"members\" or \"refused\" (its owed work), one of them")
+        return
+    if "refused" in d:
+        if not isinstance(d["refused"], str) or not d["refused"].startswith("AttributeError: "):
+            problem(w, "refused is an AttributeError text, as digest_'s refusals")
+        if "guards" in d:
+            problem(w, "a refused digest has no guards")
+        return
+    names = []
+    conditional = []
+    for k, m in enumerate(d["members"] if isinstance(d["members"], list) else []):
+        try:
+            names.append(_digest_member(e, m, "%s member %d" % (w, k))["name"])
+            conditional.append("when" in m)
+        except SchemaError as err:
+            problem("%s member %d" % (w, k), str(err))
+    if not isinstance(d["members"], list) or not d["members"]:
+        problem(w, "members is a nonempty list")
+    # a name may repeat only between members that each have a "when" (the alternatives of one member: a forest's
+    # format with and without the parallel_groves engine); the table keeps the JSON order among them
+    twice = sorted({n for n, c in zip(names, conditional)
+                    if names.count(n) > 1 and not all(cc for nn, cc in zip(names, conditional) if nn == n)})
+    if twice:
+        problem(w, "member names appear twice without a \"when\" on each: %s" % twice)
+    for g in d.get("guards", []):
+        if not isinstance(g, dict) or not _keys(g, DIGEST_GUARD_KEYS, w + " guard"):
+            continue
+        if ("at" in g) == ("dim" in g) or ("at" in g and not _is_int(g["at"])) or \
+                ("dim" in g and g["dim"] not in DIGEST_DIMS):
+            problem(w, "a guard has one of at (an element index) / dim (rows / cols / size)")
+        if not _is_number_word(g.get("equals")) or not isinstance(g.get("text"), str) \
+                or not g["text"].startswith("AttributeError: "):
+            problem(w, "a guard is {block, at | dim, equals, text: an AttributeError text}")
+        try:
+            _block_number(g.get("block"), None)
+        except SchemaError as err:
+            problem(w + " guard", str(err))
+
+
+def digest_words(e, abi):
+    """The table's view of an estimator's "digest" (spec C45): its members IN NAME ORDER (the order `digest_` hashes
+    them: sorted names, bindings/fitted_digest_door.mojo), blocks and dtypes as numbers; the guards; the refusal."""
+    d = e.get("digest") or {}
+    members = sorted((_digest_member(e, m, e["name"]) for m in d.get("members", [])), key=lambda m: m["name"])
+    for m in members:
+        if m["block"] is not None:
+            m["block"] = _block_number(m["block"], abi)
+        if m["dtype"] is not None:
+            m["dtype"] = AS_DTYPES["BOOL"] if m["dtype"] == "BOOL" else abi[m["dtype"]]
+        m["items"] = [(s, _block_number(b, abi) if s in (DIGEST_ITEMS["at"], DIGEST_ITEMS["dim"]) else 0, i, c)
+                      for (s, b, i, c) in m["items"]]
+    guards = [(_block_number(g["block"], abi), g.get("at", 0), DIGEST_DIMS[g["dim"]] if "dim" in g else -1,
+               number_of(g["equals"]), g["text"]) for g in d.get("guards", [])]
+    return {"members": members, "guards": guards, "refused": d.get("refused")}
+
+
+def digest_lines(e, texts):
+    """The generated lines of an estimator's digest (spec C45)."""
+    body = []
+    words = e["_digest"]
+    for k, m in enumerate(words["members"]):
+        v = "d%d" % k
+        body.append("    var %s = SchemaDigestMember(%s, %d)" % (v, mojo_str(m["name"]), m["source"]))
+        if m["text"] is not None:
+            body.append("    %s.text = String(%s)" % (v, mojo_str(m["text"])))
+        if m["param"] >= 0:
+            body.append("    %s.param = %d" % (v, m["param"]))
+        for code in m["codes"]:
+            body.append("    %s.codes.append(String(%s))" % (v, mojo_str(code)))
+        if m["attribute"] >= 0:
+            body.append("    %s.attribute = %d" % (v, m["attribute"]))
+        if m["block"] is not None:
+            body.append("    %s.block = %d" % (v, m["block"]))
+        if m["dtype"] is not None:
+            body.append("    %s.dtype = %d" % (v, m["dtype"]))
+        if m["form"] != DIGEST_FORMS["scalar"]:
+            body.append("    %s.form = %d" % (v, m["form"]))
+        for source, block, index, constant in m["items"]:
+            body.append("    %s.items.append(SchemaDigestItem(%d, %d, %d, %s))" % (v, source, block, index,
+                                                                                    mojo_float(constant)))
+        for word in m["when_words"]:
+            body.append("    %s.when_words.append(%d)" % (v, word))
+        if not m["when_nonzero"]:
+            body.append("    %s.when_nonzero = False" % v)
+        body.append("    e.digest.append(%s^)" % v)
+    for k, (block, at, dim, equals, text) in enumerate(words["guards"]):
+        # `texts.add` gives the constant as "String(NAME)"
+        body.append("    e.digest_guards.append(SchemaDigestGuard(%d, %d, %d, %s, %s))" % (
+            block, at, dim, mojo_float(equals),
+            texts.add("SCHEMA_TEXT_%s_DIGEST_GUARD_%d" % (c_name(e["name"]), k), text)))
+    if words["refused"]:
+        body.append("    e.digest_refused = %s" % texts.add("SCHEMA_TEXT_%s_DIGEST_REFUSED" % c_name(e["name"]),
+                                                            words["refused"]))
+    return body
+
+
 def schema_hash(body):
     """THE SCHEMA HASH: the first 60 bits of the SHA-256 of the canonical JSON (keys sorted, no spaces, UTF-8) of
     the manifest's ADAPTER-VISIBLE body (`manifest_body`), never of the JSON files as written: it changes when and
@@ -1542,6 +1800,7 @@ functions of their arguments, no state (a second image compiling this file in ho
 from std.math import inf, nan
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaMethod, SchemaAttribute, SchemaCond, SchemaForm, SchemaGate,
+    SchemaDigestMember, SchemaDigestItem, SchemaDigestGuard,
 %s
 )
 '''
@@ -2035,6 +2294,7 @@ def estimator_lines(i, e, texts, hooks, finishes):
             body.append("    a%d.text = %s" % (k, texts.add("SCHEMA_TEXT_%s_ATTR_%s_ZERO" % (
                 c_name(e["name"]), _what(a["name"])), extra["zero_text"])))
         body.append("    e.attributes.append(a%d^)" % k)
+    body += digest_lines(e, texts)  # spec C45 (lane CAPI-STATE)
     emit_cond_table(out, e)
     out += body
     out.append("    return e^")
@@ -2491,8 +2751,11 @@ def core_text(path, name):
 
 
 def column_cases(e):
-    """The ABI 7 cases of an estimator (lane CAPI-DEVICES): "digest", "device" and "mode" (see the R template)."""
-    out = {"digest": True}
+    """The ABI 7 cases of an estimator (lane CAPI-DEVICES): "digest", "device" and "mode" (see the R template).
+    "digest" (lane CAPI-STATE, spec C45): True when the schema describes Python's digest_ members, so the C digest
+    is served and equals `digest_`; False: mojolearn_member_digest refuses it in words (never another digest under
+    the same name), and the replay expects that refusal."""
+    out = {"digest": bool((e.get("digest") or {}).get("members"))}
     device = next((p for p in e["params"] if p["type"] == "device"), None)
     if device is not None and not ("_alias" in e and device["name"] in e["_alias"]["fixed"]):
         out["device"] = {"param": device["name"], "stage": device["stage"],

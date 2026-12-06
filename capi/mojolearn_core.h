@@ -400,15 +400,16 @@ int64_t mojolearn_member_free(int64_t family, int64_t state);
 int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask, int64_t *devices,
                                       int64_t *modes);
 
-/* THE FITTED DIGEST (ABI 7): the identity digest of a fitted state, 64 lowercase hex digits (core/fitted_digest.mojo
- * `fitted_digest_hex`, the function `model.digest_` and `python -m mojolearn verify` use) over its fitted blocks (every
- * block mojolearn_member_export gives by index, but the notices, in name order) and, for a classifier fitted on
- * numeric labels, its classes_, under its public class name. Nothing of the device or vendor is hashed: in
- * `identical` mode the same fit gives the same digest on every column. Written into buf with a NUL (cap >= 65);
- * *length 64 (each may be NULL: buf NULL answers the length alone). A buffer too short is refused, nothing written.
- * An unfitted state is refused in the member's words; a state of a FAST library is refused in `digest_`'s words (fast
- * promises no identical bits). The digest FUNCTION is `digest_`'s; its FIELDS are not yet (`digest_` hashes the save
- * schema's answer members under their saved names), so compare C digests with C digests until they are made one. */
+/* THE FITTED DIGEST (ABI 7): the identity digest of a fitted state, 64 lowercase hex digits: the SAME string as
+ * Python's `model.digest_` for the same fit (core/member_digest.mojo `member_digest_hex`, lane CAPI-STATE: the
+ * members `digest_` hashes for the estimator, as its schema's "digest" describes them, through core/fitted_digest.mojo
+ * `fitted_digest_hex`, the function `python -m mojolearn verify` uses), so identity can be checked from any language.
+ * Nothing of the device or vendor is hashed: in `identical` mode the same fit gives the same digest on every column.
+ * Written into buf with a NUL (cap >= 65); *length 64 (each may be NULL: buf NULL answers the length alone). A buffer
+ * too short is refused, nothing written. Refused in words, never another digest: a state of a FAST library (in
+ * `digest_`'s words: fast promises no identical bits); a state made by mojolearn_member_new (no schema estimator);
+ * an estimator whose schema does not describe its digest_ members yet ("<Estimator> has no digest_ through the C
+ * library yet: ..."; the conformance case's `digest` is 0); an unfitted state, in the member's words. */
 int64_t mojolearn_member_digest(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
 
 /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a

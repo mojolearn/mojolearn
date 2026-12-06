@@ -33,12 +33,7 @@ enum { F2B_R = MOJOLEARN_CONFORMANCE_ROWS, F2B_C = MOJOLEARN_CONFORMANCE_COLS, F
 
 static int64_t f2b_mode = -1;
 
-static int f2b_hex64(const char *text, int64_t length) {
-    if (length != 64 || (int64_t)strlen(text) != 64) return 0;
-    for (int i = 0; i < 64; i++)
-        if (!((text[i] >= '0' && text[i] <= '9') || (text[i] >= 'a' && text[i] <= 'f'))) return 0;
-    return 1;
-}
+/* (lane CAPI-STATE: `f2b_hex64` is gone: capi_smoke.c `digest_or_refused` checks a served digest's 64 hex digits) */
 
 /* NEW by name with one parameter (kind MOJOLEARN_VALUE_*; text for a TEXT value) or none (key NULL) */
 static void f2b_new1(const char *est, const char *key, int64_t kind, double number, const char *text,
@@ -82,20 +77,20 @@ static void f2b_digest(const char *est, int64_t family, int64_t state, char *tex
         REFUSED(mojolearn_member_digest(family, state, text, 65, &length), "a fast library's digest");
         return;
     }
-    OK(mojolearn_member_digest(family, state, text, 65, &length));
-    CHECK(f2b_hex64(text, length), "%s digest '%s' is not 64 lowercase hex digits", est, text);
-    printf("capi_smoke: fam2b digest %s %s\n", est, text);
+    /* lane CAPI-STATE: served (Python's digest_) or refused in words, as the estimator's conformance case says */
+    int served = digest_or_refused(est, family, state, text);
+    printf("capi_smoke: fam2b digest %s %s\n", est, served ? text : "refused");
 }
 
 /* a second state with the same parameters, fitted on the same data, has the same digest (identical library) */
 static void f2b_same_digest(const char *est, const char *key, int64_t kind, double number, const char *text,
                             const float *x, int codes, const char *first) {
     if (f2b_mode == MOJOLEARN_MODE_FAST) return;
-    int64_t family = -1, state = 0, length = 0;
+    int64_t family = -1, state = 0;
     char again[65] = {0};
     f2b_new1(est, key, kind, number, text, &family, &state);
     OK(f2b_fit_rc(family, state, x, codes));
-    OK(mojolearn_member_digest(family, state, again, 65, &length));
+    (void)digest_or_refused(est, family, state, again);  /* both empty when the estimator's digest is refused */
     CHECK(strcmp(first, again) == 0, "%s: two equal fits give two digests\n  %s\n  %s", est, first, again);
     OK(mojolearn_member_free(family, state));
 }
@@ -200,11 +195,11 @@ static void f2b_discriminant(void) {
         f2b_digest(lda, family, state, digest);
         OK(mojolearn_member_free(family, state));
         if (f2b_mode != MOJOLEARN_MODE_FAST) {
-            int64_t f2 = -1, s2 = 0, length = 0;
+            int64_t f2 = -1, s2 = 0;
             char again[65] = {0};
             OK(mojolearn_estimator_new_named(lda, 2, k, kk, nn, NULL, tt, NULL, &f2, &s2));
             OK(f2b_fit_rc(f2, s2, x, 1));
-            OK(mojolearn_member_digest(f2, s2, again, 65, &length));
+            (void)digest_or_refused(lda, f2, s2, again);  /* lane CAPI-STATE: served or refused, as its case says */
             CHECK(strcmp(digest, again) == 0, "LDA: two equal fits give two digests");
             OK(mojolearn_member_free(f2, s2));
         }
@@ -338,11 +333,11 @@ static void f2b_kernel_svm(void) {
     f2b_digest(svc, family, state, digest);
     OK(mojolearn_member_free(family, state));
     if (f2b_mode != MOJOLEARN_MODE_FAST) {
-        int64_t f2 = -1, s2 = 0, length = 0;
+        int64_t f2 = -1, s2 = 0;
         char again[65] = {0};
         OK(mojolearn_estimator_new_named(svc, 2, k, kk, nn, NULL, tt, NULL, &f2, &s2));
         OK(f2b_fit_rc(f2, s2, x, 1));
-        OK(mojolearn_member_digest(f2, s2, again, 65, &length));
+        (void)digest_or_refused(svc, f2, s2, again);  /* lane CAPI-STATE: SVC's digest is refused (its case says) */
         CHECK(strcmp(digest, again) == 0, "SVC: two equal fits give two digests");
         OK(mojolearn_member_free(f2, s2));
     }

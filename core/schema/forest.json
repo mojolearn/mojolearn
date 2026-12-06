@@ -693,7 +693,26 @@
           "dtype": "F64",
           "doc": "Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`."
         }
-      ]
+      ],
+      "digest": {
+        "note": "spec C45 (lane CAPI-STATE): Python's digest_ of a random forest is its own digest schema (bindings/mojolearn/_digest_fields.py `forest_steps`, declared for _RandomForestBase in bindings/mojolearn/randomforest.py): format, estimator, device 'gpu' (a constant), the five model arrays as flat vectors (offsets, colid, left_child int32; quesval, leaves float32: xtrees/trees_forest_run.mojo `forest_export_dtype`, the member's FAMILY .. FAMILY+4 blocks, leaves flattened), meta <i8 [n_features_in_, _n_trees, _num_outputs] (SCALARS 0, 1, 3), the class table of a classifier, and with inference_engine='parallel_groves' (NEW word 9; 'auto' is sequential in identical mode) the groves format and numeric_mode.",
+        "members": [
+          {"name": "classes", "classes": true},
+          {"name": "colid", "block": "FAMILY+1", "dtype": "I32", "form": "vector"},
+          {"name": "device", "text": "gpu"},
+          {"name": "estimator", "text_of": "class"},
+          {"name": "format", "text": "mojolearn-randomforest-1", "when": {"words": [9], "nonzero": false}},
+          {"name": "format", "text": "mojolearn-randomforest-1-parallel-groves-1", "when": {"words": [9], "nonzero": true}},
+          {"name": "leaves", "block": "FAMILY+4", "dtype": "F32", "form": "vector"},
+          {"name": "left_child", "block": "FAMILY+3", "dtype": "I32", "form": "vector"},
+          {"name": "meta", "pack": "I64", "items": [
+            {"block": "SCALARS", "at": 0}, {"block": "SCALARS", "at": 1}, {"block": "SCALARS", "at": 3}
+          ]},
+          {"name": "numeric_mode", "text_of": "mode", "when": {"words": [9], "nonzero": true}},
+          {"name": "offsets", "block": "FAMILY", "dtype": "I32", "form": "vector"},
+          {"name": "quesval", "block": "FAMILY+2", "dtype": "F32", "form": "vector"}
+        ]
+      }
     },
     {
       "name": "RandomForestRegressor",
@@ -1343,7 +1362,25 @@
           "dtype": "F64",
           "doc": "Out-of-bag predictions, float64; present when `oob_score=True`."
         }
-      ]
+      ],
+      "digest": {
+        "note": "spec C45 (lane CAPI-STATE): as RandomForestClassifier's (bindings/mojolearn/_digest_fields.py `forest_steps`), without the class table (a regressor holds no classes_).",
+        "members": [
+          {"name": "colid", "block": "FAMILY+1", "dtype": "I32", "form": "vector"},
+          {"name": "device", "text": "gpu"},
+          {"name": "estimator", "text_of": "class"},
+          {"name": "format", "text": "mojolearn-randomforest-1", "when": {"words": [9], "nonzero": false}},
+          {"name": "format", "text": "mojolearn-randomforest-1-parallel-groves-1", "when": {"words": [9], "nonzero": true}},
+          {"name": "leaves", "block": "FAMILY+4", "dtype": "F32", "form": "vector"},
+          {"name": "left_child", "block": "FAMILY+3", "dtype": "I32", "form": "vector"},
+          {"name": "meta", "pack": "I64", "items": [
+            {"block": "SCALARS", "at": 0}, {"block": "SCALARS", "at": 1}, {"block": "SCALARS", "at": 3}
+          ]},
+          {"name": "numeric_mode", "text_of": "mode", "when": {"words": [9], "nonzero": true}},
+          {"name": "offsets", "block": "FAMILY", "dtype": "I32", "form": "vector"},
+          {"name": "quesval", "block": "FAMILY+2", "dtype": "F32", "form": "vector"}
+        ]
+      }
     }
   ],
   "stages": "THE PYTHON TRUTH: device at the constructor (bindings/trees_constructor_native_pack.mojo:107 `trees_device_admit`); EVERY other check at fit, after X and y were admitted (bindings/member_tree_boundary_door.mojo:361 `forest_refresh`: `_check_mode`, `_check_engine`, then `_rf_derive`), i.e. fit_xy; max_features at fit_data. THIS FILE: device construct; inference_engine and the cfg conversions the door makes with Python int() / float() and never through the schema (n_estimators, max_depth, n_bins, min_samples_leaf, min_samples_split, min_impurity_decrease, random_state, n_streams, max_batch_size) fit_xy (lane afam1-c: the C path now refuses them at fit, as Python does); the twelve parameters the forest door checks THROUGH the schema at SCHEMA_STAGE_CONSTRUCT (bindings/trees_public_forest_door.mojo `_rf_check` and `_rf_base`'s oob_score / bootstrap call: criterion, min_weight_fraction_leaf, max_leaf_nodes, oob_score, warm_start, ccp_alpha, class_weight, monotonic_cst, n_jobs, verbose, max_samples, max_leaves) and bootstrap (read by oob_score's requirement in that call) stay construct until the Python pass changes those calls to stage -1 in the same commit that sets them fit_xy here (relabelling them alone would drop the door's checks: `schema_check_on` filters by stage); numeric_mode (appended by `forest_estimator`, checked first at fit) is not in this file until the schema reader reads the decorator's names (afam1-c-RESULT.md SCHEMA READER NEEDS)."

@@ -32,23 +32,15 @@
 
 static int64_t fam2c_column_device = -1, fam2c_column_mode = -1;
 
-static int fam2c_is_hex64(const char *text, int64_t length) {
-    if (length != 64 || (int64_t)strlen(text) != 64) return 0;
-    for (int i = 0; i < 64; i++)
-        if (!((text[i] >= '0' && text[i] <= '9') || (text[i] >= 'a' && text[i] <= 'f'))) return 0;
-    return 1;
-}
-
 /* the fitted digest of a state into `text` (65 bytes) on an identical library, printed; "" on a fast library (a fast
- * state has no digest: devices_case checks that refusal's words) */
+ * state has no digest: devices_case checks that refusal's words) and for an estimator whose digest is refused in
+ * words (lane CAPI-STATE: capi_smoke.c `digest_or_refused`, as its conformance case says; it checks the 64 hex digits
+ * of a served one, so `fam2c_is_hex64` is gone) */
 static void fam2c_digest(const char *est, int64_t family, int64_t state, char *text) {
-    int64_t length = 0;
     text[0] = '\0';
     if (fam2c_column_mode != MOJOLEARN_MODE_IDENTICAL) return;
-    OK(mojolearn_member_digest(family, state, text, 65, &length));
-    CHECK(fam2c_is_hex64(text, length), "%s digest '%s' (length %lld) is not 64 lowercase hex digits", est, text,
-          (long long)length);
-    printf("capi_smoke: fam2c digest %s %s\n", est, text);
+    int served = digest_or_refused(est, family, state, text);
+    printf("capi_smoke: fam2c digest %s %s\n", est, served ? text : "refused");
 }
 
 static int64_t fam2c_fit(int64_t family, int64_t state, const void *y, int64_t y_dtype, int64_t classes) {

@@ -123,8 +123,8 @@ static void fam2e_digest(const char *est, int64_t family, int64_t state, char *t
         text[0] = '\0';
         return;
     }
-    OK(mojolearn_member_digest(family, state, text, 65, &length));
-    CHECK(length == 64 && strlen(text) == 64, "%s digest '%s' (length %lld)", est, text, (long long)length);
+    /* lane CAPI-STATE: served (Python's digest_, 64 hex digits) or refused in words (text ""), as its case says */
+    (void)digest_or_refused(est, family, state, text);
 }
 
 /* every method of the schema on a fitted state (fit itself excepted); `x` the fit's X */

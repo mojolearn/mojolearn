@@ -87,8 +87,6 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES,
     MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_DTYPE_UNSAID,
 )
-from core.fitted_digest import fitted_digest_hex
-from core.native_archive_write import NativeArchiveMember, archive_owned
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_convert import member_convert
@@ -892,117 +890,10 @@ def member_host_labels_restore(plan: MemberPlan, record: MemberSchemaRecord, sta
     return MemberLabels(dtype, held^)
 
 
-# ---- the fitted digest (lane CAPI-DEVICES, ABI 7)
-
-
-def _digest_dtype(dtype: Int) raises -> String:
-    """The archive's dtype word of a member dtype (core/native_archive_write.mojo writes "<f8", "<i8")."""
-    if dtype == MEMBER_F32:
-        return String("<f4")
-    if dtype == MEMBER_F64:
-        return String("<f8")
-    if dtype == MEMBER_I32:
-        return String("<i4")
-    if dtype == MEMBER_I64:
-        return String("<i8")
-    if dtype == MEMBER_U8:
-        return String("|u1")
-    raise Error("RuntimeError: mojolearn core: a fitted block of dtype " + String(dtype) + " has no digest word")
-
-
-def _digest_block_name(block: Int) -> String:
-    """A fitted block's member name: "block" and its MEMBER_BLOCK_* name word in six digits, so the members' NAME
-    order (the digest's order, as `digest_` sorts its fields) is the blocks' numeric order."""
-    var digits = String(block)
-    var name = String("block")
-    for _ in range(6 - digits.byte_length()):  # small-loop(the padding of one six-digit name)
-        name += "0"
-    return name + digits
-
-
-def member_host_digest(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> String:
-    """THE FITTED DIGEST of a member state (lane CAPI-DEVICES, ABI 7: `mojolearn_member_digest`, the Mojo API's
-    `Member.digest`): 64 lowercase hex digits from core/fitted_digest.mojo `fitted_digest_hex` (the digest function
-    `model.digest_` and `python -m mojolearn verify` use; their fields differ, below), over this state's fitted
-    fields in NAME order under the public class name of its kind:
-      * every block the state exports by index (MEMBER_BLOCK_BY_INDEX: exactly what a SAVE writes), named
-        `_digest_block_name(name word)`, its dtype, its shape (rows, cols) and its bytes read in place through the
-        export's view (no copy; the views stay valid until the state's next fit, import or free); the notices block
-        (how the fit ran, not what the model answers) is left out, as `digest_` leaves out the training record;
-      * `classes_`, the sorted classes of a fit on numeric labels the core keeps (core/member_labels.mojo), when it
-        keeps them: they decide what PREDICT answers.
-    Nothing of the route, device or vendor is hashed: the same fit gives the same digest on every column, and the
-    `identical` contract is that it does. An unfitted state is refused by its export, in the member's words.
-    A state of a FAST library is refused in `digest_`'s own words (bindings/fitted_digest_door.mojo: fast promises
-    no identical bits; lane AUDIT-CAPIDEV); a `fast` an identical library answered ran the identical kernels and has
-    its digest.
-    NOT YET THE SAME STRING AS `model.digest_` (lane AUDIT-CAPIDEV, audit-capidev-RESULT.md "THE DIGEST"): the
-    function and the format are the same, the FIELDS are not: `digest_` hashes the class's save schema's answer
-    members under their saved names (bindings/mojolearn/_digest_fields.py `answer_steps`: the format tag, the
-    estimator name, the mode word, the answer parameters and the fitted arrays by attribute name), this the member's
-    exported blocks under `blockNNNNNN`. Identity across adapters is decided on ONE side's digest until the C side
-    hashes the same members (the change written in that RESULT).
-    Once per digest read; never on a fit or a call. The block walk is serial by nature (a handful of exports); the
-    hash is split over the host's cores inside `fitted_digest_hex`."""
-    if plan.route.mode == 0:
-        raise Error("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, "
-            + "so a fast model has no digest")
-    var mask = record.mask
-    var est = member_host_estimator(plan.family, mask)
-    var probe = MemberCall(plan.route, state)
-    probe.block = 0
-    probe.flags = MEMBER_BLOCK_BY_INDEX
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, probe)  # refuses an unfitted state in the member's words
-    var count = probe.out_cols
-    var names = List[String]()
-    var words = List[Int]()
-    var views = List[MemberMatrix]()
-    for i in range(count):  # driver-loop: over the state's fitted blocks (a handful)
-        var call = MemberCall(plan.route, state)
-        call.block = i
-        call.flags = MEMBER_BLOCK_BY_INDEX
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-        if call.block == MEMBER_BLOCK_NOTICES:
-            continue
-        if call.dst.given() and call.dst.home != MEMBER_HOME_HOST:
-            raise Error("RuntimeError: mojolearn core: " + est + " exports block " + String(call.block)
-                + " off the host; its digest reads host words")
-        names.append(_digest_block_name(call.block))
-        words.append(call.block)
-        views.append(call.dst)
-    var labelled = _labelled(record)
-    # the members in NAME order, which is the block words' numeric order (`_digest_block_name` pads six digits):
-    # a handful, ordered by an insertion on the Int words (lane AUDIT-CAPIDEV: no String ordering, no List.insert)
-    var order = List[Int]()
-    for i in range(len(names)):  # small-loop(the state's blocks: insertion by block word)
-        order.append(i)
-        var at = len(order) - 1
-        while at > 0 and words[order[at - 1]] > words[i]:
-            order[at] = order[at - 1]
-            at -= 1
-        order[at] = i
-    var members = List[NativeArchiveMember]()
-    for k in range(len(order)):  # small-loop(the state's blocks, in name order)
-        var view = views[order[k]]
-        var width = view.element_bytes()
-        var rows = view.rows if view.given() else 0
-        var cols = view.cols if view.cols > 0 else 0
-        var first = view.data + view.offset * view.stride * width if rows > 0 else 0
-        var shape: List[Int] = [rows, cols]
-        var strides: List[Int] = [view.stride * width, width]
-        members.append(NativeArchiveMember(names[order[k]].copy(), _digest_dtype(view.dtype), shape^, strides^,
-                                           first, rows * cols * width, width, List[UInt8]()))
-    if labelled:
-        # "classes_" sorts after every "block..." name
-        var n = record.labels[0].count()
-        var bytes = List[UInt8](length=8 * n, fill=0)
-        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=record.labels[0].address())
-        for b in range(8 * n):  # small-loop(the fit's classes, 8 bytes each, once per digest)
-            bytes[b] = src[b]
-        members.append(archive_owned(String("classes_"), _digest_dtype(record.labels[0].dtype),
-                                     List[Int](length=1, fill=n), 8, bytes^))
-    var digest = fitted_digest_hex(est, members)
-    return digest^
+# ---- the fitted digest: core/member_digest.mojo `member_digest_hex` (lane CAPI-STATE). The block digest that was
+# here (`member_host_digest`, lane CAPI-DEVICES: the member's exported blocks under `blockNNNNNN` names) hashed other
+# fields than `model.digest_` under the same name; it is replaced by the digest built from the schema's description of
+# digest_'s own members (spec C44). Code recoverable at 1f1614bf97.
 
 
 def member_host_named_refusal(e: SchemaEstimator) -> String:

@@ -835,6 +835,38 @@ NOT this pass: gp_kernel, split_constraints, index_list, numbers_any (4.2).
   "@self truthy" refuses every value). Reader: core/member_schema.mojo `_requires_range` (value phase, while the
   param is truthy).
 
+### C45 The digest's members (lane CAPI-STATE, 2026-12-06: ONE digest for C and Python)
+- Why: `mojolearn_member_digest` must be the SAME 64 hex digits as Python's `model.digest_` for the same fit, so
+  identity can be checked from any language. Python's digest_ (bindings/fitted_digest_door.mojo) hashes, under the
+  class name and in NAME order, either the save schema's answer members (bindings/mojolearn/_digest_fields.py
+  `answer_steps`, or a class's own digest schema) or the public fitted attributes (and `EXTRA` private fields);
+  `fitted_digest_hex` (core/fitted_digest.mojo) is shared. Which members, and where the C state holds each with the
+  same dtype, shape and bytes, is DATA here; core/member_digest.mojo `member_digest_hex` only reads it.
+- Spelling (estimator): `"digest": {"members": [...], "guards": [...], "note": ...}` or `"digest": {"refused":
+  "AttributeError: <Est> has no digest_ through the C library yet: <the owed work>"}`. No "digest": refused in the
+  generic words (core/member_digest.mojo). An alias (C9) never inherits its parent's digest (Python hashes a CPU twin
+  under its public class's name): refused.
+- A member: `"name"` (the name digest_ hashes) and ONE source: `"text"` (a constant text), `"text_of"`: `"class"` |
+  `"mode"` ("identical") | `"param"` (with `"param"` and optional `"codes"`: the parameter's text as given, else its
+  default; an int given: `codes[int]`), `"attribute"` (an attribute's name, with `"form"`), `"block"` (a whole export
+  block, with `"dtype"` F32 / F64 / I32 / I64 and `"form"`), `"pack"`: I64 / F64 / BOOL with `"items"` (one vector
+  "<i8" / "<f8" / "|b1", shape [n]; an item is `{"word": k}`, `{"word_bits": k}` (a seed's int64 bits),
+  `{"word_f32": k}`, `{"block": B, "at": i}`, `{"block": B, "dim": "rows" | "cols" | "size"}`, `{"shape":
+  "features" | "outputs" | "classes"}` or `{"const": v}`; I64 takes Python's int(), BOOL truthiness), or
+  `"classes": true` (the class table: the fit's numeric labels as int64 / float64, or int64 0 .. k-1 of a fit on
+  codes). `"form"`: scalar [1] | vector [n] | matrix [rows, cols] | squeeze ([cols] for one row, else matrix).
+  Optional `"when": {"words": [k...], "nonzero": true | false}`: present when some (true) / none (false) of those NEW
+  words is nonzero; two members may share a name only when each has a "when" (alternatives).
+- A guard: `{"block": B, "at": i | "dim": ..., "equals": v, "text": "AttributeError: ..."}`: the digest is refused
+  with `text` unless that element / dimension equals v (a fitted form the members do not describe).
+- Table: core/member_schema_types.mojo SchemaDigestMember / SchemaDigestItem / SchemaDigestGuard,
+  SchemaEstimator.digest (IN NAME ORDER; the generator sorts, stable for alternatives), .digest_guards,
+  .digest_refused; the SCHEMA_DIGEST_* words (`core_words_agree` checks them). Conformance: a case's `"digest"` is
+  true exactly when the estimator has members (the C replay expects the digest; else its refusal in words).
+- Reader: a state made by name only (a raw `mojolearn_member_new` state has no schema estimator: refused); a fast
+  state is refused in digest_'s words first; an unfitted one by its export. Python's digest_ and verify are
+  unchanged (nothing under bindings/ reads this).
+
 Also (lane AUDIT-READER, no new spelling): attribute "list_from": k -> source SCHEMA_ATTR_LIST_FROM 14 with arg0 = k
 (A6); attribute "as": "BOOL" is SCHEMA_AS_BOOL -2 (as GEN writes it); A5 query_param is pass 2 (4.1: a param read
 per query packs per call into call.params; until then its NEW word); A9 EllipticEnvelope.score is method "score":

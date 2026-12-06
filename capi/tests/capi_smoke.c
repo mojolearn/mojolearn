@@ -1301,20 +1301,50 @@ static int is_hex64(const char *text, int64_t length) {
     return 1;
 }
 
+/* lane CAPI-STATE (spec C45): the C digest is Python's digest_ for an estimator whose schema describes digest_'s
+ * members (its conformance case's `digest` 1), and refused in words for every other one (`digest` 0), never another
+ * digest under the same name. The words every such refusal carries after the estimator's name: */
+#define DIGEST_REFUSED_WORDS "has no digest_ through the C library yet"
+
+/* the conformance case of the estimator named `est` (NULL: none) */
+static const mojolearn_conformance_case *case_of_estimator(const char *est) {
+    for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++)
+        if (strcmp(MOJOLEARN_CONFORMANCE[c].estimator, est) == 0) return &MOJOLEARN_CONFORMANCE[c];
+    return NULL;
+}
+
+/* the digest of a fitted state of `est` (identical library) into text (65 bytes): 1 and 64 lowercase hex digits when
+ * its case says the digest is served, else 0 and the refusal in its words checked (text left empty). Every smoke
+ * part that reads a digest goes through here, so a served estimator must answer and a refused one must refuse. */
+static int digest_or_refused(const char *est, int64_t family, int64_t state, char *text) {
+    int64_t length = 0;
+    const mojolearn_conformance_case *k = case_of_estimator(est);
+    CHECK(k != NULL, "%s has no conformance case (its digest is served or refused by its case)", est);
+    text[0] = '\0';
+    if (k != NULL && !k->digest) {
+        REFUSED(mojolearn_member_digest(family, state, text, 65, &length), "a digest the schema does not describe");
+        CHECK(strstr(last_error(), DIGEST_REFUSED_WORDS) != NULL, "%s digest refusal: %s", est, last_error());
+        text[0] = '\0';
+        return 0;
+    }
+    OK(mojolearn_member_digest(family, state, text, 65, &length));
+    CHECK(is_hex64(text, length), "%s digest '%s' (length %lld) is not 64 lowercase hex digits", est, text,
+          (long long)length);
+    return 1;
+}
+
 /* fit the case's estimator by name with its defaults and its construct values (C29 conformance_construct: a fixed
  * seed for MLP*, a shape for CNNClassifier, ...) on its fixture as its fit takes it (`case_fit_of`), its digest into
- * text (65 bytes); the state is freed */
+ * text (65 bytes; empty when the case's digest is refused, in words); the state is freed */
 static void fixture_digest(const mojolearn_conformance_case *k, char *text) {
-    int64_t family = -1, state = 0, length = 0;
+    int64_t family = -1, state = 0;
     text[0] = '\0';
     case_named v;
     case_values(k, NULL, 0, 0.0, 0, NULL, &v);
     OK(case_new(k, &v, &family, &state));
     case_fit fit = case_fit_of(k);
     OK(case_fit_call(family, state, &fit, 0, NULL, NULL, NULL));
-    OK(mojolearn_member_digest(family, state, text, 65, &length));
-    CHECK(is_hex64(text, length), "%s digest '%s' (length %lld) is not 64 lowercase hex digits", k->estimator, text,
-          (long long)length);
+    (void)digest_or_refused(k->estimator, family, state, text);
     OK(mojolearn_member_free(family, state));
 }
 
@@ -1378,7 +1408,9 @@ static void devices_case(void) {
         fixture_digest(k, a);
         fixture_digest(k, b);
         CHECK(strcmp(a, b) == 0, "%s: two equal fits gave digests %s and %s", est, a, b);
-        printf("capi_smoke: digest %s %s\n", est, a);
+        /* served: the string Python's digest_ of the same fit gives (lane CAPI-STATE; the RESULT's comparison
+         * snippet); refused: the case's refusal, in words */
+        printf("capi_smoke: digest %s %s\n", est, k->digest ? a : "refused");
     }
     /* the digest's refusals: a short buffer (nothing written), an unfitted state; the length alone with buf NULL */
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));

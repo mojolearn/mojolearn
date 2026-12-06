@@ -106,7 +106,18 @@
         {"name": "retcode_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
-      ]
+      ],
+      "digest": {
+        "note": "spec C45 (lane CAPI-STATE): Python's digest_ of LogisticRegression is its save schema's answer members (bindings/mojolearn/linear_model.py `_native_archive_bridge.register(LogisticRegression, ...)`): format, estimator, numeric_mode, w (`_w`: a float32 view (count,) of the FAMILY block, bindings/member_logistic_boundary_door.mojo `logistic_pack_views`), classes (the class table: int64 for integer labels, float64 for real ones; a fit on codes 0 .. k-1: int64 0 .. k-1), meta <i8 [n_features_in_ (SCALARS 3, as the door publishes it), fit_intercept (NEW word 1, truthy)].",
+        "members": [
+          {"name": "classes", "classes": true},
+          {"name": "estimator", "text_of": "class"},
+          {"name": "format", "text": "mojolearn-logistic-1"},
+          {"name": "meta", "pack": "I64", "items": [{"block": "SCALARS", "at": 3}, {"word": 1}]},
+          {"name": "numeric_mode", "text_of": "mode"},
+          {"name": "w", "block": "FAMILY", "dtype": "F32", "form": "vector"}
+        ]
+      }
     },
     {
       "name": "QNRegressor",
