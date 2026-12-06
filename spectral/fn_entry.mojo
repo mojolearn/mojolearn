@@ -135,7 +135,8 @@ def _coo_of_csr(address: Int, dtype: Int, rows: Int, cols: Int, mut row_words: L
 
 
 def _square_text(rows: Int, cols: Int) -> String:
-    return ("mojolearn SpectralEmbedding: with affinity='precomputed', X must be a square affinity matrix or a SciPy "
+    # lane AUDIT-W2-CORE: the refusal carries Python's exception class word (ValueError)
+    return ("ValueError: mojolearn SpectralEmbedding: with affinity='precomputed', X must be a square affinity matrix or a SciPy "
         + "sparse matrix, got shape (" + String(rows) + ", " + String(cols) + ")")
 
 
@@ -207,9 +208,10 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
         # precomputed affinities are refused by the member's own non-finite tests. One parallel scan per call.
         if (affinity == _AFF_RBF or affinity == _AFF_NN) and n * cols > 0:
             if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data), n * cols):
+                # lane AUDIT-W2-CORE: the refusals carry Python's exception class word (ValueError)
                 if affinity == _AFF_RBF:
-                    raise Error("X: input must be finite; NaN/inf are unsupported")
-                raise Error("mojolearn SpectralEmbedding: X contains NaN or infinity")
+                    raise Error("ValueError: X: input must be finite; NaN/inf are unsupported")
+                raise Error("ValueError: mojolearn SpectralEmbedding: X contains NaN or infinity")
     var call = member_new(plan)
     try:
         call.x = x
