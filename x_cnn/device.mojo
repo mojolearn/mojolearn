@@ -221,7 +221,8 @@ struct _CnnContext(Defaultable, Movable):
 comptime _XCNN_STAGE_POOL = "MojolearnDownloadStagesXCnnIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDownloadStagesXCnnFastV1"
 # lane fb15-sync-counts: V4 / layout version 2 (the parameter-block cache fields)
 comptime _CTX_NAME = "MojolearnXCnnContextIdenticalV5" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXCnnContextFastV5"
-comptime X_CNN_CONTEXT = SharedSlot[_CnnContext, _CTX_NAME, 3]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime X_CNN_CONTEXT = SharedSlot[_CnnContext, _CTX_NAME, 5]
 
 
 def cnn_ctx() raises -> DeviceContext:

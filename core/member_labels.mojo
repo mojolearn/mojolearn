@@ -58,7 +58,7 @@ from core.admitted_refusals import admitted_finite_wording
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_convert import member_fits, member_convert, MEMBER_NARROW_TEXT
-from core.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
+from core.str_labels_native_run import StrTable, StrClasses, str_classes, _str_unique_native, _str_codes_native
 
 #: `call.classes` of a FIT (and of a SCORE) through core/member_host_door.mojo: y holds the caller's labels
 #: (float32, float64, int32 or int64 numbers, or TEXT), which the core encodes (capi MOJOLEARN_CLASSES_LABELS mirrors it).

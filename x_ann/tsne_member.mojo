@@ -138,7 +138,8 @@ struct TsneMemberStore(Defaultable, Movable):
 
 
 # V2: slot saved (lane cfix-e); V3: slot loop, loop_kept (pass 3, lane M-MANI: `fit_loop_`)
-comptime _STORE = SharedSlot[TsneMemberStore, "MojolearnTsneMemberStoreV3", 3]
+# V4 (lane fix-slots, 2026-12-06): lane M-MANI (`loop`, `loop_kept`) moved the layout from the recorded V2 / 3; name and version both 4
+comptime _STORE = SharedSlot[TsneMemberStore, "MojolearnTsneMemberStoreV4", 4]
 comptime _SlotPtr = MutPointer[TsneMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

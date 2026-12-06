@@ -59,7 +59,7 @@ splitter's get_n_splits of a non-integral n_splits (Python answers the float as 
 row count passes an int64.
 
 SECOND BINARY: compiled into the C library only (it reads the C state table and lane E0's META rows); its state store
-is a process slot by name, `MojolearnSplitMemberStoreV1`, of which a second copy in another C library is a second
+is a process slot by name, `MojolearnSplitMemberStoreV2`, of which a second copy in another C library is a second
 store with its own handles (a handle of the other library is refused by the generation check of its own store and by
 `split_spec_of_handle`'s library check). Nothing here publishes a member entry.
 
@@ -666,7 +666,8 @@ struct SplitMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SplitMemberStore, "MojolearnSplitMemberStoreV1", 2]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime _STORE = SharedSlot[SplitMemberStore, "MojolearnSplitMemberStoreV2", 2]
 comptime _SlotPtr = MutPointer[SplitMemberSlot, MutUntrackedOrigin]
 
 
