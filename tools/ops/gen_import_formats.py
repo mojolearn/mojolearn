@@ -212,9 +212,11 @@ def _check_hf(doc, where):
         mt = r.get("model_type")
         if not isinstance(mt, str) or not NAME_RE.match(mt):
             problem(w, "model_type %r is not a lower-case name" % (mt,))
-        elif mt in seen:
-            problem(w, "model_type %r is given twice" % mt)
-        seen.add(mt)
+        else:
+            # audit FORMATS: only a valid name is added (a list value raised TypeError here instead of a problem)
+            if mt in seen:
+                problem(w, "model_type %r is given twice" % mt)
+            seen.add(mt)
         for k in ("tokenizer", "note"):
             if not _text(r.get(k)):
                 problem(w, "%s is not a non-empty text" % k)
@@ -245,9 +247,10 @@ def _check_weights(doc, where):
             continue
         if not isinstance(r.get("dtype"), str) or not DTYPE_RE.match(r["dtype"]):
             problem(wr, "dtype %r is not an upper-case safetensors dtype name" % (r.get("dtype"),))
-        elif r["dtype"] in seen:
-            problem(wr, "dtype %r is given twice" % r["dtype"])
-        seen.add(r.get("dtype"))
+        else:
+            if r["dtype"] in seen:
+                problem(wr, "dtype %r is given twice" % r["dtype"])
+            seen.add(r["dtype"])
         if not _text(r.get("typestr")):
             problem(wr, "typestr is not a non-empty text")
         for k in ("view", "storage"):
@@ -265,14 +268,16 @@ def _check_tokenizers(doc, where):
             continue
         if not isinstance(r.get("name"), str) or not NAME_RE.match(r["name"]):
             problem(w, "name %r is not a lower-case name" % (r.get("name"),))
-        elif r["name"] in names:
-            problem(w, "name %r is given twice" % r["name"])
-        names.add(r.get("name"))
+        else:
+            if r["name"] in names:
+                problem(w, "name %r is given twice" % r["name"])
+            names.add(r["name"])
         if not _is_int(r.get("code")) or r["code"] < 0:
             problem(w, "code is not a non-negative int")
-        elif r["code"] in codes:
-            problem(w, "code %d is given twice" % r["code"])
-        codes.add(r.get("code"))
+        else:
+            if r["code"] in codes:
+                problem(w, "code %d is given twice" % r["code"])
+            codes.add(r["code"])
         spelled = r.get("spellings")
         if not isinstance(spelled, list) or not spelled:
             problem(w, "spellings is not a non-empty list")

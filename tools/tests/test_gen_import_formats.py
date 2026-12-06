@@ -80,6 +80,10 @@ def test_stale_check_names_each_stale_file(tmp_path, capsys):
     ("onnx_ops", lambda d: d["ops"][0].pop("subset"), "needs its subset"),
     ("hf_architectures", lambda d: d["fixed_today"].update(rope_base=1.0), "is not an interface option"),
     ("weight_formats", lambda d: d["safetensors"]["dtypes"][0].pop("storage"), "lacks the key 'storage'"),
+    # audit FORMATS: a value of the wrong JSON shape is a problem, never a TypeError (a list is unhashable)
+    ("tokenizers", lambda d: d["patterns"][0].update(name=["gpt2"], code=[0]), "is not a lower-case name"),
+    ("hf_architectures", lambda d: d["families"][0].update(model_type=["llama"]), "is not a lower-case name"),
+    ("weight_formats", lambda d: d["safetensors"]["dtypes"][0].update(dtype=["F32"]), "is not an upper-case"),
 ])
 def test_rule_zero_refuses(tmp_path, capsys, kind, change, words):
     root = _tree(tmp_path)
