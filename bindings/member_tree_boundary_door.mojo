@@ -42,11 +42,11 @@ from bindings.py_balanced import py_setattr
 from bindings.trees_public_forest_door import (
     forest_kind, forest_refresh, forest_capture_mode, forest_config, forest_prediction_engine,
     forest_effective_mode, forest_dt_random_inner, forest_dt_random_adopt, _target_check, _report_engine, _engine,
-    _is_bool, _truthy, _widen, forest_key,
+    _is_bool, _truthy, _widen, forest_key, forest_has_constructor_parameters,
 )
 from bindings.trees_public_score_door import trees_shape_of, _score_codes, _score_values
 from core.forest_config_run import FOREST_FEATURES_REFUSED, _bootstrap_rows
-from xtrees.trees_forest_run import _y_rows_check, trees_check_features
+from xtrees.trees_forest_run import _y_rows_check, trees_check_features, forest_export_selection
 from core.forest_predict_run import (
     ForestState, FOREST_ROUTE_RESIDENT, FOREST_ROUTE_SEQUENTIAL, forest_labels_route, forest_route,
 )
@@ -54,7 +54,7 @@ from core.forest_calls import xf_caps
 from core.forest_fit_request import XF_CAP_DEVICE_SCAN, XF_CAP_ORDERED_RESIDENT
 from core.forest_member_run import (
     FM_FLAG_FIT_LOOP, FM_FLAG_ONE_CLASS, FM_FLAG_FIT_DST, FM_FLAG_TREE_START, FM_BLOCK_FIT_LOOP, FM_BLOCK_OOB_SCORE, FM_WORD_IMPORTANCES,
-    FM_BLOCK_SNAPSHOT,
+    FM_BLOCK_SNAPSHOT, FM_FLAG_EXPORT_VERIFY,
 )
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from core.member_notices import member_notices_take
@@ -63,7 +63,7 @@ from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_X_F_ORDER,
 )
-from bindings.forest_member_common_boundary_door import forest_member_route, forest_member_words
+from bindings.forest_member_common_boundary_door import forest_member_route, forest_member_words, forest_member_saved_words
 
 from bindings.member_owner_unpack import MemberOwner
 from core.member_abi import MemberPlan
@@ -487,6 +487,12 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
         destinations[0] = Int64(trees_address(importance))
     if oob != 0 or importances:
         flags |= FM_FLAG_FIT_DST
+    # `MOJOLEARN_FOREST_EXPORT` ('into', the default, or the diagnostic 'verify'; anything else refused), read once
+    # per fit where the door read it, after its UNPACK and before the fit (7b019d6288^ trees_public_forest_door.mojo
+    # `_launch_on`): wave 4d dropped it, so a bad value fitted silently and 'verify' compared nothing (lane
+    # TFIX2-TREES). The member compares the export under FM_FLAG_EXPORT_VERIFY.
+    if forest_export_selection() == "verify":
+        flags |= FM_FLAG_EXPORT_VERIFY
     # RUN: NEW + FIT (the previous fit's state goes first: one fitted state per model).
     member_held_drop(model)
     var call = member_new(plan)
@@ -580,10 +586,18 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
         for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
             if py_type(py_item(fields, names[i])) is not array_class:
                 raise Error("forest model arrays must have their original flat dtypes")
-    var owner = MemberOwner()
-    if not forest_member_admit_common(model, plan.kind, _forest_prefix(kind), context, owner, caller_rows=True):
-        raise Error("RuntimeError: mojolearn: this forest has no member configuration")
-    plan.params = owner.plan.params.copy()
+    if forest_has_constructor_parameters(fields, py_type(model)):
+        var owner = MemberOwner()
+        if not forest_member_admit_common(model, plan.kind, _forest_prefix(kind), context, owner, caller_rows=True):
+            raise Error("RuntimeError: mojolearn: this forest has no member configuration")
+        plan.params = owner.plan.params.copy()
+    else:
+        # An inference-only archive (a loaded model: no constructor parameters) predicts on an IMPORTED state,
+        # which reads only the head words (kind, layout, tier, engine), as the old door's predict read only the
+        # fitted fields (7b019d6288^ trees_public_forest_door.mojo `_stage`). Its admission asked for the
+        # constructor parameters and refused every predict of a loaded forest (wave 4d, 7b019d6288; lane
+        # TFIX2-TREES). Fit, get_params and cloning still refuse it in their own words.
+        plan.params = forest_member_saved_words(0.0 if classifier else 1.0, et, groves)
     plan.params[8] = 1.0 if mode == "fast" else 0.0
     plan.params[9] = 1.0 if groves else 0.0
     # THE BORROWED BLOCKS (wave 7b TREE-D D4; core/forest_member_run.mojo FM_FLAG_BORROW): a model that holds no

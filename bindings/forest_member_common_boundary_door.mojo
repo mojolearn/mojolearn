@@ -260,6 +260,35 @@ def _rf_schema_words(config: ForestConfig, classifier: Bool, engine: String) rai
     return packed.words.copy()
 
 
+def forest_member_saved_words(kind_word: Float64, et: Bool, groves: Bool) -> List[Float64]:
+    """MEMBER_OP_NEW words of a state that only IMPORTS a saved forest and predicts (core/forest_member_run.mojo:
+    a state reads its parameter slots only at FIT): `kind_word` (0 / 1 a public classifier / regressor, 2 / 3 a
+    HostForest's), the layout, unread fit settings, the identical tier (word 8 = 0; the caller sets the fast
+    tier), the engine (word 9), no importance or out-of-bag fit, three empty parameter slots. Once per hold
+    miss. One body for HostForest's admission (kinds 2 / 3) and an inference-only public archive's hold
+    (bindings/member_tree_boundary_door.mojo `_tree_hold`, kinds 0 / 1; lane TFIX2-TREES)."""
+    var slots = 3
+    var words = List[Float64](capacity=FM_HEAD + 3 * slots)
+    words.append(kind_word)
+    words.append(1.0 if et else 0.0)
+    words.append(-1.0)
+    words.append(0.0)
+    words.append(0.0)
+    words.append(0.0)
+    words.append(0.0)
+    words.append(0.0)
+    words.append(0.0)
+    words.append(1.0 if groves else 0.0)
+    words.append(0.0)  # word 10 (FM_WORD_IMPORTANCES)
+    words.append(0.0)  # word 11 (FM_WORD_OOB)
+    words.append(Float64(slots))  # word 12 (FM_WORD_SLOTS)
+    for _ in range(slots):  # small-loop(slots): the three unread parameter slots
+        words.append(0.0)
+        words.append(0.0)
+        words.append(1.0)
+    return words^
+
+
 def forest_member_host_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
     """UNPACK of a saved HostForest (kind 2 of the mark; see the module docstring). False (the caller keeps
     its old path) for an instance that carries no saved forest."""
@@ -286,26 +315,7 @@ def forest_member_host_admit(model: PythonObject, context: PythonObject, mut own
         owner.plan.family = MEMBER_FAMILY_EXTRA_TREES
     # The predict-only words: kind, layout, then unread fit settings, the identical tier (word 8 = 0), the
     # saved engine (word 9), no importance or out-of-bag fit, three empty parameter slots.
-    var slots = 3
-    var words = List[Float64](capacity=FM_HEAD + 3 * slots)
-    words.append(2.0 if classifier else 3.0)
-    words.append(1.0 if et else 0.0)
-    words.append(-1.0)
-    words.append(0.0)
-    words.append(0.0)
-    words.append(0.0)
-    words.append(0.0)
-    words.append(0.0)
-    words.append(0.0)
-    words.append(1.0 if String(py=engine) == "parallel_groves" else 0.0)
-    words.append(0.0)  # word 10 (FM_WORD_IMPORTANCES)
-    words.append(0.0)  # word 11 (FM_WORD_OOB)
-    words.append(Float64(slots))  # word 12 (FM_WORD_SLOTS)
-    for _ in range(slots):  # small-loop(slots): the three unread parameter slots
-        words.append(0.0)
-        words.append(0.0)
-        words.append(1.0)
-    owner.plan.params = words^
+    owner.plan.params = forest_member_saved_words(2.0 if classifier else 3.0, et, String(py=engine) == "parallel_groves")
     owner.pins = Python.tuple(native, run)
     return True
 

@@ -198,6 +198,17 @@ def forest_kind(model: PythonObject, context: PythonObject) raises -> String:
 # (bindings/trees_route_boundary_door.mojo `trees_device_admit`).
 
 
+def forest_has_constructor_parameters(fields: PythonObject, cls: PythonObject) raises -> Bool:
+    """False for an inference-only forest archive (a loaded model: `_has_constructor_parameters` false on the
+    instance, else on its class): it predicts, and refuses get_params, cloning and refitting
+    (`forest_get_params`). Two dictionary reads, once per call of the caller."""
+    var nk = trees_keys()
+    var has = py_get(fields, nk[].k__has_constructor_parameters)
+    if has is None:
+        has = py_get(_class_fields(cls), nk[].k__has_constructor_parameters, PythonObject(False))
+    return _truthy(has)
+
+
 def forest_get_params(model: PythonObject, context: PythonObject) raises -> PythonObject:
     """`ForestProtocol.get_params()`: the stored constructor parameters, by
     name, with its two refusals."""
@@ -213,10 +224,7 @@ def forest_get_params(model: PythonObject, context: PythonObject) raises -> Pyth
                             + "their parameters before cloning or refitting")
             break
     var fields = py_fields(model)
-    var has = py_get(fields, nk[].k__has_constructor_parameters)
-    if has is None:
-        has = py_get(_class_fields(cls), nk[].k__has_constructor_parameters, PythonObject(False))
-    if not _truthy(has):
+    if not forest_has_constructor_parameters(fields, cls):
         raise Error("This inference-only forest archive has no constructor "
                     + "parameters; construct a new estimator for cloning/refitting")
     var names = cls._parameter_names

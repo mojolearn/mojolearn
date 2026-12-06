@@ -25,7 +25,7 @@ from std.memory import bitcast
 from bindings.py_balanced import py_get, py_item, py_contains, py_call
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
 from bindings.host_tree_native_door import host_tree_prepare, host_tree_fields, host_tree_key, host_tree_array
-from bindings.member_forest_host_public_door import host_forest_public_operation
+from bindings.member_forest_host_public_door import host_forest_public_operation, host_tree_trees_context
 from bindings.host_input_native_door import host_tree_input
 from bindings.host_array_native_pack import host_archive_typed
 from bindings.classical_arrays_door import classical_input, classical_address
@@ -71,7 +71,7 @@ def _host_lend_table(arrays: PythonObject, host: PythonObject, held_arrays: Pyth
 
 
 def _host_hold(model: PythonObject, fields: PythonObject, text: PythonObject, category_map: PythonObject,
-    host: PythonObject, context: PythonObject) raises -> MemberHeldView:
+    host: PythonObject) raises -> MemberHeldView:
     """The held kind-5 state of `model`, or one imported once from its fields and kept (module note).
     THE LENT PARSE (wave 7b TREE-D D3): the state reads the parse HostGBDT holds in `_arrays` (its constructor's,
     or a loader's / unpickle's) by address, as the old door did per call; it holds no copy of the text and never
@@ -91,6 +91,9 @@ def _host_hold(model: PythonObject, fields: PythonObject, text: PythonObject, ca
     var held = member_held_object_view(model, host, host, keys, words)
     if held.published:
         return held^
+    # The tree connection context, on a miss only (bindings/member_forest_host_public_door.mojo
+    # `host_tree_trees_context`; TFIX2-TREES: the classical context passed before carries no tree CPU route).
+    var context = host_tree_trees_context(host)
     var owner = gbdt_host_public_plan(model, context, host_tree_key(host))
     var held_arrays = Python.list()
     var table = _host_lend_table(arrays, host, held_arrays, bias)
@@ -110,16 +113,16 @@ def _host_hold(model: PythonObject, fields: PythonObject, text: PythonObject, ca
     return held^
 
 
-def host_gbdt_public_operation(model: PythonObject, operation: String, args: PythonObject, host: PythonObject,
-    context: PythonObject) raises -> PythonObject:
+def host_gbdt_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    host: PythonObject) raises -> PythonObject:
     """`host_tree_predict` / `host_tree_proba` / `host_tree_vote` of a host tree model (`host` the host tree
-    context, `context` the connection context): a HostGBDT's on the Gbdt member, a HostForest's on the Forest
-    member (wave 4h)."""
+    context; the tree connection context is read from it on a hold miss): a HostGBDT's on the Gbdt member, a
+    HostForest's on the Forest member (wave 4h)."""
     host_tree_prepare(args, host)
     var fields = host_tree_fields(model, host)
     var nk = host_tree_archive_keys()
     if not py_contains(fields, nk[].k__arrays):
-        return host_forest_public_operation(model, fields, operation, args, host, context)
+        return host_forest_public_operation(model, fields, operation, args, host)
     var probability = operation == "host_tree_proba"
     var flags = 0
     if probability:
@@ -149,7 +152,7 @@ def host_gbdt_public_operation(model: PythonObject, operation: String, args: Pyt
         rows = xc.rows
         cols = xc.cols
         flags |= GB_FLAG_X_COLUMN_MAJOR | GB_FLAG_X_CODED
-        var held = _host_hold(model, fields, text, category_map, host, context)
+        var held = _host_hold(model, fields, text, category_map, host)
         var out = _host_run(held, x_address, rows, cols, dim, flags, probability, host)
         _ = xc^  # the coded block lives through the member call
         return out
@@ -159,7 +162,7 @@ def host_gbdt_public_operation(model: PythonObject, operation: String, args: Pyt
     if cols != fitted_width:
         raise Error("X feature count differs from the fitted GBDT model")
     x_address = Int(py=classical_address(x))
-    var held = _host_hold(model, fields, text, category_map, host, context)
+    var held = _host_hold(model, fields, text, category_map, host)
     var out = _host_run(held, x_address, rows, cols, dim, flags, probability, host)
     _ = x^  # the admitted input lives through the member call
     return out
