@@ -548,3 +548,50 @@ def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut 
         host_parallelize(_rows, tasks)
     _ = len(labels.words)  # read through `table` above
     _ = len(codes)
+
+
+def member_labels_decode_columns(labels: List[MemberLabels], codes: Int, dst: Int, dst_dtype: Int, rows: Int,
+                                 cols: Int, column_major: Bool, codes_dtype: Int) raises:
+    """A MULTI-OUTPUT predict (MultiOutputClassifier; audit-p3-e0b SHARED NEED F1, lane p3-e0b's text): column j of the
+    `rows` x `cols` codes decoded with `labels[j]` into the caller's dst. Each column decoded once into an outputs x
+    rows float64 table (`member_labels_decode_rows` of one column, row tasks inside), then ONE transposing convert into
+    the caller's dtype and layout. Once per predict."""
+    var element = 8 if codes_dtype == MEMBER_I64 else 4
+    var column = List[UInt8](length=max(rows * element, 1), fill=UInt8(0))
+    var table = List[Float64](length=max(rows * cols, 1), fill=0.0)
+    for j in range(cols):  # driver-loop: over the outputs (one column decode each)
+        member_convert(codes + j * element, codes_dtype, cols, Int(column.unsafe_ptr()), codes_dtype, rows, 1, False)
+        member_labels_decode_rows(labels[j], Int(column.unsafe_ptr()), Int(table.unsafe_ptr()) + 8 * j * rows,
+                                  MEMBER_F64, rows, 1, False, codes_dtype)
+    _ = len(column)
+    member_convert(Int(table.unsafe_ptr()), MEMBER_F64, rows, dst, dst_dtype, cols, rows, not column_major)
+    _ = len(table)
+
+
+def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est: String,
+                                mut codes: List[Int32]) raises:
+    """A multi-output SCORE's y (rows x outputs labels) as each output's codes (`member_labels_codes` per column),
+    rows x outputs int32 row-major (audit-p3-e0b F1 as REWRITTEN by the audit: the caller's column-major layout read in
+    place, the element size of the dtype PART of the word, and the output count checked first). Once per score."""
+    var rows = y.rows
+    var outputs = y.cols
+    if len(labels) != outputs:
+        raise Error("ValueError: mojolearn core: " + est + " was fitted on " + String(len(labels))
+            + " outputs, score takes y of " + String(outputs) + " columns")
+    var dtype = y.dtype & _LAYOUT_MASK
+    var column_major = (y.dtype & 256) != 0
+    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
+    var first = y.data + y.offset * y.stride * bytes
+    var column = List[UInt8](length=max(rows * bytes, 1), fill=UInt8(0))
+    var table = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
+    for j in range(outputs):  # driver-loop: over the outputs
+        var src = first + j * rows * bytes if column_major else first + j * bytes
+        member_convert(src, dtype, 1 if column_major else y.stride, Int(column.unsafe_ptr()), dtype, rows, 1, False)
+        var one = List[Int32]()
+        member_labels_codes(labels[j], MemberMatrix(Int(column.unsafe_ptr()), rows, 1, dtype), est, one)
+        member_convert(Int(one.unsafe_ptr()), MEMBER_I32, rows, Int(table.unsafe_ptr()) + 4 * j * rows, MEMBER_I32,
+                       1, rows, False)
+    _ = len(column)
+    codes = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
+    member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(codes.unsafe_ptr()), MEMBER_I32, outputs, rows, True)
+    _ = len(table)

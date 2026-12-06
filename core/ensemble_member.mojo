@@ -499,10 +499,9 @@ comptime META_BLOCK_FOLDS = MEMBER_BLOCK_FAMILY + 16
 comptime META_MULTI_WORDS = 1
 #: A MultiOutputClassifier plan's flag word (params[2]) written by the C library's admission ONLY
 #: (core/meta_admit_vote.mojo `_admit_multi`; every Python admission writes 0, its door decodes each output itself):
-#: the C host door decodes this state's predict and codes its score's y with ONE label list (core/member_host_door.mojo
-#: `_out_close` / `member_host_apply`: labels[0]) until RESULT audit-p3-e0b SHARED NEED F lands, so PREDICT and SCORE
-#: of more than one output are REFUSED in words (`_multi_decode_guard`), never answered with output 0's labels for
-#: every column. F's application deletes the guard and this word's reading (the word may stay 0 / 1). A
+#: the C host door decodes this state's predict and codes its score's y per OUTPUT, each with its own label list
+#: (core/member_host_door.mojo `_out_close` / `_apply`; audit-p3-e0b SHARED NEED F, applied by lane W2-CORE, which
+#: deleted the guard that refused them before). The word is no longer read here (kept 0 / 1 by the admission). A
 #: MultiOutputRegressor's flag is its RIDGE-ONLY word (`ridge_only`), unrelated.
 comptime META_MULTI_HOST_DECODE = 1.0
 #: THE RFE KIND's settings words (lane mf-meta5), read by the boundary's UNPACK as the door reads RFE's
@@ -5484,18 +5483,9 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error(errors[j])
 
 
-def _multi_decode_guard(slot: _SlotPtr, method: String) raises:
-    """THE HOST DOOR'S DECODE GUARD (META_MULTI_HOST_DECODE; audit-p3-e0b): a C MultiOutputClassifier's predict or
-    score over more than one output is refused in words until each output's labels are decoded and coded on their
-    own (RESULT audit-p3-e0b SHARED NEED F, whose application deletes this function and its two calls). One output,
-    predict_proba, classes_ and every Python state (flag 0): served. Two compares per call."""
-    if slot[].kind != META_MULTI_CLASSIFIER or not slot[].flag or len(slot[].states) < 2:
-        return
-    raise Error("NotImplementedError: mojolearn core C API: MultiOutputClassifier." + method + " of "
-                + String(len(slot[].states)) + " outputs is not served yet (owed: each output decoded and scored with "
-                + "its own labels in the host door, core/member_labels.mojo `member_labels_decode_columns` / "
-                + "`member_labels_codes_columns`; RESULT audit-p3-e0b SHARED NEED F): predict_proba and classes_ "
-                + "are served, and one output predicts and scores")
+# (lane W2-CORE, audit-p3-e0b SHARED NEED F5: `_multi_decode_guard` and its two calls are gone: the host door decodes
+# and codes each output with its own labels, core/member_labels.mojo `member_labels_decode_columns` /
+# `member_labels_codes_columns`; code recoverable at a506095879.)
 
 
 def _predict_multi(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -5510,7 +5500,6 @@ def _predict_multi(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         return
     if operation != MEMBER_OP_PREDICT:
         member_unsupported(name, operation)
-    _multi_decode_guard(slot, "predict")
     var rows = _rows(slot, call, name)
     var outputs = len(slot[].states)
     var dtype = _multi_dtype(slot)
@@ -5527,7 +5516,6 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
     residual is 0, else 0.0, scikit-learn's `force_finite`). Weights: the
     weighted forms of both."""
     _fitted(slot)
-    _multi_decode_guard(slot, "score")
     var name = _name(slot[].kind)
     var rows = _rows(slot, call, name)
     var n = rows.n

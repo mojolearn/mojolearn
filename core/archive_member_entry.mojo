@@ -99,6 +99,62 @@ def _owner(tag: String) -> String:
     return String("the lane that serves its class")
 
 
+def archive_class_format(name: String) -> String:
+    """The model file format tag the core WRITES for Python class `name` (`_save_members`'s classes; decision (m): the
+    C library's mojolearn_estimator_model_format and GEN's manifest "model_format" read it), "" when the class has no
+    file the core writes (its save is refused in words: `archive_pending` names the GP's). A forest fitted with the
+    parallel-groves engine writes its `-parallel-groves-1` variant: the class's tag here is the format family's base.
+    Pure; one compare chain, once per ask."""
+    if name == "KMeans":
+        return String("mojolearn-kmeans-1")
+    if name == "StandardScaler" or name == "MinMaxScaler":
+        return String("mojolearn-scaler-1")
+    if name == "LinearRegression" or name == "Ridge":
+        return String("mojolearn-linear-2")
+    if name == "ElasticNet" or name == "Lasso":
+        return String("mojolearn-cd-1")
+    if name == "LogisticRegression":
+        return String("mojolearn-logistic-1")
+    if name == "Cholesky":
+        return String("mojolearn-cholesky-1")
+    if name == "PCA":
+        return String("mojolearn-pca-1")
+    if name == "TruncatedSVD":
+        return String("mojolearn-tsvd-1")
+    if name == "KernelRidge":
+        return String("mojolearn-kernel-ridge-1")
+    if name == "Nystroem":
+        return String("mojolearn-nystroem-1")
+    if name == "RBFSampler":
+        return String("mojolearn-rbf-sampler-1")
+    if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "DecisionTreeClassifier"
+            or name == "DecisionTreeRegressor"):
+        return String("mojolearn-randomforest-1")
+    if name == "ExtraTreesClassifier" or name == "ExtraTreesRegressor":
+        return String("mojolearn-extratrees-1")
+    if name == "IsolationForest":
+        return String("mojolearn-iforest-2")
+    if name == "DBSCAN":
+        return String("mojolearn-dbscan-1")
+    if name == "KernelDensity":
+        return String("mojolearn-kde-1")
+    if name == "GaussianMixture":
+        return String("mojolearn-gmm-1")
+    if name == "AgglomerativeClustering":
+        return String("mojolearn-agglomerative-1")
+    if name == "SpectralClustering":
+        return String("mojolearn-spectral-1")
+    if name == "NearestNeighbors" or name == "KNeighborsClassifier" or name == "KNeighborsRegressor":
+        return String("mojolearn-knn-1")
+    if name == "SVC":
+        return String("mojolearn-svc-1")
+    if name == "SVR":
+        return String("mojolearn-svr-1")
+    if name == "UMAP":
+        return String("mojolearn-umap-1")
+    return String("")
+
+
 def _not_held(saved: String, tag: String) -> Error:
     return Error("ValueError: mojolearn: the model bytes were saved by " + saved + ", which " + tag + " does not hold")
 

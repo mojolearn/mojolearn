@@ -17,7 +17,7 @@ Callers: core/member_host_door.mojo `_out_close` (a call's or a fit's output) an
 tasks over the host's cores (core/host_predict_threads.mojo, its grain floor), the written words do not depend on
 the split.
 """
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -106,6 +106,14 @@ def member_convert(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtyp
         _to[DType.int32](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_I64:
         _to[DType.int64](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    elif src_dtype == MEMBER_U8:
+        # a uint8 SOURCE (audit-p3-f6b SN-U8IN: fingerprint / mask bytes, a U8 field read into a wider dst): read
+        # unsigned, as numpy reads it
+        _to[DType.uint8](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    elif src_dtype == MEMBER_U32:
+        _to[DType.uint32](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # audit-p3-f6b SN-U32 (chem counts)
+    elif src_dtype == MEMBER_I8:
+        _to[DType.int8](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # int8 codes read wider (f3a D1)
     else:
-        raise Error("TypeError: mojolearn core: the core converts float32, float64, int32 and int64 words, not dtype "
-            + String(src_dtype))
+        raise Error("TypeError: mojolearn core: the core converts float32, float64, int32, int64, uint8, uint32 and "
+            + "int8 words, not dtype " + String(src_dtype))

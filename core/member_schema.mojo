@@ -73,7 +73,7 @@ from core.member_schema_types import (
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X,
     SCHEMA_STAGE_CALL,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_KINDS,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE,
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
     SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES, SCHEMA_NUMBERS,
     SCHEMA_NUMBER_LIST, SCHEMA_INT_LIST, SCHEMA_ARRAY, SCHEMA_DICT, SCHEMA_UNION, SCHEMA_HOOK,
@@ -333,6 +333,32 @@ def _differs(a: SchemaValue, b: SchemaValue) -> Bool:
         if a.handles[k] != b.handles[k]:
             return True
     return False
+
+
+def _same_value(a: SchemaValue, b: SchemaValue) -> Bool:
+    """`a` holds the words `b` holds (kind, scalars, text, every number, key, handle and text item): a hook may read `b`
+    for `a` (no allocation; one pass over a list value; audit-p3-n-mixbayes R1-C'). NaN equals NaN here."""
+    var same_number = a.number == b.number or (a.number != a.number and b.number != b.number)
+    if (a.kind != b.kind or not same_number or a.integer != b.integer or a.cols != b.cols or a.text != b.text
+            or len(a.numbers) != len(b.numbers) or len(a.keys) != len(b.keys) or len(a.handles) != len(b.handles)
+            or len(a.texts) != len(b.texts) or len(a.exact) != len(b.exact)):
+        return False
+    for k in range(len(a.numbers)):  # small-loop(the elements of one hook value, once per hook call)
+        if a.numbers[k] != b.numbers[k] and not (a.numbers[k] != a.numbers[k] and b.numbers[k] != b.numbers[k]):
+            return False
+    for k in range(len(a.keys)):  # small-loop(the keys of one value)
+        if a.keys[k] != b.keys[k]:
+            return False
+    for k in range(len(a.handles)):  # small-loop(the handles of one value)
+        if a.handles[k] != b.handles[k]:
+            return False
+    for k in range(len(a.texts)):  # small-loop(the text items of one value)
+        if a.texts[k] != b.texts[k]:
+            return False
+    for k in range(len(a.exact)):  # small-loop(the exact elements of one value)
+        if a.exact[k] != b.exact[k]:
+            return False
+    return True
 
 
 def _fold(fold: Int, text: String) -> String:
@@ -827,12 +853,35 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             if not number.ok:
                 return number^
             value = number.value.copy()
-    if p.scalar_as_list > 0 and (value.kind == SCHEMA_VALUE_FLOAT
-            or (p.scalar_as_list == 1 and (value.kind == SCHEMA_VALUE_INT or value.kind == SCHEMA_VALUE_BOOL))):
+    if p.scalar_as_list > 0 and ((value.kind == SCHEMA_VALUE_FLOAT and p.scalar_as_list != 3)
+            or (p.scalar_as_list == 1 and (value.kind == SCHEMA_VALUE_INT or value.kind == SCHEMA_VALUE_BOOL))
+            or (p.scalar_as_list == 3 and value.kind == SCHEMA_VALUE_INT)):
+        # 3: only an int is a one-element list (a float / bool keeps its kind text; audit-p3-n-rand R1-8)
         var one = List[Float64](length=1, fill=value.number)
         var listed = SchemaValue(one^)
         listed.text = schema_repr(value)
         value = listed^
+    if value.kind == SCHEMA_VALUE_CALLABLE:
+        # decision (s): a callable (a Python function, an R closure, a Go func) is no value the core reads: refused in
+        # the parameter's own words for a value of no kind it takes (its first kind text, as Python's isinstance chain
+        # refuses an object), else Python's TypeError naming it. Never packed
+        var callable_text = String("")
+        for k in range(len(p.kind_texts)):  # small-loop(the parameter's kind texts: the first one it has)
+            if callable_text.byte_length() == 0 and p.kind_texts[k].byte_length() > 0:
+                callable_text = p.kind_texts[k].copy()
+        if callable_text.byte_length() == 0:
+            callable_text = ("TypeError: {estimator}: " + p.name + "={repr} is a callable; the core reads no "
+                + "callable (Python callables, hooks and closures are never called inside an operation)")
+        _ = _refuse(validate, schema_format_at(callable_text, value, e, finals, at))
+        return _Read(False, False, value^)
+    if value.kind == SCHEMA_VALUE_DATETIMES and p.datetime_word < 0:
+        # a datetime64[ns] array (audit-p3-n-prophet X3) given to a parameter whose times are not datetimes: refused in
+        # its ARRAY kind words, as Python refuses a datetime64 array there
+        var dt_text = p.kind_texts[SCHEMA_VALUE_ARRAY].copy() if len(p.kind_texts) > SCHEMA_VALUE_ARRAY else String("")
+        if dt_text.byte_length() == 0:
+            dt_text = "TypeError: {estimator}: " + p.name + " takes no datetime64 values"
+        _ = _refuse(validate, schema_format_at(dt_text, value, e, finals, at))
+        return _Read(False, False, value^)
     if (p.reads != SCHEMA_UNION and not (p.reads == SCHEMA_HOOK and value.kind == SCHEMA_VALUE_TEXT)
             and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS and value.kind < len(p.kind_texts)):
         var kind_text = p.kind_texts[value.kind]
@@ -1065,7 +1114,15 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             if value.kind == SCHEMA_VALUE_NONE and (what == SCHEMA_FORM_WORD_VALUE or what == SCHEMA_FORM_WORD_COUNT
                                                     or what == SCHEMA_FORM_WORD_FRACTION):
                 word = p.none_number
-            _put_at(sink, p.forms[i].word_index[k], word)
+            var at_word = p.forms[i].word_index[k]
+            if at_word >= 0 and at_word < e.int_words:
+                # a FUNCTION request's INT slot (audit-p3-f1b ONE LIST row 6, F1 S4, F2a's extension): the Int64 BITS of
+                # the value (an INT value's exact integer, the spelling's code, the constant), as an {"int": k} pack
+                # writes them; core/fn_entry_kit.mojo `fn_word_int` reads both forms. One compare per form word
+                var whole = value.integer if (what == SCHEMA_FORM_WORD_VALUE and value.kind == SCHEMA_VALUE_INT) else (
+                    _int64_of(word))
+                word = bitcast[DType.float64](whole)
+            _put_at(sink, at_word, word)
         # an array / dict form's value itself goes by the param's own pack beside the form's words (FILE FIX
         # "array_into": KMeans init=<array> writes word 1 = 2 AND the matrix words; lane AUDIT-READER: it wrote the
         # word only)
@@ -1073,6 +1130,9 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             _array_pack(e, p, value, sink)
         elif value.kind == SCHEMA_VALUE_DICT and p.pack != SCHEMA_PACK_NONE:
             _dict_pack(p, value, sink)
+        elif (value.kind == SCHEMA_VALUE_TEXT and p.pack == SCHEMA_PACK_COUNT_TAIL
+              and p.forms[i].accept == SCHEMA_ACCEPT_TEXT):
+            _text_tail(p, value, sink)  # a TEXT form of a count_tail union (audit-p3-n-surv SN-TEXT-TAIL)
         return False
     var text = String("")
     if value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS:
@@ -1114,6 +1174,10 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
             _put_at(sink, p.index + k, Float64(Float32(value.numbers[k])) if p.round32 else value.numbers[k])
     elif p.pack == SCHEMA_PACK_COUNT_TAIL:
         _put_at(sink, p.index, Float64(count))
+        if p.cols_word >= 0:
+            # an array's columns beside its count (lane N-MIXBAYES R1-A: the statsmodels-style models' arrays, exact
+            # float64; rows = count // cols; 0 a vector, a list or a tuple)
+            _put_at(sink, p.cols_word, Float64(value.cols))
         for k in range(count):  # small-loop(the elements of one list value, appended after the words)
             sink.words.append(value.numbers[k])
     elif p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST:
@@ -1143,18 +1207,20 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     """SCHEMA_NUMBERS / NUMBER_LIST / INT_LIST (C6, C34): the length (fixed, any, or the class count at fit_data),
     an empty list, each element (whole for INT_LIST, its minimum, finite in float32, the element range), non-negative,
     summing to one, strictly increasing after the float32 rounding, nondecreasing; then the pack."""
+    if value.kind == SCHEMA_VALUE_DATETIMES and p.datetime_word >= 0:
+        # datetime64[ns] times (audit-p3-n-prophet X3): their float64 view packed as an ARRAY's, 1 at the param's word
+        # (the RUN's day conversion rounds Float64(ns) first: the same days as Python's int64 nanoseconds)
+        _put_at(sink, p.datetime_word, 1.0)
+        var stamped = SchemaValue(SCHEMA_VALUE_ARRAY, value.numbers.copy(), value.cols, List[String]())
+        _array_pack(e, p, stamped, sink)
+        return False
     if value.kind != SCHEMA_VALUE_NUMBERS and value.kind != SCHEMA_VALUE_ARRAY:
         if value.kind == SCHEMA_VALUE_NONE:
             _put(e, p, sink, p.none_number, _int64_of(p.none_number))
         elif value.kind == SCHEMA_VALUE_TEXT and p.pack == SCHEMA_PACK_COUNT_TAIL:
-            # text labels (lane AUDIT-N-SPLIT R1-6: a splitter's groups): the labels joined by chr(31), packed as their
-            # UTF-8 bytes one per word after a count word of MINUS the byte count (the member tells them by the sign).
-            # Only a param whose kind_texts[TEXT] is "" reaches here (split.json `groups`); every other count_tail
-            # param refuses a str first, unchanged
-            var raw = value.text.as_bytes()
-            _put_at(sink, p.index, -Float64(len(raw)))
-            for k in range(len(raw)):  # small-loop(the bytes of one text value, once per call)
-                sink.words.append(Float64(Int(raw[k])))
+            # text labels (lane AUDIT-N-SPLIT R1-6: a splitter's groups): only a param whose kind_texts[TEXT] is ""
+            # reaches here (split.json `groups`); every other count_tail param refuses a str first, unchanged
+            _text_tail(p, value, sink)
         return False  # an accepted other kind: nothing more to pack
     var n = len(value.numbers)
     if p.length_rule == 1:
@@ -1212,8 +1278,23 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
             if not Float32(numbers[k - 1]) < Float32(numbers[k]):
                 return _refuse(validate, schema_format_at(p.increasing32_text, value, e, finals, at))
     var listed = SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, value.cols, List[String]())
+    # an INTEGERS value's exact int64 elements go with it (audit-p3-f2a S-EXACT: a lent value's exact words; decision
+    # (c)); a value whose elements a truncation changed keeps none
+    if len(value.exact) == n and not p.truncate:
+        listed.exact = value.exact.copy()
     _array_pack(e, p, listed, sink)
     return False
+
+
+def _text_tail(p: SchemaParam, value: SchemaValue, mut sink: SchemaPacked):
+    """A TEXT value of a count_tail param (labels joined by chr(31), as the C API decodes a TEXTS value): its UTF-8
+    bytes one per word after the count word, which holds MINUS the byte count (the member tells TEXT from numbers by
+    the sign: audit-p3-n-split R1-6, audit-p3-n-surv SN-TEXT-TAIL; ONE packing, also `_union`'s). Once per call given
+    such a value."""
+    var raw = value.text.as_bytes()
+    _put_at(sink, p.index, -Float64(len(raw)))
+    for k in range(len(raw)):  # small-loop(the bytes of one text value, once per call)
+        sink.words.append(Float64(Int(raw[k])))
 
 
 def _number(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
@@ -1367,10 +1448,17 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
             var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
             if _number_checks(e, SchemaCheck(p), value, value.number, finals, at, validate, range_on, False):
                 return True
-        var seen = finals.copy()
-        if j < len(seen):
-            seen[j] = value.copy()
-        schema_hook(p.hook, e, j, seen, sink.words, validate)
+        if j < len(finals) and p.falsy_as == 0 and p.scalar_as_list == 0 and p.none_from < 0 and p.read_when < 0 and (
+                _same_value(value, finals[j])):
+            # the hook reads ITS value through finals[j], which is this value: no copy of every final value
+            # (audit-p3-n-mixbayes R1-C': GEE's finals hold its data arrays; the staged pack's fallback passes the default
+            # while finals[j] holds the refused value, so equality is tested, never assumed)
+            schema_hook(p.hook, e, j, finals, sink.words, validate)
+        else:
+            var seen = finals.copy()
+            if j < len(seen):
+                seen[j] = value.copy()
+            schema_hook(p.hook, e, j, seen, sink.words, validate)
     elif (p.reads == SCHEMA_ESTIMATOR or p.reads == SCHEMA_ESTIMATOR_LIST or p.reads == SCHEMA_PARAM_GRID
             or p.reads == SCHEMA_SCORER or p.reads == SCHEMA_CV or p.reads == SCHEMA_PROGRAM):
         refused = _nested_reading(e, p, value, finals, at, sink, validate)
@@ -1499,9 +1587,11 @@ def _mode(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
 
 
 def _takes_estimators(p: SchemaParam) -> Bool:
-    """The parameter's reading takes a nested estimator value (an ESTIMATOR or an ESTIMATOR_LIST)."""
+    """The parameter's reading takes a nested estimator value (an ESTIMATOR or an ESTIMATOR_LIST); a hook with roles
+    reads the nested value itself (lane N-MIXBAYES R1-B: mixedmodels' family / cov_struct, a name or a specification's
+    handle: value.nested[0]'s family, kind, words)."""
     return (p.reads == SCHEMA_ESTIMATOR or p.reads == SCHEMA_ESTIMATOR_LIST or p.reads == SCHEMA_SCORER
-            or p.reads == SCHEMA_CV)
+            or p.reads == SCHEMA_CV or (p.reads == SCHEMA_HOOK and len(p.est_roles) > 0))
 
 
 def schema_need_mask(need: String) -> Int:
@@ -1602,6 +1692,15 @@ def _nested_one(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, k: Int, 
     return False
 
 
+def _put_handle(e: SchemaEstimator, p: SchemaParam, mut sink: SchemaPacked, value: SchemaValue):
+    """A FUNCTION's handle-valued param (an int slot, SCHEMA_PACK_WORD_BITS) packs the handle's Int64 bits (a typed
+    function entry resolves it: core/msel_fn_entry.mojo, core/scorecard_fn_entry.mojo, x_prep/stats_entry.mojo's
+    resampling `method`). No other pack: a member's cv / estimator word never receives a 64-bit handle as a number
+    (audit-p3-f8 R1-F8a', the ONE form; F2a's "handle_pack" and F2b's S-EST are this). Once per such param."""
+    if p.pack == SCHEMA_PACK_WORD_BITS and len(value.handles) > 0:
+        _put(e, p, sink, Float64(Int(value.handles[0])), value.handles[0])
+
+
 def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
                     mut sink: SchemaPacked, validate: Bool) raises -> Bool:
     """The readings SCHEMA_ESTIMATOR, _ESTIMATOR_LIST, _PARAM_GRID, _SCORER, _CV and _PROGRAM (C46-C51). None is
@@ -1620,6 +1719,7 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                 + " takes an estimator (a state handle of this library) or None, got {repr}"), value, e, finals, at))
         if _nested_one(e, p, value, 0, finals, at, validate, p.est_roles):
             return True
+        _put_handle(e, p, sink, value)  # a FUNCTION's handle-valued param (audit-p3-f8 R1-F8a')
         if p.pack == SCHEMA_PACK_COUNT_TAIL and len(value.nested) > 0:
             # a SPECIFICATION's words packed (C_LIBRARY_PASS3_SPEC.md 5.1 SPEC values; lane M-GP R1-3: the GP kernels,
             # core/gp_schema.mojo): its word count at the pack word, its words appended after the words
@@ -1666,7 +1766,10 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                     + "got several ({repr})", value, e, finals, at))
             return False
         if value.kind == SCHEMA_VALUE_ESTIMATOR:
-            return _nested_one(e, p, value, 0, finals, at, validate, spec)
+            if _nested_one(e, p, value, 0, finals, at, validate, spec):
+                return True
+            _put_handle(e, p, sink, value)  # get_scorer's scoring (audit-p3-f8 R1-F8a')
+            return False
         if value.kind == SCHEMA_VALUE_ESTIMATOR_LIST and p.scorer_multi and len(value.keys) == len(value.handles):
             for k in range(len(value.handles)):  # small-loop(the scorers of one dict value)
                 if _nested_one(e, p, value, k, finals, at, validate, spec):
@@ -1692,7 +1795,10 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
             var splitter: List[Int] = [SCHEMA_ESTIMATOR_SPLITTER]
             if len(p.est_roles) > 0:
                 splitter = p.est_roles.copy()
-            return _nested_one(e, p, value, 0, finals, at, validate, splitter)
+            if _nested_one(e, p, value, 0, finals, at, validate, splitter):
+                return True
+            _put_handle(e, p, sink, value)  # check_cv / split_descriptor / resample's cv (audit-p3-f8 R1-F8a')
+            return False
         if value.kind == SCHEMA_VALUE_TEXT:
             var s = _fold(p.fold, value.text)
             for k in range(len(p.spellings)):  # small-loop(the spellings of one parameter: 'prefit')
@@ -1965,8 +2071,11 @@ def schema_check_given(e: SchemaEstimator, readv: SchemaGiven, stage: Int, c_pat
         deferred = deferred or e.params[k].range_after >= 0 or e.params[k].truncate_stage >= 0
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, in the door's order)
         ref p = e.params[j]
-        var kind_here = stage < 0 or p.stage == stage
-        var value_here = (stage < 0 or _value_stage(p) == stage) and p.range_after < 0
+        # a param's second stage (audit-p3-n-geo S-A `also_stage`: VariogramModel's model checked at fit AND before the
+        # first fit's call) runs both its phases there too; one compare per param per stage
+        var also = stage >= 0 and p.also_stage == stage
+        var kind_here = stage < 0 or p.stage == stage or also
+        var value_here = (stage < 0 or _value_stage(p) == stage or also) and p.range_after < 0
         # audit-p3-m-xdec S1: a parameter only Python's fit reads is not checked at a partial_fit's stages
         if (kind_here or value_here) and not (p.fit_only and at.partial):
             var phase = _PHASE_ALL if (kind_here and value_here) else (_PHASE_KIND if kind_here else _PHASE_VALUE)

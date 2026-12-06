@@ -73,7 +73,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, schema_attribute_read
 from core.member_state_table import MemberStatePtr, member_state_find
 from core.result_store import ResultArray
-from core.entry_result_fields import (
+from core.fn_entry_kit import (  # one set of entry helpers (lane W2-CORE folded core/entry_result_fields.mojo)
     field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint,
 )
 from x_prep.scorecard_table import (

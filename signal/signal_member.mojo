@@ -101,8 +101,9 @@ comptime _WP_MAX_WORDS = 1073741824
 #: ~/mojolearn-evidence/briefs-20261206/audit-p3-n-sigspec-RESULT.md) and reads X's dtype, stride and layout itself.
 #: Pelt opts in: Python admits the signal as float64 (bindings/signal_door.mojo:1985-1997 `_samples64`), so a float32
 #: cast before the member could move a breakpoint. The value is core/member_abi.mojo MEMBER_X_AS_GIVEN of that SHARED
-#: NEED (2^35); the wiring lane imports MEMBER_X_AS_GIVEN in this constant's place (one line).
-comptime _X_AS_GIVEN = 34359738368
+#: NEED (2^35); the wiring lane imports MEMBER_X_AS_GIVEN in this constant's place (one line: lane W2-CORE).
+from core.member_abi import MEMBER_X_AS_GIVEN
+comptime _X_AS_GIVEN = MEMBER_X_AS_GIVEN
 #: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (capi MOJOLEARN_LAYOUT_COLUMN_MAJOR), or-ed into a view's
 #: dtype: element (i, j) at i + j * rows (that file is not imported here: it is the host door's, this the member's)
 comptime _COLUMN_MAJOR = 256

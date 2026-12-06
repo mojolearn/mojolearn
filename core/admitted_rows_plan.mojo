@@ -15,10 +15,13 @@ def admitted_rows_indices(rank: Int, kind: String, item: Int, c_order: Bool) rai
 
 
 def admitted_rows_shape(rows: Int, cols: Int, estimator: String) raises:
+    # decision (n) (lane W2-CORE): a core refusal names its Python exception class (scikit-learn's check_array raises
+    # ValueError); a Python boundary drops the word once (bindings/native_error_class.mojo `error_without_class`), so the
+    # Python message is unchanged
     if rows == 0:
-        raise Error("Found array with 0 sample(s) (shape=(0, " + String(cols) + ")) while a minimum of 1 is required by " + estimator + ".")
+        raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(cols) + ")) while a minimum of 1 is required by " + estimator + ".")
     if cols == 0:
-        raise Error("Found array with 0 feature(s) (shape=(" + String(rows) + ", 0)) while a minimum of 1 is required by " + estimator + ".")
+        raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(rows) + ", 0)) while a minimum of 1 is required by " + estimator + ".")
 
 
 def admitted_rows_store(active: Bool, stored_rows: Int, stored_cols: Int, stored_base_rows: Int,
@@ -33,4 +36,4 @@ def admitted_rows_run(base: Int, base_rows: Int, cols: Int, indices: Int,
     if status == ARG_OUT_OF_RANGE:
         raise Error(admitted_rows_range_refusal(base_rows))
     if status == ARG_NONFINITE and finite:
-        raise Error("Input X contains NaN or infinity (" + estimator + ").")
+        raise Error("ValueError: Input X contains NaN or infinity (" + estimator + ").")  # decision (n)

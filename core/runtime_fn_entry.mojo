@@ -42,7 +42,11 @@ from std.sys.info import _accelerator_arch
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_string import unsafe_string_from_utf8_cstr
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.launch_log import activity_begin, activity_end
+from core.activity_record import ActivityRecord, ACTIVITY_KIND_LAUNCH
+from core.sha256 import sha256_hex, sha256_hex_addr
+from core.member_schema_text import schema_float_repr
 from core.device_route import VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_used import member_used_mode_name, member_used_vendor_name
@@ -69,14 +73,30 @@ comptime RUNTIME_OP_DIGEST = 9
 comptime RUNTIME_OP_HOST_MODEL = 10
 comptime RUNTIME_OP_HOST_PREDICT = 11
 comptime RUNTIME_OP_HOST_PREDICT_PROBA = 12
-comptime RUNTIME_OPERATION_COUNT = 13
+# ---- the old package's `check()` through C (decision (s); audit-p3-f9 "LEFT: check", its design's two runtime ops; lane
+# W2-CORE): the activity record (core/launch_log.mojo, the same switch and record `python -m mojolearn verify` reads) and
+# ONE body for the verdict over two sides' outputs (bindings/mojolearn/_check_both.py `compare` / `describe_output`). The
+# driver (two libraries, save -> load, the same call on each side) is the adapter template's until a core library can
+# load its sibling (spec Q5)
+comptime RUNTIME_OP_ACTIVITY_BEGIN = 13
+comptime RUNTIME_OP_ACTIVITY_END = 14
+comptime RUNTIME_OP_CHECK_VERDICT = 15
+comptime RUNTIME_OPERATION_COUNT = 16
+#: check_verdict's two ARRAY LISTs (core/function_call.mojo's table: unnamed, any_rank items of 4 words: address, cols,
+#: dtype, shape block) at addresses 4 (the gpu side's outputs) and 5 (the cpu side's); the other ops keep 4 addresses
+comptime RUNTIME_ADDRESSES_CHECK = 6
+#: The format word of the activity record (bindings/_mojolearn_core_host.mojo `activity_end_binding`, read by
+#: _check_both.py ACTIVITY_FORMAT)
+comptime RUNTIME_ACTIVITY_FORMAT = "mojolearn-activity-record/1"
+#: _check_both.py HEAD_VALUES: the first values a side's output is described by
+comptime RUNTIME_HEAD_VALUES = 4
 comptime RUNTIME_HOST_PENDING_TEXT = "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
 comptime RUNTIME_ADDRESSES = 4
 comptime RUNTIME_INTS = 8
 comptime RUNTIME_FLOATS = 0
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -"
+comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 activity_begin -; 14 activity_end -; 15 check_verdict -"
 
 #: Python's gpu_arch_how of a CPU-only install (bindings/backend_public_native_door.mojo `_gpu_arch`): the CPU column's
 #: library is that install's case.
@@ -242,14 +262,222 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
     if (operation == RUNTIME_OP_HOST_MODEL or operation == RUNTIME_OP_HOST_PREDICT
             or operation == RUNTIME_OP_HOST_PREDICT_PROBA):
         raise Error(String(RUNTIME_HOST_PENDING_TEXT))
+    if operation == RUNTIME_OP_ACTIVITY_BEGIN:
+        activity_begin()
+        return String("true")
+    if operation == RUNTIME_OP_ACTIVITY_END:
+        return runtime_activity_json(activity_end())
+    if operation == RUNTIME_OP_CHECK_VERDICT:
+        return runtime_check_verdict(a[4], a[5])
     raise Error("RuntimeError: unknown runtime operation " + String(operation))
+
+
+def runtime_activity_json(r: ActivityRecord) -> String:
+    """The activity record as JSON in the keys and order of the Python binding's dict (bindings/_mojolearn_core_host.mojo
+    `activity_end_binding`: format, the counts, launch_names / host_names as [{"name", "count"}] rows). Once per read."""
+    var out = String("{\"format\": ") + np_json_text(String(RUNTIME_ACTIVITY_FORMAT))
+    out += ", \"launches\": " + String(r.launches)
+    out += ", \"upload_calls\": " + String(r.upload_calls) + ", \"upload_bytes\": " + String(r.upload_bytes)
+    out += ", \"download_calls\": " + String(r.download_calls) + ", \"download_bytes\": " + String(r.download_bytes)
+    out += ", \"host_splits\": " + String(r.host_splits) + ", \"host_tasks\": " + String(r.host_tasks)
+    out += ", \"host_tasks_widest\": " + String(r.host_tasks_widest) + ", \"host_entries\": " + String(r.host_entries)
+    out += ", \"names_dropped\": " + String(r.names_dropped)
+    var kernels = String("[")
+    var routines = String("[")
+    for i in range(len(r.names)):  # small-loop(the record's named rows: at most 64)
+        var row = "{\"name\": " + np_json_text(r.names[i]) + ", \"count\": " + String(r.counts[i]) + "}"
+        if r.kinds[i] == ACTIVITY_KIND_LAUNCH:
+            kernels += (", " if kernels.byte_length() > 1 else "") + row
+        else:
+            routines += (", " if routines.byte_length() > 1 else "") + row
+    out += ", \"launch_names\": " + kernels + "], \"host_names\": " + routines + "]}"
+    return out^
+
+
+struct _Side(Movable):
+    """One side's outputs from its ARRAY LIST table: per output its address, dtype and shape."""
+    var address: List[Int]
+    var dtype: List[Int]
+    var shape: List[List[Int]]
+
+    def __init__(out self):
+        self.address = List[Int]()
+        self.dtype = List[Int]()
+        self.shape = List[List[Int]]()
+
+
+def _side_of(table: Int) raises -> _Side:
+    """The outputs a side's table lends (core/function_call.mojo's ARRAY LIST, unnamed any_rank items: address, cols,
+    MEMBER dtype, the 9-word shape block). Address 0: no output."""
+    var side = _Side()
+    if table == 0:
+        return side^
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)
+    var n = Int(w[0])
+    for i in range(n):  # small-loop(one side's outputs)
+        var item = 1 + 4 * i
+        side.address.append(Int(w[item]))
+        side.dtype.append(Int(w[item + 2]))
+        var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(w[item + 3]))
+        var dims = List[Int]()
+        for axis in range(Int(block[0])):  # small-loop(the output's axes: at most 8)
+            dims.append(Int(block[1 + axis]))
+        side.shape.append(dims^)
+    return side^
+
+
+def _np_dtype(code: Int) raises -> String:
+    """numpy's str(dtype) of a MEMBER dtype code (_check_both.py `describe_output`)."""
+    if code == MEMBER_F32:
+        return String("float32")
+    if code == MEMBER_F64:
+        return String("float64")
+    if code == MEMBER_I32:
+        return String("int32")
+    if code == MEMBER_I64:
+        return String("int64")
+    if code == MEMBER_U8:
+        return String("uint8")
+    raise Error("TypeError: check_verdict(): an output of dtype code " + String(code) + " has no numpy name here")
+
+
+def _shape_tuple(dims: List[Int]) -> String:
+    """Python's str(tuple(shape)): "()", "(n,)", "(n, m)"."""
+    if len(dims) == 1:
+        return "(" + String(dims[0]) + ",)"
+    var text = String("(")
+    for k in range(len(dims)):  # small-loop(the output's axes)
+        text += (", " if k > 0 else "") + String(dims[k])
+    return text + ")"
+
+
+def _count(dims: List[Int]) -> Int:
+    var n = 1
+    for k in range(len(dims)):  # small-loop(the output's axes)
+        n *= dims[k]
+    return n
+
+
+def _value_repr(address: Int, code: Int, i: Int) -> String:
+    """Python's repr of element i (numpy's `.item()`: a float64 of a float32 value, an int)."""
+    if code == MEMBER_F32:
+        return schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i]))
+    if code == MEMBER_F64:
+        return schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i])
+    if code == MEMBER_I32:
+        return String(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i]))
+    if code == MEMBER_I64:
+        return String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[i]))
+    return String(Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[i]))
+
+
+def _describe(side: _Side, k: Int) raises -> String:
+    """_check_both.py `describe_output` of output k as JSON: shape, dtype, the SHA-256 of its bytes, its first values."""
+    var item = member_dtype_bytes(side.dtype[k])
+    var n = _count(side.shape[k])
+    var shape = String("[")
+    for a in range(len(side.shape[k])):  # small-loop(the output's axes)
+        shape += (", " if a > 0 else "") + String(side.shape[k][a])
+    var head = String("[")
+    for i in range(min(n, RUNTIME_HEAD_VALUES)):  # small-loop(the first values)
+        head += (", " if i > 0 else "") + np_json_text(_value_repr(side.address[k], side.dtype[k], i))
+    return ("{\"shape\": " + shape + "], \"dtype\": " + np_json_text(_np_dtype(side.dtype[k])) + ", \"sha256\": "
+        + np_json_text(sha256_hex_addr(side.address[k], n * item)) + ", \"head\": " + head + "]}")
+
+
+def _digest(side: _Side) raises -> String:
+    """_check_both.py `outputs_digest`: SHA-256 over each output's dtype name, its shape tuple and its bytes, in order
+    (the bytes copied once into one buffer: once per check)."""
+    var data = List[UInt8]()
+    for k in range(len(side.address)):  # small-loop(one side's outputs)
+        var name = _np_dtype(side.dtype[k]).as_bytes()
+        for b in range(len(name)):  # small-loop(the dtype name's bytes)
+            data.append(name[b])
+        var tup = _shape_tuple(side.shape[k]).as_bytes()
+        for b in range(len(tup)):  # small-loop(the shape's bytes)
+            data.append(tup[b])
+        var count = _count(side.shape[k]) * member_dtype_bytes(side.dtype[k])
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=side.address[k])
+        for b in range(count):  # one side's output bytes, once per check (a verification tool, never a product call)
+            data.append(src[b])
+    return sha256_hex(data)
+
+
+def runtime_check_verdict(gpu_table: Int, cpu_table: Int) raises -> String:
+    """THE VERDICT over two sides' outputs (bindings/mojolearn/_check_both.py `compare`, one body for every adapter):
+    MATCH when the two sides' output digests are equal, else MISMATCH with the first difference (the output count, a
+    dtype, a shape, or the first element whose BYTES differ: -0.0 against 0.0 and two NaN payloads differ), plus each
+    side's outputs described (`describe_output`). JSON: {"verdict", "match", "outputs", "elements", "first", "gpu",
+    "cpu"}. Once per check."""
+    var gpu = _side_of(gpu_table)
+    var cpu = _side_of(cpu_table)
+    var matched = _digest(gpu) == _digest(cpu)
+    var elements = 0
+    for k in range(len(gpu.address)):  # small-loop(the gpu side's outputs)
+        elements += _count(gpu.shape[k])
+    var first = String("null")
+    if not matched:
+        if len(gpu.address) != len(cpu.address):
+            first = ("{\"why\": \"count\", \"gpu\": " + String(len(gpu.address)) + ", \"cpu\": " + String(len(cpu.address))
+                + "}")
+        else:
+            for k in range(len(gpu.address)):  # small-loop(the outputs, to the first difference)
+                if gpu.dtype[k] != cpu.dtype[k]:
+                    first = ("{\"why\": \"dtype\", \"output\": " + String(k) + ", \"gpu\": " + np_json_text(_np_dtype(
+                        gpu.dtype[k])) + ", \"cpu\": " + np_json_text(_np_dtype(cpu.dtype[k])) + "}")
+                    break
+                var same_shape = len(gpu.shape[k]) == len(cpu.shape[k])
+                for a in range(len(gpu.shape[k]) if same_shape else 0):  # small-loop(the axes)
+                    same_shape = same_shape and gpu.shape[k][a] == cpu.shape[k][a]
+                if not same_shape:
+                    first = "{\"why\": \"shape\", \"output\": " + String(k) + "}"
+                    break
+                var item = member_dtype_bytes(gpu.dtype[k])
+                var n = _count(gpu.shape[k])
+                var g = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=gpu.address[k])
+                var c = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=cpu.address[k])
+                var at = -1
+                for i in range(n):  # the outputs' elements to the first byte difference (a verification tool)
+                    for b in range(item):  # small-loop(one element's bytes)
+                        if g[i * item + b] != c[i * item + b]:
+                            at = i
+                            break
+                    if at >= 0:
+                        break
+                if at >= 0:
+                    var index = String("[")
+                    var rest = at
+                    var strides = List[Int](length=len(gpu.shape[k]), fill=1)
+                    for a in range(len(gpu.shape[k]) - 2, -1, -1):  # small-loop(the axes: unravel's strides)
+                        strides[a] = strides[a + 1] * gpu.shape[k][a + 1]
+                    for a in range(len(gpu.shape[k])):  # small-loop(the axes)
+                        index += (", " if a > 0 else "") + String(rest // strides[a])
+                        rest = rest % strides[a]
+                    first = ("{\"why\": \"value\", \"output\": " + String(k) + ", \"flat\": " + String(at) + ", \"index\": "
+                        + index + "], \"gpu\": " + np_json_text(_value_repr(gpu.address[k], gpu.dtype[k], at))
+                        + ", \"cpu\": " + np_json_text(_value_repr(cpu.address[k], cpu.dtype[k], at)) + "}")
+                    break
+    var out = String("{\"verdict\": ") + np_json_text(String("MATCH") if matched else String("MISMATCH"))
+    out += ", \"match\": " + (String("true") if matched else String("false"))
+    out += ", \"outputs\": " + String(len(gpu.address)) + ", \"elements\": " + String(elements)
+    out += ", \"first\": " + first
+    var gpu_described = String("[")
+    for k in range(len(gpu.address)):  # small-loop(the gpu side's outputs)
+        gpu_described += (", " if k > 0 else "") + _describe(gpu, k)
+    var cpu_described = String("[")
+    for k in range(len(cpu.address)):  # small-loop(the cpu side's outputs)
+        cpu_described += (", " if k > 0 else "") + _describe(cpu, k)
+    out += ", \"gpu\": " + gpu_described + "], \"cpu\": " + cpu_described + "]}"
+    return out^
 
 
 def runtime_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
-        if (na != RUNTIME_ADDRESSES or np != RUNTIME_INTS or nf != RUNTIME_FLOATS or not aa or not pp
-                or not result):
+        # 4 addresses for every op, 6 for check_verdict (its two side tables at 4 and 5; lane W2-CORE)
+        var wanted = RUNTIME_ADDRESSES_CHECK if operation == RUNTIME_OP_CHECK_VERDICT else RUNTIME_ADDRESSES
+        if (na < wanted or na > RUNTIME_ADDRESSES_CHECK or np != RUNTIME_INTS or nf != RUNTIME_FLOATS or not aa
+                or not pp or not result):
             raise Error("RuntimeError: runtime entry: the request layout differs")
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)

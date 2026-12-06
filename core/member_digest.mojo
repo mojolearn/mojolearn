@@ -72,7 +72,9 @@ from core.member_abi import (
 from core.fitted_digest import fitted_digest_hex
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SchemaEstimator, SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST
+from core.member_schema_types import (
+    SchemaEstimator, SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST, SCHEMA_ATTR_STATE, SCHEMA_ATTR_NONE,
+)
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema import schema_words_staged_on
 from core.member_schema_run import (
@@ -256,7 +258,10 @@ def _name_order(e: SchemaEstimator, wanted: Int) -> List[Int]:
     var run = _run_names()
     for i in range(len(e.attributes)):  # small-loop(the estimator's attributes, once per digest)
         ref a = e.attributes[i]
-        if a.source == SCHEMA_ATTR_PENDING or _class_of(a.name, training, run) != wanted:
+        # a STATE attribute (handles of other states: no fitted words of its own, audit-p3-n-surv SN-STATE) and a None
+        # attribute (Python's None, audit-p3-n-rand N-1) hash nothing (lane W2-CORE)
+        if (a.source == SCHEMA_ATTR_PENDING or a.source == SCHEMA_ATTR_STATE or a.source == SCHEMA_ATTR_NONE
+                or _class_of(a.name, training, run) != wanted):
             continue
         var at = len(order)
         order.append(i)

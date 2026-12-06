@@ -164,6 +164,9 @@ comptime MEMBER_OP_PREDICT_STD = 12       # x -> dst (the predictive standard de
 comptime MEMBER_OP_SCORE_SAMPLES = 13     # x -> dst (one value per row)
 comptime MEMBER_OP_EXPORT = 14            # call.block -> call.dst = a view the state owns; call.out_cols = its block count
 comptime MEMBER_OP_IMPORT = 15            # call.block, call.x = its words -> copied in; MEMBER_IMPORT_DONE: the state is fitted
+#: get_feature_names_out (decision (a); audit-a3-rust SN3): answered by the core (core/member_names.mojo), NEVER
+#: dispatched to a member; the same word as core/member_schema_types.mojo SCHEMA_OP_NAMES (capi MOJOLEARN_OP_NAMES)
+comptime MEMBER_OP_NAMES = 64
 
 comptime MEMBER_CAN_FIT = 1
 comptime MEMBER_CAN_PREDICT = 2
@@ -271,6 +274,13 @@ comptime MEMBER_IGNORES_Y = 2147483648       # 2^31
 comptime MEMBER_LABELS_ANY = 4294967296          # 2^32: fit takes any number as a class (no "continuous" refusal; inf a class, NaN refused): kind 18's C-form LabelEncoder / MultiLabelBinarizer
 comptime MEMBER_Y_AS_GIVEN = 8589934592          # 2^33: fit reads y as the caller gave it, no float32 cast: TargetEncoder
 comptime MEMBER_LABEL_TRANSFORMER = 17179869184  # 2^34: TRANSFORM's y labels looked up, INVERSE_TRANSFORM's codes decoded: kind 18's C form
+#: THE ONE GENERAL "READ AS GIVEN" PAIR (audit-p3-n-prophet X1 = audit-p3-n-surv SN-ASGIVEN = audit-p3-n-sigspec X1;
+#: lane W2-CORE): a kind that answers MEMBER_X_AS_GIVEN (with MEMBER_Y_AS_GIVEN for y) gets X at every core cast site
+#: (core/member_host_door.mojo `_fit_steps`, `_apply`, `_score_composed`) exactly as the caller gave it (dtype word,
+#: layout, stride) and admits or converts it itself with a core body (core/admitted_input.mojo admitted_cast_f32 /
+#: admitted_cast_f64). No family list: ProphetForecaster's time column, Pelt's float64 signal, the survival kinds, the
+#: splitters, the biomedical time-varying fit opt in through their kind-exact CAPABILITIES answer.
+comptime MEMBER_X_AS_GIVEN = 34359738368          # 2^35 (capability): X reaches the member as the caller gave it (no float32 cast; the member admits its dtype)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1
@@ -668,6 +678,40 @@ comptime MEMBER_F64 = 1
 comptime MEMBER_I32 = 2
 comptime MEMBER_I64 = 3
 comptime MEMBER_U8 = 4   # appended (lane typed-core-L1 wave 4c): only with MEMBER_EXPORT_BYTES
+# ---- THE ONE DTYPE TABLE (audit-p3-n-prophet; audit-p3-f3a D1; lane W2-CORE): MOJOLEARN_DTYPE_<N> == MEMBER_<N>. 5 is
+# TEXT (core/member_schema_types.mojo SCHEMA_DTYPE_TEXT), 6 / 7 float16 / bfloat16 bits, 8 reserved (never assigned:
+# sparse input is the layout bit MEMBER_LAYOUT_SPARSE 1024). Taken as given or written by the members and entries that
+# name them; the core's casts and conversions read U8 / U32 / I8 sources (core/member_convert.mojo), never BF16.
+comptime MEMBER_BF16 = 7          # bfloat16 bits (Python's uint16 buffers): taken as given, never cast
+comptime MEMBER_U32 = 9           # uint32 (chem's counts: audit-p3-f6b SN-U32)
+comptime MEMBER_I8 = 10           # int8 codes (lowbit: audit-p3-f3a N1)
+comptime MEMBER_C64 = 11          # complex64: interleaved float32 (re, im) pairs; extents count elements (audit-p3-f3b SN4)
+comptime MEMBER_C128 = 12         # complex128: interleaved float64 pairs (cast once to C64 where a function computes float32)
+comptime MEMBER_ESTIMATOR = 13    # an attribute answer that is a state handle (audit-p3-e1d): no element bytes
+comptime MEMBER_NONE = 14         # Python's None as an attribute answer (audit-p3-n-rand N-1): rows 0, cols 0
+comptime MEMBER_DATETIME_NS = 15  # int64 nanoseconds since 1970 (numpy datetime64[ns]): an X taken as given (MEMBER_X_AS_GIVEN) only; the ONE dtype table (audit-p3-n-prophet)
+#: The dtype part of a dtype WORD (the bits above it: MEMBER_LAYOUT_COLUMN_MAJOR 256, the ARRAY_INOUT 512 and
+#: MEMBER_LAYOUT_SPARSE 1024 layout bits)
+comptime MEMBER_DTYPE_MASK = 255
+
+
+@always_inline
+def member_dtype_bytes(dtype: Int) -> Int:
+    """The bytes of one element of a MEMBER dtype code (its layout bits ignored): U8 / I8 / TEXT 1, F16 / BF16 2,
+    F32 / I32 / U32 4, F64 / I64 / C64 / DATETIME_NS 8, C128 16; 0 for one with no element bytes (ESTIMATOR, NONE,
+    the reserved 8). Once per view per call."""
+    var code = dtype & MEMBER_DTYPE_MASK
+    if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32:
+        return 4
+    if code == MEMBER_F64 or code == MEMBER_I64 or code == MEMBER_C64 or code == MEMBER_DATETIME_NS:
+        return 8
+    if code == MEMBER_U8 or code == MEMBER_I8 or code == 5:
+        return 1
+    if code == 6 or code == MEMBER_BF16:
+        return 2
+    if code == MEMBER_C128:
+        return 16
+    return 0
 
 #: Where a view's words live. HOST: `data` is an address. DEVICE: `data` is
 #: the id of a resident store of the route's device holding `rows` x `cols`
@@ -722,6 +766,12 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
     def given(self) -> Bool:
         return self.rows > 0 and self.data != 0
 
+    def supplied(self) -> Bool:
+        """The caller passed this array, of ANY length (decision (o), audit-a3-r SN1: a given-but-EMPTY y is Python's
+        y=[], GIVEN, never a missing y; every other test keeps `given()`, so the empty y then reaches the admission's
+        "Found array with 0 sample(s)" in Python's order)."""
+        return self.data != 0
+
     def dense_host(self, dtype: Int) -> Bool:
         """A dense row-major host view of `dtype` starting at `data` (what a
         host kernel reads by address without a gather)."""
@@ -729,9 +779,10 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
             and self.stride == self.cols and self.offset == 0)
 
     def element_bytes(self) -> Int:
-        if self.dtype == MEMBER_U8:
-            return 1
-        return 4 if (self.dtype == MEMBER_F32 or self.dtype == MEMBER_I32) else 8
+        # the dtype PART of the word (audit-p3-e0b: a column-major F32 / I32 view, dtype | 256, was walked as 8-byte
+        # elements); a code with no element bytes of its own (ESTIMATOR, NONE) keeps the old 8. One compare chain
+        var bytes = member_dtype_bytes(self.dtype)
+        return bytes if bytes > 0 else 8
 
     def rows_from(self, first: Int, count: Int) -> Self:
         """Rows `first .. first + count` of a HOST view as a view (a

@@ -44,7 +44,17 @@ def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises 
                       count=row_bytes)
     _ = len(data)  # written through `base` above
     var shape = rank
-    if shape < 0:
+    if shape == -2:
+        # the MEMBER's rank (an output of "shape": "member" / "rank": "call": audit-p3-n-mixbayes R1-I, the ONE form
+        # audit-p3-n-geo S-B's kriging grids use too): the exported view's `steps` word says it: > 0 rank 3 (rows,
+        # steps, cols / steps), 0 rank 2, -1 rank 1, -2 rank 0
+        if view.steps > 0 and cols % view.steps == 0:
+            var three = ResultArray(name^, view.dtype, 3, rows, cols, data^)
+            var extents: List[Int] = [rows, view.steps, cols // view.steps]
+            three.shape = extents^
+            return three^
+        shape = 2 if view.steps == 0 else (1 if view.steps == -1 else 0)
+    elif shape < 0:
         shape = 2 if rows > 1 and cols > 1 else 1
     if shape == 2:
         return ResultArray(name^, view.dtype, 2, rows, cols, data^)

@@ -1036,9 +1036,12 @@ def _export(slot: _Slot, call: _Call) raises:
             call[].dst = _f32_view(slot[].zout, slot[].out_rows, slot[].out_cols)
         else:
             call[].dst = _f32_view(slot[].sout, slot[].out_rows, slot[].out_cols)
-        # Python's rank of the outputs (module note): the RESULT reads it here (SHARED NEED S-B), and a rank-3 grid's
-        # middle extent as the view's steps (rows nz x steps ny x nx)
-        call[].dst.steps = slot[].out_steps
+        # Python's rank of the outputs (module note), said in the view's STEPS word, the ONE form of a member-chosen
+        # RESULT rank (lane W2-CORE: core/member_result.mojo `member_result_array` rank -2, audit-p3-n-mixbayes R1-I;
+        # audit-p3-n-geo S-B's out_cols form is not used): a rank-3 grid's middle extent (rows nz x steps ny x nx),
+        # 0 a matrix, -1 a vector, -2 a scalar
+        var rank = slot[].out_rank
+        call[].dst.steps = slot[].out_steps if rank == 3 else (0 if rank == 2 else (-1 if rank == 1 else -2))
         call[].out_cols = slot[].out_rank
     else:
         raise Error("member ABI: a " + _est_name(est) + " member has no block " + String(block))

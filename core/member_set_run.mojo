@@ -40,6 +40,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_pin_settle,
     member_y_pin_settle, member_weights_pin_settle,
     MEMBER_OP_FIT, MEMBER_OP_CAPABILITIES, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_COLUMN_INDEX, MEMBER_SCOPE_NONE,
+    MEMBER_FIT_OPTIONS,
 )
 
 #: Words below which a gather is not split (a task costs more than the
@@ -163,6 +164,10 @@ struct MemberSetRun(Movable):
     # is read during FIT only).
     var given: List[Int]
     var given_dtype: List[Int]
+    # PER-MEMBER FIT OPTION WORDS (audit-p3-e0b SHARED NEED L, applied by lane W2-CORE): member u's fit reads
+    # `options[u]` with MEMBER_FIT_OPTIONS (a nested forest's class_weight='balanced' under a META: its FIT option word
+    # 1, lane M-TREES); empty (every caller until the ensemble side hands them): no option words, as before
+    var options: List[List[Float64]]
 
     def __init__(out self, x: Int, rows: Int, cols: Int, y_dtype: Int, index_dtype: Int):
         self.plans = List[MemberPlan]()
@@ -203,9 +208,17 @@ struct MemberSetRun(Movable):
         self.seconds = List[Float64]()
         self.given = List[Int]()
         self.given_dtype = List[Int]()
+        self.options = List[List[Float64]]()
 
     def count(self) -> Int:
         return len(self.plans)
+
+    def set_options(mut self, u: Int, var words: List[Float64]):
+        """Member u's fit option words (audit-p3-e0b L): handed to its FIT with MEMBER_FIT_OPTIONS. Once per member per
+        construction of the set."""
+        while len(self.options) <= u:  # small-loop(the members of one set, once)
+            self.options.append(List[Float64]())
+        self.options[u] = words^
 
     def add(mut self, var plan: MemberPlan, target: Int, weights: Int, row_draw: Int, row_count: Int,
             column_draw: Int, column_count: Int, tests: UInt8, borrows: UInt8, gil_free: UInt8):
@@ -678,6 +691,11 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
                 call.y_given = MemberMatrix(Int(given_part.unsafe_ptr()), n, run[].y_cols, MEMBER_F64)
             if w_address != 0:
                 call.weights = MemberMatrix(w_address, n, 1)
+        if u < len(run[].options) and len(run[].options[u]) > 0:
+            # member u's own fit option words (audit-p3-e0b L); one length test for every other member
+            call.flags |= MEMBER_FIT_OPTIONS
+            call.params = Int(run[].options[u].unsafe_ptr())
+            call.param_count = len(run[].options[u])
         call.pin = offer
         call.y_pin = y_offer
         call.weights_pin = w_offer

@@ -41,7 +41,10 @@ named-slot fetch and three compares. Serial by nature (one result per call); the
 """
 from std.memory import alloc, unsafe_memcpy
 from std.sys.info import size_of
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_abi import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_C64, MEMBER_C128, MEMBER_DTYPE_MASK,
+    member_dtype_bytes,
+)
 from core.member_convert import member_convert
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
@@ -67,15 +70,78 @@ comptime RESULT_DTYPE_TEXT = 5
 
 @always_inline
 def result_item_bytes(dtype: Int) -> Int:
-    """The bytes of one element of `dtype` (MEMBER_F32 .. MEMBER_I64, MEMBER_U8 one: lane P3-F9 SN6, runtime
-    outputs as UTF-8 JSON bytes; 0 for any other)."""
-    if dtype == MEMBER_F32 or dtype == MEMBER_I32:
-        return 4
-    if dtype == MEMBER_F64 or dtype == MEMBER_I64:
-        return 8
-    if dtype == MEMBER_U8:
-        return 1
-    return 0
+    """The bytes of one element of `dtype`, THE ONE DTYPE TABLE (core/member_abi.mojo `member_dtype_bytes`; audit-p3-f3a
+    D1, audit-p3-n-prophet): F32 / I32 / U32 4, F64 / I64 / C64 / DATETIME_NS 8, U8 / I8 / TEXT 1, BF16 / F16 2, C128 16;
+    0 for any other (ESTIMATOR, NONE: no element bytes). The dtype word's layout bits are NOT stripped here (a caller
+    passes the code)."""
+    if dtype < 0 or dtype > MEMBER_DTYPE_MASK:
+        return 0
+    return member_dtype_bytes(dtype)
+
+
+#: The reserved RESULT fields of the notices a call leaves (audit-p3-f1b THE ONE LIST row 2; capi
+#: mojolearn_result_notice): one TEXT value per notice and its category (1 UserWarning, 2 RuntimeWarning, 3
+#: UndefinedMetricWarning: core/member_notice_text.mojo MEMBER_NOTICE_CATEGORY_*), in the order raised.
+comptime RESULT_NOTICES = "notices"
+comptime RESULT_NOTICE_CATEGORIES = "notice_categories"
+
+
+def result_notices_append(mut fields: List[ResultArray], texts: List[String], categories: List[Int]):
+    """The notices of one call appended to its RESULT's fields as the two reserved fields (nothing when there is none:
+    a RESULT without notices has no such field). Once per call that raised a notice; the text bytes copied once."""
+    var n = min(len(texts), len(categories))
+    if n == 0:
+        return
+    var data = List[UInt8]()
+    for i in range(n):  # small-loop(the notices of one call: a handful)
+        var bytes = texts[i].as_bytes()
+        for k in range(len(bytes)):  # small-loop(one notice's bytes)
+            data.append(bytes[k])
+        data.append(UInt8(0))
+    fields.append(ResultArray(String(RESULT_NOTICES), RESULT_DTYPE_TEXT, 1, n, 0, data^))
+    var words = List[UInt8](length=n * 8, fill=UInt8(0))
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(n):  # small-loop(the notices' categories)
+        w[i] = Int64(categories[i])
+    fields.append(ResultArray(String(RESULT_NOTICE_CATEGORIES), MEMBER_I64, 1, n, 0, words^))
+
+
+def result_notice_at(handle: Int, index: Int, mut category: Int, mut text: String) raises -> Bool:
+    """Notice `index` (0, 1, ...) of RESULT `handle` (capi mojolearn_result_notice): its category and text; False past
+    the end (index >= count, or no notices field: the adapter's loop end); a negative index refused. One scan of the
+    result's few fields and of the TEXT field's bytes up to the index, once per read (no lock, no copy of the field)."""
+    if index < 0:
+        raise Error("ValueError: mojolearn core C API: a notice index is 0 or more, got " + String(index))
+    var result = result_at(handle)
+    var at_text = -1
+    var at_category = -1
+    for i in range(len(result[].arrays)):  # small-loop(the fields of one result)
+        if result[].arrays[i].name == RESULT_NOTICES:
+            at_text = i
+        elif result[].arrays[i].name == RESULT_NOTICE_CATEGORIES:
+            at_category = i
+    if at_text < 0 or at_category < 0:
+        return False
+    ref texts = result[].arrays[at_text]
+    ref categories = result[].arrays[at_category]
+    if index >= texts.rows or index >= categories.rows:
+        return False
+    var start = 0
+    var seen = 0
+    var k = 0
+    while k < len(texts.data) and seen < index:  # small-loop(the notices' bytes before the one asked)
+        if texts.data[k] == 0:
+            seen += 1
+            start = k + 1
+        k += 1
+    var stop = start
+    while stop < len(texts.data) and texts.data[stop] != 0:  # small-loop(one notice's bytes)
+        stop += 1
+    var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(texts.data.unsafe_ptr()) + start),
+                    length=stop - start)
+    text = String(from_utf8=span)
+    category = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(categories.data.unsafe_ptr()))[index])
+    return True
 
 
 struct ResultArray(Copyable, Movable):
@@ -293,6 +359,21 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
                           count=need)
         return
     var wanted = field.dtype if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
+    if (field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128) and (wanted == MEMBER_F32 or wanted == MEMBER_F64
+                                                                        or (field.dtype == MEMBER_C64 and wanted == MEMBER_C128)):
+        # a complex field read as its PARTS (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4): 2 x count float32 (C64) or float64
+        # (C128) words, (re, im) interleaved, converted once; a C64 field into a C128 dst is its parts widened to
+        # float64. Row-major only (a complex matrix has no column-major parts form)
+        var parts = field.count() * 2
+        var part_dtype = MEMBER_F32 if field.dtype == MEMBER_C64 else MEMBER_F64
+        var into = MEMBER_F64 if wanted == MEMBER_C128 else wanted
+        if dst == 0 or dst_bytes < parts * result_item_bytes(into):
+            raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' needs "
+                + String(parts * result_item_bytes(into)) + " bytes, the buffer holds " + String(dst_bytes))
+        if parts > 0:
+            member_convert(Int(field.data.unsafe_ptr()), part_dtype, parts, dst, into, 1, parts, False)
+        _ = len(field.data)
+        return
     var column_major = dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_COLUMN_MAJOR) != 0 and field.rows > 1 and field.cols > 1
     if column_major and field.rank > 2:
         # lane RECONCILE (ABI 9 ranks): a field of rank above 2 is read row-major (C order) only

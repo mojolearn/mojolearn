@@ -53,8 +53,10 @@ from core.member_families import (
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_SPECTRAL,
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MANIFOLD, MEMBER_FAMILY_PREP,
     MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
-    MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_SPLIT,
+    MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_COPULA, MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_ENSEMBLE,
 )
+from core.admitted_f32_plan import admitted_empty_refuse
+from x_neighbors.graph_member import graph_member_admit_shape
 # THE ADMISSION BY FAMILY AND KIND (lane SCHEMA-READER, docs/plans/SCHEMA_READER_SPEC.md C30): each family's own
 # admission functions, written by its lane (fam1-*) and called here in the order the spec's dispatch table gives.
 from core.linear_models_admit import linear_models_host_admit, linear_models_host_admit_weights
@@ -69,7 +71,7 @@ from core.prep_admit import prep_host_admit_x, prep_host_admit_data
 from x_cluster.xcluster_admit import xcluster_check_finite
 from core.kmeans_variants_api import VARIANTS_CAP_DEVSCAN
 from core.member_host_shape_fam2g import fam2g_host_shape_serves, fam2g_host_shape
-from hdbscan.hdbscan_admit import hdbscan_fit_rows
+from hdbscan.hdbscan_admit import hdbscan_fit_rows, hdbscan_fit_finite, hdbscan_fit_y
 from spectral.spectral_admit import spectral_check_matrix_square
 from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
 from neighbors.neighbors_knn_run import knn_check_y_rows
@@ -95,6 +97,14 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime MEMBER_HOST_FOREST_SLOTS = 16
 #: `max_depth=None` (bindings/trees_public_forest_door.mojo `_INT32_MAX`).
 comptime MEMBER_HOST_DEPTH_UNLIMITED = 2147483647
+
+
+@always_inline
+def _value_error_finite(est: String, name: String) -> String:
+    """scikit-learn's non-finite refusal WITH its Python exception class (decision (n), audit-a3-cpp SN1: "ValueError:
+    Input X contains NaN or infinity (<est>)."): the C path's words. The shared text (core/admitted_refusals.mojo
+    `admitted_finite_wording`) stays as the Python doors compare it; their boundary adds the class. Refusal path only."""
+    return "ValueError: " + admitted_finite_wording(est, name)
 
 
 def member_host_estimator(family: Int, kind_mask: Int) -> String:
@@ -208,14 +218,14 @@ def member_host_entry_refuse(error: Error, est: String, family: Int) raises:
         # lane PASS2-WIRE: the member's query refusal ("ValueError: Input X contains NaN or infinity (SVC).") in the
         # words the host column's scan and the Python GPU door give (`admitted_finite_refuse`)
         if "Input X contains NaN or infinity" in text:
-            raise Error(admitted_finite_wording(est, "X"))
+            raise Error(_value_error_finite(est, "X"))
         return
     if family == MEMBER_FAMILY_XCLUSTER:
         return  # MiniBatchKMeans' device scan: the member's own words, as the Python door passes them
     if admitted_entry_nonfinite(text, "X"):
-        raise Error(admitted_finite_wording(est, "X"))
+        raise Error(_value_error_finite(est, "X"))
     if admitted_entry_nonfinite(text, "y"):
-        raise Error(admitted_finite_wording(est, "y"))
+        raise Error(_value_error_finite(est, "y"))
 
 
 def member_host_iforest_one_device() raises:
@@ -243,14 +253,52 @@ def _forest_body(family: Int) -> Bool:
             or family == MEMBER_FAMILY_EXTRA_TREES)
 
 
+#: The families with a shape rule of their own in `member_host_admit_shape` (bit `family`, every one below 64): one
+#: bit test answers every other family's call (lane W2-CORE: was a compare chain per call).
+comptime _SHAPE_OWN = (
+    (1 << MEMBER_FAMILY_NAIVE_BAYES) | (1 << MEMBER_FAMILY_DISCRIMINANT) | (1 << MEMBER_FAMILY_MLP)
+    | (1 << MEMBER_FAMILY_SEQUENCE) | (1 << MEMBER_FAMILY_CNN) | (1 << MEMBER_FAMILY_HDBSCAN)
+    | (1 << MEMBER_FAMILY_XDECOMP) | (1 << MEMBER_FAMILY_SCALER) | (1 << MEMBER_FAMILY_PREP)
+    | (1 << MEMBER_FAMILY_SELECT) | (1 << MEMBER_FAMILY_FORECAST) | (1 << MEMBER_FAMILY_ENSEMBLE)
+    | (1 << MEMBER_FAMILY_FORECAST_SEQ) | (1 << MEMBER_FAMILY_COPULA) | (1 << MEMBER_FAMILY_SPLIT)
+    | (1 << MEMBER_FAMILY_GRAPH)
+)
+
+
 def member_host_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String) raises:
     """THE X-SHAPE PART of the admission (spec C30), before the FIT_X stage: the family's own empty-X words where
     its door has them (NaiveBayes / Discriminant `xprep_classify_admit_x`, the XDecomp kit kinds, Scaler / Prep /
     Select `prep_host_admit_x`'s shape, the neural families' `xseq_run_as_f32_check`), no X check for a forecaster
     (its fit has no X), else the generic empty-X refusal (core/admitted_rows_plan.mojo `admitted_rows_shape`).
-    `kind` -1: a state not made by name (its family's generic words). One dispatch compare per public call."""
-    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ or family == MEMBER_FAMILY_SPLIT:
-        return  # a splitter reads X's row count only (lane N-SPLIT R1-1); its refusals are the split door's
+    `kind` -1: a state not made by name (its family's generic words). ONE bit test per public call for every family
+    with no shape rule of its own (lane W2-CORE: `_SHAPE_OWN`, the families below, read as one word); the second-batch
+    rules: a copula refuses an empty u in its door's words (lane N-RAND R1-1), a graph its own (audit-p3-n-graph 2),
+    HDBSCAN's points after its fitted checks (audit-p3-m-hdb B), RFE the door's admit_x words (audit-p3-e1d 2). An X-less
+    FIT (the schema's fit with no X input: forecasters, state space, mixed models, MCMC, kriging, random streams) and a
+    kind that reads X AS GIVEN (MEMBER_X_AS_GIVEN: survival, Pelt, ProphetForecaster, the splitters) skip this whole
+    part: the host door decides it (core/member_host_door.mojo `_admits_x`), so no family list grows here."""
+    if family < 0 or family >= 64 or ((_SHAPE_OWN >> family) & 1) == 0:
+        if x.rows <= 0 or x.cols <= 0:
+            admitted_rows_shape(x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0, est)
+        return
+    if (family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ or family == MEMBER_FAMILY_SPLIT
+            or family == MEMBER_FAMILY_COPULA):
+        # a splitter reads X's row count only (lane N-SPLIT R1-1); a copula refuses an empty u / data in the door's words
+        # (lane N-RAND R1-1, mcrisk/copula_admit.mojo); a forecaster's fit has no X
+        return
+    if family == MEMBER_FAMILY_GRAPH and kind >= 0:
+        # x_neighbors/graph_member.mojo: the door's graph admission (empty X in admit_family's words, square), before
+        # FIT_X (audit-p3-n-graph SHARED NEED 2)
+        graph_member_admit_shape(kind, x)
+        return
+    if family == MEMBER_FAMILY_HDBSCAN and operation != MEMBER_OP_FIT:
+        return  # the member refuses empty points after its fitted checks, in the door's words (audit-p3-m-hdb B)
+    if family == MEMBER_FAMILY_ENSEMBLE and kind == 14 and (x.rows <= 0 or x.cols <= 0):
+        # RFE (both kinds; core/schema/ensemble_select.json): the door's admit_x shape check (core/admitted_f32_plan.mojo
+        # :66-68), before cls_x2d's own words (audit-p3-e1d SHARED NEED 2, the empty words as the audit corrected them)
+        var r = x.rows if x.rows > 0 else 0
+        var c = x.cols if x.cols > 0 else 0
+        admitted_empty_refuse("X", "(" + String(r) + ", " + String(c) + ")", r != 0)
     if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
         xprep_classify_admit_x(x)
         return
@@ -297,7 +345,7 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
             return
         if not x_deferred and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
                 _F32P(unsafe_from_address=x.data), x.rows * x.cols):
-            raise Error(admitted_finite_wording(est, "X"))
+            raise Error(_value_error_finite(est, "X"))
         if operation != MEMBER_OP_FIT:
             return
         if embedding:
@@ -313,8 +361,8 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
             # path only it is scanned first (bindings/member_linear_boundary_door.mojo, the same rule)
             if x_deferred and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
                     _F32P(unsafe_from_address=x.data), x.rows * x.cols):
-                raise Error(admitted_finite_wording(est, "X"))
-            raise Error(admitted_finite_wording(est, "y"))
+                raise Error(_value_error_finite(est, "X"))
+            raise Error(_value_error_finite(est, "y"))
         if weights.given():
             member_host_admit_weights(family, kind, weights, x.rows)
         return
@@ -352,12 +400,19 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
     # (`member_host_admit_after_xy`, afam1-e2 A12)
     if family == MEMBER_FAMILY_HDBSCAN:
         # the fit's non-finite X refusal where the Python door makes it: first, before the FIT_XY / FIT_DATA stages
-        # and the row floor (lane M-HDB SHARED NEED 2, the door's `classical_check_x` words: scikit-learn's). Applied
-        # before that lane merges (its estimator is c_pending here until then); at its merge this body becomes its
-        # hdbscan/hdbscan_admit.mojo `hdbscan_fit_finite` (one body: the same scan and words)
-        if operation == MEMBER_OP_FIT and x.dense_host(MEMBER_F32) and not x_deferred and x.rows > 0 and x.cols > 0:
-            if not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
-                raise Error(admitted_finite_wording(est, "X"))
+        # and the row floor, and its y's (audit-p3-m-hdb SHARED NEED A: the lane's body, hdbscan/hdbscan_admit.mojo, in
+        # place of the inline copy W1C-CORE held until it merged: one body, the door's `classical_check_x` words)
+        if operation == MEMBER_OP_FIT:
+            if x.dense_host(MEMBER_F32) and not x_deferred:
+                hdbscan_fit_finite(x.data, x.rows, x.cols, est)
+            if y.given():
+                hdbscan_fit_y(x.rows, y.rows, y.cols, y.data if y.dense_host(MEMBER_F32) else 0)
+        return
+    if family == MEMBER_FAMILY_ENSEMBLE and kind == 14:
+        # RFE (audit-p3-e1d SHARED NEED 2, the lane's finite part): the door's `cls_x2d` -> admit_x finite words
+        # (core/admitted_input.mojo:322), with Python's exception class (decision (n)); IterativeImputer takes NaN
+        if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
+            raise Error("ValueError: Input X contains NaN or infinity")
         return
     if family == MEMBER_FAMILY_XCLUSTER:
         if x.dense_host(MEMBER_F32):
@@ -440,9 +495,9 @@ def member_host_admit_weights(family: Int, kind: Int, weights: MemberMatrix, row
         if weights.dense_host(MEMBER_F32):
             var words = _F32P(unsafe_from_address=weights.data)
             if not host_all_finite_f32(words, weights.rows):
-                raise Error("Input sample_weight contains NaN or infinity.")
+                raise Error("ValueError: Input sample_weight contains NaN or infinity.")  # decision (n)
             if family == MEMBER_FAMILY_FOREST and family_min_f32(words, weights.rows) < 0:
-                raise Error("Negative values in data passed to `sample_weight`")
+                raise Error("ValueError: Negative values in data passed to `sample_weight`")  # decision (n)
         return
     if family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES:
         trees_member_admit_weights(family, weights)

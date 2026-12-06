@@ -131,9 +131,21 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var call_scoped_ops: List[List[Int]]
     # M-MANI SN3: the aux words are lent in `call.eval_x` (the estimator's "aux_slot": "eval_x")
     var aux_eval_x: Bool
-    # audit-p3-n-split R1-7: a state that is never fitted (a splitter / a spec: role SPLITTER or SPEC) with CALL-stage
-    # params checks them at each non-fit call (there is no fit to check them after); set at construction
-    var call_stage_unfitted: Bool
+    # TOMBSTONE (lane W2-CORE, audit-p3-n-rand R1-7 = audit-p3-n-seqss SN3, which REPLACE audit-p3-n-split R1-7's
+    # per-call recheck): `call_stage_unfitted` is gone; a state with no fit checks its CALL stage ONCE at construction
+    # into `call_refusal` (core/member_host_door.mojo `_new_made`), set_params remakes the record. Recoverable at
+    # a506095879.
+    # audit-p3-n-seqss SN2: the class of the state that COPIED this specification when it was made (a ParticleFilter
+    # given this model): set_params of this specification is refused in words naming it ("" none)
+    var lent_to: String
+    # decision (p) (audit-a3-cpp SN2): a REFUSED refit of an estimator whose Python class forgets its fit then (the
+    # forests and extra-trees: bindings/mojolearn/tests/test_forest_protocol.py:106-118) leaves the state unfitted:
+    # every non-fit call and fitted attribute refused in scikit-learn's NotFittedError words until a fit succeeds.
+    # Every other estimator keeps its previous fit (scikit-learn's fit raises before it sets attributes)
+    var cleared: Bool
+    # the schema's fit takes no X (inputs [] or y only: a forecaster, a state-space model, a mixed model, MCMC, a
+    # kriging fit on its constructor's data): a fit given no X skips the X-shape admission (lane W2-CORE)
+    var fit_no_x: Bool
     # audit-p3-m-xcl X3: the fit hands y to the member AS GIVEN (its fit method's input "y:batch[n,c]",
     # SCHEMA_INPUT_Y_RAW): no float32 cast, no label encoding
     var y_raw: Bool
@@ -191,7 +203,9 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.call_scoped_texts = List[String]()
         self.call_scoped_ops = List[List[Int]]()
         self.aux_eval_x = False
-        self.call_stage_unfitted = False
+        self.lent_to = String("")
+        self.cleared = False
+        self.fit_no_x = False
         self.y_raw = False
         self.shape_imported = False
 
@@ -219,6 +233,14 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
             self.save_bytes = List[UInt8]()  # a kept model file is of the old fit
         if kept.copied_set:
             self.copied = kept.copied
+        if kept.cleared:
+            # decision (p): a refused refit of a class that forgets its fit (the forests): the record forgets it too and
+            # every later non-fit call raises scikit-learn's NotFittedError until a fit succeeds
+            self.forget_fit()
+            self.cleared = True
+            self.call_refusal = kept.cleared_text.copy()
+        elif kept.refusal_set:
+            self.cleared = False
 
     def keep_labels(mut self, var labels: MemberLabels):
         """The classes of a fit on numeric labels, given back after an import (lane AUDIT-ADMIT). Once per restore."""
@@ -288,6 +310,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.call_scoped_ops = List[List[Int]]()
         self.fitted = False  # the C import sets it again when its last block carries MEMBER_IMPORT_DONE
         self.copied = False
+        self.cleared = False  # an import brings a fit of its own (decision (p))
         self.absent_attributes = List[String]()
         self.save_bytes = List[UInt8]()
 
@@ -307,6 +330,10 @@ struct MemberFitKept(Movable):
     # whether the core's cast copied the fit's input (SCHEMA_ATTR_FIT_COPIED)
     var copied_set: Bool
     var copied: Bool
+    # decision (p): set at the start of a refit of a class that forgets its fit when the refit is refused, cleared the
+    # moment the member's FIT returns (core/member_host_door.mojo `_fit_steps`); `cleared_text` the NotFittedError words
+    var cleared: Bool
+    var cleared_text: String
 
     def __init__(out self):
         self.labels_set = False
@@ -319,3 +346,5 @@ struct MemberFitKept(Movable):
         self.scoped_ops = List[List[Int]]()
         self.copied_set = False
         self.copied = False
+        self.cleared = False
+        self.cleared_text = String("")
