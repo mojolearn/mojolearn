@@ -14,10 +14,11 @@ fit: `gmmh_fit`, the EM loop, the k-means and random starts are not
 imported, so they are not compiled into this file. `mojolearn.host_model`
 loads a saved GaussianMixture into a host class that binds this file
 (`python/mojolearn/_classical_host.py`); there is no `gmm_fit` to reach,
-beside the public CPU fit guard. It publishes the GaussianMixture member
-entry (mixture/mixture_member.mojo) over its table, so the public door's
-held member state scores a saved model here too (lane typed-core-L4 wave
-4h); the member's fit reaches this table's refusing fit.
+beside the public CPU fit guard. It publishes no member entry: the public
+door's held member state scores a saved model here through the door's own
+compiled `mixture_member_v2` over this image's `mixture_native_api_v1`
+(bindings/member_xcluster_public_door.mojo `_gmm_default_plan`; lane PYFIX-E,
+2026-12-05); the member's fit reaches this table's refusing fit.
 
 The sabotage arm (`mixture_infer_host_sabotage`) is the reference binding's:
 `gemm/host/gemm_oracle.mojo::GEMM_ORACLE_HOST_SABOTAGE`
@@ -32,8 +33,6 @@ from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entr
 
 from bindings.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from mixture.host.gmm_native_infer_host import GMM_NATIVE_INFER_HOST_API
-from mixture.mixture_member import mixture_member_publish
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.kernel_matrix import (
     COLUMN_CPU,
     TARGET_COLUMN,
