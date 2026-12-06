@@ -351,7 +351,8 @@ def _lower_ascii(var text: String) -> String:
     var bytes = text.as_bytes()
     var held = List[UInt8](capacity=len(bytes) + 1)
     for b in bytes:  # small-loop(a metric name's bytes)
-        held.append(b + 32 if b >= 65 and b <= 90 else b)
+        var c = Int(b)
+        held.append(UInt8(c + 32 if c >= 65 and c <= 90 else c))
     held.append(UInt8(0))
     var lowered = unsafe_string_from_utf8_cstr(held.unsafe_ptr())
     _ = len(held)
@@ -379,7 +380,7 @@ def _prints(a: _API, q: _API, metric: Int, who: String) raises -> _Prints:
         if dtype == MEMBER_U8:
             # uint8 counts widened once across the host's cores (member_convert takes no uint8), _U8_ROWS rows a task
             var src = _BYTES(unsafe_from_address=a[0])
-            var dst = held.unsafe_ptr()
+            var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
             var rows = n
             var width = c
 
