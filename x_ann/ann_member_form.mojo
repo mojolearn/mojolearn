@@ -22,7 +22,8 @@ What the member form does not take (refused by the schema in words, core/schema/
 THREADS: one state one thread (the C library's THREADS paragraph); the device entries hold the core's device-work
 lock around their bodies, which serializes the resident registries the Python doors serialize with the GIL.
 Serial by nature here: one table call per operation (each a parallel or device kernel inside); the all-ones filter of
-a CPU search is one pass over the indexed rows, as the door's `_mask`.
+a CPU search is one pass over the indexed rows (the door's `_mask`), made once per fitted index and kept (`AnnFitted.ones`;
+lane AUDIT-P3-M-NBR: was per search).
 """
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32
@@ -108,6 +109,8 @@ struct AnnFitted(Copyable, Movable, Defaultable):
     var labels: List[Int32]
     var labels_rows: Int           # -1: no extend since the fit
     var scalars: List[Float64]
+    # the CPU column's all-ones search filter of the IVF kinds, n words, made at the first search of this fit
+    var ones: List[Int32]
 
     def __init__(out self):
         self.kind = ANN_FITTED_NONE
@@ -138,6 +141,7 @@ struct AnnFitted(Copyable, Movable, Defaultable):
         self.labels = List[Int32]()
         self.labels_rows = -1
         self.scalars = List[Float64](length=ANN_SCALAR_COUNT, fill=0.0)
+        self.ones = List[Int32]()
 
 
 @always_inline
@@ -362,18 +366,20 @@ def ann_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: 
         var addresses = ann_handle_addresses(f.kind, queries, distances, ids, Int(candidates.unsafe_ptr()), 0, False)
         _ = ann_index_search_call(entry, handle, addresses, plan.search_params)
     else:
-        var mask = List[Int32]()
         var mask_address = 0
         if not cagra:
-            mask = _i32(f.n)
-            mask_address = Int(mask.unsafe_ptr())
-            ann_mask_fill_ones(mask_address, f.n)
+            # the all-ones filter, made ONCE per fitted index (lane AUDIT-P3-M-NBR: was a fresh n-word list filled
+            # per search; the fitted rows do not change between searches, a refit replaces `f` whole)
+            if len(f.ones) != max(f.n, 1):
+                f.ones = _i32(f.n)
+                ann_mask_fill_ones(Int(f.ones.unsafe_ptr()), f.n)
+            mask_address = Int(f.ones.unsafe_ptr())
         var addresses = ann_full_addresses(f.kind, stored, mask_address, queries, distances, ids,
                                            Int(candidates.unsafe_ptr()))
         var operation = ann_search_operation(f.kind, ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH,
                                              ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH)
         _ = ann_search_call(entry, operation, addresses, plan.full_params)
-        _ = len(mask)  # read by the search through its address
+        _ = len(f.ones)  # read by the search through its address
     _ = len(stored)
     if not cagra:
         f.candidates = candidates^
