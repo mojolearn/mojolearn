@@ -87,7 +87,9 @@ R_BASE_NAMES = {"arima", "ar", "density", "factanal", "kmeans", "lm", "glm", "nl
                 "prcomp", "princomp", "hclust", "cmdscale", "cancor", "mahalanobis", "scale", "filter", "spline",
                 "smooth", "ppr", "sample", "solve", "search", "apply", "split", "merge", "update", "summary", "plot",
                 "print", "transform", "predict", "residuals", "fitted", "coef", "cov", "cor", "var", "mad", "median",
-                "quantile", "rank", "sort", "order", "embed", "binomial", "poisson", "gaussian", "decompose", "stl"}
+                "quantile", "rank", "sort", "order", "embed", "binomial", "poisson", "gaussian", "decompose", "stl",
+                # pass 3: the module environments of the functions (stats::fft, graphics::image, stats::optimize)
+                "fft", "image", "optimize"}
 
 
 def r_name(name):
@@ -247,8 +249,167 @@ def estimator_data(e):
     served = "devices = c(%s), modes = c(%s)" % (", ".join(json.dumps(d) for d in e["devices"]),
                                                   ", ".join(json.dumps(m) for m in e["modes"]))
     return ("  %s = list(r_class = %s, role = %s, %s,\n    values = c(%s),\n    methods = list(%s),\n"
-            "    attributes = c(%s))" % (e["name"], json.dumps("mojolearn_" + snake(e["name"])), json.dumps(e["role"]),
-                                         served, values, methods, attrs))
+            "    attributes = c(%s)%s)" % (e["name"], json.dumps("mojolearn_" + snake(e["name"])),
+                                           json.dumps(e["role"]), served, values, methods, attrs, readings_data(e)))
+
+
+def readings_data(e):
+    """Pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3): the params whose value is a nested estimator, a list of them, a grid, a
+    scorer, a cv or a program, by their reading (the runtime passes a model as its state handle, a list of models or
+    of (name, model) pairs as an ESTIMATOR_LIST, a param_grid through mojolearn_estimator_grid: R/model.R
+    `.ml_values`, lane W1). Empty (nothing written) for an estimator without them: the 160 of pass 2 unchanged."""
+    readings = [(p["name"], p["reading"]) for p in e["params"] if p.get("reading")]
+    if not readings:
+        return ""
+    return ",\n    readings = c(%s)" % ", ".join("%s = %s" % (n, json.dumps(r)) for n, r in readings)
+
+
+# ---- pass 3: THE FUNCTIONS AND CONSTANTS (C_LIBRARY_PASS3_SPEC.md 4.5, 5.5): one environment per public module
+# holding its functions and constants (`metrics$r2_score(y_true, y_pred)`, `astro$GM_EARTH`); a top-level function is
+# exported by its name. The runtime's `.ml_function_call(path, arrays, values, extra)` (R/model.R, lane W1) finds
+# the function once by its path, passes the arrays and named values, and returns its outputs by name (scalars as
+# numbers, arrays as matrices or vectors, a RESULT's fields copied out); `extra` (the `...`) reaches the core, which
+# refuses an unknown keyword in Python's words.
+
+
+def module_env(module):
+    """The R environment of a public module ("models.config" -> models_config; a base R name + "_fns")."""
+    name = module.replace(".", "_")
+    return name + "_fns" if name in R_BASE_NAMES else name
+
+
+def r_functions(manifest):
+    """(offered functions, [(path, None, reason)] left out): a c_pending function is not offered."""
+    out, left = [], []
+    for f in manifest.get("functions", []):
+        if f.get("c_pending"):
+            left.append((f["path"], None, "C path: %s" % f["c_pending"]))
+        else:
+            out.append(f)
+    return out, left
+
+
+def function_formals(f):
+    """The R formals of a function: its Python signature's names and order (arrays first as Python has them), the
+    keyword-only ones after `...`; an optional array defaults to NULL; a value's default as the manifest gives it."""
+    params = {p["name"]: p for p in f["params"]}
+    arrays = {a["name"]: a for a in f["arrays"]}
+    positional, keyword = [], []
+    for s in f["signature"]:
+        if s["array"]:
+            a = arrays[s["name"]]
+            text = "%s = NULL" % s["name"] if a["optional"] else s["name"]
+        else:
+            text = formal(params[s["name"]])
+        (keyword if s["keyword_only"] else positional).append(text)
+    return ", ".join(positional + ["..."] + keyword)
+
+
+def function_text(f):
+    arrays = ", ".join("%s = %s" % (a["name"], a["name"]) for a in f["arrays"])
+    values = ", ".join("%s = %s" % (p["name"], p["name"]) for p in f["params"])
+    call = ".ml_function_call(%s, list(%s), list(%s), list(...))" % (json.dumps(f["path"]), arrays, values)
+    target = ("%s$%s" % (module_env(f["module"]), f["name"])) if f["module"] else f["name"]
+    return ["# %s" % doc_line(f["doc"]), "%s <- function(%s) %s" % (target, function_formals(f), call), ""]
+
+
+def r_value(v):
+    """A manifest constant as an R value: NULL, TRUE / FALSE, an integer (L), a double, a string; a list of
+    strings or numbers a vector, any other list a list, a dict a named list."""
+    if v is None:
+        return "NULL"
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, int):
+        return "%dL" % v
+    if isinstance(v, float):
+        return repr(v)
+    if isinstance(v, str):
+        return json.dumps(v)
+    if isinstance(v, list):
+        flat = v and (all(isinstance(x, str) for x in v) or all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                                                for x in v))
+        return ("c(%s)" if flat else "list(%s)") % ", ".join(r_value(x) for x in v)
+    return "list(%s)" % ", ".join("%s = %s" % (json.dumps(k), r_value(x)) for k, x in v.items())
+
+
+def module_names(manifest, functions):
+    """The modules with an environment (a function or a constant in them), in first-seen order; "" none."""
+    found = []
+    for m in [f["module"] for f in functions] + [c["module"] for c in manifest.get("constants", [])]:
+        if m and m not in found:
+            found.append(m)
+    return found
+
+
+def functions_r(manifest):
+    """The generated lines of the functions and constants (empty when the manifest has none)."""
+    functions, _ = r_functions(manifest)
+    envs = module_names(manifest, functions)
+    if not envs and not functions:
+        return []
+    out = ["# ---- the public functions and constants, one environment per module (C_LIBRARY_PASS3_SPEC.md 4.5, 5.5)",
+           "", ".ml_functions <- list("]
+    rows = []
+    for f in functions:
+        rows.append("  %s = list(arrays = c(%s), values = c(%s), outputs = c(%s))" % (
+            json.dumps(f["path"]), ", ".join(json.dumps(a["name"]) for a in f["arrays"]),
+            ", ".join("%s = %s" % (p["name"], json.dumps(p["value"])) for p in f["params"]),
+            ", ".join("%s = %s" % (o["name"], json.dumps(o["kind"])) for o in f["outputs"])))
+    out += [",\n".join(rows), ")", ""]
+    for env in envs:
+        out.append("%s <- new.env(parent = emptyenv())" % module_env(env))
+    out.append("")
+    for f in functions:
+        out += function_text(f)
+    for c in manifest.get("constants", []):
+        if c["module"]:
+            out.append("%s$%s <- %s  # %s" % (module_env(c["module"]), c["name"], r_value(
+                [list(x) for x in c["value"]] if c.get("form") == "pairs" else c["value"]), doc_line(c["doc"])))
+    out.append("")
+    for env in envs:
+        out.append("lockEnvironment(%s, bindings = TRUE)" % module_env(env))
+    out.append("")
+    return out
+
+
+def function_exports(manifest):
+    """The names the functions and constants export: each module's environment and each top-level function."""
+    functions, _ = r_functions(manifest)
+    return [module_env(m) for m in module_names(manifest, functions)] + [f["name"] for f in functions
+                                                                         if not f["module"]]
+
+
+def function_pages(manifest):
+    """r/mojolearn/man pages of the functions' exports: one per module environment (its functions and constants
+    listed) and one per top-level function."""
+    functions, _ = r_functions(manifest)
+    pages = {}
+    for m in module_names(manifest, functions):
+        env = module_env(m)
+        items = ["%s(%s): %s" % (f["name"], function_formals(f), doc_line(f["doc"])) for f in functions
+                 if f["module"] == m]
+        items += ["%s: %s" % (c["name"], doc_line(c["doc"])) for c in manifest.get("constants", [])
+                  if c["module"] == m]
+        pages[env] = "\n".join([
+            "% GENERATED by tools/ops/gen_adapters.py --lang r (tools/ops/adapter_templates/r_template.py); do not edit.",
+            "\\name{%s}" % env, "\\alias{%s}" % env, "\\docType{data}",
+            "\\title{%s}" % rd_text("The %s functions and constants of the mojolearn core" % m),
+            "\\description{%s}" % rd_text("The public module %s: call a function as %s$name(...), read a constant as "
+                                          "%s$NAME." % (m, env, env)),
+            "\\usage{%s}" % env,
+            "\\format{An environment holding:\n\\itemize{\n%s\n}}" % "\n".join("\\item %s" % rd_text(x)
+                                                                             for x in items),
+            "\\value{%s}" % rd_text("each function returns its outputs by name.")]) + "\n"
+    for f in functions:
+        if f["module"]:
+            continue
+        args = [(a["name"], "an array (%s)." % "/".join(a["dtypes"])) for a in f["arrays"]]
+        args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
+        args.append(("...", "nothing positional: the parameters after it are given by name."))
+        pages[f["name"]] = rd_page(f["name"], f["doc"].rstrip("."), f["doc"], [(f["name"], None, function_formals(f))],
+                                   args, "its outputs, by name.")
+    return pages
 
 
 def named_ints(d):
@@ -261,7 +422,7 @@ def generated_r(manifest):
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD.rstrip("\n"),
            "# The estimator functions of the R adapter and the data its runtime (R/model.R) reads. Regenerate with",
            "# python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang r.", "#"]
-    out += offer.header_lines(left, "#")
+    out += offer.header_lines(left + r_functions(manifest)[1], "#")
     out += ["",
            "# The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.",
            ".ml_schema_hash <- %s" % json.dumps(str(manifest["schema_hash"])),
@@ -311,7 +472,10 @@ def generated_r(manifest):
         out.append("")
     out.append("coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, %s, %s)" % (
         json.dumps(COEF[0]), json.dumps(COEF[1])))
-    return "\n".join(out) + "\n"
+    functions = functions_r(manifest)
+    if functions:
+        out += [""] + functions
+    return "\n".join(out).rstrip("\n") + "\n"
 
 
 def namespace(manifest):
@@ -320,7 +484,7 @@ def namespace(manifest):
     estimators, _ = r_offered(manifest)
     extra = [r_method(name) for name in extra_methods(estimators)]
     names = (list(RUNTIME_EXPORTS) + [r_name(e["name"]) for e in estimators] + list(FIT_NOW) + list(DISPATCH)
-             + extra)
+             + extra + function_exports(manifest))
     out += ["export(%s)" % n for n in names]
     out.append("")
     s3 = list(S3) + [(g, "mojolearn_model") for g in ACCESSORS if (g, "mojolearn_model") not in S3]
@@ -602,6 +766,7 @@ def man_pages(manifest):
                                "an unfitted model.")
     for name, title, description, usages, arguments, value in RUNTIME_DOCS:
         pages[name] = rd_page(name, title, description, usages, arguments, value)
+    pages.update(function_pages(manifest))  # pass 3: the module environments and top-level functions
     return {"r/mojolearn/man/%s.Rd" % name: text for name, text in pages.items()}
 
 

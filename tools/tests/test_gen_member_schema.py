@@ -1162,6 +1162,77 @@ def test_pass3_list_and_text_attributes():
     assert any("not ['row', 'list']" in x for x in gen._PROBLEMS)
 
 
+FN_MANIFEST = {
+    "functions": [
+        {"name": "beta", "module": "metrics", "path": "metrics.beta", "doc": "B.", "c_pending": None,
+         "signature": [{"name": "y_true", "array": True, "keyword_only": False},
+                       {"name": "w", "array": True, "keyword_only": False},
+                       {"name": "p", "array": False, "keyword_only": True}],
+         "params": [{"name": "p", "value": "float", "default": 2.0, "keyword_only": True, "stage": "construct",
+                     "doc": "P."}],
+         "arrays": [{"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": None, "shape": "[n]", "rank": 1,
+                     "optional": False},
+                    {"name": "w", "role": "weights", "dtypes": ["F64"], "cast": None, "shape": "[n]", "rank": 1,
+                     "optional": True}],
+         "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "shape": None, "rank": 0}]},
+        {"name": "fftfreq", "module": "fft", "path": "fft.fftfreq", "doc": "F.", "c_pending": None,
+         "signature": [], "params": [], "arrays": [], "outputs": []},
+        {"name": "digest", "module": "", "path": "digest", "doc": "D.", "c_pending": None,
+         "signature": [], "params": [], "arrays": [], "outputs": []},
+        {"name": "later", "module": "metrics", "path": "metrics.later", "doc": "L.",
+         "c_pending": "NotImplementedError: owed", "signature": [], "params": [], "arrays": [], "outputs": []}],
+    "constants": [{"module": "astro", "name": "GM_EARTH", "value": 3.986004418e14, "doc": "G."},
+                  {"module": "resample", "name": "METHODS", "value": {"percentile": 0, "two-sided": 1}, "doc": "M."},
+                  {"module": "linalg_fast", "name": "EPILOGUES", "value": [[None, 0], ["bias", 1]], "doc": "E.",
+                   "form": "pairs"},
+                  {"module": "lowbit", "name": "FORMATS", "value": ["float32", "int8"], "doc": "F."},
+                  {"module": "models.config", "name": "POSITION_CEILING", "value": 8192, "doc": "P."}]}
+
+
+def test_pass3_r_functions_and_constants():
+    assert r_template.module_env("models.config") == "models_config" and r_template.module_env("fft") == "fft_fns"
+    assert r_template.r_value(None) == "NULL" and r_template.r_value(8192) == "8192L"
+    assert r_template.r_value(["a", "b"]) == 'c("a", "b")' and r_template.r_value([[None, 0]]) == "list(list(NULL, 0L))"
+    assert r_template.r_value({"two-sided": 0}) == 'list("two-sided" = 0L)'
+    f = FN_MANIFEST["functions"][0]
+    assert r_template.function_formals(f) == "y_true, w = NULL, ..., p = 2.0"
+    text = "\n".join(r_template.functions_r(FN_MANIFEST))
+    for want in ('metrics <- new.env(parent = emptyenv())', 'fft_fns <- new.env(parent = emptyenv())',
+                 'metrics$beta <- function(y_true, w = NULL, ..., p = 2.0) .ml_function_call("metrics.beta", '
+                 'list(y_true = y_true, w = w), list(p = p), list(...))',
+                 'digest <- function(...) .ml_function_call("digest", list(), list(), list(...))',
+                 'astro$GM_EARTH <- 398600441800000.0  # G.', 'linalg_fast$EPILOGUES <- list(list(NULL, 0L), '
+                 'list("bias", 1L))', 'models_config$POSITION_CEILING <- 8192L  # P.',
+                 'lockEnvironment(metrics, bindings = TRUE)',
+                 '"metrics.beta" = list(arrays = c("y_true", "w"), values = c(p = "float"), outputs = c(score = '
+                 '"scalar"))'):
+        assert want in text, want
+    assert "metrics$later" not in text and '"metrics.later"' not in text
+    exports = r_template.function_exports(FN_MANIFEST)
+    assert exports == ["metrics", "fft_fns", "astro", "resample", "linalg_fast", "lowbit", "models_config", "digest"]
+    pages = r_template.function_pages(FN_MANIFEST)
+    assert "\\docType{data}" in pages["metrics"] and "beta(y_true, w = NULL, ..., p = 2.0)" in pages["metrics"]
+    assert "\\usage{\ndigest(...)\n}" in pages["digest"]
+    assert r_template.functions_r({"functions": [], "constants": []}) == []
+    e = {"params": [{"name": "estimator", "reading": "estimator"}, {"name": "C"}]}
+    assert r_template.readings_data(e) == ',\n    readings = c(estimator = "estimator")'
+    assert r_template.readings_data({"params": [{"name": "C"}]}) == ""
+
+
+def test_pass3_mojo_functions_and_constants():
+    assert mojo_template.param_type({"name": "e", "value": "estimator|None"}) == (None, None)
+    assert mojo_template.param_type({"name": "s", "value": "str|list|dict|estimator|None"}) == (
+        "Optional[String]", "named_opt_text")
+    text = mojo_template.functions_text(FN_MANIFEST)
+    for want in ('comptime FN_METRICS_BETA = "metrics.beta"', 'comptime FN_DIGEST = "digest"',
+                 "comptime ASTRO_GM_EARTH: Float64 = 398600441800000.0",
+                 "comptime MODELS_CONFIG_POSITION_CEILING: Int = 8192",
+                 "resample.METHODS: a table (tuple / dict) has no comptime form here",
+                 "'metrics.later': not served by the C library yet: NotImplementedError: owed"):
+        assert want in text, want
+    assert "FN_METRICS_LATER" not in text
+
+
 def test_pass3_constant_rule_zero():
     del gen._PROBLEMS[:]
     good = {"module": "astro", "name": "GM_EARTH", "python": "bindings/mojolearn/astro.py", "doc": "G.", "value": 1.0}
