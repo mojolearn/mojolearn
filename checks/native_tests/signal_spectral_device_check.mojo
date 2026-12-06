@@ -44,10 +44,8 @@ def test_dpss_device_equals_host() raises:
             require(hr[i] == dr[i], "dpss ratios device != host at " + String(i))
 
 
-def _mt_both(output: Int, adaptive: Bool) raises:
+def _mt_both(output: Int, adaptive: Bool, s: Int = 4, t: Int = 250) raises:
     var ctx = process_ctx[_SLOT]()
-    var s = 4
-    var t = 250
     var x = List[Float32](length=s * t, fill=Float32(0))
     for i in range(s * t):
         x[i] = Float32(sin(0.21 * Float64(i)) + 0.3 * cos(2.7 * Float64(i % 31)))
@@ -88,6 +86,8 @@ def _mt_both(output: Int, adaptive: Bool) raises:
 def test_multitaper_device_equals_host() raises:
     _mt_both(MT_OUTPUT_POWER, False)
     _mt_both(MT_OUTPUT_POWER, True)
+    # (audit-new-signal) one long signal: the adaptive block's threads stride over 640 kept frequencies (> its 256)
+    _mt_both(MT_OUTPUT_POWER, True, 1, 1600)
     _mt_both(MT_OUTPUT_COMPLEX, False)
     _mt_both(MT_OUTPUT_FTEST, False)
 

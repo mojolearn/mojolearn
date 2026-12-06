@@ -5,6 +5,8 @@ signal/checks/spectral_suite.mojo (its module note derives each expectation); on
 from std.testing import TestSuite
 from signal.checks.spectral_suite import (
     check_dpss, check_get_window_dpss, check_multitaper, check_ftest, check_lombscargle, check_fap,
+    check_multitaper_adaptive, check_multitaper_complex, check_ftest_scale, check_lombscargle_weights_and_tau,
+    check_fap_tails,
 )
 
 
@@ -30,6 +32,26 @@ def test_lombscargle() raises:
 
 def test_fap() raises:
     check_fap()
+
+
+def test_multitaper_adaptive() raises:
+    check_multitaper_adaptive()
+
+
+def test_multitaper_complex() raises:
+    check_multitaper_complex()
+
+
+def test_ftest_scale() raises:
+    check_ftest_scale()
+
+
+def test_lombscargle_weights_and_tau() raises:
+    check_lombscargle_weights_and_tau()
+
+
+def test_fap_tails() raises:
+    check_fap_tails()
 
 
 def main() raises:

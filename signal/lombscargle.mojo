@@ -36,7 +36,8 @@ THE FALSE-ALARM PROBABILITY (astropy.timeseries _statistics, normalization 'stan
 floating_mean=True): N observations, NH = N - 1, NK = N - 3, fap_single(z) = (1 - z)^(NK / 2);
   'single' fap_single; 'naive' 1 - (1 - fap_single)^(fmax T) as -expm1(fmax T log1p(-fap_single)),
   T = max x - min x; 'davies' fap_single + tau; 'baluev' 1 - (1 - fap_single) exp(-tau) as -expm1(-tau) +
-  fap_single exp(-tau) (astropy's forms; `ls_log1p` / `ls_expm1`); tau = gamma(NH) W (1 - z)^((NK - 1) / 2) sqrt(NH z / 2), W = fmax Teff,
+  fap_single exp(-tau) (astropy's forms; core/padjust_words.mojo `dlog1p` / `dexpm1`, the one float64-word
+  log1p / expm1); tau = gamma(NH) W (1 - z)^((NK - 1) / 2) sqrt(NH z / 2), W = fmax Teff,
   Teff = sqrt(4 pi Dt), Dt the weighted variance of x (weights 1 / dy^2), gamma(N) = sqrt(2 / N) exp(lgamma(N / 2) -
   lgamma((N - 1) / 2)); fmax in cycles (an angular fmax is divided by 2 pi).
 THE PREPARATION (`ls_prep`, once per call: the weights' sum, the mean, Y, YY, the time span and variance) is a fixed-
@@ -47,6 +48,7 @@ from core.d64_words import (
     dge, deq, dneg, dabs, dfrom_int, dmax, dmin,
 )
 from core.d64_math import D64_PI, dsinpi, dcospi, dpow, dlgamma
+from core.padjust_words import dlog1p, dexpm1
 from signal.design_words import DW
 
 comptime LS_UNIT_ANGULAR = 0
@@ -305,7 +307,7 @@ def ls_fap_point(z: D64, n: Int, method: Int, w_eff: D64, n_eff: D64, gam: D64) 
         # astropy's form: -expm1(n_eff log1p(-fap_s)) (AUDIT FIX, audit-new-signal: was 1 - exp(n_eff log(1 -
         # fap_s)) with a first-order switch below n_eff fap_s = 1e-8, which lost eps / fap_s of relative accuracy in
         # log(1 - fap_s) above the switch: 2.5e-9 at fap_s = 4e-8)
-        return dneg(ls_expm1(dmul(n_eff, ls_log1p(dneg(fap_s)))))
+        return dneg(dexpm1(dmul(n_eff, dlog1p(dneg(fap_s)))))
     var tau = dmul(dmul(dmul(gam, w_eff), dpow(one_z, dmul(D64_HALF, dsub(nk, D64_ONE)))),
                    dsqrt(dmul(dmul(D64_HALF, nh), z)))
     if method == LS_FAP_DAVIES:
@@ -313,30 +315,7 @@ def ls_fap_point(z: D64, n: Int, method: Int, w_eff: D64, n_eff: D64, gam: D64) 
     # astropy's form: -expm1(-tau) + fap_s exp(-tau) (AUDIT FIX: was 1 - (1 - fap_s) exp(-tau), which cancels for a
     # small tau and fap_s)
     var e = dexp(dneg(tau))
-    return dadd(dneg(ls_expm1(dneg(tau))), dmul(fap_s, e))
-
-
-@always_inline
-def ls_log1p(x: D64) -> D64:
-    """log(1 + x) to a few ulps for a small x, from the portable log alone (Goldberg 1991, thm. 4): u = 1 + x; x
-    when u == 1, else x (log(u) / (u - 1)). The same words on every column (IEEE operations and `dlog`)."""
-    var u = dadd(D64_ONE, x)
-    if deq(u, D64_ONE):
-        return x
-    return dmul(x, ddiv(dlog(u), dsub(u, D64_ONE)))
-
-
-@always_inline
-def ls_expm1(x: D64) -> D64:
-    """exp(x) - 1 to a few ulps for a small x, from the portable exp and log (Kahan's form): u = exp(x); x when
-    u == 1; u - 1 when that is -1 (x very negative); else (u - 1) (x / log(u))."""
-    var u = dexp(x)
-    if deq(u, D64_ONE):
-        return x
-    var um1 = dsub(u, D64_ONE)
-    if deq(um1, dneg(D64_ONE)):
-        return um1
-    return dmul(um1, ddiv(x, dlog(u)))
+    return dadd(dneg(dexpm1(dneg(tau))), dmul(fap_s, e))
 
 
 def ls_fap_scal_unit(fmax: D64, unit: Int, n: Int, scal: DW, fw: DW):
