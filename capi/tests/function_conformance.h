@@ -7,7 +7,7 @@
 #include <math.h>
 #include <stdint.h>
 
-#define MOJOLEARN_FUNCTION_CONFORMANCE_HASH 944799813528532527LL
+#define MOJOLEARN_FUNCTION_CONFORMANCE_HASH 231369801489402573LL
 
 
 static const mojolearn_function_case MOJOLEARN_FUNCTION_CASES[] = {

@@ -79,7 +79,7 @@ pub struct FunctionCase {
     pub owes_fixture: bool,
 }
 
-pub const SCHEMA_HASH: i64 = 944799813528532527;
+pub const SCHEMA_HASH: i64 = 231369801489402573;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
