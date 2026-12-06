@@ -1050,7 +1050,8 @@ def check_estimator(e, file_doc):
 
 def check_method(e, m, where):
     w = "%s method %s" % (where, m.get("name") if isinstance(m, dict) else m)
-    if not _keys(m, METHOD_KEYS, w):
+    # "fit_inputs_required" (OrderedRMSE's permutation) is a GBDT key: only under a c_pending estimator (spec 1.99)
+    if not _keys(m, METHOD_KEYS | ({"fit_inputs_required"} if "c_pending" in e else set()), w):
         return
     if m.get("op") not in OPS or m.get("fit_output", "PREDICT") not in OPS:
         problem(w, "op %r / fit_output %r: a MEMBER_OP_ suffix (%s)" % (m.get("op"), m.get("fit_output"),
