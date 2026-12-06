@@ -1281,9 +1281,24 @@ pub enum Value {
     /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS: a categories list, a partial_fit's text `classes`); a text
     /// holding a NUL byte cannot be passed and is refused.
     Texts(Vec<String>),
+    /// Time points as int64 NANOSECONDS since 1970 (ABI 11, MOJOLEARN_VALUE_DATETIMES; numpy datetime64[ns]), laid
+    /// out as [`Value::Integers`]: read only by a parameter whose times may be datetimes (ProphetForecaster's
+    /// `changepoints`), refused in that parameter's words elsewhere. Made by [`Value::datetimes`].
+    DateTimes {
+        /// The nanoseconds, row-major.
+        ns: Vec<i64>,
+        /// Its columns (0: a vector).
+        cols: usize,
+    },
 }
 
 impl Value {
+    /// A datetimes value (ABI 11, MOJOLEARN_VALUE_DATETIMES): the [`DateTimes`]' nanoseconds (copied once into the
+    /// value; the conversion from `SystemTime` was made once by [`DateTimes::new`]).
+    pub fn datetimes(times: &DateTimes) -> Value {
+        Value::DateTimes { ns: times.ns.clone(), cols: 0 }
+    }
+
     /// A row-major float64 matrix value (`rows` x `cols`; copied once into the value).
     pub fn array(data: &[f64], rows: usize, cols: usize) -> Result<Value> {
         shape_check(data.len(), rows, cols, "Value::array")?;
@@ -1682,6 +1697,13 @@ impl<'v> Packed<'v> {
                 let p = packed.bytes.as_ptr().cast::<c_char>();
                 self.owned_bytes.push(packed.bytes);
                 self.row(sys::MOJOLEARN_VALUE_TEXTS, 0.0, items.len() as i64, p, ptr::null(), ptr::null());
+            }
+            Value::DateTimes { ns, cols } => {
+                // "laid out as INTEGERS (integers[i] its count, numbers[i] its columns, tuples[i] its int64 words)";
+                // lent as an INTEGERS value is (header MOJOLEARN_VALUE_LENT: "an ARRAY, INTEGERS or DATETIMES value")
+                let p = or_null(ns).cast::<f64>();
+                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_DATETIMES);
+                self.row(kind, *cols as f64, ns.len() as i64, none, p, ptr::null());
             }
         }
         Ok(())
@@ -4080,6 +4102,14 @@ fn put_value(w: &mut Vec<u8>, v: &Value) -> Result<()> {
                 put_bytes(w, s.as_bytes());
             }
         }
+        Value::DateTimes { ns, cols } => {
+            w.push(13);
+            put_len(w, *cols);
+            put_len(w, ns.len());
+            for v in ns {
+                put_i64(w, *v);
+            }
+        }
     }
     Ok(())
 }
@@ -4220,6 +4250,15 @@ impl<'b> Reader<'b> {
                     items.push(self.text()?);
                 }
                 Value::Texts(items)
+            }
+            13 => {
+                let cols = usize::try_from(u64::from_le_bytes(self.word()?)).map_err(|_| saved_error("a column count overflows"))?;
+                let n = self.count(8)?;
+                let mut ns = Vec::with_capacity(n);
+                for _ in 0..n {
+                    ns.push(self.i64()?);
+                }
+                Value::DateTimes { ns, cols }
             }
             _ => return Err(saved_error("a value's kind is unknown")),
         })
