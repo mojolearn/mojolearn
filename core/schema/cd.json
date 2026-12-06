@@ -82,17 +82,17 @@
         {
           "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
+          "stage": "fit_data", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
         },
         {
           "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-          "stage": "fit", "value": "int", "doc": "Maximum number of coordinate-descent epochs."
+          "stage": "fit_data", "value": "int", "doc": "Maximum number of coordinate-descent epochs."
         },
         {
           "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5},
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "fit", "value": "float", "doc": "Stopping tolerance."
+          "stage": "fit_data", "value": "float", "doc": "Stopping tolerance."
         }
       ],
       "methods": [
@@ -178,17 +178,17 @@
         {
           "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
+          "stage": "fit_data", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
         },
         {
           "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-          "stage": "fit", "value": "int", "doc": "Maximum number of coordinate-descent epochs."
+          "stage": "fit_data", "value": "int", "doc": "Maximum number of coordinate-descent epochs."
         },
         {
           "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 5},
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "fit", "value": "float", "doc": "Stopping tolerance."
+          "stage": "fit_data", "value": "float", "doc": "Stopping tolerance."
         }
       ],
       "methods": [
@@ -204,5 +204,5 @@
       ]
     }
   ],
-  "stages": "ElasticNet / Lasso: every value is checked at fit, before X: the route (numeric_mode), then `_xl_cd_validate`'s order (alpha, selection, l1_ratio, solver, selection='random' after solver, positive, warm_start, precompute, copy_X, random_state), then the words (fit_intercept, max_iter, alpha, l1_ratio, tol)."
+  "stages": "ElasticNet / Lasso: at fit, before X: the route (numeric_mode), then `_xl_cd_validate`'s order (alpha, selection, l1_ratio, solver, selection='random' after solver, positive, warm_start, precompute, copy_X, random_state); after X, y and the weights (fit_data: bindings/member_cd_boundary_door.mojo:337 `_cd_public_plan` -> :59 `cd_member_words`, after :332 `admit_weight_words`) the words read fit_intercept, int(max_iter), float(alpha), float(l1_ratio), float(tol)."
 }
