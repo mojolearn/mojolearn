@@ -77,7 +77,26 @@ def robust_case(unit: Int) raises:
     robust_fill_fractions(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(arena.unsafe_ptr() + plan.fractions)), lows[k], highs[k])
     var program = List[Int32]()
     robust_fit_program(program, plan, unit_variance, centering, True)
+    # The program's shape (nfix-reg, 2026-12-05: at 17abe8ac9f kwargs 3 and 4 came back with the raw IQR as scale_,
+    # as if the unit-variance stage had not run): sort, the two block-statistics stages, the quantiles, center and
+    # scale, op 73 over [scale, fractions] when unit_variance, the fused affine. A miss here is the builder's; a miss
+    # in scale_ with this shape right is the runner's.
+    var stage_count = len(program) // 16
+    require(len(program) == 16 * stage_count and stage_count == (7 if unit_variance else 6),
+            label + ": the fit program has " + String(len(program)) + " words")
+    if unit_variance:
+        require(Int(program[5 * 16]) == 73 and Int(program[5 * 16 + 1]) == d and Int(program[5 * 16 + 2]) == scale
+                and Int(program[5 * 16 + 3]) == plan.fractions,
+                label + ": stage 5 is op " + String(Int(program[5 * 16])) + " over " + String(Int(program[5 * 16 + 2]))
+                + ", " + String(Int(program[5 * 16 + 3])) + "; expected 73 over " + String(scale) + ", "
+                + String(plan.fractions))
     run(arena, program)
+    if unit_variance:
+        # the fractions op 73 reads are still q_min/100 and q_max/100 after the run
+        require(arena[plan.fractions] == Float32(lows[k] / 100.0)
+                and arena[plan.fractions + 2] == Float32(highs[k] / 100.0),
+                label + ": the quantile fractions were overwritten: " + String(arena[plan.fractions]) + ", "
+                + String(arena[plan.fractions + 2]))
     var want_center = fixture_f64(PREP_SANITY_DIR + "robust-" + String(k) + "-center.f64", d)
     var want_scale = fixture_f64(PREP_SANITY_DIR + "robust-" + String(k) + "-scale.f64", d)
     var want = fixture_f64(PREP_SANITY_DIR + "robust-" + String(k) + "-transform.f64", n * d)
