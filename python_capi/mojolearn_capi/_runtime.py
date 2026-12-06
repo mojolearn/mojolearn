@@ -22,9 +22,13 @@ THE RUNTIME'S DUTIES (capi/README.md "ADDING A LANGUAGE"):
 Cost per public call (the hot path is this glue; nothing here loops over rows or elements):
   fit             member_fit (+ member_outputs before it for fit_predict / fit_transform, asked with
                   MOJOLEARN_SIZE_FIT_OUTPUT; + the notice reads when the kind has MOJOLEARN_CAN_NOTICES; + 2 reads of
-                  classes_ after a fit on TEXT labels; when a parameter was set as an attribute since the last fit: a
-                  new state (new_with_handles + capabilities, the old one freed) before a full fit, one
-                  estimator_set_params before a partial_fit, which keeps the fit)
+                  classes_ after a fit on TEXT labels; when a parameter was set as an attribute since the last fit:
+                  one estimator_set_params + capabilities on the same state, and only where the core cannot carry a
+                  fitted state into the values, before a full fit, a new state instead (new_with_handles +
+                  capabilities twice, the old one freed))
+  set_params      estimator_set_params + capabilities; on a fitted state whose fit the core cannot carry into the
+                  values (or a grid value): one scratch state made from the values and freed (new_with_handles +
+                  capabilities + free), so a bad value is raised now
   predict / transform / predict_proba / any rows method: member_outputs, then member_call (member_call_named when a
                   keyword is given)
   score           member_call
@@ -1521,22 +1525,55 @@ class _Estimator:
             if deep and hasattr(value, "get_params") and not isinstance(value, type):
                 for k, v in value.get_params(deep=True).items():
                     out["%s__%s" % (name, k)] = v
+        if deep:
+            # the named members of a list parameter (scikit-learn's _BaseComposition: VotingClassifier's
+            # estimators=[('lr', ...)] answers 'lr' and 'lr__C'), so a search's grid can name them
+            for member, (_param, est) in self._list_members().items():
+                if member in out:
+                    continue
+                out[member] = est
+                if hasattr(est, "get_params") and not isinstance(est, type):
+                    for k, v in est.get_params(deep=True).items():
+                        out["%s__%s" % (member, k)] = v
         return out
 
+    def _list_members(self):
+        """{name: (parameter, estimator)} of every list parameter given as (name, estimator) pairs (a
+        meta-estimator's `estimators`): the names scikit-learn's get_params(deep=True) and set_params read. Empty for
+        an estimator with no such value (one pass over its parameters)."""
+        d = self.__dict__
+        found = {}
+        for name in self._PARAMS:
+            value = d[name]
+            if isinstance(value, (list, tuple)) and value and all(
+                    isinstance(e, tuple) and len(e) == 2 and isinstance(e[0], str)
+                    and (isinstance(e[1], _Estimator) or isinstance(e[1], str)) for e in value):
+                for member, est in value:
+                    found.setdefault(member, (name, est))
+        return found
+
     def set_params(self, **params):
-        """scikit-learn's set_params: the values are checked by the core now, in its words, and replace the
-        estimator's own; a fitted estimator keeps its fit (it predicts from it, and a partial_fit or a warm start
-        continues it with the new values), or the core refuses the change in words and the estimator is left as it
-        was. A nested estimator's `name__key` is set on that estimator. Returns the estimator."""
+        """Set the estimator's parameters (scikit-learn's set_params).
+
+        Each value is checked now and a bad one raises (the constructor's checks), leaving the estimator as it was. A
+        fitted estimator keeps its fit, as in scikit-learn: its fitted attributes and predictions stay those of the
+        last fit until the next fit, which uses the new values (a ``warm_start`` fit or a ``partial_fit`` continues
+        the fit where the estimator supports it). ``name__key`` sets ``key`` on the nested estimator ``name`` (also a
+        named member of a list such as ``estimators=[('lr', ...)]``). Returns the estimator."""
         if not params:
             return self
         d = self.__dict__
         nested = {}
         plain = {}
+        member_of = self._list_members()
         for key, value in params.items():
             head, sep, rest = key.partition("__")
-            if sep and head in self._PARAM_SET:
+            if sep and (head in self._PARAM_SET or head in member_of):
                 nested.setdefault(head, {})[rest] = value
+            elif not sep and key in member_of and key not in self._PARAM_SET:
+                # a named member replaced whole (scikit-learn's set_params(lr=LogisticRegression(C=2)), or 'drop')
+                param, _ = member_of[key]
+                plain[param] = [(n, value if n == key else e) for n, e in plain.get(param, d[param])]
             elif key in self._PARAM_SET:
                 plain[key] = value
             elif self._KWARGS:
@@ -1562,22 +1599,48 @@ class _Estimator:
                     _raise("estimator_set_params", rc)
                 raise ValueError("Invalid parameter %r for estimator %r" % (key, self))  # pragma: no cover
         for head, sub in nested.items():
-            d[head].set_params(**sub)
-            plain.setdefault(head, d[head])
+            if head not in self._PARAM_SET:
+                # a named member of a list parameter (VotingClassifier's estimators=[('lr', ...)]: `lr__C`), as
+                # scikit-learn's _BaseComposition sets it: on that member, then the list is sent again
+                param, member = member_of[head]
+                member.set_params(**sub)
+                plain.setdefault(param, d[param])
+            else:
+                d[head].set_params(**sub)
+                plain.setdefault(head, d[head])
         if not d["_fitted"]:
             self._send_params(plain)  # checked by the core now, in its words
             return self
-        try:
-            # ABI 10: a fitted state keeps its fit under the new values (predict answers from it; a partial_fit or a
-            # warm start continues it)
-            self._send_params(plain)
-        except Exception:  # noqa: BLE001 - see below
-            # the core cannot carry this fit into these values (they change what its blocks mean) or refuses a value
-            # at its stage: scikit-learn's set_params never refuses a fitted estimator, so the values take effect at
-            # the next fit, which makes the state from every value and raises a value's refusal in the core's words
-            for key, value in plain.items():
-                setattr(self, key, value)
+        if not set(plain) & (self._GRID_PARAMS | self._FOLD_PARAMS):
+            try:
+                # ABI 10: a fitted state keeps its fit under the new values (predict answers from it; a partial_fit
+                # or a warm start continues it)
+                self._send_params(plain)
+                return self
+            except Exception:  # noqa: BLE001 - told apart below, never swallowed
+                pass
+        # The core cannot carry this fit into these values (they change what its blocks mean), or a grid / explicit
+        # folds value (a state takes those only when it is made): scikit-learn keeps the fit (its attributes and
+        # predictions) until the next fit. Every value is checked NOW, by a state made from all of them and freed at
+        # once (the construct-stage checks, in the core's words): a bad value is raised here, as the old package's
+        # set_params raised it, never hidden until the next fit. The values then take effect at the next fit.
+        self._check_values(plain)
+        for key, value in plain.items():
+            setattr(self, key, value)
         return self
+
+    def _check_values(self, plain):
+        """Raise the core's refusal of these values (with the estimator's others) by making a state of them, which is
+        freed at once: the construct-stage checks of scikit-learn's constructor, without touching this state. Paid only
+        by a set_params whose fit the core cannot carry (once per such call)."""
+        d = self.__dict__
+        values = {p: plain.get(p, d[p]) for p in self._PARAMS}
+        probe = type(self).__new__(type(self))
+        probe.__dict__["_handle"] = 0
+        try:
+            probe._construct(tuple(values[p] for p in self._PARAMS), d.get("_extra"))
+        finally:
+            probe.close()
 
     def _send_params(self, plain):
         """{name: value} to the core's set_params (ABI 10: a fitted state keeps its fit), then kept as the
@@ -1585,11 +1648,7 @@ class _Estimator:
         every value instead (mojolearn_estimator_grid / _folds have no set_params form)."""
         d = self.__dict__
         if set(plain) & (self._GRID_PARAMS | self._FOLD_PARAMS):
-            values = tuple(plain.get(p, d[p]) for p in self._PARAMS)
-            old = d["_finalizer"]
-            with d["_lock"]:
-                self._make(values)  # made FIRST: a refusal leaves the old state as it was
-                old()
+            self._replace_state(tuple(plain.get(p, d[p]) for p in self._PARAMS))
             for key, value in plain.items():
                 d[key] = value
             return
@@ -1624,19 +1683,50 @@ class _Estimator:
 
     def _apply_pending(self, carry=True):
         """Parameters set as attributes (scikit-learn's `est.alpha = 2.0`), or by set_params on a fitted estimator
-        whose fit the core cannot carry, take effect at the next fit. Before a partial_fit, a warm start or any call
-        that keeps the fit (`carry`): the core's set_params (ABI 10: the fit is carried into the new values). Before a
-        full fit, which replaces the fit anyway: a new state made from every value (made FIRST: a value the core
-        refuses raises its words and leaves the estimator as it was, its names still pending, so the next fit refuses
-        again, as scikit-learn's does)."""
+        whose fit the core cannot carry, take effect at the next fit, on the SAME state where the core takes them
+        (mojolearn_estimator_set_params; ABI 10 carries a fit into them, so a warm_start fit continues it, as
+        scikit-learn's does). Before a partial_fit (`carry`), or on an unfitted state, the core's refusal is raised
+        in its words. Before a full fit of a fitted state whose fit the core cannot carry into the values: a new
+        state made from every value (made FIRST: a value the core refuses raises its words and leaves the estimator
+        as it was, its names still pending, so the next fit refuses again, as scikit-learn's does)."""
         d = self.__dict__
-        if carry and d["_fitted"]:
-            self._send_params({name: d[name] for name in d["_pending"]})
+        plain = {name: d[name] for name in d["_pending"]}
+        if carry or not d["_fitted"]:
+            self._send_params(plain)
             return
+        try:
+            self._send_params(plain)
+            return
+        except Exception:  # noqa: BLE001 - the full fit replaces the fit: a state made from every value instead
+            pass
+        self._replace_state(tuple(d[p] for p in self._PARAMS))
+
+    def _replace_state(self, values):
+        """This estimator's state replaced by a new one made from `values` (the old one freed). The new state is
+        made on a scratch object FIRST, its grid entries and folds included: a refusal raises the core's words and
+        leaves this estimator and its state exactly as they were. One construction and one capabilities read, once
+        per replacement (a fit after a change the core cannot carry, a grid parameter set)."""
+        d = self.__dict__
+        cls = type(self)
+        fresh = cls.__new__(cls)
+        fresh.__dict__["_handle"] = 0
+        try:
+            fresh._construct(values, d.get("_extra"))
+        except BaseException:
+            fresh.close()
+            raise
+        fd = fresh.__dict__
+        family, state, entries = fd["_family"], fd["_handle"], fd["_grid_entries"]
+        fd["_finalizer"].detach()  # the new state is this estimator's now: freed by its finalizer, never the scratch's
+        fd["_handle"] = _FREED
         old = d["_finalizer"]
-        values = tuple(d[p] for p in self._PARAMS)
         with d["_lock"]:
-            self._make(values)
+            try:
+                self._adopt(family, state)
+            except BaseException:
+                _release_adopted(self, family, state)
+                raise
+            d["_grid_entries"] = entries
             old()
 
     def _core_param(self, key):
