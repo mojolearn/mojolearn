@@ -1,0 +1,617 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE META ADMISSION OF LANE E1a, BY NAME (pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 3, 7.1 row E1a):
+VotingClassifier / VotingRegressor (kinds 0 / 1), StackingClassifier / StackingRegressor (2 / 3), OneVsRestClassifier
+(4), CalibratedClassifierCV (5), MultiOutputClassifier / MultiOutputRegressor (12 / 13) made by the C library from
+their checked named values (core/meta_admit_named.mojo calls `meta_admit_vote` when `meta_admit_vote_serves`), with
+every nested estimator given as a STATE HANDLE of this library and cloned here (core/meta_admit.mojo, lane E0). No
+Python: what the Python admission (bindings/member_ensemble_boundary_door.mojo `_admit_one` :811, `_admit_unit`
+:2044, `_admit_multi` :6703, `_admit_multi_outputs` :6624, `_finish` :1081) reads from Python objects is read here
+from the schema's finals (core/schema/ensemble_vote.json) and the nested clones, in its order and with its words, and
+the plan the member decodes is the same: the six NEW words of `meta_admit_plan`, the nested plans and masks in member
+order (a stack's final estimator last), a vote's weights, a stack's kinds, a unit kind's settings words
+(core/ensemble_member.mojo META_OVR_*, META_CAL_*, META_MULTI_WORDS). ONE BODY: the member's FIT, predict and score
+are core/ensemble_member.mojo's, the same entries the Python admission's states run.
+
+THE DOOR'S REFUSAL, IN ITS ORDER. The meta door checks its constructor values when it FITS (scikit-learn's
+convention), so this admission never refuses a value the Python constructor takes:
+  * the values' own checks (voting, verbose, n_jobs, stack_method, cv, method, ensemble, the kinds of the nested
+    values) are the schema's fit-stage checks, run by the C fit before the member's FIT, in the door's order
+    (core/member_host_door.mojo `_fit_steps`); here a value they will refuse reads as its default;
+  * what the door refuses after those checks, of the list or of a nested value (an empty list, repeated names,
+    every entry 'drop', 'passthrough' where an estimator is taken, a value that is not an estimator), and a nested
+    estimator the meta member does not serve, make a plan whose FIT raises the words first
+    (core/ensemble_member.mojo `meta_plan_refuse(handle, words, False)`, the Python admission's `_refuse_first`
+    :955), the clones made so far released;
+  * a VotingClassifier's / VotingRegressor's weights the door refuses: raised by the FIT after the nested fits
+    (`meta_plan_refuse(..., True)`, the Python admission's `late` :950).
+Refused HERE, at construction, in the C library's words: a device of another column (core/member_route_rule.mojo,
+as `member_host_new_named` refuses it), and a nested handle that is 0, freed, made up, of another library, not made
+by name, or carries fit- / call-stage options or lent arrays (core/meta_admit.mojo `meta_nested_of_handle`).
+
+THE PYTHON FALLBACK LIST (spec 3.2 item 4) for these kinds, read from the Python admission (each place it answers
+False and its caller keeps the meta door's own path), and what the C admission does with each:
+  1. a nested estimator `_admit_nested` does not serve (:410-492: its class type or kind against the meta's
+     classifier word, a capability the kind lacks, a fit-only admission's target-free rule) -> refused in words at
+     FIT (`_unserved`, c_pending: the door's own path has no C form);
+  2. the x_trees image not connected (`_trees_key` :502) -> none: the C library compiles its route row in;
+  3. a nested META estimator that answered False -> none: a nested META state handle was itself admitted at its own
+     construction, so it is served or was refused there;
+  4. a Stacking / Calibrated cv that is one of OUR splitters (`_split_cv` :1039, served by the Python admission as
+     typed words) -> refused in words (`_SPLITTER_PENDING`, c_pending: the SPLIT state's typed words are lanes
+     N-SPLIT / E1c's); a user's index list (`_user_folds` :1128) has no value form here: explicit folds come through
+     mojolearn_estimator_folds after the construction, refused for these kinds (RESULT p3-e1a SHARED NEED 2);
+  5. a CalibratedClassifierCV over LabelPropagation / LabelSpreading whose fit labels hold -1 (`_admit_cal_base`
+     :373, the marker word read over the fit's labels) -> such a base is refused in words (`_CAL_MARKER_PENDING`);
+  6. a MultiOutputRegressor over a plain Ridge on a build with the one-program ridge (`_admit_multi` :6737-6753 and
+     the public fit's `_ridge_multi_entry`, bindings/trees_public_meta_door.mojo:3035) -> refused in words on such a
+     library (`_RIDGE_ROUTE_PENDING`); every other base takes the units route, as the Python public fit's
+     META_PUBLIC_UNITS;
+  7. a MultiOutputClassifier whose base is a META estimator (`_admit_outputs` :751: one admission per output over its
+     labels) -> refused in words; the whole MultiOutputClassifier is c_pending in its schema (its fit's per-output
+     labels and class counts are the host fit's, core/schema/ensemble_vote.json), so this admission is written and
+     reached once that lands.
+PREFIT: no kind here reads a fitted nested state (CalibratedClassifierCV cv='prefit' is a str, which the door refuses
+with its TypeError: the schema's kind text), as lane E0's DEVIATION 2 records.
+
+SECOND BINARY: compiled into the C library only (it reads the C state table through core/meta_admit.mojo); no state
+of its own. Cost (AGENTS.md "Care"): everything here runs ONCE PER META CONSTRUCTION: one reading of the named values
+(`schema_given`) and one staged packing (`schema_words_staged_on`), one clone per nested estimator (core/meta_admit.mojo
+costs), a few compares per nested estimator (its class's methods, once); nothing per call, per fit or per row. Serial
+by nature: the nested estimators of one META are a handful and each step is a metadata call.
+"""
+from core.member_abi import (
+    MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
+)
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XNEIGHBORS
+from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_device_refusal
+from core.member_route_resolve import member_route, member_route_words
+from core.member_schema import schema_given, SchemaGiven, schema_words_staged_on, SchemaPacked, schema_cond_holds
+from core.member_schema import schema_find, schema_type_name
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_types import (
+    SchemaEstimator, SchemaParam, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
+    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_ESTIMATOR_CLASSIFIER,
+)
+from core.meta_admit import (
+    MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
+    meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
+)
+from core.ensemble_member import (
+    META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
+    META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, meta_plan_refuse,
+)
+from core.xneighbors_member import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING
+from xtrees.trees_meta_vote_run import STACK_PREDICT, STACK_PROBA, STACK_DECISION
+# THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi.mojo), read at compile time
+from glm.impl.ridge_multi import MULTIOUT_RIDGE
+
+#: The C words of the fallback list (module note), each followed by the meta-estimator's class name.
+comptime _SPLITTER_PENDING = (
+    "NotImplementedError: mojolearn core C API: a splitter state given as cv is not served yet by this"
+    " meta-estimator (c_pending: the splitter's typed words, core/msel_split_spec_run.mojo MselSplitSpec, read from the"
+    " SPLIT state by lanes N-SPLIT / E1c and handed to the plan store with core/ensemble_member.mojo `meta_plan_split`);"
+    " give cv as an int, or None: "
+)
+comptime _CAL_MARKER_PENDING = (
+    "NotImplementedError: mojolearn core C API: CalibratedClassifierCV over LabelPropagation or LabelSpreading is not"
+    " served yet (c_pending: the Python admission reads the unlabeled -1 of the fit's labels into the base's marker"
+    " word, bindings/member_ensemble_boundary_door.mojo `_admit_cal_base`, core/xneighbors_member.mojo LP_MARKER_WORD,"
+    " which an admission made before the fit cannot read): "
+)
+comptime _RIDGE_ROUTE_PENDING = (
+    "NotImplementedError: mojolearn core C API: MultiOutputRegressor over a plain Ridge takes the one-program ridge"
+    " route on this library's column (glm/impl/ridge_multi.mojo MULTIOUT_RIDGE, a fast GPU build;"
+    " bindings/trees_public_meta_door.mojo `_ridge_multi_entry`), which the C library does not serve yet (c_pending:"
+    " the RIDGE-ONLY META plan and the route entry of its ridge program); a Ridge with normalize=True, or another"
+    " regressor, is served"
+)
+comptime _MULTI_META_PENDING = (
+    "NotImplementedError: mojolearn core C API: MultiOutputClassifier over a meta-estimator is not served yet"
+    " (c_pending: its base is admitted once per output over that output's labels, bindings/member_ensemble_boundary_door"
+    ".mojo `_admit_outputs`, which an admission made before the fit cannot read): "
+)
+#: The meta door's words for the list (bindings/trees_meta_validate_unpack.mojo `meta_active_entries` :121-141).
+comptime _LIST_EMPTY = "estimators must be a non-empty list of (name, estimator)"
+comptime _LIST_NAMES = "estimator names must be unique"
+comptime _LIST_ALL_DROP = "all estimators are 'drop'"
+
+
+def meta_admit_vote_serves(e: SchemaEstimator) -> Bool:
+    """Whether this admission serves schema estimator `e` (core/meta_admit_named.mojo's dispatch): the ENSEMBLE kinds of
+    lane E1a. A few compares, no state."""
+    if e.family != MEMBER_FAMILY_ENSEMBLE:
+        return False
+    var k = e.kind
+    return (k == META_VOTE_CLASSIFIER or k == META_VOTE_REGRESSOR or k == META_STACK_CLASSIFIER
+            or k == META_STACK_REGRESSOR or k == META_OVR or k == META_CALIBRATED or k == META_MULTI_CLASSIFIER
+            or k == META_MULTI_REGRESSOR)
+
+
+def meta_admit_vote(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                    mut nested: List[MetaNested]) raises -> MemberPlan:
+    """The admitted plan of META estimator `e` (a kind `meta_admit_vote_serves` names) from its named values, which
+    the reader checked at the construct stage (module note). Every clone the plan holds is appended to `nested` (the
+    C owner keeps each one's fit-stage checks, core/member_host_door.mojo `member_host_nested_fit`); a refusal before
+    the plan is minted releases the clones it made. Once per META construction."""
+    var packed = schema_words_staged_on(e, keys, values)
+    # this library's device (a device of another column refused as `member_host_new_named` refuses it)
+    var device_refusal = member_route_device_refusal(packed.device)
+    if device_refusal.byte_length() > 0:
+        raise Error(device_refusal)
+    var given = schema_given(e, keys, values)
+    var cap = _cap(_final(e, given, "n_jobs"))
+    var kind = e.kind
+    if kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR:
+        return _admit_vote(e, given, kind, cap, nested)
+    if kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR:
+        return _admit_stack(e, given, packed, kind, cap, nested)
+    if kind == META_OVR:
+        return _admit_ovr(e, given, cap, nested)
+    if kind == META_CALIBRATED:
+        return _admit_calibrated(e, given, packed, cap, nested)
+    if kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR:
+        return _admit_multi(e, given, kind, cap, nested)
+    raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is not a kind of core/meta_admit_vote.mojo")
+
+
+# ------------------------------------------------------------------ the kinds
+
+
+def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
+                mut nested: List[MetaNested]) raises -> MemberPlan:
+    """VotingClassifier / VotingRegressor (the Python admission's `_admit_one` :833-894, a FIT admission): the voting
+    members cloned in order ('drop' left out), each asked only its native fit (THE FIT ROUTE IS THE MEMBER'S, wave
+    4i: the kind-exact mask drops the predict bits a member lacks), the soft flag, the weights as the door reads them
+    after its fits (`late`)."""
+    var classifier = kind == META_VOTE_CLASSIFIER
+    var made = List[MetaNested]()
+    var listed = _final(e, given, "estimators")
+    var shape = _list_refusal(e, listed)
+    if shape.byte_length() > 0:
+        return _refused(kind, cap, shape^, made)
+    # 'hard' or 'soft' by the door's equality (a value the fit refuses reads as the default 'hard')
+    var soft = classifier and _is_text(_final(e, given, "voting"), "soft")
+    var needs = MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0)
+    for k in range(len(listed.handles)):  # small-loop(the voting members, once per construction)
+        var h = Int(listed.handles[k])
+        if h == SCHEMA_HANDLE_DROP:
+            continue
+        _clone(h, made)
+        var at = len(made) - 1
+        if not meta_nested_serves(made[at], needs, classifier):
+            var refusal = _unserved(e, made[at], String("a voting member must be a ")
+                + (String("classifier with a native fit, or an estimator whose fit reads no target") if classifier
+                   else String("regressor with a native fit")))
+            return _refused(kind, cap, refusal^, made)
+    var weights = List[Float64]()
+    var late = _vote_weights(_final(e, given, "weights"), len(made), weights)
+    return _admitted(kind, 1.0 if soft else 0.0, 0, cap, made, weights^, List[Int](), List[Float64](), late^, nested)
+
+
+def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, kind: Int, cap: Int,
+                 mut nested: List[MetaNested]) raises -> MemberPlan:
+    """StackingClassifier / StackingRegressor (the Python admission's `_admit_one` :895-945, a FIT admission): the cv
+    (an int, or None's 5), passthrough by the reader's truthiness (NEW word 2 of the staged packing), each stacked
+    member cloned with its stack method (`_stack_method`, the door's :297) and asked its fit, predict and that
+    method's capability, then the final estimator (None: the schema's default_estimator) asked its fit."""
+    var classifier = kind == META_STACK_CLASSIFIER
+    var made = List[MetaNested]()
+    var listed = _final(e, given, "estimators")
+    var shape = _list_refusal(e, listed)
+    if shape.byte_length() > 0:
+        return _refused(kind, cap, shape^, made)
+    var cv = _final(e, given, "cv")
+    if cv.kind == SCHEMA_VALUE_ESTIMATOR:
+        return _refused(kind, cap, String(_SPLITTER_PENDING) + e.name, made)
+    var folds = _cv_folds(cv)
+    var flag = 1.0 if _word(packed, 2) != 0.0 else 0.0
+    var method_text = _text_of(_final(e, given, "stack_method"))
+    var role = String("classifier") if classifier else String("regressor")
+    var base = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | (MEMBER_CAN_CLASSIFIER if classifier else 0)
+    var stack_kinds = List[Int]()
+    for k in range(len(listed.handles)):  # small-loop(the stacked members, once per construction)
+        var h = Int(listed.handles[k])
+        if h == SCHEMA_HANDLE_DROP:
+            continue
+        _clone(h, made)
+        var at = len(made) - 1
+        var method = _stack_method(method_text, made[at], classifier)
+        stack_kinds.append(method)
+        if not meta_nested_serves(made[at], base | _stack_need(method), classifier):
+            var refusal = _unserved(e, made[at], "a stacked member must be a " + role + " with a native fit, predict and "
+                + _stack_name(method))
+            return _refused(kind, cap, refusal^, made)
+    var last_given = _final(e, given, "final_estimator")
+    if last_given.kind == SCHEMA_VALUE_ESTIMATOR:
+        _clone(_handle(last_given), made)
+    elif last_given.kind == SCHEMA_VALUE_NONE:
+        _clone_default(e, "final_estimator", made)
+    else:
+        return _refused(kind, cap, _not_estimator(e, last_given), made)
+    var at = len(made) - 1
+    # the final estimator is only fitted by a fit (wave 4i): its native fit is asked, as the door's clone set did
+    if not meta_nested_serves(made[at], MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0), classifier):
+        var refusal = _unserved(e, made[at], "the final estimator must be a " + role + " with a native fit")
+        return _refused(kind, cap, refusal^, made)
+    return _admitted(kind, flag, folds, cap, made, List[Float64](), stack_kinds^, List[Float64](), String(""), nested)
+
+
+def _admit_ovr(e: SchemaEstimator, given: SchemaGiven, cap: Int, mut nested: List[MetaNested]) raises -> MemberPlan:
+    """OneVsRestClassifier (the Python admission's `_admit_unit` :2098-2108, a FIT admission): the base cloned and
+    asked its native fit as a classifier (the target-free rule as the door's), its class's decision_function the
+    settings word META_OVR_DECISION."""
+    var made = List[MetaNested]()
+    var base = _final(e, given, "estimator")
+    if base.kind != SCHEMA_VALUE_ESTIMATOR:
+        return _refused(META_OVR, cap, _not_estimator(e, base), made)
+    _clone(_handle(base), made)
+    var decision = _class_has(made[0], "decision_function")
+    if not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
+        var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")
+            + "fit reads no target")
+        return _refused(META_OVR, cap, refusal^, made)
+    var words: List[Float64] = [1.0 if decision else 0.0]  # META_OVR_DECISION
+    return _admitted(META_OVR, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested)
+
+
+def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, cap: Int,
+                      mut nested: List[MetaNested]) raises -> MemberPlan:
+    """CalibratedClassifierCV (the Python admission's `_admit_unit` :2109-2162, a FIT admission): the cv (an int, or
+    None's 5; META_CAL_INT_CV when an int was given), the base (None: the schema's default_estimator, LinearSVC)
+    cloned and asked its native fit as a classifier, method by the door's equality, ensemble the staged packing's
+    word 3, the base class's decision_function: the settings words META_CAL_*."""
+    var made = List[MetaNested]()
+    var cv = _final(e, given, "cv")
+    if cv.kind == SCHEMA_VALUE_ESTIMATOR:
+        return _refused(META_CALIBRATED, cap, String(_SPLITTER_PENDING) + e.name, made)
+    var folds = _cv_folds(cv)
+    var int_cv = cv.kind == SCHEMA_VALUE_INT
+    var base = _final(e, given, "estimator")
+    if base.kind == SCHEMA_VALUE_ESTIMATOR:
+        _clone(_handle(base), made)
+    elif base.kind == SCHEMA_VALUE_NONE:
+        _clone_default(e, "estimator", made)
+    else:
+        return _refused(META_CALIBRATED, cap, _not_estimator(e, base), made)
+    if made[0].plan.family == MEMBER_FAMILY_XNEIGHBORS and (made[0].plan.kind == XNEIGHBORS_KIND_LABEL_PROPAGATION
+                                                           or made[0].plan.kind == XNEIGHBORS_KIND_LABEL_SPREADING):
+        return _refused(META_CALIBRATED, cap, String(_CAL_MARKER_PENDING) + made[0].name, made)
+    # method='sigmoid' unless the door's equality says 'isotonic' (a value the fit refuses reads as 'sigmoid')
+    var sigmoid = not _is_text(_final(e, given, "method"), "isotonic")
+    var whole = _word(packed, 3) != 0.0
+    var decision = _class_has(made[0], "decision_function")
+    if not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
+        var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")
+            + "fit reads no target")
+        return _refused(META_CALIBRATED, cap, refusal^, made)
+    # META_CAL_SIGMOID, META_CAL_ENSEMBLE, META_CAL_DECISION, META_CAL_INT_CV
+    var words: List[Float64] = [1.0 if sigmoid else 0.0, 1.0 if whole else 0.0, 1.0 if decision else 0.0,
+                                1.0 if int_cv else 0.0]
+    return _admitted(META_CALIBRATED, 0.0, folds, cap, made, List[Float64](), List[Int](), words^, String(""), nested)
+
+
+def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
+                 mut nested: List[MetaNested]) raises -> MemberPlan:
+    """MultiOutputClassifier / MultiOutputRegressor (the Python admission's `_admit_multi` :6703-6759 with the public
+    fit's META_PUBLIC_UNITS, and `_admit_multi_outputs` :6624-6700 for a leaf classifier base whose class_weight
+    is not a dict): one plan, the base asked its native fit (a classifier: the target-free rule; a regressor: fit and
+    predict), META_MULTI_WORDS [0.0]."""
+    var classifier = kind == META_MULTI_CLASSIFIER
+    var made = List[MetaNested]()
+    var base = _final(e, given, "estimator")
+    if base.kind != SCHEMA_VALUE_ESTIMATOR:
+        return _refused(kind, cap, _not_estimator(e, base), made)
+    _clone(_handle(base), made)
+    var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
+    if classifier:
+        if made[0].plan.family == MEMBER_FAMILY_ENSEMBLE:
+            return _refused(kind, cap, String(_MULTI_META_PENDING) + made[0].name, made)
+        needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
+    else:
+        comptime if MULTIOUT_RIDGE:
+            # the Python public fit's ridge route (`_ridge_multi_entry`): a plain Ridge (its exact class), normalize
+            # falsy; a Ridge made with device='cpu' cannot be a state of this GPU library (refused at its NEW)
+            if made[0].name == "Ridge" and not _given_truthy(made[0], "normalize"):
+                return _refused(kind, cap, String(_RIDGE_ROUTE_PENDING), made)
+    if not meta_nested_serves(made[0], needs, classifier):
+        var refusal = _unserved(e, made[0], String("the base must be a ")
+            + (String("classifier with a native fit, or an estimator whose fit reads no target") if classifier
+               else String("regressor with a native fit and predict")))
+        return _refused(kind, cap, refusal^, made)
+    var words: List[Float64] = [0.0]  # META_MULTI_WORDS
+    return _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested)
+
+
+# ------------------------------------------------------------------ the plan: admitted, or the door's refusal first
+
+
+def _admitted(kind: Int, flag: Float64, folds: Int, cap: Int, mut made: List[MetaNested], var weights: List[Float64],
+              var stack_kinds: List[Int], var words: List[Float64], var late: String,
+              mut nested: List[MetaNested]) raises -> MemberPlan:
+    """The plan (`meta_admit_plan`: the clones adopted by its entry, the six NEW words) and, when the door refuses a
+    value only after its nested fits (`late`: a vote's weights), that refusal raised by the FIT after them. The clones
+    are handed to `nested` for the C owner's nested fit-stage checks once the plan holds them."""
+    var plan = meta_admit_plan(kind, flag, folds, cap, False, made, weights^, stack_kinds^, words^,
+                               List[List[Int32]](), List[List[Int32]]())
+    if late.byte_length() > 0:
+        try:
+            meta_plan_refuse(meta_admit_handle(plan), late^, True)
+        except error:
+            meta_admit_release(plan)  # the entry and every clone it adopted
+            raise error^
+    for u in range(len(made)):  # small-loop(the nested estimators of one META, once per construction)
+        nested.append(made[u].copy())
+    return plan^
+
+
+def _refused(kind: Int, cap: Int, var words: String, mut made: List[MetaNested]) raises -> MemberPlan:
+    """THE DOOR'S REFUSAL FIRST (the Python admission's `_refuse_first` :955): the clones made so far released, a plan
+    entry with no member whose FIT raises `words` before it reads anything (core/ensemble_member.mojo
+    `meta_plan_refuse`, `late` False; its NEW checks nothing, its capabilities are `_refused_mask`'s)."""
+    _release(made)
+    var none = List[MetaNested]()
+    var plan = meta_admit_plan(kind, 0.0, 0, cap, False, none, List[Float64](), List[Int](), List[Float64](),
+                               List[List[Int32]](), List[List[Int32]]())
+    try:
+        meta_plan_refuse(meta_admit_handle(plan), words^, False)
+    except error:
+        meta_admit_release(plan)
+        raise error^
+    return plan^
+
+
+def _release(mut made: List[MetaNested]):
+    """The plan entries cloned for `made` go (a refused admission's cleanup; never raises)."""
+    for u in range(len(made)):  # small-loop(the clones made so far)
+        meta_nested_release(made[u])
+    made = List[MetaNested]()
+
+
+def _clone(handle: Int, mut made: List[MetaNested]) raises:
+    """Nested state `handle` cloned (core/meta_admit.mojo `meta_nested_of_handle`) onto `made`; on its refusal the
+    clones made before it are released and its words raised (at construction: the C library's words)."""
+    try:
+        made.append(meta_nested_of_handle(handle))
+    except error:
+        _release(made)
+        raise error^
+
+
+def _clone_default(e: SchemaEstimator, name: String, mut made: List[MetaNested]) raises:
+    """The schema's `default_estimator` of parameter `name` (None given: Stacking's LogisticRegression / Ridge,
+    Calibrated's LinearSVC, the Python door's `native_estimator_defaults` with no parameters) onto `made`."""
+    try:
+        var j = _at(e, name)
+        if j < 0:
+            raise Error("RuntimeError: mojolearn core: " + e.name + " has no parameter " + name)
+        made.append(_default_nested(e.params[j]))
+    except error:
+        _release(made)
+        raise error^
+
+
+def _default_nested(p: SchemaParam) raises -> MetaNested:
+    """A nested plan made from the schema estimator `p.est_default_name` with its named values, exactly as
+    `mojolearn_estimator_new_named` would make it (core/member_host_door.mojo `member_host_new_named`: the staged
+    words, this library's route, the route words), cloned as a nested estimator (core/meta_admit.mojo
+    `meta_nested_of_plan`: its family union and kind mask). Refused as a handle is: fit- or call-stage option words
+    and lent arrays (core/meta_admit.mojo C_PENDING). Once per construction that leaves the parameter None."""
+    var index = schema_find(p.est_default_name)
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: the default estimator " + p.est_default_name + " of " + p.name
+            + " is not in the schema table")
+    ref d = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE)
+    var packed = schema_words_staged_on(d, p.est_default_keys, p.est_default_values)
+    if len(packed.fit_words) > 0 or packed.fit_flags != 0 or len(packed.call_words) > 0:
+        raise Error(String(META_NESTED_OPTIONS) + d.name)
+    if len(packed.aux) > 0:
+        raise Error(String(META_NESTED_AUX) + d.name)
+    var plan = member_route(d.family, d.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    member_route_words(d.family, d.kind, plan, packed.words)
+    var words = List[Float64]()
+    swap(words, packed.words)  # moved, not copied
+    plan.params = words^
+    plan.classes = 0
+    var nested = meta_nested_of_plan(plan^)
+    # THE CLASS'S TYPE (as core/meta_admit.mojo `meta_nested_of_state` sets it for a leaf): the schema role
+    nested.type_classifier = d.role == SCHEMA_ESTIMATOR_CLASSIFIER
+    nested.index = index
+    nested.name = d.name.copy()
+    nested.keys = p.est_default_keys.copy()
+    nested.values = p.est_default_values.copy()
+    return nested^
+
+
+# ------------------------------------------------------------------ the readings
+
+
+def _at(e: SchemaEstimator, name: String) -> Int:
+    """The index of parameter `name` of `e`, -1 when it has none."""
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per reading at construction)
+        if e.params[j].name == name:
+            return j
+    return -1
+
+
+def _final(e: SchemaEstimator, given: SchemaGiven, name: String) -> SchemaValue:
+    """Parameter `name`'s final value (given, else its default; None for a parameter `e` does not have)."""
+    var j = _at(e, name)
+    if j < 0 or j >= len(given.finals):
+        return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    return given.finals[j].copy()
+
+
+def _word(packed: SchemaPacked, k: Int) -> Float64:
+    """NEW word `k` of the staged packing (a value its stage refuses packs its default)."""
+    if k < 0 or k >= len(packed.words):
+        return 0.0
+    return packed.words[k]
+
+
+def _is_text(value: SchemaValue, text: String) -> Bool:
+    return value.kind == SCHEMA_VALUE_TEXT and value.text == text
+
+
+def _text_of(value: SchemaValue) -> String:
+    if value.kind == SCHEMA_VALUE_TEXT:
+        return value.text.copy()
+    return String("")
+
+
+def _handle(value: SchemaValue) -> Int:
+    """The state handle of an ESTIMATOR value (`handles[0]`, else `integer`)."""
+    if len(value.handles) > 0:
+        return Int(value.handles[0])
+    return Int(value.integer)
+
+
+def _cap(value: SchemaValue) -> Int:
+    """The nested sets' worker bound from n_jobs (the Python admission's `_cap_of` :1065: an exact int, else none)."""
+    if value.kind == SCHEMA_VALUE_INT:
+        return meta_admit_cap(Int(value.integer))
+    return meta_admit_cap(-1)
+
+
+def _cv_folds(cv: SchemaValue) -> Int:
+    """The fold count of a cv the admission takes: an int (>= 2; one the fit refuses reads as None's), else 5."""
+    if cv.kind == SCHEMA_VALUE_INT and cv.integer >= 2:
+        return Int(cv.integer)
+    return 5
+
+
+def _given_truthy(nested: MetaNested, name: String) -> Bool:
+    """Whether the nested estimator was made with parameter `name` given a truthy value (Python's truth)."""
+    for k in range(len(nested.keys)):  # small-loop(the nested estimator's named values, once per construction)
+        if nested.keys[k] != name:
+            continue
+        ref v = nested.values[k]
+        if v.kind == SCHEMA_VALUE_NONE:
+            return False
+        if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
+            return v.number != 0.0
+        if v.kind == SCHEMA_VALUE_TEXT:
+            return v.text.byte_length() > 0
+        if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
+            return len(v.numbers) > 0
+        return True
+    return False
+
+
+def _class_has(nested: MetaNested, method: String) raises -> Bool:
+    """scikit-learn's `hasattr(estimator, method)` of the nested estimator's CLASS, the Python door's
+    `prep_estimator_has` (its plan's method table): its schema estimator names the method, and a method that exists
+    only under a setting (`available_when`: VotingClassifier's predict_proba under voting='soft') holds for its named
+    values. Once per nested estimator per construction."""
+    if nested.index < 0:
+        return False
+    ref n = schema_estimator_ref(nested.index)[]  # read in place
+    for m in range(len(n.methods)):  # small-loop(the nested class's methods, once per question)
+        if n.methods[m].name == method:
+            var cond = n.methods[m].available_when
+            return cond < 0 or schema_cond_holds(n, cond, nested.keys, nested.values)
+    return False
+
+
+def _stack_method(given: String, nested: MetaNested, classifier: Bool) raises -> Int:
+    """`_StackingBase._method` (the Python admission's `_stack_method` :297-317): a named method, else 'auto' (a value
+    the fit refuses reads as 'auto'): a classifier's first of predict_proba, decision_function its class has, else
+    predict; a regressor's predict."""
+    if given == "predict_proba":
+        return STACK_PROBA
+    if given == "decision_function":
+        return STACK_DECISION
+    if given == "predict":
+        return STACK_PREDICT
+    if classifier:
+        if _class_has(nested, "predict_proba"):
+            return STACK_PROBA
+        if _class_has(nested, "decision_function"):
+            return STACK_DECISION
+    return STACK_PREDICT
+
+
+def _stack_need(method: Int) -> Int:
+    """The capability a stack method reads (the Python admission's `_stack_need` :320)."""
+    if method == STACK_PROBA:
+        return MEMBER_CAN_PREDICT_PROBA
+    if method == STACK_DECISION:
+        return MEMBER_CAN_DECISION
+    return MEMBER_CAN_PREDICT
+
+
+def _stack_name(method: Int) -> String:
+    if method == STACK_PROBA:
+        return String("predict_proba")
+    if method == STACK_DECISION:
+        return String("decision_function")
+    return String("predict")
+
+
+def _list_refusal(e: SchemaEstimator, listed: SchemaValue) -> String:
+    """The meta door's words for `estimators` (bindings/trees_meta_validate_unpack.mojo `meta_active_entries` :115-142,
+    then `meta_active`'s `prep_estimator_admit` of each active entry, :104-112), in its order: empty, repeated names
+    (over every entry, 'drop' too), every entry 'drop', 'passthrough' where an estimator is taken (a str to the
+    door). "" when the list is served. A value that is no list (refused by the schema's kind texts at the fit first)
+    answers the door's words for it."""
+    if listed.kind == SCHEMA_VALUE_NONE or listed.kind == SCHEMA_VALUE_TEXT:
+        return String(_LIST_EMPTY)
+    if listed.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+        return "TypeError: '" + schema_type_name(listed) + "' object is not iterable"
+    var n = len(listed.handles)
+    if n == 0:
+        return String(_LIST_EMPTY)
+    for a in range(len(listed.keys)):  # small-loop(the names of one list, pairwise: a handful)
+        for b in range(a):  # small-loop(the names before it)
+            if listed.keys[a] == listed.keys[b]:
+                return String(_LIST_NAMES)
+    var active = 0
+    for k in range(n):  # small-loop(the entries of one list)
+        if Int(listed.handles[k]) != SCHEMA_HANDLE_DROP:
+            active += 1
+    if active == 0:
+        return String(_LIST_ALL_DROP)
+    for k in range(n):  # small-loop(the entries of one list)
+        if Int(listed.handles[k]) == SCHEMA_HANDLE_PASSTHROUGH:
+            return "TypeError: mojolearn: " + e.name + " requires a mojolearn estimator; got str"
+    return String("")
+
+
+def _vote_weights(value: SchemaValue, m: Int, mut weights: List[Float64]) -> String:
+    """The vote's float weights over `m` members as the door reads them after its fits
+    (bindings/trees_meta_validate_unpack.mojo `meta_voting_weights` :145-160: every item through float(), then the
+    count): `weights` set (one 1.0 per member when None or refused) and the door's words of a refusal, "" when
+    served. A str is a sequence of one-character items to Python: each a digit or float()'s refusal."""
+    weights = List[Float64](length=m, fill=1.0)
+    if value.kind == SCHEMA_VALUE_NONE:
+        return String("")
+    var items = List[Float64]()
+    if value.kind == SCHEMA_VALUE_NUMBERS or (value.kind == SCHEMA_VALUE_ARRAY and value.cols == 0):
+        items = value.numbers.copy()
+    elif value.kind == SCHEMA_VALUE_TEXT:
+        var bytes = value.text.as_bytes()
+        for i in range(len(bytes)):  # small-loop(the characters of one str value)
+            var c = Int(bytes[i])
+            if c < 48 or c > 57:
+                return "ValueError: could not convert string to float: '" + chr(c) + "'"
+            items.append(Float64(c - 48))
+    else:
+        return "TypeError: '" + schema_type_name(value) + "' object is not iterable"
+    if len(items) != m:
+        return "weights has " + String(len(items)) + " entries, there are " + String(m) + " estimators"
+    weights = items^
+    return String("")
+
+
+def _not_estimator(e: SchemaEstimator, value: SchemaValue) -> String:
+    """The door's words for a value where an estimator is taken (bindings/prep_native_estimator_door.mojo
+    `prep_estimator_admit` :83)."""
+    return "TypeError: mojolearn: " + e.name + " requires a mojolearn estimator; got " + schema_type_name(value)
+
+
+def _unserved(e: SchemaEstimator, nested: MetaNested, what: String) -> String:
+    """THE FALLBACK LIST's item 1 (module note) in words: a nested estimator the meta member does not serve, which the
+    Python package fits on the meta door's own path."""
+    return ("NotImplementedError: mojolearn core C API: " + e.name + " does not serve its nested " + nested.name + " ("
+        + what + "): the Python package fits this configuration on the meta-estimator's own door path, which the C "
+        + "library does not have (c_pending, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.2 item 4)")
