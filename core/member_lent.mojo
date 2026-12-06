@@ -97,7 +97,7 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 #: The smallest element count the C entry lends (module note, THE SIZE); below it the flag is ignored.
 comptime LENT_MIN_ELEMENTS = 64
 #: A matrix_words header's given word for a LENT matrix (1.0 a packed one, 0.0 absent).
-comptime MEMBER_LENT_GIVEN: Float64 = 2.0
+comptime MEMBER_LENT_GIVEN = Float64(2.0)
 #: The tail words a lent count_tail or matrix_words value takes: its address's Int64 bits.
 comptime MEMBER_LENT_TAIL_WORDS = 1
 
@@ -145,9 +145,9 @@ def lent_owned(value: SchemaValue) -> SchemaValue:
     var src = _F64P(unsafe_from_address=value.lent_data)
     for k in range(count):  # small-loop(the elements of one lent value, once per reading that needs them owned)
         elements.append(src[k])
-    var owned = SchemaValue(value.kind, elements^, value.cols, List[String]())
-    owned.text = value.text.copy()
-    return owned^
+    var made = SchemaValue(value.kind, elements^, value.cols, List[String]())
+    made.text = value.text.copy()
+    return made^
 
 
 def lent_reads_in_place(p: SchemaParam) -> Bool:

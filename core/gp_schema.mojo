@@ -43,6 +43,7 @@ Python-free; once per construction. Serial by nature.
 """
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from core.member_schema_types import SCHEMA_VALUE_ARRAY
+from core.member_lent import lent_len  # lane LENT: another param's lent view is counted, not read as `numbers`
 from core.member_schema_text import schema_param_index, schema_hook_refuse
 
 #: gaussian_process/checks/kernels.mojo GP_K_* (the member's node kind codes; bindings/mojolearn/_gp_impl.py _K_*)
@@ -284,7 +285,7 @@ def gp_kernel_bounds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
         if ls_at >= 0 and ls_at < len(finals):
             ref ls = finals[ls_at]
             if ls.kind == SCHEMA_VALUE_NUMBERS or ls.kind == SCHEMA_VALUE_ARRAY:
-                count = len(ls.numbers)
+                count = lent_len(ls)  # a LENT length_scale's count (lane LENT: its elements stay the caller's)
     if value.kind == SCHEMA_VALUE_TEXT:
         if value.text != "fixed":
             _ = schema_hook_refuse(validate, "ValueError: GP kernel bounds must be a pair or 'fixed'")
