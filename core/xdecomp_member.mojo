@@ -1129,16 +1129,22 @@ def _nmf_args(words: _F64P, rows: Int, features: Int, update_h: Bool) -> NmfArgs
 comptime _NMF_OPTION_H = 0
 comptime _NMF_OPTION_W = 3
 comptime _NMF_OPTION_HEAD = 6
+#: A missing W or H under init='custom' (lane AUDIT-P3-M-XDEC): the Python door's text, its admission of None
+#: (bindings/member_xdecomp_boundary_door.mojo:3279 `decomp_admit(w_given, ...)` -> bindings/admitted_input_unpack.mojo
+#: `classical_view` -> bindings/sequential_inputs_door.mojo:170, a None root: "inputs must contain numeric scalars").
+#: Lane P3-M-XDEC's own ValueError text replaced.
+comptime _NMF_CUSTOM_MISSING = "TypeError: inputs must contain numeric scalars"
 
 
 def _nmf_custom(call: _Call, estimator: String, mut w: MemberMatrix, mut h: MemberMatrix) raises:
     """init='custom' on the C path: W and H from the fit's option words (`call.params`, MEMBER_FIT_OPTIONS), as views
     of their packed float32 values (no copy: the words are 8-byte aligned and outlive the fit call). Python's door
-    admits both (`nmf_public_fit_transform`: `decomp_admit(W)`, `decomp_admit(H)`), so a missing one is refused."""
+    admits both (`nmf_public_fit_transform`: `decomp_admit(W)`, `decomp_admit(H)`), so a missing one is refused in
+    its admission's words for None (`_NMF_CUSTOM_MISSING`)."""
     var count = call[].param_count
     var o = _F64P(unsafe_from_address=call[].params)
     if count < _NMF_OPTION_HEAD or o[_NMF_OPTION_W] == 0.0 or o[_NMF_OPTION_H] == 0.0:
-        raise Error("ValueError: " + estimator + ": init='custom' takes W and H at fit (both arrays: fit(X, W=W, H=H))")
+        raise Error(_NMF_CUSTOM_MISSING)
     var w_rows = Int(o[_NMF_OPTION_W + 1])
     var w_cols = Int(o[_NMF_OPTION_W + 2])
     var h_rows = Int(o[_NMF_OPTION_H + 1])
@@ -1190,9 +1196,8 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
             # (core/schema/xdecomp.json NMF fit / fit_transform params), read in place as float32 (`_nmf_custom`)
             _nmf_custom(call, estimator, w_view, h_view)
         elif not w_view.given() or not h_view.given():
-            # a C fit with init='custom' given no keywords at all (the Python door always lends both)
-            raise Error("ValueError: " + estimator + ": init='custom' takes W and H at fit (both arrays: fit(X, W=W, "
-                + "H=H))")
+            # a C fit with init='custom' given no keywords at all (the Python door always lends both): W and H None
+            raise Error(_NMF_CUSTOM_MISSING)
         _dense(w_view, "W", estimator)
         _dense(h_view, "H", estimator)
         # RUN: the door's custom shape check; n_components is H's rows
@@ -2634,21 +2639,12 @@ def _partial_lda(slot: _Slot, call: _Call) raises:
     _dense(call[].x, "X", estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
-    var own = List[Float64]()
-    var words_at = call[].params
-    if call[].param_count == 0:
-        # THE STATE'S OWN PARTIAL FIT (lane P3-M-XDEC, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 2.2: the C library and
-        # the Mojo API, whose state is the estimator, as IncrementalPCA's `_partial_ipca`): the nineteen words are
-        # read from this state (`_lda_own_partial_words`), and the previous state is THIS one, read by the request
-        # below before its blocks are replaced (the new rooms are swapped in after the call).
-        own = _lda_own_partial_words(slot, call[].state)
-        words_at = Int(own.unsafe_ptr())
-    elif call[].param_count != XDECOMP_LDA_PARTIAL_WORDS or not call[].params:
-        raise Error("member ABI: a LatentDirichletAllocation partial_fit takes nineteen words (the call's words, "
-            + "n_components, batch_size, the first-batch word and the previous state)")
-    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=words_at)
-    var fresh = w[17] != 0.0
-    var previous_state = Int(w[18])
+    # THE WORDS OF THIS BATCH: the door's nineteen call words, or (param_count 0) the state's own
+    # (`_lda_own_partial`): read once here into locals, nothing built per call
+    var own = _lda_own_partial(slot, call)
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=own.words_at)
+    var fresh = own.fresh
+    var previous_state = own.previous_state
     var held = _rows(call, estimator)
     try:
         var v = call[].x.cols
@@ -2679,56 +2675,67 @@ def _partial_lda(slot: _Slot, call: _Call) raises:
         var comps = Int(blocks[0].unsafe_ptr())
         var exp_dir = Int(blocks[1].unsafe_ptr())
         var request = _lda_request_words(w, _LDA_PARTIAL, comps if fresh else prior_c, comps if fresh else prior_e,
-                                         comps, exp_dir, comps, nc, fresh, False, False, Int(w[5]), w[13],
-                                         LDA_REFUSAL_PARTIAL_FIT, Int(w[15]), Int(w[16]), w[2], w[3], held)
+                                         comps, exp_dir, comps, nc, fresh, False, False, own.batch, w[13],
+                                         LDA_REFUSAL_PARTIAL_FIT, own.draw, own.n_batch_iter, own.doc, own.topic,
+                                         held)
         var answer = lda_call(call[].route.entry, request)
         slot[].clear()
         slot[].blocks = blocks^
         var scalars: List[Float64] = [Float64(nc), Float64(v), iterations, Float64(answer.draw),
-                                      Float64(answer.n_batch_iter), bound, w[2], w[3]]
+                                      Float64(answer.n_batch_iter), bound, own.doc, own.topic]
         slot[].scalars = scalars^
         slot[].count = nc
         slot[].features = v
         slot[].fitted = True
     finally:
         seq_rows_close(call, held)
-    _ = len(own)  # the state's own words are read through `w` above: named again past the request
 
 
-def _lda_own_partial_words(slot: _Slot, state: Int) raises -> List[Float64]:
-    """THE NINETEEN PARTIAL_FIT WORDS OF A STATE'S OWN PARTIAL FIT (lane P3-M-XDEC): what the public door reads from
-    the estimator per call (bindings/member_xdecomp_boundary_door.mojo `lda_public_partial_fit` / `_lda_words`,
-    reads _LDA_READS_PARTIAL), from this state: [0 .. 14] its NEW words (n_components [1], max_iter,
-    max_doc_update_iter, the seed word [8] (the door's `_seed`: random_state, set when the first fit or batch ran),
-    evaluate_every, learning_offset, learning_decay, mean_change_tol, total_samples [13], perp_tol), [4] 0 (the
-    learning_method word is a fit's only), [5] batch_size (read on every partial_fit, whatever learning_method:
-    the door's `_batch_size`, its refusal below), the fitted priors [2] [3] and counters `_draw` [15] /
-    `n_batch_iter_` [16] from the fitted scalars (an unfitted state: the NEW priors, 1 / n_components for None,
-    and the counters 0 and 1, the door's `_init_fields`), [17] 1 before the first batch, [18] `state` (this one).
-    Once per partial_fit; nothing per row."""
-    if slot[].words[5] < 1.0:
-        # the door's `_batch_size` (bindings/lda_native_door.mojo:130-137); a bool, float or str batch_size was
-        # refused by the schema's kind texts at the fit stage
+@fieldwise_init
+struct _LdaPartialWords(Copyable, Movable):
+    """The words of one LatentDirichletAllocation partial_fit batch (`_lda_own_partial`): `words_at` the words
+    [1] n_components, [6] .. [14] the iteration and tolerance words (`_lda_request_words` reads them, [13]
+    total_samples), and the door's per-call words as values."""
+    var words_at: Int
+    var fresh: Bool
+    var previous_state: Int
+    var batch: Int
+    var draw: Int
+    var n_batch_iter: Int
+    var doc: Float64
+    var topic: Float64
+
+
+def _lda_own_partial(slot: _Slot, call: _Call) raises -> _LdaPartialWords:
+    """THE WORDS OF ONE PARTIAL_FIT BATCH. The public door's nineteen call words (`lda_public_partial_fit`: the
+    estimator's words read per call, as the old door's `_run`), or, with no call words (param_count 0: the C
+    library and the Mojo API, whose state is the estimator, as IncrementalPCA's `_partial_ipca`; lane P3-M-XDEC),
+    THE STATE'S OWN: the NEW words in place (n_components [1], max_iter .. perp_tol [6] .. [14], total_samples [13],
+    the seed word [8]), batch_size NEW word [5] (read on every partial_fit whatever learning_method, as the door's
+    `_batch_size`: refused below in its words; core/xdecomp_schema.mojo `lda_batch_size_hook` packs 0 for a value
+    the door would refuse), the fitted priors and counters `_draw` / `n_batch_iter_` from the fitted scalars (an
+    unfitted state: the NEW priors, 1 / n_components for None, and 0 / 1, the door's `_init_fields`), the previous
+    state THIS one (read by the request before its blocks are replaced: the new rooms are swapped in after the
+    call). Lane AUDIT-P3-M-XDEC: the state's own words are read in place (was a 19-word list built and copied per
+    batch). Once per partial_fit; nothing per row."""
+    if call[].param_count != 0:
+        if call[].param_count != XDECOMP_LDA_PARTIAL_WORDS or not call[].params:
+            raise Error("member ABI: a LatentDirichletAllocation partial_fit takes nineteen words (the call's words, "
+                + "n_components, batch_size, the first-batch word and the previous state)")
+        var w = _F64P(unsafe_from_address=call[].params)
+        return _LdaPartialWords(call[].params, w[17] != 0.0, Int(w[18]), Int(w[5]), Int(w[15]), Int(w[16]), w[2],
+                                w[3])
+    var words_at = Int(slot[].words.unsafe_ptr())
+    var batch = slot[].words[5]
+    if batch < 1.0:
+        # the door's `_batch_size` (bindings/lda_native_door.mojo:130-137), after X's admission as there
         raise Error("batch_size must be a positive integer")
-    var w = List[Float64](length=XDECOMP_LDA_PARTIAL_WORDS, fill=0.0)
-    for k in range(XDECOMP_LDA_PARAM_COUNT):  # driver-loop: fifteen NEW words, once per partial_fit
-        w[k] = slot[].words[k]
-    w[4] = 0.0
-    var fresh = not slot[].fitted
-    if fresh:
-        w[15] = 0.0
-        w[16] = 1.0
-        w[17] = 1.0
-    else:
-        if len(slot[].scalars) < 8:
-            raise Error("member ABI: a fitted LatentDirichletAllocation state needs its scalars block")
-        w[2] = slot[].scalars[6]
-        w[3] = slot[].scalars[7]
-        w[15] = slot[].scalars[3]
-        w[16] = slot[].scalars[4]
-        w[17] = 0.0
-    w[18] = Float64(state)
-    return w^
+    if not slot[].fitted:
+        return _LdaPartialWords(words_at, True, call[].state, Int(batch), 0, 1, slot[].words[2], slot[].words[3])
+    if len(slot[].scalars) < 8:
+        raise Error("member ABI: a fitted LatentDirichletAllocation state needs its scalars block")
+    return _LdaPartialWords(words_at, False, call[].state, Int(batch), Int(slot[].scalars[3]),
+                            Int(slot[].scalars[4]), slot[].scalars[6], slot[].scalars[7])
 
 
 def _export_lda(slot: _Slot, call: _Call) raises:

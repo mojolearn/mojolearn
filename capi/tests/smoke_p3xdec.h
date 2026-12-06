@@ -277,6 +277,33 @@ static void smoke_p3xdec(void) {
                 "LDA partial_fit batch_size=0");
         EXPECT_TEXT("batch_size must be a positive integer");
         OK(mojolearn_member_free(family, state));
+        /* lane AUDIT-P3-M-XDEC (core/xdecomp_schema.mojo `lda_batch_size_hook`): batch_size=2.5, a float, the door's
+         * `_batch_size` refuses (bindings/lda_native_door.mojo:134: not an int) only where it is read: a batch fit
+         * accepts it, the partial_fit refuses it; an online fit refuses it */
+        int64_t fkk[4] = {P3XDEC_I, P3XDEC_I, P3XDEC_I, P3XDEC_F};
+        double fnn[4] = {2, 0, 5, 2.5};
+        OK(p3xdec_new("LatentDirichletAllocation", 4, bk, fkk, fnn, NULL, NULL, NULL, &family, &state));
+        OK(p3xdec_fit(family, state, cx));
+        REFUSED(p3xdec_fit_kw(family, state, cx, MOJOLEARN_OP_PARTIAL_FIT, 0, NULL, NULL, NULL, NULL, NULL, NULL),
+                "LDA partial_fit batch_size=2.5");
+        EXPECT_TEXT("batch_size must be a positive integer");
+        OK(mojolearn_member_free(family, state));
+        const char *ok[5] = {"n_components", "random_state", "max_iter", "batch_size", "learning_method"};
+        int64_t okk[5] = {P3XDEC_I, P3XDEC_I, P3XDEC_I, P3XDEC_F, P3XDEC_T};
+        double onn[5] = {2, 0, 5, 2.5, 0};
+        const char *ott[5] = {NULL, NULL, NULL, NULL, "online"};
+        OK(p3xdec_new("LatentDirichletAllocation", 5, ok, okk, onn, NULL, ott, NULL, &family, &state));
+        REFUSED(p3xdec_fit(family, state, cx), "LDA online fit batch_size=2.5");
+        EXPECT_TEXT("batch_size must be a positive integer");
+        OK(mojolearn_member_free(family, state));
+        /* a fitted state's partial_fit continues it: n_batch_iter_ one more than the fit left */
+        OK(p3xdec_new("LatentDirichletAllocation", 3, k, kk, nn, NULL, NULL, NULL, &family, &state));
+        OK(p3xdec_fit(family, state, cx));
+        double fitted_batches = p3xdec_scalar("LatentDirichletAllocation", state, "n_batch_iter_");
+        OK(p3xdec_fit_kw(family, state, cx, MOJOLEARN_OP_PARTIAL_FIT, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+        CHECK(p3xdec_scalar("LatentDirichletAllocation", state, "n_batch_iter_") == fitted_batches + 1.0,
+              "LDA partial_fit after fit: n_batch_iter_ %g + 1", fitted_batches);
+        OK(mojolearn_member_free(family, state));
     }
 
     /* ---- NMF init='custom': W and H as fit keywords ---- */
@@ -308,8 +335,18 @@ static void smoke_p3xdec(void) {
         free(c1);
         free(c2);
         /* a custom fit without W and H (core/xdecomp_member.mojo `_fit_nmf_rows`) */
+        /* the Python door's text: its admission of W=None (bindings/sequential_inputs_door.mojo:170; lane
+         * AUDIT-P3-M-XDEC, was a text of ours) */
         REFUSED(p3xdec_fit(family, s2, cx), "NMF custom without W and H");
-        EXPECT_TEXT("ValueError: NMF: init='custom' takes W and H at fit (both arrays: fit(X, W=W, H=H))");
+        EXPECT_TEXT("TypeError: inputs must contain numeric scalars");
+        /* H alone (W None): refused in the same words, W being admitted first */
+        const char *hk[1] = {"H"};
+        int64_t hkk[1] = {P3XDEC_A};
+        double hnn[1] = {P3XDEC_COLS};
+        int64_t hii[1] = {2 * P3XDEC_COLS};
+        const double *htt[1] = {h};
+        REFUSED(p3xdec_fit_kw(family, s2, cx, 0, 1, hk, hkk, hnn, hii, NULL, htt), "NMF custom H alone");
+        EXPECT_TEXT("TypeError: inputs must contain numeric scalars");
         /* W (12 x 2) with H (3 x 3): the door's custom shape check (x_decomp/nmf_native_run.mojo:86) */
         int64_t bii[2] = {P3XDEC_ROWS * 2, 3 * P3XDEC_COLS};
         const double *btt[2] = {w, h3};
@@ -317,6 +354,16 @@ static void smoke_p3xdec(void) {
         EXPECT_TEXT("NMF: W must be (n_samples, n_components) and H (n_components, n_features) for init='custom'");
         OK(mojolearn_member_free(family, s1));
         OK(mojolearn_member_free(family, s2));
+        /* n_components='abc' with init='custom': the Python door's custom branch never reads it (lane AUDIT-P3-M-XDEC,
+         * bindings/member_xdecomp_boundary_door.mojo:3278-3286), so the fit runs; n_components_ is H's rows */
+        const char *ck[5] = {"init", "random_state", "max_iter", "solver", "n_components"};
+        int64_t ckk[5] = {P3XDEC_T, P3XDEC_I, P3XDEC_I, P3XDEC_T, P3XDEC_T};
+        double cnn[5] = {0, 0, 20, 0, 0};
+        const char *ctt[5] = {"custom", NULL, NULL, "mu", "abc"};
+        OK(p3xdec_new("NMF", 5, ck, ckk, cnn, NULL, ctt, NULL, &family, &state));
+        OK(p3xdec_fit_kw(family, state, cx, 0, 2, fk, fkk, fnn, fii, NULL, ftt));
+        CHECK(p3xdec_scalar("NMF", state, "n_components_") == 2.0, "NMF custom n_components='abc': H's rows");
+        OK(mojolearn_member_free(family, state));
     }
 
     /* ---- FastICA fun_args ---- */
@@ -353,6 +400,16 @@ static void smoke_p3xdec(void) {
         OK(p3xdec_new("FastICA", 3, k, ik, inn, NULL, NULL, NULL, &family, &state));
         REFUSED(p3xdec_fit(family, state, fx), "FastICA fun_args=5");
         EXPECT_TEXT("AttributeError: 'int' object has no attribute 'get'");
+        OK(mojolearn_member_free(family, state));
+        /* fun_args a one-element array [1.0] (truthy, no `.get`): NumPy's qualified type in the AttributeError (lane
+         * AUDIT-P3-M-XDEC) */
+        int64_t ak[3] = {P3XDEC_I, P3XDEC_I, P3XDEC_A};
+        double ann[3] = {2, 0, 1};      /* the array's one column */
+        int64_t aii[3] = {2, 0, 1};     /* its one element */
+        const double *att[3] = {NULL, NULL, one};
+        OK(p3xdec_new("FastICA", 3, k, ak, ann, aii, NULL, att, &family, &state));
+        REFUSED(p3xdec_fit(family, state, fx), "FastICA fun_args=array([1.0])");
+        EXPECT_TEXT("AttributeError: 'numpy.ndarray' object has no attribute 'get'");
         OK(mojolearn_member_free(family, state));
         /* fun='exp': fun_args is not read (read_when fun 'logcosh') */
         const char *ek[4] = {"n_components", "random_state", "fun_args", "fun"};

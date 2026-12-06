@@ -17,6 +17,9 @@ each, called by core/member_schema_table.mojo `schema_hook` at the parameter's v
                         (scikit-learn's default prior), a number packs itself.
   ica_fun_args_hook     FastICA fun_args (lane P3-M-XDEC): falsy -> alpha 1.0; a dict's 'alpha' (1.0 absent) in
                         [1, 2]; a truthy non-dict fails `.get` in Python's words; the alpha into word 5.
+  lda_batch_size_hook   LatentDirichletAllocation batch_size (lane AUDIT-P3-M-XDEC): a positive int packs itself;
+                        anything else is refused under learning_method='online' and packs 0 under 'batch' (the
+                        member's partial_fit refuses it), as the door reads it at an online fit and a partial_fit.
 
 The parameter's own kind texts and number checks ran before the hook (core/member_schema.mojo); a str reaches a
 hook unread. Python-free; once per construction or fit stage. Serial by nature.
@@ -227,7 +230,37 @@ def ica_fun_args_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     elif value.kind != SCHEMA_VALUE_NONE:
         truthy = True  # an estimator handle or a list of them: a truthy object without `.get`
     if truthy:
+        if value.kind == SCHEMA_VALUE_ARRAY:
+            # an AttributeError names a NumPy array by its qualified type, 'numpy.ndarray' (lane AUDIT-P3-M-XDEC: the
+            # generic {type} is type(x).__name__, 'ndarray', the TypeError form)
+            _ = schema_hook_refuse(validate, "AttributeError: 'numpy.ndarray' object has no attribute 'get'")
+            return
         _ = schema_hook_refuse(validate, schema_text_format("AttributeError: '{type}' object has no attribute 'get'",
             value, e.name))
         return
     schema_word_put(words, p.index, alpha)
+
+
+def lda_batch_size_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                        validate: Bool) raises:
+    """LatentDirichletAllocation `batch_size` (lane AUDIT-P3-M-XDEC, 2026-12-06): read where the Python door reads
+    it, `_batch_size` (bindings/lda_native_door.mojo:130-137: an int, not a bool, >= 1, else "batch_size must be a
+    positive integer"), at an ONLINE fit and at every partial_fit (bindings/member_xdecomp_boundary_door.mojo
+    `_lda_words` :3792), never at a batch fit. Under learning_method='online' the fit refuses here (its stage); under
+    'batch' nothing is refused (a batch fit does not read it) and a value the door would refuse packs 0, which the
+    member's partial_fit refuses in the door's words (core/xdecomp_member.mojo `_lda_own_partial`). A positive int
+    packs itself into word 5. Was (lane P3-M-XDEC) a range_when with kind texts that refused a bool / float / str at
+    a batch fit, which Python accepts. Once per construction or fit stage."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    var positive = value.kind == SCHEMA_VALUE_INT and value.integer >= 1
+    if positive:
+        schema_word_put(words, p.index, value.number)
+        return
+    var method_at = schema_param_index(e, "learning_method")
+    var online = (method_at >= 0 and method_at < len(finals) and finals[method_at].kind == SCHEMA_VALUE_TEXT
+                  and finals[method_at].text == "online")
+    if online:
+        _ = schema_hook_refuse(validate, "batch_size must be a positive integer")
+        return
+    schema_word_put(words, p.index, 0.0)
