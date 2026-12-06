@@ -170,13 +170,13 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "fit_writes": ["labels_", "core_distances_", "probabilities_"]},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "fit_writes [labels_, core_distances_, probabilities_]: fit output buffers (4.2), the attributes are c_pending"},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
       ],
       "attributes": [
-        {"name": "labels_", "fit_output": 0, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training point, or -1 for noise."},
-        {"name": "core_distances_", "fit_output": 1, "shape": "[n]", "dtype": "F32", "doc": "Distance from each point to its min_samples-th nearest neighbor."},
-        {"name": "probabilities_", "fit_output": 2, "shape": "[n]", "dtype": "F32", "doc": "Strength of each point's membership in its cluster, 0 for noise."},
+        {"name": "labels_", "c_pending": "AttributeError: mojolearn core C API: labels_ is not served yet (fit output buffer 0 of HDBSCAN's fit: 4.2)", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training point, or -1 for noise."},
+        {"name": "core_distances_", "c_pending": "AttributeError: mojolearn core C API: core_distances_ is not served yet (fit output buffer 1 of HDBSCAN's fit: 4.2)", "shape": "[n]", "dtype": "F32", "doc": "Distance from each point to its min_samples-th nearest neighbor."},
+        {"name": "probabilities_", "c_pending": "AttributeError: mojolearn core C API: probabilities_ is not served yet (fit output buffer 2 of HDBSCAN's fit: 4.2)", "shape": "[n]", "dtype": "F32", "doc": "Strength of each point's membership in its cluster, 0 for noise."},
         {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters found."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
