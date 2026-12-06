@@ -71,6 +71,10 @@ ABI 9 (lane R1 READER-3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.2, 2.5
   member_host_grid(record, grid, key, values), member_host_folds(record, k, train, n_train, test, n_test)
                                            a search's param_grid entry (checked by the nested estimator's schema)
                                            and explicit folds, kept in the record for the fit
+  member_host_new_admitted(index, keys, values, plan)
+                                           ABI 9 (lane P3-W1): a META state from its kind's ADMITTED plan (its six
+                                           NEW words), the C library's construction of a meta-estimator by name;
+                                           `member_host_new_named` refuses family ENSEMBLE in words
   THE AUX LENDING: an estimator whose member reads it ("aux_lent") gets its array parameters copied once at
   construction and lent at every fit (`_aux_lend`: MEMBER_SEEDS_LENT, `call.y` or `call.eval_x`)
   `available_when`: a method that exists only under a setting is decided once at construction and refused by a
@@ -125,7 +129,7 @@ from core.kernel_family_admit import kernel_family_fit_flags
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XNEIGHBORS,
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
-    MEMBER_FAMILY_FORECAST_SEQ, member_family_name,
+    MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, member_family_name,
 )
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_score import (
@@ -1317,6 +1321,11 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
     var refusal = member_host_named_refusal(e)
     if refusal.byte_length() > 0:
         raise Error(refusal)
+    if e.family == MEMBER_FAMILY_ENSEMBLE:
+        # a META's NEW words come only from its kind's admission (lane P3-W1): the C library makes it with
+        # `member_host_new_admitted`; an adapter without the C state table (the Mojo API) cannot name nested states
+        raise Error("NotImplementedError: mojolearn core: " + e.name + " is a meta-estimator: it is made with its "
+            + "nested estimators' state handles through the C library (mojolearn_estimator_new_with_handles)")
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
     var packed = schema_words_staged_on(e, keys, values)
     # the route of THIS estimator's kind, resolved once here and kept with the state by the caller (the C library's
@@ -1325,9 +1334,34 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
     # the NEW words the member reads from its image (spec C20), once, before NEW: they may grow the words, so the
     # address is taken after
     member_route_words(e.family, e.kind, plan, packed.words)
+    var words = List[Float64]()
+    swap(words, packed.words)  # moved, not copied (lane P3-W1: the shared tail below reads them)
+    return _new_made(index, e, keys, values, plan^, words^, packed)
+
+
+def member_host_new_admitted(index: Int, keys: List[String], values: List[SchemaValue],
+                             var plan: MemberPlan) raises -> MemberNamed:
+    """A META state of schema estimator `index` (family ENSEMBLE) from its ADMITTED plan (ABI 9, lane P3-W1; lane
+    E0's wiring W-3, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.5): `plan` is core/meta_admit.mojo `meta_admit_plan`'s, its
+    six NEW words in `plan.params` (kind, plan store handle, flag, folds, worker bound, serving), which NEW reads and
+    the record keeps as its words (core/meta_admit.mojo `meta_nested_of_state` clones a nested META from them). The
+    CALLER refused what `member_host_named_refusal` refuses and ran the construct stage before the admission (the C
+    library's `mojolearn_estimator_new_with_handles`: the reader checks the nested values, then the kind's admission
+    clones them); the rest is `member_host_new_named`'s one tail. Once per META construction; the caller releases
+    the plan store entry (`meta_admit_release`) when this raises."""
+    var e = schema_estimator(index)
+    var packed = schema_words_staged_on(e, keys, values)
+    var words = plan.params.copy()  # the six admitted words: what NEW reads (never the schema's packed words)
+    return _new_made(index, e, keys, values, plan^, words^, packed)
+
+
+def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var plan: MemberPlan,
+              var words: List[Float64], packed: SchemaPacked) raises -> MemberNamed:
+    """The one tail of a construction by name (`member_host_new_named`, `member_host_new_admitted`; lane P3-W1 split
+    it out unchanged): the aux copy, NEW with `words`, the mask, the record. Once per construction."""
     var call = MemberCall(plan.route)
-    call.params = Int(packed.words.unsafe_ptr())
-    call.param_count = len(packed.words)
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = len(words)
     # an ARRAY lent to the member as an auxiliary buffer (spec C5, C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 READER-3: was
     # refused here): the state's OWN float32 copy, made once now, which every fit lends (`_aux_lend`); none: nothing
     var aux = List[Float32]()
@@ -1342,7 +1376,7 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
                 + "reads as an auxiliary buffer, which the C path does not lend yet")
         _aux_copy(packed, aux, aux_parts)
     _ = member_call(plan.member, MEMBER_OP_NEW, call)
-    _ = len(packed.words)  # the words are read by NEW through the address above: keep them alive past it
+    _ = len(words)  # the words are read by NEW through the address above: keep them alive past it
     # what the state's later fits and calls read (core/member_schema_state.mojo), once per construction, for the
     # owner to keep beside the plan (lane CAPI-STATE: was put into a process-wide locked store)
     var record = MemberSchemaRecord()
@@ -1362,7 +1396,7 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
     record.name = e.name.copy()
     record.keys = keys.copy()  # the named values the fit stages read (was the C library's own named store)
     record.values = values.copy()
-    record.words = packed.words.copy()
+    record.words = words.copy()
     record.fit_words = packed.fit_words.copy()
     record.fit_flags = packed.fit_flags
     record.call_words = packed.call_words.copy()

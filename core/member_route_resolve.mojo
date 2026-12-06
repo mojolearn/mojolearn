@@ -119,11 +119,17 @@ from core.member_route_rows_fam2e import (
 )
 from core.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
 from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
+# The META family ENSEMBLE (lane E0's route row, wired by lane P3-W1: E0 W-1): its plan's six NEW words come only from
+# a kind's admission (core/meta_admit.mojo `meta_admit_plan`), so a construction from raw words names no plan store
+# entry and is refused by the member in its words
+from core.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
+# ---- the wave-1 member lanes' rows files (W1 / W2 add one import and their dispatch lines per
+#      core/member_route_rows_<lane>.mojo; no wave-1 member lane has landed in this branch yet)
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
 #: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).
 #: Gbdt (16) is routed on the CPU column only (core/member_route_rows_fam2c.mojo THE GBDT GPU GUARD).
-comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43)"
+comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39)"
 
 #: `member_route`'s kind when none is named (refused for a kind-dependent family) and when the question names no
 #: estimator (the route check, the family's union capabilities: the kind rule is skipped). The words of
@@ -171,14 +177,17 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return fam2d_route_refusal(family, kind, device, mode, vendor)  # the kind rule
     if fam2e_route_serves(family):
         return fam2e_route_refusal(family, _fam2e_kind(kind), device, mode, vendor)  # the kind rule
+    if meta_route_serves(family):
+        return meta_route_refusal(family, device, mode, vendor)
     return String("")
 
 
 def member_route_serves(family: Int) -> Bool:
-    """Whether this library routes `family` on its column (the four families of this file and every pass 2 lane's)."""
+    """Whether this library routes `family` on its column (the four families of this file, every pass 2 lane's and
+    the META family's)."""
     return (_own_serves(family) or fam2a_route_serves(family) or fam2b_route_serves(family)
             or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
-            or fam2f_route_serves(family) or fam2g_route_serves(family))
+            or fam2f_route_serves(family) or fam2g_route_serves(family) or meta_route_serves(family))
 
 
 def member_route_new_kind(family: Int, params: Int, count: Int) -> Int:
@@ -234,6 +243,8 @@ def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
         return _with_kind(fam2f_route(family, device, mode, vendor), kind)
     if fam2g_route_serves(family):
         return _with_kind(fam2g_route(family, device, mode, vendor), kind)
+    if meta_route_serves(family):
+        return _with_kind(meta_route(family, device, mode, vendor), kind)
     return _with_kind(_own_route(family, device, mode, vendor), kind)
 
 

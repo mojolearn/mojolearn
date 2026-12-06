@@ -314,7 +314,8 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         call.fit_output = fit_output
         if fit_output != 0:
             call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)  # written in the dtype and layout named (ABI 6)
-        var fit = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, "mojolearn_member_fit")
+        var fit = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, 0, False, List[String](),
+                           "mojolearn_member_fit")
         if fit.refusal.byte_length() > 0:
             return _arguments(fit.refusal)
         # Admission (the estimator named by the kind's mask), FIT (or PARTIAL_FIT), then THE LIFETIME RULE: the
@@ -672,14 +673,45 @@ struct _Named(Movable):
         return out^
 
 
-def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int,
-             what: String) -> _Named:
-    """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, and a fit's
-    keywords: ABI 6), each copied once: (kinds[i], numbers[i], integers[i], texts[i], tuples[i]). Arguments the
-    library refuses come back as `refusal` (the caller returns them as `_arguments`: CAPI_ARGUMENTS)."""
-    if n < 0 or (n > 0 and (keys == 0 or kinds == 0 or numbers == 0)):
+def _nested_of(handle: Int64) -> SchemaNested:
+    """What nested estimator handle `handle` is (ABI 9; spec 3.3, 9.1 D2), resolved ONCE per construction or call
+    that names it, before the reader checks the value: a live state of THIS library (core/member_state_table.mojo
+    `member_state_find`, no lock; its library word) through core/member_host_door.mojo `member_host_nested` (one shape
+    read: fitted or not). 'drop' / 'passthrough', 0, a freed or made-up handle and a state of another loaded library
+    answer `SchemaNested()` (family -1), which the reader refuses in its words ("names state <h>, which is not a live
+    estimator state of this library")."""
+    if handle <= 0:
+        return SchemaNested()
+    try:
+        var entry = member_state_find(Int(handle))
+        if entry[].library != MEMBER_STATE_LIBRARY:
+            return SchemaNested()  # a state of another library loaded in this process (another column or mode)
+        return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))
+    except:
+        return SchemaNested()
+
+
+def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
+             takes_handles: Bool, order: List[String], what: String) -> _Named:
+    """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
+    ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
+    texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
+    `_arguments`: CAPI_ARGUMENTS).
+    ABI 9 (lane P3-W1): an ESTIMATOR value is integers[i] (a state handle), an ESTIMATOR_LIST value integers[i]
+    handles at handles[i] with texts[i] its names joined by "\x1f" (NULL: an unnamed list); each handle is resolved
+    here (`_nested_of`) into `SchemaValue.nested`, aligned with the handles, before the reader checks it. They travel
+    only where `takes_handles` (the calls that take `handles`); elsewhere refused in words. POSITIONAL VALUES
+    (docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D1): `keys` NULL with n > 0 names value i by `order[i]` (the method's or
+    function's parameters in the schema's order; `order` empty: keys are required). Costs nothing new for a value of
+    kind 0-7 (one compare of its kind)."""
+    if n < 0 or (n > 0 and (kinds == 0 or numbers == 0)):
         return _Named.refused(what + ": keys, kinds and numbers must hold n = "
             + String(n) + " values")
+    if n > 0 and keys == 0 and (len(order) == 0 or n > len(order)):
+        if len(order) == 0:
+            return _Named.refused(what + ": keys, kinds and numbers must hold n = " + String(n) + " values")
+        return _Named.refused(what + ": " + String(n) + " positional values, the parameters take at most "
+            + String(len(order)))
     var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
     var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
     var number_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
@@ -687,9 +719,57 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
     var named = List[String](capacity=n)
     var values = List[SchemaValue](capacity=n)
     for i in range(n):  # small-loop(the caller's named values, once per construction or fit)
-        named.append(_c_text(key_words[i]))
+        if keys != 0:
+            named.append(_c_text(key_words[i]))
+        else:
+            named.append(order[i].copy())  # D1: the i-th parameter in the schema's order (no text read)
         var kind = Int(kind_words[i])
         var text = String("")
+        if kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST or kind == CAPI_VALUE_TENSORS:
+            if not takes_handles:
+                return _Named.refused(what + ": " + named[i] + " is an estimator (or tensor) value, which this call "
+                    + "does not take: pass it through a call that takes `handles` (mojolearn_estimator_new_with_handles,"
+                    + " mojolearn_member_call_named, mojolearn_function_call)")
+            if kind == CAPI_VALUE_TENSORS:
+                return _Named.refused(what + ": " + named[i] + " is a TENSORS value (tensor ids of a neural session), "
+                    + "which no estimator or function of this library takes yet (the neural surface)")
+            if integers == 0:
+                return _Named.refused(what + ": " + named[i] + " is an ESTIMATOR / ESTIMATOR_LIST value: integers "
+                    + "(its handle, or its count) must not be NULL")
+            var held = List[Int64]()
+            var names = List[String]()
+            if kind == SCHEMA_VALUE_ESTIMATOR:
+                held.append(integer_words[i])
+            else:
+                var count = Int(integer_words[i])
+                var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i] if handles != 0 else 0
+                if count < 0 or count > 4096 or (count > 0 and at == 0):
+                    return _Named.refused(what + ": " + named[i] + " is an ESTIMATOR_LIST of " + String(count)
+                        + " handles at " + (String("NULL") if at == 0 else String("handles[i]"))
+                        + " (0 .. 4096 handles)")
+                var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+                for k in range(count):  # small-loop(the handles of one list value, once per construction or call)
+                    held.append(src[k])
+                var name_text = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
+                if name_text != 0 and count > 0:
+                    var joined = _c_text(name_text)
+                    var parts = joined.split(chr(31))  # the unit separator joins the names
+                    for k in range(len(parts)):  # small-loop(the names of one list value)
+                        names.append(String(parts[k]))
+                    _ = joined.byte_length()  # the slices above read it
+                    if len(names) != count:
+                        return _Named.refused(what + ": " + named[i] + " is a list of " + String(count)
+                            + " (name, estimator) pairs with " + String(len(names)) + " names")
+            var nested = List[SchemaNested](capacity=len(held))
+            for k in range(len(held)):  # small-loop(the handles of one value: resolved once each)
+                if held[k] == Int64(SCHEMA_HANDLE_DROP) or held[k] == Int64(SCHEMA_HANDLE_PASSTHROUGH):
+                    nested.append(SchemaNested())  # the reader reads the handle word itself
+                else:
+                    nested.append(_nested_of(held[k]))
+            var value = SchemaValue(kind, held^, names^)
+            value.nested = nested^
+            values.append(value^)
+            continue
         if kind == SCHEMA_VALUE_TEXT:
             if texts == 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] == 0:
                 return _Named.refused(what + ": " + named[i] + " is TEXT with no text")
@@ -766,7 +846,8 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
         var first = member_host_named_refusal(schema_estimator(index))
         if first.byte_length() > 0:
             return _refused(first^)
-        var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, "mojolearn_estimator_new_named")
+        var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, 0, False, List[String](),
+                             "mojolearn_estimator_new_named")
         if given.refusal.byte_length() > 0:
             return _arguments(given.refusal)
         # ONE TIMING: only the construct stage refuses here (an unknown name, the constructor's checks); the
