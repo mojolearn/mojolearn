@@ -1728,6 +1728,7 @@ public:
     std::int64_t size() const noexcept { return size_; }
     std::int64_t bytes() const noexcept { return size_ * detail::element_size(dtype_); }
     void *raw() noexcept { return bytes_.get(); }
+    const void *raw() const noexcept { return bytes_.get(); }
 
     template <class T>
     const T *data() const {

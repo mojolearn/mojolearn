@@ -3,13 +3,17 @@
 // Hand tests of the C++ runtime (cpp/include/mojolearn/mojolearn.hpp) over the linked core library: handle release,
 // moves and double frees, the error text and kind, a view versus a copy (the core casts once; the same bits from
 // either form), outputs into the caller's own buffers (in place, wider, column-major), named values and nested
-// estimators as the core takes them, numeric class labels, and the generated classes' calls.
+// estimators as the core takes them, numeric class labels, TEXT class labels (fit, predict_text, score, save /
+// restore), output sizes from the core (a query method, a fit output), the length protocol, two threads, and the
+// generated classes' calls.
 //
 // PARALLEL PLAN: one process of a few small fits (well under a second); ctest runs it beside the conformance shards.
+// The threads case runs two fits at once to show the family lock serializes them; it is not a parallel speed-up.
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <type_traits>
 #include <vector>
 
@@ -280,6 +284,170 @@ void generated_calls() {
     CHECK(mojolearn::set_warning_handler(old) == nullptr);
 }
 
+// The text of a fit on numeric labels has no text form: predict_text is the adapter's, refused in its own words.
+const char *const kNotText =
+    "TypeError: mojolearn: this LogisticRegression model was not fitted on text labels: its predict answers its labels "
+    "themselves";
+
+void text_labels() {
+    const Input x(kX.data(), kRows, kCols);
+    // rows 0 .. 5 are "b", rows 6 .. 11 "a": the core's classes_ is sorted as Python sorts str, ["a", "b"]; predict
+    // answers the class index (int32) and predict_text maps it through classes_text()
+    std::vector<std::string> labels;
+    for (std::int64_t i = 0; i < kRows; ++i) labels.push_back(i < kRows / 2 ? "b" : "a");
+    mojolearn::LogisticRegression lr;
+    lr.fit(x, labels);
+    CHECK(lr.classes_text() == (std::vector<std::string>{"a", "b"}));
+    const std::vector<std::string> p = lr.predict_text(x);
+    CHECK(static_cast<std::int64_t>(p.size()) == kRows);
+    std::int64_t hits = 0;
+    for (std::size_t i = 0; i < p.size(); ++i) hits += p[i] == labels[i] ? 1 : 0;
+    CHECK(hits == kRows);  // two groups ten apart: every row is classified
+    const Matrix<std::int32_t> index = lr.predict<std::int32_t>(x);
+    CHECK(index.size() == kRows && index[0] == 1 && index[kRows - 1] == 0);
+    // score takes the texts (packed once and reused); a label the fit did not see is a miss
+    const mojolearn::TextLabels packed(labels);
+    CHECK(lr.score(x, packed) == 1.0);
+    std::vector<std::string> unseen = labels;
+    unseen[0] = "zz";
+    CHECK(std::fabs(lr.score(x, unseen) - static_cast<double>(kRows - 1) / static_cast<double>(kRows)) < 1e-12);
+    // a NUL cannot travel inside a NUL-ended value: the adapter refuses that label (the core never sees it)
+    check::expect_error(__LINE__,
+                        [] { mojolearn::TextLabels bad(std::vector<std::string_view>{std::string_view("a\0b", 3)}); },
+                        "ValueError: mojolearn: text label 0 holds a NUL byte, which a text label passed to the library "
+                        "cannot hold",
+                        "a label holding a NUL");
+    // a refit on numeric labels forgets the texts; predict_text then refuses
+    std::vector<double> numeric(static_cast<std::size_t>(kRows));
+    for (std::int64_t i = 0; i < kRows; ++i) numeric[static_cast<std::size_t>(i)] = i < kRows / 2 ? 1.0 : 2.0;
+    lr.fit(x, numeric);
+    CHECK(lr.classes_text().empty());
+    check::expect_error(__LINE__, [&] { (void)lr.predict_text(x); }, kNotText, "predict_text after a numeric fit");
+
+    // code-point order, not a locale's: sorted(["b", "a", "B"]) == ["B", "a", "b"] (Python's str order)
+    std::vector<std::string> three;
+    for (std::int64_t i = 0; i < kRows; ++i) three.push_back(i < 4 ? "b" : (i < 8 ? "a" : "B"));
+    const Keywords forest{{"n_estimators", 10}, {"random_state", 0}};
+    mojolearn::Estimator rf("RandomForestClassifier", forest);
+    rf.fit(x, three);
+    CHECK(rf.classes_text() == (std::vector<std::string>{"B", "a", "b"}));
+    const std::vector<std::string> before = rf.call_text("predict", x);
+    const double score_before = rf.call_number("score", x, three);
+
+    // SAVE / RESTORE: the blocks hold class codes only; the save keeps classes_ as TEXT bytes and the restore hands
+    // them back (mojolearn_member_labels_restore), so the restored model predicts the same texts
+    const mojolearn::SavedModel saved = rf.save();
+    CHECK(!saved.blocks.empty());
+    CHECK(saved.labels_dtype == MOJOLEARN_DTYPE_TEXT && saved.labels_count == 3);
+    CHECK(saved.labels.size() == 6 && std::memcmp(saved.labels.data(), "B\0a\0b\0", 6) == 0);
+    mojolearn::Estimator back("RandomForestClassifier", forest);
+    back.restore(saved);
+    CHECK(back.classes_text() == rf.classes_text());
+    CHECK(back.call_text("predict", x) == before);
+    CHECK(back.call_number("score", x, three) == score_before);
+    mojolearn::Estimator other("KMeans");
+    check::expect_error(__LINE__, [&] { other.restore(saved); },
+                        "ValueError: mojolearn: this state was saved from a RandomForestClassifier model, not a KMeans",
+                        "a restore into another estimator");
+
+    // the same on numeric labels: classes_ saved as its stored words, predicted back as the labels
+    std::vector<double> tens;
+    for (std::int64_t i = 0; i < kRows; ++i) tens.push_back(i < kRows / 2 ? 10.0 : 20.0);
+    mojolearn::Estimator rn("RandomForestClassifier", forest);
+    rn.fit(x, tens);
+    const Matrix<double> numbers_before = rn.call<double>("predict", x);
+    const mojolearn::SavedModel saved_numbers = rn.save();
+    CHECK(saved_numbers.labels_count == 2 &&
+          (saved_numbers.labels_dtype == MOJOLEARN_DTYPE_F64 || saved_numbers.labels_dtype == MOJOLEARN_DTYPE_I64));
+    mojolearn::Estimator rn_back("RandomForestClassifier", forest);
+    rn_back.restore(saved_numbers);
+    const Matrix<double> numbers_after = rn_back.call<double>("predict", x);
+    CHECK(numbers_after.size() == numbers_before.size() &&
+          std::memcmp(numbers_after.data(), numbers_before.data(),
+                      static_cast<std::size_t>(numbers_before.size()) * sizeof(double)) == 0);
+}
+
+void output_sizes() {
+    const Input x(kX.data(), kRows, kCols);
+    // a QUERY method (predict_log_proba: PREDICT with query 1) is sized by the core for the call
+    // (mojolearn_member_outputs with the query flags: as predict_proba, rows x classes), never as its base op's width
+    std::vector<double> classes;
+    for (std::int64_t i = 0; i < kRows; ++i) classes.push_back(i < kRows / 2 ? 0.0 : 1.0);
+    mojolearn::Estimator lda("LinearDiscriminantAnalysis");
+    lda.fit(x, classes);
+    const Matrix<double> log_proba = lda.call<double>("predict_log_proba", x);
+    CHECK(log_proba.rows() == kRows && log_proba.cols() == 2);
+    const Matrix<double> proba = lda.call<double>("predict_proba", x);
+    CHECK(proba.rows() == kRows && proba.cols() == 2);
+
+    // a FIT OUTPUT asked of the state before the fit: KMeans.fit_transform is n x n_clusters (its constructor's word)
+    mojolearn::KMeans::Params p;
+    p.n_clusters = 3;
+    p.random_state = 0;
+    mojolearn::KMeans km(p);
+    const Matrix<float> distances = km.fit_transform(x);
+    CHECK(distances.rows() == kRows && distances.cols() == 3);
+    // the rows of a call are the call's: two rows in, two rows out
+    const Matrix<float> two = km.transform(Input(kX.data(), 2, kCols));
+    CHECK(two.rows() == 2 && two.cols() == 3);
+}
+
+void length_protocol() {
+    // THE TEXT BUFFER PROTOCOL (capi/mojolearn_core.h mojolearn_estimator_get_param): *text_length is always
+    // written; a short buffer is refused with nothing written; then exactly length + 1 bytes ("k-means++": 9)
+    mojolearn::Estimator km("KMeans");
+    std::int64_t kind = -1, length = -1;
+    CHECK(mojolearn_estimator_get_param(km.handle(), "init", &kind, nullptr, nullptr, nullptr, 0, &length, nullptr) ==
+          0);
+    CHECK(kind == MOJOLEARN_VALUE_TEXT && length == 9);
+    char small[4] = {'x', 'x', 'x', 'x'};
+    length = -1;
+    CHECK(mojolearn_estimator_get_param(km.handle(), "init", &kind, nullptr, nullptr, small,
+                                        static_cast<std::int64_t>(sizeof small), &length, nullptr) != 0);
+    CHECK(length == 9 && small[0] == 'x');
+    std::string whole(static_cast<std::size_t>(length) + 1, '\0');
+    CHECK(mojolearn_estimator_get_param(km.handle(), "init", &kind, nullptr, nullptr, &whole[0], length + 1, &length,
+                                        nullptr) == 0);
+    whole.resize(static_cast<std::size_t>(length));
+    CHECK(whole == "k-means++");
+    // a number answers text_length 0
+    CHECK(mojolearn_estimator_get_param(km.handle(), "n_clusters", &kind, nullptr, nullptr, nullptr, 0, &length,
+                                        nullptr) == 0);
+    CHECK(kind == MOJOLEARN_VALUE_INT && length == 0);
+}
+
+void threads() {
+    // two models of one family on two threads at once: the runtime's family lock (a kind without
+    // MOJOLEARN_GIL_FREE) or the core's tracing (a kind with it) keeps them apart; each gives the serial answer
+    const Input x(kX.data(), kRows, kCols);
+    mojolearn::KMeans::Params p;
+    p.n_clusters = 2;
+    p.random_state = 0;
+    mojolearn::KMeans serial(p);
+    serial.fit(x);
+    const Matrix<std::int32_t> expected = serial.predict(x);
+    Matrix<std::int32_t> got[2];
+    std::string failed[2];
+    auto work = [&](int t) {
+        try {
+            mojolearn::KMeans km(p);
+            for (int round = 0; round < 8; ++round) km.fit(x);
+            got[t] = km.predict(x);
+        } catch (const std::exception &e) {
+            failed[t] = e.what();
+        }
+    };
+    std::thread a(work, 0), b(work, 1);
+    a.join();
+    b.join();
+    for (int t = 0; t < 2; ++t) {
+        CHECK(failed[t].empty());
+        CHECK(got[t].size() == expected.size() &&
+              std::memcmp(got[t].data(), expected.data(),
+                          static_cast<std::size_t>(expected.size()) * sizeof(std::int32_t)) == 0);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -294,5 +462,9 @@ int main() {
     check::expect_ok(__LINE__, views_and_copies, "views and copies");
     check::expect_ok(__LINE__, values, "values");
     check::expect_ok(__LINE__, generated_calls, "generated calls");
+    check::expect_ok(__LINE__, text_labels, "text labels");
+    check::expect_ok(__LINE__, output_sizes, "output sizes");
+    check::expect_ok(__LINE__, length_protocol, "length protocol");
+    check::expect_ok(__LINE__, threads, "threads");
     return check::summary("runtime");
 }
