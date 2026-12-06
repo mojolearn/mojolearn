@@ -17,20 +17,21 @@ TWO PASSES, THE SAME FUNCTION: `smiles_body(fill=False)` counts a molecule's ato
 counts into offsets; `smiles_body(fill=True)` writes the atoms and bonds at those offsets. Then, per molecule, in
 this order: `graph_check_item`, `prepare_item` (adjacency, ring bonds), `aromatic_fix_item` (an aromatic bond that
 lies on no ring becomes single: the bond between two aromatic rings written without a symbol, as RDKit's
-sanitisation leaves it) and `implicit_h_item` (the organic subset's hydrogens).
+sanitisation leaves it), `implicit_h_item` (the organic subset's hydrogens) and `aromaticity_item` (RDKit's
+aromaticity perception: a ring written in Kekule form that is aromatic in RDKit's default model is read aromatic).
 
 IMPLICIT HYDROGENS (OpenSMILES): an organic-subset atom takes the lowest normal valence at least its bond-order
 sum (an aromatic bond counts 1) and fills it with hydrogens; an aromatic atom counts one more bond (its share of the
 pi system) and uses its lowest normal valence only, so c in benzene has one H, n in pyridine and o / s in furan /
 thiophene none. Normal valences: B 3; C 4; N 3, 5; O 2; P 3, 5; S 2, 4, 6; F Cl Br I 1. Above the highest: none.
 An aromatic n with a hydrogen must be written [nH], as RDKit requires. No kekulisation is attempted: a ring marked
-aromatic is taken as given.
+aromatic is taken as given; a Kekule ring is perceived (`aromaticity_item`).
 
 Integers only; each molecule's words are a pure function of its own text.
 """
 from x_neighbors.fp_cells import IP, BP
 from chem.graph import (
-    GL, BOND_SINGLE, BOND_DOUBLE, BOND_TRIPLE, BOND_AROMATIC, elem_supported,
+    GL, BOND_SINGLE, BOND_DOUBLE, BOND_TRIPLE, BOND_AROMATIC, elem_supported, elem_outer,
 )
 from chem.scan import LP
 
@@ -514,3 +515,243 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
             if aromatic:
                 break
         g[l.hs() + a] = Int32(h)
+
+
+# ------------------------------------------------------------------ aromaticity perception (RDKit's default model)
+
+
+@always_inline
+def _default_valence(z: Int) -> Int:
+    """RDKit's default valence of a supported element (its first valence); 1 for H and the halogens."""
+    if z == 5:
+        return 3
+    if z == 6 or z == 14:
+        return 4
+    if z == 7 or z == 15:
+        return 3
+    if z == 8 or z == 16 or z == 34:
+        return 2
+    return 1
+
+
+@always_inline
+def _more_electronegative(z1: Int, z2: Int) -> Bool:
+    """RDKit's PeriodicTable::moreElectroNegative: more outer electrons, then the lower atomic number."""
+    var n1 = elem_outer(z1)
+    var n2 = elem_outer(z2)
+    if n1 != n2:
+        return n1 > n2
+    return z1 < z2
+
+
+def _pi_electrons(g: IP, w: IP, l: GL, a: Int) -> Int:
+    """The electrons atom a gives a ring's pi system in RDKit's default aromaticity model (MolOps::countAtomElec,
+    then getAtomDonorTypeArom): 0 (a vacant orbital), 1 or 2; -1 when the atom cannot be aromatic (an H or a
+    halogen, more than three neighbours and hydrogens, two multiple bonds, an aromatic bond, no electron to give).
+    Read from the bonds as written (a Kekule ring) and the hydrogens `implicit_h_item` gave them."""
+    var z = Int(g[l.z() + a])
+    var dv = _default_valence(z)
+    if dv <= 1:
+        return -1
+    var degree = Int(g[l.hs() + a])
+    var unsat = 0
+    var multiples = 0
+    var ring_multiple = False
+    var exo_partner = -1
+    for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+        var e = Int(w[l.nbond() + k])
+        var t = Int(g[l.bt() + e])
+        degree += 1
+        if t == BOND_AROMATIC:
+            return -1
+        if t == BOND_DOUBLE or t == BOND_TRIPLE:
+            multiples += 1
+            unsat += 1 if t == BOND_DOUBLE else 2
+            if Int(w[l.rbond() + e]) != 0:
+                ring_multiple = True
+            else:
+                exo_partner = Int(w[l.natom() + k])
+    if multiples > 1 or degree > 3:
+        return -1
+    var chg = Int(g[l.chg() + a])
+    var nlp = max(elem_outer(z) - dv - chg, 0)
+    var nelec = (dv - degree) + nlp
+    if nelec > 1 and unsat > 1:
+        nelec = 1
+    if nelec < 0:
+        return -1
+    if nelec == 0:
+        if exo_partner >= 0:
+            return 0
+        if ring_multiple:
+            return 1
+        return 0 if chg == 1 else -1
+    if nelec == 1:
+        if exo_partner >= 0:
+            return 0 if _more_electronegative(Int(g[l.z() + exo_partner]), z) else 1
+        if ring_multiple:
+            return 1
+        return 0 if chg == 1 else -1  # the tropylium and cyclopropenyl cations
+    if ring_multiple or exo_partner >= 0:
+        return 1
+    return 2
+
+
+def _smallest_ring(g: IP, w: IP, l: GL, a0: Int, e: Int, mut dist: List[Int], mut via: List[Int],
+                   mut queue: List[Int]) -> List[Int]:
+    """The bonds of a smallest ring through ring bond e of the molecule whose first atom is a0: a breadth-first
+    search over ring bonds from one end of e to the other without e, each atom's neighbours in ascending bond order
+    (so the ring is a pure function of the molecule). Empty when none is found."""
+    var u = Int(g[l.bb() + e])
+    var v = Int(g[l.be() + e])
+    for i in range(len(dist)):
+        dist[i] = -1
+    queue.clear()
+    dist[u - a0] = 0
+    via[u - a0] = -1
+    queue.append(u)
+    var head = 0
+    while head < len(queue) and dist[v - a0] < 0:
+        var x = queue[head]
+        head += 1
+        for k in range(Int(w[l.nlo() + x]), Int(w[l.nhi() + x])):  # small-loop(degree <= MAX_DEGREE)
+            var f = Int(w[l.nbond() + k])
+            if f == e or Int(w[l.rbond() + f]) == 0:
+                continue
+            var y = Int(w[l.natom() + k])
+            if dist[y - a0] >= 0:
+                continue
+            dist[y - a0] = dist[x - a0] + 1
+            via[y - a0] = f
+            queue.append(y)
+    var ring = List[Int]()
+    if dist[v - a0] < 0:
+        return ring^
+    ring.append(e)
+    var x = v
+    while x != u:
+        var f = via[x - a0]
+        ring.append(f)
+        x = Int(g[l.be() + f]) if Int(g[l.bb() + f]) == x else Int(g[l.bb() + f])
+    return ring^
+
+
+def _same_bonds(a: List[Int], b: List[Int]) -> Bool:
+    """Whether two rings (bond lists without repeats) hold the same bonds."""
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):
+        var found = False
+        for j in range(len(b)):
+            if a[i] == b[j]:
+                found = True
+                break
+        if not found:
+            return False
+    return True
+
+
+def _ring_electrons(g: IP, l: GL, bonds: List[Int], elec: List[Int], a0: Int, mut seen: List[Int],
+                    stamp: Int) -> Int:
+    """The pi electrons of the atoms of a set of ring bonds, each atom once (`seen` marks them with `stamp`); -1
+    when an atom cannot be aromatic."""
+    var s = 0
+    for i in range(len(bonds)):
+        for end in range(2):  # small-loop(the two ends of a bond)
+            var a = Int(g[l.bb() + bonds[i]]) if end == 0 else Int(g[l.be() + bonds[i]])
+            if seen[a - a0] == stamp:
+                continue
+            seen[a - a0] = stamp
+            var x = elec[a - a0]
+            if x < 0:
+                return -1
+            s += x
+    return s
+
+
+@always_inline
+def _huckel(electrons: Int) -> Bool:
+    return electrons >= 2 and electrons % 4 == 2
+
+
+def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
+    """RDKit's sanitisation perceives aromaticity: a ring written in Kekule form (C1=CC=NC=C1) is read as the
+    aromatic ring it is (c1ccncc1), so every descriptor, fingerprint and graph record of the two spellings agree.
+    After `implicit_h_item` (the hydrogens come from the bonds as written, as RDKit's). RDKit's default model: each
+    smallest ring (one per ring bond, `_smallest_ring`) whose atoms all give electrons (`_pi_electrons`) and hold
+    4n + 2 of them is aromatic, then each union of two such rings sharing a bond (azulene); the atoms and the ring
+    bonds of an aromatic ring become aromatic, exocyclic bonds keep their order. A ring that already has an
+    aromatic atom or bond is taken as written. Host only (the reader's column); integers only; the result is a pure
+    function of the molecule's own graph."""
+    var b0 = Int(g[l.bond_ptr() + m])
+    var b1 = Int(g[l.bond_ptr() + m + 1])
+    var kekule = False
+    for e in range(b0, b1):  # the common case first: no ring double bond, nothing to perceive
+        if Int(g[l.bt() + e]) == BOND_DOUBLE and Int(w[l.rbond() + e]) != 0:
+            kekule = True
+            break
+    if not kekule:
+        return
+    var a0 = Int(g[l.atom_ptr() + m])
+    var a1 = Int(g[l.atom_ptr() + m + 1])
+    var n = a1 - a0
+    var elec = List[Int](length=n, fill=-1)
+    for a in range(a0, a1):
+        if Int(w[l.ratom() + a]) != 0 and Int(g[l.arom() + a]) == 0:
+            elec[a - a0] = _pi_electrons(g, w, l, a)
+    var dist = List[Int](length=n, fill=-1)
+    var via = List[Int](length=n, fill=-1)
+    var queue = List[Int]()
+    var rings = List[List[Int]]()
+    for e in range(b0, b1):
+        if Int(w[l.rbond() + e]) == 0:
+            continue
+        var ring = _smallest_ring(g, w, l, a0, e, dist, via, queue)
+        if len(ring) == 0:
+            continue
+        var known = False
+        for r in range(len(rings)):
+            if _same_bonds(rings[r], ring):
+                known = True
+                break
+        if not known:
+            rings.append(ring.copy())
+    var seen = List[Int](length=n, fill=-1)
+    var stamp = 0
+    var ok = List[Bool](length=len(rings), fill=False)  # every atom gives electrons
+    var arom = List[Bool](length=len(rings), fill=False)
+    for r in range(len(rings)):
+        var s = _ring_electrons(g, l, rings[r], elec, a0, seen, stamp)
+        stamp += 1
+        ok[r] = s >= 0
+        arom[r] = _huckel(s)
+    var mark = arom.copy()
+    for r in range(len(rings)):  # the fused pairs (two rings sharing a bond), RDKit's checkFused at two rings
+        if not ok[r]:
+            continue
+        for t in range(r + 1, len(rings)):
+            if not ok[t] or (arom[r] and arom[t]):
+                continue
+            var shared = False
+            for i in range(len(rings[r])):
+                for j in range(len(rings[t])):
+                    if rings[r][i] == rings[t][j]:
+                        shared = True
+            if not shared:
+                continue
+            var both = rings[r].copy()
+            for j in range(len(rings[t])):
+                both.append(rings[t][j])
+            var s = _ring_electrons(g, l, both, elec, a0, seen, stamp)
+            stamp += 1
+            if _huckel(s):
+                mark[r] = True
+                mark[t] = True
+    for r in range(len(rings)):
+        if not mark[r]:
+            continue
+        for i in range(len(rings[r])):
+            var e = rings[r][i]
+            g[l.bt() + e] = Int32(BOND_AROMATIC)
+            g[l.arom() + Int(g[l.bb() + e])] = Int32(1)
+            g[l.arom() + Int(g[l.be() + e])] = Int32(1)

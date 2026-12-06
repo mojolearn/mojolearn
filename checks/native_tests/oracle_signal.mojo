@@ -37,7 +37,7 @@ from signal.design import (
     BT_BANDPASS, BT_BANDSTOP,
 )
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
-from signal.wavelets import WaveletFilters, dwt_max_level, CwtTables, cwt_taps
+from signal.wavelets import WaveletFilters, dwt_max_level, CwtTables, cwt_taps, CWT_PRECISION
 from signal.sig_math import sqrt64
 from signal.sig_decide import (
     sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_plan, sig_seg_nperseg, sig_seg_finish,
@@ -121,8 +121,11 @@ struct _Job(Movable):
         self.words[at + word] = Int64(Int(bitcast[DType.uint64](value)))
 
     def run(mut self) raises:
-        """RUN on the host column: every program in order (the door's `sig_run_host_words`)."""
-        sig_run_host_words(Int(self.words.unsafe_ptr()), len(self.words))
+        """RUN on the host column: every program in order (the door's `sig_run_host_words`); a job with no program
+        (wavedec at level 0: the data itself) runs nothing, as the door (bindings/_mojolearn_x_signal_host.mojo
+        x_signal_c runs only when there are words)."""
+        if len(self.words) > 0:
+            sig_run_host_words(Int(self.words.unsafe_ptr()), len(self.words))
 
     def out32(self, k: Int, count: Int) -> List[Float64]:
         var v = List[Float64](length=count, fill=0.0)
@@ -947,7 +950,7 @@ def _cwt(c: OracleCase) raises -> List[List[Float64]]:
     var g = _Geo(c)
     var scales = _wide(c, 1)
     var period = c.real("PERIOD", 1.0)
-    var tables = CwtTables(c.word("KIND", 1))
+    var tables = CwtTables(c.word("KIND", 1), c.word("PRECISION", CWT_PRECISION))  # pywt.cwt's default 12
     var per = g.total(g.n)
     var job = _Job()
     var xk = job.own32(_f32_words(c, 0))

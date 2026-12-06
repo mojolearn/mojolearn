@@ -180,16 +180,18 @@ def check_geodesics() raises:
     var s = Float32(0)
     var a1 = Float32(0)
     var a2 = Float32(0)
-    vincenty_inverse(lat1, lon1, lat2, lon2, Float32(1e-7), 200, s, a1, a2)
+    vincenty_inverse(lat1, lat2, lat2 - lat1, lon2 - lon1, Float32(1e-7), 200, s, a1, a2)
     require(close(s, 54972.271, 1.0), "Vincenty inverse distance " + String(s))
     require(close(a1, (306.8681583333333 - 360.0) * _PI / 180.0, 3e-6), "Vincenty forward azimuth " + String(a1))
     require(close(a2, -52.82636944444444 * _PI / 180.0, 3e-6), "Vincenty azimuth at the end " + String(a2))
     var la = Float32(0)
     var lo = Float32(0)
     var az = Float32(0)
-    vincenty_direct(lat1, lon1, a1, s, Float32(1e-7), 200, la, lo, az)
+    var dl = Float32(0)
+    vincenty_direct(lat1, a1, s, Float32(1e-7), 200, la, dl, az)
+    lo = lon1 + dl
     require(close(la, Float64(lat2), 5e-7) and close(lo, Float64(lon2), 5e-7), "Vincenty direct end point")
-    vincenty_inverse(lat1, lon1, lat1, lon1, Float32(1e-7), 200, s, a1, a2)
+    vincenty_inverse(lat1, lat1, Float32(0), Float32(0), Float32(1e-7), 200, s, a1, a2)
     require(s == Float32(0) and a1 == Float32(0), "coincident points must give distance 0")
 
 

@@ -37,14 +37,10 @@ from signal.wavelets import CwtTables, cwt_taps
 
 
 def sig_output_len(len_h: Int, in_len: Int, up: Int, down: Int) -> Int:
-    """scipy.signal._upfirdn._output_len."""
-    var pad = (up - len_h % up) % up
-    var in_len_copy = in_len + (len_h + pad) // up - 1
-    var nt = in_len_copy * up
-    var need = nt // down
-    if nt % down > 0:
-        need += 1
-    return need
+    """scipy.signal._upfirdn._output_len: ceil(((in_len - 1) up + len_h) / down) in integers. Lane oracle-3,
+    2026-12-05: was the length of the filter padded to a multiple of `up` (SciPy before 1.4), one or more outputs
+    too many when len_h is not a multiple of up (upfirdn([1], x, 3) gave 3 len(x) words, SciPy 3 len(x) - 2)."""
+    return ((in_len - 1) * up + len_h - 1) // down + 1
 
 
 def sig_pad_edge(padtype: Int, has_padlen: Bool, padlen: Int, ntaps: Int, n: Int, fname: String) raises -> Int:

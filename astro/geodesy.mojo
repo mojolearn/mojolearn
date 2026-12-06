@@ -296,11 +296,12 @@ def haversine(lat1: Float32, lon1: Float32, lat2: Float32, lon2: Float32, radius
 
 
 @always_inline
-def _reduced(lat: Float32, mut su: Float32, mut cu: Float32):
-    """sin and cos of the reduced latitude, tan(U) = (1 - f) tan(lat), from a normalised pair."""
+def _reduced(lat: Float32, mut su: Float32, mut cu: Float32, mut r: Float32):
+    """sin and cos of the reduced latitude, tan(U) = (1 - f) tan(lat), from a normalised pair; r = hypot((1 - f)
+    sin(lat), cos(lat)), the pair's norm (cos(U) = cos(lat) / r)."""
     var s = as_m(WGS84_ONE_MINUS_F, as_sin(lat))
     var c = as_cos(lat)
-    var r = as_hypot2(s, c)
+    r = as_hypot2(s, c)
     su = as_q(s, r)
     cu = as_q(c, r)
 
@@ -338,22 +339,35 @@ def _vin_c(cos2a: Float32) -> Float32:
 
 
 @always_inline
-def vincenty_inverse(lat1: Float32, lon1: Float32, lat2: Float32, lon2: Float32, tol: Float32, max_iter: Int,
+def vincenty_inverse(lat1: Float32, lat2: Float32, dlat: Float32, big_l: Float32, tol: Float32, max_iter: Int,
                      mut s: Float32, mut az1: Float32, mut az2: Float32):
+    """lat1, lat2 in radians; dlat = lat2 - lat1 and big_l = lon2 - lon1 in [-pi, pi) taken on the input words before
+    the unit change (`_ang_diff`, exact for nearby points). Lane oracle-3 (2026-12-05): a short line's distance came
+    from cu1 su2 - su1 cu2 cos(lambda), a difference of two products near 0.45 of rounded sines and cosines, and from
+    a longitude difference rounded through pi: 1.1 m off in 5.6 km. Now sin(U2 - U1) = (1 - f) sin(dlat) / (r1 r2)
+    and cos(U2 - U1) are formed once, and the loop's terms are those plus 1 - cos(lambda) = 2 sin^2(lambda / 2):
+        cu1 su2 - su1 cu2 cos(lambda) = sin(U2 - U1) + su1 cu2 (1 - cos(lambda))
+        su1 su2 + cu1 cu2 cos(lambda) = cos(U2 - U1) - cu1 cu2 (1 - cos(lambda))
+        cu1 su2 cos(lambda) - su1 cu2 = sin(U2 - U1) - cu1 su2 (1 - cos(lambda))   (the end azimuth)"""
     var su1 = Float32(0)
     var cu1 = Float32(0)
     var su2 = Float32(0)
     var cu2 = Float32(0)
-    _reduced(lat1, su1, cu1)
-    _reduced(lat2, su2, cu2)
-    var big_l = as_wrap_pi(as_s(lon2, lon1))
-    if lat1 == lat2 and big_l == Float32(0):
+    var r1 = Float32(0)
+    var r2 = Float32(0)
+    _reduced(lat1, su1, cu1, r1)
+    _reduced(lat2, su2, cu2, r2)
+    if dlat == Float32(0) and big_l == Float32(0):
         # coincident points: distance 0, azimuths 0 (the loop's sin(sigma) is not 0 there: as_diff2 forms
         # cu1 su2 - su1 cu2 as an fma of a product onto its own rounded negation, i.e. that product's rounding error)
         s = Float32(0)
         az1 = Float32(0)
         az2 = Float32(0)
         return
+    var sdu = as_q(as_m(WGS84_ONE_MINUS_F, as_sin(dlat)), as_m(r1, r2))  # sin(U2 - U1)
+    var cdu = as_fma(cu1, cu2, as_m(su1, su2))  # cos(U2 - U1)
+    var c12 = as_m(cu1, cu2)
+    var s1c2 = as_m(su1, cu2)
     var lam = big_l
     var ss = Float32(0)
     var cs = Float32(0)
@@ -361,22 +375,23 @@ def vincenty_inverse(lat1: Float32, lon1: Float32, lat2: Float32, lon2: Float32,
     var cos2a = Float32(0)
     var c2m = Float32(0)
     var sl = Float32(0)
-    var cl = Float32(0)
+    var vers = Float32(0)
     var met = False
     for _ in range(max_iter):  # data-loop: Vincenty's fixed-point iteration of one pair (at most max_iter)
         sl = as_sin(lam)
-        cl = as_cos(lam)
+        var hl = as_sin(as_m(Float32(0.5), lam))
+        vers = as_m(Float32(2.0), as_m(hl, hl))  # 1 - cos(lambda)
         var p1 = as_m(cu2, sl)
-        var p2 = as_diff2(cu1, su2, as_m(su1, cu2), cl)
+        var p2 = as_fma(s1c2, vers, sdu)
         ss = as_hypot2(p1, p2)
         if ss == Float32(0):
             s = Float32(0)
             az1 = Float32(0)
             az2 = Float32(0)
             return
-        cs = as_fma(as_m(cu1, cu2), cl, as_m(su1, su2))
+        cs = as_fma(-c12, vers, cdu)
         sigma = as_atan2(ss, cs)
-        var sa = as_q(as_m(as_m(cu1, cu2), sl), ss)
+        var sa = as_q(as_m(c12, sl), ss)
         cos2a = as_fma(-sa, sa, Float32(1.0))
         if cos2a != Float32(0):
             c2m = as_s(cs, as_q(as_m(Float32(2.0), as_m(su1, su2)), cos2a))
@@ -396,24 +411,30 @@ def vincenty_inverse(lat1: Float32, lon1: Float32, lat2: Float32, lon2: Float32,
         az2 = as_nan()
         return
     sl = as_sin(lam)
-    cl = as_cos(lam)
-    ss = as_hypot2(as_m(cu2, sl), as_diff2(cu1, su2, as_m(su1, cu2), cl))
-    cs = as_fma(as_m(cu1, cu2), cl, as_m(su1, su2))
+    var hl = as_sin(as_m(Float32(0.5), lam))
+    vers = as_m(Float32(2.0), as_m(hl, hl))
+    var p2 = as_fma(s1c2, vers, sdu)
+    ss = as_hypot2(as_m(cu2, sl), p2)
+    cs = as_fma(-c12, vers, cdu)
     sigma = as_atan2(ss, cs)
     var big_a = Float32(0)
     var big_b = Float32(0)
     _vin_ab(cos2a, big_a, big_b)
     s = as_m(as_m(WGS84_B, big_a), as_s(sigma, _vin_dsigma(big_b, ss, cs, c2m)))
-    az1 = as_atan2(as_m(cu2, sl), as_diff2(cu1, su2, as_m(su1, cu2), cl))
-    az2 = as_atan2(as_m(cu1, sl), as_fma(as_m(cu1, su2), cl, -as_m(su1, cu2)))
+    az1 = as_atan2(as_m(cu2, sl), p2)
+    az2 = as_atan2(as_m(cu1, sl), as_fma(-as_m(cu1, su2), vers, sdu))
 
 
 @always_inline
-def vincenty_direct(lat1: Float32, lon1: Float32, az1: Float32, dist: Float32, tol: Float32, max_iter: Int,
-                    mut lat2: Float32, mut lon2: Float32, mut az2: Float32):
+def vincenty_direct(lat1: Float32, az1: Float32, dist: Float32, tol: Float32, max_iter: Int,
+                    mut lat2: Float32, mut big_l: Float32, mut az2: Float32):
+    """lat1, az1 in radians; big_l the end point's longitude difference from the start (radians). The caller adds it
+    to the start's longitude word in the call's unit (`vincenty_direct_item`): lane oracle-3 (2026-12-05), the sum
+    was taken in radians and wrapped through pi, one or two float32 spacings of pi (2.4e-7 rad) off."""
     var su1 = Float32(0)
     var cu1 = Float32(0)
-    _reduced(lat1, su1, cu1)
+    var r1 = Float32(0)
+    _reduced(lat1, su1, cu1, r1)
     var sa1 = as_sin(az1)
     var ca1 = as_cos(az1)
     var sigma1 = as_atan2(su1, as_m(cu1, ca1))  # tan(sigma1) = tan(U1) / cos(alpha1)
@@ -439,7 +460,7 @@ def vincenty_direct(lat1: Float32, lon1: Float32, az1: Float32, dist: Float32, t
             break
     if not met:
         lat2 = as_nan()
-        lon2 = as_nan()
+        big_l = as_nan()
         az2 = as_nan()
         return
     c2m = as_cos(as_fma(Float32(2.0), sigma1, sigma))
@@ -452,8 +473,7 @@ def vincenty_direct(lat1: Float32, lon1: Float32, az1: Float32, dist: Float32, t
     var cc = _vin_c(cos2a)
     var inner = as_fma(as_m(cc, cs), as_fma(Float32(2.0), as_m(c2m, c2m), Float32(-1.0)), c2m)
     inner = as_fma(as_m(cc, ss), inner, sigma)
-    var big_l = as_fma(-as_m(as_m(as_s(Float32(1.0), cc), WGS84_F), sa), inner, lam)
-    lon2 = as_wrap_pi(as_a(lon1, big_l))
+    big_l = as_fma(-as_m(as_m(as_s(Float32(1.0), cc), WGS84_F), sa), inner, lam)
     az2 = as_atan2(sa, -tmp)
 
 
@@ -565,9 +585,12 @@ def vincenty_inverse_item(a1: FPtr, o1: FPtr, a2: FPtr, o2: FPtr, ds: FPtr, z1: 
     var s = Float32(0)
     var az1 = Float32(0)
     var az2 = Float32(0)
-    vincenty_inverse(_ang_in(a1[i * _st(iw, 0)], deg), _ang_in(o1[i * _st(iw, 1)], deg),
-                     _ang_in(a2[i * _st(iw, 2)], deg), _ang_in(o2[i * _st(iw, 3)], deg), fw[F_PARAM],
-                     Int(iw[OW_MAXIT]), s, az1, az2)
+    var la1 = a1[i * _st(iw, 0)]
+    var la2 = a2[i * _st(iw, 2)]
+    # the latitude and longitude differences on the input words, before the unit change (`_ang_diff`)
+    vincenty_inverse(_ang_in(la1, deg), _ang_in(la2, deg), _ang_diff(la2, la1, deg, False),
+                     _ang_diff(o2[i * _st(iw, 3)], o1[i * _st(iw, 1)], deg, True), fw[F_PARAM], Int(iw[OW_MAXIT]),
+                     s, az1, az2)
     ds[i] = s
     z1[i] = _ang_out(az1, deg)
     z2[i] = _ang_out(az2, deg)
@@ -578,11 +601,20 @@ def vincenty_direct_item(a1: FPtr, o1: FPtr, z1: FPtr, ds: FPtr, a2: FPtr, o2: F
                          fw: FPtr, i: Int):
     var deg = iw[OW_DEG] != 0
     var lat2 = Float32(0)
-    var lon2 = Float32(0)
+    var big_l = Float32(0)
     var az2 = Float32(0)
-    vincenty_direct(_ang_in(a1[i * _st(iw, 0)], deg), _ang_in(o1[i * _st(iw, 1)], deg),
-                    _ang_in(z1[i * _st(iw, 2)], deg), ds[i * _st(iw, 3)], fw[F_PARAM], Int(iw[OW_MAXIT]),
-                    lat2, lon2, az2)
+    vincenty_direct(_ang_in(a1[i * _st(iw, 0)], deg), _ang_in(z1[i * _st(iw, 2)], deg), ds[i * _st(iw, 3)],
+                    fw[F_PARAM], Int(iw[OW_MAXIT]), lat2, big_l, az2)
     a2[i] = _ang_out(lat2, deg)
-    o2[i] = _ang_out(lon2, deg)
+    # the end longitude: the start's word plus the difference in the call's unit, wrapped to [-180, 180) degrees
+    # (exact, Sterbenz) or [-pi, pi) radians only when outside
+    var lon2 = as_a(o1[i * _st(iw, 1)], _ang_out(big_l, deg))
+    if deg:
+        if lon2 >= Float32(180.0):
+            lon2 = as_s(lon2, Float32(360.0))
+        elif lon2 < Float32(-180.0):
+            lon2 = as_a(lon2, Float32(360.0))
+    else:
+        lon2 = as_wrap_pi(lon2)
+    o2[i] = lon2
     z2[i] = _ang_out(az2, deg)

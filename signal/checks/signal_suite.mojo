@@ -52,7 +52,7 @@ from signal.sig_plan import (
 )
 from signal.sig_body import PAD_ODD, PAD_ZEROS, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
 from signal.host.sig_host import sig_run_host
-from signal.wavelets import WaveletFilters, daubechies_rec_lo, CwtTables, CWT_MORL, CWT_MEXH
+from signal.wavelets import WaveletFilters, daubechies_rec_lo, CwtTables, CWT_MORL, CWT_MEXH, CWT_PRECISION
 from signal.changepoint import lgamma64, pelt_run, bocpd_run
 from signal.sig_plan import SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CUSUM
 from signal.sig_body import SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, SIG_EXT_REFLECT, SIG_EXT_ANTISYMMETRIC
@@ -422,12 +422,13 @@ def check_upfirdn() raises:
     var x: List[Float32] = [1.0, 2.0, 3.0, 4.0]
     var h1: List[Float32] = [1.0]
     var zf = List[Float32]()
-    # up 2, h = [1]: scipy's output length (_output_len) is 8
-    var c = _Call(SIG_OP_UPFIRDN, x.copy(), h1.copy(), List[Float32](), 1, 4, 8, 1)
+    # up 2, h = [1]: scipy's output length (_output_len) is (4 - 1) 2 + 1 = 7 (SciPy's docstring: upfirdn([1],
+    # [1, 2, 3], 3) is [1, 0, 0, 2, 0, 0, 3]); this case said 8, the pre-1.4 padded-filter length (lane oracle-3)
+    var c = _Call(SIG_OP_UPFIRDN, x.copy(), h1.copy(), List[Float32](), 1, 4, 7, 1)
     c.words[12] = Int64(2)
     c.words[13] = Int64(1)
-    var y = _run(c, 8, 0, zf)
-    var want: List[Float32] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0]
+    var y = _run(c, 7, 0, zf)
+    var want: List[Float32] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0]
     assert_same_words[DType.float32](y, want, "zero insertion")
     var h2: List[Float32] = [1.0, 1.0]
     var c2 = _Call(SIG_OP_UPFIRDN, x.copy(), h2^, List[Float32](), 1, 4, 8, 2)
@@ -640,8 +641,8 @@ def check_wavelets() raises:
                 for t in range(n):
                     _close64(Float64(back[l * full + t]), Float64(x[l * n + t]), 2e-5,
                              "idwt(dwt(x)) db" + String(order) + " mode " + String(modes[mi]) + " at " + String(t))
-    _close64(CwtTables(CWT_MORL).central, 0.8125, 1e-15, "morl central frequency")
-    _close64(CwtTables(CWT_MEXH).central, 0.25, 1e-15, "mexh central frequency")
+    _close64(CwtTables(CWT_MORL, CWT_PRECISION).central, 0.8125, 1e-15, "morl central frequency")
+    _close64(CwtTables(CWT_MEXH, CWT_PRECISION).central, 0.25, 1e-15, "mexh central frequency")
 
 
 def check_changepoints() raises:

@@ -912,7 +912,7 @@ class WaveletPacket:
                           self.device, update, self), _CONTEXT)
 
 
-def cwt(data, scales, wavelet, sampling_period=1.0, method="conv", axis=-1, *, device=None):
+def cwt(data, scales, wavelet, sampling_period=1.0, method="conv", axis=-1, *, precision=12, device=None):
     """Continuous wavelet transform, as `pywt.cwt`.
 
     Parameters
@@ -929,6 +929,8 @@ def cwt(data, scales, wavelet, sampling_period=1.0, method="conv", axis=-1, *, d
         Direct convolution.
     axis : int, default -1
         Axis of the signal.
+    precision : int, default 12
+        The wavelet is sampled on ``2**precision`` points (1 to 20).
     device : {None, "gpu", "cpu"}, default None
         Where the computation runs.
 
@@ -945,7 +947,7 @@ def cwt(data, scales, wavelet, sampling_period=1.0, method="conv", axis=-1, *, d
     >>> from mojolearn import signal
     >>> coefs, freqs = signal.cwt(np.sin(np.arange(512) * 0.1).astype(np.float32), np.arange(1, 32), "morl")
     """
-    return _DOOR(24, (data, scales, wavelet, sampling_period, method, axis, device), _CONTEXT)
+    return _DOOR(24, (data, scales, wavelet, sampling_period, method, axis, device, precision), _CONTEXT)
 
 
 def cusum(x, target=0.0, k=0.0, axis=-1, *, device=None):

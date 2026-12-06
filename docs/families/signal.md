@@ -23,7 +23,7 @@ parameters, defaults and refusal words are scipy.signal's. No SciPy in the code.
 | `istft(Zxx, fs, window, nperseg, noverlap, nfft, input_onesided=True, boundary, time_axis=-1, freq_axis=-2, scaling)` | inverse STFT: inverse real pass, window, overlap-add / summed squared window | GPU and CPU: the FFT family's pass, one thread per output word |
 | `dwt`, `idwt`, `wavedec`, `waverec` (pywt) | haar, db1..db8, sym2, sym3; modes zero, constant, symmetric, reflect, periodic, antisymmetric | GPU and CPU, one thread per output word; one program per level |
 | `WaveletPacket(data, wavelet, mode, maxlevel, axis)` | the full packet tree, `[path]`, `get_level(order='natural' / 'freq')`, `reconstruct()` | as dwt / idwt, one program per node |
-| `cwt(data, scales, wavelet, sampling_period, method='conv', axis)` | morl, mexh | GPU and CPU, one thread per output word, one program per scale |
+| `cwt(data, scales, wavelet, sampling_period, method='conv', axis, precision=12)` | morl, mexh | GPU and CPU, one thread per output word, one program per scale |
 | `cusum(x, target, k, axis)` | Page's two-sided tabular CUSUM | GPU and CPU, one thread per line |
 | `Pelt(model='l2', min_size, jump).fit(x).predict(pen)` (ruptures) | PELT with the L2 cost | GPU and CPU: one series per thread (the recursion is sequential by nature), float64 words (soft binary64 in kernels) |
 | `online_changepoint_detection(data, lam, alpha, beta, kappa, mu)` | Bayesian online change points, Student-t model | GPU and CPU: one series per thread, float64 words |
@@ -59,7 +59,7 @@ detrending with a boundary, Pelt models other than 'l2' and custom costs.
 | PELT argmin | admissible order, strictly smaller replaces: tie -> the earliest candidate; prune when total > best + pen |
 | BOCPD MAP run length | argmax, tie -> the shortest run length |
 | CUSUM | max(0, v): v when v > 0, else +0 |
-| cwt central frequency | argmax of |DFT(psi)|, tie -> the lowest bin |
+| cwt central frequency | argmax of |DFT(psi)| over bins 1 .. n / 2 (float64 radix-2 FFT), tie -> the lowest bin |
 | Welch average | `|X_k|^2` summed over the segments ascending, / nseg, then x scale (2 scale for the doubled one-sided words); the transform is the FFT family's pinned pass |
 
 ## Comparison to run later (not run)

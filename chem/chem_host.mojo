@@ -14,7 +14,9 @@ from core.host_parallel import host_parallelize
 from x_neighbors.fp_cells import FP, IP, BP
 from chem.graph import GL, UP, GC_OK, graph_check_item, graph_check_text, prepare_item
 from chem.scan import LP, CHEM_SCAN_BLOCK, scan_blocks, scan_part_item, scan_top_item, scan_fill_item
-from chem.smiles import SM_OK, smiles_body, smiles_status_text, aromatic_fix_item, implicit_h_item
+from chem.smiles import (
+    SM_OK, smiles_body, smiles_status_text, aromatic_fix_item, implicit_h_item, aromaticity_item,
+)
 from chem.morgan import morgan_words_item, morgan_item
 from chem.paths import path_item
 from chem.descriptors import DESC_COUNT, descriptor_item
@@ -168,6 +170,7 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
             prepare_item(i, pg, pw, l)
             aromatic_fix_item(i, pg, pw, l)
             implicit_h_item(i, pg, pw, l)
+            aromaticity_item(i, pg, pw, l)
 
     host_parallelize(finish_task, _tasks(m))
     _ = work^
