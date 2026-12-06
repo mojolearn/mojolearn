@@ -143,16 +143,24 @@ function _load_error(why::AbstractString)
           "package README")
 end
 
+# RTLD_NOW | RTLD_LOCAL: the flags the known-good loaders use for the same libraries (R's dyn.load of the package's
+# shared object, local = TRUE, now = TRUE, r/mojolearn/src/Makevars.in; CPython's extension import). Not GLOBAL: the
+# core's symbols are reached only through dlsym on its own handle, and a global Mojo runtime could interpose symbols
+# into libraries Julia loads later. Not Julia's default RTLD_DEEPBIND either (R and the C smoke bind normally).
 function _dlopen(path::AbstractString)
     try
-        return Libdl.dlopen(path, Libdl.RTLD_NOW | Libdl.RTLD_GLOBAL)
+        return Libdl.dlopen(path, Libdl.RTLD_NOW | Libdl.RTLD_LOCAL)
     catch err
         _load_error("cannot open $path: $(sprint(showerror, err))")
     end
 end
 
-# Opens the two Mojo runtime libraries (libmojolearn_core links them by @rpath; opened first and global, so the
-# loader finds them already loaded), then the core library of the chosen column, and resolves every C entry once.
+# THE LOAD ORDER. libmojolearn_core names its two Mojo runtime libraries as @rpath/libKGENCompilerRTShared and
+# @rpath/libAsyncRTMojoBindings (r/README.md). R resolves them through the two rpaths configure writes into the
+# package's shared object; a Julia process has no rpath of ours, so the runtime libraries are opened FIRST by full
+# path, libKGENCompilerRTShared before libAsyncRTMojoBindings (which links it), and the core's @rpath / DT_NEEDED
+# entries then match the images already loaded (dyld by install name, glibc by SONAME), as Julia's own JLL packages
+# load their dependencies. Then the core library of the chosen column, and every C entry resolved once.
 function _load_library()
     _LIB[] == C_NULL || return nothing
     libdir = get(ENV, "MOJOLEARN_LIB_DIR", "")
