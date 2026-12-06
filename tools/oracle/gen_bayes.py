@@ -9,7 +9,8 @@ Without --write it reports which files under checks/oracle_fixtures/bayes/ diffe
 any does); with --write it rewrites them. Nothing here is imported by a test or by the product.
 
 Reference. ArviZ 1.3.0 itself (arviz_stats 1.3.3): `arviz_stats.base.array_stats.rhat / ess / mcse` (tail ESS with
-prob=0.05, its two quantiles 0.05 and 0.95, as `arviz_stats.summary` calls it) and `arviz_stats.summary(...,
+prob=0.05, its two quantiles 0.05 and 0.95: the array interface requires a prob; `arviz_stats.summary` calls
+ess(method="tail") with none, so its ess_tail column takes rcParams stats.ci_prob 0.89, quantiles 1 - 0.89 and 0.89) and `arviz_stats.summary(...,
 round_to='none')` for the seven summary columns (lane oracle-G1b, 2026-12-04; G1 had a transcription of ArviZ 0.12,
 whose ESS sd and MCSE sd forms ArviZ has since replaced: the product now follows ArviZ 1.x).
 
