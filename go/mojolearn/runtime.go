@@ -1157,6 +1157,13 @@ func (m *Model) call(md *methodInfo, x Array, opts []CallOption) (Array, error) 
 		if odt >= 0 {
 			dt = DType(odt)
 		}
+	} else if odt >= 0 && DType(odt) != dt && (dt == Float32 || dt == Int32) {
+		// the core converts only into a WIDE dst (float64 / int64); a float32 / int32 dst is handed to the member as
+		// it is (core/member_host_door.mojo "THE CALLER'S OUTPUT DTYPE AND LAYOUT"), so a member whose own dtype
+		// is not the generated one would write another element size into this buffer: refused, one compare
+		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s.%s writes element type %d, its generated "+
+			"wrapper allocates %d: regenerate the Go files from this library's schema", m.name, md.name, int64(odt),
+			int64(dt)))
 	}
 	out, dv, err := newMatrixOf(dt, xv.rows, int64(cols))
 	if err != nil {
