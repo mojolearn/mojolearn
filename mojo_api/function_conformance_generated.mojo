@@ -42,8 +42,8 @@ def _expect(outs: FunctionOutputs, name: String, want: List[Float64], tolerance:
             + String(len(want)))
     for i in range(len(want)):  # small-loop(one expectation's elements, a test)
         var good: Bool
-        if tolerance == 0.0:
-            good = _same(got[i], want[i])
+        if tolerance == 0.0 or want[i] != want[i]:
+            good = _same(got[i], want[i])  # a NaN expectation is met by a NaN at any tolerance
         elif want[i] == inf[DType.float64]() or want[i] == -inf[DType.float64]():
             good = got[i] == want[i]
         else:

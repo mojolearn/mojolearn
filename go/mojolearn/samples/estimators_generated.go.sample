@@ -134,7 +134,7 @@ func RandomForestClassifierInferenceEngine(v string) Option { return With("infer
 
 var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row. Its keyword options: RandomForestClassifierFitFeatureImportances.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RandomForestClassifierFitFeatureImportances.
 func (e *RandomForestClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(randomForestClassifierFitMethod, x, y, opts)
 	return err
@@ -145,7 +145,7 @@ func RandomForestClassifierFitFeatureImportances(v bool) CallOption { return Key
 
 var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *RandomForestClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(randomForestClassifierPredictMethod, x, opts)
 }
@@ -163,7 +163,7 @@ func (e *RandomForestClassifier) PredictProba(x Array, opts ...CallOption) (*Mat
 
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *RandomForestClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(randomForestClassifierScoreMethod, x, y, opts)
 }
@@ -177,7 +177,7 @@ func (e *RandomForestClassifier) FeatureImportances() ([]float32, error) { retur
 // NClasses returns the fitted attribute n_classes_: Number of classes.
 func (e *RandomForestClassifier) NClasses() (int64, error) { return attributeScalar[int64](e.base(), "n_classes_") }
 
-// Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *RandomForestClassifier) Classes() (Array, error) { return e.base().Attribute("classes_") }
 
 // OobScore returns the fitted attribute oob_score_: Out-of-bag score; present when `oob_score=True`.
