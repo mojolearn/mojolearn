@@ -141,6 +141,8 @@ from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.kmeans_fold_transport import kmeans_fold_store_ref
 from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
+# The resident mint's lock order (lane AUDIT-P3-M-NBR, `_resident_handle`): the device-work lock before `mint_lock`.
+from core.device_work_lock import DeviceWorkHold, device_work_at
 from std.atomic import Atomic, Ordering
 from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_classify_run, knn_regress_run,
@@ -1513,13 +1515,31 @@ def _resident_handle(slot: _SlotPtr, route: DeviceRoute, test: Bool) raises -> I
     `mint_lock`, a copy another image minted is released through its minter and this image prepares its own.
     `test`: the prepare tests the points behind its upload (the door form; a non-finite index is refused in
     `admitted_finite_refuse`'s words and nothing is held); the member form passes no status word (its fit's
-    admission scanned X), as before."""
+    admission scanned X), as before.
+    LOCK ORDER (lane AUDIT-P3-M-NBR): the mint takes the device-work lock (core/device_work_lock.mojo, re-entrant)
+    BEFORE the slot's `mint_lock`, so every path takes the two in one order: the C path's `member_call` already
+    holds the device lock (this take is a nested level: one load, one add), and the Python door's form (no work
+    address on its member ref; the prepare entry takes the device lock inside) took `mint_lock` first and the
+    device lock second, the reverse order, a deadlock of two threads meeting on one state. Paid on the mint only
+    (once per state and route): the minted handle's acquire load above returns before any lock."""
     var cell = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))
     var seen = Int(Atomic.load[ordering=Ordering.ACQUIRE](cell))
     if seen != 0 and entry_ref_same(slot[].handle_entry, route.entry):
         return seen
     var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].mint_lock)))
     var handle = 0
+    var device = DeviceWorkHold(device_work_at(route.vendor))
+    try:
+        _resident_mint(slot, route, test, lock, cell, handle)
+    finally:
+        device.give()  # named after the mint: the hold lives to here (AGENTS.md part 6)
+    return handle
+
+
+def _resident_mint(slot: _SlotPtr, route: DeviceRoute, test: Bool, lock: MutPointer[Int64, MutUntrackedOrigin],
+                   cell: MutPointer[Int64, MutUntrackedOrigin], mut handle: Int) raises:
+    """`_resident_handle`'s locked section, under the device-work lock its caller holds: the re-check, a foreign
+    copy's release, the prepare (and its test), the publication."""
     shared_slot_wait_lock(lock)
     try:
         if slot[].handle != 0 and not entry_ref_same(slot[].handle_entry, route.entry):
@@ -1546,7 +1566,6 @@ def _resident_handle(slot: _SlotPtr, route: DeviceRoute, test: Bool) raises -> I
             Atomic.store[ordering=Ordering.RELEASE](cell, Int64(handle))
     finally:
         shared_slot_unlock(lock)
-    return handle
 
 
 def _door_counts(slot: _SlotPtr, call: _CallPtr, estimator: String, mut total: Int) raises -> List[Int]:
