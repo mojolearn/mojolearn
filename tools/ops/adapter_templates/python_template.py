@@ -1261,8 +1261,8 @@ def function_lines(f):
         form = ("dict of arrays" if a.get("named") else "list of arrays") if a.get("list") else "array"
         if a["name"] == star_list(f):
             form = "arrays, each a positional argument"
-        doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star_list(f) else "", a["name"], form, "/".join(a.get("dtypes", [])),
-                                          ", optional" if a["optional"] else ""))
+        doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star_list(f) else "", a["name"], form,
+                                            "/".join(a.get("dtypes", [])), ", optional" if a["optional"] else ""))
     for p in f["params"]:
         doc.append("    %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
         doc += wrap(p["doc"], "        ")
