@@ -39,7 +39,10 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
   ints (CAUSAL_FN_INTS):
     0 1 X rows / cols, 2 3 treatment, 4 5 X_pred or propensity, 6 7 y_true, 8 9 uplift, 10 11 treatment_pred,
     12 the lent list's count, 13 the lent text's length, 14 method (trim: 0 'crump', 1 'bounds'), 15 calibrate_p,
-    16 negative_effect, 17 .. 25 the capacities of outputs 0 .. 8, 26 the constant 2 (an output's shape symbol)
+    16 negative_effect, 17 .. 25 the capacities of outputs 0 .. 8, 26 the constant 2 (an output's shape symbol),
+    27 p_model's state handle (0: None; the reader packs a function's handle param into its int slot: audit-p3-f8's
+    R1-F8a'; every handle is refused by the schema's roles until lane E3a's LogisticRegressionPropensityModel exists,
+    audit-p3-f6a-RESULT.md E3A CONTRACT)
   floats (CAUSAL_FN_FLOATS): 0 reserved
   outputs: compute_propensity_score p, coef_ (float32), intercept_, n_iter_, n_features_in_; trim_propensity keep
   (uint8), band (2); overlap_diagnostics propensity_min, propensity_max, propensity_mean, common_support (2 each),
@@ -90,7 +93,7 @@ comptime CAUSAL_FN_UPLIFT_AUC = 7
 comptime CAUSAL_FN_QINI_AUC = 8
 comptime CAUSAL_FN_OPERATION_COUNT = 9
 comptime CAUSAL_FN_ADDRESSES = 18
-comptime CAUSAL_FN_INTS = 27
+comptime CAUSAL_FN_INTS = 28
 comptime CAUSAL_FN_FLOATS = 1
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
@@ -116,6 +119,7 @@ comptime _I_METHOD = 14
 comptime _I_CALIBRATE = 15
 comptime _I_NEGATIVE = 16
 comptime _I_CAP = 17
+comptime _I_MODEL = 27
 
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
 
@@ -239,8 +243,14 @@ def _propensity(a: WP, q: WP) raises:
     """compute_propensity_score (the door's 7-argument `causal_propensity_fit`): the door's `who` is the model's
     class name for every refusal after the class check."""
     var who = String("LogisticRegressionPropensityModel")
-    # p_model: the schema refuses every handle (no LogisticRegressionPropensityModel state exists before the CAUSAL
-    # member family, lane E3a), so p_model is None here: the default model, clip_bounds and device the call's
+    # p_model: the schema refuses every handle today (no LogisticRegressionPropensityModel state exists before the
+    # CAUSAL member family, lane E3a), so p_model is None here: the default model, clip_bounds and device the call's.
+    # The handle's branch is E3a's to fill (audit-p3-f6a-RESULT.md E3A CONTRACT: the model's words and clip_bounds
+    # from its state, the fit kept in that state, the state answered as the result word); until then a handle that
+    # reaches here is refused in words, never fitted as the default model.
+    if q[_I_MODEL] != 0:
+        raise Error("NotImplementedError: mojolearn core: compute_propensity_score(p_model=<a state>) is served with "
+                    + "the CAUSAL member family's LogisticRegressionPropensityModel (lane E3a); pass p_model=None")
     if q[_I_CALIBRATE] != 0:
         raise Error("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the "
                     + "scores) is not available; pass calibrate_p=False")

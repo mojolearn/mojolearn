@@ -9,7 +9,7 @@
       "doc": "Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).",
       "signature": ["X", "treatment", "p_model", "X_pred", "treatment_pred", "calibrate_p", "clip_bounds", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 0, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 27, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 0, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "takes_estimator": true,
       "result_object": true,
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "t": {"int": 2}, "tc": {"int": 3}, "q": {"int": 4}, "qc": {"int": 5}, "r": {"int": 10}, "rc": {"int": 11}},
@@ -22,7 +22,7 @@
         {"name": "treatment_pred", "role": "treatment", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[r] or [r,rc]", "optional": true, "pack": {"address": 5}, "doc": "Read only by the calibration, which is refused (calibrate_p): never read, as in Python."}
       ],
       "params": [
-        {"name": "p_model", "type": "estimator", "default": null, "roles": ["spec"], "role_text": "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {nested})", "needs": ["fit"], "need_texts": {"fit": "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {nested})"}, "kind_texts": ["TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})"], "stage": "construct", "value": "estimator|None", "doc": "The model to fit: None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). A LogisticRegressionPropensityModel state handle is served with lane E3a's CAUSAL member family (p3-f6a-RESULT.md OWED 1); until then every handle is refused in Python's words (its role and needs match no state of this library)."},
+        {"name": "p_model", "type": "estimator", "default": null, "pack": {"int": 27}, "roles": ["spec"], "role_text": "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {nested})", "needs": ["fit"], "need_texts": {"fit": "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {nested})"}, "kind_texts": ["TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})"], "stage": "construct", "value": "estimator|None", "doc": "The model to fit: None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). A LogisticRegressionPropensityModel state handle is served with lane E3a's CAUSAL member family (audit-p3-f6a-RESULT.md E3A CONTRACT: its role replaces 'spec', the handle packs into int 27 by audit-p3-f8's R1-F8a', the entry's handle branch reads the model from that state, keeps the fit in it and answers it); until then every handle is refused in Python's words (its role and needs match no state of this library)."},
         {"name": "calibrate_p", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: True (an isotonic calibration) is refused by the entry in the door's words."},
         {"name": "clip_bounds", "type": "numbers", "length": 2, "length_text": "ValueError: LogisticRegressionPropensityModel: clip_bounds must be a pair of numbers", "default": [0.001, 0.999], "pack": {"address": 6}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "ValueError: LogisticRegressionPropensityModel: clip_bounds must be a pair of numbers", "TypeError: object of type 'NoneType' has no len()", "", ""], "stage": "fit_data", "value": "tuple|list|array", "doc": "Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and scored: None uses this library's column."}
@@ -42,7 +42,7 @@
       "doc": "Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).",
       "signature": ["propensity", "*", "method", "bounds", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 1, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 27, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 1, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "dims": {"p": {"int": 4}, "pc": {"int": 5}, "two": null},
       "dim_params": {"two": {"int": 26, "fallback": null}},
       "fixed": [{"int": 26, "value": 2}],
@@ -68,7 +68,7 @@
       "doc": "Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).",
       "signature": ["X", "treatment", "propensity", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 2, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 27, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 2, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "result_object": true,
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "t": {"int": 2}, "tc": {"int": 3}, "p": {"int": 4}, "pc": {"int": 5}, "two": null},
       "dim_params": {"two": {"int": 26, "fallback": null}},
@@ -100,7 +100,7 @@
       "doc": "The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).",
       "signature": ["y_true", "uplift", "treatment", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 3, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 27, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 3, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
       "fixed": [{"int": 16, "value": 1}],
       "arrays": [
@@ -124,7 +124,7 @@
       "doc": "The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).",
       "signature": ["y_true", "uplift", "treatment", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 4, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 27, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 4, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
       "fixed": [{"int": 16, "value": 1}],
       "arrays": [
@@ -148,7 +148,7 @@
       "doc": "The uplift curve of the perfect ranking (the best achievable curve for these outcomes).",
       "signature": ["y_true", "treatment", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 5, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 27, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 5, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}},
       "fixed": [{"int": 16, "value": 1}],
       "arrays": [
@@ -171,7 +171,7 @@
       "doc": "The Qini curve of the perfect ranking.",
       "signature": ["y_true", "treatment", "negative_effect", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 6, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 27, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 6, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}},
       "arrays": [
         {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
@@ -194,7 +194,7 @@
       "doc": "The area under the uplift curve, normalized by the perfect curve's.",
       "signature": ["y_true", "uplift", "treatment", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 7, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 27, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 7, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
       "fixed": [{"int": 16, "value": 1}],
       "arrays": [
@@ -216,7 +216,7 @@
       "doc": "The area under the Qini curve, normalized by the perfect Qini curve's.",
       "signature": ["y_true", "uplift", "treatment", "negative_effect", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 8, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 27, "floats": 1},
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 8, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
       "arrays": [
         {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
