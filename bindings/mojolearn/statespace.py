@@ -132,6 +132,11 @@ class KalmanFilter(ParamsMixin):
     >>> ll = kf.loglikelihood(X)
     """
 
+    # Device-selectable (lane tfix-a, 2026-12-05): every public call reads `device` and runs on the image it names,
+    # the host column for device="cpu" beside a GPU set (bindings/statespace_door.mojo `_set_route`, called by `_kf`,
+    # `_nl` and `_uc` for every filter, smoother, log-likelihood and fit).
+    _mojolearn_device = True
+
     def __init__(self, transition_matrices=None, observation_matrices=None, transition_covariance=None,
                  observation_covariance=None, transition_offsets=None, observation_offsets=None,
                  initial_state_mean=None, initial_state_covariance=None, random_state=None,
@@ -292,6 +297,11 @@ class ExtendedKalmanFilter(ParamsMixin):
     >>> means, covs = ekf.filter(X)
     """
 
+    # Device-selectable (lane tfix-a, 2026-12-05): every public call reads `device` and runs on the image it names,
+    # the host column for device="cpu" beside a GPU set (bindings/statespace_door.mojo `_set_route`, called by `_kf`,
+    # `_nl` and `_uc` for every filter, smoother, log-likelihood and fit).
+    _mojolearn_device = True
+
     def __init__(self, transition_model="constant_velocity", observation_model="position", dt=1.0,
                  sensor_position=(0.0, 0.0), transition_covariance=None, observation_covariance=None,
                  initial_state_mean=None, initial_state_covariance=None, square_root=False, *, device=None):
@@ -385,6 +395,11 @@ class UnscentedKalmanFilter(ParamsMixin):
     >>> X = np.array([[0.0, 0.0], [0.5, 0.1], [1.0, 0.3]], dtype=np.float32)
     >>> ll = ukf.loglikelihood(X)
     """
+
+    # Device-selectable (lane tfix-a, 2026-12-05): every public call reads `device` and runs on the image it names,
+    # the host column for device="cpu" beside a GPU set (bindings/statespace_door.mojo `_set_route`, called by `_kf`,
+    # `_nl` and `_uc` for every filter, smoother, log-likelihood and fit).
+    _mojolearn_device = True
 
     def __init__(self, transition_model="constant_velocity", observation_model="position", dt=1.0,
                  sensor_position=(0.0, 0.0), transition_covariance=None, observation_covariance=None,
@@ -485,6 +500,11 @@ class UnobservedComponents:
     >>> res.params.shape
     (2,)
     """
+
+    # Device-selectable (lane tfix-a, 2026-12-05): every public call reads `device` and runs on the image it names,
+    # the host column for device="cpu" beside a GPU set (bindings/statespace_door.mojo `_set_route`, called by `_kf`,
+    # `_nl` and `_uc` for every filter, smoother, log-likelihood and fit).
+    _mojolearn_device = True
 
     def __init__(self, endog, level=False, trend=False, seasonal=None, freq_seasonal=None, cycle=False,
                  autoregressive=None, exog=None, irregular=False, stochastic_level=False, stochastic_trend=False,

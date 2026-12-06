@@ -59,11 +59,17 @@ class _BaseHMM:
     _KIND = _CATEGORICAL
     _PARAM_NAMES = ()
 
+    # Device-selectable (lane tfix-a, 2026-12-05): fit and every answer call (score, score_samples, predict_proba,
+    # predict, decode) read `device` and run on the image it names, the host column for device="cpu" beside a GPU set
+    # (bindings/seqmc_hmm_door.mojo `seqmc_hmm_fit` and `seqmc_hmm_infer`: `seq_device`, then
+    # bindings/seqmc_unpack.mojo `seq_image`). The fitted state is the instance dictionary.
+    _mojolearn_device = True
+
     # `digest_` and `training_digest_` (lane cov-nf-a, 2026-12-01): the shared properties of _mode.CheckMixin (one
     # native call each). A fitted model's digest: startprob_, transmat_, emissionprob_ or means_ and covars_, and the
     # parameters the answer calls read (bindings/mojolearn/_digest_rows_seqmc.py); `monitor_` (the fit's record) is not
-    # hashed. CheckMixin's `check` is not taken: the model does not declare a device twin (`_mojolearn_device`), so
-    # check could not build its CPU side from the fitted state. Nothing per call.
+    # hashed. CheckMixin's `check` method is not taken (this lane adds none); `mojolearn.check`'s twin of a
+    # device-selectable class is the default one. Nothing per call.
     digest_ = vars(_CheckMixin)["digest_"]
     training_digest_ = vars(_CheckMixin)["training_digest_"]
 
