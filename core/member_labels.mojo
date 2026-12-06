@@ -44,6 +44,7 @@ from core.label_storage_impl import (
 from core.admitted_refusals import admitted_finite_wording
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.member_convert import member_fits, MEMBER_NARROW_TEXT
 
 #: `call.classes` of a FIT (and of a SCORE) through core/member_host_door.mojo: y holds the caller's NUMERIC labels
 #: (float32, float64, int32 or int64), which the core encodes (capi MOJOLEARN_CLASSES_LABELS mirrors it).
@@ -198,21 +199,30 @@ def member_labels_drop(family: Int, state: Int):
         pass
 
 
-def _decode[C: DType, D: DType](codes: Int, classes: Int, dst: Int, rows: Int, cols: Int, column_major: Bool):
-    """dst (dtype D, row- or column-major) <- the class (dtype C) of each code, over row tasks."""
+def _decode[C: DType, D: DType](codes: Int, classes: Int, count: Int, dst: Int, rows: Int, cols: Int,
+                                column_major: Bool) raises:
+    """dst (dtype D, row- or column-major) <- the class (dtype C) of each code, over row tasks. An integer D that
+    cannot hold one of the `count` classes (int64 labels into an int32, a float64 label into an int64 outside its
+    range) is refused before any row is written, never wrapped (lane AUDIT-ADMIT): the test is on the classes,
+    once per predict, not on the rows."""
+    comptime if (D == DType.int32 and C != DType.int32) or (D == DType.int64 and C.is_floating_point()):
+        var words = MutPointer[Scalar[C], MutUntrackedOrigin](unsafe_from_address=classes)
+        for k in range(count):  # small-loop(the fit's classes, once per predict asking a narrower dtype)
+            if not member_fits[C, D](words[k]):
+                raise Error(MEMBER_NARROW_TEXT)
     var tasks = host_predict_task_count_work(rows, rows * cols)
     var chunk = host_predict_chunk(rows, tasks)
 
     def _rows(t: Int) {imm codes, imm classes, imm dst, imm rows, imm cols, imm column_major, imm chunk}:
         var cs = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
         var table = MutPointer[Scalar[C], MutUntrackedOrigin](unsafe_from_address=classes)
-        var out = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
+        var written = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
         var lo = t * chunk
         var hi = min(lo + chunk, rows)
         for r in range(lo, hi):  # native output marshaling: this task's rows
             for c in range(cols):  # native output marshaling: one code a cell
                 var at = r + c * rows if column_major else r * cols + c
-                out[at] = table[Int(cs[r * cols + c])].cast[D]()
+                written[at] = table[Int(cs[r * cols + c])].cast[D]()
 
     if tasks <= 1:
         _rows(0)
@@ -227,26 +237,27 @@ def member_labels_decode_rows(labels: MemberLabels, codes: Int, dst: Int, dst_dt
     if rows <= 0 or cols <= 0:
         return
     var table = labels.address()
+    var count = labels.count()
     if labels.dtype == MEMBER_F64:
         if dst_dtype == MEMBER_F64:
-            _decode[DType.float64, DType.float64](codes, table, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.float64](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_F32:
-            _decode[DType.float64, DType.float32](codes, table, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.float32](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_I64:
-            _decode[DType.float64, DType.int64](codes, table, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.int64](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_I32:
-            _decode[DType.float64, DType.int32](codes, table, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.int32](codes, table, count, dst, rows, cols, column_major)
         else:
             raise Error("TypeError: mojolearn core: labels are written as float32, float64, int32 or int64")
     else:
         if dst_dtype == MEMBER_I64:
-            _decode[DType.int64, DType.int64](codes, table, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.int64](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_F64:
-            _decode[DType.int64, DType.float64](codes, table, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.float64](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_I32:
-            _decode[DType.int64, DType.int32](codes, table, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.int32](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_F32:
-            _decode[DType.int64, DType.float32](codes, table, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.float32](codes, table, count, dst, rows, cols, column_major)
         else:
             raise Error("TypeError: mojolearn core: labels are written as float32, float64, int32 or int64")
     _ = len(labels.words)  # read through `table` above
@@ -301,22 +312,22 @@ def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut 
     var chunk = host_predict_chunk(n, tasks)
 
     def _rows(t: Int) {imm address, imm dtype, imm dst, imm table, imm count, imm int_classes, imm n, imm chunk}:
-        var out = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var written = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for i in range(lo, hi):  # native input marshaling: this task's labels
             if dtype == MEMBER_F32:
                 var v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i])
-                out[i] = _code_at(table, count, int_classes, v, Int64(0), False)
+                written[i] = _code_at(table, count, int_classes, v, Int64(0), False)
             elif dtype == MEMBER_F64:
                 var v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i]
-                out[i] = _code_at(table, count, int_classes, v, Int64(0), False)
+                written[i] = _code_at(table, count, int_classes, v, Int64(0), False)
             elif dtype == MEMBER_I32:
                 var w = Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i])
-                out[i] = _code_at(table, count, int_classes, 0.0, w, True)
+                written[i] = _code_at(table, count, int_classes, 0.0, w, True)
             else:
                 var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[i]
-                out[i] = _code_at(table, count, int_classes, 0.0, w, True)
+                written[i] = _code_at(table, count, int_classes, 0.0, w, True)
 
     if tasks <= 1:
         _rows(0)
