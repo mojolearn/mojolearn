@@ -1,0 +1,45 @@
+{
+  "family": "CHOLESKY",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_cholesky_impl.py Cholesky.__init__ (jitter=None, *, numeric_mode=None, device=None); bindings/linalg_native_door.mojo:217 `_chol_initialize` (construct: jitter's type, numeric_mode's type, device), `_chol_fit` (A square; jitter None -> the image's profile ridge, `_chol_jitter`), `_chol_solve` :527 (B's rank, rows, columns); cholesky/cholesky_member.mojo (NEW words [0] kind, [1] the image (1 the GP table, 0 the linalg CPU table), [2] the linalg record id, [3] jitter; [1] and [2] are the route's, [3] for jitter=None is the route image's ridge)",
+  "estimators": [
+    {
+      "name": "Cholesky",
+      "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_cholesky_impl.py",
+      "doc": "Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves.",
+      "signature": ["jitter", "*", "numeric_mode", "device"],
+      "words": 4,
+      "fixed": {"0": 0.0},
+      "route_words": [1, 2],
+      "params": [
+        {"name": "jitter", "type": "number", "default": null, "none_from_route": "profile_jitter", "pack": {"word": 3},
+         "kind_texts": ["", "", "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None", "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None", ""],
+         "stage": "construct", "value": "float|None", "doc": "Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none."},
+        {"name": "numeric_mode", "type": "mode", "default": null,
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "construct", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]"], "output": "self"},
+        {"name": "solve", "op": "PREDICT", "inputs": ["X:F32[n,r]"], "output": "F32[n,r]"}
+      ],
+      "attributes": [
+        {"name": "L_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Lower-triangular factor, strict upper triangle zero."},
+        {"name": "n_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Matrix size."},
+        {"name": "info_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "LAPACK-style status: 0 for a complete factor."},
+        {"name": "nb_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Panel width used by the factorization."},
+        {"name": "logdet_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "log |A + jitter * I| (meaningful only when `info_` is 0)."},
+        {"name": "jitter_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "The ridge that was added."}
+      ]
+    }
+  ],
+  "stages": "jitter's type, numeric_mode's type and device: construct (`_chol_initialize`); numeric_mode's spelling: the binding route at fit; A (square: core/decomp_families_host_admit.mojo `cholesky_host_admit`), then jitter's value (None: the route image's profile ridge) at fit; B's rows and columns at solve. Non-finite and non-symmetric matrices: the entries' own refusals."
+}

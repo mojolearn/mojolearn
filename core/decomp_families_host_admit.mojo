@@ -25,7 +25,14 @@ left to the member's own refusal (`dense_host` is False: no scan).
 from core.admitted_refusals import admitted_finite_wording
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
+    MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
+)
+from core.member_abi import (
+    MemberPlan, MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F64,
+)
+from core.member_families import (
+    MEMBER_FAMILY_PLS, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MANIFOLD,
+    MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
 )
 from x_ann.mani_tsne_run import tsne_check_samples
 
@@ -86,6 +93,8 @@ comptime XDECOMP_HOST_KIND_SPCA = 12
 comptime XDECOMP_HOST_KIND_MBSPCA = 13
 comptime XDECOMP_HOST_KIND_ENVELOPE = 14
 comptime XDECOMP_HOST_KIND_LDA = 15
+comptime XDECOMP_HOST_KIND_ISOMAP = 16
+comptime XDECOMP_HOST_KIND_CMDS = 19
 comptime XDECOMP_HOST_KIND_ALS = 20
 
 
@@ -148,3 +157,103 @@ def tsne_host_admit(operation: Int, x: MemberMatrix) raises:
     member's with TSNE_FIT_RESOLVE (x_ann/tsne_member.mojo)."""
     if operation == MEMBER_OP_FIT:
         tsne_check_samples(x.rows, x.cols)
+
+
+def cholesky_host_admit(operation: Int, x: MemberMatrix, fitted_n: Int) raises:
+    """Cholesky (family 38): the refusals bindings/linalg_native_door.mojo makes before its member call and
+    cholesky/cholesky_member.mojo documents as the caller's ("The caller makes every refusal in the class's words
+    before the call"), in its words and order:
+      fit (`_chol_fit`): A square ("mojolearn Cholesky: A must be square, got shape (r, c)", the shape as Python
+        prints the tuple);
+      solve (`_chol_solve`, MEMBER_OP_PREDICT): B's rows against the factor's n (`fitted_n`: SCALARS[0] of the
+        state, the caller's one export read), then at least one column.
+    The C API's B is a 2-D view (a 1-D B is n x 1), so the door's rank refusal has no C form. Non-finite and
+    non-symmetric matrices: the entries' own refusals. Integer compares only: no scan."""
+    if operation == MEMBER_OP_FIT:
+        if x.rows != x.cols:
+            raise Error("mojolearn Cholesky: A must be square, got shape (" + String(x.rows) + ", "
+                + String(x.cols) + ")")
+        return
+    if operation == MEMBER_OP_PREDICT:
+        if x.rows != fitted_n:
+            raise Error("ValueError: mojolearn Cholesky: B has " + String(x.rows) + " rows, the factor is "
+                + String(fitted_n) + " x " + String(fitted_n))
+        if x.cols < 1:
+            raise Error("ValueError: mojolearn Cholesky: B must have at least one column")
+
+
+# ---------------------------------------------------------------- the fitted shape of a state of these families
+
+
+def _scalars(plan: MemberPlan, state: Int) raises -> MemberMatrix:
+    var call = MemberCall(plan.route, state)
+    call.block = MEMBER_BLOCK_SCALARS
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
+
+
+def _scalar(view: MemberMatrix, at: Int) raises -> Int:
+    if view.dtype != MEMBER_F64 or at >= view.rows * view.cols:
+        raise Error("RuntimeError: mojolearn core: a fitted scalars block holds no word " + String(at))
+    return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)[at])
+
+
+def decomp_families_host_shape(plan: MemberPlan, state: Int, kind: Int) raises -> List[Int]:
+    """[features, outputs, classes] of a FITTED state of these six families (the language-neutral host door's
+    fitted-shape reading, core/member_host_surface.mojo `member_host_shape`, gets one branch per family that calls
+    this), read from the SCALARS block each member documents (one export, no copy; an unfitted state is refused by
+    the export in the member's words). `kind` is the schema estimator's kind (XDecomp's and Decomposition's kinds
+    lay their scalars out differently). `outputs` is the transform's width (n_components_), PLS's the targets.
+      PLS            [components, features, targets, rows]           -> (s1, s2)
+      Decomposition  PCA [noise, nc, features, n]; TSVD [nc, features] -> (s2, s1) / (s1, s0)
+      XDecomp        [count, features, ...] for every kind but MinCovDet / EllipticEnvelope ([features, ..]) and the
+                     manifold kinds ([n, features, n_components, ..])
+      Manifold       the training-rows block (rows x features) and the embedding block (rows x n_components)
+      Cholesky       [n, info, nb, logdet, jitter]                    -> (n, n)
+      Tsne           [n, features, n_components, kl, loop]            -> (s1, s2)
+    Once per attribute read: no loop over data."""
+    var shape = List[Int](length=3, fill=0)
+    var family = plan.family
+    if family == MEMBER_FAMILY_MANIFOLD:
+        var call = MemberCall(plan.route, state)
+        call.block = MEMBER_BLOCK_FAMILY
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        shape[0] = call.dst.cols
+        var embedding = MemberCall(plan.route, state)
+        embedding.block = MEMBER_BLOCK_FAMILY + 1
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, embedding)
+        shape[1] = embedding.dst.cols
+        return shape^
+    var s = _scalars(plan, state)
+    if family == MEMBER_FAMILY_PLS:
+        shape[0] = _scalar(s, 1)
+        shape[1] = _scalar(s, 2)
+    elif family == MEMBER_FAMILY_DECOMPOSITION:
+        if kind == DECOMPOSITION_HOST_KIND_PCA:
+            shape[0] = _scalar(s, 2)
+            shape[1] = _scalar(s, 1)
+        else:
+            shape[0] = _scalar(s, 1)
+            shape[1] = _scalar(s, 0)
+    elif family == MEMBER_FAMILY_XDECOMP:
+        if kind == XDECOMP_HOST_KIND_ENVELOPE:
+            shape[0] = _scalar(s, 0)
+        elif kind == XDECOMP_HOST_KIND_ALS:
+            shape[0] = _scalar(s, 1)
+            shape[1] = _scalar(s, 2)
+        elif kind >= XDECOMP_HOST_KIND_ISOMAP and kind <= XDECOMP_HOST_KIND_CMDS:
+            shape[0] = _scalar(s, 1)
+            shape[1] = _scalar(s, 2)
+        else:
+            shape[0] = _scalar(s, 1)
+            shape[1] = _scalar(s, 0)
+    elif family == MEMBER_FAMILY_CHOLESKY:
+        shape[0] = _scalar(s, 0)
+        shape[1] = shape[0]
+    elif family == MEMBER_FAMILY_TSNE:
+        shape[0] = _scalar(s, 1)
+        shape[1] = _scalar(s, 2)
+    else:
+        raise Error("NotImplementedError: mojolearn core: decomp_families_host_shape reads families 22, 31, 32, 33, "
+            + "38 and 42, not " + String(family))
+    return shape^
