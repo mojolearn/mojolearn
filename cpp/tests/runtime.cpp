@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <thread>
 #include <type_traits>
@@ -298,6 +299,9 @@ void text_labels() {
     mojolearn::LogisticRegression lr;
     lr.fit(x, labels);
     CHECK(lr.classes_text() == (std::vector<std::string>{"a", "b"}));
+    // digest_ of a fit on text labels is refused in words, never another digest (capi/mojolearn_core.h "THE LABELS
+    // RULE"; the core's words name the class, so any Python-classed refusal passes here)
+    check::expect_refused(__LINE__, [&] { (void)lr.fitted_digest(); }, "the digest of a fit on text labels");
     const std::vector<std::string> p = lr.predict_text(x);
     CHECK(static_cast<std::int64_t>(p.size()) == kRows);
     std::int64_t hits = 0;
@@ -330,6 +334,12 @@ void text_labels() {
     const Keywords forest{{"n_estimators", 10}, {"random_state", 0}};
     mojolearn::Estimator rf("RandomForestClassifier", forest);
     rf.fit(x, three);
+    CHECK(rf.classes_text() == (std::vector<std::string>{"B", "a", "b"}));
+    // a refused refit (a NaN in X: the forests' admission, capi/mojolearn_core.h "ADMISSION") changes nothing of the
+    // model's view of its labels
+    std::vector<float> holed(kX);
+    holed[0] = std::numeric_limits<float>::quiet_NaN();
+    check::expect_refused(__LINE__, [&] { rf.fit(Input(holed.data(), kRows, kCols), three); }, "a refused refit");
     CHECK(rf.classes_text() == (std::vector<std::string>{"B", "a", "b"}));
     const std::vector<std::string> before = rf.call_text("predict", x);
     const double score_before = rf.call_number("score", x, three);
