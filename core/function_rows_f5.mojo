@@ -53,8 +53,8 @@ comptime _PORTFOLIO_TABLE_SLOT = 5  # audit-p3-f5: outputs entry-minted
 comptime _PHARMADEV_TABLE_SLOT = 22
 comptime _MCRISK_TABLE_SLOT = 9  # audit-p3-f5: outputs entry-minted
 comptime _OPTIMIZE_TABLE_SLOT = 11  # audit-p3-f5
-comptime _PMX_PKPD_SLOT = 26
-comptime _PMX_PMX_SLOT = 27
+comptime _PMX_PKPD_SLOT = 30  # audit-p3-f5: core/pmx_fn_entry.mojo _A_PKPD (expm / expm_multiply route to linalg ops 17 / 18)
+comptime _PMX_PMX_SLOT = 31   # core/pmx_fn_entry.mojo _A_PMX
 
 
 def fn_f5_route_serves(table: String) -> Bool:
