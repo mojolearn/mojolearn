@@ -88,9 +88,15 @@
           "stage": "fit", "value": "int|bool", "doc": "Accepted for scikit-learn compatibility; ignored."
         },
         {
-          "name": "class_weight", "type": "enum", "default": null, "pack": {"word": 13},
-          "spellings": {"balanced": 1},
+          "name": "class_weight", "type": "union", "default": null, "pack": {"word": 13},
+          "forms": [
+            {"accept": "none", "words": {"13": 0}},
+            {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "words": {"13": "code"}},
+            {"accept": "dict"}
+          ],
+          "dict_keys": "labels",
           "enum_text": "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.",
+          "note": "FILE FIX class_weight: a union (C15): None 0, 'balanced' 1 in word 13, a dict the member's class-weight tail from word 13 (C5).",
           "kind_texts": ["The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got a {type} instead.", "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got a {type} instead.", "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got a {type} instead.", "", ""],
           "stage": "fit_data", "value": "dict|str|None", "doc": "Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c))."
         },

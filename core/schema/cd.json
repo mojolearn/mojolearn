@@ -30,7 +30,7 @@
           "name": "selection", "type": "enum", "default": "cyclic", "pack": {"word": 6},
           "spellings": {"cyclic": 0},
           "refused": {"random": "NotImplementedError: mojolearn ElasticNet: selection='random' is REFUSED BY NAME. cuML seeds std::mt19937(0) and shuffles the coordinate order with std::shuffle each epoch (cd.cuh:198-199, :222), and the C++ standard does not specify std::shuffle's algorithm, so their permutation is a function of the toolchain rather than of the seed and cannot be gated bitwise or certified across vendors. An exact implementation is DEVIATION 611, reserved and not spent; see solver/NOT_IMPLEMENTED.tsv"},
-          "refused_after": "solver",
+          "range_after": "solver",
           "enum_text": "selection {repr} is not supported",
           "kind_texts": ["selection {repr} is not supported", "selection {repr} is not supported", "selection {repr} is not supported", "", "selection {repr} is not supported"],
           "stage": "fit", "value": "str", "doc": "Coordinates are updated in order; 'random' raises `NotImplementedError`."
@@ -69,8 +69,8 @@
           "stage": "fit", "value": "bool", "doc": "Only False is supported; anything else raises `NotImplementedError`."
         },
         {
-          "name": "copy_X", "type": "truthy", "default": true,
-          "refuse_falsy_text": "NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written (DEVIATION 880); there is no in-place arm to select",
+          "name": "copy_X", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
+          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written (DEVIATION 880); there is no in-place arm to select",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "Only True is supported; False raises `NotImplementedError`."
         },
@@ -133,7 +133,7 @@
           "name": "selection", "type": "enum", "default": "cyclic", "pack": {"word": 6},
           "spellings": {"cyclic": 0},
           "refused": {"random": "NotImplementedError: mojolearn ElasticNet: selection='random' is REFUSED BY NAME. cuML seeds std::mt19937(0) and shuffles the coordinate order with std::shuffle each epoch (cd.cuh:198-199, :222), and the C++ standard does not specify std::shuffle's algorithm, so their permutation is a function of the toolchain rather than of the seed and cannot be gated bitwise or certified across vendors. An exact implementation is DEVIATION 611, reserved and not spent; see solver/NOT_IMPLEMENTED.tsv"},
-          "refused_after": "solver",
+          "range_after": "solver",
           "enum_text": "selection {repr} is not supported",
           "kind_texts": ["selection {repr} is not supported", "selection {repr} is not supported", "selection {repr} is not supported", "", "selection {repr} is not supported"],
           "stage": "fit", "value": "str", "doc": "As on `ElasticNet`."
@@ -165,8 +165,8 @@
           "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
         },
         {
-          "name": "copy_X", "type": "truthy", "default": true,
-          "refuse_falsy_text": "NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written (DEVIATION 880); there is no in-place arm to select",
+          "name": "copy_X", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
+          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written (DEVIATION 880); there is no in-place arm to select",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
         },

@@ -43,18 +43,24 @@
         },
         {
           "name": "l1_ratio", "type": "number", "default": null, "pack": {"word": 12},
-          "when": {"param": "penalty", "values": ["elasticnet"],
-                   "none_text": "l1_ratio has to be specified for loss='elasticnet'",
-                   "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'float'", ""],
-                   "min": {"value": 0.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"},
-                   "max": {"value": 1.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"}},
+          "when": [{"if": {"param": "penalty", "in": ["elasticnet"]},
+                    "none_text": "l1_ratio has to be specified for loss='elasticnet'",
+                    "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'float'", ""],
+                    "min": {"value": 0.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"},
+                    "max": {"value": 1.0, "inclusive": true, "text": "l1_ratio value has to be between 0.0 and 1.0"}}],
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "float|None", "doc": "The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise."
         },
         {
-          "name": "class_weight", "type": "enum", "default": null, "pack": {"word": 13},
-          "spellings": {"balanced": 1},
+          "name": "class_weight", "type": "union", "default": null, "pack": {"word": 13},
+          "forms": [
+            {"accept": "none", "words": {"13": 0}},
+            {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "words": {"13": "code"}},
+            {"accept": "dict"}
+          ],
+          "dict_keys": "labels",
           "enum_text": "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.",
+          "note": "FILE FIX class_weight: a union (C15): None 0, 'balanced' 1 in word 13, a dict the member's class-weight tail from word 13 (C5, labels matched at fit_data).",
           "kind_texts": ["The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "", ""],
           "stage": "fit_data", "value": "dict|str|None", "doc": "Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c))."
         },
@@ -65,7 +71,7 @@
         },
         {
           "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 8},
-          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "text_read": "float", "text_parsed_text": "TypeError: can't multiply sequence by non-int of type 'float'", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "float", "doc": "Convergence tolerance."
         },
         {
@@ -128,13 +134,13 @@
         },
         {
           "name": "l1_strength", "type": "number", "default": 0.0, "pack": {"word": 7},
-          "min": {"value": 0.0, "inclusive": true, "text": "mojolearn QNRegressor: l1_strength and l2_strength must be non-negative, got {param:l1_strength} and {param:l2_strength}"},
+          "min": {"value": 0.0, "inclusive": true, "text": "mojolearn QNRegressor: l1_strength and l2_strength must be non-negative, got {param_str:l1_strength} and {param_str:l2_strength}"},
           "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'int'", "TypeError: '<' not supported between instances of 'NoneType' and 'int'"],
           "stage": "construct", "value": "float", "doc": "Strength of the l1 penalty, non-negative."
         },
         {
           "name": "l2_strength", "type": "number", "default": 0.0, "pack": {"word": 8},
-          "min": {"value": 0.0, "inclusive": true, "text": "mojolearn QNRegressor: l1_strength and l2_strength must be non-negative, got {param:l1_strength} and {param:l2_strength}"},
+          "min": {"value": 0.0, "inclusive": true, "text": "mojolearn QNRegressor: l1_strength and l2_strength must be non-negative, got {param_str:l1_strength} and {param_str:l2_strength}"},
           "kind_texts": ["", "", "", "TypeError: '<' not supported between instances of 'str' and 'int'", "TypeError: '<' not supported between instances of 'NoneType' and 'int'"],
           "stage": "construct", "value": "float", "doc": "Strength of the l2 penalty, non-negative."
         },
