@@ -60,16 +60,22 @@ def test_tsvd_uses_descriptors_without_legacy_python_dispatch(algorithm, method,
 
 
 @pytest.mark.parametrize("inverse", [False, True])
-def test_rebound_writable_components_are_observed_in_place(inverse):
+def test_rebound_components_are_imported_once(inverse):
+    # Accepted behaviour (TESTS_TO_UPDATE part b, "every converted estimator"):
+    # an assigned fitted array is imported ONCE at the next call and the field
+    # is re-pointed to a view of the native state; later in-place writes to
+    # the caller's original are not seen (the former door re-read it per call).
     model = _model().fit(_data())
     model.transform(_data())
     components = np.asarray(model.components_).copy()
     model.components_ = components
     source = np.ones((2, 2), dtype=np.float32) if inverse else _data()
     operation = model.inverse_transform if inverse else model.transform
-    operation(source)
-    components[0, 0] += np.float32(0.5)
     expected = source @ components if inverse else source @ components.T
+    np.testing.assert_allclose(np.asarray(operation(source)), expected, rtol=2e-4, atol=2e-4)
+    assert model.components_ is not components
+    np.testing.assert_array_equal(np.asarray(model.components_), components)
+    components[0, 0] += np.float32(0.5)
     np.testing.assert_allclose(np.asarray(operation(source)), expected, rtol=2e-4, atol=2e-4)
 
 
