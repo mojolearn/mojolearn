@@ -25,6 +25,7 @@ CS_FIT = 4
 CS_PREDICT = 5
 AFT_FIT = 6
 AFT_PREDICT = 7
+VENDOR_USED = 8
 
 
 def _connect():

@@ -17,7 +17,9 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
-from bindings.statespace_door import ss_prepare, ss_finish, ss_python_error, ss_run_elsewhere
+from bindings.statespace_door import (
+    ss_prepare, ss_finish, ss_python_error, ss_run_elsewhere, ss_is_vendor_used, ss_vendor_used,
+)
 from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
 from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
@@ -37,7 +39,11 @@ def x_statespace_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyOb
     """`x_statespace_call(op, args, context)`: UNPACK, RUN in this image with the GIL released (another image's
     typed table when the call's device or mode is that image's), PACK."""
     try:
-        var job = ss_prepare(PythonObject(from_borrowed=args_ptr))
+        var call = PythonObject(from_borrowed=args_ptr)
+        if ss_is_vendor_used(call):
+            # `vendor_used()`: metadata, no job (lane PYFIX-E, 2026-12-05)
+            return ss_vendor_used(call).steal_data()
+        var job = ss_prepare(call)
         if job.run_here:
             var req = ss_request_read(job.words_addr(), len(job.words))
             var failure = String("")

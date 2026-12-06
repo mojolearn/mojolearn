@@ -1,0 +1,3 @@
+# tools/entry_publish_audit.py: tables two images of one column publish on purpose. One line each:
+# `<column> <table as the audit prints it>  # <reason>`. A line that matches nothing is printed as STALE.
+device metrics_store_publish (core/metrics_store_ref.mojo)  # _mojolearn_spectral and _mojolearn_umap pass the SAME publisher and entry: METRICS_STORE_API (metrics/metrics_store.mojo) is a process-wide SharedSlot by name, so the second image's get_or_create_ptr returns the first's object and entry_table_publish returns on the identical publication (lane PYFIX-E, 2026-12-05)

@@ -25,6 +25,8 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.admitted_family_door import admit_family
 from bindings.family_common_pack import family_array
 from bindings.function_device_boundary_door import function_device_admit
+from bindings.family_common_unpack import family_type_name
+from bindings.family_image_vendor_pack import family_image_vendor
 from geostat.items import MODEL_NUGGET, NU_THREE_HALVES
 from geostat.native_abi import GEOSTAT_NATIVE_ABI, GEOSTAT_NATIVE_COUNT, GEOSTAT_OP_DEVICE_RUN
 from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
@@ -58,6 +60,7 @@ comptime GEO_OP_MODEL_FIT = 2
 comptime GEO_OP_MODEL_EVAL = 3
 comptime GEO_OP_KRIGE_INIT = 4
 comptime GEO_OP_KRIGE_EXEC = 5
+comptime GEO_OP_VENDOR_USED = 6
 
 #: the kriging kinds of GEO_OP_KRIGE_INIT: geostat/door_run.mojo GEO_SIMPLE, GEO_ORDINARY, GEO_UNIVERSAL
 
@@ -787,6 +790,18 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
 # ================================================================ the entry
 
 
+def geo_vendor_used(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`vendor_used()` of VariogramModel and the kriging classes: args = (model,). The image their calls run on,
+    selected as each operation selects it (`_image` over the model's `device`): "cpu" for the host column, else the
+    GPU image's own vendor word (lane PYFIX-E, 2026-12-05). Metadata, no input."""
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var model = args[0]
+    var who = "mojolearn." + family_type_name(model)
+    var image = _image(family_raw_get_or(model, "device", PythonObject(None)), who, context, b)
+    return family_image_vendor(image, "geostat")
+
+
 def geostat_call(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     if op == GEO_OP_VARIO:
         return geo_vario(args, context)
@@ -800,6 +815,8 @@ def geostat_call(op: Int, args: PythonObject, context: PythonObject) raises -> P
         return geo_krige_init(args, context)
     if op == GEO_OP_KRIGE_EXEC:
         return geo_krige_exec(args, context)
+    if op == GEO_OP_VENDOR_USED:
+        return geo_vendor_used(args, context)
     raise Error("RuntimeError: unknown native geostat operation " + String(op))
 
 

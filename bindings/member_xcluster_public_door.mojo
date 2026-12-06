@@ -114,6 +114,9 @@ from bindings.py_balanced import py_setattr
 from core.entry_table import EntryRef, entry_ref_word
 from core.bgmm_native_api import BGMM_NATIVE_COUNT
 from core.member_abi import MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES
+from core.member_abi import MemberRef, MEMBER_OP_CAPABILITIES
+from core.member_families import MEMBER_OPERATION_COUNT
+from mixture.mixture_member import mixture_member_v2
 from mixture.mixture_door_run import mixture_by_type_shape
 
 comptime _KIND_BISECT = 1
@@ -1737,7 +1740,17 @@ def _gmm_default_plan(model: PythonObject, binding: PythonObject, context: Pytho
     owner.plan.route.flags = connection.driver.metadata(MIXTURE_NATIVE_CAPABILITIES)
     owner.plan.family = MEMBER_FAMILY_MIXTURE
     owner.plan.kind = 0
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_MIXTURE, owner.plan.route)
+    # The member entry is this door's own compiled `mixture_member_v2`, not the process table's (lane PYFIX-E,
+    # 2026-12-05). The table for (mode, vendor 0) is published only by the fitting host image
+    # `_mojolearn_mixture_host` (27e59a3845 removed the inference image's second publication, which aborted the
+    # process), so a saved GaussianMixture loaded onto `_mojolearn_mixture_infer_host` alone found no member and
+    # every score refused. The member is image-agnostic: it runs the work through `route.entry` (the binding's own
+    # `mixture_native_api_v1` entry, set above) and keeps its states in the process-wide store
+    # (`MojolearnMixtureMemberStoreV2`), which every compiled copy shares; the capability probe is the one
+    # `member_resolve_family` made.
+    owner.plan.member = MemberRef(EntryRef(mixture_member_v2, entry_ref_word(mode, vendor, MEMBER_OPERATION_COUNT)), 0)
+    var probe = MemberCall(owner.plan.route)
+    owner.plan.member.capabilities = member_call(owner.plan.member, MEMBER_OP_CAPABILITIES, probe)
     pins = Python.tuple(binding, connection.provider)
     return owner.plan.copy()
 

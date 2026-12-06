@@ -40,6 +40,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_finite_scan import host_all_finite_f32, host_any_inf_f32
 from bindings.function_device_boundary_door import function_device_admit
 from bindings.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
+from bindings.family_image_vendor_pack import family_image_vendor
 from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from statespace.native_abi import STATESPACE_NATIVE_ABI, STATESPACE_NATIVE_COUNT, STATESPACE_OP_RUN_WORDS
 from statespace.request import (
@@ -57,6 +58,8 @@ comptime SSD_KF_INFO = 4
 comptime SSD_NL_FILTER = 5
 comptime SSD_NL_LOGLIK = 6
 comptime SSD_UC_FIT = 7
+#: `vendor_used()` (lane PYFIX-E, 2026-12-05): metadata, answered before UNPACK by `ss_vendor_used`.
+comptime SSD_VENDOR_USED = 8
 
 #: The binding name the image of a call is selected under (bindings/mojolearn/statespace.py connects it at import).
 comptime _SS_BINDING = "_mojolearn_x_statespace"
@@ -941,6 +944,27 @@ def ss_prepare(call: PythonObject) raises -> SsJob:
         job.context = context
         return job^
     raise Error("RuntimeError: mojolearn.statespace: unknown operation " + String(op))
+
+
+def ss_is_vendor_used(call: PythonObject) raises -> Bool:
+    """True when `x_statespace_call(op, args, context)` asks `vendor_used()` (one compare per call)."""
+    return len(call) == 3 and Int(py=call[0]) == SSD_VENDOR_USED
+
+
+def ss_vendor_used(call: PythonObject) raises -> PythonObject:
+    """`vendor_used()` of KalmanFilter, ExtendedKalmanFilter, UnscentedKalmanFilter and UnobservedComponents:
+    call = (SSD_VENDOR_USED, (model,), context). The image the model's calls run in, selected from its admitted
+    `device` and the installation's numeric mode as `_set_route` selects it (the image of this entry when a call
+    runs here: the selected tier's `_mojolearn_x_statespace`, the one python/mojolearn/statespace.py connected; else
+    the CPU identical image beside a GPU set), and that image's own vendor word ("cpu" for the CPU image). Metadata,
+    no input, in no loop."""
+    var context = call[2]
+    var model = call[1][0]
+    var b = _b()
+    var who = "mojolearn." + String(py_type(model).__name__)
+    var device = function_device_admit(py_attr(model, "device"), who, True, True, context, b)
+    var image = estimator_binding_device(device, PythonObject(None), _SS_BINDING, context)
+    return family_image_vendor(image, "x_statespace")
 
 
 def ss_run_elsewhere(job: SsJob) raises:

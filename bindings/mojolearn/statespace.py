@@ -66,6 +66,7 @@ _KF_INFO = 4
 _NL_FILTER = 5
 _NL_LOGLIK = 6
 _UC_FIT = 7
+_VENDOR_USED = 8
 _EKF = 1
 _UKF = 2
 
@@ -154,6 +155,17 @@ class KalmanFilter(ParamsMixin):
         self.n_dim_state = n_dim_state
         self.n_dim_obs = n_dim_obs
         self.device = device
+
+    def vendor_used(self):
+        """The backend this model runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` model or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the model's calls use.
+        """
+        return _DOOR(_VENDOR_USED, (self,), _CONTEXT)
 
     def filter(self, X):
         """Run the Kalman filter.
@@ -316,6 +328,17 @@ class ExtendedKalmanFilter(ParamsMixin):
         self.square_root = square_root
         self.device = device
 
+    def vendor_used(self):
+        """The backend this model runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` model or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the model's calls use.
+        """
+        return _DOOR(_VENDOR_USED, (self,), _CONTEXT)
+
     def filter(self, X):
         """Run the filter.
 
@@ -420,6 +443,17 @@ class UnscentedKalmanFilter(ParamsMixin):
         self.transition_functions = transition_functions
         self.observation_functions = observation_functions
         self.device = device
+
+    def vendor_used(self):
+        """The backend this model runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` model or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the model's calls use.
+        """
+        return _DOOR(_VENDOR_USED, (self,), _CONTEXT)
 
     def filter(self, X):
         """Run the filter.
@@ -529,6 +563,17 @@ class UnobservedComponents:
         self.mle_regression = mle_regression
         self.use_exact_diffuse = use_exact_diffuse
         self.device = device
+
+    def vendor_used(self):
+        """The backend this model runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` model or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the model's calls use.
+        """
+        return _DOOR(_VENDOR_USED, (self,), _CONTEXT)
 
     def fit(self, start_params=None, method="nm", maxiter=500, disp=False, callback=None):
         """Fit the component variances by maximum likelihood and smooth the states.

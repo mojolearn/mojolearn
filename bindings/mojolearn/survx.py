@@ -9,7 +9,7 @@ or, for a GPU call, on the family's GPU image (the survx reads and AFT fits) and
 GPU-gap round, lane cov-nf-b).
 """
 from ._survx_door import CALL as _CALL, CONTEXT as _CONTEXT
-from ._survx_door import AJ_FIT, AJ_AT, FG_FIT, FG_PREDICT, CS_FIT, CS_PREDICT, AFT_FIT, AFT_PREDICT
+from ._survx_door import AJ_FIT, AJ_AT, FG_FIT, FG_PREDICT, CS_FIT, CS_PREDICT, AFT_FIT, AFT_PREDICT, VENDOR_USED
 from ._mode import CheckMixin as _CheckMixin, ParamsMixin as _ParamsMixin, SklearnTagsMixin as _SklearnTagsMixin
 from . import _digest_rows_survx  # noqa: F401 - this family's digest rows, before its classes (lane cov-nf-b)
 from ._survx_rsf import RandomSurvivalForest  # lane nf-portfolio-rsf (2026-12-01)
@@ -108,6 +108,17 @@ class AalenJohansenFitter(_CheckMixin):
         self.seed = seed
         self.calculate_variance = calculate_variance
         self.device = device
+
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` estimator or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the estimator's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
 
     def fit(self, durations, event_observed, event_of_interest, timeline=None, entry=None, label=None, alpha=None,
             ci_labels=None, weights=None):
@@ -249,6 +260,17 @@ class FineGrayFitter(_CheckMixin):
         self.ties = ties
         self.device = device
 
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` estimator or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the estimator's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
+
     def fit(self, X, durations, event_observed, event_of_interest, *, weights=None, robust=True, fit_options=None):
         """Fit the model.
 
@@ -384,6 +406,17 @@ class CauseSpecificCoxFitter(_CheckMixin):
         self.ties = ties
         self.device = device
 
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` estimator or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the estimator's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
+
     def fit(self, X, durations, event_observed, *, weights=None, entry=None, robust=False, fit_options=None):
         """Fit one Cox model per cause.
 
@@ -460,6 +493,17 @@ class _AFTFitter(_CheckMixin):
         self.fit_intercept = fit_intercept
         self.model_ancillary = model_ancillary
         self.device = device
+
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` estimator or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the estimator's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
 
     def fit(self, X, durations, event_observed=None, *, weights=None, ancillary=False, fit_options=None,
             initial_point=None):

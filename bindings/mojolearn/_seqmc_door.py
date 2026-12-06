@@ -18,6 +18,7 @@ HMM_INFER = 1
 PF_FILTER = 2
 GET_PARAMS = 3
 SET_PARAMS = 4
+VENDOR_USED = 5
 
 
 def _connect():

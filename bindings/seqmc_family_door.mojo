@@ -13,6 +13,9 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.family_raw_attr_pack import family_raw_get
 from bindings.seqmc_hmm_door import seqmc_hmm_fit, seqmc_hmm_infer
 from bindings.seqmc_pf_door import seqmc_pf_filter
+from bindings.seqmc_unpack import seq_device, seq_image
+from bindings.family_common_unpack import family_type_name
+from bindings.family_image_vendor_pack import family_image_vendor
 from bindings.py_error_raise import (
     native_error_raise_ctx, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
     ERR_NOT_FITTED_CTX,
@@ -24,6 +27,7 @@ comptime SEQ_OP_HMM_INFER = 1
 comptime SEQ_OP_PF_FILTER = 2
 comptime SEQ_OP_GET_PARAMS = 3
 comptime SEQ_OP_SET_PARAMS = 4
+comptime SEQ_OP_VENDOR_USED = 5
 
 
 def seqmc_get_params(args: PythonObject) raises -> PythonObject:
@@ -59,6 +63,19 @@ def seqmc_set_params(args: PythonObject) raises -> PythonObject:
     return model
 
 
+def seqmc_vendor_used(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`vendor_used()` of the hidden Markov models and the particle filter: args = (model,). The image every operation
+    of the model runs on, selected as fit, the answer calls and `filter` select it (`seq_device` then `seq_image`):
+    "cpu" for the host column, else the GPU image's own vendor word (lane PYFIX-E, 2026-12-05). Metadata, no input."""
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var model = args[0]
+    var who = "mojolearn." + family_type_name(model)
+    var device = seq_device(family_raw_get(model, "device"), who, context, b)
+    var image = seq_image(device, context, who, b)
+    return family_image_vendor(image, "x_seqmc")
+
+
 def seqmc_call(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """The family's dispatch by operation word."""
     if op == SEQ_OP_HMM_FIT:
@@ -71,6 +88,8 @@ def seqmc_call(op: Int, args: PythonObject, context: PythonObject) raises -> Pyt
         return seqmc_get_params(args)
     if op == SEQ_OP_SET_PARAMS:
         return seqmc_set_params(args)
+    if op == SEQ_OP_VENDOR_USED:
+        return seqmc_vendor_used(args, context)
     raise Error("RuntimeError: unknown native sequential-models operation " + String(op))
 
 
