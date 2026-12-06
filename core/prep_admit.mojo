@@ -23,6 +23,15 @@ path, so no check is made twice there.
                           batches' rows (HighlyVariableGenes), RegressOut's covariates (fit and transform), SelectKBest's
                           y rows (bindings/select_public_door.mojo:380).
 
+ORDER AT THE HOOK (lane afam1-f, for pass 2): at a TRANSFORM the doors check X's width against n_features_in_
+BEFORE these data checks (KBinsDiscretizer: bindings/prep_kbins_public_door.mojo:245-250, width then the finite
+scan; RegressOut: bindings/prep_scprep_native_door.mojo:631-633, `_check_width` then the covariates), so the hook
+calls `prep_host_admit_data` for a TRANSFORM after the width refusal (core/member_host_surface.mojo
+`member_host_shape`, SCALARS[0]), not before the member's own. At a FIT of the stateless, encode, count-data and
+selector classes the doors' X SHAPE check (bindings/public_lifecycle_owner_door.mojo `lifecycle_begin`) runs after
+the device read and BEFORE every other parameter check, so `prep_host_admit_x`'s shape part belongs between the
+device and the remaining "fit"-stage parameters (fam1-f / afam1-f RESULT, SCHEMA READER NEEDS R29).
+
 Cost: once per public call. Each scan is ONE pass split over the host's cores (core/host_finite_scan.mojo
 `host_all_finite_f32`), where the Python door makes the same pass; every other check is a compare of two counts.
 Nothing here runs inside a member's loop, and the member's own checks are not repeated (the sample_weight length is
