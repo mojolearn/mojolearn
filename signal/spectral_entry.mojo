@@ -20,8 +20,8 @@ floats (binary64), per operation:
   FTEST         a2 freqs out (F64, F), a3 weights out (F64, K'; F-test: the amplitudes F32 S x F x 2), a4 sizes out
                 (I64: [F, K'])
                 i0 S, i1 T, i2 adaptive, i3 low_bias, i4 normalization (0 'length', 1 'full'), i5 output (0 'power',
-                1 'complex'), i6 remove_dc, i7 max_iter, i8 unused (0), i9 estimate capacity, i10 freqs
-                capacity, i11 weights (amplitudes) capacity;  f0 sfreq, f1 fmin, f2 fmax, f3 bandwidth (NaN: None)
+                1 'complex'), i6 remove_dc, i7 max_iter, i8 bandwidth given (0: None), i9 estimate capacity,
+                i10 freqs capacity, i11 weights (amplitudes) capacity;  f0 sfreq, f1 fmin, f2 fmax, f3 bandwidth
   LOMBSCARGLE   a0 x, a1 y, a2 freqs, a3 weights (0: None), a4 out (F64: F, or F x 2 for 'amplitude')
                 i0 N, i1 F, i2 precenter, i3 normalize (0 'power', 1 'normalize', 2 'amplitude'), i4 floating_mean,
                 i5 frequency_unit (0 'angular', 1 'cycles'), i6 out capacity
@@ -176,9 +176,9 @@ def spectral_mt_decode(operation: Int, w: SpectralWords) raises -> MtRequest:
     var sfreq = w.f[0]
     r.max_iter = w.q[7]
     mt_admit(r.signals, r.n_times, sfreq, r.max_iter)
-    # bandwidth None is NaN (the schema's `none`; AUDIT FIX, audit-new-signal: "bandwidth given" was int 8, which no
-    # schema word set, so every C call took the default half-bandwidth 4)
-    var plan = mt_plan(r.n_times, sfreq, not isnan(w.f[3]), w.f[3], w.f[1], w.f[2])
+    # bandwidth None: its absent-value flag int 8 is 0 (the schema's `none_flag_word`: 8)
+    # lane AUDIT-W2-CORE: the JSON now packs bandwidth's none flag at int 8; read the flag, never the NaN sentinel
+    var plan = mt_plan(r.n_times, sfreq, w.q[8] != 0, w.f[3], w.f[1], w.f[2])
     r.x = w.a[0]
     r.half_nbw = plan.half_nbw
     r.kmax = plan.kmax
@@ -228,7 +228,8 @@ def spectral_size(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     var dims = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[SPECTRAL_SIZES_ADDRESS])
     var n_times = w.q[1]
     mt_admit(w.q[0], n_times, w.f[0], w.q[7])
-    var plan = mt_plan(n_times, w.f[0], not isnan(w.f[3]), w.f[3], w.f[1], w.f[2])
+    # lane AUDIT-W2-CORE: bandwidth given is the none flag int 8 (the schema's `none_flag_word`), not a NaN test
+    var plan = mt_plan(n_times, w.f[0], w.q[8] != 0, w.f[3], w.f[1], w.f[2])
     dims[2] = Int64(plan.nf)
     if operation == SPECTRAL_OP_MULTITAPER:
         var k = plan.kmax
