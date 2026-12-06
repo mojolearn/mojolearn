@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The Slepian tapers on the device (lane new-signal, 2026-12-06): signal/dpss.mojo's units, one per thread; the
+host column is signal/host/dpss_host.mojo (the same units, the same words).
+
+  dpss_eig_kernel        one thread per taper (bisection)
+  dpss_vec_kernel        one thread per taper (inverse iteration; its workspace a device buffer the launch sizes,
+                         never the thread's frame: AGENTS.md part 6)
+  dpss_lag_kernel        one thread per (taper, lag) word; dpss_ratio_kernel one per taper
+  dpss_max_kernel,
+  dpss_corr_kernel       one thread (the max of every word; the correction's ascending sum)
+  dpss_term_kernel       one thread per 'subsample' term
+  dpss_out_kernel        one thread per output word
+`dpss_device_into` leaves the tapers (and ratios) in device buffers for the multitaper estimators (no download);
+`dpss_run_device` downloads them for get_window / windows.dpss. No module state beyond the caller's context."""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.d64_words import D64, D64_ONE
+from signal.design_words import DW
+from signal.dpss import (
+    DPSS_NORM_L2, DPSS_NORM_SUBSAMPLE, DPSS_WS_PER_POINT, dpss_extended, dpss_cosw, dpss_eig_unit, dpss_vec_unit,
+    dpss_lag_unit, dpss_ratio_unit, dpss_max_unit, dpss_subsample_term, dpss_correction, dpss_out_unit,
+)
+
+comptime _TPB = 256
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _grid(total: Int) -> Int:
+    return max((total + _TPB - 1) // _TPB, 1)
+
+
+def dpss_eig_kernel(kmax: Int32, m: Int32, cosw: UInt64, lam: DW):
+    var k = _tid()
+    if k < Int(kmax):
+        lam[k] = dpss_eig_unit(k, Int(m), cosw)
+
+
+def dpss_vec_kernel(kmax: Int32, m: Int32, cosw: UInt64, lam: DW, ws: DW, tap: DW):
+    var k = _tid()
+    if k < Int(kmax):
+        var mm = Int(m)
+        dpss_vec_unit(k, mm, cosw, lam[k], ws + k * mm * DPSS_WS_PER_POINT, tap)
+
+
+def dpss_lag_kernel(total: Int32, m: Int32, tap: DW, lags: DW):
+    var e = _tid()
+    if e < Int(total):
+        var mm = Int(m)
+        var k = e // mm
+        lags[e] = dpss_lag_unit(k, e - k * mm, mm, tap)
+
+
+def dpss_ratio_kernel(kmax: Int32, m: Int32, nw: UInt64, lags: DW, ratios: DW):
+    var k = _tid()
+    if k < Int(kmax):
+        ratios[k] = dpss_ratio_unit(k, Int(m), nw, lags)
+
+
+def dpss_max_kernel(kmax: Int32, m: Int32, tap: DW, scal: DW):
+    """One thread: scal[0] = the largest word."""
+    if _tid() == 0:
+        scal[0] = dpss_max_unit(tap, Int(kmax), Int(m))
+
+
+def dpss_term_kernel(nterm: Int32, m: Int32, tap: DW, scal: DW, terms: DW):
+    var k = _tid()
+    if k < Int(nterm):
+        terms[k] = dpss_subsample_term(k, Int(m), tap, scal[0])
+
+
+def dpss_corr_kernel(norm: Int32, m: Int32, nw: UInt64, terms: DW, scal: DW):
+    """One thread: scal[1] = the norm's factor."""
+    if _tid() == 0:
+        scal[1] = dpss_correction(Int(norm), Int(m), nw, terms)
+
+
+def dpss_out_kernel(words: Int32, length: Int32, m: Int32, tap: DW, norm: Int32, scal: DW, dst: DW):
+    var e = _tid()
+    if e < Int(words):
+        var gmax = scal[0] if Int(norm) != DPSS_NORM_L2 else D64_ONE
+        var corr = scal[1] if Int(norm) != DPSS_NORM_L2 else D64_ONE
+        dst[e] = dpss_out_unit(e, Int(length), Int(m), tap, Int(norm), gmax, corr)
+
+
+def dpss_ones_kernel(words: Int32, dst: DW):
+    var e = _tid()
+    if e < Int(words):
+        dst[e] = D64_ONE
+
+
+def dpss_device_into(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios: Bool,
+                     dst: DeviceBuffer[DType.uint64], ratios: DeviceBuffer[DType.uint64],
+                     mut hold: List[DeviceBuffer[DType.uint64]]) raises:
+    """The tapers into `dst` (kmax x length words) and, with `want_ratios`, the ratios into `ratios` (kmax words),
+    in stream order on `ctx`; the workspaces go into `hold`, kept by the caller until its wait (nothing here waits)."""
+    var dp: DW = dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var rp: DW = ratios.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if length <= 1:
+        ctx.enqueue_function[dpss_ones_kernel](Int32(kmax * length), dp, grid_dim=_grid(kmax * length),
+                                               block_dim=_TPB)
+        if want_ratios:
+            ctx.enqueue_function[dpss_ones_kernel](Int32(kmax), rp, grid_dim=_grid(kmax), block_dim=_TPB)
+        return
+    var m = dpss_extended(length, sym)
+    var cosw = dpss_cosw(nw, m)
+    var lam = ctx.enqueue_create_buffer[DType.uint64](kmax)
+    var tap = ctx.enqueue_create_buffer[DType.uint64](kmax * m)
+    var ws = ctx.enqueue_create_buffer[DType.uint64](kmax * m * DPSS_WS_PER_POINT)
+    var scal = ctx.enqueue_create_buffer[DType.uint64](2)
+    var nterm = m // 2 + 1
+    var terms = ctx.enqueue_create_buffer[DType.uint64](nterm)
+    var lp: DW = lam.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var tp: DW = tap.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wp: DW = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var sp: DW = scal.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var qp: DW = terms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    ctx.enqueue_function[dpss_eig_kernel](Int32(kmax), Int32(m), cosw, lp, grid_dim=_grid(kmax), block_dim=_TPB)
+    ctx.enqueue_function[dpss_vec_kernel](Int32(kmax), Int32(m), cosw, lp, wp, tp, grid_dim=_grid(kmax),
+                                          block_dim=_TPB)
+    if want_ratios:
+        var lags = ctx.enqueue_create_buffer[DType.uint64](kmax * m)
+        var gp: DW = lags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[dpss_lag_kernel](Int32(kmax * m), Int32(m), tp, gp, grid_dim=_grid(kmax * m),
+                                              block_dim=_TPB)
+        ctx.enqueue_function[dpss_ratio_kernel](Int32(kmax), Int32(m), nw, gp, rp, grid_dim=_grid(kmax),
+                                                block_dim=_TPB)
+        hold.append(lags^)
+    if norm != DPSS_NORM_L2:
+        ctx.enqueue_function[dpss_max_kernel](Int32(kmax), Int32(m), tp, sp, grid_dim=1, block_dim=1)
+        if norm == DPSS_NORM_SUBSAMPLE and m % 2 == 0:
+            ctx.enqueue_function[dpss_term_kernel](Int32(nterm), Int32(m), tp, sp, qp, grid_dim=_grid(nterm),
+                                                   block_dim=_TPB)
+        ctx.enqueue_function[dpss_corr_kernel](Int32(norm), Int32(m), nw, qp, sp, grid_dim=1, block_dim=1)
+    var words = kmax * length
+    ctx.enqueue_function[dpss_out_kernel](Int32(words), Int32(length), Int32(m), tp, Int32(norm), sp, dp,
+                                          grid_dim=_grid(words), block_dim=_TPB)
+    hold.append(lam^)
+    hold.append(tap^)
+    hold.append(ws^)
+    hold.append(scal^)
+    hold.append(terms^)
+
+
+def dpss_run_device(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios: Bool,
+                    dst_addr: Int, ratios_addr: Int) raises:
+    """get_window / windows.dpss on the device: the tapers (and ratios) into the caller's host words, one download
+    each, one wait."""
+    var words = max(kmax * length, 1)
+    var dst = ctx.enqueue_create_buffer[DType.uint64](words)
+    var ratios = ctx.enqueue_create_buffer[DType.uint64](max(kmax, 1))
+    var hold = List[DeviceBuffer[DType.uint64]]()
+    dpss_device_into(ctx, length, nw, kmax, norm, sym, want_ratios, dst, ratios, hold)
+    if kmax * length > 0:
+        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst_addr), src_buf=dst)
+    if want_ratios and ratios_addr != 0:
+        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=ratios_addr),
+                         src_buf=ratios)
+    ctx.synchronize()
+    _ = hold^
+    _ = dst^
+    _ = ratios^

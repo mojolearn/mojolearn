@@ -12,7 +12,10 @@ host cores, the device kernels' bodies (signal/device/design_device.mojo), so ev
 The door's filters (filtfilt's initial states, resample_poly's FIR, the spectral windows) call the same functions
 through signal/design.mojo. No accelerator import. No module state."""
 from core.host_parallel import host_parallelize
-from core.d64_words import ddiv
+from core.d64_words import ddiv, dmul
+from signal.windows import WIN_DPSS, WIN_BOXCAR
+from signal.dpss import DPSS_NORM_APPROXIMATE
+from signal.host.dpss_host import dpss_host
 from signal.design_words import (
     DW, DS_OK, win_value_unit, fir_tap_unit, fir_scale_frequency, fir_gain_unit, fir_gain_sum, iir_unit,
     iir_ws_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit,
@@ -35,7 +38,12 @@ def _dw(addr: Int) -> DW:
 
 def design_window_host(code: Int, p0: UInt64, p1: UInt64, count: Int, center_none: Bool, length: Int, sym: Bool,
                        dst: DW):
-    """The `length` window points into dst."""
+    """The `length` window points into dst. 'dpss' (lane new-signal) is the whole first Slepian taper
+    (signal/host/dpss_host.mojo: scipy's dpss(M, NW, sym=sym), Kmax None, norm 'approximate'); every other window
+    is its point formula. One compare per call for the existing windows."""
+    if code == WIN_DPSS:
+        dpss_host(length, p0, 1, DPSS_NORM_APPROXIMATE, sym, False, dst, dst)
+        return
 
     def task(c: Int) {imm code, imm p0, imm p1, imm count, imm center_none, imm length, imm sym, imm dst}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, length)):  # the task's points
@@ -46,13 +54,29 @@ def design_window_host(code: Int, p0: UInt64, p1: UInt64, count: Int, center_non
 
 def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, p1: UInt64, count: Int,
                        center_none: Bool, scale: Bool, dst: DW):
-    """firwin's numtaps taps into dst (the edges already in band order: signal/design.mojo `firwin_edges`)."""
+    """firwin's numtaps taps into dst (the edges already in band order: signal/design.mojo `firwin_edges`). A 'dpss'
+    window (lane new-signal): the band sums with the boxcar (h x 1.0, exact) then times the whole taper
+    (get_window(('dpss', NW), numtaps, fftbins=False)), scipy's `h *= win` in its order."""
+    var dpss_win = code == WIN_DPSS
+    var unit_code = WIN_BOXCAR if dpss_win else code
 
-    def taps(c: Int) {imm numtaps, imm edges, imm ne, imm code, imm p0, imm p1, imm count, imm center_none, imm dst}:
+    def taps(c: Int) {imm numtaps, imm edges, imm ne, imm unit_code, imm p0, imm p1, imm count, imm center_none,
+                      imm dst}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
-            dst[i] = fir_tap_unit(i, numtaps, edges, ne, code, p0, p1, count, center_none)
+            dst[i] = fir_tap_unit(i, numtaps, edges, ne, unit_code, p0, p1, count, center_none)
 
     host_parallelize(taps, _tasks(numtaps))
+    if dpss_win:
+        var win = List[UInt64](length=max(numtaps, 1), fill=0)
+        var wp = _dw(Int(win.unsafe_ptr()))
+        dpss_host(numtaps, p0, 1, DPSS_NORM_APPROXIMATE, True, False, wp, wp)
+
+        def times(c: Int) {imm numtaps, imm dst, imm wp}:
+            for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
+                dst[i] = dmul(dst[i], wp[i])
+
+        host_parallelize(times, _tasks(numtaps))
+        _ = len(win)
     if not scale:
         return
     var g = List[UInt64](length=numtaps, fill=0)
