@@ -297,6 +297,8 @@ from core.prep_labels_prog_run import (
     LAB_NONE, LAB_Y_MULTILABEL, LAB_Y_MULTICLASS, LAB_Y_BINARY, lab_row_ones_stage, lab_scatter_ones_of,
 )
 from core.str_labels_native_run import StrTable, StrClasses, str_classes, _str_unique_native, _str_codes_native
+# TargetEncoder's one-call fit encodes an integral 'auto' target with the one encoder (lane M-PREP)
+from core.member_labels import member_labels_encode
 from core.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -1517,7 +1519,9 @@ def _block_count(kind: Int) -> Int:
     if kind == PREP_KIND_ONEHOT:
         return 9  # block 5 (ANCHOR_KIND) is empty
     if kind == PREP_KIND_TARGET:
-        return 5  # SCALARS, CENTER (block), SCALE (sizes), EXTRA (`_enc`), ANCHOR (`_meta`)
+        # SCALARS, CENTER (block), SCALE (sizes), EXTRA (`_enc`), ANCHOR (`_meta`); then (lane M-PREP, the one-call
+        # fit's) ANCHOR_KIND (the classes, float64) and GROUPS (the target kind, int32), empty after a door's fit
+        return 7
     if kind == PREP_KIND_SC_POINTWISE:
         return 1
     if kind == PREP_KIND_SC_ROWTOTAL:
@@ -4151,8 +4155,165 @@ def _fit_target(slot: _Slot, call: _Call) raises:
     elif (call[].flags & PREP_TARGET_RUN) != 0:
         _fit_target_run(slot, call)
     else:
-        raise Error("member ABI: a TargetEncoder member fits in two calls, PREP_TARGET_CATEGORIES then "
-                    + "PREP_TARGET_RUN (core/prep_member.mojo, the flags' note)")
+        # neither flag: the ONE-CALL fit of a caller with no door of its own (the C library, the Mojo API), which
+        # stages the two calls here (lane M-PREP)
+        _fit_target_c(slot, call)
+
+
+# TargetEncoder's ONE-CALL FIT (lane M-PREP, C_LIBRARY_PASS3_SPEC.md 2.1: "a staged two-call fit inside the member"):
+# the Python door's `target_public_fit` order (bindings/prep_target_public_door.mojo:273) over the words the C door
+# hands, the SAME two member calls (`_fit_target_categories`, then `_fit_target_run`) with the arenas the door
+# allocated now allocated here, so a C fit and a Python fit on the same column run the same programs (the same bits).
+#   target_type: the fit option word 0 (the schema's spellings: 0 auto, 1 binary, 2 continuous, 3 multiclass).
+#   y: 'binary' / 'multiclass': the int32 codes the core's door encoded (call.classes = K, classes_ in the state's
+#      record; the door's `_class_target`: binary T = 1, multiclass T = K); 'continuous': float32 targets; 'auto': the
+#      float32 targets (the core's cast of the caller's numbers), whose integral test (the door's `_all_integral`,
+#      run inside the categories FIT as the door runs it) decides: not integral -> continuous; integral -> the door's
+#      `classical_encode_labels` (core/member_labels.mojo, the one encoder) and `_class_target` (binary for at most two
+#      classes). An integer y the Python door takes as classes without the test answers the test as integral: the same
+#      outcome.
+#   fit_transform (fit_output TRANSFORM): the staged cross-fitting folds from cv / random_state / shuffle (NEW words
+#      7 .. 10, the door's TE_FOLDS_STAGED; cv as a splitter is refused by the schema), the output copied once into
+#      the caller's n x d * T float32 dst.
+#   The fitted classes are kept as K float64 words in the ANCHOR_KIND block (class codes 0 .. K-1 when the record holds
+#      the labels, the class values for 'auto'; `classes_` prints them as the fit's labels) and the target kind as one
+#      int32 word in the GROUPS block (`target_type_`: 0 binary, 1 multiclass, 2 continuous); a Python-fitted state
+#      keeps both empty (its door keeps them in its fields).
+comptime PREP_TARGET_C_BINARY = 0
+comptime PREP_TARGET_C_MULTICLASS = 1
+comptime PREP_TARGET_C_CONTINUOUS = 2
+
+
+def _fit_target_c(slot: _Slot, call: _Call) raises:
+    """TargetEncoder's one-call fit (section note above)."""
+    var estimator = _name(slot)
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var tt = 0
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
+        tt = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+    var project = call[].fit_output == MEMBER_OP_TRANSFORM
+    if call[].fit_output != 0 and not project:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0 or call[].row_index.rows > 0:
+        raise Error("member ABI: a TargetEncoder one-call fit reads its whole X and y (no index, no weights)")
+    _dense(call[].x, "X", estimator)
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var labelled = call[].classes > 0
+    var y = call[].y
+    if not y.given():
+        raise Error(String("TargetEncoder requires y to be passed, but the target y is None."))
+    # fit_transform's folds words, in the door's order (before the target's rows check): cv (5 for None: the
+    # schema's default) against the rows
+    var cv = Int(w[7])
+    if project and n < cv:
+        raise Error("mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
+    if y.rows * y.cols != n or (y.cols != 1 and y.rows != 1):
+        raise Error("mojolearn: X and y have different numbers of rows")
+    if not y.dense_host(MEMBER_I32 if labelled else MEMBER_F32):
+        raise Error("member ABI: a TargetEncoder one-call fit reads y as the core's int32 class codes or float32 targets")
+    var saved_flags = call[].flags
+    var saved_dst = call[].dst
+    var saved_params = call[].params
+    var saved_count = call[].param_count
+    # RUN 1: the category fit (the C08 program in a fit arena held here where the door held it), after the target's
+    # integral test ('auto' on float targets only)
+    var auto_categories = w[PREP_ENC_TAIL_TARGET + 4] < 0.0
+    var capture = w[2] != 0.0 and auto_categories
+    var fit_arena = List[Float32]()
+    call[].fit_output = 0
+    call[].params = 0
+    call[].param_count = 0
+    call[].flags = (saved_flags & ~MEMBER_FIT_OPTIONS) | PREP_TARGET_CATEGORIES
+    if capture:
+        var fit_words = max(prep_cat_codes_fit_words(n, d, w[3] != 0.0, call[].route.flags), 1)
+        fit_arena = List[Float32](length=fit_words, fill=Float32(0))
+        call[].dst = MemberMatrix(Int(fit_arena.unsafe_ptr()), 1, fit_words)
+        call[].flags |= MEMBER_DST_ARENA
+    call[].y = y if (not labelled and tt == 0) else MemberMatrix()
+    _fit_target_categories(slot, call)
+    var integral = call[].out_cols
+    var codes_at = Int(fit_arena.unsafe_ptr()) + 4 * Int(call[].value) if capture else 0
+    # the target, as the door's `_target_info` decided it
+    var kind = PREP_TARGET_C_CONTINUOUS
+    var T = 1
+    var K = 0
+    var target = y
+    var class_words = List[Float64]()
+    var auto_codes = List[Int32]()
+    if labelled:
+        K = call[].classes
+        kind = PREP_TARGET_C_BINARY if (tt == 1 or (tt == 0 and K <= 2)) else PREP_TARGET_C_MULTICLASS
+        T = 1 if kind == PREP_TARGET_C_BINARY else K
+        for c in range(K):  # small-loop(the fit's classes: their codes, printed as the record's labels)
+            class_words.append(Float64(c))
+    elif tt == 0 and integral == 1:
+        # 'auto' on an integral target: the door's `classical_encode_labels` (the one encoder) and `_class_target`
+        var labels = member_labels_encode(MemberMatrix(y.data, n, 1, MEMBER_F32), estimator, auto_codes)
+        K = labels.count()
+        kind = PREP_TARGET_C_BINARY if K <= 2 else PREP_TARGET_C_MULTICLASS
+        T = 1 if kind == PREP_TARGET_C_BINARY else K
+        var values = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.address())
+        for c in range(K):  # small-loop(the fit's classes, once per fit)
+            class_words.append(values[c])
+        target = MemberMatrix(Int(auto_codes.unsafe_ptr()), n, 1, MEMBER_I32)
+        _ = len(labels.words)  # read through `values` above
+    elif tt != 2 and tt != 0:
+        raise Error("member ABI: a TargetEncoder 'binary' / 'multiclass' fit takes the core's class codes")
+    var continuous = kind == PREP_TARGET_C_CONTINUOUS
+    # the categories the first call kept (an unfitted state), for the target arena
+    var sizes = _cat_words(slot[].scale)
+    var kmax = Int(slot[].scalars[1])
+    var folds_kind = TE_FOLDS_STAGED if project else TE_FOLDS_NONE
+    var call_words: List[Float64] = [0.0 if continuous else 1.0, Float64(T), Float64(K), Float64(folds_kind),
+                                     Float64(cv if project else 0), 1.0 if project else 0.0, 1.0 if capture else 0.0]
+    var target_words = n
+    var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, max(d * kmax, 1), target_words, 0)
+    var arena_words = max(prep_target_fit_dst_words(request, w[3] != 0.0, call[].route.flags), 1)
+    var storage = List[Float32](length=arena_words, fill=Float32(0))
+    var params = slot[].words.copy()
+    for i in range(len(call_words)):  # small-loop(params: the per-call words)
+        params.append(call_words[i])
+    # RUN 2: the target program in the arena held here
+    var x_saved = call[].x
+    if capture:
+        call[].x = MemberMatrix(codes_at, n, d)
+    call[].y = target
+    call[].dst = MemberMatrix(Int(storage.unsafe_ptr()), 1, arena_words)
+    call[].params = Int(params.unsafe_ptr())
+    call[].param_count = len(params)
+    call[].flags = (saved_flags & ~MEMBER_FIT_OPTIONS) | MEMBER_DST_ARENA | PREP_TARGET_RUN
+    try:
+        _fit_target_run(slot, call)
+    finally:
+        call[].x = x_saved
+        call[].y = y
+        call[].dst = saved_dst
+        call[].params = saved_params
+        call[].param_count = saved_count
+        call[].flags = saved_flags
+        call[].fit_output = MEMBER_OP_TRANSFORM if project else 0
+    var applied = Int(call[].value)
+    # the C form's kept classes and target kind (section note)
+    slot[].anchor_kind = List[Float32](length=2 * len(class_words), fill=Float32(0))
+    var kept = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor_kind.unsafe_ptr()))
+    for c in range(len(class_words)):  # small-loop(the fit's classes, once per fit)
+        kept[c] = class_words[c]
+    slot[].groups_words = List[Float32](length=1, fill=Float32(0))
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].groups_words.unsafe_ptr()))[0] = Int32(kind)
+    if project:
+        var cols = d * T
+        var dst = saved_dst
+        if not dst.dense_host(MEMBER_F32) or dst.rows != n or dst.cols != cols:
+            raise Error("ValueError: the output buffer holds " + String(cols) + " values per row of X")
+        if n * cols > 0:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.data),
+                          src=_F32P(unsafe_from_address=Int(storage.unsafe_ptr())) + applied, count=n * cols)
+    call[].value = 0.0
+    _ = len(fit_arena)  # the C08 codes the target program read live past it
+    _ = len(storage)
+    _ = len(params)
+    _ = len(auto_codes)
 
 
 def _transform_target(slot: _Slot, call: _Call) raises:
@@ -6049,11 +6210,17 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
             return MemberMatrix(Int(slot[].anchor.unsafe_ptr()), 1, len(slot[].anchor), MEMBER_I32)
         return MemberMatrix(Int(slot[].anchor.unsafe_ptr()), 1, len(slot[].anchor))
     if block == PREP_BLOCK_GROUPS:
+        if slot[].kind() == PREP_KIND_TARGET:
+            # TargetEncoder's one-call fit: target_type_'s code, one int32 word (lane M-PREP; empty after a door's fit)
+            return MemberMatrix(Int(slot[].groups_words.unsafe_ptr()), 1, len(slot[].groups_words), MEMBER_I32)
         return MemberMatrix(Int(slot[].groups_words.unsafe_ptr()), 1, len(slot[].groups_words))
     if block == PREP_BLOCK_INFREQUENT:
         return MemberMatrix(Int(slot[].inf_words.unsafe_ptr()), 1, len(slot[].inf_words))
     if block == PREP_BLOCK_DROP_IDX:
         return MemberMatrix(Int(slot[].drop_idx.unsafe_ptr()), 1, len(slot[].drop_idx))
+    if slot[].kind() == PREP_KIND_TARGET:
+        # TargetEncoder's one-call fit: the K classes as float64 words (two float32 words each; lane M-PREP)
+        return MemberMatrix(Int(slot[].anchor_kind.unsafe_ptr()), 1, len(slot[].anchor_kind) // 2, MEMBER_F64)
     return MemberMatrix(Int(slot[].anchor_kind.unsafe_ptr()), 1, len(slot[].anchor_kind))
 
 
