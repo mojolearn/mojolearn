@@ -1,0 +1,637 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE DECOMPOSITION FUNCTIONS' ENTRY (lane P3-F3b, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row F3b and
+section 4): `mojolearn.decomposition.functions.v1`, one Python-free `NativeDescriptorCall` for the seven top-level
+decomposition functions (lu_factor, lu_solve, solve, lstsq, randomized_svd: bindings/mojolearn/_decomp_linalg.py;
+sparse_encode: bindings/mojolearn/_decomp_dl.py; johnson_lindenstrauss_min_dim: bindings/mojolearn/_decomp_jl.py): the
+typed entry of the sequences their Python doors hold today (bindings/linalg_decomp_native_pack.mojo `lu_factor_call`,
+`lu_solve_call`, `solve_call`, `lstsq_call`, `randomized_svd_call` with bindings/linalg_decomp_dev_door.mojo
+`rsvd_params`; bindings/dict_learning_native_unpack.mojo `sparse_encode_call` / `_encode_words`;
+bindings/jl_native_pack.mojo `jl_c` with bindings/jl_scalar_pyapi_unpack.mojo). It CALLS the RUN pieces those doors call
+(core/linalg_decomp_run.mojo `ld_*`, core/dict_learning_run.mojo `dl_sparse_encode` / `dl_encode_budget`,
+x_decomp/jl_run.mojo `jl_bound`) over the typed kit (core/decomp_kit_run.mojo `DKit`), never copies them, with the same
+x_decomp words in the same order on the same column: the bits are the door's. The doors keep their own UNPACK until the
+Python pass, which switches each to this entry (their Python object reads stay; the decisions below go).
+
+THE KIT. The x_decomp table of this library's column is the COMPANION the route row names (core/function_rows_f3b.mojo:
+x_decomp/descriptor_host.mojo `x_decomp_host_v1` on the CPU column, x_decomp/descriptor_device.mojo
+`x_decomp_device_v1` on a GPU column, the tables `decomp_kit_unpack` resolves for the Python door), with its layout
+word and its DK_HAS_* / resident bits OR-ed into ints 0 and 1 by the route (the words core/member_route_rows_fam2e.mojo
+gives the XDecomp kit kinds). The kit is made once per call and closed on every path (its device buffers return to the
+pool).
+
+THE OPERATION WORD: DECOMP_FN_OP_* below.
+THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
+  addresses 0 in0 (a, M, X, or lu: 0 when lu_solve is given lu_factor's RESULT), 1 in1 (b, piv or dictionary), 2 in2
+            (lu_solve's b; sparse_encode's init: 0 when not given), 3 out0 (sparse_encode's code; the jl scalar's frame
+            word), 4 unused (lu_factor's piv went into its RESULT), 5 the x_decomp table entry (the address of a
+            `NativeDescriptorCall`)
+  ints      0 the table's layout word (route), 1 the kit bits (route: bit 0 resident, DK_HAS_* << 8),
+            2, 3 in0's rows and cols, 4, 5 in1's, 6, 7 in2's (the function's dims),
+            8 the right-hand side's rank, 9 .. 16 its extents (rank_pack / extents_pack: SHARED NEED SN1),
+            17 .. 23 the function's own words (per operation: lu_solve 17 lu_and_piv's RESULT handle, 18 its
+            absent-value flag; randomized_svd 17 n_components, 18 n_oversamples, 19 n_iter, 20 n_iter='auto''s flag,
+            21 transpose, 22 flip_sign, 23 random_state; sparse_encode 17 algorithm, 18 n_nonzero_coefs, 19 max_iter,
+            21 n_nonzero_coefs' absent-value flag, 22 alpha's; lstsq 17 rcond's form word). An absent
+            value is told by its FLAG (the schema's `none_flag_word`, SHARED NEED SN5; a union form's word), never by
+            an in-band value (audit P3-F3b: -2**62 stood for None / 'auto', so a caller giving exactly that number got
+            None's meaning)
+  floats    0, 1 the function's own float words (lu_solve 0 trans; lstsq 0 rcond; sparse_encode 0 alpha, 1 positive
+            as given; johnson_lindenstrauss_min_dim 0 eps, 1 n_samples)
+THE RESULT WORD: a RESULT handle this entry mints (SHARED NEED SN2: shapes follow b's rank or a param) for lu_factor,
+lu_solve, solve, lstsq and randomized_svd; sparse_encode, johnson_lindenstrauss_min_dim: 0.
+
+LU_FACTOR'S PAIR (audit P3-F3b: the lane returned lu and piv as two arrays, so C's lu_solve skipped the refinement or
+the resident solve Python's lu_factor -> lu_solve chain runs, and the bits differed). Python's lu_factor returns an
+`_LUPair` (bindings/mojolearn/_decomp_linalg.py:84-102) that keeps, beside (lu, piv), the float32 A the factor came from
+(`_qfix_a`, LU_QFIX) or the device A, LU and piv (`_dev`, LU_FAST_RESIDENT / IDN_LU_RESIDENT_PAIR). C's lu_factor
+returns a RESULT holding the same: fields "lu" (float32 (n, n)), "piv" (int32 (n,)), "singular" (int64: 0, or the first
+exactly zero diagonal's number, Python's RuntimeWarning), "pair" (int64 DECOMP_FN_PAIR_*: which of the two Python keeps)
+and, for a QFIX or RESIDENT pair, "a" (the float32 A). lu_solve takes that RESULT as `lu_and_piv` (its handle, an int
+value) and runs what Python's lu_solve runs on that pair: the refinement step on "a" (QFIX), or the resident solve on
+the device factor (RESIDENT: the C pair keeps its words on the host, so this call uploads A, LU and piv into its own
+device buffers first: the same words the factor left on the device, so the same bits; one upload of n * n words per
+call where Python's pair kept them resident). A plain (lu, piv) tuple is also Python's (its lu_solve then refines
+nothing): C takes it as the two arrays lu and piv, the unrefined solve, exactly as Python's plain tuple.
+
+Refusals: the doors' words and order, with the class word their ladders raise (no class word is a ValueError). The
+arrays' ranks and dtypes, the finiteness of the arrays the doors refuse as not finite (finite_text) and the kinds of
+the scalar settings are refused before this entry by the function's schema
+(core/schema/functions/decomposition.json).
+
+Care: once per public call: one kit, the doors' own operations (each parallel inside the x_decomp table), the result's
+words (the doors allocate the same Arrays). No state, no global: a second binary compiling this file holds nothing.
+"""
+from std.memory import bitcast, unsafe_memcpy
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.entry_table import EntryRef
+from core.result_store import ResultArray, result_mint, result_at, result_field
+from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.host_finite_scan import host_all_finite_f32_strided
+from core.decomp_native_impl import decomp_piv_valid
+from core.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS
+from core.linalg_decomp_run import (
+    LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
+    ld_lu_solve_run, ld_lstsq_run,
+)
+from core.dict_learning_run import EncodeWords, Gram, dl_sparse_encode, dl_encode_budget
+from x_decomp.jl_run import jl_bound
+
+comptime DECOMP_FN_ABI = "mojolearn.decomposition.functions.v1"
+comptime DECOMP_FN_OP_LU_FACTOR = 0
+comptime DECOMP_FN_OP_LU_SOLVE = 1
+comptime DECOMP_FN_OP_SOLVE = 2
+comptime DECOMP_FN_OP_LSTSQ = 3
+comptime DECOMP_FN_OP_RANDOMIZED_SVD = 4
+comptime DECOMP_FN_OP_SPARSE_ENCODE = 5
+comptime DECOMP_FN_OP_JL_MIN_DIM = 6
+comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim"
+comptime DECOMP_FN_OPERATION_COUNT = 7
+comptime DECOMP_FN_ADDRESSES = 6
+comptime DECOMP_FN_INTS = 24
+comptime DECOMP_FN_FLOATS = 2
+
+#: The kit bits of int 1 (the route row ORs them in): bit 0 the kit's `resident`, DK_HAS_* << DECOMP_FN_KIT_SHIFT.
+comptime DECOMP_FN_KIT_RESIDENT = 1
+comptime DECOMP_FN_KIT_SHIFT = 8
+# TOMBSTONE-NOTE (audit P3-F3b, 2026-12-06): DECOMP_FN_NONE / DECOMP_FN_AUTO (-2**62 packed for None and for
+# n_iter='auto') are gone: the absent-value flags of ints 18 / 20 / 21 / 22 tell them (module note).
+#: randomized_svd transpose='auto' (the enum's code; else 0 / 1 by truthiness: a code, not a sentinel: no int is taken)
+comptime DECOMP_FN_TRANSPOSE_AUTO = 2
+#: lu_factor's pair (module note, LU_FACTOR'S PAIR): what Python's `_LUPair` keeps beside (lu, piv)
+comptime DECOMP_FN_PAIR_PLAIN = 0
+comptime DECOMP_FN_PAIR_QFIX = 1
+comptime DECOMP_FN_PAIR_RESIDENT = 2
+#: lstsq's default cutoff: float32 epsilon times max(M, N) (bindings/linalg_decomp_native_pack.mojo:343
+#: LINALG_F32_EPS; the Python pass imports this one and deletes that copy)
+comptime DECOMP_FN_F32_EPS = 1.1920928955078125e-07
+#: johnson_lindenstrauss_min_dim's refusals (bindings/jl_scalar_pyapi_unpack.mojo:26-27; ValueErrors; the Python pass
+#: imports these and deletes those copies)
+comptime DECOMP_FN_JL_POSITIVE = "The JL bound is defined for n_samples greater than zero"
+comptime DECOMP_FN_JL_EPSILON = "The JL bound is defined for eps in ]0, 1["
+
+# the request's slots (module note)
+comptime _A_IN0 = 0
+comptime _A_IN1 = 1
+comptime _A_IN2 = 2
+comptime _A_OUT0 = 3
+comptime _A_TABLE = 5
+comptime _I_WORD = 0
+comptime _I_KIT = 1
+comptime _I_R0 = 2
+comptime _I_C0 = 3
+comptime _I_R1 = 4
+comptime _I_C1 = 5
+comptime _I_R2 = 6
+comptime _I_C2 = 7
+comptime _I_B_RANK = 8
+comptime _I_P0 = 17
+comptime _I_P1 = 18
+comptime _I_P2 = 19
+comptime _I_P3 = 20
+comptime _I_P4 = 21
+comptime _I_P5 = 22
+comptime _I_P6 = 23
+
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def _kit(a: _IntP, q: _IntP) raises -> DKit:
+    """`decomp_kit_unpack` of the route's words: the column's x_decomp table, keyed, its residency and DK_HAS_* bits."""
+    if not a[_A_TABLE]:
+        raise Error("RuntimeError: decomposition functions entry: no x_decomp table on this column")
+    var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_TABLE])[0]
+    var bits = q[_I_KIT]
+    return DKit(EntryRef(table, q[_I_WORD]), True, (bits & DECOMP_FN_KIT_RESIDENT) != 0, bits >> DECOMP_FN_KIT_SHIFT)
+
+
+def _shape2(rows: Int, cols: Int) -> String:
+    return "(" + String(rows) + ", " + String(cols) + ")"
+
+
+def _nonempty(name: String, rows: Int, cols: Int) raises:
+    """`decomp_input`'s emptiness refusal (bindings/decomp_kit_native_door.mojo:260-264)."""
+    if rows * cols == 0:
+        var shape = _shape2(rows, cols)
+        var what = String("feature(s)") if rows > 0 else String("sample(s)")
+        raise Error("mojolearn: " + name + " is empty, shape " + shape + ": Found array with 0 " + what + " (shape="
+                    + shape + ") while a minimum of 1 is required.")
+
+
+def _square(n: Int, m: Int) raises:
+    if n != m:
+        raise Error("expected a square matrix, got " + String(n) + " x " + String(m))
+
+
+struct _Rhs(ImplicitlyCopyable, Movable):
+    """A right-hand side as the doors read it: `vec` (1-D b), its rows and columns."""
+    var vec: Bool
+    var rows: Int
+    var cols: Int
+
+    def __init__(out self, vec: Bool, rows: Int, cols: Int):
+        self.vec = vec
+        self.rows = rows
+        self.cols = cols
+
+
+def _rhs_shape(q: _IntP) -> _Rhs:
+    """b's rank and extents (rank_pack, ints 8 ..): a vector is one column."""
+    var vec = q[_I_B_RANK] == 1
+    var rows = q[_I_B_RANK + 1]
+    var cols = 1 if vec else q[_I_B_RANK + 2]
+    return _Rhs(vec, rows, cols)
+
+
+def _rhs(mut kit: DKit, address: Int, b: _Rhs) raises -> Int:
+    """`_rhs` (bindings/linalg_decomp_native_unpack.mojo:51-64): a 1-D b is admitted as the row (1, n), emptiness
+    refused in that shape's words, and transposed (a view: no operation runs); a 2-D b as it is."""
+    if b.vec:
+        _nonempty("b", 1, b.rows)
+        var m = kit.borrow(address, 1, b.rows)
+        return kit.transpose(m)
+    _nonempty("b", b.rows, b.cols)
+    return kit.borrow(address, b.rows, b.cols)
+
+
+def _field(mut kit: DKit, m: Int, var name: String, vec: Bool) raises -> ResultArray:
+    """`decomp_kit_out_shape` / `decomp_kit_publish`: kit matrix m's words in a new float32 field (one copy, a device
+    matrix comes down once), shape (rows,) when `vec`, else (rows, cols)."""
+    var count = kit.size(m)
+    var data = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+    if count:
+        kit.copy_out(m, Int(data.unsafe_ptr()))
+    if vec:
+        return ResultArray(name^, MEMBER_F32, 1, count, 0, data^)
+    return ResultArray(name^, MEMBER_F32, 2, kit.nrows(m), kit.ncols(m), data^)
+
+
+def _int_field(var name: String, value: Int) -> ResultArray:
+    """A Python int return (lstsq's rank, solve's singular number) as an int64 scalar field."""
+    var data = List[UInt8](length=8, fill=UInt8(0))
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))[] = Int64(value)
+    return ResultArray(name^, MEMBER_I64, 0, 1, 0, data^)
+
+
+def _resident_x(kit: DKit, b_address: Int, b: _Rhs, n: Int, da: Int, dlu: Int, dp: Int, refine: Bool) raises -> ResultArray:
+    """`_resident_solve` (bindings/linalg_decomp_native_pack.mojo:147-195) on the device factor da / dlu / dp: b's
+    rows rule (a matrix's emptiness first, as `decomp_input`), B up, the solve (LU_FAST_RESIDENT's refinement when
+    `refine`), X down into a new float32 field "x" of b's shape. solve and lu_solve's RESIDENT pair: one body."""
+    if b.vec:
+        if b.rows != n:
+            raise Error("b has " + String(b.rows) + " rows, the factorization has " + String(n))
+    else:
+        _nonempty("b", b.rows, b.cols)
+        if b.rows != n:
+            raise Error("b has " + String(b.rows) + " rows, the factorization has " + String(n))
+    var x_words = List[UInt8](unsafe_uninit_length=max(n * b.cols * 4, 8))
+    ld_resident_solve_run(kit, b_address, Int(x_words.unsafe_ptr()), da, dlu, dp, n, b.cols, refine)
+    if b.vec:
+        return ResultArray(String("x"), MEMBER_F32, 1, n, 0, x_words^)
+    return ResultArray(String("x"), MEMBER_F32, 2, n, b.cols, x_words^)
+
+
+def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
+    """`lu_factor_call` (bindings/linalg_decomp_native_pack.mojo:399-497): the resident route (LU_FAST_RESIDENT /
+    IDN_LU_RESIDENT_PAIR) factors on the device, else the kit's factor; the RESULT keeps what Python's pair keeps
+    (module note, LU_FACTOR'S PAIR): a RESIDENT pair when the device factor is regular, a QFIX pair (the kit's factor
+    regular and LU_QFIX on), else a plain one. One copy of A into the RESULT for a QFIX / RESIDENT pair (Python's pair
+    holds its float32 A, or A on the device), once per call."""
+    var n = q[_I_R0]
+    var m = q[_I_C0]
+    _nonempty("a", n, m)
+    _square(n, m)
+    var kit = _kit(a, q)
+    try:
+        var lu_words = List[UInt8](unsafe_uninit_length=max(n * n * 4, 8))
+        var piv_words = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
+        var lu_at = Int(lu_words.unsafe_ptr())
+        var piv_at = Int(piv_words.unsafe_ptr())
+        var singular = 0
+        var pair = DECOMP_FN_PAIR_PLAIN
+        var sf = kit.flags(DK_HAS_S_FLAGS)
+        var routed = ((sf & 4) != 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0) or (sf & 8) != 0
+        if routed:
+            var info = List[Float32](length=1, fill=Float32(0))
+            var buffers = ld_device_buffers(kit, n)
+            var rc = ld_dev_lu_factor_run(kit, a[_A_IN0], lu_at, piv_at, Int(info.unsafe_ptr()), buffers[0],
+                                          buffers[1], buffers[2], n)
+            if rc < 0:
+                raise Error("a: input must be finite; NaN/inf are unsupported")
+            singular = Int(info[0])
+            if singular == 0:
+                pair = DECOMP_FN_PAIR_RESIDENT  # Python: `_lu_pair(..., dev)`; a singular factor is a plain tuple
+        else:
+            var am = kit.borrow(a[_A_IN0], n, n)
+            var factor = kit.lu(am)
+            singular = factor[2]
+            kit.copy_out(factor[0], lu_at)
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=piv_at), src=_I32P(unsafe_from_address=kit.iaddr(factor[1])),
+                          count=n)
+            if singular == 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0:
+                pair = DECOMP_FN_PAIR_QFIX  # Python: `_lu_pair(lu, piv, <this call's float32 A>, None)`
+        var fields = List[ResultArray]()
+        fields.append(ResultArray(String("lu"), MEMBER_F32, 2, n, n, lu_words^))
+        fields.append(ResultArray(String("piv"), MEMBER_I32, 1, n, 0, piv_words^))
+        fields.append(_int_field(String("singular"), singular))
+        fields.append(_int_field(String("pair"), pair))
+        if pair != DECOMP_FN_PAIR_PLAIN:
+            # the float32 A the factor came from (the core's admitted words: Python's `_qfix_a`, or the words its
+            # device A holds)
+            var a_words = List[UInt8](unsafe_uninit_length=max(n * n * 4, 8))
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(a_words.unsafe_ptr())),
+                          src=_F32P(unsafe_from_address=a[_A_IN0]), count=n * n)
+            fields.append(ResultArray(String("a"), MEMBER_F32, 2, n, n, a_words^))
+        return result_mint(-1, fields^)
+    finally:
+        kit.close()
+
+
+def _pair_words(handle: Int) raises -> Tuple[Int, Int, Int, Int, Int, Int]:
+    """lu_factor's RESULT read in place (core/result_store.mojo `result_at`: no copy, no lock): the addresses of
+    "lu", "piv" and "a" (0 for a plain pair), lu's rows and cols, and the pair's kind. A result of another function
+    (no "pair" field, or fields of other dtypes) is refused in words. Once per call."""
+    var r = result_at(handle)
+    var k = result_field(r, "pair")
+    var fl = result_field(r, "lu")
+    var fp = result_field(r, "piv")
+    if (r[].arrays[k].dtype != MEMBER_I64 or r[].arrays[fl].dtype != MEMBER_F32 or r[].arrays[fl].rank != 2
+            or r[].arrays[fp].dtype != MEMBER_I32 or r[].arrays[fp].rows != r[].arrays[fl].rows):
+        raise Error("TypeError: mojolearn core C API: lu_solve(): lu_and_piv is not a result of lu_factor")
+    var pair = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(r[].arrays[k].data.unsafe_ptr()))[])
+    var a_at = 0
+    if pair != DECOMP_FN_PAIR_PLAIN:
+        a_at = Int(r[].arrays[result_field(r, "a")].data.unsafe_ptr())
+    return (Int(r[].arrays[fl].data.unsafe_ptr()), Int(r[].arrays[fp].data.unsafe_ptr()), a_at,
+            r[].arrays[fl].rows, r[].arrays[fl].cols, pair)
+
+
+def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """`lu_solve_call` (bindings/linalg_decomp_native_pack.mojo:500-561): trans; the pair (lu_factor's RESULT as
+    `lu_and_piv`, or a plain (lu, piv) as the two arrays: module note); the RESIDENT pair's device solve when not
+    transposed and the image routes it; else lu, the pivots, b, the kit's solve with the QFIX pair's refinement step
+    (not transposed, LU_QFIX on); x in b's shape. The RESULT handle is borrowed for the call (the caller does not free
+    it concurrently: the result store's contract)."""
+    var trans = f[0]
+    if not (trans == 0.0 or trans == 1.0 or trans == 2.0):
+        raise Error("trans must be 0, 1 or 2")
+    var transposed = trans != 0.0
+    var by_handle = q[_I_P1] != 0
+    var by_arrays = a[_A_IN0] != 0 or a[_A_IN1] != 0
+    if by_handle and by_arrays:
+        raise Error("TypeError: mojolearn core C API: lu_solve(): give lu_and_piv (lu_factor's result) or the arrays"
+                    + " lu and piv, not both")
+    if not by_handle and not (a[_A_IN0] != 0 and a[_A_IN1] != 0):
+        raise Error("TypeError: lu_solve() missing 1 required positional argument: 'lu_and_piv'")
+    var lu_at = a[_A_IN0]
+    var piv_at = a[_A_IN1]
+    var a_at = 0
+    var n = q[_I_R0]
+    var lu_cols = q[_I_C0]
+    var piv_count = q[_I_R1]
+    var pair = DECOMP_FN_PAIR_PLAIN
+    if by_handle:
+        var words = _pair_words(q[_I_P0])
+        lu_at = words[0]
+        piv_at = words[1]
+        a_at = words[2]
+        n = words[3]
+        lu_cols = words[4]
+        piv_count = n
+        pair = words[5]
+    _nonempty("lu", n, lu_cols)
+    var b = _rhs_shape(q)
+    var kit = _kit(a, q)
+    try:
+        var sf = kit.flags(DK_HAS_S_FLAGS)
+        if pair == DECOMP_FN_PAIR_RESIDENT and not transposed and (sf & 12) != 0:
+            # Python's `lu is dev[3] and piv is dev[4]` branch: the pair's device factor. A, LU and piv go up into
+            # this call's buffers (the kit returns them to the pool at close), then `_resident_solve`
+            var buffers = ld_device_buffers(kit, n)
+            kit.dev_upload(buffers[0], a_at, n * n)
+            kit.dev_upload(buffers[1], lu_at, n * n)
+            kit.dev_upload(buffers[2], piv_at, n)  # int32 words moved as 4-byte words, as the factor left them
+            var resident = List[ResultArray]()
+            resident.append(_resident_x(kit, a[_A_IN2], b, n, buffers[0], buffers[1], buffers[2], (sf & 4) != 0))
+            return result_mint(-1, resident^)
+        var l = kit.borrow(lu_at, n, lu_cols)
+        if piv_count != n or not decomp_piv_valid(_I32P(unsafe_from_address=piv_at), n):
+            raise Error("piv must hold one row index in [0, n) per row")
+        var bm = _rhs(kit, a[_A_IN2], b)
+        if kit.nrows(bm) != n:
+            raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
+        var am = -1
+        if (pair == DECOMP_FN_PAIR_QFIX and not transposed and lu_cols == n
+                and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0):
+            # LU_QFIX: one refinement step, x += LU^-1 (B - A x), on the pair's own float32 A (borrowed as it is)
+            am = kit.borrow(a_at, n, n)
+        var x = ld_lu_solve_run(kit, l, piv_at, bm, 1 if transposed else 0, am)
+        var fields = List[ResultArray]()
+        fields.append(_field(kit, x, String("x"), b.vec))
+        return result_mint(-1, fields^)
+    finally:
+        kit.close()
+
+
+def _solve(a: _IntP, q: _IntP) raises -> Int:
+    """`solve_call` (bindings/linalg_decomp_native_pack.mojo:197-340): gesv (IDN_FLAGS bit 2), else the resident LU
+    pair route (its device solve when the factor is regular), else the kit's factor; then the kit's solve with
+    LU_QFIX's refinement. The singular diagonal number Python warns with is the RESULT's field "singular"."""
+    var n = q[_I_R0]
+    var m = q[_I_C0]
+    _nonempty("a", n, m)
+    var b = _rhs_shape(q)
+    var kit = _kit(a, q)
+    try:
+        var fields = List[ResultArray]()
+        if (kit.flags(DK_HAS_IDN_FLAGS) & 2) != 0:
+            var am = kit.borrow(a[_A_IN0], n, m)
+            _square(n, m)
+            var bm = _rhs(kit, a[_A_IN1], b)
+            if kit.nrows(bm) != n:
+                raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
+            var solved = ld_gesv_run(kit, am, bm)
+            fields.append(_field(kit, solved[0], String("x"), b.vec))
+            fields.append(_int_field(String("singular"), solved[1]))
+            return result_mint(-1, fields^)
+        var sf = kit.flags(DK_HAS_S_FLAGS)
+        var qf = kit.flags(DK_HAS_QFIX_FLAGS)
+        _square(n, m)
+        # the factor's words in this call's own host stores (the door publishes them into Arrays and borrows those)
+        var lu_words = List[Float32](length=n * n, fill=Float32(0))
+        var piv_words = List[Int32](length=n, fill=Int32(0))
+        var lu_at = Int(lu_words.unsafe_ptr())
+        var piv_at = Int(piv_words.unsafe_ptr())
+        var singular = 0
+        var qfix_a = -1
+        var resident = False
+        var da = -1
+        var dlu = -1
+        var dp = -1
+        if ((sf & 4) != 0 and (qf & 4) != 0) or (sf & 8) != 0:
+            # `_lu_factor_resident`: A up once, the factor on the device, LU and piv down
+            var info = List[Float32](length=1, fill=Float32(0))
+            var buffers = ld_device_buffers(kit, n)
+            da = buffers[0]
+            dlu = buffers[1]
+            dp = buffers[2]
+            var rc = ld_dev_lu_factor_run(kit, a[_A_IN0], lu_at, piv_at, Int(info.unsafe_ptr()), da, dlu, dp, n)
+            if rc < 0:
+                raise Error("a: input must be finite; NaN/inf are unsupported")
+            singular = Int(info[0])
+            if singular == 0:
+                resident = True
+        else:
+            var am = kit.borrow(a[_A_IN0], n, n)
+            var factor = kit.lu(am)
+            singular = factor[2]
+            kit.copy_out(factor[0], lu_at)
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=piv_at), src=_I32P(unsafe_from_address=kit.iaddr(factor[1])),
+                          count=n)
+            if singular == 0 and (qf & 4) != 0:
+                qfix_a = am
+        if resident and (sf & 12) != 0:
+            # `_resident_solve`: B up, the solve on the device factor, X down (the one body lu_solve's RESIDENT pair
+            # runs too)
+            fields.append(_resident_x(kit, a[_A_IN1], b, n, da, dlu, dp, (sf & 4) != 0))
+            fields.append(_int_field(String("singular"), singular))
+            _ = len(lu_words)
+            _ = len(piv_words)
+            return result_mint(-1, fields^)
+        var l = kit.borrow(lu_at, n, n)
+        if not decomp_piv_valid(_I32P(unsafe_from_address=piv_at), n):
+            raise Error("piv must hold one row index in [0, n) per row")
+        var bm = _rhs(kit, a[_A_IN1], b)
+        if kit.nrows(bm) != n:
+            raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
+        var refine = qfix_a >= 0 and kit.nrows(qfix_a) == n and kit.ncols(qfix_a) == n and (qf & 4) != 0
+        var x = ld_lu_solve_run(kit, l, piv_at, bm, 0, qfix_a if refine else -1)
+        fields.append(_field(kit, x, String("x"), b.vec))
+        fields.append(_int_field(String("singular"), singular))
+        _ = len(lu_words)  # read by the kit through their addresses: named again past the last read
+        _ = len(piv_words)
+        return result_mint(-1, fields^)
+    finally:
+        kit.close()
+
+
+def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """`lstsq_call` (bindings/linalg_decomp_native_pack.mojo:346-381): a, then b (1-D: `_f32_input`'s words), the
+    rows rule, rcond (None: float32 epsilon times max(M, N)), `ld_lstsq_run`; x, residuals, rank, s."""
+    var m = q[_I_R0]
+    var nn = q[_I_C0]
+    _nonempty("a", m, nn)
+    var b = _rhs_shape(q)
+    if b.vec:
+        if b.rows == 0:
+            raise Error("mojolearn: b is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) while a minimum "
+                        + "of 1 is required.")
+    else:
+        _nonempty("b", b.rows, b.cols)
+    if b.rows != m:
+        raise Error("Incompatible dimensions")
+    # rcond: the union's form word (int 17, a float64 word: 0.0 None, 1.0 a number) and the value (float 0)
+    var given = bitcast[DType.float64](Int64(q[_I_P0])) != 0.0
+    var rcond = f[0] if given else DECOMP_FN_F32_EPS * Float64(max(m, nn))
+    var kit = _kit(a, q)
+    try:
+        var am = kit.borrow(a[_A_IN0], m, nn)
+        var bm = kit.borrow(a[_A_IN1], m, b.cols)
+        var solved = ld_lstsq_run(kit, am, bm, rcond)
+        var fields = List[ResultArray]()
+        fields.append(_field(kit, solved.x, String("x"), b.vec))
+        if solved.resid >= 0:
+            fields.append(_field(kit, solved.resid, String("residuals"), True))
+        else:
+            fields.append(ResultArray(String("residuals"), MEMBER_F32, 1, 0, 0, List[UInt8](length=8, fill=UInt8(0))))
+        fields.append(_int_field(String("rank"), solved.rank))
+        fields.append(_field(kit, solved.s, String("s"), True))
+        return result_mint(-1, fields^)
+    finally:
+        kit.close()
+
+
+def _randomized_svd(a: _IntP, q: _IntP) raises -> Int:
+    """`randomized_svd_call` with `rsvd_params` (bindings/linalg_decomp_native_pack.mojo:75-123,
+    bindings/linalg_decomp_dev_door.mojo:186-212): M (its finite test on the host unless the image tests its device
+    copy, RSVD_FAST_DEVSCAN), the option words, n_components' range, the seed, ONE driver call (XD_RANDOMIZED_SVD);
+    u, s, vt. The normalizer, the counts and the seed's kind are refused by the schema before."""
+    var rows = q[_I_R0]
+    var cols = q[_I_C0]
+    _nonempty("M", rows, cols)
+    var kit = _kit(a, q)
+    try:
+        var devscan = (kit.flags(DK_HAS_S_FLAGS) & 1) != 0
+        if not devscan and not host_all_finite_f32_strided(a[_A_IN0], cols * 4, 4, rows, cols):
+            raise Error("M: input must be finite; NaN/inf are unsupported")
+        var kc = q[_I_P0]
+        var oversamples = q[_I_P1]
+        # n_iter='auto': its spelling form's flag word (int 20), never a value of n_iter
+        var auto_iterations = q[_I_P3] != 0
+        var iterations = 0 if auto_iterations else q[_I_P2]
+        var transpose = (rows < cols) if q[_I_P4] == DECOMP_FN_TRANSPOSE_AUTO else q[_I_P4] != 0
+        if not (1 <= kc and kc <= min(rows, cols)):
+            raise Error("n_components must be in [1, min(n_samples, n_features)]")
+        var seed = q[_I_P6] & 0xFFFFFFFF
+        var params: List[Int] = [rows, cols, kc, oversamples, iterations, Int(auto_iterations), Int(transpose),
+                                 1 if q[_I_P5] != 0 else 0, seed, Int(devscan), -1, -1, -1, -1]
+        var u = List[UInt8](unsafe_uninit_length=max(rows * kc * 4, 8))
+        var s = List[UInt8](unsafe_uninit_length=max(kc * 4, 8))
+        var vt = List[UInt8](unsafe_uninit_length=max(kc * cols * 4, 8))
+        var addresses: List[Int] = [a[_A_IN0], Int(u.unsafe_ptr()), Int(s.unsafe_ptr()), Int(vt.unsafe_ptr())]
+        ld_rsvd_run(kit, addresses, params)
+        _ = len(addresses)
+        var fields = List[ResultArray]()
+        fields.append(ResultArray(String("u"), MEMBER_F32, 2, rows, kc, u^))
+        fields.append(ResultArray(String("s"), MEMBER_F32, 1, kc, 0, s^))
+        fields.append(ResultArray(String("vt"), MEMBER_F32, 2, kc, cols, vt^))
+        return result_mint(-1, fields^)
+    finally:
+        kit.close()
+
+
+def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """`sparse_encode_call` with `_encode_words` (bindings/dict_learning_native_unpack.mojo:143-238): init (when
+    given), X, dictionary, the options each read only where its algorithm reads them, `dl_sparse_encode`; the code
+    into out0."""
+    var kit = _kit(a, q)
+    try:
+        var init = -1
+        if a[_A_IN2] != 0:
+            _nonempty("init", q[_I_R2], q[_I_C2])
+            init = kit.borrow(a[_A_IN2], q[_I_R2], q[_I_C2])
+        _nonempty("X", q[_I_R0], q[_I_C0])
+        var x = kit.borrow(a[_A_IN0], q[_I_R0], q[_I_C0])
+        _nonempty("dictionary", q[_I_R1], q[_I_C1])
+        var d = kit.borrow(a[_A_IN1], q[_I_R1], q[_I_C1])
+        var index = q[_I_P0]
+        var count = 0
+        var reg = Float64(1.0)
+        if index == 2 or index == 3:
+            var has = q[_I_P4] != 0  # n_nonzero_coefs' absent-value flag (int 21)
+            count = dl_encode_budget(has, q[_I_P1] if has else 0, kit.ncols(x), kit.nrows(d))
+        elif q[_I_P5] != 0:  # alpha's absent-value flag (int 22); None is 1.0
+            reg = f[0]
+        var iterations = 0
+        var positive_word = 0
+        var positive_flag = False
+        # positive is float word 1 as given (audit P3-F3b: it was int() for every algorithm, so threshold's
+        # positive=0.5 read False where the door's `Bool(py=positive)` reads True): bool() for 'threshold', int() (with
+        # its NaN / infinity refusals) for the Lasso methods, as `_encode_words`
+        var positive = f[1]
+        if index == 4:
+            positive_flag = positive != 0.0
+        elif index == 0 or index == 1:
+            iterations = q[_I_P2]
+            if positive != positive:
+                raise Error("ValueError: cannot convert float NaN to integer")
+            if positive - positive != 0.0:
+                raise Error("OverflowError: cannot convert float infinity to integer")
+            positive_word = Int(positive)
+        var words = EncodeWords(index, count, reg, iterations, positive_word, positive_flag, False)
+        var gram = Gram(-1)
+        var code = dl_sparse_encode(kit, x, d, words, init, gram)
+        if kit.size(code):
+            kit.copy_out(code, a[_A_OUT0])
+    finally:
+        kit.close()
+    return 0
+
+
+def _jl_min_dim(a: _IntP, f: _F64P) raises -> Int:
+    """`jl_c` (bindings/jl_native_pack.mojo:58-97, bindings/jl_scalar_pyapi_unpack.mojo:99-140): eps, then n_samples,
+    then the bound (`jl_bound`, the one copy) truncated as Python's int() of it, with int()'s refusals of NaN and
+    infinity; written into out0 as a float64 word."""
+    var eps = f[0]
+    var n = f[1]
+    if not (eps > 0.0 and eps < 1.0):
+        raise Error(DECOMP_FN_JL_EPSILON)
+    if n <= 0.0:
+        raise Error(DECOMP_FN_JL_POSITIVE)
+    var bound = jl_bound(eps, n)
+    if bound != bound:
+        raise Error("ValueError: cannot convert float NaN to integer")
+    if bound - bound != 0.0:
+        raise Error("OverflowError: cannot convert float infinity to integer")
+    # a double of magnitude 2**52 or more is already whole; below, int() truncates toward zero
+    var whole = Float64(Int(bound)) if (bound < 4503599627370496.0 and bound > -4503599627370496.0) else bound
+    if a[_A_OUT0] == 0:
+        raise Error("RuntimeError: decomposition functions entry: no frame word for the bound")
+    _F64P(unsafe_from_address=a[_A_OUT0])[] = whole
+    return 0
+
+
+def decomp_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if (na != DECOMP_FN_ADDRESSES or np != DECOMP_FN_INTS or nf != DECOMP_FN_FLOATS or not aa or not pp or not ff
+                or not result):
+            raise Error("RuntimeError: decomposition functions entry: the request layout differs")
+        var a = _IntP(unsafe_from_address=aa)
+        var q = _IntP(unsafe_from_address=pp)
+        var f = _F64P(unsafe_from_address=ff)
+        var word: Int
+        if operation == DECOMP_FN_OP_LU_FACTOR:
+            word = _lu_factor(a, q)
+        elif operation == DECOMP_FN_OP_LU_SOLVE:
+            word = _lu_solve(a, q, f)
+        elif operation == DECOMP_FN_OP_SOLVE:
+            word = _solve(a, q)
+        elif operation == DECOMP_FN_OP_LSTSQ:
+            word = _lstsq(a, q, f)
+        elif operation == DECOMP_FN_OP_RANDOMIZED_SVD:
+            word = _randomized_svd(a, q)
+        elif operation == DECOMP_FN_OP_SPARSE_ENCODE:
+            word = _sparse_encode(a, q, f)
+        elif operation == DECOMP_FN_OP_JL_MIN_DIM:
+            word = _jl_min_dim(a, f)
+        else:
+            raise Error("RuntimeError: unknown decomposition function operation " + String(operation))
+        _IntP(unsafe_from_address=result)[] = word
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
