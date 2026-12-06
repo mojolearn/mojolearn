@@ -241,8 +241,12 @@
           "name": "class_weight",
           "type": "enum",
           "default": null,
+          "pack": {
+            "fit_option": 1
+          },
+          "note": "lane M-TREES: 'balanced' is fit option word 1 (core/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT; the fit keyword feature_importances is option 0); the member makes the row weights from the fit's codes with the door's kernels and rule (core/forest_class_weight.mojo). A dict stays refused on the C path in the reader's words (its labels-matched tail is R1's reader work, C5).",
           "spellings": {
-            "balanced": 0
+            "balanced": 1
           },
           "enum_text": "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
           "kind_texts": [
@@ -253,9 +257,6 @@
             ""
           ],
           "stage": "construct",
-          "c_refused": {
-            "balanced": "NotImplementedError: mojolearn core C API: class_weight='balanced' is not supported yet (the C path takes class codes; weight the rows with sample_weight)"
-          },
           "value": "str|dict|None",
           "doc": "Per-class weights."
         },

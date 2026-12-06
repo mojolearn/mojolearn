@@ -189,8 +189,9 @@
           "type": "enum",
           "default": null,
           "pack": {
-            "slot": 16
+            "fit_option": 1
           },
+          "note": "lane M-TREES: 'balanced' is fit option word 1 (core/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT), no longer ET slot 16: a class-weighted ExtraTrees fit always carries its class weights as row weights, so the fit's request clears slot 16 (core/forest_config_run.mojo `forest_request` `unweighted`, the door's rule); the member makes the rows from the fit's codes (core/forest_class_weight.mojo). A dict stays refused on the C path in the reader's words (R1's C5).",
           "spellings": {
             "balanced": 1
           },
@@ -202,9 +203,6 @@
             "",
             ""
           ],
-          "c_refused": {
-            "balanced": "NotImplementedError: mojolearn core C API: class_weight='balanced' is not supported yet (the C path takes class codes; weight the rows with sample_weight)"
-          },
           "stage": "fit_data",
           "value": "str|dict|None",
           "doc": "Per-class weights, multiplied into sample_weight."

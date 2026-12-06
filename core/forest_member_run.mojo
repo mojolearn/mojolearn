@@ -59,8 +59,10 @@ the estimator's own door; an image with the device scan tests it again);
 y host int32 class codes 0..classes-1 (classifier, `call.classes` >= 2) or a
 float32 target column (regressor); `call.weights` (optional) host float32,
 one per row (finite and non-negative: the caller's admission, as the
-estimator's `admit_weights`), multiplied by nothing (no class_weight: the
-admission keeps the estimator's own doors for it). Refused in words: a
+estimator's `admit_weights`), multiplied by nothing unless the FIT's option
+word FM_OPTION_CLASS_WEIGHT asks `class_weight='balanced'` (lane M-TREES: the
+row weights made from the fit's codes, core/forest_class_weight.mojo; the
+Python doors hand the weighted rows themselves). Refused in words: a
 column index, a device-home view, a nonzero `fit_output`, a multi-column
 y, a weighted score, and on a regressor of the RF layout weights together
 with importances or the out-of-bag outputs (the estimator's own refusal). predict writes int32 codes
@@ -160,6 +162,8 @@ from core.forest_store_transport import forest_store_transport_ref, FOREST_STORE
 from core.arena_cache_run import arena_scope_store_put
 from core.fold_x_word import fold_x_word
 from core.host_parallel import host_widen_index_i64
+from core.class_weight_plan import ClassWeightInputs
+from core.forest_class_weight import forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED
 from core.forest_config_run import ForestConfig, forest_request
 from core.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
@@ -197,6 +201,12 @@ comptime FM_WORD_IMPORTANCES = 10
 #: THE FIT OPTION WORDS (lane CORE-ADMIT): a FIT with MEMBER_FIT_OPTIONS reads `call.params` as these words for
 #: that one fit (`_fit`); a caller without the flag hands none (every caller before it).
 comptime FM_OPTION_IMPORTANCES = 0
+#: THE CLASS-WEIGHT OPTION WORD (lane M-TREES, pass 3): option word 1 of a FIT with MEMBER_FIT_OPTIONS is the
+#: constructor's `class_weight` as the schemas pack it (core/schema/tree.json, forest.json, extra_trees.json:
+#: `"pack": {"fit_option": 1}`, spec C21): FOREST_CW_NONE 0, FOREST_CW_BALANCED 1 (the fit makes the row weights
+#: from its codes, core/forest_class_weight.mojo). A caller that hands the row weights itself (the Python doors,
+#: the ensemble member's `_tree_class_rows`) writes 0 or no option word: nothing changes for it.
+comptime FM_OPTION_CLASS_WEIGHT = 1
 comptime FM_WORD_OOB = 11
 comptime FM_WORD_SLOTS = 12
 comptime FM_HEAD = 13
@@ -1222,6 +1232,18 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             if slot[].et:
                 raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no feature importances")
             importances = True
+    # THE CLASS WEIGHTS (lane M-TREES, FM_OPTION_CLASS_WEIGHT): option word 1 = FOREST_CW_BALANCED, the schemas'
+    # constructor `class_weight='balanced'` packed as a fit option word of every fit of the state (spec C21); the
+    # row weights are made below from this fit's codes (core/forest_class_weight.mojo). One compare per fit.
+    var cw_balanced = False
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > FM_OPTION_CLASS_WEIGHT:
+        var cw = _F64P(unsafe_from_address=call[].params)[FM_OPTION_CLASS_WEIGHT]
+        if cw == Float64(FOREST_CW_BALANCED):
+            cw_balanced = True
+        elif cw != Float64(FOREST_CW_NONE):
+            raise Error("member ABI: the forest member's class-weight option word is 0 or 1")
+    if cw_balanced and not slot[].classifier:
+        raise Error("TypeError: a " + estimator + " regressor takes no class_weight")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     if call[].y.cols != 1:
         raise Error("ValueError: a " + estimator + " member fits one target column")
@@ -1315,6 +1337,20 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             _take_rows_f32(call[].x.data, fold.index, rows, cols, Int(x_fold.unsafe_ptr()))
             x_rows_addr = Int(x_fold.unsafe_ptr())
     var on_device = fold.store_id >= 0
+    # THE CLASS WEIGHTS ('balanced', above): the class rows over this fit's own int32 codes (the call's, or the
+    # fold's gathered ones), then the door's combination with the sample weights by layout
+    # (core/forest_class_weight.mojo module note). Before the ET code cast: the counts read int32 codes.
+    var cw_rows = List[Float32]()
+    var cw_ones = List[Float32]()
+    var cw_product = List[Float32]()
+    if cw_balanced:
+        if y_dev or w_dev:
+            raise Error("NotImplementedError: mojolearn: class_weight='balanced' is computed from host class codes "
+                        + "and host weights; this fit keeps them on the device")
+        var inputs = ClassWeightInputs()
+        var class_rows = forest_class_rows(True, inputs, y_addr, rows, classes, cw_rows)
+        w_addr = forest_weighted_rows(w_addr, class_rows, rows, slot[].et, cw_ones, cw_product)
+        weighted = w_addr != 0
     # The ET classifier reads float32 codes; the cast lives until the launch
     # returns. An image answering XF_CAP_ET_CODES (the ET GPU images; lane
     # vdf-scope-trees3) takes the int32 codes as they are and makes the class
@@ -1411,6 +1447,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
         handle = forest_fit_core(key, slot[].classifier, not column_major, request, device_scan)
     _ = len(codes)
+    _ = len(cw_rows)  # the class-weighted fit read its row weights through these addresses
+    _ = len(cw_ones)
+    _ = len(cw_product)
     _ = len(x_cols)
     _ = len(loop_words)  # written through its address by the fit above
     _ = len(x_fold)
