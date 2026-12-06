@@ -1,0 +1,17 @@
+{
+  "source": "lane N-NLME (pass 3, 2026-12-06): the conformance cases of pharmacometrics.read_nmtran (core/schema/functions/pharmacometrics_nmtran.json). checks/oracle_fixtures/pharmacometrics holds no NM-TRAN fixture (expm, expm_multiply only), so the cases are refusals whose words come from the source Python runs; the specification itself (a JSON text, one data output of bytes, which this case form compares only element by element) is checked against the read_nmtran docstring's example by capi/tests/smoke_p3nlme.h `smoke_p3nlme_nmtran` (a substring of the JSON that the docstring's output fixes).",
+  "cases": [
+    {"function": "pharmacometrics.read_nmtran",
+     "fixture": "bindings/nlme_nmtran_door.mojo:36-38 (_nm_text: a non-str control stream)",
+     "values": [{"key": "control_stream", "kind": "int", "integer": 5}],
+     "refusal": "TypeError: the control stream must be a str: its text, or the path of its file (pass str(path) for a path object)"},
+    {"function": "pharmacometrics.read_nmtran",
+     "fixture": "nlme/nmtran.mojo:3213-3220 (nmtran_parse, which Python's read_nmtran runs: the first required record missing)",
+     "values": [{"key": "control_stream", "kind": "str", "text": "$PROBLEM no other record\n"}],
+     "refusal": "ValueError: NM-TRAN: the control stream has no $INPUT record"},
+    {"function": "pharmacometrics.read_nmtran",
+     "fixture": "nlme/nmtran.mojo:692-693 and :588-593 (nmtran_parse's line split: a text with a '$' that is not a record line, refused with its line and text)",
+     "values": [{"key": "control_stream", "kind": "str", "text": "no record here $"}],
+     "refusal": "ValueError: NM-TRAN line 1: text before the first record [no record here $]"}
+  ]
+}
