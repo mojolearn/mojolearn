@@ -61,7 +61,12 @@ static int f2f_sorted_column(const float *x, int n, int d, int j, double *s) {
     return k;
 }
 
-/* numpy's linear percentile q (0 .. 100) of k sorted values (scikit-learn's np.nanpercentile) */
+/* numpy's linear percentile q (0 .. 100) of k sorted values (scikit-learn's np.nanpercentile). TRACED (audit
+ * afam2-f): the kernel both cases run is x_prep/prims.mojo:171 `quantile_unit` (numpy's `_lerp`: index q/100 (k-1)
+ * over the first CNT sorted non-NaN words, the upper form from g >= 0.5, which differs from this lerp by rounding
+ * only): RobustScaler stage 2 (x_prep/robust_native_run.mojo:142, CNT = the column counts) and SimpleImputer's
+ * median (core/prep_encode_imputer_run.mojo:108, fraction 0.5, CNT = the non-missing counts; the Metal fast
+ * QSELECT route lerps the same two selected ranks, x_prep/fastprep2.mojo:655) */
 static double f2f_percentile(const double *s, int k, double q) {
     double pos = q / 100.0 * (double)(k - 1);
     int lo = (int)floor(pos);
@@ -313,7 +318,13 @@ static void f2f_poly(void) {
 }
 
 /* ---- QuantileTransformer(n_quantiles=12): uniform scores in [0, 1], order kept, the column extremes at 0 and 1,
- * quantiles_ the sorted columns (n_quantiles = rows), references_ 12 even steps, inverse recovers X */
+ * quantiles_ the sorted columns (n_quantiles = rows), references_ 12 even steps, inverse recovers X.
+ * TRACED (audit afam2-f): x_prep/transform.mojo:100 `qt_apply_unit` maps x == quantiles_[0] to 0 and x ==
+ * quantiles_[-1] to 1 exactly (uniform), else 0.5 (interp(x, Q, R) - interp(-x, -Q[::-1], -R[::-1])), scikit-learn's
+ * two-sided np.interp. With every row a quantile (n_quantiles = rows), a value whose sorted occurrences span ranks
+ * a .. b maps to (a + b) / 2 / (rows - 1): equal values map equal (it is a function of x), distinct values keep their
+ * strict order (b of the smaller < a of the larger), and the inverse interp lands inside [a, b], where every
+ * quantile is that value: X back, ties included. Properties of that formula, no stored number. */
 static void f2f_quantile(void) {
     const char *est = "QuantileTransformer";
     const float *x = MOJOLEARN_CONFORMANCE_X;
@@ -749,6 +760,9 @@ static void f2f_variance(void) {
         }
     CHECK(attr_i64(est, state, "n_features_in_") == F2F_D, "VarianceThreshold.n_features_in_");
     OK(mojolearn_member_free(family, state));
+    /* TRACED (audit afam2-f): core/select_member.mojo:615 raises "No feature in X meets the variance threshold " +
+     * `_fixed5`(threshold) (:538: Int(30.0 * 100000 + 0.5) = 3000000 -> "30" "." "00000"), scikit-learn's
+     * "{0:.5f}" text; the variances (about 25, below) all fall under 30, so the fit keeps none */
     f2f_values r = {1, {"threshold"}, {MOJOLEARN_VALUE_FLOAT}, {30.0}, {0}, {NULL}, {NULL}};
     f2f_fit_refused(est, &r, &F2F_SHARED, "No feature in X meets the variance threshold 30.00000");
 }
