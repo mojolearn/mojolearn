@@ -1,6 +1,6 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
+. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or 1 -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j; one thread per unit)
 # Compile the KX unit of the nonlinear mixed-effects family (the extended width MKX: FO / FOCE / FOCEI / SAEM fits,
 # predict, simulate; lane nlme-light-1, nlme/unit_abi.mojo). IDENTICAL only: any other MOJOLEARN_NUMERIC_MODE exits
 # 2 (bindings/mojolearn/_backend.py `_IDENTICAL_ONLY`). The flags are bindings/build_nlme.sh's.

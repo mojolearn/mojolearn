@@ -12,8 +12,8 @@ fi
 # N = MOJOLEARN_COMPILE_SLOTS (default 2; Andrew 2026-10-28: protect the Mac). Every lane subagent
 # wraps its mojo builds in this so at most N compile at once.
 # The laptop's compile rule (AGENTS.md: -j 1 and MOJOLEARN_COMPILE_JOBS=1) lives here and only here: on macOS an
-# unset MOJOLEARN_COMPILE_JOBS becomes 1. Elsewhere it is left unset, so bindings/compile_jobs.sh gives a rented
-# Linux build box every core it pays for (Andrew 2026-11-05, HARD RULE "use 100 percent of rented CPU").
+# unset MOJOLEARN_COMPILE_JOBS becomes 1. Elsewhere it is left unset and bindings/compile_jobs.sh gives 1 as well
+# (one compiler thread per unit everywhere, Andrew 2026-12-06); a rented box fills its cores with units side by side.
 if [ "$(uname -s)" = Darwin ] && [ -z "${MOJOLEARN_COMPILE_JOBS:-}" ]; then
   export MOJOLEARN_COMPILE_JOBS=1
 fi
