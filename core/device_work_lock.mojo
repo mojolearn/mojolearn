@@ -168,13 +168,18 @@ def _guest_take(rec: _Words, me: Int64) -> Bool:
     return False
 
 
+@always_inline
 def device_work_take(at: Int) -> Int:
     """Take the calling thread's device lock of the table at `at` (0: nothing,
-    a CPU route) and answer the token `device_work_give` takes (0: nothing
-    taken). Re-entrant on the owning thread; a guest of a lent lock while the
-    owner's host split runs (module note)."""
+    a CPU route: one compare, inlined) and answer the token `device_work_give`
+    takes (0: nothing taken). Re-entrant on the owning thread; a guest of a
+    lent lock while the owner's host split runs (module note)."""
     if at == 0:
         return 0
+    return _take(at)
+
+
+def _take(at: Int) -> Int:
     var words = _Words(unsafe_from_address=at)
     var me = _me()
     var rec = _record(words, me)
@@ -197,11 +202,17 @@ def device_work_take(at: Int) -> Int:
         return Int(rec)
 
 
+@always_inline
 def device_work_give(token: Int):
-    """Give back what `device_work_take` answered (0: nothing). The last level
-    of an owner frees the record; a guest's last level frees the guest word."""
+    """Give back what `device_work_take` answered (0: nothing, one compare,
+    inlined). The last level of an owner frees the record; a guest's last
+    level frees the guest word."""
     if token == 0:
         return
+    _give(token)
+
+
+def _give(token: Int):
     if (token & 1) != 0:
         var rec = _Words(unsafe_from_address=token - 1)
         if rec[_GUEST_DEPTH] > 0:
@@ -228,13 +239,16 @@ struct DeviceWorkHold(Movable):
 
     var token: Int
 
+    @always_inline
     def __init__(out self, at: Int):
         self.token = device_work_take(at)
 
+    @always_inline
     def give(mut self):
         device_work_give(self.token)
         self.token = 0
 
+    @always_inline
     def __del__(deinit self):
         device_work_give(self.token)
 
