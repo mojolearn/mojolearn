@@ -372,15 +372,15 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     try:
         var am = kit.borrow(a[_A_IN0], m, nn)
         var bm = kit.borrow(a[_A_IN1], m, b.cols)
-        var out = ld_lstsq_run(kit, am, bm, rcond)
+        var solved = ld_lstsq_run(kit, am, bm, rcond)
         var fields = List[ResultArray]()
-        fields.append(_field(kit, out.x, String("x"), b.vec))
-        if out.resid >= 0:
-            fields.append(_field(kit, out.resid, String("residuals"), True))
+        fields.append(_field(kit, solved.x, String("x"), b.vec))
+        if solved.resid >= 0:
+            fields.append(_field(kit, solved.resid, String("residuals"), True))
         else:
             fields.append(ResultArray(String("residuals"), MEMBER_F32, 1, 0, 0, List[UInt8](length=8, fill=UInt8(0))))
-        fields.append(_int_field(String("rank"), out.rank))
-        fields.append(_field(kit, out.s, String("s"), True))
+        fields.append(_int_field(String("rank"), solved.rank))
+        fields.append(_field(kit, solved.s, String("s"), True))
         return result_mint(-1, fields^)
     finally:
         kit.close()

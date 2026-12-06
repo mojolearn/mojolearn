@@ -133,16 +133,16 @@ def _int_list(address: Int, count: Int, what: String) raises -> List[Int]:
     """`_int_list` of the door (bindings/x_fft_door.mojo:113-122) over the float64 elements the schema lent: each
     element `operator.index` would take (a whole number), refused in the door's words otherwise. (A C number list
     does not say whether an element was a bool: DOUBT 4.)"""
-    var out = List[Int]()
+    var found = List[Int]()
     if address == 0 or count <= 0:
-        return out^
+        return found^
     var values = _F64P(unsafe_from_address=address)
     for i in range(count):  # driver-loop: over the caller's axes / lengths (at most the array's rank)
         var v = values[i]
         if v != v or v - v != 0.0 or Float64(Int(v)) != v:
             raise Error("TypeError: mojolearn.fft: " + what + " must be an integer, got " + schema_float_repr(v))
-        out.append(Int(v))
-    return out^
+        found.append(Int(v))
+    return found^
 
 
 struct _FftInput(Movable):
