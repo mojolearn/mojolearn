@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """RUN of `rank_genes_groups` (lane sc-stats-1, 2026-11-28): the typed requests and the stage builders of its
-x_prep programs (units in x_prep/markers.mojo).
+x_prep programs (units in x_prep/markers.mojo). Moved unchanged from bindings/prep_markers_run.mojo (lane P3-F2a,
+2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md Q11: no file outside bindings/ imports bindings/), so the C library's
+typed entry x_prep/prep_fn_entry.mojo runs the same builders; the door imports it from here.
 
 The door (bindings/prep_markers_native_door.mojo) is UNPACK (the label codes, X dense or CSR, the method words),
 then ONE program built here (`marker_stage`) and run, then PACK. No builder reads a field, a mode or an entry

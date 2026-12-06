@@ -334,7 +334,7 @@ def _row_order_emit(mut prog: EncProgram, n: Int, codes: Int, groups: Int, start
 def gene_blocks_begin(mut prog: EncProgram, x: SpInput, codes_owner: Int, groups: Int) -> GeneBlocks:
     """X, the group codes (`codes_owner` < 0: one group, the rows in order) and the row order, each recorded
     once for every gene block of this program; G is one work block the gene blocks reuse in turn. One builder for
-    the column statistics here and for rank_genes_groups (bindings/prep_markers_run.mojo), which gives its own
+    the column statistics here and for rank_genes_groups (x_prep/prep_markers_run.mojo), which gives its own
     block width (`gene_blocks_begin_width`)."""
     return gene_blocks_begin_width(prog, x, codes_owner, groups, sp_chunk_width(x.n, x.d))
 

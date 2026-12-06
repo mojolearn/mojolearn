@@ -11,7 +11,7 @@ The units run in the prep lane's program model (x_prep/common.mojo): one source,
 per unit, the host column runs the same function over its pool, so CPU == GPU bit for bit by construction. Each
 unit's loops run in ascending order and that order is the fold order on every column.
 
-A chunk program (bindings/prep_markers_run.mojo) covers the genes [c0, c0 + dc):
+A chunk program (x_prep/prep_markers_run.mojo) covers the genes [c0, c0 + dc):
 
   the block     the group starts START (K + 1 int words), the row order PERM and the chunk's values in group
                 order, gene-major, G[c * n + pos] = canon(X[PERM[pos], c0 + c]): the count-data lane's block

@@ -30,8 +30,8 @@ from core.prep_scprep_run import sp_chunk_width
 from bindings.prep_encode_native_door import EncProg, _take2, _default_mode
 from bindings.family_common_array_pack import _xc_array
 from bindings.x_cluster_out_pyapi_pack import _py_array
-from bindings.prep_markers_run import MarkerRun, marker_stage, marker_rows_out, MARKER_WILCOXON, MARKER_T_TEST
-from bindings.prep_markers_run import MARKER_T_TEST_OV, marker_pvalues, marker_compact_rows
+from x_prep.prep_markers_run import MarkerRun, marker_stage, marker_rows_out, MARKER_WILCOXON, MARKER_T_TEST
+from x_prep.prep_markers_run import MARKER_T_TEST_OV, marker_pvalues, marker_compact_rows
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
