@@ -1273,7 +1273,8 @@ def output_rank(o):
         return 0
     if o.get("shape") is None:
         # (W2-GEN: an entry output with no shape, or a shape_of output: its rank is the call's)
-        return "any" if o.get("entry") or "shape_of" in o else 1
+        # (and a per_item output's: its item's rank)
+        return "any" if o.get("entry") or "shape_of" in o or "per_item" in o else 1
     rank = shape_dims(o["shape"])[0]
     return "any" if rank == RANK_ANY else rank
 

@@ -1,7 +1,7 @@
 {
   "module": "model_selection",
   "source": "lane P3-F8 FN-MSEL (pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row F8, section 4). bindings/mojolearn/model_selection.py: split_descriptor :144, default_folds :212, check_cv :1086, train_test_split :1138, get_scorer_names :1328, get_scorer :1344 (make_scorer :1235 is the SPEC estimator of core/schema/scorer.json). The doors: bindings/model_selection_native_door.mojo :346-349, :399-417, :438-440, :478-488; bindings/msel_split_door.mojo `msel_default_folds` :528, `msel_check_cv` :1388, `msel_train_test_split` :1459; bindings/msel_cv_door.mojo `msel_split_descriptor` :1026; bindings/msel_common_door.mojo `msel_get_scorer` :892. ONE typed entry: core/msel_fn_entry.mojo (mojolearn.msel.functions.v1; its module note gives every request word), routed by core/function_rows_f8.mojo.",
-  "note": "Rows on SHARED NEEDS of p3-f8-RESULT.md: R1-F8a (a handle value packs its handle: check_cv cv, get_scorer scoring, split_descriptor estimator / cv), F0/R2-F8c (an output bound 'n * k': default_folds train), F0/R2-F8d (TEXT outputs: get_scorer_names, split_descriptor). train_test_split's Python def takes *arrays: its C form takes X and y (its `python` is the public path, so GEN does not read the def) until the ARRAY LIST need of audit-p3-f8-RESULT.md (R2-F8e' / F0-F8e': any number of arrays, each piece in its own dtype and rank) lands; the entry serves that form already (core/msel_fn_entry.mojo MSEL_FN_LIST_SLOT).",
+  "note": "Rows on SHARED NEEDS of p3-f8-RESULT.md: R1-F8a (a handle value packs its handle: check_cv cv, get_scorer scoring, split_descriptor estimator / cv), F0/R2-F8c (an output bound 'n * k': default_folds train), F0/R2-F8d (TEXT outputs: get_scorer_names, split_descriptor). train_test_split's Python def takes *arrays (its `python` is the public path, so GEN does not read the def): its C form is THE ARRAY LIST of audit-p3-f8-RESULT.md R2-F8e' / F0-F8e' (\"arrays\", address 8, core/msel_fn_entry.mojo MSEL_FN_LIST_SLOT; outputs per_item); the entry's X / y words branch goes with it (W2-CORE). check_cv y and train_test_split stratify take \"labels\" (F0-F8f: a TEXTS value coded to int32 by the call).",
   "functions": [
     {
       "name": "split_descriptor",
@@ -77,7 +77,7 @@
       "dims": {"n": {"int": 0}, "k": {"int": 7}},
       "texts": [{"param": "random_state", "address": 1, "length": {"int": 6}}],
       "arrays": [
-        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 1}, "shape": "[n] or [n,k]", "optional": true, "pack": {"address": 0}, "doc": "Targets, read only to decide whether to stratify (integer labels, or whole-number floats; every value of a 2-D y, as the door's flattened check)."}
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64", "labels"], "dtype_pack": {"int": 1}, "shape": "[n] or [n,k]", "optional": true, "pack": {"address": 0}, "doc": "Targets, read only to decide whether to stratify (integer labels, or whole-number floats; every value of a 2-D y, as the door's flattened check)."}
       ],
       "params": [
         {"name": "cv", "type": "cv", "default": 5, "pack": {"int": 2}, "min": {"value": 2, "inclusive": true, "text": "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits={repr}."}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: check_cv(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute", "TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute", "TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute", ""], "stage": "construct", "value": "int|estimator|None", "doc": "The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library."},
@@ -94,16 +94,15 @@
     {
       "name": "train_test_split",
       "python": "model_selection.train_test_split",
-      "doc": "Split X (and y) into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.",
-      "signature": ["X", "y", "*", "test_size", "train_size", "random_state", "shuffle", "stratify", "device"],
+      "doc": "Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.",
+      "signature": ["arrays", "*", "test_size", "train_size", "random_state", "shuffle", "stratify", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.msel.functions.v1", "operation": 1, "host": "core/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
-      "dims": {"n": {"int": 0}, "d": {"int": 1}, "o": {"int": 7}},
+      "dims": {"n": {"int": 0}, "d": null},
       "mismatch_text": "Found input variables with inconsistent numbers of samples: [{expected}, {got}]",
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n] or [n,d]", "pack": {"address": 0}, "doc": "The first array (Python's *arrays[0])."},
-        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 5}, "shape": "[n] or [n,o]", "optional": true, "pack": {"address": 1}, "doc": "The second array (Python's *arrays[1]), or none."},
-        {"name": "stratify", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 6}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Class labels to stratify by; requires shuffle=True."}
+        {"name": "arrays", "role": "data", "list": true, "min_items": 1, "min_text": "At least one array required as input", "mismatch_text": "Found input variables with inconsistent numbers of samples: {lengths}", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 8}, "doc": "Python's *arrays: the ARRAY LIST (the key given once per array, in order); every array has the same rows and is split in its own dtype and rank."},
+        {"name": "stratify", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64", "labels"], "dtype_pack": {"int": 6}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Class labels to stratify by (numbers, or texts); requires shuffle=True."}
       ],
       "params": [
         {"name": "test_size", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"12": 0}}, {"accept": "int", "words": {"12": 1, "13": "value"}}, {"accept": "float", "words": {"12": 2, "13": "value"}}, {"accept": "bool", "words": {"12": 3}}, {"accept": "text", "words": {"12": 3}}], "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "float|int|None", "doc": "Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None."},
@@ -113,11 +112,9 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "X_train", "kind": "data", "dtype": "F64", "shape": "[n,d]", "pack": {"address": 3}, "capacity": {"int": 8}, "bound": "n", "count": {"output": "counts", "at": 0}, "doc": "X's training rows (float64; a vector X comes back as one column)."},
-        {"name": "X_test", "kind": "data", "dtype": "F64", "shape": "[n,d]", "pack": {"address": 4}, "capacity": {"int": 9}, "bound": "n", "count": {"output": "counts", "at": 1}, "doc": "X's test rows."},
-        {"name": "y_train", "kind": "data", "dtype": "F64", "shape": "[n,o]", "pack": {"address": 5}, "capacity": {"int": 10}, "bound": "n", "count": {"output": "counts", "at": 2}, "doc": "y's training rows (no rows when y is not given)."},
-        {"name": "y_test", "kind": "data", "dtype": "F64", "shape": "[n,o]", "pack": {"address": 6}, "capacity": {"int": 11}, "bound": "n", "count": {"output": "counts", "at": 3}, "doc": "y's test rows."},
-        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 7}, "elements": 4, "hidden": true, "doc": "The rows of the four outputs."}
+        {"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n", "count": {"output": "counts", "at": 0}, "doc": "Each array's training rows, in its own dtype and rank (fields arrays_train_<i>, in the arrays' order)."},
+        {"name": "test", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n", "count": {"output": "counts", "at": 1}, "doc": "Each array's test rows (fields arrays_test_<i>)."},
+        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 7}, "elements": 4, "hidden": true, "doc": "The training row count, the test row count (words 2 and 3 unused with the array list)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

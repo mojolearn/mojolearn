@@ -90,7 +90,10 @@ READ_CODES = {"SCHEMA_IGNORED": 0, "SCHEMA_TRUTHY": 1, "SCHEMA_NUMBER": 2, "SCHE
 READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "default_estimator", "fitted",
                               "prefit_when"},
                 "estimator_list": {"roles", "needs", "role_text", "need_texts", "named", "allow"},
-                "param_grid": {"distributions"}, "scorer": {"multi"}, "cv": set(), "program": set(),
+                # (W2-GEN, p3-f2a S8 / V3 validation: a function's cv param refuses a specification of another role in
+                # the class's words: core/member_schema.mojo reads p.est_roles on a CV param; its handle travels by the
+                # param's {"int": k} pack, audit-p3-f8 R1-F8a')
+                "param_grid": {"distributions"}, "scorer": {"multi"}, "cv": {"roles", "role_text"}, "program": set(),
                 # audit-p3-n-mixbayes R2-B / R1-B (W2-GEN): a hook whose value may be a specification's handle reads
                 # it itself (value.nested): its roles are emitted as an estimator's (`reading_lines`); the manifest
                 # says "reading": "hook" only for such a hook (`manifest_reading`)
