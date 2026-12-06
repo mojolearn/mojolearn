@@ -948,9 +948,13 @@
       "route_words": [1, 2, 3],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null,
-         "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-         "enum_text": "numeric_mode must be fast, identical or None",
-         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit_xy", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "fit_xy", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "n_neighbors", "type": "number", "truncate": true, "default": 5, "none": -1, "pack": {"word": 4},
          "exclusive_with": {"param": "radius", "both_text": "Both n_neighbors and radius are provided. Use Isomap(radius={radius_str}, n_neighbors=None) if intended to use radius-based neighbors", "neither_text": "Isomap: one of n_neighbors and radius must be set"},
          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
@@ -997,11 +1001,7 @@
         {"name": "neighbors_algorithm", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "str", "doc": "Accepted for scikit-learn compatibility; the neighbor search is exact."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
-         "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."},
-        {"name": "device", "type": "device", "default": null,
-         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
-         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "fit", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+         "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
@@ -1027,9 +1027,13 @@
       "route_words": [1, 2, 3, 12, 13, 14],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null,
-         "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-         "enum_text": "numeric_mode must be fast, identical or None",
-         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit_xy", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "fit_xy", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "method", "type": "enum", "default": "standard", "pack": {"word": 4},
          "spellings": {"standard": 0, "ltsa": 1, "hessian": 2, "modified": 3},
          "enum_text": "LocallyLinearEmbedding: unrecognized method {repr}",
@@ -1072,11 +1076,7 @@
         {"name": "neighbors_algorithm", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "str", "doc": "Accepted for scikit-learn compatibility; the neighbor search is exact."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
-         "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."},
-        {"name": "device", "type": "device", "default": null,
-         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
-         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "fit", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+         "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
@@ -1101,9 +1101,13 @@
       "route_words": [1, 2, 3],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null,
-         "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-         "enum_text": "numeric_mode must be fast, identical or None",
-         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit_xy", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "fit_xy", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "metric", "type": "manifold_metric", "default": "euclidean", "p_default": 2, "params_param": "metric_params", "who": "MDS",
          "pack": {"word": 4}, "power_word": 5,
          "spellings": {"precomputed": -2, "euclidean": -1, "l2": 0, "manhattan": 1, "cityblock": 1, "l1": 1, "chebyshev": 2, "infinity": 2, "cosine": 4},
@@ -1143,11 +1147,7 @@
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; ignored."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
-         "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."},
-        {"name": "device", "type": "device", "default": null,
-         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
-         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "fit", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+         "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
@@ -1172,9 +1172,13 @@
       "route_words": [1, 2, 3],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null,
-         "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
-         "enum_text": "numeric_mode must be fast, identical or None",
-         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit_xy", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "fit_xy", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "metric", "type": "manifold_metric", "default": "euclidean", "p_default": 2, "params_param": "metric_params", "who": "ClassicalMDS",
          "pack": {"word": 4}, "power_word": 5,
          "spellings": {"precomputed": -2, "euclidean": -1, "l2": 0, "manhattan": 1, "cityblock": 1, "l1": 1, "chebyshev": 2, "infinity": 2, "cosine": 4},
@@ -1187,11 +1191,7 @@
          "stage": "fit_xy", "value": "dict|None", "doc": "Extra metric arguments; only {'p': value} is carried."},
         {"name": "n_components", "type": "number", "truncate": true, "default": 2, "pack": {"word": 6},
          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-         "stage": "fit_xy", "value": "int", "doc": "Embedding dimension."},
-        {"name": "device", "type": "device", "default": null,
-         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
-         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "fit", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+         "stage": "fit_xy", "value": "int", "doc": "Embedding dimension."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
@@ -1258,5 +1258,5 @@
       ]
     }
   ],
-  "stages": "IncrementalPCA: X, then batch_size, n_components, numeric_mode (fit_xy); whiten is read per query in Python (fit here). NMF: X (finite deferred to the kernel), then beta_loss, solver, n_components, init, random_state, numeric_mode, alpha_W, alpha_H, l1_ratio, max_iter, shuffle, tol (fit_xy). Random projections: numeric_mode (fit), X, n_components, eps ('auto' only), density, compute_inverse_components, random_state (fit_xy); the density range and the 'auto' JL bound against n_samples are the member's fit. FastICA: numeric_mode (fit), X, the 2-sample minimum, then algorithm, whiten, n_components, fun, fun_args, w_init / random_state, max_iter, tol (fit_data). FactorAnalysis: svd_method, rotation, numeric_mode (fit), X, n_components, max_iter, noise_variance_init, tol (fit_xy). Dictionary learners: numeric_mode, fit_algorithm / method, transform_algorithm, callback (fit), X, then the fit's numbers (fit_xy); the coding options (transform_*, positive_code, split_sign) are read again at each query by the Python door. MinCovDet / EllipticEnvelope: contamination (fit, EllipticEnvelope only), numeric_mode (fit), X, the sample minimum, random_state, support_fraction, assume_centered (fit_data). LDA: learning_method (fit), X, then n_components, random_state, numeric_mode, the run's numbers (fit_xy). Isomap / LLE / MDS / ClassicalMDS: numeric_mode (fit), X, then the plan's checks (fit_xy); device is read by the route at fit (these classes store it unchecked at construction). ALS: numeric_mode (fit), user_items, then alpha, random_state, factors, use_cg, cg_steps (with use_cg), iterations, calculate_training_loss, regularization (fit_xy). device: construct for the `_DeviceDoor` classes (bindings/mojolearn/_decomp_common.py `_device_set`), fit for the others."
+  "stages": "IncrementalPCA: X, then batch_size, n_components, numeric_mode (fit_xy); whiten is read per query in Python (fit here). NMF: X (finite deferred to the kernel), then beta_loss, solver, n_components, init, random_state, numeric_mode, alpha_W, alpha_H, l1_ratio, max_iter, shuffle, tol (fit_xy). Random projections: numeric_mode (fit), X, n_components, eps ('auto' only), density, compute_inverse_components, random_state (fit_xy); the density range and the 'auto' JL bound against n_samples are the member's fit. FastICA: numeric_mode (fit), X, the 2-sample minimum, then algorithm, whiten, n_components, fun, fun_args, w_init / random_state, max_iter, tol (fit_data). FactorAnalysis: svd_method, rotation, numeric_mode (fit), X, n_components, max_iter, noise_variance_init, tol (fit_xy). Dictionary learners: numeric_mode, fit_algorithm / method, transform_algorithm, callback (fit), X, then the fit's numbers (fit_xy); the coding options (transform_*, positive_code, split_sign) are read again at each query by the Python door. MinCovDet / EllipticEnvelope: contamination (fit, EllipticEnvelope only), numeric_mode (fit), X, the sample minimum, random_state, support_fraction, assume_centered (fit_data). LDA: learning_method (fit), X, then n_components, random_state, numeric_mode, the run's numbers (fit_xy). Isomap / LLE / MDS / ClassicalMDS: X (bindings/manifold_native_pack.mojo :118 `manifold_input`), then the route (bindings/member_xdecomp_boundary_door.mojo `_mani_binding` -> `estimator_binding_routed`: numeric_mode by `_selected_mode`, 'ValueError: numeric_mode must be fast, identical or None', then device, bindings/estimator_binding_pyapi_door.mojo :76, :102), then the plan's checks: all fit_xy (audit lane afam1-e: numeric_mode and device were at stage fit, before X, with the decomp kit's unprefixed text; these classes store device unchecked at construction). ALS: numeric_mode (fit), user_items, then alpha, random_state, factors, use_cg, cg_steps (with use_cg), iterations, calculate_training_loss, regularization (fit_xy). device: construct for the `_DeviceDoor` classes (bindings/mojolearn/_decomp_common.py `_device_set`), fit for the others."
 }
