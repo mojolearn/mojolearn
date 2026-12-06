@@ -697,7 +697,9 @@ def mlp_fit[E: Exec](
     # the gradient seed p - y at the logits (OP_MLP_ROWLOSS / the loss block)
     var dlogits = ex.alloc(bs * O)
     var yb = ex.alloc(bs * O)
-    var yc = ex.alloc(bs) if expand else dummy_ptr()  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
+    var yc = dummy_ptr()  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
+    if expand:
+        yc = ex.alloc(bs)
     # Lane ag-pass5-composed (PASS5_IDEAS idea 6), AUTOGRAD_GATHER_EPOCH: when
     # the permuted copy of X and y fits (autograd/data.mojo
     # gather_epoch_fits, a memory rule), one gather per epoch writes it and
@@ -789,7 +791,9 @@ def mlp_fit[E: Exec](
                 gx.p1 = didx
                 gx.p2 = acts[0]
                 gx.p3 = dY
-                gx.p4 = yc if expand else yb
+                gx.p4 = yb
+                if expand:  # an if, never a pointer ternary
+                    gx.p4 = yc
                 gx.i0 = B
                 gx.i1 = D
                 gx.i2 = off

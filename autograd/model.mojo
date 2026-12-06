@@ -2903,7 +2903,9 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                     gx.p1 = didx
                     gx.p2 = xb
                     gx.p3 = dY
-                    gx.p4 = yc if expand else yb
+                    gx.p4 = yb
+                    if expand:  # an if, never a pointer ternary
+                        gx.p4 = yc
                     gx.i0 = B
                     gx.i1 = D
                     gx.i2 = off
