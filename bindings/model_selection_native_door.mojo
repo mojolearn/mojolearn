@@ -14,6 +14,7 @@ from bindings.msel_common_door import msel_get_scorer, msel_score, msel_admit, m
 from bindings.msel_scorer_native_door import msel_metric_plan, msel_scorer_call, msel_scorer_create
 from bindings.msel_estimator_native_door import (
     msel_estimator_call, msel_estimator_plan, msel_native_clone, MSEL_MEMBER_ONLY_OWN_WORDS,
+    msel_native_set_params, msel_planned_call,
 )
 from bindings.msel_member_units_door import msel_member_fit_in_place, msel_member_fit_weighted
 from bindings.member_set_door import member_held_open_or_raise, member_held_run_or_raise, member_held_close
@@ -269,8 +270,22 @@ def msel_operation(model: PythonObject, operation: String, args: PythonObject,
         # operation (`scorer_predict_operation`), as the native scorers do.
         var internal = len(args) > 3 and args[3] is PythonObject(True)
         var keywords = args[2] if len(args) > 2 else PythonObject(None)
+        var method = String(args[0])
+        if method == "set_params" and keywords is None and len(args[1]) == 1:
+            # `est.set_params(params)` of an owner's inner estimator (a conformal wrapper's quantile clones,
+            # bindings/conformal_estimator_door.mojo `est_set_params`): a plan without a set_params recipe (the
+            # exact-constructor plans: QuantileRegressor and the linear family) is set as model selection sets a
+            # candidate (`msel_native_set_params`: stored-field assignment, a native initializer, a forest's own
+            # setter), where it was refused "'QuantileRegressor' object has no attribute 'set_params'". A plan
+            # with a recipe takes it as before; the plan is read once (msel_planned_call skips the second read).
+            # Here, not in msel_estimator_call: msel_native_set_params calls msel_estimator_call (AGENTS.md
+            # part 6, no mutual recursion on the bindings' import path).
+            var plan = msel_estimator_plan(model, context)
+            if not py_contains(plan["methods"], PythonObject("set_params")):
+                return msel_native_set_params(model, args[1][0], context)
+            return msel_planned_call(model, plan, method, args[1], context)
         try:
-            return msel_estimator_call(model, String(args[0]), args[1], context, internal, keywords)
+            return msel_estimator_call(model, method, args[1], context, internal, keywords)
         except e:
             # lane w3f3-b: a member-only plan's fit, a search's score (the
             # words are raised only on a member-only plan's miss path)
