@@ -194,7 +194,10 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                 fit_case(m, c);
                 (void)m.fitted_digest();
             },
-            "digest_ exists in identical mode only", est + ": no digest in fast mode");
+            // the core's whole words (core/member_digest.mojo `member_digest_hex`; capi/tests/capi_smoke.c asserts them)
+            "AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a fast "
+            "model has no digest",
+            est + ": no digest in fast mode");
     } else if (c.digest) {
         check::expect_ok(
             __LINE__,
@@ -286,8 +289,13 @@ int main(int argc, char **argv) {
     for (std::size_t k = shard; k < conformance::skipped.size(); k += count) {
         const conformance::Skipped &s = conformance::skipped[k];
         if (!s.refused_by_name) continue;
-        check::expect_error(__LINE__, [&] { Estimator m(s.estimator); }, "",
-                            std::string(s.estimator) + ": refused by name");
+        if (s.text != nullptr) {
+            check::expect_error(__LINE__, [&] { Estimator m(s.estimator); }, s.text,
+                                std::string(s.estimator) + ": refused by name in its c_pending words");
+        } else {
+            check::expect_refused(__LINE__, [&] { Estimator m(s.estimator); },
+                                  std::string(s.estimator) + ": refused by name (no route in this library)");
+        }
     }
     return check::summary("conformance");
 }

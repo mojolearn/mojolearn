@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "conformance_generated.hpp"
 #include "mojolearn/estimators.hpp"
 
 using mojolearn::Error;
@@ -65,7 +66,9 @@ void ownership() {
     mojolearn::KMeans b(std::move(a));
     CHECK(!a.valid() && a.handle() == 0);
     CHECK(b.handle() == ha);
-    check::expect_error(__LINE__, [&] { (void)a.fitted_digest(); }, "is empty", "a moved-from model refuses calls");
+    check::expect_error(__LINE__, [&] { (void)a.fitted_digest(); },
+                        "ValueError: mojolearn: this KMeans model is empty (moved from or reset): it has no core state",
+                        "a moved-from model refuses calls");
 
     // move assignment frees the old state of its target
     mojolearn::KMeans c;
@@ -102,16 +105,27 @@ void errors() {
         CHECK(e.kind() == "TypeError");
         CHECK(e.code() != 0);
     }
-    // a value of the wrong kind travels as given (3.5 is a float) and the core refuses it in its words at its stage
-    mojolearn::KMeans::Params p;
-    p.n_clusters = 3.5;
-    check::expect_error(
-        __LINE__,
-        [&] {
-            mojolearn::KMeans km(p);
-            km.fit(Input(kX.data(), kRows, kCols));
-        },
-        "n_clusters", "a float n_clusters is refused by the core");
+    // a value of the wrong kind travels as given and the core refuses it at its stage with the WHOLE text of the
+    // conformance table (capi/tests/conformance.json, KMeans' refusal case), never a substring
+    bool found = false;
+    for (const conformance::Case &c : conformance::cases()) {
+        if (std::string(c.estimator) != "KMeans" || !c.has_refusal) continue;
+        found = true;
+        const Keywords bad{{c.param, c.value}};
+        if (std::string(c.stage) == "construct") {
+            check::expect_error(__LINE__, [&] { mojolearn::Estimator m("KMeans", bad); }, c.text,
+                                "KMeans' construct refusal, whole");
+        } else {
+            check::expect_error(
+                __LINE__,
+                [&] {
+                    mojolearn::Estimator m("KMeans", bad);
+                    m.fit(Input(kX.data(), kRows, kCols));
+                },
+                c.text, "KMeans' fit refusal, whole");
+        }
+    }
+    CHECK(found);
 }
 
 void views_and_copies() {
@@ -122,8 +136,8 @@ void views_and_copies() {
     const MatrixView<const float> view(kX, kRows, kCols);
     const Input x(view);
     CHECK(x.data() == static_cast<const void *>(kX.data()) && x.rows() == kRows && x.cols() == kCols);
-    check::expect_error(__LINE__, [&] { (void)MatrixView<const float>(kX, 5, 5); }, "ValueError",
-                        "a view larger than its buffer");
+    check::expect_error(__LINE__, [&] { (void)MatrixView<const float>(kX, 5, 5); },
+                        "ValueError: mojolearn: a buffer of 36 elements viewed as 5 x 5", "a view larger than its buffer");
 
     // the same values as float32 row-major (read as they are) and as float64 column-major (cast once by the core):
     // the same bits out
@@ -165,7 +179,8 @@ void views_and_copies() {
     }
     CHECK(same);
     std::vector<float> small(4);
-    check::expect_error(__LINE__, [&] { s.transform(x, Output(small)); }, "the output view is",
+    check::expect_error(__LINE__, [&] { s.transform(x, Output(small)); },
+                        "ValueError: mojolearn: the output view is 4 x 1; this output is 12 x 3",
                         "an output view of the wrong shape");
 
     // a Matrix is one allocation; a move leaves the source empty; a copy is deep
@@ -211,7 +226,8 @@ void values() {
     CHECK(list.handles().size() == 2 && list.handles()[0] == km.handle() &&
           list.handles()[1] == MOJOLEARN_HANDLE_DROP);
     CHECK(list.text() == std::string("a\x1f" "b"));
-    check::expect_error(__LINE__, [&] { (void)Value::estimators({{"a", km}, {km}}); }, "names every item or none",
+    check::expect_error(__LINE__, [&] { (void)Value::estimators({{"a", km}, {km}}); },
+                        "ValueError: mojolearn: a list of estimators names every item or none",
                         "a half-named list of estimators");
 }
 

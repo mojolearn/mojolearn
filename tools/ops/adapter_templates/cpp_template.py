@@ -1127,11 +1127,19 @@ def conformance_hpp(conformance, manifest):
             "inline std::vector<Case> cases() {", "    std::vector<Case> out;", "    out.reserve(%d);" % len(cases)]
     out += cases
     out += ["    return out;", "}", "",
+            "/// An estimator with no case: `text` is the core's whole refusal of it by name where the manifest holds it",
+            "/// (its \"c_pending\" words, core/member_host_door.mojo `member_host_named_refusal`), else nullptr.",
             "struct Skipped {", "    const char *estimator;", "    const char *reason;", "    bool refused_by_name;",
-            "};", "",
+            "    const char *text;", "};", "",
             "inline constexpr std::array<Skipped, %d> skipped = {{" % len(skipped)]
-    out.append(",\n".join("    Skipped{%s, %s, %s}" % (cstr(n), cstr(why), "true" if why in REFUSED_BY_NAME
-                                                         else "false") for n, why in skipped))
+
+    def pending_text(n, why):
+        words = (all_by_name.get(n) or {}).get("c_pending") if why == "c_pending" else None
+        return cstr(words) if words else "nullptr"
+
+    out.append(",\n".join("    Skipped{%s, %s, %s, %s}" % (cstr(n), cstr(why), "true" if why in REFUSED_BY_NAME
+                                                             else "false", pending_text(n, why))
+                          for n, why in skipped))
     out.append("}};")
     method_rows = []
     for e in estimators:

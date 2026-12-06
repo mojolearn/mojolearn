@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// The tests' only helper (no test framework): CHECK(condition) and expect_error(line, call, text, what) count passes and
-// failures; summary() prints them and is the runner's exit status (nonzero on any failure).
+// The tests' only helper (no test framework): CHECK(condition), expect_error(line, call, text, what) (the whole text)
+// and expect_ok count passes and failures; summary() prints them and is the runner's exit status (nonzero on any
+// failure).
 #ifndef MOJOLEARN_CPP_TESTS_CHECK_HPP
 #define MOJOLEARN_CPP_TESTS_CHECK_HPP
 
@@ -39,13 +40,14 @@ inline void pass() { ++passes(); }
         }                                                                                                              \
     } while (0)
 
-/// `call` must throw a mojolearn::Error whose text CONTAINS `text` (R's expect_error(fixed = TRUE)); "" accepts any.
+/// `call` must throw a mojolearn::Error whose text IS `text`, whole (the core's words as the conformance table or the
+/// core's source has them; a substring would pass a wrong or wrapped message).
 template <class F>
 void expect_error(int line, F &&call, const std::string &text, const std::string &what) {
     try {
         call();
     } catch (const mojolearn::Error &e) {
-        if (std::string(e.what()).find(text) == std::string::npos) {
+        if (std::string(e.what()) != text) {
             fail(line, what + ": expected the text <" + text + ">, got <" + e.what() + ">");
         } else {
             pass();
@@ -56,6 +58,27 @@ void expect_error(int line, F &&call, const std::string &text, const std::string
         return;
     }
     fail(line, what + ": no error; expected <" + text + ">");
+}
+
+/// `call` must throw a mojolearn::Error of a Python class with words after it ("NotImplementedError: ..."): ONLY where
+/// no table holds the core's words (an unrouted family: core/member_route_resolve.mojo `member_route_refusal` words
+/// name this library's column, which neither capi/tests/conformance.json nor the manifest carries).
+template <class F>
+void expect_refused(int line, F &&call, const std::string &what) {
+    try {
+        call();
+    } catch (const mojolearn::Error &e) {
+        if (e.kind().empty() || std::string(e.what()).size() <= e.kind().size() + 2) {
+            fail(line, what + ": expected a Python class word and its text, got <" + e.what() + ">");
+        } else {
+            pass();
+        }
+        return;
+    } catch (const std::exception &e) {
+        fail(line, what + ": a non-mojolearn exception <" + e.what() + ">");
+        return;
+    }
+    fail(line, what + ": no error; expected a refusal");
 }
 
 /// `call` must not throw; a mojolearn::Error is reported with its text.
