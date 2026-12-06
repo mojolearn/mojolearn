@@ -9,6 +9,8 @@ call (the entries themselves are the wiring lane's, capi/mojolearn_core_capi.moj
   archive_model_save(plan, record, state) -> List[UInt8]
         the model file's BYTES of a fitted state made by name: the file the Python package's `save` writes for
         the same fit (one writer: core/native_archive_writer.mojo and its siblings), framed as its ZIP
+  archive_model_save_into(plan, record, state, buf, cap) -> Int
+        mojolearn_model_save's two-call protocol over it: built once at the sizing call, kept, copied at the next
   archive_model_load(bytes, length, device) -> MemberNamed
         a fitted state from a model file of any format this library serves, saved by the Python package or by C
         (one reader: core/native_archive_reader.mojo and its siblings), made by name so that every attribute,
@@ -23,15 +25,21 @@ core's reader and writer already take by parameter: the two `-parallel-groves-1`
 `mojolearn-iforest-1` by the reader's format-1 branch, the four ANN index tags by the reader's layout table):
   served here (save and load): kmeans-1, scaler-1, linear-1 (load) / linear-2, cd-1, logistic-1, cholesky-1, pca-1,
     tsvd-1, kernel-ridge-1, nystroem-1, rbf-sampler-1, randomforest-1 (+ groves), extratrees-1 (+ groves),
-    iforest-1 (load) / iforest-2, dbscan-1, kde-1, gmm-1, agglomerative-1, spectral-1, knn-1
-  refused in words, the owed work named (C_PENDING below): svc-1, svr-1, gp-1, mojolearn.gpc.v1, umap-1 (their
-    members' states are served through C, their files not yet); arima-1, arima-2, gbdt-1, hdbscan-2, radius-1,
-    ivf-flat-1, embedding-1, holtwinters-1, cagra-2, ivf-pq-1, ivf-rabitq-1, ivf-sq-1 (their classes have no C
-    state yet: the lane that serves the class serves its file through these bodies)
+    iforest-1 (load) / iforest-2, dbscan-1, kde-1, gmm-1, agglomerative-1, spectral-1, knn-1, and (lane
+    AUDIT-P3-S1) svc-1, svr-1 (core/archive_member_svm.mojo), umap-1 (core/archive_member_manifold.mojo)
+  refused in words, the owed work and its owner named (`archive_pending`): gp-1, mojolearn.gpc.v1 (lane M-GP: a
+    saved GP's fitted kernel needs kernel objects as C values); arima-1, arima-2 (M-FCST), holtwinters-1 (N-FCST),
+    gbdt-1 (M-GBDT), hdbscan-2 (M-HDB), radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1, ivf-sq-1 (M-NBR),
+    embedding-1 (NN2): their classes have no C state yet; the owner serves the file through these bodies
+  A loaded state refuses, in Python's words, every public attribute the file does not hold (`ArchiveLoad.not_held`)
+
+THE TWO-CALL SAVE (`archive_model_save_into`): the sizing call builds the file once and keeps its bytes on the state's
+record; the copy call takes them (lane AUDIT-P3-S1; was: built twice).
 
 Python-free. Cost: once per save or load (the ZIP framing and decoding across the host's cores inside); nothing per
 call or per row of any other operation.
 """
+from std.memory import unsafe_memcpy
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_write import NativeArchiveMember
 from core.member_abi import MemberPlan
@@ -57,28 +65,38 @@ from core.archive_member_decomp import (
 )
 from core.archive_member_trees import archive_save_forest, archive_load_forest, archive_save_iforest, archive_load_iforest
 from core.archive_member_neighbors import archive_save_knn, archive_load_knn
+from core.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
+from core.archive_member_manifold import archive_save_umap, archive_load_umap
 
 
 #: The refusal of a format whose member state is served through C but whose file is not yet: the exact owed work.
 def archive_pending(tag: String) -> String:
-    if tag == "mojolearn-svc-1" or tag == "mojolearn-svr-1":
-        return ("NotImplementedError: mojolearn core C API: " + tag + " files are not read or written through the C "
-            + "library yet: the kernel SVM member's blocks (svm/kernel_svm_member.mojo: SCALARS, INTERCEPT, FAMILY .. "
-            + "FAMILY+6 and the per-machine blocks) are to be mapped onto the save schema's members "
-            + "(bindings/mojolearn/_svm_impl.py: kernel, gamma, hyper, meta, coef0, prob_ab, labels, shape, break_ties, "
-            + "pair_*), as core/schema/kernel_svm.json's digest note owes the same map")
     if tag == "mojolearn-gp-1" or tag == "mojolearn.gpc.v1":
         return ("NotImplementedError: mojolearn core C API: " + tag + " files are not read or written through the C "
             + "library yet: a saved Gaussian process carries its fitted kernel as a postfix node table (kinds, params, "
             + "ls_len, ls) that a construction by name cannot take until kernel objects are values of the C library "
             + "(core/schema/gp.json `kernel`: the GP pass, SCHEMA_READER_SPEC 4.2)")
-    if tag == "mojolearn-umap-1":
-        return ("NotImplementedError: mojolearn core C API: mojolearn-umap-1 files are not read or written through "
-            + "the C library yet: the manifold member's blocks (core/manifold_member.mojo) are to be mapped onto the "
-            + "save schema's training rows, embedding, meta, controls and extras (bindings/mojolearn/_umap_impl.py)")
     return ("NotImplementedError: mojolearn core C API: the model file is " + tag + ", whose estimator has no C "
-        + "state yet (docs/plans/C_LIBRARY_PASS3_SPEC.md section 7: the lane that serves the class serves its file "
-        + "through core/archive_member_entry.mojo)")
+        + "state yet (docs/plans/C_LIBRARY_PASS3_SPEC.md section 7: " + _owner(tag) + " serves the class and its "
+        + "file through core/archive_member_entry.mojo)")
+
+
+def _owner(tag: String) -> String:
+    """The pass-3 lane (spec 7.1 / 7.2) whose class a not-yet-served format belongs to."""
+    if tag == "mojolearn-arima-1" or tag == "mojolearn-arima-2":
+        return String("lane M-FCST (ARIMA)")
+    if tag == "mojolearn-holtwinters-1":
+        return String("lane N-FCST (ExponentialSmoothing, the FORECAST_X family)")
+    if tag == "mojolearn-gbdt-1":
+        return String("lane M-GBDT (GradientBoosting*)")
+    if tag == "mojolearn-hdbscan-2":
+        return String("lane M-HDB (HDBSCAN)")
+    if (tag == "mojolearn-radius-1" or tag == "mojolearn-ivf-flat-1" or tag == "mojolearn-cagra-2"
+            or tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-ivf-rabitq-1" or tag == "mojolearn-ivf-sq-1"):
+        return String("lane M-NBR (RadiusNeighbors*, IVFIndex and the four ANN index kinds)")
+    if tag == "mojolearn-embedding-1":
+        return String("lane NN2 LAYERS (Embedding, wave 2)")
+    return String("the lane that serves its class")
 
 
 def _not_held(saved: String, tag: String) -> Error:
@@ -140,15 +158,15 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
     if name == "KNeighborsRegressor":
         return archive_save_knn(plan, record, state, 2)
     if name == "SVC":
-        raise Error(archive_pending(String("mojolearn-svc-1")))
+        return archive_save_svc(plan, record, state)
     if name == "SVR":
-        raise Error(archive_pending(String("mojolearn-svr-1")))
+        return archive_save_svr(plan, record, state)
+    if name == "UMAP":
+        return archive_save_umap(plan, record, state)
     if name == "GaussianProcessRegressor":
         raise Error(archive_pending(String("mojolearn-gp-1")))
     if name == "GaussianProcessClassifier":
         raise Error(archive_pending(String("mojolearn.gpc.v1")))
-    if name == "UMAP":
-        raise Error(archive_pending(String("mojolearn-umap-1")))
     raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
 
 
@@ -163,6 +181,43 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
     var bytes = archive_zip_bytes(members)
     _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
     return bytes^
+
+
+def archive_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state: Int, buf: Int,
+                            cap: Int) raises -> Int:
+    """THE TWO-CALL PROTOCOL OF mojolearn_model_save, BUILDING THE FILE ONCE (lane AUDIT-P3-S1; was: the C entry
+    built the bytes at the sizing call and again at the copy call). Returns the file's length.
+
+      buf == 0   the bytes are built and KEPT on the state's record (`record.save_bytes`), the length answered
+      buf != 0   the kept bytes (if any) are taken off the record and copied into buf, else built now; the record
+                 keeps nothing after a copy. A buffer shorter than the file is refused in words, nothing written, and
+                 the bytes stay kept for the retry
+
+    WHY THE RECORD, AND WHY IT IS SAFE (capi/mojolearn_core.h THREADS): save names a state, and "ONE STATE IS USED
+    FROM ONE THREAD AT A TIME: every call that names a state ... reads and writes the state's record without a
+    lock", so the kept bytes are read and written under the same contract as every other record field (no lock,
+    no second store, no process-wide table). STALENESS: every call that changes what the file would hold changes
+    the record first: a fit (`keep_fit`), an import (`forget_fit`) and set_params (a new record swapped in) drop the
+    kept bytes (SHARED NEED 1 of audit-p3-s1-RESULT.md), so a copy never answers an older fit; freeing the state
+    frees them. Two C libraries (CPU and GPU columns) each own their states' records: nothing is shared. Cost: the
+    bytes live from the sizing call to the copy (one file's size), never past the next fit, import or free."""
+    var bytes = List[UInt8]()
+    swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
+    if buf == 0 or len(bytes) == 0:
+        bytes = archive_model_save(plan, record, state)
+    var n = len(bytes)
+    if buf == 0:
+        swap(bytes, record.save_bytes)  # kept for the copy call
+        return n
+    if cap < n:
+        swap(bytes, record.save_bytes)  # kept for the retry with a buffer of the length answered
+        raise Error("ValueError: mojolearn core C API: mojolearn_model_save: the model file needs " + String(n)
+            + " bytes, buf holds " + String(cap))
+    if n > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf), src=bytes.unsafe_ptr(),
+            count=n)
+    _ = bytes
+    return n
 
 
 def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) raises -> ArchiveLoad:
@@ -248,6 +303,18 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
         if saved == "KNeighborsRegressor":
             return archive_load_knn(members, 2)
         raise _not_held(saved, tag)
+    if tag == "mojolearn-svc-1":
+        if saved != "SVC":
+            raise _not_held(saved, tag)
+        return archive_load_svm(members, index, True)
+    if tag == "mojolearn-svr-1":
+        if saved != "SVR":
+            raise _not_held(saved, tag)
+        return archive_load_svm(members, index, False)
+    if tag == "mojolearn-umap-1":
+        if saved != "UMAP":
+            raise _not_held(saved, tag)
+        return archive_load_umap(members, index)
     raise Error(archive_pending(tag))
 
 
