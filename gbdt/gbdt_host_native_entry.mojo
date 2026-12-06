@@ -12,18 +12,36 @@ calling the same gbdt/ run functions the binding calls (`gbdt_fit_native_run`, `
 `gbdt_fit_two_level_feature_freq_run`, `gbdt_fit_ordered_rmse_run`, gbdt/host/gbdt_host_entries_impl.mojo, gbdt/
 gbdt_importance.mojo `gbdt_feature_importances_host`): the same model text, the same bits.
 
-ONE BODY, LATER: the binding's own copies of these bodies are the Python pass's to delete (its entry then calls
-these; the bindings/ edit is not this lane's: AGENTS.md "The core is Mojo only", "The order").
+ONE BODY, LATER: the binding's own copies of these bodies are the Python pass's to delete: its `_GbdtHostImage`,
+`_GbdtMemberHostImage` and the seven operation bodies go, and `gbdt_host_entry_v1` dispatches
+`gbdt_entry_dispatch[GbdtHostNativeImage]` (inside its GILReleased block for a releasing operation, bare otherwise),
+publishing `gbdt_member_publish_image[GbdtMemberHostNativeImage]`. The bindings/ edit is not this lane's (AGENTS.md
+"The core is Mojo only", "The order").
 
-TWO BINARIES, ONE STATE: a process that loads `_mojolearn_gbdt_host` and also runs this publication holds the gbdt
-entry under two owners (the binding's "MojolearnGbdtEntryOwnerHostV1", this file's
-"MojolearnGbdtEntryOwnerHostNativeV1"); the table keeps the last one published for the (tier, vendor) key. Both
-dispatch the same typed bodies over the same run functions, whose only process state is the Gbdt member store
-(gbdt/gbdt_member.mojo `_STORE_NAME`, a SharedSlot by name: ONE store, both member entries mint into it under its
-lock). The host image holds no resident model (`resident()` False), so no handle crosses between the two. Safe.
+TWO BINARIES IN ONE PROCESS (lane afam1-c audit, 2026-12-06): the C library (or the Mojo API) and a Python image
+`_mojolearn_gbdt_host` loaded in the same process. The process-wide state these bodies touch, each a `SharedSlot`
+resolved BY NAME through the runtime's one global table (core/shared_slot.mojo: one value per name per process,
+whichever binary creates it), so both binaries reach the SAME value and its ONE lock word:
+  - the Gbdt member store, gbdt/gbdt_member.mojo `_STORE_NAME` "MojolearnGbdtMemberStoreV6": mint / free / lookup
+    under the store's own lock (`synchronization`), the one-time parse / resident builds under the slot's
+    `build_lock`. Both member entries (`gbdt_member_v2[...]` of either binary) take the same locks. SAFE.
+  - core/host_predict_threads.mojo `_HOST_THREAD_POLICY` "MojolearnHostThreadPolicyV2" (the host task split): read
+    once, the same value for both. SAFE.
+  - nothing else: the host image holds no resident model (`resident()` False: no resident registry, no handle),
+    the fits and predicts are pure functions of their arguments.
+THE PUBLICATIONS ARE NOT SHAREABLE: the gbdt entry table ("MojolearnEntriesGbdt<tier>CPUV1", core/gbdt_entry_table
+.mojo) and the Gbdt member table ("MojolearnMemberGbdt<tier>CPUV2", core/member_families.mojo) hold ONE publication
+per (tier, vendor) and refuse a second one whose publisher word or entry pointer differs (core/entry_table.mojo
+`entry_table_publish`: "conflicting publication" / "endpoint differs"). This file's entry, its owner slot and its
+member entry are other addresses than the binding's, so whichever publishes second is refused; if this file had
+published first, the binding's module initialization would `abort` the process ("failed to create
+_mojolearn_gbdt_host"). THEREFORE the C library and the Mojo API NEVER call `publish_gbdt_host_native`: their route
+(core/member_route_resolve.mojo, pass 2) names `gbdt_host_entry_native` and `gbdt_member_v2[GbdtMemberHostNativeImage]`
+directly in the `MemberPlan` (the members read `call.route.entry`, never the table: gbdt/gbdt_member.mojo), as the
+forest route names `rf_host_forest_entry_native`. `publish_gbdt_host_native` is for a Mojo check process, which
+loads no Python image.
 
-Cost: none on any existing path (nothing calls this file but a Python-free caller); the publication runs once per
-process, before the first route resolution.
+Cost: none on any existing path (nothing calls this file but a Python-free caller).
 """
 from core.hostptr import f32_ptr, f64_ptr, u32_ptr
 from core.native_descriptor_abi import NativeDescriptorError
@@ -254,7 +272,8 @@ def gbdt_host_entry_native(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
 
 def publish_gbdt_host_native() raises:
     """Publish `gbdt_host_entry_native` under the cpu key, then the Gbdt member over it (the order of the binding's
-    module initialization), for a process with no `_mojolearn_gbdt_host` loaded: the C library, the Mojo API and
-    the Mojo checks. Once per process, before the first route resolution."""
+    module initialization), FOR A MOJO CHECK PROCESS ONLY (no Python image can be loaded there). Never from the C
+    library or the Mojo API: a Python process may load `_mojolearn_gbdt_host` beside them, and the tables refuse a
+    second publisher (module note); their route names these entries directly. Once per process."""
     gbdt_entry_publish["MojolearnGbdtEntryOwnerHostNativeV1"]("cpu", gbdt_host_entry_native)
     gbdt_member_publish_image[GbdtMemberHostNativeImage]("cpu")
