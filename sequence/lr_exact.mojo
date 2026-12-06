@@ -229,8 +229,8 @@ def onecycle_exact(linear: Bool, three: Bool, max_lr: Float64, div: Float64, fdi
                 return _round(radd(rmul(rsub(bb[i], aa[i]), pct), aa[i]))
             # torch's _annealing_cos takes cos(pi pct) of whatever pct its phases give: past 1 on the last phase
             # (a step up to total_steps + 1, and far past 1 when that phase is shorter than one step, as with
-            # total_steps 1), below 0 when a phase ends before it starts (three_phase with pct_start * total_steps
-            # < 1). cos(pi p) is even and 2-periodic, so p is reduced exactly into [0, 1] before the interval
+            # total_steps 1), below 0 when the last phase ends before it starts (three_phase with pct_start past 1/2,
+            # whose second phase ends past total_steps - 1). cos(pi p) is even and 2-periodic, so p is reduced exactly into [0, 1] before the interval
             # decision, which takes [0, 1] only. The old code reflected p into 2 - p only, so a p past 2 (or
             # below 0) was refused ("cosine progress must be in [0, 1]") or answered as the phase's start rate.
             var end_f = e1 if i == 0 else (e2 if three and i == 1 else Float64(total_steps - 1))
