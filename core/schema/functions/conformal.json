@@ -1,0 +1,247 @@
+{
+  "module": "conformal",
+  "source": "lane P3-F6a FN-CONFCAUSAL (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F6a of 7.1: the ten array-level functions of mojolearn.conformal (bindings/mojolearn/conformal.py __all__; the four estimator wrappers are lane E3b's CONFORMAL member family) through the generic C function call. Every row is SERVED by the typed entry conformal/fn_entry.mojo (the door's sequence of bindings/conformal_array_door.mojo moved into core), which runs the conformal request on the column's run entry: conformal/host_entry.mojo on the CPU column, conformal/native_entry.mojo on a GPU column (core/function_rows_f6a.mojo).",
+  "note": "Arrays: float64 (cast once by the core from float32 / int32 / int64, as the door's admit_family_f64); the vectors take (n,) or (n, 1). The interval and set blocks are taken as given, never cast (the door reads them in place). Refusal texts are the door's (bindings/conformal_array_door.mojo, bindings/conformal_unpack.mojo); where the Python words were not traced the text says it is the C API's (p3-f6a-RESULT.md DOUBTS). Shape symbols: each array has its own (the entry checks the lengths in the door's words and order); 'two' and 'one' are the outputs' constant extents, 'l' the level count (p3-f6a-RESULT.md SHARED NEEDS N1, N2).",
+  "functions": [
+    {
+      "name": "split_conformal_interval",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "Split conformal prediction intervals for regression (MAPIE's split method).",
+      "signature": ["y_pred", "y_conformalize", "y_pred_conformalize", "*", "confidence_level", "conformity_score", "sigma", "sigma_conformalize", "allow_infinite_bounds", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 0, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"a": {"int": 0}, "ac": {"int": 5}, "b": {"int": 1}, "bc": {"int": 6}, "c": {"int": 2}, "cc": {"int": 7}, "d": {"int": 3}, "dc": {"int": 8}, "e": {"int": 4}, "ec": {"int": 9}, "two": null, "l": null},
+      "dim_params": {"two": {"int": 22, "fallback": null}, "l": {"int": 11, "fallback": null}},
+      "fixed": [{"int": 22, "value": 2}],
+      "aux_counts": [{"address": 5, "count": {"int": 11}}],
+      "arrays": [
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[a] or [a,ac]", "pack": {"address": 0}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_conformalize", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[b] or [b,bc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_pred_conformalize", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[c] or [c,cc]", "pack": {"address": 2}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "sigma", "role": "scale", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[d] or [d,dc]", "optional": true, "pack": {"address": 3}, "shape_text": "ValueError: {fn}: {name} must be one-dimensional", "doc": "Read only with conformity_score='residual_normalized' (its finiteness is checked by the entry then, as the door admits it then)."},
+        {"name": "sigma_conformalize", "role": "scale", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[e] or [e,ec]", "optional": true, "pack": {"address": 4}, "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "confidence_level", "type": "number_list", "default": 0.9, "scalar_as_list": "all", "pack": {"address": 5}, "empty_text": "ValueError: split_conformal_interval: confidence_level must hold at least one level", "kind_texts": ["", "", "", "TypeError: mojolearn core C API: split_conformal_interval(): confidence_level takes a float or a list of floats, got {repr}", "TypeError: mojolearn core C API: split_conformal_interval(): confidence_level takes a float or a list of floats, got {repr}", "", ""], "stage": "fit_data", "value": "float|int|bool|list|tuple|array", "doc": "Target coverage, each level strictly between 0 and 1 (checked by the entry in the door's words); several levels give several intervals."},
+        {"name": "conformity_score", "type": "enum", "default": "absolute", "pack": {"int": 14}, "spellings": {"absolute": 0, "residual_normalized": 1}, "enum_text": "ValueError: split_conformal_interval: conformity_score must be one of 'absolute', 'residual_normalized', got {repr}", "kind_texts": ["ValueError: split_conformal_interval: conformity_score must be one of 'absolute', 'residual_normalized', got {repr}", "ValueError: split_conformal_interval: conformity_score must be one of 'absolute', 'residual_normalized', got {repr}", "ValueError: split_conformal_interval: conformity_score must be one of 'absolute', 'residual_normalized', got {repr}", "", "ValueError: split_conformal_interval: conformity_score must be one of 'absolute', 'residual_normalized', got {repr}", "ValueError: split_conformal_interval: conformity_score must be one of 'absolute', 'residual_normalized', got {repr}", "ValueError: split_conformal_interval: conformity_score must be one of 'absolute', 'residual_normalized', got {repr}"], "stage": "fit_data", "value": "str", "doc": "'absolute': |y - y_pred|; 'residual_normalized': |y - y_pred| / sigma."},
+        {"name": "allow_infinite_bounds", "type": "truthy", "default": false, "pack": {"int": 17}, "kind_texts": ["TypeError: split_conformal_interval: allow_infinite_bounds must be True or False", "TypeError: split_conformal_interval: allow_infinite_bounds must be True or False", "", "TypeError: split_conformal_interval: allow_infinite_bounds must be True or False", "TypeError: split_conformal_interval: allow_infinite_bounds must be True or False", "TypeError: split_conformal_interval: allow_infinite_bounds must be True or False", "TypeError: split_conformal_interval: allow_infinite_bounds must be True or False"], "stage": "fit_data", "value": "bool", "doc": "True: infinite bounds when a level asks more coverage than the rows certify; False: the largest score."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "intervals", "kind": "array", "dtype": "F64", "shape": "[a,two,l]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "[:, 0, :] the lower and [:, 1, :] the upper bounds, one column per confidence level."}
+      ],
+      "conformance": {"refusal": {"param": "conformity_score", "kind": "str", "value": "bogus", "text": "ValueError: split_conformal_interval: conformity_score must be one of 'absolute', 'residual_normalized', got 'bogus'"}}
+    },
+    {
+      "name": "split_conformal_set",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "Split conformal prediction sets for classification (LAC, APS, RAPS).",
+      "signature": ["y_pred_proba", "y_conformalize", "y_pred_proba_conformalize", "*", "confidence_level", "conformity_score", "include_last_label", "k_reg", "lambda_reg", "random_state", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 1, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"a": {"int": 0}, "ac": {"int": 5}, "b": {"int": 1}, "bc": {"int": 6}, "c": {"int": 2}, "cc": {"int": 7}, "l": null},
+      "dim_params": {"l": {"int": 11, "fallback": null}},
+      "aux_counts": [{"address": 5, "count": {"int": 11}}],
+      "arrays": [
+        {"name": "y_pred_proba", "role": "probabilities", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[a,ac]", "pack": {"address": 0}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be two-dimensional"},
+        {"name": "y_conformalize", "role": "labels", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[b] or [b,bc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_pred_proba_conformalize", "role": "probabilities", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[c,cc]", "pack": {"address": 2}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be two-dimensional"}
+      ],
+      "params": [
+        {"name": "confidence_level", "type": "number_list", "default": 0.9, "scalar_as_list": "all", "pack": {"address": 5}, "empty_text": "ValueError: split_conformal_set: confidence_level must hold at least one level", "kind_texts": ["", "", "", "TypeError: mojolearn core C API: split_conformal_set(): confidence_level takes a float or a list of floats, got {repr}", "TypeError: mojolearn core C API: split_conformal_set(): confidence_level takes a float or a list of floats, got {repr}", "", ""], "stage": "fit_data", "value": "float|int|bool|list|tuple|array", "doc": "Target coverage, each level strictly between 0 and 1."},
+        {"name": "conformity_score", "type": "enum", "default": "lac", "pack": {"int": 14}, "spellings": {"lac": 0, "aps": 1, "raps": 2}, "enum_text": "ValueError: split_conformal_set: conformity_score must be one of 'lac', 'aps', 'raps', got {repr}", "kind_texts": ["ValueError: split_conformal_set: conformity_score must be one of 'lac', 'aps', 'raps', got {repr}", "ValueError: split_conformal_set: conformity_score must be one of 'lac', 'aps', 'raps', got {repr}", "ValueError: split_conformal_set: conformity_score must be one of 'lac', 'aps', 'raps', got {repr}", "", "ValueError: split_conformal_set: conformity_score must be one of 'lac', 'aps', 'raps', got {repr}", "ValueError: split_conformal_set: conformity_score must be one of 'lac', 'aps', 'raps', got {repr}", "ValueError: split_conformal_set: conformity_score must be one of 'lac', 'aps', 'raps', got {repr}"], "stage": "fit_data", "value": "str", "doc": "'lac', 'aps' or 'raps'."},
+        {"name": "include_last_label", "type": "union", "default": true, "pack": {"int": 15}, "forms": [{"accept": "bool"}, {"accept": "spelling", "spellings": {"randomized": 2}, "enum_text": "ValueError: split_conformal_set: include_last_label must be one of 'randomized', got {repr}"}], "kind_texts": ["ValueError: split_conformal_set: include_last_label must be one of 'randomized', got {repr}", "ValueError: split_conformal_set: include_last_label must be one of 'randomized', got {repr}", "", "", "ValueError: split_conformal_set: include_last_label must be one of 'randomized', got {repr}", "ValueError: split_conformal_set: include_last_label must be one of 'randomized', got {repr}", "ValueError: split_conformal_set: include_last_label must be one of 'randomized', got {repr}"], "stage": "fit_data", "value": "bool|str", "doc": "APS / RAPS: True, False or 'randomized' (packed 1, 0, 2: conformal/classify.mojo LAST_TRUE, LAST_FALSE, LAST_RANDOMIZED)."},
+        {"name": "k_reg", "type": "number", "default": null, "none": -1, "truncate": true, "pack": {"int": 16}, "min": {"value": 0, "inclusive": true, "text": "ValueError: split_conformal_set: k_reg must be None or a non-negative int"}, "kind_texts": ["", "TypeError: split_conformal_set: k_reg must be an integer", "TypeError: split_conformal_set: k_reg must be an integer", "TypeError: split_conformal_set: k_reg must be an integer", "", "TypeError: split_conformal_set: k_reg must be an integer", "TypeError: split_conformal_set: k_reg must be an integer"], "stage": "fit_data", "value": "int|None", "doc": "RAPS: the rank after which the penalty applies; None estimates it per level."},
+        {"name": "lambda_reg", "type": "number", "default": 0.01, "pack": {"float": 0}, "finite_text": "ValueError: split_conformal_set: lambda_reg must be finite", "min": {"value": 0.0, "inclusive": true, "text": "ValueError: split_conformal_set: lambda_reg must be non-negative"}, "kind_texts": ["", "", "TypeError: split_conformal_set: lambda_reg must be a number", "TypeError: split_conformal_set: lambda_reg must be a number", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: mojolearn core C API: split_conformal_set(): lambda_reg takes a number, got an array"], "stage": "fit_data", "value": "float|int", "doc": "RAPS: the penalty per rank past k_reg."},
+        {"name": "random_state", "type": "number", "default": null, "none": -9223372036854775808, "truncate": true, "pack": {"int": 18}, "read_when": {"all": [{"param": "conformity_score", "not_in": ["lac"]}, {"param": "include_last_label", "in": ["randomized"]}]}, "min": {"value": 0, "inclusive": true, "text": "ValueError: split_conformal_set: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: split_conformal_set: random_state must be None or a non-negative int", "TypeError: split_conformal_set: random_state must be None or a non-negative int", "TypeError: split_conformal_set: random_state must be None or a non-negative int", "", "TypeError: split_conformal_set: random_state must be None or a non-negative int", "TypeError: split_conformal_set: random_state must be None or a non-negative int"], "stage": "fit_data", "value": "int|None", "doc": "Seed of include_last_label='randomized' (read only then, as the door); None draws a seed from the operating system."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "sets", "kind": "array", "dtype": "U8", "shape": "[a,ac,l]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "1 where the class is in the row's set at that level, else 0 (uint8, as the door returns it)."}
+      ],
+      "conformance": {"refusal": {"param": "conformity_score", "kind": "str", "value": "bogus", "text": "ValueError: split_conformal_set: conformity_score must be one of 'lac', 'aps', 'raps', got 'bogus'"}}
+    },
+    {
+      "name": "regression_coverage_score",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "Share of rows whose target lies inside its interval, per confidence level (MAPIE's metric).",
+      "signature": ["y_true", "y_intervals", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 2, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"a": {"int": 0}, "ac": {"int": 5}, "b": {"int": 1}, "bc": {"int": 6}, "bx": {"int": 10}},
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[a] or [a,ac]", "pack": {"address": 0}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_intervals", "role": "intervals", "dtypes": ["F64"], "shape": "[b,bc,bx]", "pack": {"address": 1}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <f8 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='float64')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions (the C function call takes three: a two-dimensional block is given as (n_samples, 2, 1))"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "coverage", "kind": "array", "dtype": "F64", "shape": "[bx]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "The coverage per confidence level."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "regression_mean_width_score",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "Mean interval width (upper minus lower bound), per confidence level (MAPIE's metric).",
+      "signature": ["y_intervals", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 3, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"a": {"int": 0}, "ac": {"int": 5}, "ax": {"int": 10}},
+      "arrays": [
+        {"name": "y_intervals", "role": "intervals", "dtypes": ["F64"], "shape": "[a,ac,ax]", "pack": {"address": 0}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <f8 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='float64')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions (the C function call takes three: a two-dimensional block is given as (n_samples, 2, 1))"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "width", "kind": "array", "dtype": "F64", "shape": "[ax]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "The mean width per confidence level."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "classification_coverage_score",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "Share of rows whose true class is in its prediction set, per confidence level (MAPIE's metric).",
+      "signature": ["y_true", "y_pred_set", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 4, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"a": {"int": 0}, "ac": {"int": 5}, "b": {"int": 1}, "bc": {"int": 6}, "bx": {"int": 10}},
+      "arrays": [
+        {"name": "y_true", "role": "labels", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[a] or [a,ac]", "pack": {"address": 0}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_pred_set", "role": "sets", "dtypes": ["U8"], "shape": "[b,bc,bx]", "pack": {"address": 1}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <u1 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='uint8')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions (the C function call takes three: a two-dimensional block is given as (n_samples, n_classes, 1))"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "coverage", "kind": "array", "dtype": "F64", "shape": "[bx]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "The coverage per confidence level."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "classification_mean_width_score",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "Mean prediction-set size, per confidence level (MAPIE's metric).",
+      "signature": ["y_pred_set", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 5, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"a": {"int": 0}, "ac": {"int": 5}, "ax": {"int": 10}},
+      "arrays": [
+        {"name": "y_pred_set", "role": "sets", "dtypes": ["U8"], "shape": "[a,ac,ax]", "pack": {"address": 0}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <u1 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='uint8')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions (the C function call takes three: a two-dimensional block is given as (n_samples, n_classes, 1))"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "width", "kind": "array", "dtype": "F64", "shape": "[ax]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "The mean set size per confidence level."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "conformal_folds",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle).",
+      "signature": ["n_samples", "n_splits", "*", "random_state", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 6, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"n": null},
+      "dim_params": {"n": {"int": 19, "fallback": null}},
+      "arrays": [],
+      "params": [
+        {"name": "n_samples", "type": "number", "default": null, "required": true, "truncate": true, "pack": {"int": 19}, "min": {"value": 1, "inclusive": true, "text": "ValueError: conformal_folds: n_samples must be between 1 and 2**31 - 1"}, "max": {"value": 2147483648, "inclusive": false, "text": "ValueError: conformal_folds: n_samples must be between 1 and 2**31 - 1"}, "kind_texts": ["", "TypeError: conformal_folds: n_samples must be an integer", "TypeError: conformal_folds: n_samples must be an integer", "TypeError: conformal_folds: n_samples must be an integer", "TypeError: conformal_folds: n_samples must be an integer", "TypeError: conformal_folds: n_samples must be an integer", "TypeError: conformal_folds: n_samples must be an integer"], "stage": "fit", "value": "int", "doc": "The number of rows."},
+        {"name": "n_splits", "type": "number", "default": 5, "truncate": true, "pack": {"int": 20}, "kind_texts": ["", "TypeError: conformal_folds: n_splits must be an integer", "TypeError: conformal_folds: n_splits must be an integer", "TypeError: conformal_folds: n_splits must be an integer", "TypeError: conformal_folds: n_splits must be an integer", "TypeError: conformal_folds: n_splits must be an integer", "TypeError: conformal_folds: n_splits must be an integer"], "stage": "fit", "value": "int", "doc": "Between 2 and n_samples; -1 (or n_samples) is leave-one-out (checked by the entry in the door's words)."},
+        {"name": "random_state", "type": "number", "default": null, "none": -9223372036854775808, "truncate": true, "pack": {"int": 18}, "read_when": {"all": [{"param": "n_splits", "not_equals": -1}, {"param": "n_splits", "lt_param": "n_samples"}]}, "min": {"value": 0, "inclusive": true, "text": "ValueError: conformal_folds: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: conformal_folds: random_state must be None or a non-negative int", "TypeError: conformal_folds: random_state must be None or a non-negative int", "TypeError: conformal_folds: random_state must be None or a non-negative int", "", "TypeError: conformal_folds: random_state must be None or a non-negative int", "TypeError: conformal_folds: random_state must be None or a non-negative int"], "stage": "fit", "value": "int|None", "doc": "Seed of the shuffle (read only when the folds are not leave-one-out, as the door); None draws one from the operating system."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "folds", "kind": "array", "dtype": "I32", "shape": "[n]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "Every row's fold, int32."}
+      ],
+      "conformance": {"refusal": {"param": "n_samples", "kind": "int", "value": 0, "text": "ValueError: conformal_folds: n_samples must be between 1 and 2**31 - 1"}}
+    },
+    {
+      "name": "cross_conformal_interval",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "Cross-conformal (CV+, jackknife+) prediction intervals from out-of-fold predictions.",
+      "signature": ["y_true", "y_pred_oof", "folds", "y_pred_folds", "*", "y_pred", "confidence_level", "method", "allow_infinite_bounds", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 7, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"a": {"int": 0}, "ac": {"int": 5}, "b": {"int": 1}, "bc": {"int": 6}, "c": {"int": 2}, "cc": {"int": 7}, "d": {"int": 3}, "dc": {"int": 8}, "e": {"int": 4}, "ec": {"int": 9}, "two": null, "l": null},
+      "dim_params": {"two": {"int": 22, "fallback": null}, "l": {"int": 11, "fallback": null}},
+      "fixed": [{"int": 22, "value": 2}],
+      "aux_counts": [{"address": 5, "count": {"int": 11}}],
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[a] or [a,ac]", "pack": {"address": 0}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_pred_oof", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[b] or [b,bc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "folds", "role": "folds", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[c] or [c,cc]", "pack": {"address": 2}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_pred_folds", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[d,dc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be two-dimensional"},
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[e] or [e,ec]", "optional": true, "pack": {"address": 4}, "shape_text": "ValueError: {fn}: {name} must be one-dimensional", "doc": "Read only by method='base' (its finiteness is checked by the entry then, as the door admits it then)."}
+      ],
+      "params": [
+        {"name": "confidence_level", "type": "number_list", "default": 0.9, "scalar_as_list": "all", "pack": {"address": 5}, "empty_text": "ValueError: cross_conformal_interval: confidence_level must hold at least one level", "kind_texts": ["", "", "", "TypeError: mojolearn core C API: cross_conformal_interval(): confidence_level takes a float or a list of floats, got {repr}", "TypeError: mojolearn core C API: cross_conformal_interval(): confidence_level takes a float or a list of floats, got {repr}", "", ""], "stage": "fit_data", "value": "float|int|bool|list|tuple|array", "doc": "Target coverage, each level strictly between 0 and 1."},
+        {"name": "method", "type": "enum", "default": "plus", "pack": {"int": 14}, "spellings": {"plus": 0, "minmax": 1, "base": 2}, "enum_text": "ValueError: cross_conformal_interval: method must be one of 'plus', 'minmax', 'base', got {repr}", "kind_texts": ["ValueError: cross_conformal_interval: method must be one of 'plus', 'minmax', 'base', got {repr}", "ValueError: cross_conformal_interval: method must be one of 'plus', 'minmax', 'base', got {repr}", "ValueError: cross_conformal_interval: method must be one of 'plus', 'minmax', 'base', got {repr}", "", "ValueError: cross_conformal_interval: method must be one of 'plus', 'minmax', 'base', got {repr}", "ValueError: cross_conformal_interval: method must be one of 'plus', 'minmax', 'base', got {repr}", "ValueError: cross_conformal_interval: method must be one of 'plus', 'minmax', 'base', got {repr}"], "stage": "fit_data", "value": "str", "doc": "'plus' (CV+, jackknife+), 'minmax' or 'base'."},
+        {"name": "allow_infinite_bounds", "type": "truthy", "default": false, "pack": {"int": 17}, "kind_texts": ["TypeError: cross_conformal_interval: allow_infinite_bounds must be True or False", "TypeError: cross_conformal_interval: allow_infinite_bounds must be True or False", "", "TypeError: cross_conformal_interval: allow_infinite_bounds must be True or False", "TypeError: cross_conformal_interval: allow_infinite_bounds must be True or False", "TypeError: cross_conformal_interval: allow_infinite_bounds must be True or False", "TypeError: cross_conformal_interval: allow_infinite_bounds must be True or False"], "stage": "fit_data", "value": "bool", "doc": "True: infinite bounds when a level needs more rows than were given; False: the extreme value."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "intervals", "kind": "array", "dtype": "F64", "shape": "[dc,two,l]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "(n_test, 2, n_confidence_levels): lower and upper bounds of each new row."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "bogus", "text": "ValueError: cross_conformal_interval: method must be one of 'plus', 'minmax', 'base', got 'bogus'"}}
+    },
+    {
+      "name": "conformalized_quantile_interval",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "Conformalized quantile regression (CQR) intervals from a lower and an upper quantile model's predictions.",
+      "signature": ["y_pred_low", "y_pred_high", "y_conformalize", "y_pred_low_conformalize", "y_pred_high_conformalize", "*", "confidence_level", "symmetric_correction", "allow_infinite_bounds", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 8, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"a": {"int": 0}, "ac": {"int": 5}, "b": {"int": 1}, "bc": {"int": 6}, "c": {"int": 2}, "cc": {"int": 7}, "d": {"int": 3}, "dc": {"int": 8}, "e": {"int": 4}, "ec": {"int": 9}, "two": null, "one": null},
+      "dim_params": {"two": {"int": 22, "fallback": null}, "one": {"int": 23, "fallback": null}},
+      "fixed": [{"int": 22, "value": 2}, {"int": 23, "value": 1}],
+      "arrays": [
+        {"name": "y_pred_low", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[a] or [a,ac]", "pack": {"address": 0}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_pred_high", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[b] or [b,bc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_conformalize", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[c] or [c,cc]", "pack": {"address": 2}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_pred_low_conformalize", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[d] or [d,dc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_pred_high_conformalize", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[e] or [e,ec]", "pack": {"address": 4}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "confidence_level", "type": "number", "default": 0.9, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn core C API: conformalized_quantile_interval(): confidence_level takes one float, got {repr}", "TypeError: mojolearn core C API: conformalized_quantile_interval(): confidence_level takes one float, got {repr}", "ValueError: conformalized_quantile_interval: confidence_level must be one float", "ValueError: conformalized_quantile_interval: confidence_level must be one float"], "stage": "fit_data", "value": "float|int|bool", "doc": "One level, strictly between 0 and 1 (checked by the entry in the door's words)."},
+        {"name": "symmetric_correction", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["TypeError: conformalized_quantile_interval: symmetric_correction must be True or False", "TypeError: conformalized_quantile_interval: symmetric_correction must be True or False", "", "TypeError: conformalized_quantile_interval: symmetric_correction must be True or False", "TypeError: conformalized_quantile_interval: symmetric_correction must be True or False", "TypeError: conformalized_quantile_interval: symmetric_correction must be True or False", "TypeError: conformalized_quantile_interval: symmetric_correction must be True or False"], "stage": "fit_data", "value": "bool", "doc": "True: one correction on both ends; False: each end its own."},
+        {"name": "allow_infinite_bounds", "type": "truthy", "default": false, "pack": {"int": 17}, "kind_texts": ["TypeError: conformalized_quantile_interval: allow_infinite_bounds must be True or False", "TypeError: conformalized_quantile_interval: allow_infinite_bounds must be True or False", "", "TypeError: conformalized_quantile_interval: allow_infinite_bounds must be True or False", "TypeError: conformalized_quantile_interval: allow_infinite_bounds must be True or False", "TypeError: conformalized_quantile_interval: allow_infinite_bounds must be True or False", "TypeError: conformalized_quantile_interval: allow_infinite_bounds must be True or False"], "stage": "fit_data", "value": "bool", "doc": "True: infinite bounds when the level needs more rows than were given; False: the largest score."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "intervals", "kind": "array", "dtype": "F64", "shape": "[a,two,one]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "(n_samples, 2, 1): the lower and upper bounds."}
+      ],
+      "conformance": {"refusal": {"param": "symmetric_correction", "kind": "int", "value": 1, "text": "TypeError: conformalized_quantile_interval: symmetric_correction must be True or False"}}
+    },
+    {
+      "name": "adaptive_conformal_interval",
+      "python": "bindings/mojolearn/conformal.py",
+      "doc": "Adaptive conformal inference (ACI) for a time series of predictions.",
+      "signature": ["y_true", "y_pred", "*", "confidence_level", "gamma", "window", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 9, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
+      "dims": {"a": {"int": 0}, "ac": {"int": 5}, "b": {"int": 1}, "bc": {"int": 6}, "two": null, "one": null},
+      "dim_params": {"two": {"int": 22, "fallback": null}, "one": {"int": 23, "fallback": null}},
+      "fixed": [{"int": 22, "value": 2}, {"int": 23, "value": 1}],
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[a] or [a,ac]", "pack": {"address": 0}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[b] or [b,bc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "confidence_level", "type": "number", "default": 0.9, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn core C API: adaptive_conformal_interval(): confidence_level takes one float, got {repr}", "TypeError: mojolearn core C API: adaptive_conformal_interval(): confidence_level takes one float, got {repr}", "ValueError: adaptive_conformal_interval: confidence_level must be one float", "ValueError: adaptive_conformal_interval: confidence_level must be one float"], "stage": "fit_data", "value": "float|int|bool", "doc": "The target coverage, strictly between 0 and 1."},
+        {"name": "gamma", "type": "number", "default": 0.005, "pack": {"float": 0}, "finite_text": "ValueError: adaptive_conformal_interval: gamma must be finite", "min": {"value": 0.0, "inclusive": true, "text": "ValueError: adaptive_conformal_interval: gamma must be non-negative"}, "kind_texts": ["", "", "TypeError: adaptive_conformal_interval: gamma must be a number", "TypeError: adaptive_conformal_interval: gamma must be a number", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: mojolearn core C API: adaptive_conformal_interval(): gamma takes a number, got an array"], "stage": "fit_data", "value": "float|int", "doc": "The step size of the level's update."},
+        {"name": "window", "type": "number", "default": null, "none": 0, "truncate": true, "pack": {"int": 21}, "min": {"value": 1, "inclusive": true, "text": "ValueError: adaptive_conformal_interval: window must be None or a positive int"}, "kind_texts": ["", "TypeError: adaptive_conformal_interval: window must be an integer", "TypeError: adaptive_conformal_interval: window must be an integer", "TypeError: adaptive_conformal_interval: window must be an integer", "", "TypeError: adaptive_conformal_interval: window must be an integer", "TypeError: adaptive_conformal_interval: window must be an integer"], "stage": "fit_data", "value": "int|None", "doc": "How many earlier steps' residuals each step ranks; None ranks every earlier step."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "y_pred_intervals", "kind": "array", "dtype": "F64", "shape": "[a,two,one]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "(n_steps, 2, 1): the first step has infinite bounds; a step whose level reached 1 the empty interval."},
+        {"name": "alpha", "kind": "array", "dtype": "F64", "shape": "[a]", "pack": {"address": 7}, "capacity": {"int": 13}, "doc": "The miscoverage level each step used."}
+      ],
+      "conformance": {"refusal": {"param": "window", "kind": "int", "value": 0, "text": "ValueError: adaptive_conformal_interval: window must be None or a positive int"}}
+    }
+  ]
+}
