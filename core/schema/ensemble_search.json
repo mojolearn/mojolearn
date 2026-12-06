@@ -168,8 +168,8 @@
               "default": null,
               "kind_texts": ["", "", "", "", ""],
               "stage": "fit",
-              "value": "array|None",
-              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: an array of integer group ids, one per row.",
+              "value": "array|list|None",
+              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY).",
               "note": "audit p3-e1c (was refused): read at fit by core/meta_admit_search.mojo `_fit_groups` for a group splitter (its count against the rows in MselGroups' words; whole numbers only) and handed to the member as MemberCall.groups (`MetaSearchFit.groups_view`, RESULT WIRING LINES); packs no word."
             }
           ],
@@ -401,8 +401,8 @@
               "default": null,
               "kind_texts": ["", "", "", "", ""],
               "stage": "fit",
-              "value": "array|None",
-              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: an array of integer group ids, one per row.",
+              "value": "array|list|None",
+              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY).",
               "note": "audit p3-e1c (was refused): read at fit by core/meta_admit_search.mojo `_fit_groups` for a group splitter (its count against the rows in MselGroups' words; whole numbers only) and handed to the member as MemberCall.groups (`MetaSearchFit.groups_view`, RESULT WIRING LINES); packs no word."
             }
           ]

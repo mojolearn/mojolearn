@@ -1109,7 +1109,7 @@ def _fit_groups(fit_keys: List[String], fit_values: List[SchemaValue], spec: Mse
     `msel_search_fit` args[2]): read only by a splitter that reads groups (Group*, LeaveOneGroupOut,
     LeavePGroupsOut, GroupShuffleSplit: core/msel_split_spec_run.mojo `msel_spec_grouped`), as the door's split reads
     them (bindings/msel_split_door.mojo:1220-1244; any other cv ignores them, as scikit-learn does). The C form is an
-    array of integer group ids (MOJOLEARN_VALUE_ARRAY): each id exactly as given, int64; a group id that is not a
+    list or array of integer group ids (MOJOLEARN_VALUE_NUMBERS / _ARRAY): each id as given, int64; one that is not a
     whole number is refused in words (a C caller codes its group labels as integers; the member codes them in
     sorted order, as the door's MselGroups does). Their count must be the fit's rows: MselGroups' words
     (bindings/msel_common_door.mojo:607). Once per fit; one pass over the groups."""
@@ -1125,8 +1125,8 @@ def _fit_groups(fit_keys: List[String], fit_values: List[SchemaValue], spec: Mse
     for i in range(len(given)):  # driver-loop: over the group ids (once per fit, one compare and one append each)
         var v = given[i]
         if not (v == v) or v > 9.0e15 or v < -9.0e15 or v != Float64(Int(v)):
-            raise Error("TypeError: mojolearn core C API: groups are integer group ids (MOJOLEARN_VALUE_ARRAY of "
-                + "whole numbers); group " + String(i) + " is " + schema_float_repr(v))
+            raise Error("TypeError: mojolearn core C API: groups are integer group ids (MOJOLEARN_VALUE_NUMBERS or "
+                + "_ARRAY of whole numbers); group " + String(i) + " is " + schema_float_repr(v))
         fit.groups.append(Int64(Int(v)))
 
 

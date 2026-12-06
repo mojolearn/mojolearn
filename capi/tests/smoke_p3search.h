@@ -20,9 +20,14 @@
  *               suffixed '_<name>', multimetric_ 1; with refit=True refused in scikit-learn's words
  *               (bindings/member_ensemble_boundary_door.mojo:4171)
  *   refusals    an unknown scorer name (bindings/msel_common_door.mojo:899), cv=1 (KFold's n_splits words,
- *               core/msel_refusal_words.mojo `msel_kfold_words`), a non-None groups (the schema's c_pending words)
+ *               core/msel_refusal_words.mojo `msel_kfold_words`), n_jobs=0 (joblib's words, msel_cv_door.mojo:523);
+ *               groups with an int cv ignored (the same tables bit for bit); with GroupKFold (lane N-SPLIT) a groups
+ *               of another length in MselGroups' words and two folds (audit p3-e1c)
+ *   best        best_estimator_ as a new state: predicts as the search, bit for bit, after the search is freed;
+ *               refit=False: Python's AttributeError words (audit p3-e1c)
  *   randomized  RandomizedSearchCV(Ridge(), {'alpha': [0.1, 1, 10, 100]}, n_iter=2, random_state=0): 2 candidates,
- *               two distinct values, the same candidates and scores at a second fit (the counter RNG of a fixed seed)
+ *               two distinct values, the same candidates and scores at a second fit (the counter RNG of a fixed seed);
+ *               n_iter=10: four candidates and the sampler's UserWarning, read twice (audit p3-e1c)
  *
  * One small part, serial by nature (its cases share one library load).
  */
@@ -256,18 +261,111 @@ static void ps_refusal_case(void) {
     REFUSED(ps_fit(family, search), "cv=1");
     CHECK(strstr(last_error(), "n_splits") != NULL, "KFold's n_splits words for cv=1: %s", last_error());
     OK(mojolearn_member_free(family, search));
-    /* groups: the fit keyword the C path does not hand to the member yet (the schema's c_pending words) */
+    /* n_jobs=0: the Python fit's first words (bindings/msel_cv_door.mojo:522-523, `msel_unit_jobs`) */
+    const char *j_key[1] = {"n_jobs"};
+    int64_t j_kind[1] = {MOJOLEARN_VALUE_INT};
+    double j_num[1] = {0.0};
+    int64_t j_int[1] = {0};
+    search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, base, 1, j_key, j_kind, j_num, j_int, NULL, &family);
+    REFUSED(ps_fit(family, search), "n_jobs=0");
+    CHECK(strstr(last_error(), "n_jobs == 0 in Parallel has no meaning") != NULL, "joblib's n_jobs=0 words: %s",
+          last_error());
+    OK(mojolearn_member_free(family, search));
+    /* groups with an int cv: KFold ignores them (scikit-learn; bindings/msel_split_door.mojo:1220 reads groups for
+     * the group splitters only), so the fit equals the fit without them, bit for bit (audit p3-e1c: refused before) */
+    const double alphas[2] = {0.1, 1.0};
     search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, base, 0, NULL, NULL, NULL, NULL, NULL, &family);
+    ps_grid_alpha(search, 2, alphas);
+    OK(ps_fit(family, search));
+    double plain[2], grouped[2];
+    CHECK(ps_read(search, "cv_results_", "mean_test_score", plain, 2) == 2, "mean_test_score: %s", last_error());
+    const double ids[PSN] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
     const char *g_key[1] = {"groups"};
-    int64_t g_kind[1] = {MOJOLEARN_VALUE_INT};
-    double g_num[1] = {1.0};
-    int64_t g_int[1] = {1};
+    int64_t g_kind[1] = {MOJOLEARN_VALUE_NUMBERS};
+    double g_num[1] = {0.0};
+    int64_t g_int[1] = {PSN};
+    const double *g_tuples[1] = {ids};
+    OK(mojolearn_member_fit(family, search, PS_X, PSN, PSD, MOJOLEARN_DTYPE_F32, PS_Y, PSN, 1, MOJOLEARN_DTYPE_F32,
+                            NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 1, g_key, g_kind, g_num, g_int, NULL,
+                            g_tuples));
+    CHECK(ps_read(search, "cv_results_", "mean_test_score", grouped, 2) == 2 && memcmp(plain, grouped, sizeof plain) == 0,
+          "groups changed a KFold search: %.17g %.17g vs %.17g %.17g", grouped[0], grouped[1], plain[0], plain[1]);
+    OK(mojolearn_member_free(family, search));
+#ifdef MOJOLEARN_EST_GROUPKFOLD
+    /* a group splitter as cv (a SPLIT state handle, lane N-SPLIT): groups of another length refused in MselGroups'
+     * words (bindings/msel_common_door.mojo:607); six groups of two rows: two folds */
+    const char *s_key[1] = {"n_splits"};
+    int64_t s_kind[1] = {MOJOLEARN_VALUE_INT};
+    double s_num[1] = {2.0};
+    int64_t s_int[1] = {2};
+    int64_t s_family = -1, splitter = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_GROUPKFOLD, 1, s_key, s_kind, s_num, s_int, NULL, NULL, &s_family,
+                                     &splitter));
+    const char *c_key[1] = {"cv"};
+    int64_t c_kind[1] = {MOJOLEARN_VALUE_ESTIMATOR};
+    double c_num[1] = {0.0};
+    int64_t c_int[1] = {splitter};
+    search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, base, 1, c_key, c_kind, c_num, c_int, NULL, &family);
+    OK(mojolearn_member_free(s_family, splitter)); /* the search holds what it read of it */
+    ps_grid_alpha(search, 2, alphas);
+    int64_t short_n[1] = {3};
     REFUSED(mojolearn_member_fit(family, search, PS_X, PSN, PSD, MOJOLEARN_DTYPE_F32, PS_Y, PSN, 1,
                                  MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 1, g_key,
-                                 g_kind, g_num, g_int, NULL, NULL), "a search fit given groups");
-    CHECK(strstr(last_error(), "does not take groups yet") != NULL, "the groups words: %s", last_error());
+                                 g_kind, g_num, short_n, NULL, g_tuples), "groups of 3 for 12 rows");
+    CHECK(strstr(last_error(), "groups has 3 labels for 12 samples") != NULL, "MselGroups' words: %s", last_error());
+    OK(mojolearn_member_fit(family, search, PS_X, PSN, PSD, MOJOLEARN_DTYPE_F32, PS_Y, PSN, 1, MOJOLEARN_DTYPE_F32,
+                            NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 1, g_key, g_kind, g_num, g_int, NULL,
+                            g_tuples));
+    double n_splits[1];
+    CHECK(ps_read(search, "n_splits_", "n_splits_", n_splits, 1) == 1 && n_splits[0] == 2.0,
+          "GroupKFold(n_splits=2)'s n_splits_ %g", n_splits[0]);
     OK(mojolearn_member_free(family, search));
+#endif
     OK(mojolearn_member_free(MOJOLEARN_EST_RIDGE_FAMILY, base));
+}
+
+/* best_estimator_ (audit p3-e1c: refused before): a NEW state of the base's class holding the refit, the caller's to
+ * free; it predicts as the search does, bit for bit (the search's predict IS best_estimator_'s, `_forward_best`), and
+ * outlives the search */
+static void ps_best_case(void) {
+    const double alphas[3] = {0.1, 1.0, 10.0};
+    int64_t base = ps_ridge(0.0, 0);
+    int64_t family = -1;
+    int64_t search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, base, 0, NULL, NULL, NULL, NULL, NULL, &family);
+    OK(mojolearn_member_free(MOJOLEARN_EST_RIDGE_FAMILY, base));
+    ps_grid_alpha(search, 3, alphas);
+    OK(ps_fit(family, search));
+    int64_t result = 0, handle = 0, best_family = -1, rows = 0, cols = 0, dtype = 0;
+    OK(mojolearn_estimator_result(search, "best_estimator_", &result));
+    OK(mojolearn_result_get(result, "best_estimator_", &handle, sizeof handle, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                            &dtype));
+    OK(mojolearn_result_get(result, "family", &best_family, sizeof best_family, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                            &dtype));
+    mojolearn_result_free(result);
+    CHECK(handle != 0 && best_family == MOJOLEARN_EST_RIDGE_FAMILY, "best_estimator_ %lld of family %lld",
+          (long long)handle, (long long)best_family);
+    float a[PSN], b[PSN];
+    OK(mojolearn_member_call(family, search, MOJOLEARN_OP_PREDICT, PS_X, PSN, PSD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                             NULL, 0, MOJOLEARN_DTYPE_F32, a, PSN, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    OK(mojolearn_member_free(family, search)); /* best_estimator_ is independent of the search */
+    OK(mojolearn_member_call(best_family, handle, MOJOLEARN_OP_PREDICT, PS_X, PSN, PSD, MOJOLEARN_DTYPE_F32, NULL, 0,
+                             0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, b, PSN, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    CHECK(memcmp(a, b, sizeof a) == 0, "best_estimator_'s predict differs from the search's");
+    OK(mojolearn_member_free(best_family, handle));
+    /* refit=False: the attribute does not exist (Python's AttributeError) */
+    base = ps_ridge(0.0, 0);
+    const char *keys[1] = {"refit"};
+    int64_t kinds[1] = {MOJOLEARN_VALUE_BOOL};
+    double nums[1] = {0.0};
+    int64_t ints[1] = {0};
+    search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, base, 1, keys, kinds, nums, ints, NULL, &family);
+    OK(mojolearn_member_free(MOJOLEARN_EST_RIDGE_FAMILY, base));
+    ps_grid_alpha(search, 3, alphas);
+    OK(ps_fit(family, search));
+    REFUSED(mojolearn_estimator_result(search, "best_estimator_", &result), "best_estimator_ with refit=False");
+    CHECK(strstr(last_error(), "object has no attribute 'best_estimator_'") != NULL, "the refit=False words: %s",
+          last_error());
+    OK(mojolearn_member_free(family, search));
 }
 
 #ifdef MOJOLEARN_EST_RANDOMIZEDSEARCHCV
@@ -294,6 +392,29 @@ static void ps_randomized_case(void) {
     CHECK(ps_read(search, "cv_results_", "mean_test_score", again_means, 2) == 2
           && memcmp(again_means, means, sizeof means) == 0, "random_state=0 scored differently");
     OK(mojolearn_member_free(family, search));
+    /* n_iter=10 over 4 combinations: every combination, and the sampler's UserWarning first (bindings/
+     * msel_candidates_door.mojo:133-137; audit p3-e1c: silent before), read by the count-then-index protocol twice */
+    base = ps_ridge(0.0, 0);
+    ints[0] = 10;
+    nums[0] = 10.0;
+    search = ps_search(MOJOLEARN_EST_RANDOMIZEDSEARCHCV, base, 2, keys, kinds, nums, ints, NULL, &family);
+    OK(mojolearn_member_free(MOJOLEARN_EST_RIDGE_FAMILY, base));
+    ps_grid_alpha(search, 4, alphas);
+    OK(ps_fit(family, search));
+    double all[4];
+    CHECK(ps_read(search, "cv_results_", "param_alpha", all, 4) == 4, "four candidates: %s", last_error());
+    const char *expected = "The total space of parameters 4 is smaller than n_iter=10. Running 4 iterations. For "
+                           "exhaustive searches, use GridSearchCV.";
+    for (int read = 0; read < 2; read++) {
+        int64_t count = 0, length = 0, category = 0;
+        char text[256];
+        OK(mojolearn_estimator_notice(family, search, -1, NULL, 0, NULL, NULL, &count));
+        CHECK(count >= 1, "read %d: %lld warnings, expected the sampler's", read, (long long)count);
+        OK(mojolearn_estimator_notice(family, search, 0, text, sizeof text, &length, &category, NULL));
+        CHECK(strcmp(text, expected) == 0 && category == MOJOLEARN_NOTICE_CATEGORY_USER,
+              "read %d: the sampler's warning: %s (category %lld)", read, text, (long long)category);
+    }
+    OK(mojolearn_member_free(family, search));
 }
 #endif
 
@@ -302,6 +423,7 @@ static void smoke_p3search(void) {
     ps_folds_case();
     ps_multi_case();
     ps_refusal_case();
+    ps_best_case();
 #ifdef MOJOLEARN_EST_RANDOMIZEDSEARCHCV
     ps_randomized_case();
 #endif
