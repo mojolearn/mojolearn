@@ -509,7 +509,8 @@ def _no_fit(e: SchemaEstimator) -> Bool:
     return True
 
 
-def _method_name_of(record: MemberSchemaRecord, operation: Int, query: Int) -> String:
+def _method_name_of(record: MemberSchemaRecord, operation: Int, query: Int) raises -> String:
+    # lane AUDIT-W2-CORE: `raises` (schema_estimator_ref raises; W2-CORE's non-raising def did not compile)
     """The name of the state's method of (operation, query) ("" when not made by name or not found): the `{method}` of a
     kept call-stage refusal (audit-p3-n-seqss SN3 (b): "KalmanFilter.filter: ..."). The refusal path only."""
     if not record.named():
