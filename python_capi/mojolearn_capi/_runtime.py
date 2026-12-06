@@ -1264,10 +1264,12 @@ class _Estimator:
         d = self.__dict__
         old = d["_finalizer"]
         values = tuple(d[p] for p in self._PARAMS)
+        # the new state is made FIRST: a value the core refuses raises its words and leaves the estimator as it was
+        # (its old state and the pending names kept, so the next fit refuses again, as scikit-learn's does), never
+        # a freed handle that later calls would call "closed"
         with d["_lock"]:
-            d["_handle"] = _FREED
+            self._make(values)
             old()
-        self._make(values)
 
     def _core_param(self, key):
         """get_params()[key] as the core keeps it (mojolearn_estimator_get_param): an int, float, bool, str or None;
