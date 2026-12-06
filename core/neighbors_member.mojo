@@ -1772,14 +1772,15 @@ def _door_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     var rbc = (family & NB_KN_RBC) != 0
     # ONE BODY (lane M-NBR): the search and its refusals are `_kneighbors_run`'s, shared with the member form; the
     # door's words, its index stamp and its minted-and-tested shared index as before.
-    var used = _kneighbors_run(slot, call, k, rbc, KnnDistWords(Int(words[2]), words[3], Int(words[4])),
+    var used = _kneighbors_run(slot, call, estimator, k, rbc, KnnDistWords(Int(words[2]), words[3], Int(words[4])),
         Int(words[5]), (call[].flags & MEMBER_X_UNTESTED) != 0, not slot[].index_scanned, True, call[].dst.data,
         call[].y.data)
     call[].value = Float64(used)
 
 
-def _kneighbors_run(slot: _SlotPtr, call: _CallPtr, k: Int, rbc: Bool, dist: KnnDistWords, query_tile: Int,
-                    untested: Bool, index_scan: Bool, mint_test: Bool, distances: Int, ids: Int) raises -> Int:
+def _kneighbors_run(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, rbc: Bool, dist: KnnDistWords,
+                    query_tile: Int, untested: Bool, index_scan: Bool, mint_test: Bool, distances: Int,
+                    ids: Int) raises -> Int:
     """THE ONE BODY OF kneighbors' SEARCH (lane M-NBR; the design of lane AUDIT-W1B, C_LIBRARY_PASS3_SPEC.md 9.6 (1)):
     the request over `call.x` (dense float32 host queries, the caller's checks made), the ball cover's search
     (`rbc`: host rows on every image, int32 ids, -1 in an unfilled slot) or the neighbors table's (the state's
@@ -1789,8 +1790,8 @@ def _kneighbors_run(slot: _SlotPtr, call: _CallPtr, k: Int, rbc: Bool, dist: Knn
     scan when `index_scan` (THE INDEX STAMP set the moment it passed), then the queries' finite word (`untested`:
     behind the resident upload, or one host scan). Returns the entry's word (the query tile that ran; the ball
     cover's candidate count). Called by the door form (`_door_kneighbors`, its words as before) and the member form
-    (`_member_kneighbors`). Per query row and neighbour nothing is added: one entry call, as before."""
-    var estimator = _name(slot)
+    (`_member_kneighbors`). Per query row and neighbour nothing is added: one entry call, as before. `estimator`:
+    the caller's class name (built once per call by the caller: lane AUDIT-P3-M-NBR, the door form built it twice)."""
     var x = call[].x
     var request = KnnQueryRequest(slot[].points_addr, x.data, slot[].rows, x.rows, slot[].features, k,
         0 if rbc else query_tile, dist)
@@ -2189,8 +2190,8 @@ def _member_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     var ids = List[Int32](length=max(nq * k, 1), fill=Int32(0))
     var dist = KnnDistWords(slot[].rbc_metric, slot[].metric_arg, 0) if rbc else KnnDistWords(
         slot[].metric, slot[].metric_arg, slot[].weights)
-    var used = _kneighbors_run(slot, call, k, rbc, dist, slot[].query_tile, (call[].flags & MEMBER_X_UNTESTED) != 0,
-        False, False, distances, Int(ids.unsafe_ptr()))
+    var used = _kneighbors_run(slot, call, estimator, k, rbc, dist, slot[].query_tile,
+        (call[].flags & MEMBER_X_UNTESTED) != 0, False, False, distances, Int(ids.unsafe_ptr()))
     if rbc:
         neighbor_filled_admit(_lowest_i32(Int(ids.unsafe_ptr()), nq * k))
         slot[].report_candidates = used
@@ -2203,14 +2204,13 @@ def _member_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     call[].value = Float64(used)
 
 
-def _radius_csr(slot: _SlotPtr, call: _CallPtr, r: Float64, self_query: Bool, sort: Bool, mut starts: List[Int32],
-                mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
+def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, self_query: Bool, sort: Bool,
+                mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
     """THE MEMBER FORM's radius search (the door's `radius_query_csr` RUN, one call): the count pass into `starts`
     (n_queries + 1 int32 words, sized by the caller), its finite word refused in the door's words, `ids` / `dist`
     sized to the edge count, then the second pass (`_radius_fill_wide`: the fill, the optional row sort, the
     widening). The queries are `call.x`, or the fitted rows (`self_query`). The ball cover's metric code and p are
-    the state's (`rbc_metric`, `metric_arg`). Returns the edge count."""
-    var estimator = _name(slot)
+    the state's (`rbc_metric`, `metric_arg`). Returns the edge count. `estimator`: the caller's class name."""
     if slot[].fold_base != 0:
         _own_points(slot)  # a fold-built index has no host rows of its own until this gathers them (once)
     if sort and not call[].route.has_second:
@@ -2269,7 +2269,7 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var ids = List[Int64]()
     var dist = List[Float32]()
-    var edges = _radius_csr(slot, call, r, self_query, sort, starts, ids, dist)
+    var edges = _radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist)
     _csr_drop(slot)
     var skip = self_query and kind != 3
     if skip or graph:
@@ -2329,7 +2329,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var ids = List[Int64]()
     var dist = List[Float32]()
-    var nnz = _radius_csr(slot, call, slot[].radius, False, False, starts, ids, dist)
+    var nnz = _radius_csr(slot, call, estimator, slot[].radius, False, False, starts, ids, dist)
     var counts = List[Int32](length=max(nq, 1), fill=Int32(0))
     var weighted = slot[].weights == 1
     var entry = call[].route.entry.call
