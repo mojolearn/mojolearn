@@ -5880,7 +5880,8 @@ def _import(slot: _Slot, call: _Call) raises:
 
 def _outputs(call: _Call) raises:
     """`call.out_cols` of transform (and inverse_transform where the kind has
-    it): X's width, or PolynomialFeatures' term count."""
+    it): X's width, or PolynomialFeatures' term count, or (after the fit) the
+    width the fit chose (HighlyVariableGenes' kept genes, the encoders')."""
     call[].classes = 0
     # Every transform / inverse_transform of the family writes float32.
     call[].out_dtype = MEMBER_F32
@@ -5922,6 +5923,9 @@ def _outputs(call: _Call) raises:
         if kind == PREP_KIND_TARGET:
             # n_features_in_ times the target's outputs (a multiclass target's class count)
             raise Error("member ABI: a TargetEncoder member's output width is known after its fit")
+        if kind == PREP_KIND_SC_HVG:
+            # the kept genes: the fit's selection (n_top_genes, or the cutoffs), not X's width (lane cfix-f)
+            raise Error("member ABI: a HighlyVariableGenes member's output width is known after its fit")
         if kind == PREP_KIND_IMPUTER:
             # keep_empty_features without add_indicator keeps every column;
             # otherwise the width is chosen by the fit.
@@ -5954,6 +5958,12 @@ def _outputs(call: _Call) raises:
         return
     if slot[].kind() == PREP_KIND_TARGET:
         call[].out_cols = slot[].features * Int(slot[].scalars[2])
+        return
+    if slot[].kind() == PREP_KIND_SC_HVG:
+        # the k kept genes (n_highly_variable_, SCALARS [1]): the count `_hvg_transform` checks its dst against
+        # (lane cfix-f: was X's width, so the C path sized a d-wide buffer and the transform refused it,
+        # smoke_fam2f.h:152)
+        call[].out_cols = Int(slot[].scalars[1])
         return
     call[].out_cols = slot[].features
 
