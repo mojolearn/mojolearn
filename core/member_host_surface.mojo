@@ -53,12 +53,12 @@ from core.member_families import (
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_SPECTRAL,
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MANIFOLD, MEMBER_FAMILY_PREP,
     MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
-    MEMBER_FAMILY_FORECAST_SEQ,
+    MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_SPLIT,
 )
 # THE ADMISSION BY FAMILY AND KIND (lane SCHEMA-READER, docs/plans/SCHEMA_READER_SPEC.md C30): each family's own
 # admission functions, written by its lane (fam1-*) and called here in the order the spec's dispatch table gives.
 from core.linear_models_admit import linear_models_host_admit, linear_models_host_admit_weights
-from core.kernel_family_admit import kernel_family_host_admit, kernel_family_admit_weights
+from core.kernel_family_admit import kernel_family_host_admit, kernel_family_host_admit_x, kernel_family_admit_weights
 from core.classify_xprep_admit import xprep_classify_admit_x, xprep_classify_host_admit, naive_bayes_admit_weights
 from core.trees_member_admit import trees_member_admit, trees_member_admit_targets, trees_member_admit_weights
 from core.decomp_families_host_admit import (
@@ -249,8 +249,8 @@ def member_host_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMat
     Select `prep_host_admit_x`'s shape, the neural families' `xseq_run_as_f32_check`), no X check for a forecaster
     (its fit has no X), else the generic empty-X refusal (core/admitted_rows_plan.mojo `admitted_rows_shape`).
     `kind` -1: a state not made by name (its family's generic words). One dispatch compare per public call."""
-    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:
-        return
+    if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ or family == MEMBER_FAMILY_SPLIT:
+        return  # a splitter reads X's row count only (lane N-SPLIT R1-1); its refusals are the split door's
     if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
         xprep_classify_admit_x(x)
         return
@@ -290,10 +290,17 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
     Families that read a setting of the state (PCA's whiten and solver, a precomputed affinity, Cholesky's fitted n)
     take it through `member_host_admit_settings`."""
     if _forest_body(family):
+        # RandomTreesEmbedding: X tested at fit only, y ignored (Python admits its transform / apply X with
+        # finite=False, bindings/trees_public_boost_common_door.mojo:78; audit-p3-m-trees SN1)
+        var embedding = family == MEMBER_FAMILY_EXTRA_TREES and kind == 4
+        if embedding and operation != MEMBER_OP_FIT:
+            return
         if not x_deferred and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
                 _F32P(unsafe_from_address=x.data), x.rows * x.cols):
             raise Error(admitted_finite_wording(est, "X"))
         if operation != MEMBER_OP_FIT:
+            return
+        if embedding:
             return
         var classifier = family != MEMBER_FAMILY_LINEAR and (kind_mask & MEMBER_CAN_CLASSIFIER) != 0
         if classifier:
@@ -319,7 +326,9 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         # a KernelSvm query with X deferred (`member_host_x_deferred_kernel_svm`: the GPU entry tests X) has nothing
         # else here: its value part is X's host scan
         if not (family == MEMBER_FAMILY_KERNEL_SVM and operation != MEMBER_OP_FIT and x_deferred):
-            kernel_family_host_admit(family, kind, operation, x, y, classes, est)
+            # `x_deferred` passed on: a fingerprint fit (audit-p3-m-svm SN2') skips X's float32 scan; a KernelSvm FIT is
+            # never deferred otherwise (`member_host_x_deferred` answers False for it)
+            kernel_family_host_admit_x(family, kind, operation, x, y, classes, est, x_deferred)
         return
     if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
         xprep_classify_host_admit(family, kind, operation, x, y, classes, est)
@@ -341,6 +350,15 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         return
     # Tsne (42): no value-part check here: its sample floor is made after the FIT_XY stage
     # (`member_host_admit_after_xy`, afam1-e2 A12)
+    if family == MEMBER_FAMILY_HDBSCAN:
+        # the fit's non-finite X refusal where the Python door makes it: first, before the FIT_XY / FIT_DATA stages
+        # and the row floor (lane M-HDB SHARED NEED 2, the door's `classical_check_x` words: scikit-learn's). Applied
+        # before that lane merges (its estimator is c_pending here until then); at its merge this body becomes its
+        # hdbscan/hdbscan_admit.mojo `hdbscan_fit_finite` (one body: the same scan and words)
+        if operation == MEMBER_OP_FIT and x.dense_host(MEMBER_F32) and not x_deferred and x.rows > 0 and x.cols > 0:
+            if not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
+                raise Error(admitted_finite_wording(est, "X"))
+        return
     if family == MEMBER_FAMILY_XCLUSTER:
         if x.dense_host(MEMBER_F32):
             # `x_deferred`: MiniBatchKMeans' device scan (`member_host_x_deferred`), the door's `tested`

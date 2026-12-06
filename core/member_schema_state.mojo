@@ -45,6 +45,13 @@ the state, so no call looks it up:
   nested_*           a META's nested estimators (lane RECONCILE): each one's schema index, the fit stages its params
                      use, its named values, copied once at the META's construction (the caller may free the nested
                      handle at once), read by the META's fit to run the nested fit-stage checks
+  (lane W1C-CORE, pass 3 wave 1 wiring:)
+  fitted, copied     the state holds a fit; that fit's input was copied by the core's cast (input_copied_)
+  absent_attributes  the attributes a loaded model file does not hold; save_bytes a built file between save's calls
+  keyword_*          the non-fit methods with keywords (their defaults packed on a call given none)
+  call_scoped_*      the CALL-stage refusals of params scoped to some methods (SchemaParam.call_ops)
+  aux_eval_x         the aux words are lent in `call.eval_x` (UMAP's init array)
+  `carry_given`      set_params keeps the grid and folds (they are not named values)
 
 THE CHANGE (lane CAPI-STATE): until now the record, the named values and the labels each lived in a process-wide
 named slot under a lock word, and EVERY public call took the lock and scanned all live states' records to find
@@ -99,6 +106,35 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var nested_stages: List[Int]
     var nested_keys: List[List[String]]
     var nested_values: List[List[SchemaValue]]
+    # ---- pass 3 wave 1 wiring (lane W1C-CORE)
+    # a fit (or a partial step, or an import ending with MEMBER_IMPORT_DONE) reached the member (audit-p3-m-xcl X1: a
+    # later partial_fit step checks no rows_text; set by `keep_fit`, cleared by `forget_fit`, set by the C import)
+    var fitted: Bool
+    # the fit's input was copied by the core's cast (input_copied_ / fortran_copied_: SCHEMA_ATTR_FIT_COPIED)
+    var copied: Bool
+    # audit-p3-s1 SN1: the public attributes a loaded model file does not hold (refused in Python's words by
+    # core/member_schema_run.mojo `schema_attribute_read`; empty for every state not loaded from a file), and the
+    # model file's bytes kept between mojolearn_model_save's sizing call and its copy (core/archive_member_entry.mojo
+    # `archive_model_save_into`; empty otherwise)
+    var absent_attributes: List[String]
+    var save_bytes: List[UInt8]
+    # audit-p3-m-gp S1: the non-fit methods with keyword params: a call of one given no keyword still packs the
+    # keywords' DEFAULT option words from the schema and checks their required ones (`member_host_call`), so no
+    # member restates a default (and a required keyword given none is Python's TypeError: audit-p3-m-xdec S4)
+    var keyword_ops: List[Int]
+    var keyword_queries: List[Int]
+    # M-NBR SN5: the CALL-stage refusals of params scoped to some methods (SchemaParam.call_ops), one text per param
+    # ("" none) and its (op, query) pairs; set after each fit beside `call_refusal` (every non-fit call's)
+    var call_scoped_texts: List[String]
+    var call_scoped_ops: List[List[Int]]
+    # M-MANI SN3: the aux words are lent in `call.eval_x` (the estimator's "aux_slot": "eval_x")
+    var aux_eval_x: Bool
+    # audit-p3-n-split R1-7: a state that is never fitted (a splitter / a spec: role SPLITTER or SPEC) with CALL-stage
+    # params checks them at each non-fit call (there is no fit to check them after); set at construction
+    var call_stage_unfitted: Bool
+    # audit-p3-m-xcl X3: the fit hands y to the member AS GIVEN (its fit method's input "y:batch[n,c]",
+    # SCHEMA_INPUT_Y_RAW): no float32 cast, no label encoding
+    var y_raw: Bool
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -140,6 +176,17 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.nested_stages = List[Int]()
         self.nested_keys = List[List[String]]()
         self.nested_values = List[List[SchemaValue]]()
+        self.fitted = False
+        self.copied = False
+        self.absent_attributes = List[String]()
+        self.save_bytes = List[UInt8]()
+        self.keyword_ops = List[Int]()
+        self.keyword_queries = List[Int]()
+        self.call_scoped_texts = List[String]()
+        self.call_scoped_ops = List[List[Int]]()
+        self.aux_eval_x = False
+        self.call_stage_unfitted = False
+        self.y_raw = False
 
     def named(self) -> Bool:
         """The state was made by name (it has a schema estimator)."""
@@ -155,12 +202,56 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
             swap(self.fitted_shape, kept.shape)
         if kept.refusal_set:
             swap(self.call_refusal, kept.refusal)
+            swap(self.call_scoped_texts, kept.scoped_texts)
+            swap(self.call_scoped_ops, kept.scoped_ops)
+            # refusal_set is set exactly when the member's own FIT returned (core/member_host_door.mojo `_fit_steps`):
+            # the state holds a fit (audit-p3-m-xcl X1)
+            self.fitted = True
+            self.absent_attributes = List[String]()  # a fit makes every attribute the state's own (audit-p3-s1)
+            self.save_bytes = List[UInt8]()  # a kept model file is of the old fit
+        if kept.copied_set:
+            self.copied = kept.copied
 
     def keep_labels(mut self, var labels: MemberLabels):
         """The classes of a fit on numeric labels, given back after an import (lane AUDIT-ADMIT). Once per restore."""
         var held = List[MemberLabels]()
         held.append(labels^)
         self.labels = held^
+        self.save_bytes = List[UInt8]()  # a kept model file holds the old class table (audit-p3-s1)
+
+    def carry_given(mut self, mut old: MemberSchemaRecord):
+        """After set_params swapped a new record in (`old` is the state's previous record): the param_grid entries
+        and the explicit folds given AFTER construction (mojolearn_estimator_grid / _folds) are the state's, not its
+        named values', so they stay (audit-p3-e1c A5: a search lost its grid here and searched ParameterGrid({}) at
+        its next fit). Swaps, no copy. Once per set_params."""
+        swap(self.grid_dicts, old.grid_dicts)
+        swap(self.grid_keys, old.grid_keys)
+        swap(self.grid_counts, old.grid_counts)
+        swap(self.grid_values, old.grid_values)
+        swap(self.fold_train, old.fold_train)
+        swap(self.fold_train_ends, old.fold_train_ends)
+        swap(self.fold_test, old.fold_test)
+        swap(self.fold_test_ends, old.fold_test_ends)
+
+    def takes_keywords(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` has keyword params (audit-p3-m-gp S1: their defaults are packed on
+        every call). A state with no such method pays one length test."""
+        for k in range(len(self.keyword_ops)):  # small-loop(the keyword methods of one estimator: none to three)
+            if self.keyword_ops[k] == operation and self.keyword_queries[k] == query:
+                return True
+        return False
+
+    def call_scoped_refusal(self, operation: Int, query: Int) -> String:
+        """The kept CALL-stage refusal of a param scoped to (operation, query) (M-NBR SN5), "" none. Called only when
+        `call_scoped_texts` is not empty (one length test for every other state)."""
+        for k in range(len(self.call_scoped_texts)):  # small-loop(the scoped call-stage params: one to three)
+            if self.call_scoped_texts[k].byte_length() == 0:
+                continue
+            ref ops = self.call_scoped_ops[k]
+            for i in range(0, len(ops) - 1, 2):  # small-loop(the (op, query) pairs of one param)
+                if ops[i] == operation and ops[i + 1] == query:
+                    return self.call_scoped_texts[k].copy()
+        return String("")
 
     def no_x(self, operation: Int, query: Int) -> Bool:
         """The method of `operation` and `query` (-1 none) takes no X (spec 2.6: x NULL, its rows from the
@@ -183,6 +274,12 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.labels = List[MemberLabels]()
         self.call_refusal = String("")
         self.fitted_shape = List[Int]()
+        self.call_scoped_texts = List[String]()
+        self.call_scoped_ops = List[List[Int]]()
+        self.fitted = False  # the C import sets it again when its last block carries MEMBER_IMPORT_DONE
+        self.copied = False
+        self.absent_attributes = List[String]()
+        self.save_bytes = List[UInt8]()
 
 
 struct MemberFitKept(Movable):
@@ -194,6 +291,12 @@ struct MemberFitKept(Movable):
     var shape: List[Int]
     var refusal_set: Bool
     var refusal: String
+    # M-NBR SN5: the scoped CALL-stage refusals (kept with `refusal`, under `refusal_set`)
+    var scoped_texts: List[String]
+    var scoped_ops: List[List[Int]]
+    # whether the core's cast copied the fit's input (SCHEMA_ATTR_FIT_COPIED)
+    var copied_set: Bool
+    var copied: Bool
 
     def __init__(out self):
         self.labels_set = False
@@ -202,3 +305,7 @@ struct MemberFitKept(Movable):
         self.shape = List[Int]()
         self.refusal_set = False
         self.refusal = String("")
+        self.scoped_texts = List[String]()
+        self.scoped_ops = List[List[Int]]()
+        self.copied_set = False
+        self.copied = False

@@ -31,7 +31,8 @@ from core.member_notices import (
     MEMBER_NOTICE_METRIC_BALANCED, MEMBER_NOTICE_METRIC_FEW, MEMBER_NOTICE_METRIC_TOP_K, MEMBER_NOTICE_R2_FEW,
     MEMBER_NOTICE_FOLD_LACKING, MEMBER_NOTICE_ONEHOT_UNKNOWN, MEMBER_NOTICE_METRIC_KAPPA, MEMBER_NOTICE_METRIC_CLR,
     MEMBER_NOTICE_METRIC_ROC_ONE, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_UMAP_INIT,
-    MEMBER_NOTICE_UMAP_NEIGHBORS, member_lacking_warning, member_bag_bootstrap_warning, member_notices_take,
+    MEMBER_NOTICE_UMAP_NEIGHBORS, MEMBER_NOTICE_SAMPLER_SPACE, MEMBER_NOTICE_RADIUS_NAN, member_lacking_warning,
+    member_bag_bootstrap_warning, member_notices_take,
 )
 from core.member_schema_text import schema_float_g
 from ensemble.rf_notices import rf_notice_text, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_ALL
@@ -183,6 +184,15 @@ def member_notice_texts(words: List[Float64]) raises -> MemberNoticeTexts:
             found.add(MEMBER_NOTICE_CATEGORY_USER, umap_init_fallback_words(Int(a), Int(b)))
         elif code == MEMBER_NOTICE_UMAP_NEIGHBORS:
             found.add(MEMBER_NOTICE_CATEGORY_USER, umap_neighbors_truncated_words(Int(a), Int(b)))
+        elif code == MEMBER_NOTICE_SAMPLER_SPACE:
+            # ParameterSampler (lane N-SPLIT R1-4; scikit-learn's UserWarning, bindings/msel_candidates_door.mojo:132-134)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "The total space of parameters " + String(Int(a))
+                + " is smaller than n_iter=" + String(Int(b)) + ". Running " + String(Int(a))
+                + " iterations. For exhaustive searches, use GridSearchCV.")
+        elif code == MEMBER_NOTICE_RADIUS_NAN:
+            # RadiusNeighborsRegressor (audit-p3-m-nbr SN4; scikit-learn's UserWarning)
+            found.add(MEMBER_NOTICE_CATEGORY_USER,
+                      String("One or more samples have no neighbors within specified radius; predicting NaN."))
         else:
             raise Error("member ABI: unknown fit notice code " + String(code))
     return found^

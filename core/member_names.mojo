@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: Apache-2.0
+"""get_feature_names_out IN CORE, ONE PORT FOR EVERY ESTIMATOR (lane W1C-CORE, orchestrator's decision (a), 2026-12-06).
+Python-free.
+
+The Python package answers get_feature_names_out from bindings/feature_names_pack.mojo; its PREFIXED rule
+(`_prefixed`, :345-363) serves every transformer whose output columns are numbered components: the names are
+`<type(self).__name__.lower()><i>` for i in 0 .. count-1, where count is a fitted attribute's extent (components_
+rows: PCA, NMF, FastICA, ...; cluster_centers_ rows: KMeans, MiniBatchKMeans, BisectingKMeans; embedding_ columns:
+Isomap; x_rotations_ columns: PLS; random_offset_ rows: RBFSampler), or an int attribute's value (n_components_ of the
+random projections), or one name (NAMES_AXIS_ONE). `input_features`, when given, is checked by scikit-learn's
+`_check_feature_names_in` (`_input_names` :300-327) and not used: its length must be n_features_in_. A state with no
+fit is refused in `check_is_fitted`'s words. Per class rule: audit-p3-m-xdec S3, audit-p3-m-xcl section 6, lane M-SVM
+SN5 (~/mojolearn-evidence/briefs-20261206/).
+
+THE C FORM: a schema method of op SCHEMA_OP_NAMES (no member call) with `names_attribute` / `names_axis` /
+`names_prefix` (core/member_schema_types.mojo SchemaMethod), called through mojolearn_member_call_named
+(core/member_host_door.mojo `member_host_call`); its keyword `input_features` is a TEXT value (the names joined by
+"\\x1f", or a TEXTS value) or None; the answer is ONE TEXT field "names" of a RESULT (core/result_store.mojo: rows the
+name count, the NUL-ended UTF-8 names back to back). The C path has no feature_names_in_ (it never sees a
+DataFrame's columns), so the "input_features is not equal to feature_names_in_" check never applies.
+
+Cost: one attribute read (an export view, or the fitted shape) and count short strings, once per call. Serial by
+nature (a handful of names).
+"""
+from core.member_abi import MemberPlan
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT
+from core.member_schema_run import schema_attribute_read
+from core.member_host_surface import member_host_shape
+from core.result_store import ResultArray
+
+#: names_axis: one name (Python's NAMES_AXIS_ONE, bindings/feature_names_pack.mojo:87).
+comptime MEMBER_NAMES_AXIS_ONE = -2
+comptime _UNIT_SEPARATOR = UInt8(31)
+
+
+def _given_count(value: SchemaValue) -> Int:
+    """The number of names in an input_features TEXT value: its `texts` (a TEXTS value) or its "\\x1f"-joined
+    parts. Once per call that gives them."""
+    if len(value.texts) > 0:
+        return len(value.texts)
+    var bytes = value.text.as_bytes()
+    var count = 1
+    for b in range(len(bytes)):  # small-loop(the bytes of the given names)
+        if bytes[b] == _UNIT_SEPARATOR:
+            count += 1
+    return count
+
+
+def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                         method: Int, keys: List[String], values: List[SchemaValue]) raises -> ResultArray:
+    """The names of method `method` of `e` (op SCHEMA_OP_NAMES) for the state whose owner holds `record` (module
+    note): Python's order: the fitted check, the count, `input_features` checked, the names."""
+    ref m = e.methods[method]
+    # check_is_fitted(self, attribute): a state no fit reached (record.fitted: a fit, a partial step, a load)
+    if not record.fitted:
+        raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using this estimator.")
+    var count = 1
+    if m.names_axis != MEMBER_NAMES_AXIS_ONE:
+        if m.names_attribute < 0 or m.names_attribute >= len(e.attributes):
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " names no attribute to count")
+        var read = schema_attribute_read(plan, record, state, e, m.names_attribute)
+        if read.held:
+            count = Int(read.value)  # an int attribute (n_components_ of the random projections)
+        elif m.names_axis == 0:
+            count = read.rows
+        elif m.names_axis == 1:
+            count = read.cols
+        else:
+            raise Error("IndexError: tuple index out of range")
+    # input_features (scikit-learn's `_check_feature_names_in`): checked against n_features_in_, not used
+    for k in range(len(keys)):  # small-loop(the call's keywords: one)
+        if keys[k] != "input_features":
+            raise Error("TypeError: " + e.name + "." + m.name + "() got an unexpected keyword argument '" + keys[k] + "'")
+        if values[k].kind == SCHEMA_VALUE_NONE:
+            continue
+        if values[k].kind != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: mojolearn core C API: " + e.name + "." + m.name + " takes input_features as TEXT "
+                + "names (joined by the unit separator \\x1f) or None")
+        var given = _given_count(values[k])
+        var d = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[0]
+        if d >= 0 and given != d:
+            raise Error("ValueError: input_features should have length equal to number of features (" + String(d)
+                + "), got " + String(given))
+    # type(self).__name__.lower() (the class names are ASCII)
+    var base = m.names_prefix.copy() if m.names_prefix.byte_length() > 0 else e.name.lower()
+    var shown = List[UInt8]()
+    for i in range(max(count, 0)):  # small-loop(the output's names, once per call)
+        var one = base + String(i)
+        var bytes = one.as_bytes()
+        for b in range(len(bytes)):  # small-loop(the bytes of one name)
+            shown.append(bytes[b])
+        shown.append(UInt8(0))
+    return ResultArray(String("names"), SCHEMA_DTYPE_TEXT, 1, max(count, 0), 0, shown^)
