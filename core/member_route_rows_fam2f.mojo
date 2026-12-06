@@ -58,18 +58,19 @@ a Python fit on the same column packs (the same bits). Per word, its Python sour
   MIWORK    MOJOLEARN_MI_WORK == "1" and fast         bindings/member_select_route_unpack.mojo:126 (the env read once,
                                                      bindings/mojolearn/_prep_encode.py:1571)
 
-X_PREP_FAST_UNIQUE, SPLINE_FAST_FUSED and the target-scratch condition are defined in the GPU binding
-(bindings/_mojolearn_x_prep.mojo), which the core cannot import: their conditions are restated below from that file
-(the Python pass moves them into x_prep/ and both read one copy; RESULT doubt). Every other switch is imported from
-its own core / x_prep module.
+Every image word and switch is read from ONE body, x_prep/image_words.mojo (audit lane afam2-f: X_PREP_FAST_UNIQUE,
+SPLINE_FAST_FUSED, X_PREP_TARGET_SCRATCH, the x_prep_idn_fam / x_prep_c08_routes / x_prep_cls2_cat words and their
+publication condition), which the Python images are to import in place of their own copies (the Python pass; until
+then bindings/_mojolearn_x_prep{,_host}.mojo hold equal copies); PTIMPUTE_FLAGS and PREP3_MAXABS are their x_prep
+modules' own. This file adds only WHICH column publishes a word (the GPU image alone for the fast-only probes and
+the PT flags) and the doors' mode gates (`_fam`: identical only; `_pt_flags`, `_cls2_cat`, `_fast_unique`: fast
+only).
 
 COST: the route is resolved once per member construction (C) and per C call (`_plan`), as `member_route`: a few
 word writes and compile-time constants, nothing looked up or allocated, no loop. The route words: once per
 construction by name, at most six word writes; the three env switches are read once per process (core/env_int_once
 slots). Serial by nature: metadata only.
 """
-from std.sys.compile import is_defined
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.device_route import DeviceRoute, VENDOR_METAL
 from core.entry_table import EntryRef, entry_ref_word
 from core.env_int_once import env_is_once
@@ -94,17 +95,16 @@ from core.select_member import select_member_v2, SELECT_KIND_VARIANCE, SELECT_KI
 from core.x_prep_native_owner_run import xprep_r3
 from core.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
 from core.prep_encode_imputer_run import IMP_MEDIAN
-from core.classical_identical_controls.shared_controls import C08_TARGET_CODES
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_device import x_prep_transport_device_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from x_prep.prep3 import PREP3_MAXABS
-from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
-from x_prep.select_blocked import IDN_SELECT_BLOCKED
-from x_prep.pt_blocked import IDN_PT_BLOCKED
-from x_prep.host.rr_eigh_host import IDN_RR_EIGH
-from x_prep.cat_cls2 import CAT_CLS2_PACK, CAT_CLS2_PRESENT
+from x_prep.cat_cls2 import CAT_CLS2_PACK
 from x_prep.fastpt import PTIMPUTE_FLAGS
+from x_prep.image_words import (
+    X_PREP_FAST_UNIQUE, SPLINE_FAST_FUSED, X_PREP_TARGET_SCRATCH, X_PREP_IDN_FAM_PUBLISHED, X_PREP_IDN_FAM,
+    X_PREP_C08_ROUTES, X_PREP_CLS2_CAT,
+)
 
 #: The families this file routes, for the resolver's refusal words (core/member_route_resolve.mojo
 #: MEMBER_ROUTE_FAMILIES gains them: RESULT "wiring").
@@ -116,26 +116,22 @@ comptime _IDENTICAL = MEMBER_ROUTE_MODE == 1
 comptime _GPU_COLUMN = not MEMBER_ROUTE_COLUMN_HOST
 #: The x_prep_idn_fam bit of IDN_STATS_BLOCKED (bindings/prep_encode_words_unpack.mojo:24).
 comptime _IDN_BIT_STATS = 1
-#: Any family switch on: the condition under which both x_prep images publish x_prep_idn_fam and
-#: x_prep_c08_routes (bindings/_mojolearn_x_prep.mojo:359, bindings/_mojolearn_x_prep_host.mojo:171).
-comptime _IDN_ANY = IDN_STATS_BLOCKED or IDN_CLASS_ONEPASS or IDN_SELECT_BLOCKED or IDN_PT_BLOCKED or IDN_RR_EIGH
-#: `_fam`: the identical image's x_prep_idn_fam (`idn_fam_binding`), 0 on fast (an unpublished word reads 0).
-comptime FAM2F_IDN_FAM = (
-    ((1 if IDN_STATS_BLOCKED else 0) | (2 if IDN_CLASS_ONEPASS else 0) | (4 if IDN_SELECT_BLOCKED else 0)
-     | (8 if IDN_PT_BLOCKED else 0) | (16 if IDN_RR_EIGH else 0)) if _IDENTICAL else 0)
-#: `_c08_route`'s word: the identical image's x_prep_c08_routes (`c08_routes_binding`: Int(C08_TARGET_CODES)).
-comptime FAM2F_C08 = (1 if C08_TARGET_CODES else 0) if (_IDENTICAL and _IDN_ANY) else 0
+#: `_fam`: the identical image's x_prep_idn_fam (`idn_fam_binding`; both images, under X_PREP_IDN_FAM_PUBLISHED),
+#: 0 on fast (the door reads it on the identical tier only; an unpublished word reads 0).
+comptime FAM2F_IDN_FAM = X_PREP_IDN_FAM if (_IDENTICAL and X_PREP_IDN_FAM_PUBLISHED) else 0
+#: `_c08_route`'s word: the identical image's x_prep_c08_routes (`c08_routes_binding`, same publication).
+comptime FAM2F_C08 = X_PREP_C08_ROUTES if (_IDENTICAL and X_PREP_IDN_FAM_PUBLISHED) else 0
 #: `_pt_flags`: the fast GPU image's x_prep_ptimpute_flags (PTIMPUTE_FLAGS; the host image publishes none).
 comptime FAM2F_PT_FLAGS = PTIMPUTE_FLAGS if (_FAST and _GPU_COLUMN) else 0
 #: x_prep_host_column: the host image's alone.
 comptime FAM2F_HOST_COLUMN = 1 if MEMBER_ROUTE_COLUMN_HOST else 0
 #: The Metal vendor (the QSELECT routes' last condition).
 comptime _METAL = _GPU_COLUMN and MEMBER_ROUTE_VENDOR == VENDOR_METAL
-#: `_fast_unique`: the fast image exports x_prep_fast_unique (X_PREP_FAST_UNIQUE = fast and Apple GPU,
-#: bindings/_mojolearn_x_prep.mojo:201; GPU image only).
-comptime _FAST_UNIQUE = _FAST and _GPU_COLUMN and TARGET_HAS_APPLE_GPU
-#: `_cls2_cat`: the fast GPU image's x_prep_cls2_cat (`cls2_cat_binding`: 1 PACK | 2 PRESENT, under CAT_CLS2_PACK).
-comptime FAM2F_CLS2 = ((1 | (2 if CAT_CLS2_PRESENT else 0)) if CAT_CLS2_PACK else 0) if (_FAST and _GPU_COLUMN) else 0
+#: `_fast_unique`: the fast GPU image exports x_prep_fast_unique under X_PREP_FAST_UNIQUE (fast and Apple GPU; the
+#: host image never).
+comptime _FAST_UNIQUE = _FAST and _GPU_COLUMN and X_PREP_FAST_UNIQUE
+#: `_cls2_cat`: the fast GPU image's x_prep_cls2_cat (`cls2_cat_binding`, under CAT_CLS2_PACK; the host image never).
+comptime FAM2F_CLS2 = X_PREP_CLS2_CAT if (_FAST and _GPU_COLUMN and CAT_CLS2_PACK) else 0
 #: `_encoder_route`: the packed route on a fast image with x_prep_cls2_cat PACK and x_prep_fast_unique, the scan
 #: with unique scans, else the sort (CAT_FIT_UNIQUE).
 comptime FAM2F_ENC_ROUTE = (
@@ -146,17 +142,21 @@ comptime FAM2F_LABEL_PACKED = (
     ((Int(CAT_FIT_PACK_PRESENT) if (FAM2F_CLS2 & 2) != 0 else Int(CAT_FIT_PACK_SORT)) + 1)
     if ((FAM2F_CLS2 & 1) != 0 and _FAST_UNIQUE) else 0)
 comptime FAM2F_LABEL_FALLBACK = Int(CAT_FIT_SCAN) if _FAST_UNIQUE else Int(CAT_FIT_UNIQUE)
-#: `_spline_fused`: the fast image exports x_prep_spline_fused (SPLINE_FAST_FUSED = fast and Apple GPU,
-#: bindings/_mojolearn_x_prep.mojo:214; GPU image only).
-comptime FAM2F_SPLINE_FUSED = 1 if (_FAST and _GPU_COLUMN and TARGET_HAS_APPLE_GPU) else 0
-#: `prep_target_scratch`: the fast image's x_prep_target_scratch (bindings/_mojolearn_x_prep.mojo:397).
-comptime FAM2F_TARGET_SCRATCH = 1 if (
-    _FAST and _GPU_COLUMN and TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_TARGET_SCRATCH_OFF"]()) else 0
+#: `_spline_fused`: the fast GPU image exports x_prep_spline_fused under SPLINE_FAST_FUSED (the host image never).
+comptime FAM2F_SPLINE_FUSED = 1 if (_FAST and _GPU_COLUMN and SPLINE_FAST_FUSED) else 0
+#: `prep_target_scratch`: the fast GPU image's x_prep_target_scratch under X_PREP_TARGET_SCRATCH (the host never).
+comptime FAM2F_TARGET_SCRATCH = 1 if (_FAST and _GPU_COLUMN and X_PREP_TARGET_SCRATCH) else 0
 #: The GPU column's PREP_ROUTE_* words (`prep_route_flags` over the GPU image's exports).
 comptime FAM2F_GPU_FLAGS = (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH | PREP_ROUTE_RANGES | PREP_ROUTE_DEV_PUT
                             | PREP_ROUTE_TAKE_ROWS)
-#: PREP_ROUTE_MAXABS_DIRECT where the GPU transport ships XP_MAXABS_FIT_DIRECT (bindings/member_prep_boundary_door.mojo
-#: :168, the MaxAbsScaler door; only the MaxAbsScaler fit reads it).
+#: PREP_ROUTE_MAXABS_DIRECT where the GPU transport ships XP_MAXABS_FIT_DIRECT. The bit is a CAPABILITY of the route's
+#: transport (core/prep_x_record.mojo:30 "the image ships MaxAbsScaler's direct fit", as OUT / SCRATCH / RANGES /
+#: DEV_PUT / TAKE_ROWS are, which the Python door sets on every Prep and Select route whether its kind reads them or
+#: not), so it is set on every Prep route of such a column: the C route is per family (capi `_plan(family)`, no kind)
+#: and cannot be told the kind. Its one reader is the MaxAbsScaler fit (core/prep_member.mojo:1716, and
+#: `prep_fit_dst_arena` for PREP_KIND_MAXABS only); no other kind tests bit 32 (audit afam2-f, rg). The Python door
+#: sets it on the MaxAbsScaler route only (bindings/member_prep_boundary_door.mojo:168): the Python pass moves it into
+#: `prep_route_flags` so both adapters build the same flags (afam2-f-RESULT.md "bindings/ edits").
 comptime FAM2F_MAXABS_DIRECT = PREP_ROUTE_MAXABS_DIRECT if PREP3_MAXABS else 0
 
 
