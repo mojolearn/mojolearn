@@ -7,7 +7,7 @@ the members' typed configuration), so the schema's word-per-parameter packing ca
 
 What it does is bindings/trees_public_dart_door.mojo `dart_words` (the settings' reads) followed by
 bindings/member_dart_boundary_door.mojo `_dart_params` (the word layout), over the SAME core bodies those call:
-`_dart_thr` and `_sub_seed` (xtrees/trees_boost_run.mojo), `dart_member_config` (core/trees_dart_rounds_run.mojo).
+`_dart_thr` (xtrees/trees_boost_run.mojo), `dart_member_config` (core/trees_dart_rounds_run.mojo).
 The settings arrive validated (core/schema/dart.json, at their stages: the constructor's ranges and seed rule; the
 fit's int() / float() readings and the first member's leaf cap), so nothing here refuses. One body, later: the
 Python door's `_dart_params` is the Python pass's to switch to this function (a bindings/ edit, not this lane's).
@@ -18,7 +18,7 @@ passes False there. Cost: once per member construction (about 75 words), never p
 """
 from std.memory import bitcast
 from core.trees_dart_rounds_run import DartMemberShape, dart_member_config
-from xtrees.trees_boost_run import _dart_thr, _sub_seed
+from xtrees.trees_boost_run import _dart_thr
 
 #: gbdt/dart_member.mojo `_HEAD`: the words ahead of the members' parameter slots
 comptime DART_NEW_HEAD = 27
