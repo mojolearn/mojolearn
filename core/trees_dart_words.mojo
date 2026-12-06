@@ -84,3 +84,27 @@ def dart_new_words(kind: Int, n_estimators: Int, learning_rate: Float64, num_lea
         for _ in range(6):  # small-loop(the five member configuration words and the zero slot count)
             words.append(0.0)
     return words^
+
+
+#: The raw words of core/schema/dart.json (lane SCHEMA-READER, docs/plans/SCHEMA_READER_SPEC.md C18 and its FILE FIX
+#: row "packer"): every DART parameter packs its value into its own word, in SIGNATURE order from word 1
+#: (n_estimators 1 ... bagging_seed 21; numeric_mode 22 and device 23 pack nothing); word 0 is the kind.
+comptime DART_RAW_N_ESTIMATORS = 1
+comptime DART_RAW_BAGGING_SEED = 21
+
+
+def dart_schema_finish(kind: Int, mut words: List[Float64]) raises:
+    """THE SCHEMA'S FINISH OF A DART ESTIMATOR (spec C18; the table's `schema_finish` dispatch calls it after the
+    parameter loop): the raw signature-order words the schema packed become the member's NEW words
+    (`dart_new_words`). The values arrive checked at their stages (the staged path packs a refused value's default),
+    so nothing here refuses; an int word is read back exactly (each is a whole number below 2**53). Once per
+    construction."""
+    if len(words) <= DART_RAW_BAGGING_SEED:
+        raise Error("RuntimeError: mojolearn core: the DART schema packs " + String(DART_RAW_BAGGING_SEED + 1)
+            + " raw words, got " + String(len(words)))
+    var max_depth = Int(words[4])
+    var new = dart_new_words(kind, Int(words[1]), words[2], Int(words[3]), max_depth if max_depth > 0 else -1,
+                             Int(words[5]), words[6], Int(words[7]), words[8], Int(words[9]), words[10],
+                             words[11] != 0.0, words[12] != 0.0, Int(words[13]), Int(words[14]), words[15],
+                             words[16], words[17], words[18], Int(words[19]), Int(words[20]), Int(words[21]))
+    words = new^
