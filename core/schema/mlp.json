@@ -17,6 +17,7 @@
         "n_iter_no_change", "max_fun", "numeric_mode", "device"
       ],
       "init_from": "_BaseMLP",
+      "fit_flag": "core/member_abi.mojo MEMBER_FIT_CHECKPOINT",
       "words": 21,
       "fixed": {"0": 0.0},
       "params": [
@@ -453,6 +454,7 @@
         "n_iter_no_change", "max_fun", "numeric_mode", "device"
       ],
       "init_from": "_BaseMLP",
+      "fit_flag": "core/member_abi.mojo MEMBER_FIT_CHECKPOINT",
       "words": 21,
       "fixed": {"0": 1.0},
       "params": [
@@ -860,7 +862,7 @@
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels."},
