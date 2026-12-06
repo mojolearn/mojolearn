@@ -64,7 +64,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.neighbors_entry_table_ann import ann_tsne_fit_call
 from core.decomp_entry_table_pca import pca_fit_owned_call
 from x_ann.mani_tsne_run import TSNE_INIT_ARRAY, TSNE_INIT_PCA, tsne_check_input_status, tsne_fit_tests_input
-from x_ann.mani_tsne_run import tsne_resolve_fit_words
+from x_ann.mani_tsne_run import tsne_resolve_fit_words, tsne_init_shape_matches, tsne_init_shape_refusal
 
 comptime TSNE_KIND = 0
 #: `call.flags` of MEMBER_OP_FIT (family-local; lane fam1-e, 2026-12-06): the state's NEW words are the SCHEMA'S
@@ -76,6 +76,12 @@ comptime TSNE_FIT_RESOLVE = 72057594037927936
 comptime TSNE_PARAM_COUNT = 11
 comptime TSNE_SCALAR_COUNT = 7
 comptime TSNE_BLOCK_EMBEDDING = MEMBER_BLOCK_FAMILY
+#: `fit_loop_` (pass 3, lane M-MANI; by name only, never in a block-by-index walk): float64 1 x 2 [the iterations the
+#: last fit ran (n_iter_, scalars [6]), its gradient loop's milliseconds (scalars [4] / 1e6)], the Python door's
+#: `FitLoop(iteration_words, loop_ns, True)` tuple (bindings/mani_tsne_native_unpack.mojo :265-267, core/
+#: fit_loop_clock.mojo `milliseconds`), built from the live scalars at the read. Set by a fit only: an imported
+#: state has no loop to report and is refused in Python's AttributeError words (a loaded model has no fit_loop_).
+comptime TSNE_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 1
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -99,6 +105,10 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
     # model, and in the block it made two equal fits two digests (capi_smoke 2026-12-05). Rebuilt at each by-index
     # export of the scalars; the by-name export (the Python door's reads) is the live `scalars`.
     var saved: List[Float64]
+    # `fit_loop_` (pass 3, lane M-MANI): its two words, built at the read (TSNE_BLOCK_FIT_LOOP), and whether the
+    # state's scalars come from a fit (an import's do not: no loop to report)
+    var loop: List[Float64]
+    var loop_kept: Bool
 
     def __init__(out self):
         self.generation = 0
@@ -109,6 +119,8 @@ struct TsneMemberSlot(Copyable, Movable, Defaultable):
         self.embedding = List[Float32]()
         self.embedding_rows = 0
         self.saved = List[Float64]()
+        self.loop = List[Float64]()
+        self.loop_kept = False
 
 
 struct TsneMemberStore(Defaultable, Movable):
@@ -125,7 +137,8 @@ struct TsneMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[TsneMemberStore, "MojolearnTsneMemberStoreV2", 3]  # V2: slot saved (lane cfix-e)
+# V2: slot saved (lane cfix-e); V3: slot loop, loop_kept (pass 3, lane M-MANI: `fit_loop_`)
+comptime _STORE = SharedSlot[TsneMemberStore, "MojolearnTsneMemberStoreV3", 3]
 comptime _SlotPtr = MutPointer[TsneMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -162,6 +175,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].scalars = List[Float64]()
         slot[].embedding = List[Float32]()
         slot[].embedding_rows = 0
+        slot[].loop_kept = False
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -188,6 +202,8 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].saved = List[Float64]()
             slot[].embedding = List[Float32]()
             slot[].params = List[Float64]()
+            slot[].loop = List[Float64]()
+            slot[].loop_kept = False
             store[].free.append(index)
         return address
     finally:
@@ -269,6 +285,19 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             _pca_start(slot, call, n, d, k, start)
         start_address = Int(start.unsafe_ptr())
     else:
+        if (call[].flags & TSNE_FIT_RESOLVE) != 0:
+            # (pass 3, lane M-MANI) the C library's init array: the state's own float32 copy made at construction
+            # and lent at every fit in `call.y` (core/member_host_door.mojo `_aux_lend`, the schema's {"aux": 0},
+            # "aux_lent"); its shape refused in the door's words (bindings/mani_tsne_native_unpack.mojo `_tsne_fit`:
+            # `tsne_init_shape_refusal`, after the data checks `tsne_resolve_fit_words` made above). A vector is lent
+            # as 1 x n, shown as such (doubt in p3-m-mani-RESULT.md: Python shows "(n,)")
+            if not call[].y.given():
+                raise Error("member ABI: a TSNE fit with an init array needs the array lent in call.y")
+            var shape: List[Int] = [call[].y.rows, call[].y.cols]
+            if not tsne_init_shape_matches(shape, n, k):
+                var refusal = tsne_init_shape_refusal("(" + String(call[].y.rows) + ", " + String(call[].y.cols)
+                    + ")", n, k)
+                raise refusal^
         _dense(call[].y, "the init array")
         if call[].y.rows != n or call[].y.cols != k:
             raise Error("member ABI: a TSNE member's init array is n_samples x n_components")
@@ -307,6 +336,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].scalars = scalars^
     slot[].embedding = embedding^
     slot[].embedding_rows = n
+    slot[].loop_kept = True
     slot[].fitted = True
 
 
@@ -330,6 +360,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == TSNE_BLOCK_EMBEDDING:
         call[].dst = MemberMatrix(Int(slot[].embedding.unsafe_ptr()), slot[].embedding_rows,
                                   Int(slot[].scalars[2]))
+    elif block == TSNE_BLOCK_FIT_LOOP and not by_index:
+        # `fit_loop_` (pass 3, lane M-MANI): two words from the live scalars, once per read
+        if not slot[].loop_kept:
+            raise Error("AttributeError: 'TSNE' object has no attribute 'fit_loop_'")
+        var loop: List[Float64] = [slot[].scalars[6], slot[].scalars[4] / 1.0e6]
+        slot[].loop = loop^
+        call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, 2, MEMBER_F64)
+        return
     else:
         raise Error("member ABI: a TSNE member has no fitted block " + String(block))
     call[].block = block
@@ -346,6 +384,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         for i in range(TSNE_SCALAR_COUNT):  # small-loop(the seven fitted scalars)
             scalars[i] = source[i]
         slot[].fitted = False
+        slot[].loop_kept = False  # (lane M-MANI) an imported state reports no fit loop
         slot[].scalars = scalars^
     elif call[].block == TSNE_BLOCK_EMBEDDING:
         _dense(call[].x, "a fitted block")
