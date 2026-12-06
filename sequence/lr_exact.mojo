@@ -22,7 +22,7 @@ Python's last fallback did.
 
 Host scalar code on every column: a schedule value is one number per
 optimizer step (the CPU-only route by nature, DEVIATION 5540)."""
-from std.math import isfinite
+from std.math import floor, isfinite
 from std.memory import bitcast
 
 from sequence.bigrat import (
@@ -217,6 +217,7 @@ def onecycle_exact(linear: Bool, three: Bool, max_lr: Float64, div: Float64, fdi
         aa.append(mx.copy())
         bb.append(low.copy())
     var start = Rat.of(0)
+    var start_f = Float64(0.0)
     var s = Rat.of(step)
     var last = len(ends) - 1
     for i in range(len(ends)):  # small-loop(ends: the at most three OneCycle phases): phase membership
@@ -226,16 +227,49 @@ def onecycle_exact(linear: Bool, three: Bool, max_lr: Float64, div: Float64, fdi
             var pct = rdiv(rsub(s, start), rsub(ends[i], start))
             if linear:
                 return _round(radd(rmul(rsub(bb[i], aa[i]), pct), aa[i]))
-            if pct.sign() <= 0:
+            # torch's _annealing_cos takes cos(pi pct) of whatever pct its phases give: past 1 on the last phase
+            # (a step up to total_steps + 1, and far past 1 when that phase is shorter than one step, as with
+            # total_steps 1), below 0 when a phase ends before it starts (three_phase with pct_start * total_steps
+            # < 1). cos(pi p) is even and 2-periodic, so p is reduced exactly into [0, 1] before the interval
+            # decision, which takes [0, 1] only. The old code reflected p into 2 - p only, so a p past 2 (or
+            # below 0) was refused ("cosine progress must be in [0, 1]") or answered as the phase's start rate.
+            var end_f = e1 if i == 0 else (e2 if three and i == 1 else Float64(total_steps - 1))
+            var approx = (Float64(step) - start_f) / (end_f - start_f)
+            var red = _cos_turn(pct, approx)
+            if red[1] != LR_OK:
+                return LrOut(Float32(0), red[1])
+            var p = red[0].copy()
+            if p.sign() == 0:
                 return _round(aa[i])
-            if rcmp(pct, Rat.of(1)) == 0:
+            if rcmp(p, Rat.of(1)) == 0:
                 return _round(bb[i])
-            if rcmp(pct, Rat.of(1)) > 0:
-                pct = rsub(Rat.of(2), pct)
             # b + (a - b) / 2 (c + 1)
-            return _decide_cos(bb[i], rdiv(rsub(aa[i], bb[i]), Rat.of(2)), pct)
+            return _decide_cos(bb[i], rdiv(rsub(aa[i], bb[i]), Rat.of(2)), p)
         start = ends[i].copy()
+        start_f = e1 if i == 0 else (e2 if three and i == 1 else Float64(total_steps - 1))
     return LrOut(Float32(0), LR_BAD_P)
+
+
+def _cos_turn(p: Rat, approx: Float64) raises -> Tuple[Rat, Int]:
+    """The exact r in [0, 1] with cos(pi r) == cos(pi p): |p| less the even integer below it, reflected into
+    2 - r past 1. `approx` is p in float64 (within rounding of it): it picks the even integer, and the two exact
+    corrections below fix any rounding, so the loops run at most twice. LR_BAD_P only when p is not finite in
+    float64 or past 2^60, where no float64 cosine (torch's) carries any digit of the phase."""
+    var a = abs(approx)
+    if not isfinite(a) or a >= Float64(1 << 60):
+        return (Rat.of(0), LR_BAD_P)
+    var two = Rat.of(2)
+    var r = rabs(p)
+    var k = Int(floor(a / 2.0))
+    if k > 0:
+        r = rsub(r, Rat.of(2 * k))
+    while r.sign() < 0:  # small-loop(at most two: corrects approx's rounding)
+        r = radd(r, two)
+    while rcmp(r, two) >= 0:  # small-loop(at most two: corrects approx's rounding)
+        r = rsub(r, two)
+    if rcmp(r, Rat.of(1)) > 0:
+        r = rsub(two, r)
+    return (r^, LR_OK)
 
 
 # --------------------------------------------------------------- base gamma^e
