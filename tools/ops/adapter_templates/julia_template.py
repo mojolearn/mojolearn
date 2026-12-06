@@ -24,11 +24,13 @@ THE NAME RULE (one rule, collisions refused in words):
   - a parameter keeps its Python name as a keyword (a Julia reserved word is written var"name");
   - a function keeps its Python name inside the submodule of its Python module ("models.config" -> `models_config`;
     the top-level module "": the package itself); a constant likewise;
-  - a name Julia's Base exports (JULIA_BASE_NAMES) gets the suffix `_ml` where it would be defined in the package
-    itself (a method generic, an estimator, a module, a top-level function or constant), so `using Mojolearn` never
-    shadows Base;
-  - a name that still collides with another generated or runtime name is not offered, listed with its reason in the
-    generated file's header (rule zero: never silently dropped).
+  - a name defined in the package itself (a method generic, an estimator, a module, a top-level function or constant)
+    that Julia's Base exports (JULIA_BASE_NAMES, a fixed list documented below) is REFUSED by the generator: not
+    offered, listed with its reason, so `using Mojolearn` never shadows Base and the package never fails to load on
+    a name its runtime already took from Base. A function or constant inside a public module's submodule shadows
+    nothing outside it and keeps its name;
+  - a name that collides with another generated or runtime name is refused the same way (rule zero: listed in the
+    generated file's header with its reason, never silently dropped or renamed).
 
 What is offered: tools/ops/adapter_templates/offer.py (shared by every language), less what the Julia runtime has no
 form for (`julia_offered`, each listed with its reason).
@@ -52,23 +54,56 @@ JULIA_KEYWORDS = {
     "finally", "for", "function", "global", "if", "import", "let", "local", "macro", "module", "quote", "return",
     "struct", "true", "try", "using", "while", "abstract", "mutable", "primitive", "type", "where", "in", "isa",
     "outer", "public"}
-# The names Julia's Base exports that a scikit-learn-style method, estimator, module, function or constant name can
-# meet: defined in the package itself they would shadow Base (a load error once the runtime used the Base name).
+# THE BASE NAMES (the fixed, documented list the name rule refuses): the names Julia's Base (and Core) export in
+# Julia 1.9 .. 1.13 that a scikit-learn-style method, estimator, module, function or constant name can meet, plus
+# every Base name src/runtime.jl and src/Mojolearn.jl call (defining one of those in the package after the runtime
+# used it is a load error). The generator is Python and cannot ask Julia, so the list is written here once; a Base
+# export missing from it shows at package load (a redefinition error, or `using` warning that both Base and
+# Mojolearn export the name): add it here, never rename the generated name.
 JULIA_BASE_NAMES = {
-    "abs", "all", "any", "append!", "cat", "ceil", "close", "collect", "convert", "copy", "count", "cumprod", "cumsum",
-    "delete!", "diff", "display", "div", "empty", "eps", "eval", "exp", "expm1", "extrema", "fill", "filter",
-    "findall", "findmax", "findmin", "first", "floor", "get", "hash", "identity", "include", "inv", "isempty", "join",
-    "keys", "last", "length", "log", "log10", "log1p", "log2", "map", "max", "maximum", "merge", "min", "minimum",
-    "mod", "ndims", "one", "open", "parse", "permutedims", "pop!", "print", "prod", "push!", "rand", "randn", "range",
-    "read", "reduce", "repeat", "replace", "reshape", "reverse", "round", "run", "show", "sign", "similar", "sin",
-    "cos", "tan", "tanh", "size", "sort", "split", "sqrt", "step", "string", "strip", "sum", "summary", "take!",
-    "transpose", "trunc", "union", "unique", "values", "vec", "view", "wait", "write", "zero", "zeros", "ones",
-    "angle", "conj", "real", "imag", "clamp", "isapprox", "kron", "accumulate", "invperm", "sortperm", "searchsorted",
-    "Array", "Vector", "Matrix", "Dict", "Set", "Tuple", "Pair", "Function", "Module", "Type", "String", "Symbol",
-    "Number", "Real", "Integer", "Complex", "Rational", "Task", "Channel", "Exception", "Expr", "Ref", "Ptr", "IO",
-    "Char", "Bool", "Nothing", "Missing", "Some", "Val", "Union", "DataType", "Timer", "Condition", "Event", "Iterators",
-    "Threads", "Base", "Core", "Main"}
-SUFFIX = "_ml"
+    # numbers and math
+    "abs", "abs2", "acos", "asin", "atan", "angle", "big", "binomial", "cbrt", "ceil", "cld", "clamp", "cmp",
+    "complex", "conj", "copysign", "cos", "cosh", "deg2rad", "div", "divrem", "eps", "exp", "exp10", "exp2", "expm1",
+    "factorial", "fld", "float", "floatmax", "floatmin", "floor", "fma", "gcd", "hypot", "imag", "inv", "isapprox",
+    "isequal", "isfinite", "isinf", "isless", "isnan", "isone", "iszero", "lcm", "log", "log10", "log1p", "log2", "max",
+    "min", "minmax", "mod", "mod1", "muladd", "one", "ones", "prevpow", "nextpow", "rad2deg", "rationalize", "real",
+    "rem", "round", "sign", "signbit", "sin", "sincos", "sinh", "sqrt", "tan", "tanh", "trunc", "typemax", "typemin",
+    "widen", "zero", "zeros", "rand", "randn", "kron",
+    # collections and arrays
+    "accumulate", "all", "allequal", "allunique", "any", "append!", "argmax", "argmin", "axes", "cat", "circshift",
+    "collect", "count", "cumprod", "cumsum", "delete!", "deleteat!", "diff", "dropdims", "eachcol", "eachindex",
+    "eachrow", "eachslice", "empty", "empty!", "extrema", "fill", "fill!", "filter", "filter!", "findall", "findfirst",
+    "findlast", "findmax", "findmin", "findnext", "findprev", "first", "foldl", "foldr", "foreach", "get", "get!",
+    "getindex", "haskey", "hcat", "in", "insert!", "intersect", "invperm", "isempty", "issorted", "issubset", "keys",
+    "last", "length", "map", "map!", "mapreduce", "maximum", "merge", "merge!", "minimum", "ndims", "only", "pairs",
+    "parent", "partialsort", "permutedims", "pop!", "popfirst!", "prepend!", "prod", "push!", "pushfirst!", "range",
+    "reduce", "repeat", "replace", "reshape", "resize!", "reverse", "searchsorted", "searchsortedfirst",
+    "searchsortedlast", "selectdim", "setdiff", "setindex!", "similar", "size", "sizehint!", "sort", "sort!",
+    "sortperm", "splice!", "stack", "step", "strides", "sum", "symdiff", "union", "unique", "unique!", "values", "vcat",
+    "vec", "view", "zip",
+    # text, IO, the system
+    "close", "contains", "display", "dump", "endswith", "eof", "error", "flush", "isfile", "isopen", "join", "joinpath",
+    "lowercase", "match", "occursin", "open", "parse", "position", "print", "println", "read", "readline", "repr",
+    "reset", "run", "seek", "show", "showerror", "skip", "split", "sprint", "startswith", "string", "strip",
+    "summary", "tryparse", "uppercase", "write", "mark", "peek",
+    # tasks, locks, memory, reflection
+    "atexit", "convert", "copy", "deepcopy", "eltype", "eval", "fetch", "fieldnames", "finalize", "finalizer",
+    "getproperty", "hasfield", "hash", "hasmethod", "identity", "include", "isready", "lock", "methods", "nameof",
+    "notify", "pointer", "propertynames", "schedule", "setproperty!", "sizeof", "sleep", "take!", "put!", "time",
+    "time_ns", "transpose", "trylock", "typeof", "unlock", "wait", "yield",
+    # types and modules
+    "AbstractArray", "AbstractDict", "AbstractString", "AbstractVector", "AbstractMatrix", "Array", "Bool", "Channel",
+    "Char", "Complex", "Condition", "Core", "DataType", "Dict", "Event", "Exception", "Expr", "Function", "IO",
+    "Integer", "Iterators", "Main", "Base", "Matrix", "Missing", "Module", "NamedTuple", "Nothing", "Number", "Pair",
+    "Ptr", "Rational", "Real", "Ref", "Set", "Some", "String", "Symbol", "Task", "Threads", "Timer", "Tuple", "Type",
+    "Union", "Val", "Vector", "GC", "Libc", "Sys", "Docs", "Meta", "Math"}
+
+
+def base_refusal(name, what):
+    """Refuse (rule zero) a package-level generated name that Julia's Base exports (JULIA_BASE_NAMES)."""
+    if name in JULIA_BASE_NAMES:
+        raise Refused("%s %s is a name Julia's Base exports: defined in the package it would shadow Base" % (what, name))
+    return name
 # The names the hand-written runtime defines in the package (src/runtime.jl, src/Mojolearn.jl): a generated name equal
 # to one is not offered.
 RUNTIME_NAMES = {
@@ -115,14 +150,10 @@ class Refused(Exception):
 # ---- names
 
 
-def base_safe(name):
-    return name + SUFFIX if name in JULIA_BASE_NAMES else name
-
-
 def method_name(m):
-    """The Julia generic of a method: its Python name, `!` when it changes the model, `_ml` before it for a Base
-    name."""
-    name = base_safe(m["name"])
+    """The Julia generic of a method: its Python name, `!` when it changes the model (julia_offered refuses one that
+    is a Base name)."""
+    name = m["name"]
     return name + "!" if m["op"] in ("FIT", "PARTIAL_FIT") else name
 
 
@@ -131,7 +162,8 @@ def keyword(name):
 
 
 def module_name(module):
-    return base_safe(module.replace(".", "_"))
+    """The submodule of a public module ("models.config" -> `models_config`), refused when it is a Base name."""
+    return base_refusal(identifier(module.replace(".", "_"), "module"), "module")
 
 
 def identifier(name, what):
@@ -246,9 +278,10 @@ def julia_offered(manifest):
     out = []
     seen = {}
     for e in estimators:
-        jname = base_safe(e["name"])
+        jname = e["name"]
         try:
             identifier(jname, "estimator")
+            base_refusal(jname, "the estimator")
             if jname in RUNTIME_NAMES:
                 raise Refused("the name %s is the runtime's" % jname)
             if jname in seen:
@@ -269,6 +302,10 @@ def julia_offered(manifest):
             name = method_name(m)
             if name.rstrip("!") in RUNTIME_NAMES or name in RUNTIME_NAMES:
                 left.append((e["name"], m["name"], "Julia: the name %s is the runtime's" % name))
+                continue
+            if name in JULIA_BASE_NAMES or name in JULIA_KEYWORDS:
+                left.append((e["name"], m["name"], "Julia: the method %s is a name Julia's Base exports or a "
+                                                   "reserved word: defined in the package it would shadow Base" % name))
                 continue
             keep.append(m)
             if m["name"] == "fit":
@@ -305,10 +342,12 @@ def julia_functions(manifest):
         if f.get("c_pending"):
             left.append((f["path"], None, "C path: %s" % f["c_pending"]))
             continue
-        module = module_name(f["module"]) if f["module"] else ""
-        jname = base_safe(f["name"]) if not f["module"] else f["name"]
+        jname = f["name"]
         try:
+            module = module_name(f["module"]) if f["module"] else ""
             identifier(jname, "function")
+            if not f["module"]:
+                base_refusal(jname, "the top-level function")
             if not f["module"] and jname in RUNTIME_NAMES:
                 raise Refused("the name %s is the runtime's" % jname)
             if (module, jname) in names:
@@ -325,10 +364,12 @@ def julia_constants(manifest, functions):
     out, left = [], []
     taken = {(f["julia_module"], f["julia_name"]) for f in functions}
     for c in manifest.get("constants", []):
-        module = module_name(c["module"]) if c["module"] else ""
-        jname = base_safe(c["name"]) if not c["module"] else c["name"]
+        jname = c["name"]
         try:
+            module = module_name(c["module"]) if c["module"] else ""
             identifier(jname, "constant")
+            if not c["module"]:
+                base_refusal(jname, "the top-level constant")
             if not c["module"] and jname in RUNTIME_NAMES:
                 raise Refused("the name %s is the runtime's" % jname)
             if (module, jname) in taken:
