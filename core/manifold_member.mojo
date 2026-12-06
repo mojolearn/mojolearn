@@ -774,9 +774,10 @@ def _fit_one_row(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, rows_slot:
     slot[].fitted = True
     if (call[].flags & MANIFOLD_FIT_GRAPH_KEEP) != 0 and call[].row_index.rows == 0:
         # THE GRAPH RECORD as `_fit_rows` keeps it for a fit without y (`graph_` rebuilds the empty graph from it)
-        var none = UmapTargetWords.none()
+        var untargeted = UmapTargetWords.none()
         var graph: List[Float64] = [Float64(1 if ((call[].flags | call[].route.flags) & MANIFOLD_FIT_IVF) != 0 else 0),
-                                    Float64(none.kind), Float64(none.dims), Float64(none.n_neighbors), none.weight]
+                                    Float64(untargeted.kind), Float64(untargeted.dims),
+                                    Float64(untargeted.n_neighbors), untargeted.weight]
         slot[].graph = graph^
     if call[].fit_output == MEMBER_OP_TRANSFORM and nc > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(), count=nc)
