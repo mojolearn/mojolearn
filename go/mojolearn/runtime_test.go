@@ -3,7 +3,7 @@
 // The runtime's own tests (lane A-GO): handle release and a double Close, a closed or nil model refused in words,
 // the core's error text and its Kind, a float32 X read as it is beside a float64 X the core casts, a Matrix whose
 // Data does not match its shape refused before the core, a nested estimator value, models used from several
-// goroutines at once. Expectations come from the core's texts as the R tests state them
+// goroutines at once, the text buffer protocol, query-method sizing, Save / Restore on numeric and text labels. Expectations come from the core's texts as the R tests state them
 // (r/mojolearn/tests/testthat/test-conformance.R) and from the pass-3 contract
 // (docs/plans/C_LIBRARY_PASS3_SPEC.md 9.1 D3).
 
@@ -243,6 +243,209 @@ func TestModelsOnSeveralGoroutines(t *testing.T) {
 	close(errs)
 	for err := range errs {
 		t.Error(err)
+	}
+}
+
+// THE TEXT BUFFER PROTOCOL (capi/mojolearn_core.h mojolearn_estimator_get_param, ABI 9 amended): *text_length is
+// always written; a buffer too short is refused and nothing is written; a NULL buffer asks the length alone; a
+// buffer of the length + 1 bytes takes the text. KMeans' init defaults to 'k-means++' (9 bytes; scikit-learn's
+// documented default, core/schema/kmeans.json).
+func TestTheTextBufferProtocol(t *testing.T) {
+	km, err := NewKMeans()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer km.Close()
+	km.mu.Lock()
+	_, _, _, _, asked, err := km.paramOnce("init", 0)
+	if err != nil || asked != 9 {
+		t.Errorf("a NULL buffer: length %d, %v; want 9 and no refusal", asked, err)
+	}
+	_, _, _, text, short, err := km.paramOnce("init", 4)
+	if _, ok := err.(*Error); !ok || short != 9 || text != "" {
+		t.Errorf("a 4-byte buffer: %v, length %d, text %q; want a refusal, length 9 and nothing written", err, short,
+			text)
+	}
+	_, _, _, text, length, err := km.paramOnce("init", int(short)+1)
+	km.mu.Unlock()
+	if err != nil || length != 9 || text != "k-means++" {
+		t.Errorf("a buffer of length + 1: %q (length %d), %v; want \"k-means++\"", text, length, err)
+	}
+	if v, err := km.Param("init"); err != nil || v != "k-means++" {
+		t.Errorf("Param(init) = %#v, %v", v, err)
+	}
+	if v, err := km.Param("n_clusters"); err != nil || v != int64(8) {
+		t.Errorf("Param(n_clusters) = %#v, %v; want int64(8)", v, err)
+	}
+	_, err = km.Param("bogus")
+	if e, ok := err.(*Error); !ok || e.Kind != "KeyError" {
+		t.Errorf("Param(bogus): %v; want the core's KeyError", err)
+	}
+}
+
+// A query method is sized by the core with the call's flags (its query + 1): predict_log_proba and
+// predict_joint_log_proba have predict_proba's rows x classes; a query whose size the inputs do not give
+// (kneighbors' k) is refused in words, never answered with the base operation's width.
+func TestQueryMethodSizing(t *testing.T) {
+	fx := fixtureOf(t, "shared")
+	x, y := fx.X(), Vector(fx.yCodes)
+	nb, err := NewGaussianNB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer nb.Close()
+	if err := nb.Fit(x, y); err != nil {
+		t.Fatal(err)
+	}
+	p, err := nb.PredictProba(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lp, err := nb.PredictLogProba(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jp, err := nb.PredictJointLogProba(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Rows != fx.rows || p.Cols != 2 || lp.Rows != p.Rows || lp.Cols != p.Cols || jp.Rows != p.Rows ||
+		jp.Cols != p.Cols {
+		t.Errorf("predict_proba %d x %d, predict_log_proba %d x %d, predict_joint_log_proba %d x %d; want %d x 2 each",
+			p.Rows, p.Cols, lp.Rows, lp.Cols, jp.Rows, jp.Cols, fx.rows)
+	}
+	knn, err := NewKNeighborsClassifier(With("n_neighbors", Int(3)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer knn.Close()
+	if err := knn.Fit(x, y); err != nil {
+		t.Fatal(err)
+	}
+	md, err := coreMethod("KNeighborsClassifier", "kneighbors")
+	if err != nil {
+		t.Fatal(err)
+	}
+	xv, _ := x.view()
+	knn.mu.Lock()
+	_, _, err = knn.output(md, md.op, md.queryFlags(), xv, 0)
+	knn.mu.Unlock()
+	if _, ok := err.(*Error); !ok {
+		t.Errorf("kneighbors' output was sized (%v): its k is not given by the inputs, the core refuses it", err)
+	}
+}
+
+// Save / Restore: every block exported and imported, and a classifier's classes_ carried beside the blocks as the
+// core stores them (numbers, or TEXT bytes), as r/mojolearn/tests/testthat/test-random_forest.R does it for numbers.
+func TestSaveAndRestore(t *testing.T) {
+	col, err := Column()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fx := fixtureOf(t, "shared")
+	km, err := NewKMeans(KMeansNClusters(2), KMeansRandomState(7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer km.Close()
+	if err := km.Fit(fx.X()); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := km.Save()
+	if err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	back, err := RestoreKMeans(saved)
+	if err != nil {
+		t.Fatalf("RestoreKMeans: %v", err)
+	}
+	defer back.Close()
+	a, err := km.Predict(fx.X())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := back.Predict(fx.X())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range a.Data {
+		if a.Data[i] != b.Data[i] {
+			t.Fatalf("the restored KMeans predicts %v, the saved one %v", b.Data, a.Data)
+		}
+	}
+	if col.NumericMode == "identical" {
+		da, _ := km.Digest()
+		db, err := back.Digest()
+		if err != nil || da != db {
+			t.Errorf("digests %s and %s (%v)", da, db, err)
+		}
+	}
+	if _, err := RestoreStandardScaler(saved); err == nil {
+		t.Errorf("a KMeans state restored as a StandardScaler")
+	}
+
+	// a forest on numeric labels, then on text labels (R's fixture: two groups of ten rows)
+	x := NewMatrix[float64](20, 2)
+	numbers := make([]float64, 20)
+	text := make(Labels, 20)
+	for i := 0; i < 20; i++ {
+		x.Data[2*i], x.Data[2*i+1] = float64(i), float64((i*7)%5)
+		numbers[i], text[i] = 10, "Ä"
+		if i >= 10 {
+			numbers[i], text[i] = 20, "b"
+		}
+	}
+	q := &Matrix[float64]{Rows: 2, Cols: 2, Data: []float64{1, 2, 18, 2}}
+	for _, y := range []Array{Vector(numbers), text} {
+		rf, err := NewRandomForestClassifier(RandomForestClassifierNEstimators(10), RandomForestClassifierRandomState(0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rf.Close()
+		if err := rf.Fit(x, y); err != nil {
+			t.Fatalf("fit on %T labels: %v", y, err)
+		}
+		s, err := rf.Save()
+		if err != nil {
+			t.Fatalf("Save of a fit on %T labels: %v", y, err)
+		}
+		if s.Labels == nil || s.LabelsCount != 2 {
+			t.Errorf("a fit on %T labels saved %d labels (%v)", y, s.LabelsCount, s.Labels)
+		}
+		r, err := RestoreRandomForestClassifier(s)
+		if err != nil {
+			t.Fatalf("RestoreRandomForestClassifier of a fit on %T labels: %v", y, err)
+		}
+		defer r.Close()
+		for _, m := range []*RandomForestClassifier{rf, r} {
+			p, err := m.Predict(q)
+			if err != nil {
+				t.Fatalf("predict: %v", err)
+			}
+			switch y.(type) {
+			case Labels:
+				if got, ok := p.(Labels); !ok || len(got) != 2 || got[0] != "Ä" || got[1] != "b" {
+					t.Errorf("predict of a fit on text = %#v, want Labels{\"Ä\", \"b\"}", p)
+				}
+				c, err := m.Attribute("classes_")
+				if got, ok := c.(Labels); err != nil || !ok || len(got) != 2 || got[0] != "b" || got[1] != "Ä" {
+					t.Errorf("classes_ = %#v (%v), want Labels{\"b\", \"Ä\"} (code-point order)", c, err)
+				}
+			default:
+				if got := floats(t, p); len(got) != 2 || got[0] != 10 || got[1] != 20 {
+					t.Errorf("predict of a fit on numbers = %v, want [10 20]", got)
+				}
+			}
+		}
+		s1, err := rf.Score(x, y)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s2, err := r.Score(x, y)
+		if err != nil || s1 != s2 || s1 < 0.9 {
+			t.Errorf("score %v of the saved forest, %v (%v) of the restored one; want equal and at least 0.9", s1, s2,
+				err)
+		}
 	}
 }
 

@@ -106,6 +106,8 @@ from core.member_schema_text import (
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name, schema_finish, schema_hook,
 )
+# lane LOOP-SPINE: each estimator built once per binary, read by index (was built at every by-index use)
+from core.member_schema_cache import schema_estimator_ref, schema_find_cached, schema_method_view
 
 
 struct SchemaPacked(Movable):
@@ -153,7 +155,13 @@ struct SchemaAt(Copyable, Movable):
 
 
 def schema_find(name: String) -> Int:
-    """The table index of the estimator named `name` (its Python class name), -1 when none."""
+    """The table index of the estimator named `name` (its Python class name), -1 when none. Lane LOOP-SPINE: the
+    names kept once per binary (core/member_schema_cache.mojo), one compare each; was an if-chain String build per
+    candidate (a quadratic walk of the table) per lookup, which the C library made per attribute read."""
+    try:
+        return schema_find_cached(name)
+    except:
+        pass  # the cache's slot could not be made (never expected): the table's own walk
     for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the estimators of the table, once per construction)
         if schema_estimator_name(i) == name:
             return i
@@ -1826,10 +1834,48 @@ def schema_check_at(e: SchemaEstimator, keys: List[String], values: List[SchemaV
     (right after the parameter `range_after` names, when it names one), Python's int() at `truncate_at`. `at`: what
     the stage knows of the data. A Python door calls `schema_check_on` at each point where it raises today, on one
     `schema_estimator` it built once for the construction / fit."""
-    var given = _given(e, keys, values)
+    var readv = schema_given(e, keys, values)
     if stage == SCHEMA_STAGE_CONSTRUCT or stage < 0:
-        _missing(e, given)
+        _missing(e, readv.given)
+    schema_check_given(e, readv, stage, c_path, at)
+
+
+struct SchemaGiven(Movable, Defaultable):
+    """The named values matched to `e`'s parameters ONCE (lane LOOP-SPINE): `given[j]` the index of parameter j's
+    value (-1: not given), `finals[j]` its final value (given, else the default). A fit checks its four stages (and
+    the call stage) against one reading: `_given`'s String compares and `_finals`' copies of every value were made
+    again per stage, so per fit and per partial_fit step."""
+    var given: List[Int]
+    var finals: List[SchemaValue]
+
+    def __init__(out self):
+        self.given = List[Int]()
+        self.finals = List[SchemaValue]()
+
+    def __init__(out self, var given: List[Int], var finals: List[SchemaValue]):
+        self.given = given^
+        self.finals = finals^
+
+
+def schema_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> SchemaGiven:
+    """The named values read against `e` once (an unknown or repeated name refused in Python's words, as every stage
+    check refuses it); read by `schema_check_given` at each stage."""
+    var given = _given(e, keys, values)
     var finals = _finals(e, given, values)
+    return SchemaGiven(given^, finals^)
+
+
+def schema_check_missing(e: SchemaEstimator, readv: SchemaGiven) raises:
+    """C7 on values already read: a required parameter that was not given (the construct stage's first check, as
+    `schema_check_at` makes it)."""
+    _missing(e, readv.given)
+
+
+def schema_check_given(e: SchemaEstimator, readv: SchemaGiven, stage: Int, c_path: Bool, at: SchemaAt) raises:
+    """`schema_check_at`'s checks of `stage` (-1: of every stage) on values already read (`schema_given`); a missing
+    required parameter is the construct stage's and is not checked here (`schema_check_at` checks it)."""
+    ref given = readv.given
+    ref finals = readv.finals
     var sink = _layout(e)
     var deferred = False
     for k in range(len(e.params)):  # small-loop(the estimator's parameters: any deferred value phase?)
@@ -1862,9 +1908,10 @@ def schema_check_on(e: SchemaEstimator, keys: List[String], values: List[SchemaV
 
 
 def schema_check_stage(index: Int, stage: Int, keys: List[String], values: List[SchemaValue], c_path: Bool) raises:
-    """`schema_check_on` of estimator `index` (the C path at construction and at each fit stage)."""
-    var e = schema_estimator(index)
-    schema_check_on(e, keys, values, stage, c_path)
+    """`schema_check_on` of estimator `index` (the C path at construction and at each fit stage; the Python doors'
+    `schema_check`). The estimator read in place (core/member_schema_cache.mojo; was built per call)."""
+    var e = schema_estimator_ref(index)
+    schema_check_on(e[], keys, values, stage, c_path)
 
 
 def schema_check(index: Int, keys: List[String], values: List[SchemaValue]) raises:
@@ -1909,23 +1956,20 @@ def schema_method_estimator(e: SchemaEstimator, which: Int) raises -> SchemaEsti
     for an unknown keyword: "<Name>.fit() got an unexpected keyword argument ...") and whose NEW words are the
     method's option words, so the method's keywords are checked (`schema_check_on`, at their stages) and packed
     (`schema_words_on`) by the constructor's machinery. The view keeps `e`'s conditions (a method param's cond
-    indexes the estimator's table). Once per call that is given keywords."""
-    if which < 0 or which >= len(e.methods):
-        raise Error("ValueError: mojolearn core: " + e.name + " has no method " + String(which))
-    var view = SchemaEstimator(e.name.copy(), e.family, e.kind, e.methods[which].options)
-    view.function = e.methods[which].name.copy()
-    for k in range(len(e.methods[which].params)):  # small-loop(the method's keyword parameters)
-        view.params.append(e.methods[which].params[k].copy())
-    for k in range(len(e.conds)):  # small-loop(the estimator's cond nodes)
-        view.conds.append(e.conds[k].copy())
-    view.role = e.role
-    return view^
+    indexes the estimator's table). Builds it: a caller with the estimator's table index reads the kept one
+    (core/member_schema_cache.mojo `schema_method_view_ref`, lane LOOP-SPINE), whose body this is."""
+    return schema_method_view(e, which)
 
 
 def schema_words_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
     """`schema_words` of an estimator the caller holds (a method's keyword view: its option words)."""
-    var given = _given(e, keys, values)
-    var finals = _finals(e, given, values)
+    return schema_words_read(e, schema_given(e, keys, values))
+
+
+def schema_words_read(e: SchemaEstimator, readv: SchemaGiven) raises -> SchemaPacked:
+    """`schema_words_on` on values already read (`schema_given`; lane LOOP-SPINE: a call given keywords checks and
+    packs them on one reading)."""
+    ref finals = readv.finals
     var sink = _layout(e)
     var at = SchemaAt()
     at.packing = True  # no data yet: a read_when on the data reads a given value (`_read_when`)
@@ -1941,7 +1985,7 @@ def schema_words(index: Int, keys: List[String], values: List[SchemaValue]) rais
     nothing (a kind or spelling refusal) or packs as given (a range refusal: the member refuses it in its own
     words); refused here only: an unknown or repeated name, and an integer the member's float64 word cannot hold
     exactly (item 2: never rounded)."""
-    return schema_words_on(schema_estimator(index), keys, values)
+    return schema_words_on(schema_estimator_ref(index)[], keys, values)  # read in place (lane LOOP-SPINE)
 
 
 def schema_words_staged_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
@@ -1985,7 +2029,7 @@ def schema_words_staged_on(e: SchemaEstimator, keys: List[String], values: List[
 
 def schema_words_staged(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
     """`schema_words_staged_on` of estimator `index`."""
-    return schema_words_staged_on(schema_estimator(index), keys, values)
+    return schema_words_staged_on(schema_estimator_ref(index)[], keys, values)  # read in place (lane LOOP-SPINE)
 
 
 def schema_pack(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:

@@ -659,7 +659,11 @@ def mlp_fit[E: Exec](
     # keeps the N codes as float values (YW = 1, OP_ONE_HOT's i1 = 1 words) and expands each batch's gathered codes to
     # its (B, O) rows in one OP_ONE_HOT launch (i1 = 2): memory N x O -> N + bs x O, one launch a batch more, the same
     # 0/1 words in the same rows (bits unchanged on every column).
-    var expand = y_codes == 1 and O > 1
+    # LOOP-NEURAL (2026-12-06): only when the whole fit's one-hot rows would pass the gather-epoch memory rule
+    # (gather_epoch_fits(N, O): N x O float32 words over GATHER_EPOCH_MAX_BYTES, 1 GiB). Below it the fit makes them
+    # once, as at f2ed0dbf1e, so a classifier batch pays no extra launch; the per-batch launch is the price only of the
+    # fits whose one-hot rows are too big to keep (the 16 GB case above). A memory rule, not a shape rule.
+    var expand = y_codes == 1 and O > 1 and not gather_epoch_fits(N, O)
     var YW = 1 if expand else O
     var dY = ex.alloc(N * YW)
     if y_codes == 1 or (y_codes == 2 and O == 1):

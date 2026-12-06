@@ -91,6 +91,9 @@ from core.member_schema_run import (
     schema_attribute_item,
 )
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, schema_estimator, schema_estimator_name
+# lane LOOP-SPINE: every entry reads the schema estimator built once per binary (was built whole per call: per
+# attribute read, per method / attribute description, per positional call, per get_param / set_params)
+from core.member_schema_cache import schema_estimator_ref
 # ABI 9 (lane P3-W1): the META admission (lane E0, the kind lanes' dispatch), the notices' text, the functions and
 # the one result store
 from core.meta_admit import MetaNested, meta_admit_release
@@ -321,7 +324,9 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
-    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (
+    # (lane AUDIT-W1B: the dtype part of the word, 255, as the core reads it, core/member_labels.mojo _LAYOUT_MASK: a
+    # TEXT y with a layout bit took the core's TEXT path past this check)
+    if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (
             classes != MEMBER_CLASSES_LABELS or y_cols != 1):
         # TEXT labels (lane P3-W1B): y_rows NUL-ended UTF-8 values packed in one buffer, encoded by the core
         bad = ("a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column with classes = MOJOLEARN_CLASSES_LABELS "
@@ -414,7 +419,8 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
-    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE or y_cols != 1):
+    if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE
+            or y_cols != 1):
         bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
@@ -484,7 +490,7 @@ def _method_order(record: MemberSchemaRecord, operation: Int, query: Int) raises
     values name (docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D1). Read only by a call given positional values."""
     if not record.named():
         raise Error("ValueError: mojolearn core C API: a method's values are read by the schema: make the state by name")
-    var e = schema_estimator(record.index)
+    ref e = schema_estimator_ref(record.index)[]
     for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per positional call)
         if e.methods[i].op == operation and e.methods[i].query == query and operation != MEMBER_OP_FIT:
             var names = List[String](capacity=len(e.methods[i].params))
@@ -541,7 +547,8 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
-    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE or y_cols != 1):
+    if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE
+            or y_cols != 1):
         bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)
@@ -831,7 +838,7 @@ def mojolearn_estimator_describe(name: Int, family: Int, kind: Int, n_params: In
     if family == 0 or kind == 0 or n_params == 0:
         return _arguments("mojolearn_estimator_describe: family, kind and n_params must not be NULL")
     try:
-        var e = schema_estimator(_estimator_index(name))
+        ref e = schema_estimator_ref(_estimator_index(name))[]
         _put(family, e.family)
         _put(kind, e.kind)
         _put(n_params, len(e.params))
@@ -844,7 +851,7 @@ def mojolearn_estimator_describe(name: Int, family: Int, kind: Int, n_params: In
 def mojolearn_estimator_param(name: Int, index: Int, name_buf: Int, name_cap: Int, reads: Int, default_kind: Int,
                               default_number: Int, text_buf: Int, text_cap: Int) abi("C") -> Int:
     try:
-        var e = schema_estimator(_estimator_index(name))
+        ref e = schema_estimator_ref(_estimator_index(name))[]
         if index < 0 or index >= len(e.params):
             return _arguments("mojolearn_estimator_param: index " + String(index) + " is not in 0 .. "
                 + String(len(e.params) - 1))
@@ -1073,7 +1080,7 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         return _arguments(what + ": keys, kinds and numbers must hold n = " + String(n) + " values")
     try:
         var index = _estimator_index(name)
-        var e = schema_estimator(index)
+        ref e = schema_estimator_ref(index)[]
         # ABI 8 (spec C27, C31): a c_pending estimator and an unrouted family are refused before anything else
         var first = member_host_named_refusal(e)
         if first.byte_length() > 0:
@@ -1147,7 +1154,7 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
                                op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                                role: Int, query: Int) abi("C") -> Int:
     try:
-        var e = schema_estimator(_estimator_index(estimator))
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = index
         if method != 0:
             var wanted = _c_text(method)
@@ -1160,7 +1167,7 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
         elif index < 0 or index >= len(e.methods):
             return _arguments("mojolearn_estimator_method: index " + String(index) + " is not in 0 .. "
                 + String(len(e.methods) - 1))
-        var m = e.methods[which].copy()
+        ref m = e.methods[which]
         _copy_name(m.name, name_buf, name_cap, "the method name")  # a short buffer: refused, nothing written
         _put_or_skip(count, len(e.methods))
         _put_or_skip(op, m.op)
@@ -1179,7 +1186,7 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
 def mojolearn_estimator_attribute_info(estimator: Int, attribute: Int, index: Int, name_buf: Int, name_cap: Int,
                                        count: Int, rank: Int, dtype: Int) abi("C") -> Int:
     try:
-        var e = schema_estimator(_estimator_index(estimator))
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = index
         if attribute != 0:
             var wanted = _c_text(attribute)
@@ -1192,7 +1199,7 @@ def mojolearn_estimator_attribute_info(estimator: Int, attribute: Int, index: In
         elif index < 0 or index >= len(e.attributes):
             return _arguments("mojolearn_estimator_attribute_info: index " + String(index) + " is not in 0 .. "
                 + String(len(e.attributes) - 1))
-        var a = e.attributes[which].copy()
+        ref a = e.attributes[which]
         _copy_name(a.name, name_buf, name_cap, "the attribute name")  # a short buffer: refused, nothing written
         _put_or_skip(count, len(e.attributes))
         _put_or_skip(rank, a.rank)
@@ -1212,7 +1219,7 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
     if attribute == 0:
         return _arguments("mojolearn_estimator_attribute: attribute is NULL")
     try:
-        var e = schema_estimator(_estimator_index(estimator))
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var wanted = _c_text(attribute)
         var which = schema_attribute_find(e, wanted)
         if which < 0:
@@ -1243,7 +1250,7 @@ def mojolearn_estimator_method_output(estimator: Int, method: Int, index: Int, n
     if method == 0:
         return _arguments("mojolearn_estimator_method_output: method is NULL")
     try:
-        var e = schema_estimator(_estimator_index(estimator))
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var wanted = _c_text(method)
         var which = schema_method_find(e, wanted)
         if which < 0:
@@ -1289,7 +1296,7 @@ def mojolearn_estimator_attribute_items(estimator: Int, state: Int, attribute: I
     if state == 0:
         return _arguments("mojolearn_estimator_attribute_items: state is 0 (a fitted state)")
     try:
-        var e = schema_estimator(_estimator_index(estimator))
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = _attribute_index(e, attribute)
         var entry = _entry(e.family, state)
         _put(items, schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which))
@@ -1310,7 +1317,7 @@ def mojolearn_estimator_attribute_item(estimator: Int, state: Int, attribute: In
     if state == 0:
         return _arguments("mojolearn_estimator_attribute_item: state is 0 (a fitted state)")
     try:
-        var e = schema_estimator(_estimator_index(estimator))
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = _attribute_index(e, attribute)
         var entry = _entry(e.family, state)
         var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
@@ -1380,7 +1387,7 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
         if not entry[].record.named():
             raise Error("ValueError: mojolearn core C API: set_params reads the schema: the state was made by "
                 + "mojolearn_member_new, not by name")
-        var schema = schema_estimator(entry[].record.index)
+        ref schema = schema_estimator_ref(entry[].record.index)[]
         for i in range(len(given.keys)):  # small-loop(the given parameters, once per call)
             # scikit-learn's BaseEstimator.set_params: the name before "__" must be a parameter, else its ValueError
             # (the Python package's words, bindings/mojolearn/tests/test_native_full_reset_params.py:97; audit
@@ -1417,7 +1424,7 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
                 merged_keys.append(given.keys[i].copy())
                 merged_values.append(given.values[i].copy())
         var index = entry[].record.index
-        var e = schema_estimator(index)
+        ref e = schema_estimator_ref(index)[]
         var made: MemberNamed
         if e.family == MEMBER_FAMILY_ENSEMBLE:
             made = _meta_new_named(index, e, merged_keys, merged_values)
@@ -1465,7 +1472,7 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
                 value = record.values[k].copy()
                 found = True
         if not found:
-            var e = schema_estimator(record.index)
+            ref e = schema_estimator_ref(record.index)[]
             for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per call)
                 if e.params[j].name == wanted:
                     value = e.params[j].default_value.copy()

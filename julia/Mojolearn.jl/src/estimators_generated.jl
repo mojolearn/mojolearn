@@ -3,7 +3,7 @@
 # The estimators of the Julia adapter: one constructor per estimator (keywords named as the Python class's,
 # not given = `_UNSET`: the core's default; `nothing` = None), one method per offered Python method, the value forms and
 # attribute ranks the runtime (src/runtime.jl) reads, and each method's slot, whose core words are read once
-# when the package loads. Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang julia.
+# when the package loads. Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang julia.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
 #   KernelDensity.sample: C path: NotImplementedError: mojolearn core C API: KernelDensity.sample is not served yet (its n_samples and random_state arguments: a query keyword method, 4.2)
@@ -60,14 +60,7 @@
 #   LocalOutlierFactor.predict: C path: AttributeError: predict is not available when novelty=False; use fit_predict
 #   LabelPropagation: C path: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
 #   LabelSpreading: C path: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-#   PCA.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   TruncatedSVD.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   LinearDiscriminantAnalysis.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
 #   GaussianProcessClassifier.log_marginal_likelihood_value_: C path: AttributeError: mojolearn core C API: log_marginal_likelihood_value_ is not served yet (the mean of column 0 of block FAMILY+11 over the binary fits: column_mean)
-#   Nystroem.fit_transform: Julia: a training output of shape [n,q] cannot be sized before the fit
-#   RBFSampler.fit_transform: Julia: a training output of shape [n,q] cannot be sized before the fit
-#   KMeans.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
-#   UMAP.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
 #   UMAP.input_copied_: C path: AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)
 #   UMAP.graph_: C path: AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)
 #   MLPRegressor.coefs_: C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
@@ -80,46 +73,13 @@
 #   MLPClassifier.out_activation_: C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
 #   CategoricalNB.category_count_: C path: AttributeError: mojolearn core C API: category_count_ is not served yet (a list of per-feature arrays: block FAMILY+8 split by FAMILY+11's category counts)
 #   CategoricalNB.feature_log_prob_: C path: AttributeError: mojolearn core C API: feature_log_prob_ is not served yet (a list of per-feature arrays: block FAMILY+6 split by FAMILY+11's category counts)
-#   PolynomialFeatures.fit_transform: Julia: a training output of shape [n,p] cannot be sized before the fit
-#   SimpleImputer.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
-#   KBinsDiscretizer.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
-#   SplineTransformer.fit_transform: Julia: a training output of shape [n,p] cannot be sized before the fit
-#   OneHotEncoder.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
 #   RegressOut.transform: Julia: takes y outside fit and score: mojolearn_member_call reads y for SCORE only
-#   HighlyVariableGenes.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
-#   VarianceThreshold.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
-#   SelectKBest.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
-#   SpectralEmbedding.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   TSNE.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   MiniBatchKMeans.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
-#   BisectingKMeans.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
-#   IncrementalPCA.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   NMF.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
 #   NMF.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-#   GaussianRandomProjection.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   SparseRandomProjection.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   FastICA.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
 #   FastICA.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-#   FactorAnalysis.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
 #   FactorAnalysis.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-#   DictionaryLearning.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   MiniBatchDictionaryLearning.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   SparseCoder.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   SparsePCA.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   MiniBatchSparsePCA.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
 #   EllipticEnvelope.score: Julia: its y is class codes the core does not take as labels here: encoding labels is the core's
-#   LatentDirichletAllocation.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   Isomap.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   LocallyLinearEmbedding.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   MDS.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   ClassicalMDS.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
 #   AlternatingLeastSquares.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
 #   LogisticRegressionCV.Cs_: C path: AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)
-#   KernelPCA.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   PolynomialCountSketch.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   AdditiveChi2Sampler.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   SkewedChi2Sampler.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
-#   KNNImputer.fit_transform: Julia: a training output of shape [n,c] cannot be sized before the fit
 
 # ---- the method generics (one per offered Python method name; `!` where the method changes the model)
 
@@ -173,6 +133,13 @@ The rows of `X` transformed by a fitted model.
 function transform end
 
 """
+    fit_transform!(model, X[, y]; sample_weight = nothing, kwargs...)
+
+Fit `model` as `fit!` does and return the transformed training rows from the same call.
+"""
+function fit_transform! end
+
+"""
     inverse_transform(model, X; kwargs...)
 
 Map transformed rows back to the original space.
@@ -221,14 +188,7 @@ Fit `model` on one more batch; returns `model`.
 """
 function partial_fit! end
 
-"""
-    fit_transform!(model, X[, y]; sample_weight = nothing, kwargs...)
-
-Fit `model` as `fit!` does and return the transformed training rows from the same call.
-"""
-function fit_transform! end
-
-export fit!, predict, score, solve, predict_proba, decision_function, transform, inverse_transform, score_samples, fit_predict!, predict_log_proba, predict_joint_log_proba, predict_std, partial_fit!, fit_transform!
+export fit!, predict, score, solve, predict_proba, decision_function, transform, fit_transform!, inverse_transform, score_samples, fit_predict!, predict_log_proba, predict_joint_log_proba, predict_std, partial_fit!
 
 # ---- the estimators
 
@@ -271,11 +231,11 @@ _attributes(::Type{Estimator{:ElasticNet}}) = _A_ElasticNet
 _attribute_names(::Type{Estimator{:ElasticNet}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:ElasticNet}}) = ("fit", "predict", "score")
 const _M_ElasticNet_fit = _Method("ElasticNet", "fit", :none, _NO_TYPES)
-fit!(model::ElasticNet, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_ElasticNet_fit, X, y, sample_weight, kwargs)
+fit!(model::ElasticNet, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ElasticNet_fit, X, y, sample_weight, kwargs)
 const _M_ElasticNet_predict = _Method("ElasticNet", "predict", :one, _NO_TYPES)
 predict(model::ElasticNet, X; kwargs...) = _apply(model, _M_ElasticNet_predict, X, nothing, nothing, kwargs)
 const _M_ElasticNet_score = _Method("ElasticNet", "score", :none, _NO_TYPES)
-score(model::ElasticNet, X, y; kwargs...) = _apply(model, _M_ElasticNet_score, X, y, nothing, kwargs)
+score(model::ElasticNet, X, y = nothing; kwargs...) = _apply(model, _M_ElasticNet_score, X, y, nothing, kwargs)
 export ElasticNet
 
 """
@@ -316,11 +276,11 @@ _attributes(::Type{Estimator{:Lasso}}) = _A_Lasso
 _attribute_names(::Type{Estimator{:Lasso}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Lasso}}) = ("fit", "predict", "score")
 const _M_Lasso_fit = _Method("Lasso", "fit", :none, _NO_TYPES)
-fit!(model::Lasso, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_Lasso_fit, X, y, sample_weight, kwargs)
+fit!(model::Lasso, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_Lasso_fit, X, y, sample_weight, kwargs)
 const _M_Lasso_predict = _Method("Lasso", "predict", :one, _NO_TYPES)
 predict(model::Lasso, X; kwargs...) = _apply(model, _M_Lasso_predict, X, nothing, nothing, kwargs)
 const _M_Lasso_score = _Method("Lasso", "score", :none, _NO_TYPES)
-score(model::Lasso, X, y; kwargs...) = _apply(model, _M_Lasso_score, X, y, nothing, kwargs)
+score(model::Lasso, X, y = nothing; kwargs...) = _apply(model, _M_Lasso_score, X, y, nothing, kwargs)
 export Lasso
 
 """
@@ -354,7 +314,7 @@ _attributes(::Type{Estimator{:Cholesky}}) = _A_Cholesky
 _attribute_names(::Type{Estimator{:Cholesky}}) = (Symbol("L_"), Symbol("n_"), Symbol("info_"), Symbol("nb_"), Symbol("logdet_"), Symbol("jitter_"))
 _methods(::Type{Estimator{:Cholesky}}) = ("fit", "solve")
 const _M_Cholesky_fit = _Method("Cholesky", "fit", :none, _NO_TYPES)
-fit!(model::Cholesky, X; kwargs...) = _fit!(model, _M_Cholesky_fit, X, nothing, nothing, kwargs)
+fit!(model::Cholesky, X, y = nothing; kwargs...) = _fit!(model, _M_Cholesky_fit, X, y, nothing, kwargs)
 const _M_Cholesky_solve = _Method("Cholesky", "solve", :k, _NO_TYPES)
 solve(model::Cholesky, X; kwargs...) = _apply(model, _M_Cholesky_solve, X, nothing, nothing, kwargs)
 export Cholesky
@@ -406,7 +366,7 @@ _attributes(::Type{Estimator{:CNNClassifier}}) = _A_CNNClassifier
 _attribute_names(::Type{Estimator{:CNNClassifier}}) = (Symbol("classes_"), Symbol("loss_curve_"), Symbol("losses_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CNNClassifier}}) = ("fit", "predict", "predict_proba")
 const _M_CNNClassifier_fit = _Method("CNNClassifier", "fit", :none, _NO_TYPES)
-fit!(model::CNNClassifier, X, y; kwargs...) = _fit!(model, _M_CNNClassifier_fit, X, y, nothing, kwargs)
+fit!(model::CNNClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_CNNClassifier_fit, X, y, nothing, kwargs)
 const _M_CNNClassifier_predict = _Method("CNNClassifier", "predict", :one, _NO_TYPES)
 predict(model::CNNClassifier, X; kwargs...) = _apply(model, _M_CNNClassifier_predict, X, nothing, nothing, kwargs)
 const _M_CNNClassifier_predict_proba = _Method("CNNClassifier", "predict_proba", :k, _NO_TYPES)
@@ -461,11 +421,11 @@ _attributes(::Type{Estimator{:DARTRegressor}}) = _A_DARTRegressor
 _attribute_names(::Type{Estimator{:DARTRegressor}}) = (Symbol("n_features_in_"), Symbol("init_score_"), Symbol("tree_weights_"))
 _methods(::Type{Estimator{:DARTRegressor}}) = ("fit", "predict", "score")
 const _M_DARTRegressor_fit = _Method("DARTRegressor", "fit", :none, _NO_TYPES)
-fit!(model::DARTRegressor, X, y; kwargs...) = _fit!(model, _M_DARTRegressor_fit, X, y, nothing, kwargs)
+fit!(model::DARTRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_DARTRegressor_fit, X, y, nothing, kwargs)
 const _M_DARTRegressor_predict = _Method("DARTRegressor", "predict", :one, _NO_TYPES)
 predict(model::DARTRegressor, X; kwargs...) = _apply(model, _M_DARTRegressor_predict, X, nothing, nothing, kwargs)
 const _M_DARTRegressor_score = _Method("DARTRegressor", "score", :none, _NO_TYPES)
-score(model::DARTRegressor, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_DARTRegressor_score, X, y, sample_weight, kwargs)
+score(model::DARTRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_DARTRegressor_score, X, y, sample_weight, kwargs)
 export DARTRegressor
 
 """
@@ -517,7 +477,7 @@ _attributes(::Type{Estimator{:DARTClassifier}}) = _A_DARTClassifier
 _attribute_names(::Type{Estimator{:DARTClassifier}}) = (Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("tree_weights_"))
 _methods(::Type{Estimator{:DARTClassifier}}) = ("fit", "predict", "predict_proba", "decision_function", "score")
 const _M_DARTClassifier_fit = _Method("DARTClassifier", "fit", :none, _NO_TYPES)
-fit!(model::DARTClassifier, X, y; kwargs...) = _fit!(model, _M_DARTClassifier_fit, X, y, nothing, kwargs)
+fit!(model::DARTClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_DARTClassifier_fit, X, y, nothing, kwargs)
 const _M_DARTClassifier_predict = _Method("DARTClassifier", "predict", :one, _NO_TYPES)
 predict(model::DARTClassifier, X; kwargs...) = _apply(model, _M_DARTClassifier_predict, X, nothing, nothing, kwargs)
 const _M_DARTClassifier_predict_proba = _Method("DARTClassifier", "predict_proba", :k, _NO_TYPES)
@@ -525,7 +485,7 @@ predict_proba(model::DARTClassifier, X; kwargs...) = _apply(model, _M_DARTClassi
 const _M_DARTClassifier_decision_function = _Method("DARTClassifier", "decision_function", :k, _NO_TYPES)
 decision_function(model::DARTClassifier, X; kwargs...) = _apply(model, _M_DARTClassifier_decision_function, X, nothing, nothing, kwargs)
 const _M_DARTClassifier_score = _Method("DARTClassifier", "score", :none, _NO_TYPES)
-score(model::DARTClassifier, X, y; kwargs...) = _apply(model, _M_DARTClassifier_score, X, y, nothing, kwargs)
+score(model::DARTClassifier, X, y = nothing; kwargs...) = _apply(model, _M_DARTClassifier_score, X, y, nothing, kwargs)
 export DARTClassifier
 
 """
@@ -549,7 +509,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): Principal axes, sorted by decreasing explained variance.
@@ -568,11 +528,13 @@ _param_names(::Type{Estimator{:PCA}}) = ("n_components", "copy", "whiten", "svd_
 const _A_PCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mean_" => (1, -1), "explained_variance_" => (1, -1), "explained_variance_ratio_" => (1, -1), "singular_values_" => (1, -1), "noise_variance_" => (0, -1), "n_components_" => (0, -1), "n_samples_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:PCA}}) = _A_PCA
 _attribute_names(::Type{Estimator{:PCA}}) = (Symbol("components_"), Symbol("mean_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("singular_values_"), Symbol("noise_variance_"), Symbol("n_components_"), Symbol("n_samples_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:PCA}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:PCA}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_PCA_fit = _Method("PCA", "fit", :none, _NO_TYPES)
-fit!(model::PCA, X; kwargs...) = _fit!(model, _M_PCA_fit, X, nothing, nothing, kwargs)
+fit!(model::PCA, X, y = nothing; kwargs...) = _fit!(model, _M_PCA_fit, X, y, nothing, kwargs)
 const _M_PCA_transform = _Method("PCA", "transform", :k, _NO_TYPES)
 transform(model::PCA, X; kwargs...) = _apply(model, _M_PCA_transform, X, nothing, nothing, kwargs)
+const _M_PCA_fit_transform = _Method("PCA", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::PCA, X, y = nothing; kwargs...) = _fit!(model, _M_PCA_fit_transform, X, y, nothing, kwargs)
 const _M_PCA_inverse_transform = _Method("PCA", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::PCA, X; kwargs...) = _apply(model, _M_PCA_inverse_transform, X, nothing, nothing, kwargs)
 export PCA
@@ -596,7 +558,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): Right singular vectors.
@@ -612,11 +574,13 @@ _param_names(::Type{Estimator{:TruncatedSVD}}) = ("n_components", "algorithm", "
 const _A_TruncatedSVD = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "explained_variance_" => (1, -1), "explained_variance_ratio_" => (1, -1), "singular_values_" => (1, -1), "n_components_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:TruncatedSVD}}) = _A_TruncatedSVD
 _attribute_names(::Type{Estimator{:TruncatedSVD}}) = (Symbol("components_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("singular_values_"), Symbol("n_components_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:TruncatedSVD}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:TruncatedSVD}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_TruncatedSVD_fit = _Method("TruncatedSVD", "fit", :none, _NO_TYPES)
-fit!(model::TruncatedSVD, X; kwargs...) = _fit!(model, _M_TruncatedSVD_fit, X, nothing, nothing, kwargs)
+fit!(model::TruncatedSVD, X, y = nothing; kwargs...) = _fit!(model, _M_TruncatedSVD_fit, X, y, nothing, kwargs)
 const _M_TruncatedSVD_transform = _Method("TruncatedSVD", "transform", :k, _NO_TYPES)
 transform(model::TruncatedSVD, X; kwargs...) = _apply(model, _M_TruncatedSVD_transform, X, nothing, nothing, kwargs)
+const _M_TruncatedSVD_fit_transform = _Method("TruncatedSVD", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::TruncatedSVD, X, y = nothing; kwargs...) = _fit!(model, _M_TruncatedSVD_fit_transform, X, y, nothing, kwargs)
 const _M_TruncatedSVD_inverse_transform = _Method("TruncatedSVD", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::TruncatedSVD, X; kwargs...) = _apply(model, _M_TruncatedSVD_inverse_transform, X, nothing, nothing, kwargs)
 export TruncatedSVD
@@ -658,11 +622,11 @@ _attributes(::Type{Estimator{:KernelDensity}}) = _A_KernelDensity
 _attribute_names(::Type{Estimator{:KernelDensity}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KernelDensity}}) = ("fit", "score_samples", "score")
 const _M_KernelDensity_fit = _Method("KernelDensity", "fit", :none, _NO_TYPES)
-fit!(model::KernelDensity, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_KernelDensity_fit, X, nothing, sample_weight, kwargs)
+fit!(model::KernelDensity, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KernelDensity_fit, X, y, sample_weight, kwargs)
 const _M_KernelDensity_score_samples = _Method("KernelDensity", "score_samples", :one, _NO_TYPES)
 score_samples(model::KernelDensity, X; kwargs...) = _apply(model, _M_KernelDensity_score_samples, X, nothing, nothing, kwargs)
 const _M_KernelDensity_score = _Method("KernelDensity", "score", :none, _NO_TYPES)
-score(model::KernelDensity, X; kwargs...) = _apply(model, _M_KernelDensity_score, X, nothing, nothing, kwargs)
+score(model::KernelDensity, X, y = nothing; kwargs...) = _apply(model, _M_KernelDensity_score, X, y, nothing, kwargs)
 export KernelDensity
 
 """
@@ -700,9 +664,9 @@ _attributes(::Type{Estimator{:DBSCAN}}) = _A_DBSCAN
 _attribute_names(::Type{Estimator{:DBSCAN}}) = (Symbol("labels_"), Symbol("core_sample_indices_"), Symbol("components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:DBSCAN}}) = ("fit", "fit_predict", "predict")
 const _M_DBSCAN_fit = _Method("DBSCAN", "fit", :none, _NO_TYPES)
-fit!(model::DBSCAN, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_DBSCAN_fit, X, nothing, sample_weight, kwargs)
+fit!(model::DBSCAN, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DBSCAN_fit, X, y, sample_weight, kwargs)
 const _M_DBSCAN_fit_predict = _Method("DBSCAN", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::DBSCAN, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_DBSCAN_fit_predict, X, nothing, sample_weight, kwargs)
+fit_predict!(model::DBSCAN, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DBSCAN_fit_predict, X, y, sample_weight, kwargs)
 const _M_DBSCAN_predict = _Method("DBSCAN", "predict", :one, _NO_TYPES)
 predict(model::DBSCAN, X; kwargs...) = _apply(model, _M_DBSCAN_predict, X, nothing, nothing, kwargs)
 export DBSCAN
@@ -726,7 +690,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `decision_function`, `transform`, `score`
+`fit!`, `predict`, `predict_proba`, `predict_log_proba`, `predict_joint_log_proba`, `decision_function`, `transform`, `fit_transform!`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `classes_` ([k]): Class labels.
@@ -747,9 +711,9 @@ _param_names(::Type{Estimator{:LinearDiscriminantAnalysis}}) = ("solver", "shrin
 const _A_LinearDiscriminantAnalysis = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "coef_" => (2, -1), "intercept_" => (1, -1), "means_" => (2, -1), "priors_" => (1, -1), "xbar_" => (1, -1), "scalings_" => (2, -1), "explained_variance_ratio_" => (1, -1), "covariance_" => (2, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:LinearDiscriminantAnalysis}}) = _A_LinearDiscriminantAnalysis
 _attribute_names(::Type{Estimator{:LinearDiscriminantAnalysis}}) = (Symbol("classes_"), Symbol("coef_"), Symbol("intercept_"), Symbol("means_"), Symbol("priors_"), Symbol("xbar_"), Symbol("scalings_"), Symbol("explained_variance_ratio_"), Symbol("covariance_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:LinearDiscriminantAnalysis}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "decision_function", "transform", "score")
+_methods(::Type{Estimator{:LinearDiscriminantAnalysis}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "decision_function", "transform", "fit_transform", "score")
 const _M_LinearDiscriminantAnalysis_fit = _Method("LinearDiscriminantAnalysis", "fit", :none, _NO_TYPES)
-fit!(model::LinearDiscriminantAnalysis, X, y; kwargs...) = _fit!(model, _M_LinearDiscriminantAnalysis_fit, X, y, nothing, kwargs)
+fit!(model::LinearDiscriminantAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_LinearDiscriminantAnalysis_fit, X, y, nothing, kwargs)
 const _M_LinearDiscriminantAnalysis_predict = _Method("LinearDiscriminantAnalysis", "predict", :one, _NO_TYPES)
 predict(model::LinearDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_predict, X, nothing, nothing, kwargs)
 const _M_LinearDiscriminantAnalysis_predict_proba = _Method("LinearDiscriminantAnalysis", "predict_proba", :k, _NO_TYPES)
@@ -762,8 +726,10 @@ const _M_LinearDiscriminantAnalysis_decision_function = _Method("LinearDiscrimin
 decision_function(model::LinearDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_decision_function, X, nothing, nothing, kwargs)
 const _M_LinearDiscriminantAnalysis_transform = _Method("LinearDiscriminantAnalysis", "transform", :k, _NO_TYPES)
 transform(model::LinearDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_transform, X, nothing, nothing, kwargs)
+const _M_LinearDiscriminantAnalysis_fit_transform = _Method("LinearDiscriminantAnalysis", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::LinearDiscriminantAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_LinearDiscriminantAnalysis_fit_transform, X, y, nothing, kwargs)
 const _M_LinearDiscriminantAnalysis_score = _Method("LinearDiscriminantAnalysis", "score", :none, _NO_TYPES)
-score(model::LinearDiscriminantAnalysis, X, y; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_score, X, y, nothing, kwargs)
+score(model::LinearDiscriminantAnalysis, X, y = nothing; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_score, X, y, nothing, kwargs)
 export LinearDiscriminantAnalysis
 
 const _T_QuadraticDiscriminantAnalysis = Dict{String,String}("priors" => "list|None")
@@ -805,7 +771,7 @@ _attributes(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = _A_QuadraticDis
 _attribute_names(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = (Symbol("classes_"), Symbol("means_"), Symbol("priors_"), Symbol("rotations_"), Symbol("scalings_"), Symbol("covariance_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "decision_function", "score")
 const _M_QuadraticDiscriminantAnalysis_fit = _Method("QuadraticDiscriminantAnalysis", "fit", :none, _NO_TYPES)
-fit!(model::QuadraticDiscriminantAnalysis, X, y; kwargs...) = _fit!(model, _M_QuadraticDiscriminantAnalysis_fit, X, y, nothing, kwargs)
+fit!(model::QuadraticDiscriminantAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_QuadraticDiscriminantAnalysis_fit, X, y, nothing, kwargs)
 const _M_QuadraticDiscriminantAnalysis_predict = _Method("QuadraticDiscriminantAnalysis", "predict", :one, _NO_TYPES)
 predict(model::QuadraticDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_predict, X, nothing, nothing, kwargs)
 const _M_QuadraticDiscriminantAnalysis_predict_proba = _Method("QuadraticDiscriminantAnalysis", "predict_proba", :k, _NO_TYPES)
@@ -817,7 +783,7 @@ predict_joint_log_proba(model::QuadraticDiscriminantAnalysis, X; kwargs...) = _a
 const _M_QuadraticDiscriminantAnalysis_decision_function = _Method("QuadraticDiscriminantAnalysis", "decision_function", :k, _NO_TYPES)
 decision_function(model::QuadraticDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_decision_function, X, nothing, nothing, kwargs)
 const _M_QuadraticDiscriminantAnalysis_score = _Method("QuadraticDiscriminantAnalysis", "score", :none, _NO_TYPES)
-score(model::QuadraticDiscriminantAnalysis, X, y; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_score, X, y, nothing, kwargs)
+score(model::QuadraticDiscriminantAnalysis, X, y = nothing; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_score, X, y, nothing, kwargs)
 export QuadraticDiscriminantAnalysis
 
 const _T_ExtraTreesClassifier = Dict{String,String}("class_weight" => "str|dict|None")
@@ -869,13 +835,13 @@ _attributes(::Type{Estimator{:ExtraTreesClassifier}}) = _A_ExtraTreesClassifier
 _attribute_names(::Type{Estimator{:ExtraTreesClassifier}}) = (Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"))
 _methods(::Type{Estimator{:ExtraTreesClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_ExtraTreesClassifier_fit = _Method("ExtraTreesClassifier", "fit", :none, _NO_TYPES)
-fit!(model::ExtraTreesClassifier, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExtraTreesClassifier_fit, X, y, sample_weight, kwargs)
+fit!(model::ExtraTreesClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExtraTreesClassifier_fit, X, y, sample_weight, kwargs)
 const _M_ExtraTreesClassifier_predict = _Method("ExtraTreesClassifier", "predict", :one, _NO_TYPES)
 predict(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_predict, X, nothing, nothing, kwargs)
 const _M_ExtraTreesClassifier_predict_proba = _Method("ExtraTreesClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_ExtraTreesClassifier_score = _Method("ExtraTreesClassifier", "score", :none, _NO_TYPES)
-score(model::ExtraTreesClassifier, X, y; kwargs...) = _apply(model, _M_ExtraTreesClassifier_score, X, y, nothing, kwargs)
+score(model::ExtraTreesClassifier, X, y = nothing; kwargs...) = _apply(model, _M_ExtraTreesClassifier_score, X, y, nothing, kwargs)
 export ExtraTreesClassifier
 
 """
@@ -922,11 +888,11 @@ _attributes(::Type{Estimator{:ExtraTreesRegressor}}) = _A_ExtraTreesRegressor
 _attribute_names(::Type{Estimator{:ExtraTreesRegressor}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:ExtraTreesRegressor}}) = ("fit", "predict", "score")
 const _M_ExtraTreesRegressor_fit = _Method("ExtraTreesRegressor", "fit", :none, _NO_TYPES)
-fit!(model::ExtraTreesRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExtraTreesRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::ExtraTreesRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExtraTreesRegressor_fit, X, y, sample_weight, kwargs)
 const _M_ExtraTreesRegressor_predict = _Method("ExtraTreesRegressor", "predict", :one, _NO_TYPES)
 predict(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_predict, X, nothing, nothing, kwargs)
 const _M_ExtraTreesRegressor_score = _Method("ExtraTreesRegressor", "score", :none, _NO_TYPES)
-score(model::ExtraTreesRegressor, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_ExtraTreesRegressor_score, X, y, sample_weight, kwargs)
+score(model::ExtraTreesRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_ExtraTreesRegressor_score, X, y, sample_weight, kwargs)
 export ExtraTreesRegressor
 
 const _T_RandomForestClassifier = Dict{String,String}("class_weight" => "str|dict|None")
@@ -984,13 +950,13 @@ _attributes(::Type{Estimator{:RandomForestClassifier}}) = _A_RandomForestClassif
 _attribute_names(::Type{Estimator{:RandomForestClassifier}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
 _methods(::Type{Estimator{:RandomForestClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_RandomForestClassifier_fit = _Method("RandomForestClassifier", "fit", :none, _NO_TYPES)
-fit!(model::RandomForestClassifier, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestClassifier_fit, X, y, sample_weight, kwargs)
+fit!(model::RandomForestClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestClassifier_fit, X, y, sample_weight, kwargs)
 const _M_RandomForestClassifier_predict = _Method("RandomForestClassifier", "predict", :one, _NO_TYPES)
 predict(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict, X, nothing, nothing, kwargs)
 const _M_RandomForestClassifier_predict_proba = _Method("RandomForestClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_RandomForestClassifier_score = _Method("RandomForestClassifier", "score", :none, _NO_TYPES)
-score(model::RandomForestClassifier, X, y; kwargs...) = _apply(model, _M_RandomForestClassifier_score, X, y, nothing, kwargs)
+score(model::RandomForestClassifier, X, y = nothing; kwargs...) = _apply(model, _M_RandomForestClassifier_score, X, y, nothing, kwargs)
 export RandomForestClassifier
 
 """
@@ -1043,11 +1009,11 @@ _attributes(::Type{Estimator{:RandomForestRegressor}}) = _A_RandomForestRegresso
 _attribute_names(::Type{Estimator{:RandomForestRegressor}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_prediction_"))
 _methods(::Type{Estimator{:RandomForestRegressor}}) = ("fit", "predict", "score")
 const _M_RandomForestRegressor_fit = _Method("RandomForestRegressor", "fit", :none, _NO_TYPES)
-fit!(model::RandomForestRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::RandomForestRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestRegressor_fit, X, y, sample_weight, kwargs)
 const _M_RandomForestRegressor_predict = _Method("RandomForestRegressor", "predict", :one, _NO_TYPES)
 predict(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_predict, X, nothing, nothing, kwargs)
 const _M_RandomForestRegressor_score = _Method("RandomForestRegressor", "score", :none, _NO_TYPES)
-score(model::RandomForestRegressor, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_RandomForestRegressor_score, X, y, sample_weight, kwargs)
+score(model::RandomForestRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RandomForestRegressor_score, X, y, sample_weight, kwargs)
 export RandomForestRegressor
 
 """
@@ -1091,13 +1057,13 @@ _attributes(::Type{Estimator{:GaussianProcessRegressor}}) = _A_GaussianProcessRe
 _attribute_names(::Type{Estimator{:GaussianProcessRegressor}}) = (Symbol("X_train_"), Symbol("y_train_"), Symbol("L_"), Symbol("alpha_"), Symbol("log_marginal_likelihood_value_"), Symbol("info_"), Symbol("nb_"), Symbol("optimizer_runs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GaussianProcessRegressor}}) = ("fit", "predict", "predict_std", "score")
 const _M_GaussianProcessRegressor_fit = _Method("GaussianProcessRegressor", "fit", :none, _NO_TYPES)
-fit!(model::GaussianProcessRegressor, X, y; kwargs...) = _fit!(model, _M_GaussianProcessRegressor_fit, X, y, nothing, kwargs)
+fit!(model::GaussianProcessRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianProcessRegressor_fit, X, y, nothing, kwargs)
 const _M_GaussianProcessRegressor_predict = _Method("GaussianProcessRegressor", "predict", :one, _NO_TYPES)
 predict(model::GaussianProcessRegressor, X; kwargs...) = _apply(model, _M_GaussianProcessRegressor_predict, X, nothing, nothing, kwargs)
 const _M_GaussianProcessRegressor_predict_std = _Method("GaussianProcessRegressor", "predict_std", :one, _NO_TYPES)
 predict_std(model::GaussianProcessRegressor, X; kwargs...) = _apply(model, _M_GaussianProcessRegressor_predict_std, X, nothing, nothing, kwargs)
 const _M_GaussianProcessRegressor_score = _Method("GaussianProcessRegressor", "score", :none, _NO_TYPES)
-score(model::GaussianProcessRegressor, X, y; kwargs...) = _apply(model, _M_GaussianProcessRegressor_score, X, y, nothing, kwargs)
+score(model::GaussianProcessRegressor, X, y = nothing; kwargs...) = _apply(model, _M_GaussianProcessRegressor_score, X, y, nothing, kwargs)
 export GaussianProcessRegressor
 
 """
@@ -1138,13 +1104,13 @@ _attributes(::Type{Estimator{:GaussianProcessClassifier}}) = _A_GaussianProcessC
 _attribute_names(::Type{Estimator{:GaussianProcessClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("X_train_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GaussianProcessClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_GaussianProcessClassifier_fit = _Method("GaussianProcessClassifier", "fit", :none, _NO_TYPES)
-fit!(model::GaussianProcessClassifier, X, y; kwargs...) = _fit!(model, _M_GaussianProcessClassifier_fit, X, y, nothing, kwargs)
+fit!(model::GaussianProcessClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianProcessClassifier_fit, X, y, nothing, kwargs)
 const _M_GaussianProcessClassifier_predict = _Method("GaussianProcessClassifier", "predict", :one, _NO_TYPES)
 predict(model::GaussianProcessClassifier, X; kwargs...) = _apply(model, _M_GaussianProcessClassifier_predict, X, nothing, nothing, kwargs)
 const _M_GaussianProcessClassifier_predict_proba = _Method("GaussianProcessClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::GaussianProcessClassifier, X; kwargs...) = _apply(model, _M_GaussianProcessClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_GaussianProcessClassifier_score = _Method("GaussianProcessClassifier", "score", :none, _NO_TYPES)
-score(model::GaussianProcessClassifier, X, y; kwargs...) = _apply(model, _M_GaussianProcessClassifier_score, X, y, nothing, kwargs)
+score(model::GaussianProcessClassifier, X, y = nothing; kwargs...) = _apply(model, _M_GaussianProcessClassifier_score, X, y, nothing, kwargs)
 export GaussianProcessClassifier
 
 const _T_AgglomerativeClustering = Dict{String,String}("connectivity" => "str|array|None")
@@ -1188,9 +1154,9 @@ _attributes(::Type{Estimator{:AgglomerativeClustering}}) = _A_AgglomerativeClust
 _attribute_names(::Type{Estimator{:AgglomerativeClustering}}) = (Symbol("labels_"), Symbol("children_"), Symbol("distances_"), Symbol("n_clusters_"), Symbol("n_boruvka_rounds_"), Symbol("n_connected_components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:AgglomerativeClustering}}) = ("fit", "fit_predict", "predict")
 const _M_AgglomerativeClustering_fit = _Method("AgglomerativeClustering", "fit", :none, _NO_TYPES)
-fit!(model::AgglomerativeClustering, X; kwargs...) = _fit!(model, _M_AgglomerativeClustering_fit, X, nothing, nothing, kwargs)
+fit!(model::AgglomerativeClustering, X, y = nothing; kwargs...) = _fit!(model, _M_AgglomerativeClustering_fit, X, y, nothing, kwargs)
 const _M_AgglomerativeClustering_fit_predict = _Method("AgglomerativeClustering", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::AgglomerativeClustering, X; kwargs...) = _fit!(model, _M_AgglomerativeClustering_fit_predict, X, nothing, nothing, kwargs)
+fit_predict!(model::AgglomerativeClustering, X, y = nothing; kwargs...) = _fit!(model, _M_AgglomerativeClustering_fit_predict, X, y, nothing, kwargs)
 const _M_AgglomerativeClustering_predict = _Method("AgglomerativeClustering", "predict", :one, _NO_TYPES)
 predict(model::AgglomerativeClustering, X; kwargs...) = _apply(model, _M_AgglomerativeClustering_predict, X, nothing, nothing, kwargs)
 export AgglomerativeClustering
@@ -1233,7 +1199,7 @@ _attributes(::Type{Estimator{:IsolationForest}}) = _A_IsolationForest
 _attribute_names(::Type{Estimator{:IsolationForest}}) = (Symbol("offset_"), Symbol("max_samples_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:IsolationForest}}) = ("fit", "score_samples", "decision_function", "predict", "fit_predict")
 const _M_IsolationForest_fit = _Method("IsolationForest", "fit", :none, _NO_TYPES)
-fit!(model::IsolationForest, X; kwargs...) = _fit!(model, _M_IsolationForest_fit, X, nothing, nothing, kwargs)
+fit!(model::IsolationForest, X, y = nothing; kwargs...) = _fit!(model, _M_IsolationForest_fit, X, y, nothing, kwargs)
 const _M_IsolationForest_score_samples = _Method("IsolationForest", "score_samples", :one, _NO_TYPES)
 score_samples(model::IsolationForest, X; kwargs...) = _apply(model, _M_IsolationForest_score_samples, X, nothing, nothing, kwargs)
 const _M_IsolationForest_decision_function = _Method("IsolationForest", "decision_function", :one, _NO_TYPES)
@@ -1241,7 +1207,7 @@ decision_function(model::IsolationForest, X; kwargs...) = _apply(model, _M_Isola
 const _M_IsolationForest_predict = _Method("IsolationForest", "predict", :one, _NO_TYPES)
 predict(model::IsolationForest, X; kwargs...) = _apply(model, _M_IsolationForest_predict, X, nothing, nothing, kwargs)
 const _M_IsolationForest_fit_predict = _Method("IsolationForest", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::IsolationForest, X; kwargs...) = _fit!(model, _M_IsolationForest_fit_predict, X, nothing, nothing, kwargs)
+fit_predict!(model::IsolationForest, X, y = nothing; kwargs...) = _fit!(model, _M_IsolationForest_fit_predict, X, y, nothing, kwargs)
 export IsolationForest
 
 """
@@ -1262,7 +1228,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([q,d]): The basis rows.
@@ -1279,11 +1245,13 @@ _param_names(::Type{Estimator{:Nystroem}}) = ("kernel", "gamma", "degree", "coef
 const _A_Nystroem = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "component_indices_" => (1, -1), "normalization_" => (2, -1), "eigenvalues_" => (1, -1), "eigenvectors_" => (2, -1), "sweeps_" => (0, 3), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:Nystroem}}) = _A_Nystroem
 _attribute_names(::Type{Estimator{:Nystroem}}) = (Symbol("components_"), Symbol("component_indices_"), Symbol("normalization_"), Symbol("eigenvalues_"), Symbol("eigenvectors_"), Symbol("sweeps_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:Nystroem}}) = ("fit", "transform")
+_methods(::Type{Estimator{:Nystroem}}) = ("fit", "transform", "fit_transform")
 const _M_Nystroem_fit = _Method("Nystroem", "fit", :none, _NO_TYPES)
-fit!(model::Nystroem, X; kwargs...) = _fit!(model, _M_Nystroem_fit, X, nothing, nothing, kwargs)
+fit!(model::Nystroem, X, y = nothing; kwargs...) = _fit!(model, _M_Nystroem_fit, X, y, nothing, kwargs)
 const _M_Nystroem_transform = _Method("Nystroem", "transform", :k, _NO_TYPES)
 transform(model::Nystroem, X; kwargs...) = _apply(model, _M_Nystroem_transform, X, nothing, nothing, kwargs)
+const _M_Nystroem_fit_transform = _Method("Nystroem", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::Nystroem, X, y = nothing; kwargs...) = _fit!(model, _M_Nystroem_fit_transform, X, y, nothing, kwargs)
 export Nystroem
 
 """
@@ -1300,7 +1268,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `random_weights_` ([d,q]): The random projection weights.
@@ -1315,11 +1283,13 @@ _param_names(::Type{Estimator{:RBFSampler}}) = ("gamma", "n_components", "random
 const _A_RBFSampler = Dict{String,Tuple{Int64,Int64}}("random_weights_" => (2, -1), "random_offset_" => (1, -1), "sigma_" => (0, -1), "scale_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:RBFSampler}}) = _A_RBFSampler
 _attribute_names(::Type{Estimator{:RBFSampler}}) = (Symbol("random_weights_"), Symbol("random_offset_"), Symbol("sigma_"), Symbol("scale_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:RBFSampler}}) = ("fit", "transform")
+_methods(::Type{Estimator{:RBFSampler}}) = ("fit", "transform", "fit_transform")
 const _M_RBFSampler_fit = _Method("RBFSampler", "fit", :none, _NO_TYPES)
-fit!(model::RBFSampler, X; kwargs...) = _fit!(model, _M_RBFSampler_fit, X, nothing, nothing, kwargs)
+fit!(model::RBFSampler, X, y = nothing; kwargs...) = _fit!(model, _M_RBFSampler_fit, X, y, nothing, kwargs)
 const _M_RBFSampler_transform = _Method("RBFSampler", "transform", :k, _NO_TYPES)
 transform(model::RBFSampler, X; kwargs...) = _apply(model, _M_RBFSampler_transform, X, nothing, nothing, kwargs)
+const _M_RBFSampler_fit_transform = _Method("RBFSampler", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::RBFSampler, X, y = nothing; kwargs...) = _fit!(model, _M_RBFSampler_fit_transform, X, y, nothing, kwargs)
 export RBFSampler
 
 """
@@ -1355,11 +1325,11 @@ _attributes(::Type{Estimator{:KernelRidge}}) = _A_KernelRidge
 _attribute_names(::Type{Estimator{:KernelRidge}}) = (Symbol("dual_coef_"), Symbol("X_fit_"), Symbol("info_"), Symbol("n_features_in_"), Symbol("n_targets_"))
 _methods(::Type{Estimator{:KernelRidge}}) = ("fit", "predict", "score")
 const _M_KernelRidge_fit = _Method("KernelRidge", "fit", :none, _NO_TYPES)
-fit!(model::KernelRidge, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_KernelRidge_fit, X, y, sample_weight, kwargs)
+fit!(model::KernelRidge, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KernelRidge_fit, X, y, sample_weight, kwargs)
 const _M_KernelRidge_predict = _Method("KernelRidge", "predict", :t, _NO_TYPES)
 predict(model::KernelRidge, X; kwargs...) = _apply(model, _M_KernelRidge_predict, X, nothing, nothing, kwargs)
 const _M_KernelRidge_score = _Method("KernelRidge", "score", :none, _NO_TYPES)
-score(model::KernelRidge, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_KernelRidge_score, X, y, sample_weight, kwargs)
+score(model::KernelRidge, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_KernelRidge_score, X, y, sample_weight, kwargs)
 export KernelRidge
 
 const _T_SVC = Dict{String,String}("class_weight" => "str|dict|None")
@@ -1414,7 +1384,7 @@ _attributes(::Type{Estimator{:SVC}}) = _A_SVC
 _attribute_names(::Type{Estimator{:SVC}}) = (Symbol("classes_"), Symbol("support_"), Symbol("support_vectors_"), Symbol("dual_coef_"), Symbol("intercept_"), Symbol("coef_"), Symbol("n_support_"), Symbol("n_iter_"), Symbol("probA_"), Symbol("probB_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SVC}}) = ("fit", "decision_function", "predict", "predict_proba", "score")
 const _M_SVC_fit = _Method("SVC", "fit", :none, _NO_TYPES)
-fit!(model::SVC, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_SVC_fit, X, y, sample_weight, kwargs)
+fit!(model::SVC, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SVC_fit, X, y, sample_weight, kwargs)
 const _M_SVC_decision_function = _Method("SVC", "decision_function", :k, _NO_TYPES)
 decision_function(model::SVC, X; kwargs...) = _apply(model, _M_SVC_decision_function, X, nothing, nothing, kwargs)
 const _M_SVC_predict = _Method("SVC", "predict", :one, _NO_TYPES)
@@ -1422,7 +1392,7 @@ predict(model::SVC, X; kwargs...) = _apply(model, _M_SVC_predict, X, nothing, no
 const _M_SVC_predict_proba = _Method("SVC", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::SVC, X; kwargs...) = _apply(model, _M_SVC_predict_proba, X, nothing, nothing, kwargs)
 const _M_SVC_score = _Method("SVC", "score", :none, _NO_TYPES)
-score(model::SVC, X, y; kwargs...) = _apply(model, _M_SVC_score, X, y, nothing, kwargs)
+score(model::SVC, X, y = nothing; kwargs...) = _apply(model, _M_SVC_score, X, y, nothing, kwargs)
 export SVC
 
 """
@@ -1468,11 +1438,11 @@ _attributes(::Type{Estimator{:SVR}}) = _A_SVR
 _attribute_names(::Type{Estimator{:SVR}}) = (Symbol("support_"), Symbol("support_vectors_"), Symbol("dual_coef_"), Symbol("intercept_"), Symbol("coef_"), Symbol("n_support_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SVR}}) = ("fit", "predict", "score")
 const _M_SVR_fit = _Method("SVR", "fit", :none, _NO_TYPES)
-fit!(model::SVR, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_SVR_fit, X, y, sample_weight, kwargs)
+fit!(model::SVR, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SVR_fit, X, y, sample_weight, kwargs)
 const _M_SVR_predict = _Method("SVR", "predict", :one, _NO_TYPES)
 predict(model::SVR, X; kwargs...) = _apply(model, _M_SVR_predict, X, nothing, nothing, kwargs)
 const _M_SVR_score = _Method("SVR", "score", :none, _NO_TYPES)
-score(model::SVR, X, y; kwargs...) = _apply(model, _M_SVR_score, X, y, nothing, kwargs)
+score(model::SVR, X, y = nothing; kwargs...) = _apply(model, _M_SVR_score, X, y, nothing, kwargs)
 export SVR
 
 const _T_KMeans = Dict{String,String}("init" => "str|array", "init_centroids" => "array|None")
@@ -1499,7 +1469,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `fit_predict!`, `transform`, `score`
+`fit!`, `predict`, `fit_predict!`, `transform`, `fit_transform!`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `cluster_centers_` ([k,d]): The fitted centers.
@@ -1515,17 +1485,19 @@ _param_names(::Type{Estimator{:KMeans}}) = ("n_clusters", "init", "n_init", "max
 const _A_KMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "n_iter_" => (0, 3), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:KMeans}}) = _A_KMeans
 _attribute_names(::Type{Estimator{:KMeans}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:KMeans}}) = ("fit", "predict", "fit_predict", "transform", "score")
+_methods(::Type{Estimator{:KMeans}}) = ("fit", "predict", "fit_predict", "transform", "fit_transform", "score")
 const _M_KMeans_fit = _Method("KMeans", "fit", :none, _NO_TYPES)
-fit!(model::KMeans, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit, X, nothing, sample_weight, kwargs)
+fit!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit, X, y, sample_weight, kwargs)
 const _M_KMeans_predict = _Method("KMeans", "predict", :one, _NO_TYPES)
 predict(model::KMeans, X; kwargs...) = _apply(model, _M_KMeans_predict, X, nothing, nothing, kwargs)
 const _M_KMeans_fit_predict = _Method("KMeans", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::KMeans, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit_predict, X, nothing, sample_weight, kwargs)
+fit_predict!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit_predict, X, y, sample_weight, kwargs)
 const _M_KMeans_transform = _Method("KMeans", "transform", :k, _NO_TYPES)
 transform(model::KMeans, X; kwargs...) = _apply(model, _M_KMeans_transform, X, nothing, nothing, kwargs)
+const _M_KMeans_fit_transform = _Method("KMeans", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit_transform, X, y, sample_weight, kwargs)
 const _M_KMeans_score = _Method("KMeans", "score", :none, _NO_TYPES)
-score(model::KMeans, X; kwargs...) = _apply(model, _M_KMeans_score, X, nothing, nothing, kwargs)
+score(model::KMeans, X, y = nothing; kwargs...) = _apply(model, _M_KMeans_score, X, y, nothing, kwargs)
 export KMeans
 
 """
@@ -1556,7 +1528,7 @@ _attributes(::Type{Estimator{:LinearRegression}}) = _A_LinearRegression
 _attribute_names(::Type{Estimator{:LinearRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LinearRegression}}) = ("fit", "predict")
 const _M_LinearRegression_fit = _Method("LinearRegression", "fit", :none, _NO_TYPES)
-fit!(model::LinearRegression, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearRegression_fit, X, y, sample_weight, kwargs)
+fit!(model::LinearRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearRegression_fit, X, y, sample_weight, kwargs)
 const _M_LinearRegression_predict = _Method("LinearRegression", "predict", :one, _NO_TYPES)
 predict(model::LinearRegression, X; kwargs...) = _apply(model, _M_LinearRegression_predict, X, nothing, nothing, kwargs)
 export LinearRegression
@@ -1592,7 +1564,7 @@ _attributes(::Type{Estimator{:Ridge}}) = _A_Ridge
 _attribute_names(::Type{Estimator{:Ridge}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Ridge}}) = ("fit", "predict")
 const _M_Ridge_fit = _Method("Ridge", "fit", :none, _NO_TYPES)
-fit!(model::Ridge, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_Ridge_fit, X, y, sample_weight, kwargs)
+fit!(model::Ridge, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_Ridge_fit, X, y, sample_weight, kwargs)
 const _M_Ridge_predict = _Method("Ridge", "predict", :t, _NO_TYPES)
 predict(model::Ridge, X; kwargs...) = _apply(model, _M_Ridge_predict, X, nothing, nothing, kwargs)
 export Ridge
@@ -1641,13 +1613,13 @@ _attributes(::Type{Estimator{:LinearSVC}}) = _A_LinearSVC
 _attribute_names(::Type{Estimator{:LinearSVC}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LinearSVC}}) = ("fit", "decision_function", "predict", "score")
 const _M_LinearSVC_fit = _Method("LinearSVC", "fit", :none, _NO_TYPES)
-fit!(model::LinearSVC, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearSVC_fit, X, y, sample_weight, kwargs)
+fit!(model::LinearSVC, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearSVC_fit, X, y, sample_weight, kwargs)
 const _M_LinearSVC_decision_function = _Method("LinearSVC", "decision_function", :t, _NO_TYPES)
 decision_function(model::LinearSVC, X; kwargs...) = _apply(model, _M_LinearSVC_decision_function, X, nothing, nothing, kwargs)
 const _M_LinearSVC_predict = _Method("LinearSVC", "predict", :one, _NO_TYPES)
 predict(model::LinearSVC, X; kwargs...) = _apply(model, _M_LinearSVC_predict, X, nothing, nothing, kwargs)
 const _M_LinearSVC_score = _Method("LinearSVC", "score", :none, _NO_TYPES)
-score(model::LinearSVC, X, y; kwargs...) = _apply(model, _M_LinearSVC_score, X, y, nothing, kwargs)
+score(model::LinearSVC, X, y = nothing; kwargs...) = _apply(model, _M_LinearSVC_score, X, y, nothing, kwargs)
 export LinearSVC
 
 """
@@ -1690,11 +1662,11 @@ _attributes(::Type{Estimator{:LinearSVR}}) = _A_LinearSVR
 _attribute_names(::Type{Estimator{:LinearSVR}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LinearSVR}}) = ("fit", "predict", "score")
 const _M_LinearSVR_fit = _Method("LinearSVR", "fit", :none, _NO_TYPES)
-fit!(model::LinearSVR, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearSVR_fit, X, y, sample_weight, kwargs)
+fit!(model::LinearSVR, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearSVR_fit, X, y, sample_weight, kwargs)
 const _M_LinearSVR_predict = _Method("LinearSVR", "predict", :one, _NO_TYPES)
 predict(model::LinearSVR, X; kwargs...) = _apply(model, _M_LinearSVR_predict, X, nothing, nothing, kwargs)
 const _M_LinearSVR_score = _Method("LinearSVR", "score", :none, _NO_TYPES)
-score(model::LinearSVR, X, y; kwargs...) = _apply(model, _M_LinearSVR_score, X, y, nothing, kwargs)
+score(model::LinearSVR, X, y = nothing; kwargs...) = _apply(model, _M_LinearSVR_score, X, y, nothing, kwargs)
 export LinearSVR
 
 const _T_LogisticRegression = Dict{String,String}("class_weight" => "dict|str|None")
@@ -1739,7 +1711,7 @@ _attributes(::Type{Estimator{:LogisticRegression}}) = _A_LogisticRegression
 _attribute_names(::Type{Estimator{:LogisticRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LogisticRegression}}) = ("fit", "decision_function", "predict", "predict_proba", "score")
 const _M_LogisticRegression_fit = _Method("LogisticRegression", "fit", :none, _NO_TYPES)
-fit!(model::LogisticRegression, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_LogisticRegression_fit, X, y, sample_weight, kwargs)
+fit!(model::LogisticRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LogisticRegression_fit, X, y, sample_weight, kwargs)
 const _M_LogisticRegression_decision_function = _Method("LogisticRegression", "decision_function", :t, _NO_TYPES)
 decision_function(model::LogisticRegression, X; kwargs...) = _apply(model, _M_LogisticRegression_decision_function, X, nothing, nothing, kwargs)
 const _M_LogisticRegression_predict = _Method("LogisticRegression", "predict", :one, _NO_TYPES)
@@ -1747,7 +1719,7 @@ predict(model::LogisticRegression, X; kwargs...) = _apply(model, _M_LogisticRegr
 const _M_LogisticRegression_predict_proba = _Method("LogisticRegression", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::LogisticRegression, X; kwargs...) = _apply(model, _M_LogisticRegression_predict_proba, X, nothing, nothing, kwargs)
 const _M_LogisticRegression_score = _Method("LogisticRegression", "score", :none, _NO_TYPES)
-score(model::LogisticRegression, X, y; kwargs...) = _apply(model, _M_LogisticRegression_score, X, y, nothing, kwargs)
+score(model::LogisticRegression, X, y = nothing; kwargs...) = _apply(model, _M_LogisticRegression_score, X, y, nothing, kwargs)
 export LogisticRegression
 
 """
@@ -1791,11 +1763,11 @@ _attributes(::Type{Estimator{:QNRegressor}}) = _A_QNRegressor
 _attribute_names(::Type{Estimator{:QNRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:QNRegressor}}) = ("fit", "predict", "score")
 const _M_QNRegressor_fit = _Method("QNRegressor", "fit", :none, _NO_TYPES)
-fit!(model::QNRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_QNRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::QNRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_QNRegressor_fit, X, y, sample_weight, kwargs)
 const _M_QNRegressor_predict = _Method("QNRegressor", "predict", :one, _NO_TYPES)
 predict(model::QNRegressor, X; kwargs...) = _apply(model, _M_QNRegressor_predict, X, nothing, nothing, kwargs)
 const _M_QNRegressor_score = _Method("QNRegressor", "score", :none, _NO_TYPES)
-score(model::QNRegressor, X, y; kwargs...) = _apply(model, _M_QNRegressor_score, X, y, nothing, kwargs)
+score(model::QNRegressor, X, y = nothing; kwargs...) = _apply(model, _M_QNRegressor_score, X, y, nothing, kwargs)
 export QNRegressor
 
 const _T_UMAP = Dict{String,String}("init" => "str|array", "metric_kwds" => "dict|None")
@@ -1833,7 +1805,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `fit_transform!`, `transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `embedding_` ([n,c]): The embedding of the training rows.
@@ -1849,9 +1821,11 @@ _param_names(::Type{Estimator{:UMAP}}) = ("n_neighbors", "n_components", "min_di
 const _A_UMAP = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "a_" => (0, -1), "b_" => (0, -1), "_n_neighbors" => (0, 3), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:UMAP}}) = _A_UMAP
 _attribute_names(::Type{Estimator{:UMAP}}) = (Symbol("embedding_"), Symbol("a_"), Symbol("b_"), Symbol("_n_neighbors"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:UMAP}}) = ("fit", "transform")
+_methods(::Type{Estimator{:UMAP}}) = ("fit", "fit_transform", "transform")
 const _M_UMAP_fit = _Method("UMAP", "fit", :none, Dict{String,String}("graph" => "array|None"))
 fit!(model::UMAP, X, y = nothing; kwargs...) = _fit!(model, _M_UMAP_fit, X, y, nothing, kwargs)
+const _M_UMAP_fit_transform = _Method("UMAP", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::UMAP, X, y = nothing; kwargs...) = _fit!(model, _M_UMAP_fit_transform, X, y, nothing, kwargs)
 const _M_UMAP_transform = _Method("UMAP", "transform", :k, _NO_TYPES)
 transform(model::UMAP, X; kwargs...) = _apply(model, _M_UMAP_transform, X, nothing, nothing, kwargs)
 export UMAP
@@ -1903,9 +1877,9 @@ _attributes(::Type{Estimator{:GaussianMixture}}) = _A_GaussianMixture
 _attribute_names(::Type{Estimator{:GaussianMixture}}) = (Symbol("weights_"), Symbol("means_"), Symbol("covariances_"), Symbol("precisions_cholesky_"), Symbol("log_det_chol_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("lower_bound_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GaussianMixture}}) = ("fit", "fit_predict", "predict", "predict_proba", "score_samples", "score")
 const _M_GaussianMixture_fit = _Method("GaussianMixture", "fit", :none, _NO_TYPES)
-fit!(model::GaussianMixture, X; kwargs...) = _fit!(model, _M_GaussianMixture_fit, X, nothing, nothing, kwargs)
+fit!(model::GaussianMixture, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianMixture_fit, X, y, nothing, kwargs)
 const _M_GaussianMixture_fit_predict = _Method("GaussianMixture", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::GaussianMixture, X; kwargs...) = _fit!(model, _M_GaussianMixture_fit_predict, X, nothing, nothing, kwargs)
+fit_predict!(model::GaussianMixture, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianMixture_fit_predict, X, y, nothing, kwargs)
 const _M_GaussianMixture_predict = _Method("GaussianMixture", "predict", :one, _NO_TYPES)
 predict(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_predict, X, nothing, nothing, kwargs)
 const _M_GaussianMixture_predict_proba = _Method("GaussianMixture", "predict_proba", :k, _NO_TYPES)
@@ -1913,7 +1887,7 @@ predict_proba(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianM
 const _M_GaussianMixture_score_samples = _Method("GaussianMixture", "score_samples", :one, _NO_TYPES)
 score_samples(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_score_samples, X, nothing, nothing, kwargs)
 const _M_GaussianMixture_score = _Method("GaussianMixture", "score", :none, _NO_TYPES)
-score(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_score, X, nothing, nothing, kwargs)
+score(model::GaussianMixture, X, y = nothing; kwargs...) = _apply(model, _M_GaussianMixture_score, X, y, nothing, kwargs)
 export GaussianMixture
 
 const _T_MLPRegressor = Dict{String,String}("hidden_layer_sizes" => "int|tuple")
@@ -1973,13 +1947,13 @@ _attributes(::Type{Estimator{:MLPRegressor}}) = _A_MLPRegressor
 _attribute_names(::Type{Estimator{:MLPRegressor}}) = (Symbol("n_iter_"), Symbol("loss_"), Symbol("best_loss_"), Symbol("t_"), Symbol("loss_curve_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MLPRegressor}}) = ("fit", "partial_fit", "predict", "score")
 const _M_MLPRegressor_fit = _Method("MLPRegressor", "fit", :none, _NO_TYPES)
-fit!(model::MLPRegressor, X, y; kwargs...) = _fit!(model, _M_MLPRegressor_fit, X, y, nothing, kwargs)
+fit!(model::MLPRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_MLPRegressor_fit, X, y, nothing, kwargs)
 const _M_MLPRegressor_partial_fit = _Method("MLPRegressor", "partial_fit", :none, _NO_TYPES)
-partial_fit!(model::MLPRegressor, X, y; kwargs...) = _fit!(model, _M_MLPRegressor_partial_fit, X, y, nothing, kwargs)
+partial_fit!(model::MLPRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_MLPRegressor_partial_fit, X, y, nothing, kwargs)
 const _M_MLPRegressor_predict = _Method("MLPRegressor", "predict", :t, _NO_TYPES)
 predict(model::MLPRegressor, X; kwargs...) = _apply(model, _M_MLPRegressor_predict, X, nothing, nothing, kwargs)
 const _M_MLPRegressor_score = _Method("MLPRegressor", "score", :none, _NO_TYPES)
-score(model::MLPRegressor, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_MLPRegressor_score, X, y, sample_weight, kwargs)
+score(model::MLPRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MLPRegressor_score, X, y, sample_weight, kwargs)
 export MLPRegressor
 
 const _T_MLPClassifier = Dict{String,String}("hidden_layer_sizes" => "int|tuple")
@@ -2040,13 +2014,13 @@ _attributes(::Type{Estimator{:MLPClassifier}}) = _A_MLPClassifier
 _attribute_names(::Type{Estimator{:MLPClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("loss_"), Symbol("best_loss_"), Symbol("t_"), Symbol("loss_curve_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MLPClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_MLPClassifier_fit = _Method("MLPClassifier", "fit", :none, _NO_TYPES)
-fit!(model::MLPClassifier, X, y; kwargs...) = _fit!(model, _M_MLPClassifier_fit, X, y, nothing, kwargs)
+fit!(model::MLPClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_MLPClassifier_fit, X, y, nothing, kwargs)
 const _M_MLPClassifier_predict = _Method("MLPClassifier", "predict", :one, _NO_TYPES)
 predict(model::MLPClassifier, X; kwargs...) = _apply(model, _M_MLPClassifier_predict, X, nothing, nothing, kwargs)
 const _M_MLPClassifier_predict_proba = _Method("MLPClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::MLPClassifier, X; kwargs...) = _apply(model, _M_MLPClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_MLPClassifier_score = _Method("MLPClassifier", "score", :none, _NO_TYPES)
-score(model::MLPClassifier, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_MLPClassifier_score, X, y, sample_weight, kwargs)
+score(model::MLPClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MLPClassifier_score, X, y, sample_weight, kwargs)
 export MLPClassifier
 
 const _T_GaussianNB = Dict{String,String}("priors" => "list|None")
@@ -2084,7 +2058,7 @@ _attributes(::Type{Estimator{:GaussianNB}}) = _A_GaussianNB
 _attribute_names(::Type{Estimator{:GaussianNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_prior_"), Symbol("theta_"), Symbol("var_"), Symbol("epsilon_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GaussianNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_GaussianNB_fit = _Method("GaussianNB", "fit", :none, _NO_TYPES)
-fit!(model::GaussianNB, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_GaussianNB_fit, X, y, sample_weight, kwargs)
+fit!(model::GaussianNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GaussianNB_fit, X, y, sample_weight, kwargs)
 const _M_GaussianNB_predict = _Method("GaussianNB", "predict", :one, _NO_TYPES)
 predict(model::GaussianNB, X; kwargs...) = _apply(model, _M_GaussianNB_predict, X, nothing, nothing, kwargs)
 const _M_GaussianNB_predict_proba = _Method("GaussianNB", "predict_proba", :k, _NO_TYPES)
@@ -2094,7 +2068,7 @@ predict_log_proba(model::GaussianNB, X; kwargs...) = _apply(model, _M_GaussianNB
 const _M_GaussianNB_predict_joint_log_proba = _Method("GaussianNB", "predict_joint_log_proba", :k, _NO_TYPES)
 predict_joint_log_proba(model::GaussianNB, X; kwargs...) = _apply(model, _M_GaussianNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
 const _M_GaussianNB_score = _Method("GaussianNB", "score", :none, _NO_TYPES)
-score(model::GaussianNB, X, y; kwargs...) = _apply(model, _M_GaussianNB_score, X, y, nothing, kwargs)
+score(model::GaussianNB, X, y = nothing; kwargs...) = _apply(model, _M_GaussianNB_score, X, y, nothing, kwargs)
 export GaussianNB
 
 const _T_MultinomialNB = Dict{String,String}("class_prior" => "list|None")
@@ -2132,7 +2106,7 @@ _attributes(::Type{Estimator{:MultinomialNB}}) = _A_MultinomialNB
 _attribute_names(::Type{Estimator{:MultinomialNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MultinomialNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_MultinomialNB_fit = _Method("MultinomialNB", "fit", :none, _NO_TYPES)
-fit!(model::MultinomialNB, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultinomialNB_fit, X, y, sample_weight, kwargs)
+fit!(model::MultinomialNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultinomialNB_fit, X, y, sample_weight, kwargs)
 const _M_MultinomialNB_predict = _Method("MultinomialNB", "predict", :one, _NO_TYPES)
 predict(model::MultinomialNB, X; kwargs...) = _apply(model, _M_MultinomialNB_predict, X, nothing, nothing, kwargs)
 const _M_MultinomialNB_predict_proba = _Method("MultinomialNB", "predict_proba", :k, _NO_TYPES)
@@ -2142,7 +2116,7 @@ predict_log_proba(model::MultinomialNB, X; kwargs...) = _apply(model, _M_Multino
 const _M_MultinomialNB_predict_joint_log_proba = _Method("MultinomialNB", "predict_joint_log_proba", :k, _NO_TYPES)
 predict_joint_log_proba(model::MultinomialNB, X; kwargs...) = _apply(model, _M_MultinomialNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
 const _M_MultinomialNB_score = _Method("MultinomialNB", "score", :none, _NO_TYPES)
-score(model::MultinomialNB, X, y; kwargs...) = _apply(model, _M_MultinomialNB_score, X, y, nothing, kwargs)
+score(model::MultinomialNB, X, y = nothing; kwargs...) = _apply(model, _M_MultinomialNB_score, X, y, nothing, kwargs)
 export MultinomialNB
 
 const _T_BernoulliNB = Dict{String,String}("class_prior" => "list|None")
@@ -2181,7 +2155,7 @@ _attributes(::Type{Estimator{:BernoulliNB}}) = _A_BernoulliNB
 _attribute_names(::Type{Estimator{:BernoulliNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:BernoulliNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_BernoulliNB_fit = _Method("BernoulliNB", "fit", :none, _NO_TYPES)
-fit!(model::BernoulliNB, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_BernoulliNB_fit, X, y, sample_weight, kwargs)
+fit!(model::BernoulliNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BernoulliNB_fit, X, y, sample_weight, kwargs)
 const _M_BernoulliNB_predict = _Method("BernoulliNB", "predict", :one, _NO_TYPES)
 predict(model::BernoulliNB, X; kwargs...) = _apply(model, _M_BernoulliNB_predict, X, nothing, nothing, kwargs)
 const _M_BernoulliNB_predict_proba = _Method("BernoulliNB", "predict_proba", :k, _NO_TYPES)
@@ -2191,7 +2165,7 @@ predict_log_proba(model::BernoulliNB, X; kwargs...) = _apply(model, _M_Bernoulli
 const _M_BernoulliNB_predict_joint_log_proba = _Method("BernoulliNB", "predict_joint_log_proba", :k, _NO_TYPES)
 predict_joint_log_proba(model::BernoulliNB, X; kwargs...) = _apply(model, _M_BernoulliNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
 const _M_BernoulliNB_score = _Method("BernoulliNB", "score", :none, _NO_TYPES)
-score(model::BernoulliNB, X, y; kwargs...) = _apply(model, _M_BernoulliNB_score, X, y, nothing, kwargs)
+score(model::BernoulliNB, X, y = nothing; kwargs...) = _apply(model, _M_BernoulliNB_score, X, y, nothing, kwargs)
 export BernoulliNB
 
 const _T_ComplementNB = Dict{String,String}("class_prior" => "list|None")
@@ -2230,7 +2204,7 @@ _attributes(::Type{Estimator{:ComplementNB}}) = _A_ComplementNB
 _attribute_names(::Type{Estimator{:ComplementNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:ComplementNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_ComplementNB_fit = _Method("ComplementNB", "fit", :none, _NO_TYPES)
-fit!(model::ComplementNB, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_ComplementNB_fit, X, y, sample_weight, kwargs)
+fit!(model::ComplementNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ComplementNB_fit, X, y, sample_weight, kwargs)
 const _M_ComplementNB_predict = _Method("ComplementNB", "predict", :one, _NO_TYPES)
 predict(model::ComplementNB, X; kwargs...) = _apply(model, _M_ComplementNB_predict, X, nothing, nothing, kwargs)
 const _M_ComplementNB_predict_proba = _Method("ComplementNB", "predict_proba", :k, _NO_TYPES)
@@ -2240,7 +2214,7 @@ predict_log_proba(model::ComplementNB, X; kwargs...) = _apply(model, _M_Compleme
 const _M_ComplementNB_predict_joint_log_proba = _Method("ComplementNB", "predict_joint_log_proba", :k, _NO_TYPES)
 predict_joint_log_proba(model::ComplementNB, X; kwargs...) = _apply(model, _M_ComplementNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
 const _M_ComplementNB_score = _Method("ComplementNB", "score", :none, _NO_TYPES)
-score(model::ComplementNB, X, y; kwargs...) = _apply(model, _M_ComplementNB_score, X, y, nothing, kwargs)
+score(model::ComplementNB, X, y = nothing; kwargs...) = _apply(model, _M_ComplementNB_score, X, y, nothing, kwargs)
 export ComplementNB
 
 const _T_CategoricalNB = Dict{String,String}("class_prior" => "list|None", "min_categories" => "int|float|list|array|None")
@@ -2278,7 +2252,7 @@ _attributes(::Type{Estimator{:CategoricalNB}}) = _A_CategoricalNB
 _attribute_names(::Type{Estimator{:CategoricalNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("n_categories_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CategoricalNB}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_CategoricalNB_fit = _Method("CategoricalNB", "fit", :none, _NO_TYPES)
-fit!(model::CategoricalNB, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_CategoricalNB_fit, X, y, sample_weight, kwargs)
+fit!(model::CategoricalNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_CategoricalNB_fit, X, y, sample_weight, kwargs)
 const _M_CategoricalNB_predict = _Method("CategoricalNB", "predict", :one, _NO_TYPES)
 predict(model::CategoricalNB, X; kwargs...) = _apply(model, _M_CategoricalNB_predict, X, nothing, nothing, kwargs)
 const _M_CategoricalNB_predict_proba = _Method("CategoricalNB", "predict_proba", :k, _NO_TYPES)
@@ -2288,7 +2262,7 @@ predict_log_proba(model::CategoricalNB, X; kwargs...) = _apply(model, _M_Categor
 const _M_CategoricalNB_predict_joint_log_proba = _Method("CategoricalNB", "predict_joint_log_proba", :k, _NO_TYPES)
 predict_joint_log_proba(model::CategoricalNB, X; kwargs...) = _apply(model, _M_CategoricalNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
 const _M_CategoricalNB_score = _Method("CategoricalNB", "score", :none, _NO_TYPES)
-score(model::CategoricalNB, X, y; kwargs...) = _apply(model, _M_CategoricalNB_score, X, y, nothing, kwargs)
+score(model::CategoricalNB, X, y = nothing; kwargs...) = _apply(model, _M_CategoricalNB_score, X, y, nothing, kwargs)
 export CategoricalNB
 
 """
@@ -2324,7 +2298,7 @@ _attributes(::Type{Estimator{:NearestNeighbors}}) = _A_NearestNeighbors
 _attribute_names(::Type{Estimator{:NearestNeighbors}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:NearestNeighbors}}) = ("fit",)
 const _M_NearestNeighbors_fit = _Method("NearestNeighbors", "fit", :none, _NO_TYPES)
-fit!(model::NearestNeighbors, X; kwargs...) = _fit!(model, _M_NearestNeighbors_fit, X, nothing, nothing, kwargs)
+fit!(model::NearestNeighbors, X, y = nothing; kwargs...) = _fit!(model, _M_NearestNeighbors_fit, X, y, nothing, kwargs)
 export NearestNeighbors
 
 """
@@ -2361,13 +2335,13 @@ _attributes(::Type{Estimator{:KNeighborsClassifier}}) = _A_KNeighborsClassifier
 _attribute_names(::Type{Estimator{:KNeighborsClassifier}}) = (Symbol("classes_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KNeighborsClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_KNeighborsClassifier_fit = _Method("KNeighborsClassifier", "fit", :none, _NO_TYPES)
-fit!(model::KNeighborsClassifier, X, y; kwargs...) = _fit!(model, _M_KNeighborsClassifier_fit, X, y, nothing, kwargs)
+fit!(model::KNeighborsClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_KNeighborsClassifier_fit, X, y, nothing, kwargs)
 const _M_KNeighborsClassifier_predict = _Method("KNeighborsClassifier", "predict", :one, _NO_TYPES)
 predict(model::KNeighborsClassifier, X; kwargs...) = _apply(model, _M_KNeighborsClassifier_predict, X, nothing, nothing, kwargs)
 const _M_KNeighborsClassifier_predict_proba = _Method("KNeighborsClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::KNeighborsClassifier, X; kwargs...) = _apply(model, _M_KNeighborsClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_KNeighborsClassifier_score = _Method("KNeighborsClassifier", "score", :none, _NO_TYPES)
-score(model::KNeighborsClassifier, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_KNeighborsClassifier_score, X, y, sample_weight, kwargs)
+score(model::KNeighborsClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_KNeighborsClassifier_score, X, y, sample_weight, kwargs)
 export KNeighborsClassifier
 
 """
@@ -2403,11 +2377,11 @@ _attributes(::Type{Estimator{:KNeighborsRegressor}}) = _A_KNeighborsRegressor
 _attribute_names(::Type{Estimator{:KNeighborsRegressor}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KNeighborsRegressor}}) = ("fit", "predict", "score")
 const _M_KNeighborsRegressor_fit = _Method("KNeighborsRegressor", "fit", :none, _NO_TYPES)
-fit!(model::KNeighborsRegressor, X, y; kwargs...) = _fit!(model, _M_KNeighborsRegressor_fit, X, y, nothing, kwargs)
+fit!(model::KNeighborsRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_KNeighborsRegressor_fit, X, y, nothing, kwargs)
 const _M_KNeighborsRegressor_predict = _Method("KNeighborsRegressor", "predict", :t, _NO_TYPES)
 predict(model::KNeighborsRegressor, X; kwargs...) = _apply(model, _M_KNeighborsRegressor_predict, X, nothing, nothing, kwargs)
 const _M_KNeighborsRegressor_score = _Method("KNeighborsRegressor", "score", :none, _NO_TYPES)
-score(model::KNeighborsRegressor, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_KNeighborsRegressor_score, X, y, sample_weight, kwargs)
+score(model::KNeighborsRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_KNeighborsRegressor_score, X, y, sample_weight, kwargs)
 export KNeighborsRegressor
 
 """
@@ -2451,7 +2425,7 @@ _attributes(::Type{Estimator{:PLSRegression}}) = _A_PLSRegression
 _attribute_names(::Type{Estimator{:PLSRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("x_scores_"), Symbol("y_scores_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PLSRegression}}) = ("fit", "predict", "transform", "inverse_transform", "score")
 const _M_PLSRegression_fit = _Method("PLSRegression", "fit", :none, _NO_TYPES)
-fit!(model::PLSRegression, X, y; kwargs...) = _fit!(model, _M_PLSRegression_fit, X, y, nothing, kwargs)
+fit!(model::PLSRegression, X, y = nothing; kwargs...) = _fit!(model, _M_PLSRegression_fit, X, y, nothing, kwargs)
 const _M_PLSRegression_predict = _Method("PLSRegression", "predict", :t, _NO_TYPES)
 predict(model::PLSRegression, X; kwargs...) = _apply(model, _M_PLSRegression_predict, X, nothing, nothing, kwargs)
 const _M_PLSRegression_transform = _Method("PLSRegression", "transform", :k, _NO_TYPES)
@@ -2459,7 +2433,7 @@ transform(model::PLSRegression, X; kwargs...) = _apply(model, _M_PLSRegression_t
 const _M_PLSRegression_inverse_transform = _Method("PLSRegression", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::PLSRegression, X; kwargs...) = _apply(model, _M_PLSRegression_inverse_transform, X, nothing, nothing, kwargs)
 const _M_PLSRegression_score = _Method("PLSRegression", "score", :none, _NO_TYPES)
-score(model::PLSRegression, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_PLSRegression_score, X, y, sample_weight, kwargs)
+score(model::PLSRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_PLSRegression_score, X, y, sample_weight, kwargs)
 export PLSRegression
 
 """
@@ -2502,7 +2476,7 @@ _attributes(::Type{Estimator{:PLSCanonical}}) = _A_PLSCanonical
 _attribute_names(::Type{Estimator{:PLSCanonical}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PLSCanonical}}) = ("fit", "predict", "transform", "inverse_transform", "score")
 const _M_PLSCanonical_fit = _Method("PLSCanonical", "fit", :none, _NO_TYPES)
-fit!(model::PLSCanonical, X, y; kwargs...) = _fit!(model, _M_PLSCanonical_fit, X, y, nothing, kwargs)
+fit!(model::PLSCanonical, X, y = nothing; kwargs...) = _fit!(model, _M_PLSCanonical_fit, X, y, nothing, kwargs)
 const _M_PLSCanonical_predict = _Method("PLSCanonical", "predict", :t, _NO_TYPES)
 predict(model::PLSCanonical, X; kwargs...) = _apply(model, _M_PLSCanonical_predict, X, nothing, nothing, kwargs)
 const _M_PLSCanonical_transform = _Method("PLSCanonical", "transform", :k, _NO_TYPES)
@@ -2510,7 +2484,7 @@ transform(model::PLSCanonical, X; kwargs...) = _apply(model, _M_PLSCanonical_tra
 const _M_PLSCanonical_inverse_transform = _Method("PLSCanonical", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::PLSCanonical, X; kwargs...) = _apply(model, _M_PLSCanonical_inverse_transform, X, nothing, nothing, kwargs)
 const _M_PLSCanonical_score = _Method("PLSCanonical", "score", :none, _NO_TYPES)
-score(model::PLSCanonical, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_PLSCanonical_score, X, y, sample_weight, kwargs)
+score(model::PLSCanonical, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_PLSCanonical_score, X, y, sample_weight, kwargs)
 export PLSCanonical
 
 """
@@ -2552,7 +2526,7 @@ _attributes(::Type{Estimator{:CCA}}) = _A_CCA
 _attribute_names(::Type{Estimator{:CCA}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CCA}}) = ("fit", "predict", "transform", "inverse_transform", "score")
 const _M_CCA_fit = _Method("CCA", "fit", :none, _NO_TYPES)
-fit!(model::CCA, X, y; kwargs...) = _fit!(model, _M_CCA_fit, X, y, nothing, kwargs)
+fit!(model::CCA, X, y = nothing; kwargs...) = _fit!(model, _M_CCA_fit, X, y, nothing, kwargs)
 const _M_CCA_predict = _Method("CCA", "predict", :t, _NO_TYPES)
 predict(model::CCA, X; kwargs...) = _apply(model, _M_CCA_predict, X, nothing, nothing, kwargs)
 const _M_CCA_transform = _Method("CCA", "transform", :k, _NO_TYPES)
@@ -2560,7 +2534,7 @@ transform(model::CCA, X; kwargs...) = _apply(model, _M_CCA_transform, X, nothing
 const _M_CCA_inverse_transform = _Method("CCA", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::CCA, X; kwargs...) = _apply(model, _M_CCA_inverse_transform, X, nothing, nothing, kwargs)
 const _M_CCA_score = _Method("CCA", "score", :none, _NO_TYPES)
-score(model::CCA, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_CCA_score, X, y, sample_weight, kwargs)
+score(model::CCA, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_CCA_score, X, y, sample_weight, kwargs)
 export CCA
 
 const _T_RobustScaler = Dict{String,String}("quantile_range" => "tuple")
@@ -2597,11 +2571,11 @@ _attributes(::Type{Estimator{:RobustScaler}}) = _A_RobustScaler
 _attribute_names(::Type{Estimator{:RobustScaler}}) = (Symbol("n_features_in_"), Symbol("center_"), Symbol("scale_"))
 _methods(::Type{Estimator{:RobustScaler}}) = ("fit", "transform", "fit_transform")
 const _M_RobustScaler_fit = _Method("RobustScaler", "fit", :none, _NO_TYPES)
-fit!(model::RobustScaler, X; kwargs...) = _fit!(model, _M_RobustScaler_fit, X, nothing, nothing, kwargs)
+fit!(model::RobustScaler, X, y = nothing; kwargs...) = _fit!(model, _M_RobustScaler_fit, X, y, nothing, kwargs)
 const _M_RobustScaler_transform = _Method("RobustScaler", "transform", :d, _NO_TYPES)
 transform(model::RobustScaler, X; kwargs...) = _apply(model, _M_RobustScaler_transform, X, nothing, nothing, kwargs)
 const _M_RobustScaler_fit_transform = _Method("RobustScaler", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::RobustScaler, X; kwargs...) = _fit!(model, _M_RobustScaler_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::RobustScaler, X, y = nothing; kwargs...) = _fit!(model, _M_RobustScaler_fit_transform, X, y, nothing, kwargs)
 export RobustScaler
 
 """
@@ -2633,11 +2607,11 @@ _attributes(::Type{Estimator{:MaxAbsScaler}}) = _A_MaxAbsScaler
 _attribute_names(::Type{Estimator{:MaxAbsScaler}}) = (Symbol("n_features_in_"), Symbol("n_samples_seen_"), Symbol("max_abs_"), Symbol("scale_"))
 _methods(::Type{Estimator{:MaxAbsScaler}}) = ("fit", "transform", "fit_transform")
 const _M_MaxAbsScaler_fit = _Method("MaxAbsScaler", "fit", :none, _NO_TYPES)
-fit!(model::MaxAbsScaler, X; kwargs...) = _fit!(model, _M_MaxAbsScaler_fit, X, nothing, nothing, kwargs)
+fit!(model::MaxAbsScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MaxAbsScaler_fit, X, y, nothing, kwargs)
 const _M_MaxAbsScaler_transform = _Method("MaxAbsScaler", "transform", :d, _NO_TYPES)
 transform(model::MaxAbsScaler, X; kwargs...) = _apply(model, _M_MaxAbsScaler_transform, X, nothing, nothing, kwargs)
 const _M_MaxAbsScaler_fit_transform = _Method("MaxAbsScaler", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::MaxAbsScaler, X; kwargs...) = _fit!(model, _M_MaxAbsScaler_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::MaxAbsScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MaxAbsScaler_fit_transform, X, y, nothing, kwargs)
 export MaxAbsScaler
 
 """
@@ -2666,11 +2640,11 @@ _attributes(::Type{Estimator{:Binarizer}}) = _A_Binarizer
 _attribute_names(::Type{Estimator{:Binarizer}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:Binarizer}}) = ("fit", "transform", "fit_transform")
 const _M_Binarizer_fit = _Method("Binarizer", "fit", :none, _NO_TYPES)
-fit!(model::Binarizer, X; kwargs...) = _fit!(model, _M_Binarizer_fit, X, nothing, nothing, kwargs)
+fit!(model::Binarizer, X, y = nothing; kwargs...) = _fit!(model, _M_Binarizer_fit, X, y, nothing, kwargs)
 const _M_Binarizer_transform = _Method("Binarizer", "transform", :d, _NO_TYPES)
 transform(model::Binarizer, X; kwargs...) = _apply(model, _M_Binarizer_transform, X, nothing, nothing, kwargs)
 const _M_Binarizer_fit_transform = _Method("Binarizer", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::Binarizer, X; kwargs...) = _fit!(model, _M_Binarizer_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::Binarizer, X, y = nothing; kwargs...) = _fit!(model, _M_Binarizer_fit_transform, X, y, nothing, kwargs)
 export Binarizer
 
 """
@@ -2699,11 +2673,11 @@ _attributes(::Type{Estimator{:Normalizer}}) = _A_Normalizer
 _attribute_names(::Type{Estimator{:Normalizer}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:Normalizer}}) = ("fit", "transform", "fit_transform")
 const _M_Normalizer_fit = _Method("Normalizer", "fit", :none, _NO_TYPES)
-fit!(model::Normalizer, X; kwargs...) = _fit!(model, _M_Normalizer_fit, X, nothing, nothing, kwargs)
+fit!(model::Normalizer, X, y = nothing; kwargs...) = _fit!(model, _M_Normalizer_fit, X, y, nothing, kwargs)
 const _M_Normalizer_transform = _Method("Normalizer", "transform", :d, _NO_TYPES)
 transform(model::Normalizer, X; kwargs...) = _apply(model, _M_Normalizer_transform, X, nothing, nothing, kwargs)
 const _M_Normalizer_fit_transform = _Method("Normalizer", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::Normalizer, X; kwargs...) = _fit!(model, _M_Normalizer_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::Normalizer, X, y = nothing; kwargs...) = _fit!(model, _M_Normalizer_fit_transform, X, y, nothing, kwargs)
 export Normalizer
 
 const _T_PolynomialFeatures = Dict{String,String}("degree" => "int|tuple")
@@ -2722,7 +2696,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of columns seen in fit.
@@ -2735,11 +2709,13 @@ _param_names(::Type{Estimator{:PolynomialFeatures}}) = ("degree", "interaction_o
 const _A_PolynomialFeatures = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_output_features_" => (0, -1))
 _attributes(::Type{Estimator{:PolynomialFeatures}}) = _A_PolynomialFeatures
 _attribute_names(::Type{Estimator{:PolynomialFeatures}}) = (Symbol("n_features_in_"), Symbol("n_output_features_"))
-_methods(::Type{Estimator{:PolynomialFeatures}}) = ("fit", "transform")
+_methods(::Type{Estimator{:PolynomialFeatures}}) = ("fit", "transform", "fit_transform")
 const _M_PolynomialFeatures_fit = _Method("PolynomialFeatures", "fit", :none, _NO_TYPES)
-fit!(model::PolynomialFeatures, X; kwargs...) = _fit!(model, _M_PolynomialFeatures_fit, X, nothing, nothing, kwargs)
+fit!(model::PolynomialFeatures, X, y = nothing; kwargs...) = _fit!(model, _M_PolynomialFeatures_fit, X, y, nothing, kwargs)
 const _M_PolynomialFeatures_transform = _Method("PolynomialFeatures", "transform", :k, _NO_TYPES)
 transform(model::PolynomialFeatures, X; kwargs...) = _apply(model, _M_PolynomialFeatures_transform, X, nothing, nothing, kwargs)
+const _M_PolynomialFeatures_fit_transform = _Method("PolynomialFeatures", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::PolynomialFeatures, X, y = nothing; kwargs...) = _fit!(model, _M_PolynomialFeatures_fit_transform, X, y, nothing, kwargs)
 export PolynomialFeatures
 
 """
@@ -2775,11 +2751,11 @@ _attributes(::Type{Estimator{:QuantileTransformer}}) = _A_QuantileTransformer
 _attribute_names(::Type{Estimator{:QuantileTransformer}}) = (Symbol("n_features_in_"), Symbol("n_quantiles_"), Symbol("quantiles_"), Symbol("references_"))
 _methods(::Type{Estimator{:QuantileTransformer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_QuantileTransformer_fit = _Method("QuantileTransformer", "fit", :none, _NO_TYPES)
-fit!(model::QuantileTransformer, X; kwargs...) = _fit!(model, _M_QuantileTransformer_fit, X, nothing, nothing, kwargs)
+fit!(model::QuantileTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_QuantileTransformer_fit, X, y, nothing, kwargs)
 const _M_QuantileTransformer_transform = _Method("QuantileTransformer", "transform", :d, _NO_TYPES)
 transform(model::QuantileTransformer, X; kwargs...) = _apply(model, _M_QuantileTransformer_transform, X, nothing, nothing, kwargs)
 const _M_QuantileTransformer_fit_transform = _Method("QuantileTransformer", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::QuantileTransformer, X; kwargs...) = _fit!(model, _M_QuantileTransformer_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::QuantileTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_QuantileTransformer_fit_transform, X, y, nothing, kwargs)
 const _M_QuantileTransformer_inverse_transform = _Method("QuantileTransformer", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::QuantileTransformer, X; kwargs...) = _apply(model, _M_QuantileTransformer_inverse_transform, X, nothing, nothing, kwargs)
 export QuantileTransformer
@@ -2812,11 +2788,11 @@ _attributes(::Type{Estimator{:PowerTransformer}}) = _A_PowerTransformer
 _attribute_names(::Type{Estimator{:PowerTransformer}}) = (Symbol("n_features_in_"), Symbol("lambdas_"))
 _methods(::Type{Estimator{:PowerTransformer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_PowerTransformer_fit = _Method("PowerTransformer", "fit", :none, _NO_TYPES)
-fit!(model::PowerTransformer, X; kwargs...) = _fit!(model, _M_PowerTransformer_fit, X, nothing, nothing, kwargs)
+fit!(model::PowerTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_PowerTransformer_fit, X, y, nothing, kwargs)
 const _M_PowerTransformer_transform = _Method("PowerTransformer", "transform", :d, _NO_TYPES)
 transform(model::PowerTransformer, X; kwargs...) = _apply(model, _M_PowerTransformer_transform, X, nothing, nothing, kwargs)
 const _M_PowerTransformer_fit_transform = _Method("PowerTransformer", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::PowerTransformer, X; kwargs...) = _fit!(model, _M_PowerTransformer_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::PowerTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_PowerTransformer_fit_transform, X, y, nothing, kwargs)
 const _M_PowerTransformer_inverse_transform = _Method("PowerTransformer", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::PowerTransformer, X; kwargs...) = _apply(model, _M_PowerTransformer_inverse_transform, X, nothing, nothing, kwargs)
 export PowerTransformer
@@ -2838,7 +2814,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of columns seen in fit.
@@ -2850,11 +2826,13 @@ _param_names(::Type{Estimator{:SimpleImputer}}) = ("missing_values", "strategy",
 const _A_SimpleImputer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "statistics_" => (1, -1))
 _attributes(::Type{Estimator{:SimpleImputer}}) = _A_SimpleImputer
 _attribute_names(::Type{Estimator{:SimpleImputer}}) = (Symbol("n_features_in_"), Symbol("statistics_"))
-_methods(::Type{Estimator{:SimpleImputer}}) = ("fit", "transform")
+_methods(::Type{Estimator{:SimpleImputer}}) = ("fit", "transform", "fit_transform")
 const _M_SimpleImputer_fit = _Method("SimpleImputer", "fit", :none, _NO_TYPES)
-fit!(model::SimpleImputer, X; kwargs...) = _fit!(model, _M_SimpleImputer_fit, X, nothing, nothing, kwargs)
+fit!(model::SimpleImputer, X, y = nothing; kwargs...) = _fit!(model, _M_SimpleImputer_fit, X, y, nothing, kwargs)
 const _M_SimpleImputer_transform = _Method("SimpleImputer", "transform", :k, _NO_TYPES)
 transform(model::SimpleImputer, X; kwargs...) = _apply(model, _M_SimpleImputer_transform, X, nothing, nothing, kwargs)
+const _M_SimpleImputer_fit_transform = _Method("SimpleImputer", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::SimpleImputer, X, y = nothing; kwargs...) = _fit!(model, _M_SimpleImputer_fit_transform, X, y, nothing, kwargs)
 export SimpleImputer
 
 const _T_KBinsDiscretizer = Dict{String,String}("n_bins" => "int|array")
@@ -2876,7 +2854,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of columns seen in fit.
@@ -2888,11 +2866,13 @@ _param_names(::Type{Estimator{:KBinsDiscretizer}}) = ("n_bins", "encode", "strat
 const _A_KBinsDiscretizer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:KBinsDiscretizer}}) = _A_KBinsDiscretizer
 _attribute_names(::Type{Estimator{:KBinsDiscretizer}}) = (Symbol("n_features_in_"),)
-_methods(::Type{Estimator{:KBinsDiscretizer}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:KBinsDiscretizer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_KBinsDiscretizer_fit = _Method("KBinsDiscretizer", "fit", :none, _NO_TYPES)
-fit!(model::KBinsDiscretizer, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_KBinsDiscretizer_fit, X, nothing, sample_weight, kwargs)
+fit!(model::KBinsDiscretizer, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KBinsDiscretizer_fit, X, y, sample_weight, kwargs)
 const _M_KBinsDiscretizer_transform = _Method("KBinsDiscretizer", "transform", :k, _NO_TYPES)
 transform(model::KBinsDiscretizer, X; kwargs...) = _apply(model, _M_KBinsDiscretizer_transform, X, nothing, nothing, kwargs)
+const _M_KBinsDiscretizer_fit_transform = _Method("KBinsDiscretizer", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::KBinsDiscretizer, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KBinsDiscretizer_fit_transform, X, y, sample_weight, kwargs)
 const _M_KBinsDiscretizer_inverse_transform = _Method("KBinsDiscretizer", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::KBinsDiscretizer, X; kwargs...) = _apply(model, _M_KBinsDiscretizer_inverse_transform, X, nothing, nothing, kwargs)
 export KBinsDiscretizer
@@ -2917,7 +2897,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of columns seen in fit.
@@ -2930,11 +2910,13 @@ _param_names(::Type{Estimator{:SplineTransformer}}) = ("n_knots", "degree", "kno
 const _A_SplineTransformer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_features_out_" => (0, -1))
 _attributes(::Type{Estimator{:SplineTransformer}}) = _A_SplineTransformer
 _attribute_names(::Type{Estimator{:SplineTransformer}}) = (Symbol("n_features_in_"), Symbol("n_features_out_"))
-_methods(::Type{Estimator{:SplineTransformer}}) = ("fit", "transform")
+_methods(::Type{Estimator{:SplineTransformer}}) = ("fit", "transform", "fit_transform")
 const _M_SplineTransformer_fit = _Method("SplineTransformer", "fit", :none, _NO_TYPES)
-fit!(model::SplineTransformer, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_SplineTransformer_fit, X, nothing, sample_weight, kwargs)
+fit!(model::SplineTransformer, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SplineTransformer_fit, X, y, sample_weight, kwargs)
 const _M_SplineTransformer_transform = _Method("SplineTransformer", "transform", :k, _NO_TYPES)
 transform(model::SplineTransformer, X; kwargs...) = _apply(model, _M_SplineTransformer_transform, X, nothing, nothing, kwargs)
+const _M_SplineTransformer_fit_transform = _Method("SplineTransformer", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::SplineTransformer, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SplineTransformer_fit_transform, X, y, sample_weight, kwargs)
 export SplineTransformer
 
 const _T_OrdinalEncoder = Dict{String,String}("categories" => "str|array")
@@ -2970,11 +2952,11 @@ _attributes(::Type{Estimator{:OrdinalEncoder}}) = _A_OrdinalEncoder
 _attribute_names(::Type{Estimator{:OrdinalEncoder}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:OrdinalEncoder}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_OrdinalEncoder_fit = _Method("OrdinalEncoder", "fit", :none, _NO_TYPES)
-fit!(model::OrdinalEncoder, X; kwargs...) = _fit!(model, _M_OrdinalEncoder_fit, X, nothing, nothing, kwargs)
+fit!(model::OrdinalEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_OrdinalEncoder_fit, X, y, nothing, kwargs)
 const _M_OrdinalEncoder_transform = _Method("OrdinalEncoder", "transform", :d, _NO_TYPES)
 transform(model::OrdinalEncoder, X; kwargs...) = _apply(model, _M_OrdinalEncoder_transform, X, nothing, nothing, kwargs)
 const _M_OrdinalEncoder_fit_transform = _Method("OrdinalEncoder", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::OrdinalEncoder, X; kwargs...) = _fit!(model, _M_OrdinalEncoder_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::OrdinalEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_OrdinalEncoder_fit_transform, X, y, nothing, kwargs)
 const _M_OrdinalEncoder_inverse_transform = _Method("OrdinalEncoder", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::OrdinalEncoder, X; kwargs...) = _apply(model, _M_OrdinalEncoder_inverse_transform, X, nothing, nothing, kwargs)
 export OrdinalEncoder
@@ -2999,7 +2981,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of columns seen in fit.
@@ -3011,11 +2993,13 @@ _param_names(::Type{Estimator{:OneHotEncoder}}) = ("categories", "drop", "sparse
 const _A_OneHotEncoder = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:OneHotEncoder}}) = _A_OneHotEncoder
 _attribute_names(::Type{Estimator{:OneHotEncoder}}) = (Symbol("n_features_in_"),)
-_methods(::Type{Estimator{:OneHotEncoder}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:OneHotEncoder}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_OneHotEncoder_fit = _Method("OneHotEncoder", "fit", :none, _NO_TYPES)
-fit!(model::OneHotEncoder, X; kwargs...) = _fit!(model, _M_OneHotEncoder_fit, X, nothing, nothing, kwargs)
+fit!(model::OneHotEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_OneHotEncoder_fit, X, y, nothing, kwargs)
 const _M_OneHotEncoder_transform = _Method("OneHotEncoder", "transform", :k, _NO_TYPES)
 transform(model::OneHotEncoder, X; kwargs...) = _apply(model, _M_OneHotEncoder_transform, X, nothing, nothing, kwargs)
+const _M_OneHotEncoder_fit_transform = _Method("OneHotEncoder", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::OneHotEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_OneHotEncoder_fit_transform, X, y, nothing, kwargs)
 const _M_OneHotEncoder_inverse_transform = _Method("OneHotEncoder", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::OneHotEncoder, X; kwargs...) = _apply(model, _M_OneHotEncoder_inverse_transform, X, nothing, nothing, kwargs)
 export OneHotEncoder
@@ -3045,11 +3029,11 @@ _attributes(::Type{Estimator{:Log1pTransformer}}) = _A_Log1pTransformer
 _attribute_names(::Type{Estimator{:Log1pTransformer}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:Log1pTransformer}}) = ("fit", "transform", "fit_transform")
 const _M_Log1pTransformer_fit = _Method("Log1pTransformer", "fit", :none, _NO_TYPES)
-fit!(model::Log1pTransformer, X; kwargs...) = _fit!(model, _M_Log1pTransformer_fit, X, nothing, nothing, kwargs)
+fit!(model::Log1pTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_Log1pTransformer_fit, X, y, nothing, kwargs)
 const _M_Log1pTransformer_transform = _Method("Log1pTransformer", "transform", :d, _NO_TYPES)
 transform(model::Log1pTransformer, X; kwargs...) = _apply(model, _M_Log1pTransformer_transform, X, nothing, nothing, kwargs)
 const _M_Log1pTransformer_fit_transform = _Method("Log1pTransformer", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::Log1pTransformer, X; kwargs...) = _fit!(model, _M_Log1pTransformer_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::Log1pTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_Log1pTransformer_fit_transform, X, y, nothing, kwargs)
 export Log1pTransformer
 
 """
@@ -3077,11 +3061,11 @@ _attributes(::Type{Estimator{:ArcsinhTransformer}}) = _A_ArcsinhTransformer
 _attribute_names(::Type{Estimator{:ArcsinhTransformer}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:ArcsinhTransformer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_ArcsinhTransformer_fit = _Method("ArcsinhTransformer", "fit", :none, _NO_TYPES)
-fit!(model::ArcsinhTransformer, X; kwargs...) = _fit!(model, _M_ArcsinhTransformer_fit, X, nothing, nothing, kwargs)
+fit!(model::ArcsinhTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_ArcsinhTransformer_fit, X, y, nothing, kwargs)
 const _M_ArcsinhTransformer_transform = _Method("ArcsinhTransformer", "transform", :d, _NO_TYPES)
 transform(model::ArcsinhTransformer, X; kwargs...) = _apply(model, _M_ArcsinhTransformer_transform, X, nothing, nothing, kwargs)
 const _M_ArcsinhTransformer_fit_transform = _Method("ArcsinhTransformer", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::ArcsinhTransformer, X; kwargs...) = _fit!(model, _M_ArcsinhTransformer_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::ArcsinhTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_ArcsinhTransformer_fit_transform, X, y, nothing, kwargs)
 const _M_ArcsinhTransformer_inverse_transform = _Method("ArcsinhTransformer", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::ArcsinhTransformer, X; kwargs...) = _apply(model, _M_ArcsinhTransformer_inverse_transform, X, nothing, nothing, kwargs)
 export ArcsinhTransformer
@@ -3118,11 +3102,11 @@ _attributes(::Type{Estimator{:TotalCountNormalizer}}) = _A_TotalCountNormalizer
 _attribute_names(::Type{Estimator{:TotalCountNormalizer}}) = (Symbol("n_features_in_"), Symbol("target_sum_"), Symbol("excluded_"))
 _methods(::Type{Estimator{:TotalCountNormalizer}}) = ("fit", "transform", "fit_transform")
 const _M_TotalCountNormalizer_fit = _Method("TotalCountNormalizer", "fit", :none, _NO_TYPES)
-fit!(model::TotalCountNormalizer, X; kwargs...) = _fit!(model, _M_TotalCountNormalizer_fit, X, nothing, nothing, kwargs)
+fit!(model::TotalCountNormalizer, X, y = nothing; kwargs...) = _fit!(model, _M_TotalCountNormalizer_fit, X, y, nothing, kwargs)
 const _M_TotalCountNormalizer_transform = _Method("TotalCountNormalizer", "transform", :d, _NO_TYPES)
 transform(model::TotalCountNormalizer, X; kwargs...) = _apply(model, _M_TotalCountNormalizer_transform, X, nothing, nothing, kwargs)
 const _M_TotalCountNormalizer_fit_transform = _Method("TotalCountNormalizer", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::TotalCountNormalizer, X; kwargs...) = _fit!(model, _M_TotalCountNormalizer_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::TotalCountNormalizer, X, y = nothing; kwargs...) = _fit!(model, _M_TotalCountNormalizer_fit_transform, X, y, nothing, kwargs)
 export TotalCountNormalizer
 
 """
@@ -3156,11 +3140,11 @@ _attributes(::Type{Estimator{:ClippedStandardScaler}}) = _A_ClippedStandardScale
 _attribute_names(::Type{Estimator{:ClippedStandardScaler}}) = (Symbol("n_features_in_"), Symbol("n_samples_seen_"), Symbol("mean_"), Symbol("scale_"), Symbol("std_"), Symbol("var_"))
 _methods(::Type{Estimator{:ClippedStandardScaler}}) = ("fit", "transform", "fit_transform")
 const _M_ClippedStandardScaler_fit = _Method("ClippedStandardScaler", "fit", :none, _NO_TYPES)
-fit!(model::ClippedStandardScaler, X; kwargs...) = _fit!(model, _M_ClippedStandardScaler_fit, X, nothing, nothing, kwargs)
+fit!(model::ClippedStandardScaler, X, y = nothing; kwargs...) = _fit!(model, _M_ClippedStandardScaler_fit, X, y, nothing, kwargs)
 const _M_ClippedStandardScaler_transform = _Method("ClippedStandardScaler", "transform", :d, _NO_TYPES)
 transform(model::ClippedStandardScaler, X; kwargs...) = _apply(model, _M_ClippedStandardScaler_transform, X, nothing, nothing, kwargs)
 const _M_ClippedStandardScaler_fit_transform = _Method("ClippedStandardScaler", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::ClippedStandardScaler, X; kwargs...) = _fit!(model, _M_ClippedStandardScaler_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::ClippedStandardScaler, X, y = nothing; kwargs...) = _fit!(model, _M_ClippedStandardScaler_fit_transform, X, y, nothing, kwargs)
 export ClippedStandardScaler
 
 """
@@ -3192,9 +3176,9 @@ _attributes(::Type{Estimator{:RegressOut}}) = _A_RegressOut
 _attribute_names(::Type{Estimator{:RegressOut}}) = (Symbol("n_features_in_"), Symbol("n_covariates_"), Symbol("covariate_mean_"), Symbol("covariate_scale_"), Symbol("mean_"), Symbol("coef_"))
 _methods(::Type{Estimator{:RegressOut}}) = ("fit", "fit_transform")
 const _M_RegressOut_fit = _Method("RegressOut", "fit", :none, _NO_TYPES)
-fit!(model::RegressOut, X, y; kwargs...) = _fit!(model, _M_RegressOut_fit, X, y, nothing, kwargs)
+fit!(model::RegressOut, X, y = nothing; kwargs...) = _fit!(model, _M_RegressOut_fit, X, y, nothing, kwargs)
 const _M_RegressOut_fit_transform = _Method("RegressOut", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::RegressOut, X, y; kwargs...) = _fit!(model, _M_RegressOut_fit_transform, X, y, nothing, kwargs)
+fit_transform!(model::RegressOut, X, y = nothing; kwargs...) = _fit!(model, _M_RegressOut_fit_transform, X, y, nothing, kwargs)
 export RegressOut
 
 """
@@ -3216,7 +3200,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of columns seen in fit.
@@ -3236,11 +3220,13 @@ _param_names(::Type{Estimator{:HighlyVariableGenes}}) = ("flavor", "n_top_genes"
 const _A_HighlyVariableGenes = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_highly_variable_" => (0, -1), "means_" => (1, -1), "dispersions_" => (1, -1), "dispersions_norm_" => (1, -1), "variances_" => (1, -1), "variances_norm_" => (1, -1), "highly_variable_rank_" => (1, -1), "highly_variable_" => (1, 2), "highly_variable_nbatches_" => (1, 2))
 _attributes(::Type{Estimator{:HighlyVariableGenes}}) = _A_HighlyVariableGenes
 _attribute_names(::Type{Estimator{:HighlyVariableGenes}}) = (Symbol("n_features_in_"), Symbol("n_highly_variable_"), Symbol("means_"), Symbol("dispersions_"), Symbol("dispersions_norm_"), Symbol("variances_"), Symbol("variances_norm_"), Symbol("highly_variable_rank_"), Symbol("highly_variable_"), Symbol("highly_variable_nbatches_"))
-_methods(::Type{Estimator{:HighlyVariableGenes}}) = ("fit", "transform")
+_methods(::Type{Estimator{:HighlyVariableGenes}}) = ("fit", "transform", "fit_transform")
 const _M_HighlyVariableGenes_fit = _Method("HighlyVariableGenes", "fit", :none, _NO_TYPES)
 fit!(model::HighlyVariableGenes, X, y = nothing; kwargs...) = _fit!(model, _M_HighlyVariableGenes_fit, X, y, nothing, kwargs)
 const _M_HighlyVariableGenes_transform = _Method("HighlyVariableGenes", "transform", :k, _NO_TYPES)
 transform(model::HighlyVariableGenes, X; kwargs...) = _apply(model, _M_HighlyVariableGenes_transform, X, nothing, nothing, kwargs)
+const _M_HighlyVariableGenes_fit_transform = _Method("HighlyVariableGenes", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::HighlyVariableGenes, X, y = nothing; kwargs...) = _fit!(model, _M_HighlyVariableGenes_fit_transform, X, y, nothing, kwargs)
 export HighlyVariableGenes
 
 """
@@ -3274,15 +3260,15 @@ _attributes(::Type{Estimator{:StandardScaler}}) = _A_StandardScaler
 _attribute_names(::Type{Estimator{:StandardScaler}}) = (Symbol("n_features_in_"), Symbol("mean_"), Symbol("var_"), Symbol("scale_"))
 _methods(::Type{Estimator{:StandardScaler}}) = ("fit", "transform", "fit_transform", "inverse_transform", "partial_fit")
 const _M_StandardScaler_fit = _Method("StandardScaler", "fit", :none, _NO_TYPES)
-fit!(model::StandardScaler, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_fit, X, nothing, sample_weight, kwargs)
+fit!(model::StandardScaler, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_fit, X, y, sample_weight, kwargs)
 const _M_StandardScaler_transform = _Method("StandardScaler", "transform", :d, _NO_TYPES)
 transform(model::StandardScaler, X; kwargs...) = _apply(model, _M_StandardScaler_transform, X, nothing, nothing, kwargs)
 const _M_StandardScaler_fit_transform = _Method("StandardScaler", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::StandardScaler, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_fit_transform, X, nothing, sample_weight, kwargs)
+fit_transform!(model::StandardScaler, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_fit_transform, X, y, sample_weight, kwargs)
 const _M_StandardScaler_inverse_transform = _Method("StandardScaler", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::StandardScaler, X; kwargs...) = _apply(model, _M_StandardScaler_inverse_transform, X, nothing, nothing, kwargs)
 const _M_StandardScaler_partial_fit = _Method("StandardScaler", "partial_fit", :none, _NO_TYPES)
-partial_fit!(model::StandardScaler, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_partial_fit, X, nothing, sample_weight, kwargs)
+partial_fit!(model::StandardScaler, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_partial_fit, X, y, sample_weight, kwargs)
 export StandardScaler
 
 const _T_MinMaxScaler = Dict{String,String}("feature_range" => "tuple")
@@ -3321,15 +3307,15 @@ _attributes(::Type{Estimator{:MinMaxScaler}}) = _A_MinMaxScaler
 _attribute_names(::Type{Estimator{:MinMaxScaler}}) = (Symbol("n_features_in_"), Symbol("n_samples_seen_"), Symbol("data_min_"), Symbol("data_max_"), Symbol("data_range_"), Symbol("scale_"), Symbol("min_"))
 _methods(::Type{Estimator{:MinMaxScaler}}) = ("fit", "transform", "fit_transform", "inverse_transform", "partial_fit")
 const _M_MinMaxScaler_fit = _Method("MinMaxScaler", "fit", :none, _NO_TYPES)
-fit!(model::MinMaxScaler, X; kwargs...) = _fit!(model, _M_MinMaxScaler_fit, X, nothing, nothing, kwargs)
+fit!(model::MinMaxScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MinMaxScaler_fit, X, y, nothing, kwargs)
 const _M_MinMaxScaler_transform = _Method("MinMaxScaler", "transform", :d, _NO_TYPES)
 transform(model::MinMaxScaler, X; kwargs...) = _apply(model, _M_MinMaxScaler_transform, X, nothing, nothing, kwargs)
 const _M_MinMaxScaler_fit_transform = _Method("MinMaxScaler", "fit_transform", :d, _NO_TYPES)
-fit_transform!(model::MinMaxScaler, X; kwargs...) = _fit!(model, _M_MinMaxScaler_fit_transform, X, nothing, nothing, kwargs)
+fit_transform!(model::MinMaxScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MinMaxScaler_fit_transform, X, y, nothing, kwargs)
 const _M_MinMaxScaler_inverse_transform = _Method("MinMaxScaler", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::MinMaxScaler, X; kwargs...) = _apply(model, _M_MinMaxScaler_inverse_transform, X, nothing, nothing, kwargs)
 const _M_MinMaxScaler_partial_fit = _Method("MinMaxScaler", "partial_fit", :none, _NO_TYPES)
-partial_fit!(model::MinMaxScaler, X; kwargs...) = _fit!(model, _M_MinMaxScaler_partial_fit, X, nothing, nothing, kwargs)
+partial_fit!(model::MinMaxScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MinMaxScaler_partial_fit, X, y, nothing, kwargs)
 export MinMaxScaler
 
 """
@@ -3344,7 +3330,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of columns seen in fit.
@@ -3356,11 +3342,13 @@ _param_names(::Type{Estimator{:VarianceThreshold}}) = ("threshold", "device")
 const _A_VarianceThreshold = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "variances_" => (1, -1))
 _attributes(::Type{Estimator{:VarianceThreshold}}) = _A_VarianceThreshold
 _attribute_names(::Type{Estimator{:VarianceThreshold}}) = (Symbol("n_features_in_"), Symbol("variances_"))
-_methods(::Type{Estimator{:VarianceThreshold}}) = ("fit", "transform")
+_methods(::Type{Estimator{:VarianceThreshold}}) = ("fit", "transform", "fit_transform")
 const _M_VarianceThreshold_fit = _Method("VarianceThreshold", "fit", :none, _NO_TYPES)
-fit!(model::VarianceThreshold, X; kwargs...) = _fit!(model, _M_VarianceThreshold_fit, X, nothing, nothing, kwargs)
+fit!(model::VarianceThreshold, X, y = nothing; kwargs...) = _fit!(model, _M_VarianceThreshold_fit, X, y, nothing, kwargs)
 const _M_VarianceThreshold_transform = _Method("VarianceThreshold", "transform", :k, _NO_TYPES)
 transform(model::VarianceThreshold, X; kwargs...) = _apply(model, _M_VarianceThreshold_transform, X, nothing, nothing, kwargs)
+const _M_VarianceThreshold_fit_transform = _Method("VarianceThreshold", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::VarianceThreshold, X, y = nothing; kwargs...) = _fit!(model, _M_VarianceThreshold_fit_transform, X, y, nothing, kwargs)
 export VarianceThreshold
 
 """
@@ -3376,7 +3364,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `transform`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of columns seen in fit.
@@ -3389,11 +3377,13 @@ _param_names(::Type{Estimator{:SelectKBest}}) = ("score_func", "k", "device")
 const _A_SelectKBest = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "scores_" => (1, -1), "pvalues_" => (1, -1))
 _attributes(::Type{Estimator{:SelectKBest}}) = _A_SelectKBest
 _attribute_names(::Type{Estimator{:SelectKBest}}) = (Symbol("n_features_in_"), Symbol("scores_"), Symbol("pvalues_"))
-_methods(::Type{Estimator{:SelectKBest}}) = ("fit", "transform")
+_methods(::Type{Estimator{:SelectKBest}}) = ("fit", "transform", "fit_transform")
 const _M_SelectKBest_fit = _Method("SelectKBest", "fit", :none, _NO_TYPES)
-fit!(model::SelectKBest, X, y; kwargs...) = _fit!(model, _M_SelectKBest_fit, X, y, nothing, kwargs)
+fit!(model::SelectKBest, X, y = nothing; kwargs...) = _fit!(model, _M_SelectKBest_fit, X, y, nothing, kwargs)
 const _M_SelectKBest_transform = _Method("SelectKBest", "transform", :k, _NO_TYPES)
 transform(model::SelectKBest, X; kwargs...) = _apply(model, _M_SelectKBest_transform, X, nothing, nothing, kwargs)
+const _M_SelectKBest_fit_transform = _Method("SelectKBest", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::SelectKBest, X, y = nothing; kwargs...) = _fit!(model, _M_SelectKBest_fit_transform, X, y, nothing, kwargs)
 export SelectKBest
 
 const _T_SGDClassifier = Dict{String,String}("class_weight" => "dict|str|None")
@@ -3450,7 +3440,7 @@ _attributes(::Type{Estimator{:SGDClassifier}}) = _A_SGDClassifier
 _attribute_names(::Type{Estimator{:SGDClassifier}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SGDClassifier}}) = ("fit", "decision_function", "predict", "predict_proba", "score")
 const _M_SGDClassifier_fit = _Method("SGDClassifier", "fit", :none, _NO_TYPES)
-fit!(model::SGDClassifier, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_SGDClassifier_fit, X, y, sample_weight, kwargs)
+fit!(model::SGDClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SGDClassifier_fit, X, y, sample_weight, kwargs)
 const _M_SGDClassifier_decision_function = _Method("SGDClassifier", "decision_function", :t, _NO_TYPES)
 decision_function(model::SGDClassifier, X; kwargs...) = _apply(model, _M_SGDClassifier_decision_function, X, nothing, nothing, kwargs)
 const _M_SGDClassifier_predict = _Method("SGDClassifier", "predict", :one, _NO_TYPES)
@@ -3458,7 +3448,7 @@ predict(model::SGDClassifier, X; kwargs...) = _apply(model, _M_SGDClassifier_pre
 const _M_SGDClassifier_predict_proba = _Method("SGDClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::SGDClassifier, X; kwargs...) = _apply(model, _M_SGDClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_SGDClassifier_score = _Method("SGDClassifier", "score", :none, _NO_TYPES)
-score(model::SGDClassifier, X, y; kwargs...) = _apply(model, _M_SGDClassifier_score, X, y, nothing, kwargs)
+score(model::SGDClassifier, X, y = nothing; kwargs...) = _apply(model, _M_SGDClassifier_score, X, y, nothing, kwargs)
 export SGDClassifier
 
 """
@@ -3510,11 +3500,11 @@ _attributes(::Type{Estimator{:SGDRegressor}}) = _A_SGDRegressor
 _attribute_names(::Type{Estimator{:SGDRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SGDRegressor}}) = ("fit", "predict", "score")
 const _M_SGDRegressor_fit = _Method("SGDRegressor", "fit", :none, _NO_TYPES)
-fit!(model::SGDRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_SGDRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::SGDRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SGDRegressor_fit, X, y, sample_weight, kwargs)
 const _M_SGDRegressor_predict = _Method("SGDRegressor", "predict", :one, _NO_TYPES)
 predict(model::SGDRegressor, X; kwargs...) = _apply(model, _M_SGDRegressor_predict, X, nothing, nothing, kwargs)
 const _M_SGDRegressor_score = _Method("SGDRegressor", "score", :none, _NO_TYPES)
-score(model::SGDRegressor, X, y; kwargs...) = _apply(model, _M_SGDRegressor_score, X, y, nothing, kwargs)
+score(model::SGDRegressor, X, y = nothing; kwargs...) = _apply(model, _M_SGDRegressor_score, X, y, nothing, kwargs)
 export SGDRegressor
 
 const _T_Perceptron = Dict{String,String}("class_weight" => "dict|str|None")
@@ -3567,13 +3557,13 @@ _attributes(::Type{Estimator{:Perceptron}}) = _A_Perceptron
 _attribute_names(::Type{Estimator{:Perceptron}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Perceptron}}) = ("fit", "decision_function", "predict", "score")
 const _M_Perceptron_fit = _Method("Perceptron", "fit", :none, _NO_TYPES)
-fit!(model::Perceptron, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_Perceptron_fit, X, y, sample_weight, kwargs)
+fit!(model::Perceptron, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_Perceptron_fit, X, y, sample_weight, kwargs)
 const _M_Perceptron_decision_function = _Method("Perceptron", "decision_function", :t, _NO_TYPES)
 decision_function(model::Perceptron, X; kwargs...) = _apply(model, _M_Perceptron_decision_function, X, nothing, nothing, kwargs)
 const _M_Perceptron_predict = _Method("Perceptron", "predict", :one, _NO_TYPES)
 predict(model::Perceptron, X; kwargs...) = _apply(model, _M_Perceptron_predict, X, nothing, nothing, kwargs)
 const _M_Perceptron_score = _Method("Perceptron", "score", :none, _NO_TYPES)
-score(model::Perceptron, X, y; kwargs...) = _apply(model, _M_Perceptron_score, X, y, nothing, kwargs)
+score(model::Perceptron, X, y = nothing; kwargs...) = _apply(model, _M_Perceptron_score, X, y, nothing, kwargs)
 export Perceptron
 
 const _T_PassiveAggressiveClassifier = Dict{String,String}("class_weight" => "dict|str|None")
@@ -3625,13 +3615,13 @@ _attributes(::Type{Estimator{:PassiveAggressiveClassifier}}) = _A_PassiveAggress
 _attribute_names(::Type{Estimator{:PassiveAggressiveClassifier}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PassiveAggressiveClassifier}}) = ("fit", "decision_function", "predict", "score")
 const _M_PassiveAggressiveClassifier_fit = _Method("PassiveAggressiveClassifier", "fit", :none, _NO_TYPES)
-fit!(model::PassiveAggressiveClassifier, X, y; kwargs...) = _fit!(model, _M_PassiveAggressiveClassifier_fit, X, y, nothing, kwargs)
+fit!(model::PassiveAggressiveClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_PassiveAggressiveClassifier_fit, X, y, nothing, kwargs)
 const _M_PassiveAggressiveClassifier_decision_function = _Method("PassiveAggressiveClassifier", "decision_function", :t, _NO_TYPES)
 decision_function(model::PassiveAggressiveClassifier, X; kwargs...) = _apply(model, _M_PassiveAggressiveClassifier_decision_function, X, nothing, nothing, kwargs)
 const _M_PassiveAggressiveClassifier_predict = _Method("PassiveAggressiveClassifier", "predict", :one, _NO_TYPES)
 predict(model::PassiveAggressiveClassifier, X; kwargs...) = _apply(model, _M_PassiveAggressiveClassifier_predict, X, nothing, nothing, kwargs)
 const _M_PassiveAggressiveClassifier_score = _Method("PassiveAggressiveClassifier", "score", :none, _NO_TYPES)
-score(model::PassiveAggressiveClassifier, X, y; kwargs...) = _apply(model, _M_PassiveAggressiveClassifier_score, X, y, nothing, kwargs)
+score(model::PassiveAggressiveClassifier, X, y = nothing; kwargs...) = _apply(model, _M_PassiveAggressiveClassifier_score, X, y, nothing, kwargs)
 export PassiveAggressiveClassifier
 
 """
@@ -3679,11 +3669,11 @@ _attributes(::Type{Estimator{:PassiveAggressiveRegressor}}) = _A_PassiveAggressi
 _attribute_names(::Type{Estimator{:PassiveAggressiveRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PassiveAggressiveRegressor}}) = ("fit", "predict", "score")
 const _M_PassiveAggressiveRegressor_fit = _Method("PassiveAggressiveRegressor", "fit", :none, _NO_TYPES)
-fit!(model::PassiveAggressiveRegressor, X, y; kwargs...) = _fit!(model, _M_PassiveAggressiveRegressor_fit, X, y, nothing, kwargs)
+fit!(model::PassiveAggressiveRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_PassiveAggressiveRegressor_fit, X, y, nothing, kwargs)
 const _M_PassiveAggressiveRegressor_predict = _Method("PassiveAggressiveRegressor", "predict", :one, _NO_TYPES)
 predict(model::PassiveAggressiveRegressor, X; kwargs...) = _apply(model, _M_PassiveAggressiveRegressor_predict, X, nothing, nothing, kwargs)
 const _M_PassiveAggressiveRegressor_score = _Method("PassiveAggressiveRegressor", "score", :none, _NO_TYPES)
-score(model::PassiveAggressiveRegressor, X, y; kwargs...) = _apply(model, _M_PassiveAggressiveRegressor_score, X, y, nothing, kwargs)
+score(model::PassiveAggressiveRegressor, X, y = nothing; kwargs...) = _apply(model, _M_PassiveAggressiveRegressor_score, X, y, nothing, kwargs)
 export PassiveAggressiveRegressor
 
 """
@@ -3728,7 +3718,7 @@ _attributes(::Type{Estimator{:SGDOneClassSVM}}) = _A_SGDOneClassSVM
 _attribute_names(::Type{Estimator{:SGDOneClassSVM}}) = (Symbol("coef_"), Symbol("offset_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SGDOneClassSVM}}) = ("fit", "decision_function", "score_samples", "predict")
 const _M_SGDOneClassSVM_fit = _Method("SGDOneClassSVM", "fit", :none, _NO_TYPES)
-fit!(model::SGDOneClassSVM, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_SGDOneClassSVM_fit, X, nothing, sample_weight, kwargs)
+fit!(model::SGDOneClassSVM, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SGDOneClassSVM_fit, X, y, sample_weight, kwargs)
 const _M_SGDOneClassSVM_decision_function = _Method("SGDOneClassSVM", "decision_function", :one, _NO_TYPES)
 decision_function(model::SGDOneClassSVM, X; kwargs...) = _apply(model, _M_SGDOneClassSVM_decision_function, X, nothing, nothing, kwargs)
 const _M_SGDOneClassSVM_score_samples = _Method("SGDOneClassSVM", "score_samples", :one, _NO_TYPES)
@@ -3780,9 +3770,9 @@ _attributes(::Type{Estimator{:SpectralClustering}}) = _A_SpectralClustering
 _attribute_names(::Type{Estimator{:SpectralClustering}}) = (Symbol("labels_"), Symbol("embedding_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SpectralClustering}}) = ("fit", "fit_predict", "predict")
 const _M_SpectralClustering_fit = _Method("SpectralClustering", "fit", :none, _NO_TYPES)
-fit!(model::SpectralClustering, X; kwargs...) = _fit!(model, _M_SpectralClustering_fit, X, nothing, nothing, kwargs)
+fit!(model::SpectralClustering, X, y = nothing; kwargs...) = _fit!(model, _M_SpectralClustering_fit, X, y, nothing, kwargs)
 const _M_SpectralClustering_fit_predict = _Method("SpectralClustering", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::SpectralClustering, X; kwargs...) = _fit!(model, _M_SpectralClustering_fit_predict, X, nothing, nothing, kwargs)
+fit_predict!(model::SpectralClustering, X, y = nothing; kwargs...) = _fit!(model, _M_SpectralClustering_fit_predict, X, y, nothing, kwargs)
 const _M_SpectralClustering_predict = _Method("SpectralClustering", "predict", :one, _NO_TYPES)
 predict(model::SpectralClustering, X; kwargs...) = _apply(model, _M_SpectralClustering_predict, X, nothing, nothing, kwargs)
 export SpectralClustering
@@ -3806,7 +3796,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
 
 # Methods
-`fit!`
+`fit!`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `embedding_` ([n,c]): The spectral embedding of the training rows.
@@ -3818,9 +3808,11 @@ _param_names(::Type{Estimator{:SpectralEmbedding}}) = ("n_components", "affinity
 const _A_SpectralEmbedding = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SpectralEmbedding}}) = _A_SpectralEmbedding
 _attribute_names(::Type{Estimator{:SpectralEmbedding}}) = (Symbol("embedding_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:SpectralEmbedding}}) = ("fit",)
+_methods(::Type{Estimator{:SpectralEmbedding}}) = ("fit", "fit_transform")
 const _M_SpectralEmbedding_fit = _Method("SpectralEmbedding", "fit", :none, _NO_TYPES)
-fit!(model::SpectralEmbedding, X; kwargs...) = _fit!(model, _M_SpectralEmbedding_fit, X, nothing, nothing, kwargs)
+fit!(model::SpectralEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_SpectralEmbedding_fit, X, y, nothing, kwargs)
+const _M_SpectralEmbedding_fit_transform = _Method("SpectralEmbedding", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::SpectralEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_SpectralEmbedding_fit_transform, X, y, nothing, kwargs)
 export SpectralEmbedding
 
 const _T_DecisionTreeClassifier = Dict{String,String}("class_weight" => "str|dict|None")
@@ -3867,13 +3859,13 @@ _attributes(::Type{Estimator{:DecisionTreeClassifier}}) = _A_DecisionTreeClassif
 _attribute_names(::Type{Estimator{:DecisionTreeClassifier}}) = (Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"))
 _methods(::Type{Estimator{:DecisionTreeClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_DecisionTreeClassifier_fit = _Method("DecisionTreeClassifier", "fit", :none, _NO_TYPES)
-fit!(model::DecisionTreeClassifier, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeClassifier_fit, X, y, sample_weight, kwargs)
+fit!(model::DecisionTreeClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeClassifier_fit, X, y, sample_weight, kwargs)
 const _M_DecisionTreeClassifier_predict = _Method("DecisionTreeClassifier", "predict", :one, _NO_TYPES)
 predict(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_predict, X, nothing, nothing, kwargs)
 const _M_DecisionTreeClassifier_predict_proba = _Method("DecisionTreeClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_DecisionTreeClassifier_score = _Method("DecisionTreeClassifier", "score", :none, _NO_TYPES)
-score(model::DecisionTreeClassifier, X, y; kwargs...) = _apply(model, _M_DecisionTreeClassifier_score, X, y, nothing, kwargs)
+score(model::DecisionTreeClassifier, X, y = nothing; kwargs...) = _apply(model, _M_DecisionTreeClassifier_score, X, y, nothing, kwargs)
 export DecisionTreeClassifier
 
 """
@@ -3915,11 +3907,11 @@ _attributes(::Type{Estimator{:DecisionTreeRegressor}}) = _A_DecisionTreeRegresso
 _attribute_names(::Type{Estimator{:DecisionTreeRegressor}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:DecisionTreeRegressor}}) = ("fit", "predict", "score")
 const _M_DecisionTreeRegressor_fit = _Method("DecisionTreeRegressor", "fit", :none, _NO_TYPES)
-fit!(model::DecisionTreeRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::DecisionTreeRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeRegressor_fit, X, y, sample_weight, kwargs)
 const _M_DecisionTreeRegressor_predict = _Method("DecisionTreeRegressor", "predict", :one, _NO_TYPES)
 predict(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_predict, X, nothing, nothing, kwargs)
 const _M_DecisionTreeRegressor_score = _Method("DecisionTreeRegressor", "score", :none, _NO_TYPES)
-score(model::DecisionTreeRegressor, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_DecisionTreeRegressor_score, X, y, sample_weight, kwargs)
+score(model::DecisionTreeRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_DecisionTreeRegressor_score, X, y, sample_weight, kwargs)
 export DecisionTreeRegressor
 
 const _T_TSNE = Dict{String,String}("init" => "str|array")
@@ -3945,7 +3937,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`
+`fit!`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `embedding_` ([n,c]): The embedding of the training rows.
@@ -3961,9 +3953,11 @@ _param_names(::Type{Estimator{:TSNE}}) = ("n_components", "perplexity", "early_e
 const _A_TSNE = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "kl_divergence_" => (0, -1), "learning_rate_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:TSNE}}) = _A_TSNE
 _attribute_names(::Type{Estimator{:TSNE}}) = (Symbol("embedding_"), Symbol("kl_divergence_"), Symbol("learning_rate_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:TSNE}}) = ("fit",)
+_methods(::Type{Estimator{:TSNE}}) = ("fit", "fit_transform")
 const _M_TSNE_fit = _Method("TSNE", "fit", :none, _NO_TYPES)
-fit!(model::TSNE, X; kwargs...) = _fit!(model, _M_TSNE_fit, X, nothing, nothing, kwargs)
+fit!(model::TSNE, X, y = nothing; kwargs...) = _fit!(model, _M_TSNE_fit, X, y, nothing, kwargs)
+const _M_TSNE_fit_transform = _Method("TSNE", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::TSNE, X, y = nothing; kwargs...) = _fit!(model, _M_TSNE_fit_transform, X, y, nothing, kwargs)
 export TSNE
 
 const _T_MiniBatchKMeans = Dict{String,String}("init" => "str|array")
@@ -3991,7 +3985,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_predict!`, `predict`, `transform`, `score`
+`fit!`, `fit_predict!`, `fit_transform!`, `predict`, `transform`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `cluster_centers_` ([k,d]): Cluster centers.
@@ -4009,17 +4003,19 @@ _param_names(::Type{Estimator{:MiniBatchKMeans}}) = ("n_clusters", "init", "max_
 const _A_MiniBatchKMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "counts_" => (1, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "n_steps_" => (0, 3), "n_iter_" => (0, 3), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:MiniBatchKMeans}}) = _A_MiniBatchKMeans
 _attribute_names(::Type{Estimator{:MiniBatchKMeans}}) = (Symbol("cluster_centers_"), Symbol("counts_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_steps_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:MiniBatchKMeans}}) = ("fit", "fit_predict", "predict", "transform", "score")
+_methods(::Type{Estimator{:MiniBatchKMeans}}) = ("fit", "fit_predict", "fit_transform", "predict", "transform", "score")
 const _M_MiniBatchKMeans_fit = _Method("MiniBatchKMeans", "fit", :none, _NO_TYPES)
-fit!(model::MiniBatchKMeans, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit, X, nothing, sample_weight, kwargs)
+fit!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit, X, y, sample_weight, kwargs)
 const _M_MiniBatchKMeans_fit_predict = _Method("MiniBatchKMeans", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::MiniBatchKMeans, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit_predict, X, nothing, sample_weight, kwargs)
+fit_predict!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit_predict, X, y, sample_weight, kwargs)
+const _M_MiniBatchKMeans_fit_transform = _Method("MiniBatchKMeans", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit_transform, X, y, sample_weight, kwargs)
 const _M_MiniBatchKMeans_predict = _Method("MiniBatchKMeans", "predict", :one, _NO_TYPES)
 predict(model::MiniBatchKMeans, X; kwargs...) = _apply(model, _M_MiniBatchKMeans_predict, X, nothing, nothing, kwargs)
 const _M_MiniBatchKMeans_transform = _Method("MiniBatchKMeans", "transform", :k, _NO_TYPES)
 transform(model::MiniBatchKMeans, X; kwargs...) = _apply(model, _M_MiniBatchKMeans_transform, X, nothing, nothing, kwargs)
 const _M_MiniBatchKMeans_score = _Method("MiniBatchKMeans", "score", :none, _NO_TYPES)
-score(model::MiniBatchKMeans, X; sample_weight = nothing, kwargs...) = _apply(model, _M_MiniBatchKMeans_score, X, nothing, sample_weight, kwargs)
+score(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MiniBatchKMeans_score, X, y, sample_weight, kwargs)
 export MiniBatchKMeans
 
 """
@@ -4044,7 +4040,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `fit_predict!`, `predict`, `transform`, `score`
+`fit!`, `fit_predict!`, `fit_transform!`, `predict`, `transform`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `cluster_centers_` ([k,d]): Leaf cluster centers.
@@ -4058,17 +4054,19 @@ _param_names(::Type{Estimator{:BisectingKMeans}}) = ("n_clusters", "init", "n_in
 const _A_BisectingKMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:BisectingKMeans}}) = _A_BisectingKMeans
 _attribute_names(::Type{Estimator{:BisectingKMeans}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:BisectingKMeans}}) = ("fit", "fit_predict", "predict", "transform", "score")
+_methods(::Type{Estimator{:BisectingKMeans}}) = ("fit", "fit_predict", "fit_transform", "predict", "transform", "score")
 const _M_BisectingKMeans_fit = _Method("BisectingKMeans", "fit", :none, _NO_TYPES)
-fit!(model::BisectingKMeans, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_BisectingKMeans_fit, X, nothing, sample_weight, kwargs)
+fit!(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BisectingKMeans_fit, X, y, sample_weight, kwargs)
 const _M_BisectingKMeans_fit_predict = _Method("BisectingKMeans", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::BisectingKMeans, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_BisectingKMeans_fit_predict, X, nothing, sample_weight, kwargs)
+fit_predict!(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BisectingKMeans_fit_predict, X, y, sample_weight, kwargs)
+const _M_BisectingKMeans_fit_transform = _Method("BisectingKMeans", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BisectingKMeans_fit_transform, X, y, sample_weight, kwargs)
 const _M_BisectingKMeans_predict = _Method("BisectingKMeans", "predict", :one, _NO_TYPES)
 predict(model::BisectingKMeans, X; kwargs...) = _apply(model, _M_BisectingKMeans_predict, X, nothing, nothing, kwargs)
 const _M_BisectingKMeans_transform = _Method("BisectingKMeans", "transform", :k, _NO_TYPES)
 transform(model::BisectingKMeans, X; kwargs...) = _apply(model, _M_BisectingKMeans_transform, X, nothing, nothing, kwargs)
 const _M_BisectingKMeans_score = _Method("BisectingKMeans", "score", :none, _NO_TYPES)
-score(model::BisectingKMeans, X; sample_weight = nothing, kwargs...) = _apply(model, _M_BisectingKMeans_score, X, nothing, sample_weight, kwargs)
+score(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_BisectingKMeans_score, X, y, sample_weight, kwargs)
 export BisectingKMeans
 
 const _T_MeanShift = Dict{String,String}("seeds" => "array|None")
@@ -4108,9 +4106,9 @@ _attributes(::Type{Estimator{:MeanShift}}) = _A_MeanShift
 _attribute_names(::Type{Estimator{:MeanShift}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MeanShift}}) = ("fit", "fit_predict", "predict")
 const _M_MeanShift_fit = _Method("MeanShift", "fit", :none, _NO_TYPES)
-fit!(model::MeanShift, X; kwargs...) = _fit!(model, _M_MeanShift_fit, X, nothing, nothing, kwargs)
+fit!(model::MeanShift, X, y = nothing; kwargs...) = _fit!(model, _M_MeanShift_fit, X, y, nothing, kwargs)
 const _M_MeanShift_fit_predict = _Method("MeanShift", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::MeanShift, X; kwargs...) = _fit!(model, _M_MeanShift_fit_predict, X, nothing, nothing, kwargs)
+fit_predict!(model::MeanShift, X, y = nothing; kwargs...) = _fit!(model, _M_MeanShift_fit_predict, X, y, nothing, kwargs)
 const _M_MeanShift_predict = _Method("MeanShift", "predict", :one, _NO_TYPES)
 predict(model::MeanShift, X; kwargs...) = _apply(model, _M_MeanShift_predict, X, nothing, nothing, kwargs)
 export MeanShift
@@ -4162,9 +4160,9 @@ _attributes(::Type{Estimator{:OPTICS}}) = _A_OPTICS
 _attribute_names(::Type{Estimator{:OPTICS}}) = (Symbol("labels_"), Symbol("core_distances_"), Symbol("reachability_"), Symbol("ordering_"), Symbol("predecessor_"), Symbol("cluster_hierarchy_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OPTICS}}) = ("fit", "fit_predict")
 const _M_OPTICS_fit = _Method("OPTICS", "fit", :none, _NO_TYPES)
-fit!(model::OPTICS, X; kwargs...) = _fit!(model, _M_OPTICS_fit, X, nothing, nothing, kwargs)
+fit!(model::OPTICS, X, y = nothing; kwargs...) = _fit!(model, _M_OPTICS_fit, X, y, nothing, kwargs)
 const _M_OPTICS_fit_predict = _Method("OPTICS", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::OPTICS, X; kwargs...) = _fit!(model, _M_OPTICS_fit_predict, X, nothing, nothing, kwargs)
+fit_predict!(model::OPTICS, X, y = nothing; kwargs...) = _fit!(model, _M_OPTICS_fit_predict, X, y, nothing, kwargs)
 export OPTICS
 
 const _T_AffinityPropagation = Dict{String,String}("preference" => "float|array|None")
@@ -4207,9 +4205,9 @@ _attributes(::Type{Estimator{:AffinityPropagation}}) = _A_AffinityPropagation
 _attribute_names(::Type{Estimator{:AffinityPropagation}}) = (Symbol("cluster_centers_"), Symbol("cluster_centers_indices_"), Symbol("labels_"), Symbol("affinity_matrix_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:AffinityPropagation}}) = ("fit", "fit_predict", "predict")
 const _M_AffinityPropagation_fit = _Method("AffinityPropagation", "fit", :none, _NO_TYPES)
-fit!(model::AffinityPropagation, X; kwargs...) = _fit!(model, _M_AffinityPropagation_fit, X, nothing, nothing, kwargs)
+fit!(model::AffinityPropagation, X, y = nothing; kwargs...) = _fit!(model, _M_AffinityPropagation_fit, X, y, nothing, kwargs)
 const _M_AffinityPropagation_fit_predict = _Method("AffinityPropagation", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::AffinityPropagation, X; kwargs...) = _fit!(model, _M_AffinityPropagation_fit_predict, X, nothing, nothing, kwargs)
+fit_predict!(model::AffinityPropagation, X, y = nothing; kwargs...) = _fit!(model, _M_AffinityPropagation_fit_predict, X, y, nothing, kwargs)
 const _M_AffinityPropagation_predict = _Method("AffinityPropagation", "predict", :one, _NO_TYPES)
 predict(model::AffinityPropagation, X; kwargs...) = _apply(model, _M_AffinityPropagation_predict, X, nothing, nothing, kwargs)
 export AffinityPropagation
@@ -4264,9 +4262,9 @@ _attributes(::Type{Estimator{:BayesianGaussianMixture}}) = _A_BayesianGaussianMi
 _attribute_names(::Type{Estimator{:BayesianGaussianMixture}}) = (Symbol("weights_"), Symbol("means_"), Symbol("lower_bound_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("labels_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:BayesianGaussianMixture}}) = ("fit", "fit_predict", "predict", "predict_proba", "score_samples", "score")
 const _M_BayesianGaussianMixture_fit = _Method("BayesianGaussianMixture", "fit", :none, _NO_TYPES)
-fit!(model::BayesianGaussianMixture, X; kwargs...) = _fit!(model, _M_BayesianGaussianMixture_fit, X, nothing, nothing, kwargs)
+fit!(model::BayesianGaussianMixture, X, y = nothing; kwargs...) = _fit!(model, _M_BayesianGaussianMixture_fit, X, y, nothing, kwargs)
 const _M_BayesianGaussianMixture_fit_predict = _Method("BayesianGaussianMixture", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::BayesianGaussianMixture, X; kwargs...) = _fit!(model, _M_BayesianGaussianMixture_fit_predict, X, nothing, nothing, kwargs)
+fit_predict!(model::BayesianGaussianMixture, X, y = nothing; kwargs...) = _fit!(model, _M_BayesianGaussianMixture_fit_predict, X, y, nothing, kwargs)
 const _M_BayesianGaussianMixture_predict = _Method("BayesianGaussianMixture", "predict", :one, _NO_TYPES)
 predict(model::BayesianGaussianMixture, X; kwargs...) = _apply(model, _M_BayesianGaussianMixture_predict, X, nothing, nothing, kwargs)
 const _M_BayesianGaussianMixture_predict_proba = _Method("BayesianGaussianMixture", "predict_proba", :k, _NO_TYPES)
@@ -4274,7 +4272,7 @@ predict_proba(model::BayesianGaussianMixture, X; kwargs...) = _apply(model, _M_B
 const _M_BayesianGaussianMixture_score_samples = _Method("BayesianGaussianMixture", "score_samples", :one, _NO_TYPES)
 score_samples(model::BayesianGaussianMixture, X; kwargs...) = _apply(model, _M_BayesianGaussianMixture_score_samples, X, nothing, nothing, kwargs)
 const _M_BayesianGaussianMixture_score = _Method("BayesianGaussianMixture", "score", :none, _NO_TYPES)
-score(model::BayesianGaussianMixture, X; kwargs...) = _apply(model, _M_BayesianGaussianMixture_score, X, nothing, nothing, kwargs)
+score(model::BayesianGaussianMixture, X, y = nothing; kwargs...) = _apply(model, _M_BayesianGaussianMixture_score, X, y, nothing, kwargs)
 export BayesianGaussianMixture
 
 """
@@ -4293,7 +4291,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `partial_fit!`, `transform`, `inverse_transform`
+`fit!`, `partial_fit!`, `transform`, `fit_transform!`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): Principal axes, sorted by decreasing explained variance.
@@ -4314,13 +4312,15 @@ _param_names(::Type{Estimator{:IncrementalPCA}}) = ("n_components", "whiten", "c
 const _A_IncrementalPCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "singular_values_" => (1, -1), "mean_" => (1, -1), "var_" => (1, -1), "explained_variance_" => (1, -1), "explained_variance_ratio_" => (1, -1), "n_components_" => (0, -1), "n_samples_seen_" => (0, -1), "noise_variance_" => (0, -1), "batch_size_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:IncrementalPCA}}) = _A_IncrementalPCA
 _attribute_names(::Type{Estimator{:IncrementalPCA}}) = (Symbol("components_"), Symbol("singular_values_"), Symbol("mean_"), Symbol("var_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("n_components_"), Symbol("n_samples_seen_"), Symbol("noise_variance_"), Symbol("batch_size_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:IncrementalPCA}}) = ("fit", "partial_fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:IncrementalPCA}}) = ("fit", "partial_fit", "transform", "fit_transform", "inverse_transform")
 const _M_IncrementalPCA_fit = _Method("IncrementalPCA", "fit", :none, _NO_TYPES)
-fit!(model::IncrementalPCA, X; kwargs...) = _fit!(model, _M_IncrementalPCA_fit, X, nothing, nothing, kwargs)
+fit!(model::IncrementalPCA, X, y = nothing; kwargs...) = _fit!(model, _M_IncrementalPCA_fit, X, y, nothing, kwargs)
 const _M_IncrementalPCA_partial_fit = _Method("IncrementalPCA", "partial_fit", :none, _NO_TYPES)
-partial_fit!(model::IncrementalPCA, X; kwargs...) = _fit!(model, _M_IncrementalPCA_partial_fit, X, nothing, nothing, kwargs)
+partial_fit!(model::IncrementalPCA, X, y = nothing; kwargs...) = _fit!(model, _M_IncrementalPCA_partial_fit, X, y, nothing, kwargs)
 const _M_IncrementalPCA_transform = _Method("IncrementalPCA", "transform", :k, _NO_TYPES)
 transform(model::IncrementalPCA, X; kwargs...) = _apply(model, _M_IncrementalPCA_transform, X, nothing, nothing, kwargs)
+const _M_IncrementalPCA_fit_transform = _Method("IncrementalPCA", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::IncrementalPCA, X, y = nothing; kwargs...) = _fit!(model, _M_IncrementalPCA_fit_transform, X, y, nothing, kwargs)
 const _M_IncrementalPCA_inverse_transform = _Method("IncrementalPCA", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::IncrementalPCA, X; kwargs...) = _apply(model, _M_IncrementalPCA_inverse_transform, X, nothing, nothing, kwargs)
 export IncrementalPCA
@@ -4349,7 +4349,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The factorization matrix H.
@@ -4364,9 +4364,11 @@ _param_names(::Type{Estimator{:NMF}}) = ("n_components", "init", "solver", "beta
 const _A_NMF = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "n_components_" => (0, -1), "n_iter_" => (0, -1), "reconstruction_err_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:NMF}}) = _A_NMF
 _attribute_names(::Type{Estimator{:NMF}}) = (Symbol("components_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("reconstruction_err_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:NMF}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:NMF}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_NMF_fit = _Method("NMF", "fit", :none, _NO_TYPES)
-fit!(model::NMF, X; kwargs...) = _fit!(model, _M_NMF_fit, X, nothing, nothing, kwargs)
+fit!(model::NMF, X, y = nothing; kwargs...) = _fit!(model, _M_NMF_fit, X, y, nothing, kwargs)
+const _M_NMF_fit_transform = _Method("NMF", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::NMF, X, y = nothing; kwargs...) = _fit!(model, _M_NMF_fit_transform, X, y, nothing, kwargs)
 const _M_NMF_transform = _Method("NMF", "transform", :k, _NO_TYPES)
 transform(model::NMF, X; kwargs...) = _apply(model, _M_NMF_transform, X, nothing, nothing, kwargs)
 const _M_NMF_inverse_transform = _Method("NMF", "inverse_transform", :d, _NO_TYPES)
@@ -4389,7 +4391,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The random projection matrix.
@@ -4403,11 +4405,13 @@ _param_names(::Type{Estimator{:GaussianRandomProjection}}) = ("n_components", "e
 const _A_GaussianRandomProjection = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "inverse_components_" => (2, -1), "n_components_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:GaussianRandomProjection}}) = _A_GaussianRandomProjection
 _attribute_names(::Type{Estimator{:GaussianRandomProjection}}) = (Symbol("components_"), Symbol("inverse_components_"), Symbol("n_components_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:GaussianRandomProjection}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:GaussianRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_GaussianRandomProjection_fit = _Method("GaussianRandomProjection", "fit", :none, _NO_TYPES)
-fit!(model::GaussianRandomProjection, X; kwargs...) = _fit!(model, _M_GaussianRandomProjection_fit, X, nothing, nothing, kwargs)
+fit!(model::GaussianRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianRandomProjection_fit, X, y, nothing, kwargs)
 const _M_GaussianRandomProjection_transform = _Method("GaussianRandomProjection", "transform", :k, _NO_TYPES)
 transform(model::GaussianRandomProjection, X; kwargs...) = _apply(model, _M_GaussianRandomProjection_transform, X, nothing, nothing, kwargs)
+const _M_GaussianRandomProjection_fit_transform = _Method("GaussianRandomProjection", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::GaussianRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianRandomProjection_fit_transform, X, y, nothing, kwargs)
 const _M_GaussianRandomProjection_inverse_transform = _Method("GaussianRandomProjection", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::GaussianRandomProjection, X; kwargs...) = _apply(model, _M_GaussianRandomProjection_inverse_transform, X, nothing, nothing, kwargs)
 export GaussianRandomProjection
@@ -4430,7 +4434,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `transform`, `fit_transform!`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The random projection matrix.
@@ -4445,11 +4449,13 @@ _param_names(::Type{Estimator{:SparseRandomProjection}}) = ("n_components", "den
 const _A_SparseRandomProjection = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "inverse_components_" => (2, -1), "n_components_" => (0, -1), "density_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SparseRandomProjection}}) = _A_SparseRandomProjection
 _attribute_names(::Type{Estimator{:SparseRandomProjection}}) = (Symbol("components_"), Symbol("inverse_components_"), Symbol("n_components_"), Symbol("density_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:SparseRandomProjection}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:SparseRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_SparseRandomProjection_fit = _Method("SparseRandomProjection", "fit", :none, _NO_TYPES)
-fit!(model::SparseRandomProjection, X; kwargs...) = _fit!(model, _M_SparseRandomProjection_fit, X, nothing, nothing, kwargs)
+fit!(model::SparseRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_SparseRandomProjection_fit, X, y, nothing, kwargs)
 const _M_SparseRandomProjection_transform = _Method("SparseRandomProjection", "transform", :k, _NO_TYPES)
 transform(model::SparseRandomProjection, X; kwargs...) = _apply(model, _M_SparseRandomProjection_transform, X, nothing, nothing, kwargs)
+const _M_SparseRandomProjection_fit_transform = _Method("SparseRandomProjection", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::SparseRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_SparseRandomProjection_fit_transform, X, y, nothing, kwargs)
 const _M_SparseRandomProjection_inverse_transform = _Method("SparseRandomProjection", "inverse_transform", :d, _NO_TYPES)
 inverse_transform(model::SparseRandomProjection, X; kwargs...) = _apply(model, _M_SparseRandomProjection_inverse_transform, X, nothing, nothing, kwargs)
 export SparseRandomProjection
@@ -4477,7 +4483,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The unmixing matrix.
@@ -4494,9 +4500,11 @@ _param_names(::Type{Estimator{:FastICA}}) = ("n_components", "algorithm", "white
 const _A_FastICA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mixing_" => (2, -1), "whitening_" => (2, -1), "mean_" => (1, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:FastICA}}) = _A_FastICA
 _attribute_names(::Type{Estimator{:FastICA}}) = (Symbol("components_"), Symbol("mixing_"), Symbol("whitening_"), Symbol("mean_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:FastICA}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:FastICA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_FastICA_fit = _Method("FastICA", "fit", :none, _NO_TYPES)
-fit!(model::FastICA, X; kwargs...) = _fit!(model, _M_FastICA_fit, X, nothing, nothing, kwargs)
+fit!(model::FastICA, X, y = nothing; kwargs...) = _fit!(model, _M_FastICA_fit, X, y, nothing, kwargs)
+const _M_FastICA_fit_transform = _Method("FastICA", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::FastICA, X, y = nothing; kwargs...) = _fit!(model, _M_FastICA_fit_transform, X, y, nothing, kwargs)
 const _M_FastICA_transform = _Method("FastICA", "transform", :k, _NO_TYPES)
 transform(model::FastICA, X; kwargs...) = _apply(model, _M_FastICA_transform, X, nothing, nothing, kwargs)
 const _M_FastICA_inverse_transform = _Method("FastICA", "inverse_transform", :d, _NO_TYPES)
@@ -4525,7 +4533,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `score_samples`, `score`
+`fit!`, `fit_transform!`, `transform`, `score_samples`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): Components with maximum variance.
@@ -4541,15 +4549,17 @@ _param_names(::Type{Estimator{:FactorAnalysis}}) = ("n_components", "tol", "copy
 const _A_FactorAnalysis = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "noise_variance_" => (1, -1), "mean_" => (1, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:FactorAnalysis}}) = _A_FactorAnalysis
 _attribute_names(::Type{Estimator{:FactorAnalysis}}) = (Symbol("components_"), Symbol("noise_variance_"), Symbol("mean_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:FactorAnalysis}}) = ("fit", "transform", "score_samples", "score")
+_methods(::Type{Estimator{:FactorAnalysis}}) = ("fit", "fit_transform", "transform", "score_samples", "score")
 const _M_FactorAnalysis_fit = _Method("FactorAnalysis", "fit", :none, _NO_TYPES)
-fit!(model::FactorAnalysis, X; kwargs...) = _fit!(model, _M_FactorAnalysis_fit, X, nothing, nothing, kwargs)
+fit!(model::FactorAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_FactorAnalysis_fit, X, y, nothing, kwargs)
+const _M_FactorAnalysis_fit_transform = _Method("FactorAnalysis", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::FactorAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_FactorAnalysis_fit_transform, X, y, nothing, kwargs)
 const _M_FactorAnalysis_transform = _Method("FactorAnalysis", "transform", :k, _NO_TYPES)
 transform(model::FactorAnalysis, X; kwargs...) = _apply(model, _M_FactorAnalysis_transform, X, nothing, nothing, kwargs)
 const _M_FactorAnalysis_score_samples = _Method("FactorAnalysis", "score_samples", :k, _NO_TYPES)
 score_samples(model::FactorAnalysis, X; kwargs...) = _apply(model, _M_FactorAnalysis_score_samples, X, nothing, nothing, kwargs)
 const _M_FactorAnalysis_score = _Method("FactorAnalysis", "score", :none, _NO_TYPES)
-score(model::FactorAnalysis, X; kwargs...) = _apply(model, _M_FactorAnalysis_score, X, nothing, nothing, kwargs)
+score(model::FactorAnalysis, X, y = nothing; kwargs...) = _apply(model, _M_FactorAnalysis_score, X, y, nothing, kwargs)
 export FactorAnalysis
 
 const _T_DictionaryLearning = Dict{String,String}("code_init" => "array|None", "dict_init" => "array|None")
@@ -4583,7 +4593,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The dictionary atoms.
@@ -4598,9 +4608,11 @@ _param_names(::Type{Estimator{:DictionaryLearning}}) = ("n_components", "alpha",
 const _A_DictionaryLearning = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "error_" => (1, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:DictionaryLearning}}) = _A_DictionaryLearning
 _attribute_names(::Type{Estimator{:DictionaryLearning}}) = (Symbol("components_"), Symbol("error_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:DictionaryLearning}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:DictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_DictionaryLearning_fit = _Method("DictionaryLearning", "fit", :none, _NO_TYPES)
-fit!(model::DictionaryLearning, X; kwargs...) = _fit!(model, _M_DictionaryLearning_fit, X, nothing, nothing, kwargs)
+fit!(model::DictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_DictionaryLearning_fit, X, y, nothing, kwargs)
+const _M_DictionaryLearning_fit_transform = _Method("DictionaryLearning", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::DictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_DictionaryLearning_fit_transform, X, y, nothing, kwargs)
 const _M_DictionaryLearning_transform = _Method("DictionaryLearning", "transform", :k, _NO_TYPES)
 transform(model::DictionaryLearning, X; kwargs...) = _apply(model, _M_DictionaryLearning_transform, X, nothing, nothing, kwargs)
 const _M_DictionaryLearning_inverse_transform = _Method("DictionaryLearning", "inverse_transform", :d, _NO_TYPES)
@@ -4640,7 +4652,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The dictionary atoms.
@@ -4655,9 +4667,11 @@ _param_names(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("n_components",
 const _A_MiniBatchDictionaryLearning = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "n_iter_" => (0, -1), "n_steps_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:MiniBatchDictionaryLearning}}) = _A_MiniBatchDictionaryLearning
 _attribute_names(::Type{Estimator{:MiniBatchDictionaryLearning}}) = (Symbol("components_"), Symbol("n_iter_"), Symbol("n_steps_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_MiniBatchDictionaryLearning_fit = _Method("MiniBatchDictionaryLearning", "fit", :none, _NO_TYPES)
-fit!(model::MiniBatchDictionaryLearning, X; kwargs...) = _fit!(model, _M_MiniBatchDictionaryLearning_fit, X, nothing, nothing, kwargs)
+fit!(model::MiniBatchDictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchDictionaryLearning_fit, X, y, nothing, kwargs)
+const _M_MiniBatchDictionaryLearning_fit_transform = _Method("MiniBatchDictionaryLearning", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::MiniBatchDictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchDictionaryLearning_fit_transform, X, y, nothing, kwargs)
 const _M_MiniBatchDictionaryLearning_transform = _Method("MiniBatchDictionaryLearning", "transform", :k, _NO_TYPES)
 transform(model::MiniBatchDictionaryLearning, X; kwargs...) = _apply(model, _M_MiniBatchDictionaryLearning_transform, X, nothing, nothing, kwargs)
 const _M_MiniBatchDictionaryLearning_inverse_transform = _Method("MiniBatchDictionaryLearning", "inverse_transform", :d, _NO_TYPES)
@@ -4685,7 +4699,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The dictionary atoms (the `dictionary` as float32).
@@ -4699,9 +4713,11 @@ _param_names(::Type{Estimator{:SparseCoder}}) = ("dictionary", "transform_algori
 const _A_SparseCoder = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "n_components_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SparseCoder}}) = _A_SparseCoder
 _attribute_names(::Type{Estimator{:SparseCoder}}) = (Symbol("components_"), Symbol("n_components_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:SparseCoder}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:SparseCoder}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_SparseCoder_fit = _Method("SparseCoder", "fit", :none, _NO_TYPES)
-fit!(model::SparseCoder, X; kwargs...) = _fit!(model, _M_SparseCoder_fit, X, nothing, nothing, kwargs)
+fit!(model::SparseCoder, X, y = nothing; kwargs...) = _fit!(model, _M_SparseCoder_fit, X, y, nothing, kwargs)
+const _M_SparseCoder_fit_transform = _Method("SparseCoder", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::SparseCoder, X, y = nothing; kwargs...) = _fit!(model, _M_SparseCoder_fit_transform, X, y, nothing, kwargs)
 const _M_SparseCoder_transform = _Method("SparseCoder", "transform", :k, _NO_TYPES)
 transform(model::SparseCoder, X; kwargs...) = _apply(model, _M_SparseCoder_transform, X, nothing, nothing, kwargs)
 const _M_SparseCoder_inverse_transform = _Method("SparseCoder", "inverse_transform", :d, _NO_TYPES)
@@ -4732,7 +4748,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The sparse components.
@@ -4749,9 +4765,11 @@ _param_names(::Type{Estimator{:SparsePCA}}) = ("n_components", "alpha", "ridge_a
 const _A_SparsePCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mean_" => (1, -1), "n_components_" => (0, -1), "n_iter_" => (0, -1), "error_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SparsePCA}}) = _A_SparsePCA
 _attribute_names(::Type{Estimator{:SparsePCA}}) = (Symbol("components_"), Symbol("mean_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("error_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:SparsePCA}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:SparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_SparsePCA_fit = _Method("SparsePCA", "fit", :none, _NO_TYPES)
-fit!(model::SparsePCA, X; kwargs...) = _fit!(model, _M_SparsePCA_fit, X, nothing, nothing, kwargs)
+fit!(model::SparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_SparsePCA_fit, X, y, nothing, kwargs)
+const _M_SparsePCA_fit_transform = _Method("SparsePCA", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::SparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_SparsePCA_fit_transform, X, y, nothing, kwargs)
 const _M_SparsePCA_transform = _Method("SparsePCA", "transform", :k, _NO_TYPES)
 transform(model::SparsePCA, X; kwargs...) = _apply(model, _M_SparsePCA_transform, X, nothing, nothing, kwargs)
 const _M_SparsePCA_inverse_transform = _Method("SparsePCA", "inverse_transform", :d, _NO_TYPES)
@@ -4783,7 +4801,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `inverse_transform`
+`fit!`, `fit_transform!`, `transform`, `inverse_transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): The sparse components.
@@ -4798,9 +4816,11 @@ _param_names(::Type{Estimator{:MiniBatchSparsePCA}}) = ("n_components", "alpha",
 const _A_MiniBatchSparsePCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mean_" => (1, -1), "n_components_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:MiniBatchSparsePCA}}) = _A_MiniBatchSparsePCA
 _attribute_names(::Type{Estimator{:MiniBatchSparsePCA}}) = (Symbol("components_"), Symbol("mean_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:MiniBatchSparsePCA}}) = ("fit", "transform", "inverse_transform")
+_methods(::Type{Estimator{:MiniBatchSparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_MiniBatchSparsePCA_fit = _Method("MiniBatchSparsePCA", "fit", :none, _NO_TYPES)
-fit!(model::MiniBatchSparsePCA, X; kwargs...) = _fit!(model, _M_MiniBatchSparsePCA_fit, X, nothing, nothing, kwargs)
+fit!(model::MiniBatchSparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchSparsePCA_fit, X, y, nothing, kwargs)
+const _M_MiniBatchSparsePCA_fit_transform = _Method("MiniBatchSparsePCA", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::MiniBatchSparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchSparsePCA_fit_transform, X, y, nothing, kwargs)
 const _M_MiniBatchSparsePCA_transform = _Method("MiniBatchSparsePCA", "transform", :k, _NO_TYPES)
 transform(model::MiniBatchSparsePCA, X; kwargs...) = _apply(model, _M_MiniBatchSparsePCA_transform, X, nothing, nothing, kwargs)
 const _M_MiniBatchSparsePCA_inverse_transform = _Method("MiniBatchSparsePCA", "inverse_transform", :d, _NO_TYPES)
@@ -4844,9 +4864,9 @@ _attributes(::Type{Estimator{:MinCovDet}}) = _A_MinCovDet
 _attribute_names(::Type{Estimator{:MinCovDet}}) = (Symbol("location_"), Symbol("precision_"), Symbol("raw_location_"), Symbol("raw_covariance_"), Symbol("covariance_"), Symbol("dist_"), Symbol("raw_support_"), Symbol("support_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MinCovDet}}) = ("fit", "score")
 const _M_MinCovDet_fit = _Method("MinCovDet", "fit", :none, _NO_TYPES)
-fit!(model::MinCovDet, X; kwargs...) = _fit!(model, _M_MinCovDet_fit, X, nothing, nothing, kwargs)
+fit!(model::MinCovDet, X, y = nothing; kwargs...) = _fit!(model, _M_MinCovDet_fit, X, y, nothing, kwargs)
 const _M_MinCovDet_score = _Method("MinCovDet", "score", :none, _NO_TYPES)
-score(model::MinCovDet, X; kwargs...) = _apply(model, _M_MinCovDet_score, X, nothing, nothing, kwargs)
+score(model::MinCovDet, X, y = nothing; kwargs...) = _apply(model, _M_MinCovDet_score, X, y, nothing, kwargs)
 export MinCovDet
 
 """
@@ -4888,11 +4908,11 @@ _attributes(::Type{Estimator{:EllipticEnvelope}}) = _A_EllipticEnvelope
 _attribute_names(::Type{Estimator{:EllipticEnvelope}}) = (Symbol("location_"), Symbol("precision_"), Symbol("raw_location_"), Symbol("raw_covariance_"), Symbol("covariance_"), Symbol("dist_"), Symbol("raw_support_"), Symbol("support_"), Symbol("offset_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:EllipticEnvelope}}) = ("fit", "predict", "fit_predict", "decision_function", "score_samples")
 const _M_EllipticEnvelope_fit = _Method("EllipticEnvelope", "fit", :none, _NO_TYPES)
-fit!(model::EllipticEnvelope, X; kwargs...) = _fit!(model, _M_EllipticEnvelope_fit, X, nothing, nothing, kwargs)
+fit!(model::EllipticEnvelope, X, y = nothing; kwargs...) = _fit!(model, _M_EllipticEnvelope_fit, X, y, nothing, kwargs)
 const _M_EllipticEnvelope_predict = _Method("EllipticEnvelope", "predict", :one, _NO_TYPES)
 predict(model::EllipticEnvelope, X; kwargs...) = _apply(model, _M_EllipticEnvelope_predict, X, nothing, nothing, kwargs)
 const _M_EllipticEnvelope_fit_predict = _Method("EllipticEnvelope", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::EllipticEnvelope, X; kwargs...) = _fit!(model, _M_EllipticEnvelope_fit_predict, X, nothing, nothing, kwargs)
+fit_predict!(model::EllipticEnvelope, X, y = nothing; kwargs...) = _fit!(model, _M_EllipticEnvelope_fit_predict, X, y, nothing, kwargs)
 const _M_EllipticEnvelope_decision_function = _Method("EllipticEnvelope", "decision_function", :k, _NO_TYPES)
 decision_function(model::EllipticEnvelope, X; kwargs...) = _apply(model, _M_EllipticEnvelope_decision_function, X, nothing, nothing, kwargs)
 const _M_EllipticEnvelope_score_samples = _Method("EllipticEnvelope", "score_samples", :k, _NO_TYPES)
@@ -4927,7 +4947,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`, `score`
+`fit!`, `transform`, `fit_transform!`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `components_` ([c,d]): Variational parameters of the topic-word distribution.
@@ -4945,13 +4965,15 @@ _param_names(::Type{Estimator{:LatentDirichletAllocation}}) = ("n_components", "
 const _A_LatentDirichletAllocation = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "exp_dirichlet_component_" => (2, -1), "n_iter_" => (0, -1), "n_batch_iter_" => (0, -1), "bound_" => (0, -1), "doc_topic_prior_" => (0, -1), "topic_word_prior_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:LatentDirichletAllocation}}) = _A_LatentDirichletAllocation
 _attribute_names(::Type{Estimator{:LatentDirichletAllocation}}) = (Symbol("components_"), Symbol("exp_dirichlet_component_"), Symbol("n_iter_"), Symbol("n_batch_iter_"), Symbol("bound_"), Symbol("doc_topic_prior_"), Symbol("topic_word_prior_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:LatentDirichletAllocation}}) = ("fit", "transform", "score")
+_methods(::Type{Estimator{:LatentDirichletAllocation}}) = ("fit", "transform", "fit_transform", "score")
 const _M_LatentDirichletAllocation_fit = _Method("LatentDirichletAllocation", "fit", :none, _NO_TYPES)
-fit!(model::LatentDirichletAllocation, X; kwargs...) = _fit!(model, _M_LatentDirichletAllocation_fit, X, nothing, nothing, kwargs)
+fit!(model::LatentDirichletAllocation, X, y = nothing; kwargs...) = _fit!(model, _M_LatentDirichletAllocation_fit, X, y, nothing, kwargs)
 const _M_LatentDirichletAllocation_transform = _Method("LatentDirichletAllocation", "transform", :k, _NO_TYPES)
 transform(model::LatentDirichletAllocation, X; kwargs...) = _apply(model, _M_LatentDirichletAllocation_transform, X, nothing, nothing, kwargs)
+const _M_LatentDirichletAllocation_fit_transform = _Method("LatentDirichletAllocation", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::LatentDirichletAllocation, X, y = nothing; kwargs...) = _fit!(model, _M_LatentDirichletAllocation_fit_transform, X, y, nothing, kwargs)
 const _M_LatentDirichletAllocation_score = _Method("LatentDirichletAllocation", "score", :none, _NO_TYPES)
-score(model::LatentDirichletAllocation, X; kwargs...) = _apply(model, _M_LatentDirichletAllocation_score, X, nothing, nothing, kwargs)
+score(model::LatentDirichletAllocation, X, y = nothing; kwargs...) = _apply(model, _M_LatentDirichletAllocation_score, X, y, nothing, kwargs)
 export LatentDirichletAllocation
 
 const _T_Isomap = Dict{String,String}("metric_params" => "dict|None")
@@ -4979,7 +5001,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `fit_transform!`, `transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `embedding_` ([n,c]): The embedding of the training rows.
@@ -4994,9 +5016,11 @@ _param_names(::Type{Estimator{:Isomap}}) = ("n_neighbors", "radius", "n_componen
 const _A_Isomap = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "dist_matrix_" => (2, -1), "n_connected_components_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:Isomap}}) = _A_Isomap
 _attribute_names(::Type{Estimator{:Isomap}}) = (Symbol("embedding_"), Symbol("dist_matrix_"), Symbol("n_connected_components_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:Isomap}}) = ("fit", "transform")
+_methods(::Type{Estimator{:Isomap}}) = ("fit", "fit_transform", "transform")
 const _M_Isomap_fit = _Method("Isomap", "fit", :none, _NO_TYPES)
-fit!(model::Isomap, X; kwargs...) = _fit!(model, _M_Isomap_fit, X, nothing, nothing, kwargs)
+fit!(model::Isomap, X, y = nothing; kwargs...) = _fit!(model, _M_Isomap_fit, X, y, nothing, kwargs)
+const _M_Isomap_fit_transform = _Method("Isomap", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::Isomap, X, y = nothing; kwargs...) = _fit!(model, _M_Isomap_fit_transform, X, y, nothing, kwargs)
 const _M_Isomap_transform = _Method("Isomap", "transform", :k, _NO_TYPES)
 transform(model::Isomap, X; kwargs...) = _apply(model, _M_Isomap_transform, X, nothing, nothing, kwargs)
 export Isomap
@@ -5025,7 +5049,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `fit_transform!`, `transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `embedding_` ([n,c]): The embedding of the training rows.
@@ -5038,9 +5062,11 @@ _param_names(::Type{Estimator{:LocallyLinearEmbedding}}) = ("n_neighbors", "n_co
 const _A_LocallyLinearEmbedding = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "reconstruction_error_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:LocallyLinearEmbedding}}) = _A_LocallyLinearEmbedding
 _attribute_names(::Type{Estimator{:LocallyLinearEmbedding}}) = (Symbol("embedding_"), Symbol("reconstruction_error_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:LocallyLinearEmbedding}}) = ("fit", "transform")
+_methods(::Type{Estimator{:LocallyLinearEmbedding}}) = ("fit", "fit_transform", "transform")
 const _M_LocallyLinearEmbedding_fit = _Method("LocallyLinearEmbedding", "fit", :none, _NO_TYPES)
-fit!(model::LocallyLinearEmbedding, X; kwargs...) = _fit!(model, _M_LocallyLinearEmbedding_fit, X, nothing, nothing, kwargs)
+fit!(model::LocallyLinearEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_LocallyLinearEmbedding_fit, X, y, nothing, kwargs)
+const _M_LocallyLinearEmbedding_fit_transform = _Method("LocallyLinearEmbedding", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::LocallyLinearEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_LocallyLinearEmbedding_fit_transform, X, y, nothing, kwargs)
 const _M_LocallyLinearEmbedding_transform = _Method("LocallyLinearEmbedding", "transform", :k, _NO_TYPES)
 transform(model::LocallyLinearEmbedding, X; kwargs...) = _apply(model, _M_LocallyLinearEmbedding_transform, X, nothing, nothing, kwargs)
 export LocallyLinearEmbedding
@@ -5070,7 +5096,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`
+`fit!`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `dissimilarity_matrix_` ([n,n]): Pairwise dissimilarities of the training rows.
@@ -5085,9 +5111,11 @@ _param_names(::Type{Estimator{:MDS}}) = ("n_components", "metric_mds", "n_init",
 const _A_MDS = Dict{String,Tuple{Int64,Int64}}("dissimilarity_matrix_" => (2, -1), "embedding_" => (2, -1), "stress_" => (0, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:MDS}}) = _A_MDS
 _attribute_names(::Type{Estimator{:MDS}}) = (Symbol("dissimilarity_matrix_"), Symbol("embedding_"), Symbol("stress_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:MDS}}) = ("fit",)
+_methods(::Type{Estimator{:MDS}}) = ("fit", "fit_transform")
 const _M_MDS_fit = _Method("MDS", "fit", :none, _NO_TYPES)
-fit!(model::MDS, X; kwargs...) = _fit!(model, _M_MDS_fit, X, nothing, nothing, kwargs)
+fit!(model::MDS, X, y = nothing; kwargs...) = _fit!(model, _M_MDS_fit, X, y, nothing, kwargs)
+const _M_MDS_fit_transform = _Method("MDS", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::MDS, X, y = nothing; kwargs...) = _fit!(model, _M_MDS_fit_transform, X, y, nothing, kwargs)
 export MDS
 
 const _T_ClassicalMDS = Dict{String,String}("metric_params" => "dict|None")
@@ -5106,7 +5134,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`
+`fit!`, `fit_transform!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `dissimilarity_matrix_` ([n,n]): Pairwise dissimilarities of the training rows.
@@ -5121,9 +5149,11 @@ _param_names(::Type{Estimator{:ClassicalMDS}}) = ("n_components", "metric", "met
 const _A_ClassicalMDS = Dict{String,Tuple{Int64,Int64}}("dissimilarity_matrix_" => (2, -1), "eigenvalues_" => (1, -1), "embedding_" => (2, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:ClassicalMDS}}) = _A_ClassicalMDS
 _attribute_names(::Type{Estimator{:ClassicalMDS}}) = (Symbol("dissimilarity_matrix_"), Symbol("eigenvalues_"), Symbol("embedding_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:ClassicalMDS}}) = ("fit",)
+_methods(::Type{Estimator{:ClassicalMDS}}) = ("fit", "fit_transform")
 const _M_ClassicalMDS_fit = _Method("ClassicalMDS", "fit", :none, _NO_TYPES)
-fit!(model::ClassicalMDS, X; kwargs...) = _fit!(model, _M_ClassicalMDS_fit, X, nothing, nothing, kwargs)
+fit!(model::ClassicalMDS, X, y = nothing; kwargs...) = _fit!(model, _M_ClassicalMDS_fit, X, y, nothing, kwargs)
+const _M_ClassicalMDS_fit_transform = _Method("ClassicalMDS", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::ClassicalMDS, X, y = nothing; kwargs...) = _fit!(model, _M_ClassicalMDS_fit_transform, X, y, nothing, kwargs)
 export ClassicalMDS
 
 """
@@ -5162,7 +5192,7 @@ _attributes(::Type{Estimator{:AlternatingLeastSquares}}) = _A_AlternatingLeastSq
 _attribute_names(::Type{Estimator{:AlternatingLeastSquares}}) = (Symbol("user_factors"), Symbol("user_factors_"), Symbol("item_factors"), Symbol("item_factors_"))
 _methods(::Type{Estimator{:AlternatingLeastSquares}}) = ("fit",)
 const _M_AlternatingLeastSquares_fit = _Method("AlternatingLeastSquares", "fit", :none, _NO_TYPES)
-fit!(model::AlternatingLeastSquares, X; kwargs...) = _fit!(model, _M_AlternatingLeastSquares_fit, X, nothing, nothing, kwargs)
+fit!(model::AlternatingLeastSquares, X, y = nothing; kwargs...) = _fit!(model, _M_AlternatingLeastSquares_fit, X, y, nothing, kwargs)
 export AlternatingLeastSquares
 
 """
@@ -5200,11 +5230,11 @@ _attributes(::Type{Estimator{:PoissonRegressor}}) = _A_PoissonRegressor
 _attribute_names(::Type{Estimator{:PoissonRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PoissonRegressor}}) = ("fit", "predict", "score")
 const _M_PoissonRegressor_fit = _Method("PoissonRegressor", "fit", :none, _NO_TYPES)
-fit!(model::PoissonRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_PoissonRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::PoissonRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_PoissonRegressor_fit, X, y, sample_weight, kwargs)
 const _M_PoissonRegressor_predict = _Method("PoissonRegressor", "predict", :one, _NO_TYPES)
 predict(model::PoissonRegressor, X; kwargs...) = _apply(model, _M_PoissonRegressor_predict, X, nothing, nothing, kwargs)
 const _M_PoissonRegressor_score = _Method("PoissonRegressor", "score", :none, _NO_TYPES)
-score(model::PoissonRegressor, X, y; kwargs...) = _apply(model, _M_PoissonRegressor_score, X, y, nothing, kwargs)
+score(model::PoissonRegressor, X, y = nothing; kwargs...) = _apply(model, _M_PoissonRegressor_score, X, y, nothing, kwargs)
 export PoissonRegressor
 
 """
@@ -5242,11 +5272,11 @@ _attributes(::Type{Estimator{:GammaRegressor}}) = _A_GammaRegressor
 _attribute_names(::Type{Estimator{:GammaRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GammaRegressor}}) = ("fit", "predict", "score")
 const _M_GammaRegressor_fit = _Method("GammaRegressor", "fit", :none, _NO_TYPES)
-fit!(model::GammaRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_GammaRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::GammaRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GammaRegressor_fit, X, y, sample_weight, kwargs)
 const _M_GammaRegressor_predict = _Method("GammaRegressor", "predict", :one, _NO_TYPES)
 predict(model::GammaRegressor, X; kwargs...) = _apply(model, _M_GammaRegressor_predict, X, nothing, nothing, kwargs)
 const _M_GammaRegressor_score = _Method("GammaRegressor", "score", :none, _NO_TYPES)
-score(model::GammaRegressor, X, y; kwargs...) = _apply(model, _M_GammaRegressor_score, X, y, nothing, kwargs)
+score(model::GammaRegressor, X, y = nothing; kwargs...) = _apply(model, _M_GammaRegressor_score, X, y, nothing, kwargs)
 export GammaRegressor
 
 """
@@ -5286,11 +5316,11 @@ _attributes(::Type{Estimator{:TweedieRegressor}}) = _A_TweedieRegressor
 _attribute_names(::Type{Estimator{:TweedieRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:TweedieRegressor}}) = ("fit", "predict", "score")
 const _M_TweedieRegressor_fit = _Method("TweedieRegressor", "fit", :none, _NO_TYPES)
-fit!(model::TweedieRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_TweedieRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::TweedieRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_TweedieRegressor_fit, X, y, sample_weight, kwargs)
 const _M_TweedieRegressor_predict = _Method("TweedieRegressor", "predict", :one, _NO_TYPES)
 predict(model::TweedieRegressor, X; kwargs...) = _apply(model, _M_TweedieRegressor_predict, X, nothing, nothing, kwargs)
 const _M_TweedieRegressor_score = _Method("TweedieRegressor", "score", :none, _NO_TYPES)
-score(model::TweedieRegressor, X, y; kwargs...) = _apply(model, _M_TweedieRegressor_score, X, y, nothing, kwargs)
+score(model::TweedieRegressor, X, y = nothing; kwargs...) = _apply(model, _M_TweedieRegressor_score, X, y, nothing, kwargs)
 export TweedieRegressor
 
 """
@@ -5329,11 +5359,11 @@ _attributes(::Type{Estimator{:HuberRegressor}}) = _A_HuberRegressor
 _attribute_names(::Type{Estimator{:HuberRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("scale_"), Symbol("n_iter_"), Symbol("outliers_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:HuberRegressor}}) = ("fit", "predict", "score")
 const _M_HuberRegressor_fit = _Method("HuberRegressor", "fit", :none, _NO_TYPES)
-fit!(model::HuberRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_HuberRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::HuberRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_HuberRegressor_fit, X, y, sample_weight, kwargs)
 const _M_HuberRegressor_predict = _Method("HuberRegressor", "predict", :one, _NO_TYPES)
 predict(model::HuberRegressor, X; kwargs...) = _apply(model, _M_HuberRegressor_predict, X, nothing, nothing, kwargs)
 const _M_HuberRegressor_score = _Method("HuberRegressor", "score", :none, _NO_TYPES)
-score(model::HuberRegressor, X, y; kwargs...) = _apply(model, _M_HuberRegressor_score, X, y, nothing, kwargs)
+score(model::HuberRegressor, X, y = nothing; kwargs...) = _apply(model, _M_HuberRegressor_score, X, y, nothing, kwargs)
 export HuberRegressor
 
 """
@@ -5379,11 +5409,11 @@ _attributes(::Type{Estimator{:BayesianRidge}}) = _A_BayesianRidge
 _attribute_names(::Type{Estimator{:BayesianRidge}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("lambda_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("X_offset_"))
 _methods(::Type{Estimator{:BayesianRidge}}) = ("fit", "predict", "score")
 const _M_BayesianRidge_fit = _Method("BayesianRidge", "fit", :none, _NO_TYPES)
-fit!(model::BayesianRidge, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_BayesianRidge_fit, X, y, sample_weight, kwargs)
+fit!(model::BayesianRidge, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BayesianRidge_fit, X, y, sample_weight, kwargs)
 const _M_BayesianRidge_predict = _Method("BayesianRidge", "predict", :one, _NO_TYPES)
 predict(model::BayesianRidge, X; kwargs...) = _apply(model, _M_BayesianRidge_predict, X, nothing, nothing, kwargs)
 const _M_BayesianRidge_score = _Method("BayesianRidge", "score", :none, _NO_TYPES)
-score(model::BayesianRidge, X, y; kwargs...) = _apply(model, _M_BayesianRidge_score, X, y, nothing, kwargs)
+score(model::BayesianRidge, X, y = nothing; kwargs...) = _apply(model, _M_BayesianRidge_score, X, y, nothing, kwargs)
 export BayesianRidge
 
 """
@@ -5429,11 +5459,11 @@ _attributes(::Type{Estimator{:ARDRegression}}) = _A_ARDRegression
 _attribute_names(::Type{Estimator{:ARDRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("lambda_"), Symbol("sigma_"), Symbol("X_offset_"))
 _methods(::Type{Estimator{:ARDRegression}}) = ("fit", "predict", "score")
 const _M_ARDRegression_fit = _Method("ARDRegression", "fit", :none, _NO_TYPES)
-fit!(model::ARDRegression, X, y; kwargs...) = _fit!(model, _M_ARDRegression_fit, X, y, nothing, kwargs)
+fit!(model::ARDRegression, X, y = nothing; kwargs...) = _fit!(model, _M_ARDRegression_fit, X, y, nothing, kwargs)
 const _M_ARDRegression_predict = _Method("ARDRegression", "predict", :one, _NO_TYPES)
 predict(model::ARDRegression, X; kwargs...) = _apply(model, _M_ARDRegression_predict, X, nothing, nothing, kwargs)
 const _M_ARDRegression_score = _Method("ARDRegression", "score", :none, _NO_TYPES)
-score(model::ARDRegression, X, y; kwargs...) = _apply(model, _M_ARDRegression_score, X, y, nothing, kwargs)
+score(model::ARDRegression, X, y = nothing; kwargs...) = _apply(model, _M_ARDRegression_score, X, y, nothing, kwargs)
 export ARDRegression
 
 """
@@ -5475,11 +5505,11 @@ _attributes(::Type{Estimator{:Lars}}) = _A_Lars
 _attribute_names(::Type{Estimator{:Lars}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("alpha_"), Symbol("n_features_in_"), Symbol("active_"))
 _methods(::Type{Estimator{:Lars}}) = ("fit", "predict", "score")
 const _M_Lars_fit = _Method("Lars", "fit", :none, _NO_TYPES)
-fit!(model::Lars, X, y; kwargs...) = _fit!(model, _M_Lars_fit, X, y, nothing, kwargs)
+fit!(model::Lars, X, y = nothing; kwargs...) = _fit!(model, _M_Lars_fit, X, y, nothing, kwargs)
 const _M_Lars_predict = _Method("Lars", "predict", :one, _NO_TYPES)
 predict(model::Lars, X; kwargs...) = _apply(model, _M_Lars_predict, X, nothing, nothing, kwargs)
 const _M_Lars_score = _Method("Lars", "score", :none, _NO_TYPES)
-score(model::Lars, X, y; kwargs...) = _apply(model, _M_Lars_score, X, y, nothing, kwargs)
+score(model::Lars, X, y = nothing; kwargs...) = _apply(model, _M_Lars_score, X, y, nothing, kwargs)
 export Lars
 
 """
@@ -5523,11 +5553,11 @@ _attributes(::Type{Estimator{:LassoLars}}) = _A_LassoLars
 _attribute_names(::Type{Estimator{:LassoLars}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("alpha_"), Symbol("n_features_in_"), Symbol("active_"))
 _methods(::Type{Estimator{:LassoLars}}) = ("fit", "predict", "score")
 const _M_LassoLars_fit = _Method("LassoLars", "fit", :none, _NO_TYPES)
-fit!(model::LassoLars, X, y; kwargs...) = _fit!(model, _M_LassoLars_fit, X, y, nothing, kwargs)
+fit!(model::LassoLars, X, y = nothing; kwargs...) = _fit!(model, _M_LassoLars_fit, X, y, nothing, kwargs)
 const _M_LassoLars_predict = _Method("LassoLars", "predict", :one, _NO_TYPES)
 predict(model::LassoLars, X; kwargs...) = _apply(model, _M_LassoLars_predict, X, nothing, nothing, kwargs)
 const _M_LassoLars_score = _Method("LassoLars", "score", :none, _NO_TYPES)
-score(model::LassoLars, X, y; kwargs...) = _apply(model, _M_LassoLars_score, X, y, nothing, kwargs)
+score(model::LassoLars, X, y = nothing; kwargs...) = _apply(model, _M_LassoLars_score, X, y, nothing, kwargs)
 export LassoLars
 
 const _T_QuantileRegressor = Dict{String,String}("solver_options" => "dict|None")
@@ -5567,11 +5597,11 @@ _attributes(::Type{Estimator{:QuantileRegressor}}) = _A_QuantileRegressor
 _attribute_names(::Type{Estimator{:QuantileRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:QuantileRegressor}}) = ("fit", "predict", "score")
 const _M_QuantileRegressor_fit = _Method("QuantileRegressor", "fit", :none, _NO_TYPES)
-fit!(model::QuantileRegressor, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_QuantileRegressor_fit, X, y, sample_weight, kwargs)
+fit!(model::QuantileRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_QuantileRegressor_fit, X, y, sample_weight, kwargs)
 const _M_QuantileRegressor_predict = _Method("QuantileRegressor", "predict", :one, _NO_TYPES)
 predict(model::QuantileRegressor, X; kwargs...) = _apply(model, _M_QuantileRegressor_predict, X, nothing, nothing, kwargs)
 const _M_QuantileRegressor_score = _Method("QuantileRegressor", "score", :none, _NO_TYPES)
-score(model::QuantileRegressor, X, y; kwargs...) = _apply(model, _M_QuantileRegressor_score, X, y, nothing, kwargs)
+score(model::QuantileRegressor, X, y = nothing; kwargs...) = _apply(model, _M_QuantileRegressor_score, X, y, nothing, kwargs)
 export QuantileRegressor
 
 const _T_RidgeClassifier = Dict{String,String}("class_weight" => "dict|str|None")
@@ -5613,13 +5643,13 @@ _attributes(::Type{Estimator{:RidgeClassifier}}) = _A_RidgeClassifier
 _attribute_names(::Type{Estimator{:RidgeClassifier}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RidgeClassifier}}) = ("fit", "decision_function", "predict", "score")
 const _M_RidgeClassifier_fit = _Method("RidgeClassifier", "fit", :none, _NO_TYPES)
-fit!(model::RidgeClassifier, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_RidgeClassifier_fit, X, y, sample_weight, kwargs)
+fit!(model::RidgeClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RidgeClassifier_fit, X, y, sample_weight, kwargs)
 const _M_RidgeClassifier_decision_function = _Method("RidgeClassifier", "decision_function", :t, _NO_TYPES)
 decision_function(model::RidgeClassifier, X; kwargs...) = _apply(model, _M_RidgeClassifier_decision_function, X, nothing, nothing, kwargs)
 const _M_RidgeClassifier_predict = _Method("RidgeClassifier", "predict", :one, _NO_TYPES)
 predict(model::RidgeClassifier, X; kwargs...) = _apply(model, _M_RidgeClassifier_predict, X, nothing, nothing, kwargs)
 const _M_RidgeClassifier_score = _Method("RidgeClassifier", "score", :none, _NO_TYPES)
-score(model::RidgeClassifier, X, y; kwargs...) = _apply(model, _M_RidgeClassifier_score, X, y, nothing, kwargs)
+score(model::RidgeClassifier, X, y = nothing; kwargs...) = _apply(model, _M_RidgeClassifier_score, X, y, nothing, kwargs)
 export RidgeClassifier
 
 const _T_RidgeCV = Dict{String,String}("alphas" => "list|float|int")
@@ -5661,11 +5691,11 @@ _attributes(::Type{Estimator{:RidgeCV}}) = _A_RidgeCV
 _attribute_names(::Type{Estimator{:RidgeCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("best_score_"), Symbol("n_features_in_"), Symbol("cv_results_"))
 _methods(::Type{Estimator{:RidgeCV}}) = ("fit", "predict", "score")
 const _M_RidgeCV_fit = _Method("RidgeCV", "fit", :none, _NO_TYPES)
-fit!(model::RidgeCV, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_RidgeCV_fit, X, y, sample_weight, kwargs)
+fit!(model::RidgeCV, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RidgeCV_fit, X, y, sample_weight, kwargs)
 const _M_RidgeCV_predict = _Method("RidgeCV", "predict", :one, _NO_TYPES)
 predict(model::RidgeCV, X; kwargs...) = _apply(model, _M_RidgeCV_predict, X, nothing, nothing, kwargs)
 const _M_RidgeCV_score = _Method("RidgeCV", "score", :none, _NO_TYPES)
-score(model::RidgeCV, X, y; kwargs...) = _apply(model, _M_RidgeCV_score, X, y, nothing, kwargs)
+score(model::RidgeCV, X, y = nothing; kwargs...) = _apply(model, _M_RidgeCV_score, X, y, nothing, kwargs)
 export RidgeCV
 
 const _T_LassoCV = Dict{String,String}("alphas" => "int|array|None")
@@ -5715,11 +5745,11 @@ _attributes(::Type{Estimator{:LassoCV}}) = _A_LassoCV
 _attribute_names(::Type{Estimator{:LassoCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("alphas_"), Symbol("mse_path_"))
 _methods(::Type{Estimator{:LassoCV}}) = ("fit", "predict", "score")
 const _M_LassoCV_fit = _Method("LassoCV", "fit", :none, _NO_TYPES)
-fit!(model::LassoCV, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_LassoCV_fit, X, y, sample_weight, kwargs)
+fit!(model::LassoCV, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LassoCV_fit, X, y, sample_weight, kwargs)
 const _M_LassoCV_predict = _Method("LassoCV", "predict", :one, _NO_TYPES)
 predict(model::LassoCV, X; kwargs...) = _apply(model, _M_LassoCV_predict, X, nothing, nothing, kwargs)
 const _M_LassoCV_score = _Method("LassoCV", "score", :none, _NO_TYPES)
-score(model::LassoCV, X, y; kwargs...) = _apply(model, _M_LassoCV_score, X, y, nothing, kwargs)
+score(model::LassoCV, X, y = nothing; kwargs...) = _apply(model, _M_LassoCV_score, X, y, nothing, kwargs)
 export LassoCV
 
 const _T_ElasticNetCV = Dict{String,String}("l1_ratio" => "float|array", "alphas" => "int|array|None")
@@ -5771,11 +5801,11 @@ _attributes(::Type{Estimator{:ElasticNetCV}}) = _A_ElasticNetCV
 _attribute_names(::Type{Estimator{:ElasticNetCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("l1_ratio_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("alphas_"), Symbol("mse_path_"))
 _methods(::Type{Estimator{:ElasticNetCV}}) = ("fit", "predict", "score")
 const _M_ElasticNetCV_fit = _Method("ElasticNetCV", "fit", :none, _NO_TYPES)
-fit!(model::ElasticNetCV, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_ElasticNetCV_fit, X, y, sample_weight, kwargs)
+fit!(model::ElasticNetCV, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ElasticNetCV_fit, X, y, sample_weight, kwargs)
 const _M_ElasticNetCV_predict = _Method("ElasticNetCV", "predict", :one, _NO_TYPES)
 predict(model::ElasticNetCV, X; kwargs...) = _apply(model, _M_ElasticNetCV_predict, X, nothing, nothing, kwargs)
 const _M_ElasticNetCV_score = _Method("ElasticNetCV", "score", :none, _NO_TYPES)
-score(model::ElasticNetCV, X, y; kwargs...) = _apply(model, _M_ElasticNetCV_score, X, y, nothing, kwargs)
+score(model::ElasticNetCV, X, y = nothing; kwargs...) = _apply(model, _M_ElasticNetCV_score, X, y, nothing, kwargs)
 export ElasticNetCV
 
 const _T_LogisticRegressionCV = Dict{String,String}("Cs" => "int|array", "class_weight" => "dict|str|None", "l1_ratios" => "array|None")
@@ -5827,7 +5857,7 @@ _attributes(::Type{Estimator{:LogisticRegressionCV}}) = _A_LogisticRegressionCV
 _attribute_names(::Type{Estimator{:LogisticRegressionCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("C_"), Symbol("n_iter_"), Symbol("classes_"), Symbol("n_features_in_"), Symbol("scores_"))
 _methods(::Type{Estimator{:LogisticRegressionCV}}) = ("fit", "decision_function", "predict", "predict_proba", "score")
 const _M_LogisticRegressionCV_fit = _Method("LogisticRegressionCV", "fit", :none, _NO_TYPES)
-fit!(model::LogisticRegressionCV, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_LogisticRegressionCV_fit, X, y, sample_weight, kwargs)
+fit!(model::LogisticRegressionCV, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LogisticRegressionCV_fit, X, y, sample_weight, kwargs)
 const _M_LogisticRegressionCV_decision_function = _Method("LogisticRegressionCV", "decision_function", :t, _NO_TYPES)
 decision_function(model::LogisticRegressionCV, X; kwargs...) = _apply(model, _M_LogisticRegressionCV_decision_function, X, nothing, nothing, kwargs)
 const _M_LogisticRegressionCV_predict = _Method("LogisticRegressionCV", "predict", :one, _NO_TYPES)
@@ -5835,7 +5865,7 @@ predict(model::LogisticRegressionCV, X; kwargs...) = _apply(model, _M_LogisticRe
 const _M_LogisticRegressionCV_predict_proba = _Method("LogisticRegressionCV", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::LogisticRegressionCV, X; kwargs...) = _apply(model, _M_LogisticRegressionCV_predict_proba, X, nothing, nothing, kwargs)
 const _M_LogisticRegressionCV_score = _Method("LogisticRegressionCV", "score", :none, _NO_TYPES)
-score(model::LogisticRegressionCV, X, y; kwargs...) = _apply(model, _M_LogisticRegressionCV_score, X, y, nothing, kwargs)
+score(model::LogisticRegressionCV, X, y = nothing; kwargs...) = _apply(model, _M_LogisticRegressionCV_score, X, y, nothing, kwargs)
 export LogisticRegressionCV
 
 """
@@ -5871,15 +5901,15 @@ _attributes(::Type{Estimator{:IsotonicRegression}}) = _A_IsotonicRegression
 _attribute_names(::Type{Estimator{:IsotonicRegression}}) = (Symbol("increasing_"), Symbol("X_min_"), Symbol("X_max_"), Symbol("n_features_in_"), Symbol("X_thresholds_"), Symbol("y_thresholds_"))
 _methods(::Type{Estimator{:IsotonicRegression}}) = ("fit", "predict", "transform", "fit_transform", "score")
 const _M_IsotonicRegression_fit = _Method("IsotonicRegression", "fit", :none, _NO_TYPES)
-fit!(model::IsotonicRegression, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_IsotonicRegression_fit, X, y, sample_weight, kwargs)
+fit!(model::IsotonicRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_IsotonicRegression_fit, X, y, sample_weight, kwargs)
 const _M_IsotonicRegression_predict = _Method("IsotonicRegression", "predict", :one, _NO_TYPES)
 predict(model::IsotonicRegression, X; kwargs...) = _apply(model, _M_IsotonicRegression_predict, X, nothing, nothing, kwargs)
 const _M_IsotonicRegression_transform = _Method("IsotonicRegression", "transform", :one, _NO_TYPES)
 transform(model::IsotonicRegression, X; kwargs...) = _apply(model, _M_IsotonicRegression_transform, X, nothing, nothing, kwargs)
 const _M_IsotonicRegression_fit_transform = _Method("IsotonicRegression", "fit_transform", :one, _NO_TYPES)
-fit_transform!(model::IsotonicRegression, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_IsotonicRegression_fit_transform, X, y, sample_weight, kwargs)
+fit_transform!(model::IsotonicRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_IsotonicRegression_fit_transform, X, y, sample_weight, kwargs)
 const _M_IsotonicRegression_score = _Method("IsotonicRegression", "score", :none, _NO_TYPES)
-score(model::IsotonicRegression, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_IsotonicRegression_score, X, y, sample_weight, kwargs)
+score(model::IsotonicRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_IsotonicRegression_score, X, y, sample_weight, kwargs)
 export IsotonicRegression
 
 const _T_NearestCentroid = Dict{String,String}("priors" => "str|array")
@@ -5916,7 +5946,7 @@ _attributes(::Type{Estimator{:NearestCentroid}}) = _A_NearestCentroid
 _attribute_names(::Type{Estimator{:NearestCentroid}}) = (Symbol("classes_"), Symbol("centroids_"), Symbol("deviations_"), Symbol("within_class_std_dev_"), Symbol("class_prior_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:NearestCentroid}}) = ("fit", "predict", "decision_function", "predict_proba", "score")
 const _M_NearestCentroid_fit = _Method("NearestCentroid", "fit", :none, _NO_TYPES)
-fit!(model::NearestCentroid, X, y; kwargs...) = _fit!(model, _M_NearestCentroid_fit, X, y, nothing, kwargs)
+fit!(model::NearestCentroid, X, y = nothing; kwargs...) = _fit!(model, _M_NearestCentroid_fit, X, y, nothing, kwargs)
 const _M_NearestCentroid_predict = _Method("NearestCentroid", "predict", :one, _NO_TYPES)
 predict(model::NearestCentroid, X; kwargs...) = _apply(model, _M_NearestCentroid_predict, X, nothing, nothing, kwargs)
 const _M_NearestCentroid_decision_function = _Method("NearestCentroid", "decision_function", :k, _NO_TYPES)
@@ -5924,7 +5954,7 @@ decision_function(model::NearestCentroid, X; kwargs...) = _apply(model, _M_Neare
 const _M_NearestCentroid_predict_proba = _Method("NearestCentroid", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::NearestCentroid, X; kwargs...) = _apply(model, _M_NearestCentroid_predict_proba, X, nothing, nothing, kwargs)
 const _M_NearestCentroid_score = _Method("NearestCentroid", "score", :none, _NO_TYPES)
-score(model::NearestCentroid, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_NearestCentroid_score, X, y, sample_weight, kwargs)
+score(model::NearestCentroid, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_NearestCentroid_score, X, y, sample_weight, kwargs)
 export NearestCentroid
 
 const _T_LocalOutlierFactor = Dict{String,String}("metric_params" => "dict|None")
@@ -5966,7 +5996,7 @@ _attributes(::Type{Estimator{:LocalOutlierFactor}}) = _A_LocalOutlierFactor
 _attribute_names(::Type{Estimator{:LocalOutlierFactor}}) = (Symbol("negative_outlier_factor_"), Symbol("offset_"), Symbol("n_neighbors_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LocalOutlierFactor}}) = ("fit", "decision_function", "score_samples")
 const _M_LocalOutlierFactor_fit = _Method("LocalOutlierFactor", "fit", :none, _NO_TYPES)
-fit!(model::LocalOutlierFactor, X; kwargs...) = _fit!(model, _M_LocalOutlierFactor_fit, X, nothing, nothing, kwargs)
+fit!(model::LocalOutlierFactor, X, y = nothing; kwargs...) = _fit!(model, _M_LocalOutlierFactor_fit, X, y, nothing, kwargs)
 const _M_LocalOutlierFactor_decision_function = _Method("LocalOutlierFactor", "decision_function", :one, _NO_TYPES)
 decision_function(model::LocalOutlierFactor, X; kwargs...) = _apply(model, _M_LocalOutlierFactor_decision_function, X, nothing, nothing, kwargs)
 const _M_LocalOutlierFactor_score_samples = _Method("LocalOutlierFactor", "score_samples", :one, _NO_TYPES)
@@ -6014,9 +6044,9 @@ _attributes(::Type{Estimator{:OneClassSVM}}) = _A_OneClassSVM
 _attribute_names(::Type{Estimator{:OneClassSVM}}) = (Symbol("support_"), Symbol("support_vectors_"), Symbol("dual_coef_"), Symbol("intercept_"), Symbol("offset_"), Symbol("n_iter_"), Symbol("fit_status_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OneClassSVM}}) = ("fit", "fit_predict", "predict", "decision_function", "score_samples")
 const _M_OneClassSVM_fit = _Method("OneClassSVM", "fit", :none, _NO_TYPES)
-fit!(model::OneClassSVM, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_OneClassSVM_fit, X, nothing, sample_weight, kwargs)
+fit!(model::OneClassSVM, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_OneClassSVM_fit, X, y, sample_weight, kwargs)
 const _M_OneClassSVM_fit_predict = _Method("OneClassSVM", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::OneClassSVM, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_OneClassSVM_fit_predict, X, nothing, sample_weight, kwargs)
+fit_predict!(model::OneClassSVM, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_OneClassSVM_fit_predict, X, y, sample_weight, kwargs)
 const _M_OneClassSVM_predict = _Method("OneClassSVM", "predict", :one, _NO_TYPES)
 predict(model::OneClassSVM, X; kwargs...) = _apply(model, _M_OneClassSVM_predict, X, nothing, nothing, kwargs)
 const _M_OneClassSVM_decision_function = _Method("OneClassSVM", "decision_function", :one, _NO_TYPES)
@@ -6053,7 +6083,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `fit_transform!`, `transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `eigenvalues_` ([c]): Eigenvalues of the centered kernel matrix, in decreasing order.
@@ -6067,9 +6097,11 @@ _param_names(::Type{Estimator{:KernelPCA}}) = ("n_components", "kernel", "gamma"
 const _A_KernelPCA = Dict{String,Tuple{Int64,Int64}}("eigenvalues_" => (1, -1), "eigenvectors_" => (2, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:KernelPCA}}) = _A_KernelPCA
 _attribute_names(::Type{Estimator{:KernelPCA}}) = (Symbol("eigenvalues_"), Symbol("eigenvectors_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:KernelPCA}}) = ("fit", "transform")
+_methods(::Type{Estimator{:KernelPCA}}) = ("fit", "fit_transform", "transform")
 const _M_KernelPCA_fit = _Method("KernelPCA", "fit", :none, _NO_TYPES)
-fit!(model::KernelPCA, X; kwargs...) = _fit!(model, _M_KernelPCA_fit, X, nothing, nothing, kwargs)
+fit!(model::KernelPCA, X, y = nothing; kwargs...) = _fit!(model, _M_KernelPCA_fit, X, y, nothing, kwargs)
+const _M_KernelPCA_fit_transform = _Method("KernelPCA", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::KernelPCA, X, y = nothing; kwargs...) = _fit!(model, _M_KernelPCA_fit_transform, X, y, nothing, kwargs)
 const _M_KernelPCA_transform = _Method("KernelPCA", "transform", :k, _NO_TYPES)
 transform(model::KernelPCA, X; kwargs...) = _apply(model, _M_KernelPCA_transform, X, nothing, nothing, kwargs)
 export KernelPCA
@@ -6089,7 +6121,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `random_state` (default `nothing`): Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `fit_transform!`, `transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `indexHash_` ([g,h]): Hash indices of each degree, over the features and the constant column.
@@ -6102,9 +6134,11 @@ _param_names(::Type{Estimator{:PolynomialCountSketch}}) = ("gamma", "degree", "c
 const _A_PolynomialCountSketch = Dict{String,Tuple{Int64,Int64}}("indexHash_" => (2, -1), "bitHash_" => (2, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:PolynomialCountSketch}}) = _A_PolynomialCountSketch
 _attribute_names(::Type{Estimator{:PolynomialCountSketch}}) = (Symbol("indexHash_"), Symbol("bitHash_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:PolynomialCountSketch}}) = ("fit", "transform")
+_methods(::Type{Estimator{:PolynomialCountSketch}}) = ("fit", "fit_transform", "transform")
 const _M_PolynomialCountSketch_fit = _Method("PolynomialCountSketch", "fit", :none, _NO_TYPES)
-fit!(model::PolynomialCountSketch, X; kwargs...) = _fit!(model, _M_PolynomialCountSketch_fit, X, nothing, nothing, kwargs)
+fit!(model::PolynomialCountSketch, X, y = nothing; kwargs...) = _fit!(model, _M_PolynomialCountSketch_fit, X, y, nothing, kwargs)
+const _M_PolynomialCountSketch_fit_transform = _Method("PolynomialCountSketch", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::PolynomialCountSketch, X, y = nothing; kwargs...) = _fit!(model, _M_PolynomialCountSketch_fit_transform, X, y, nothing, kwargs)
 const _M_PolynomialCountSketch_transform = _Method("PolynomialCountSketch", "transform", :k, _NO_TYPES)
 transform(model::PolynomialCountSketch, X; kwargs...) = _apply(model, _M_PolynomialCountSketch_transform, X, nothing, nothing, kwargs)
 export PolynomialCountSketch
@@ -6123,7 +6157,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the map runs: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `fit_transform!`, `transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen at `fit`.
@@ -6134,9 +6168,11 @@ _param_names(::Type{Estimator{:AdditiveChi2Sampler}}) = ("sample_steps", "sample
 const _A_AdditiveChi2Sampler = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:AdditiveChi2Sampler}}) = _A_AdditiveChi2Sampler
 _attribute_names(::Type{Estimator{:AdditiveChi2Sampler}}) = (Symbol("n_features_in_"),)
-_methods(::Type{Estimator{:AdditiveChi2Sampler}}) = ("fit", "transform")
+_methods(::Type{Estimator{:AdditiveChi2Sampler}}) = ("fit", "fit_transform", "transform")
 const _M_AdditiveChi2Sampler_fit = _Method("AdditiveChi2Sampler", "fit", :none, _NO_TYPES)
-fit!(model::AdditiveChi2Sampler, X; kwargs...) = _fit!(model, _M_AdditiveChi2Sampler_fit, X, nothing, nothing, kwargs)
+fit!(model::AdditiveChi2Sampler, X, y = nothing; kwargs...) = _fit!(model, _M_AdditiveChi2Sampler_fit, X, y, nothing, kwargs)
+const _M_AdditiveChi2Sampler_fit_transform = _Method("AdditiveChi2Sampler", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::AdditiveChi2Sampler, X, y = nothing; kwargs...) = _fit!(model, _M_AdditiveChi2Sampler_fit_transform, X, y, nothing, kwargs)
 const _M_AdditiveChi2Sampler_transform = _Method("AdditiveChi2Sampler", "transform", :k, _NO_TYPES)
 transform(model::AdditiveChi2Sampler, X; kwargs...) = _apply(model, _M_AdditiveChi2Sampler_transform, X, nothing, nothing, kwargs)
 export AdditiveChi2Sampler
@@ -6156,7 +6192,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the map runs: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `fit_transform!`, `transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `random_weights_` ([d,c]): Random projection weights.
@@ -6169,9 +6205,11 @@ _param_names(::Type{Estimator{:SkewedChi2Sampler}}) = ("skewedness", "n_componen
 const _A_SkewedChi2Sampler = Dict{String,Tuple{Int64,Int64}}("random_weights_" => (2, -1), "random_offset_" => (1, -1), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:SkewedChi2Sampler}}) = _A_SkewedChi2Sampler
 _attribute_names(::Type{Estimator{:SkewedChi2Sampler}}) = (Symbol("random_weights_"), Symbol("random_offset_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:SkewedChi2Sampler}}) = ("fit", "transform")
+_methods(::Type{Estimator{:SkewedChi2Sampler}}) = ("fit", "fit_transform", "transform")
 const _M_SkewedChi2Sampler_fit = _Method("SkewedChi2Sampler", "fit", :none, _NO_TYPES)
-fit!(model::SkewedChi2Sampler, X; kwargs...) = _fit!(model, _M_SkewedChi2Sampler_fit, X, nothing, nothing, kwargs)
+fit!(model::SkewedChi2Sampler, X, y = nothing; kwargs...) = _fit!(model, _M_SkewedChi2Sampler_fit, X, y, nothing, kwargs)
+const _M_SkewedChi2Sampler_fit_transform = _Method("SkewedChi2Sampler", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::SkewedChi2Sampler, X, y = nothing; kwargs...) = _fit!(model, _M_SkewedChi2Sampler_fit_transform, X, y, nothing, kwargs)
 const _M_SkewedChi2Sampler_transform = _Method("SkewedChi2Sampler", "transform", :k, _NO_TYPES)
 transform(model::SkewedChi2Sampler, X; kwargs...) = _apply(model, _M_SkewedChi2Sampler_transform, X, nothing, nothing, kwargs)
 export SkewedChi2Sampler
@@ -6194,7 +6232,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the imputer runs: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `transform`
+`fit!`, `fit_transform!`, `transform`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `n_features_in_` (scalar): Number of features seen at `fit`.
@@ -6205,9 +6243,11 @@ _param_names(::Type{Estimator{:KNNImputer}}) = ("missing_values", "n_neighbors",
 const _A_KNNImputer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:KNNImputer}}) = _A_KNNImputer
 _attribute_names(::Type{Estimator{:KNNImputer}}) = (Symbol("n_features_in_"),)
-_methods(::Type{Estimator{:KNNImputer}}) = ("fit", "transform")
+_methods(::Type{Estimator{:KNNImputer}}) = ("fit", "fit_transform", "transform")
 const _M_KNNImputer_fit = _Method("KNNImputer", "fit", :none, _NO_TYPES)
-fit!(model::KNNImputer, X; kwargs...) = _fit!(model, _M_KNNImputer_fit, X, nothing, nothing, kwargs)
+fit!(model::KNNImputer, X, y = nothing; kwargs...) = _fit!(model, _M_KNNImputer_fit, X, y, nothing, kwargs)
+const _M_KNNImputer_fit_transform = _Method("KNNImputer", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::KNNImputer, X, y = nothing; kwargs...) = _fit!(model, _M_KNNImputer_fit_transform, X, y, nothing, kwargs)
 const _M_KNNImputer_transform = _Method("KNNImputer", "transform", :k, _NO_TYPES)
 transform(model::KNNImputer, X; kwargs...) = _apply(model, _M_KNNImputer_transform, X, nothing, nothing, kwargs)
 export KNNImputer
@@ -6250,15 +6290,15 @@ _attributes(::Type{Estimator{:SVGP}}) = _A_SVGP
 _attribute_names(::Type{Estimator{:SVGP}}) = (Symbol("Z_"), Symbol("q_mu_"), Symbol("q_sqrt_"), Symbol("elbo_"), Symbol("precision_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SVGP}}) = ("fit", "predict", "score")
 const _M_SVGP_fit = _Method("SVGP", "fit", :none, _NO_TYPES)
-fit!(model::SVGP, X, y; kwargs...) = _fit!(model, _M_SVGP_fit, X, y, nothing, kwargs)
+fit!(model::SVGP, X, y = nothing; kwargs...) = _fit!(model, _M_SVGP_fit, X, y, nothing, kwargs)
 const _M_SVGP_predict = _Method("SVGP", "predict", :one, _NO_TYPES)
 predict(model::SVGP, X; kwargs...) = _apply(model, _M_SVGP_predict, X, nothing, nothing, kwargs)
 const _M_SVGP_score = _Method("SVGP", "score", :none, _NO_TYPES)
-score(model::SVGP, X, y; sample_weight = nothing, kwargs...) = _apply(model, _M_SVGP_score, X, y, sample_weight, kwargs)
+score(model::SVGP, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_SVGP_score, X, y, sample_weight, kwargs)
 export SVGP
 
 # every slot, read once by __init__ (src/Mojolearn.jl)
-const _METHODS = _Method[_M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_inverse_transform, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_inverse_transform, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_score, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_score, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_score, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_Ridge_fit, _M_Ridge_predict, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_transform, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_inverse_transform, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_inverse_transform, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_RegressOut_fit, _M_RegressOut_fit_transform, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_TSNE_fit, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_inverse_transform, _M_NMF_fit, _M_NMF_transform, _M_NMF_inverse_transform, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_inverse_transform, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_inverse_transform, _M_FastICA_fit, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FactorAnalysis_fit, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_DictionaryLearning_fit, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_SparseCoder_fit, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparsePCA_fit, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MinCovDet_fit, _M_MinCovDet_score, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_score, _M_Isomap_fit, _M_Isomap_transform, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_transform, _M_MDS_fit, _M_ClassicalMDS_fit, _M_AlternatingLeastSquares_fit, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_transform, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_transform, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_transform, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_transform, _M_KNNImputer_fit, _M_KNNImputer_transform, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_score]
+const _METHODS = _Method[_M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_score, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_Ridge_fit, _M_Ridge_predict, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_RegressOut_fit, _M_RegressOut_fit_transform, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MinCovDet_fit, _M_MinCovDet_score, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_score]
 # the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with
 # the runtime's struct when the package is compiled, so an attribute never hides behind a new field
-const _GENERATED_MODEL_FIELDS = (:handle, :family, :mask, :session, :params, :label_dtype, :y_matrix, :fitted,)
+const _GENERATED_MODEL_FIELDS = (:handle, :family, :mask, :session, :params, :label_dtype, :y_matrix, :fitted, :text_classes,)

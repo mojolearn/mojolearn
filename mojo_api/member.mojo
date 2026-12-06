@@ -23,6 +23,16 @@ admission, refusal texts and fixes every other adapter gets:
   attributes  core/member_schema_run.mojo: a fitted attribute read BY NAME (no wrapper knows its storage)
   defaults    core/member_host_surface.mojo `member_host_defaults` (positional callers of `Member(family, params)`)
   shape       core/member_host_surface.mojo `member_host_shape`
+  sizing      core/member_host_door.mojo `member_host_outputs_sized` (`Member.outputs`: THE TWO-CALL PROTOCOL of ABI 9
+              amended: a query method by its schema rule, a fit output asked of the unfitted state; no width guessed here)
+  labels      THE LABELS RULE (ABI 9 amended): no adapter encodes labels. Numeric labels go as float64 with
+              MEMBER_CLASSES_LABELS; TEXT labels (`fit_text`, `score_text`) packed once into one buffer of NUL-ended
+              UTF-8 values (`text_labels`), classes_ read once after the fit (`classes_text`), predict's class index
+              mapped through it (`predict_text`). No save / restore here (Member exports blocks only).
+
+THREADS (capi/mojolearn_core.h "THREADS"): one Member is used from one thread at a time (Movable, not Copyable: its
+owner's); different Members of a kind without MOJOLEARN_GIL_FREE are the caller's to serialize; the core's device lock
+covers the device. This file holds no lock and starts no thread.
 
 Ownership: `Member` is Movable and not Copyable, so exactly one value owns a state; its `__del__` sends
 MEMBER_OP_FREE once (a refusal there is dropped: a destructor cannot raise). A view a fit or a call reads is the
@@ -44,15 +54,16 @@ from core.member_abi import (
 from std.collections import Optional
 from core.member_route_resolve import member_route, member_route_new_kind
 from core.member_host_door import (
-    member_host_fit, member_host_apply, member_host_new_named, member_host_outputs, member_host_partial_fit,
+    member_host_fit, member_host_apply, member_host_new_named, member_host_outputs_sized, member_host_partial_fit,
     member_host_record,
 )
 from core.member_digest import member_digest_hex
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
-from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT
 from core.member_host_surface import member_host_shape
 from core.member_schema import schema_find
 from core.member_schema_table import schema_estimator
+from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_attribute_find, schema_attribute_read, schema_attribute_copy
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -103,6 +114,56 @@ def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMat
         raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
             + String(rows))
     return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_F64)
+
+
+def text_labels(y: List[String]) -> List[UInt8]:
+    """`y` (one TEXT class label a row) packed ONCE into one buffer of the values' UTF-8 bytes, each followed by a NUL:
+    the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE", ABI 9 amended; core/member_labels.mojo
+    MEMBER_LABELS_TEXT). The core encodes them as Python encodes str labels (sorted by code point), keeps classes_ and
+    predicts the class index. The one copy of the labels this adapter makes (a Mojo String holds its bytes without a
+    NUL); a label holding a NUL byte cannot be passed (the core reads each value up to its NUL). The caller keeps the
+    buffer alive past the call that reads it (`text_matrix`)."""
+    var total = 0
+    for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
+        total += y[i].byte_length() + 1
+    var packed = List[UInt8](length=total, fill=0)  # the NULs are the fill
+    var base = Int(packed.unsafe_ptr())
+    var at = 0
+    for i in range(len(y)):  # the one copy of each label's bytes
+        var view = y[i].as_bytes()
+        var n = len(view)
+        if n > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                          count=n)
+        at += n + 1
+    return packed^
+
+
+def text_matrix(packed: List[UInt8], rows: Int) -> MemberMatrix:
+    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MEMBER_LABELS_TEXT)."""
+    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else 0, rows, 1, MEMBER_LABELS_TEXT)
+
+
+def text_values(bytes: List[UInt8]) raises -> List[String]:
+    """NUL-ended UTF-8 values packed one after the other (a TEXT attribute as the core copies it: classes_ of a fit
+    on text labels) as Strings, split at the NULs. Once per read (Member reads classes_ once after a fit)."""
+    var out = List[String]()
+    var base = Int(bytes.unsafe_ptr())
+    var start = 0
+    for i in range(len(bytes)):  # small-loop(the bytes of one TEXT attribute, once per read)
+        if bytes[i] == 0:
+            if i == start:
+                out.append(String(""))
+            else:
+                var one = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=base + start),
+                               length=i - start)
+                out.append(String(from_utf8=one))
+            start = i + 1
+    if start != len(bytes):
+        raise mojo_api_error("a TEXT attribute does not end with a NUL")
+    _ = len(bytes)
+    return out^
 
 
 def weights_matrix(w: List[Float32], rows: Int) raises -> MemberMatrix:
@@ -236,6 +297,9 @@ struct Member(Movable):
     var plan: MemberPlan
     var state: Int
     var record: MemberSchemaRecord
+    # the classes_ of the last fit on TEXT labels, read ONCE after that fit (`fit_text`), in the core's order; empty
+    # after any other fit. `predict_text` maps each predicted class index through it (an index lookup).
+    var classes_text: List[String]
 
     def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
         """A state of the schema estimator `estimator` (its Python class name) from named values: the construct
@@ -249,6 +313,7 @@ struct Member(Movable):
         self.state = made.state
         self.record = MemberSchemaRecord()
         swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
+        self.classes_text = List[String]()
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
@@ -275,6 +340,7 @@ struct Member(Movable):
         self.plan = plan^
         self.state = state
         self.record = record^
+        self.classes_text = List[String]()
 
     def __del__(deinit self):
         if self.state != 0:
@@ -315,6 +381,7 @@ struct Member(Movable):
         fit changed (its labels, fitted shape, call-stage refusal) is kept in this value's record."""
         if not self.record.named() and len(fit_keys) > 0:
             raise mojo_api_error("fit keywords need a state made by name")
+        self.classes_text = List[String]()  # a new fit: the text classes of an earlier one are gone (`fit_text`)
         # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
         var kept = MemberFitKept()
         try:
@@ -323,6 +390,45 @@ struct Member(Movable):
             self.record.keep_fit(kept)
             raise error^
         self.record.keep_fit(kept)
+
+    def fit_text(mut self, x: MemberMatrix, y: List[String], weights: MemberMatrix, fit_keys: List[String],
+                 fit_values: List[SchemaValue]) raises:
+        """`fit` of a classifier on TEXT labels (ABI 9 amended, THE LABELS RULE): `y` packed once (`text_labels`),
+        classes MEMBER_CLASSES_LABELS: the core encodes them (Python's str encoder: sorted by code point), keeps
+        classes_ and predicts the class index; classes_ is read ONCE here into `classes_text`."""
+        var packed = text_labels(y)
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = text_matrix(packed, len(y))
+        call.weights = weights
+        call.classes = MEMBER_CLASSES_LABELS
+        self._fit(call, fit_keys, fit_values)
+        _ = len(packed)  # read through call.y above: alive past the fit (AGENTS.md part 6)
+        self.classes_text = text_values(self.attribute("classes_"))
+
+    def predict_text(mut self, operation: Int, x: MemberMatrix) raises -> List[String]:
+        """PREDICT of a fit on TEXT labels: the core writes each row's class INDEX (int32), mapped here through
+        `classes_text` (read once after the fit): the one per-row loop of this adapter, an index lookup."""
+        if len(self.classes_text) == 0:
+            raise mojo_api_error("predict_text needs a fit on text labels (fit with a List[String] y)")
+        var rows = x.rows
+        var index = List[Int32](length=rows, fill=-1)
+        _ = self.apply(operation, x, out_matrix(index, rows, 1, MEMBER_I32))
+        var out = List[String](capacity=rows)
+        for i in range(rows):  # the label map: one index lookup a row (no search, no encoding)
+            out.append(self.classes_text[Int(index[i])].copy())
+        return out^
+
+    def score_text(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix) raises -> Float64:
+        """SCORE of a fit on TEXT labels with its y as TEXT (packed once; a label the fit did not see is a miss)."""
+        var packed = text_labels(y)
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = text_matrix(packed, len(y))
+        call.weights = weights
+        member_host_apply(self.plan, self.record, operation, call)
+        _ = len(packed)  # read through call.y above
+        return call.value
 
     def fit_output(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
                    operation: Int, dst: MemberMatrix) raises:
@@ -397,7 +503,7 @@ struct Member(Movable):
         stored: core/member_schema_run.mojo); the typed accessors below read them."""
         if not self.record.named():
             raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
-        var e = schema_estimator(self.record.index)
+        ref e = schema_estimator_ref(self.record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
@@ -429,7 +535,7 @@ struct Member(Movable):
         fit on numeric labels, float64 or int64 as the labels were; lane CORE-ADMIT)."""
         if not self.record.named():
             raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
-        var e = schema_estimator(self.record.index)
+        ref e = schema_estimator_ref(self.record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
@@ -456,10 +562,16 @@ struct Member(Movable):
             raise mojo_api_error("attribute " + name + " is not one float64")
         return values[0]
 
-    def outputs(self, operation: Int, features: Int, targets: Int) raises -> List[Int]:
-        """[columns, dtype] of `operation`'s dst for `features` input columns (MEMBER_OP_OUTPUTS; the labels' dtype
-        for a classifier fitted on numeric labels: core/member_host_door.mojo `member_host_outputs`)."""
-        return member_host_outputs(self.plan, self.record, self.state, operation, features, targets)
+    def outputs(self, operation: Int, query: Int, rows: Int, features: Int, targets: Int) raises -> List[Int]:
+        """[rows, columns, dtype] of the dst of (`operation`, `query`: -1 none) for a coming call of `rows` x
+        `features` X and `targets` y columns: THE TWO-CALL PROTOCOL (ask, allocate, call; ABI 9 amended,
+        core/member_host_door.mojo `member_host_outputs_sized`, the C API's mojolearn_member_outputs). A query method
+        is sized by its schema rule (predict_log_proba as predict_proba; a query whose size the inputs do not give is
+        refused in words, never answered with its base operation's width). Asked of an UNFITTED state with a fit's
+        fit_output operation it sizes a fit output (KMeans' fit_transform: n_clusters from its constructor words), or
+        the member refuses in its words. The labels' dtype for a classifier fitted on numeric labels; int32 (the class
+        index) on text labels."""
+        return member_host_outputs_sized(self.plan, self.record, self.state, operation, query, rows, features, targets)
 
     def export(self, block: Int) raises -> MemberMatrix:
         """The fitted block `block` as a view of the state's own words (no copy; module note)."""
@@ -500,21 +612,52 @@ struct Member(Movable):
 
 
 def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-    """`operation` into a new float32 rows x (its OUTPUTS width) List (moved from mojo_api/estimators.mojo)."""
+    """`operation` into a new float32 List of the core's size (the two-call protocol: `Member.outputs`)."""
     var view = f32_matrix(x, rows, cols, "X")
-    var width = member.outputs(operation, cols, 1)[0]
-    var out = List[Float32](length=rows * width, fill=0.0)
-    _ = member.apply(operation, view, out_matrix(out, rows, width, MEMBER_F32))
+    var size = member.outputs(operation, -1, rows, cols, 1)
+    var out = List[Float32](length=size[0] * size[1], fill=0.0)
+    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32))
     return out^
 
 
 def apply_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-    """`operation` into a new float64 rows x (its OUTPUTS width) List, written by the core (a classifier fitted on
-    numeric labels predicts the labels; a float32 output widened once: core/member_host_door.mojo)."""
+    """`operation` into a new float64 List of the core's size, written by the core (a classifier fitted on numeric
+    labels predicts the labels; a float32 output widened once: core/member_host_door.mojo)."""
     var view = f32_matrix(x, rows, cols, "X")
-    var width = member.outputs(operation, cols, 1)[0]
-    var out = List[Float64](length=rows * width, fill=0.0)
-    _ = member.apply(operation, view, out_matrix(out, rows, width, MEMBER_F64))
+    var size = member.outputs(operation, -1, rows, cols, 1)
+    var out = List[Float64](length=size[0] * size[1], fill=0.0)
+    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64))
+    return out^
+
+
+def query_float32(mut member: Member, operation: Int, query: Int, x: List[Float32], rows: Int,
+                  cols: Int) raises -> List[Float32]:
+    """A QUERY method (ABI 8, spec C24: the base operation with its query word, `Member.call`) into a new float32
+    List of the size its schema rule gives (the two-call protocol; refused in words where the inputs do not size it)."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var size = member.outputs(operation, query, rows, cols, 1)
+    var out = List[Float32](length=size[0] * size[1], fill=0.0)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32), query)
+    return out^
+
+
+def query_float64(mut member: Member, operation: Int, query: Int, x: List[Float32], rows: Int,
+                  cols: Int) raises -> List[Float64]:
+    """`query_float32` into float64."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var size = member.outputs(operation, query, rows, cols, 1)
+    var out = List[Float64](length=size[0] * size[1], fill=0.0)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64), query)
+    return out^
+
+
+def query_int32(mut member: Member, operation: Int, query: Int, x: List[Float32], rows: Int,
+                cols: Int) raises -> List[Int32]:
+    """`query_float32` into int32."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var size = member.outputs(operation, query, rows, cols, 1)
+    var out = List[Int32](length=size[0] * size[1], fill=0)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_I32), query)
     return out^
 
 

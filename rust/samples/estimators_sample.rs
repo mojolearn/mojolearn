@@ -11,7 +11,6 @@
 //! `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang rust`.
 //!
 //! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-//!   KMeans.fit_transform: Rust: a training output of shape [n,k] cannot be sized before the fit
 //!   (... one line per item ...)
 #![forbid(unsafe_code)]
 // the naming rule keeps a Python class name as it is (PCA, TSNE)
@@ -21,8 +20,8 @@
 
 #[allow(unused_imports)]
 use crate::runtime::{
-    Element, Estimator, Labels, Matrix, MatrixViewMut, MethodCell, Options, Params, Result, Target, Value, View,
-    Warning, Width,
+    Element, Error, Estimator, Labels, Matrix, MatrixViewMut, MethodCell, Options, Params, Result, SavedState,
+    Target, Value, View, Warning,
 };
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
@@ -136,13 +135,14 @@ impl KMeansBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<KMeans> {
-        Ok(KMeans { inner: Estimator::make_static(c"KMeans", &self.params)? })
+        Ok(KMeans { inner: Estimator::make_static(c"KMeans", self.params)? })
     }
 }
 
 static M_KMEANS__FIT: MethodCell = MethodCell::new(c"KMeans", c"fit");
 static M_KMEANS__PREDICT: MethodCell = MethodCell::new(c"KMeans", c"predict");
 static M_KMEANS__FIT_PREDICT: MethodCell = MethodCell::new(c"KMeans", c"fit_predict");
+static M_KMEANS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"KMeans", c"fit_transform");
 static M_KMEANS__TRANSFORM: MethodCell = MethodCell::new(c"KMeans", c"transform");
 static M_KMEANS__SCORE: MethodCell = MethodCell::new(c"KMeans", c"score");
 
@@ -179,14 +179,28 @@ impl KMeans {
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, None, Width::One)
+        self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, None)
     }
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
     ///
     /// With [`Options`]: the sample weights.
     pub fn fit_predict_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<i32>> {
-        self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options), Width::One)
+        self.inner.fit_rows(M_KMEANS__FIT_PREDICT.get()?, x.into(), None, Some(options))
+    }
+
+    // lane A2-RUST: offered now that the core sizes a fit's output before the fit (KMeans answers [n, n_clusters]
+    // from its constructor words); the generator places it in the manifest's method order
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_KMEANS__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,k]`.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_KMEANS__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,k]`.
@@ -241,6 +255,20 @@ impl KMeans {
     /// The warnings the last fit left, in Python's words.
     pub fn warnings(&self) -> &[Warning] {
         self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KMeans` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KMeans" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KMeans", saved.estimator())));
+        }
+        Ok(KMeans { inner: Estimator::restore_state(saved)? })
     }
 
     /// The devices its family has kernels for (the manifest's).
@@ -364,7 +392,7 @@ impl RandomForestClassifierBuilder {
     /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
     /// at fit, as in Python.
     pub fn build(self) -> Result<RandomForestClassifier> {
-        Ok(RandomForestClassifier { inner: Estimator::make_static(c"RandomForestClassifier", &self.params)? })
+        Ok(RandomForestClassifier { inner: Estimator::make_static(c"RandomForestClassifier", self.params)? })
     }
 }
 
@@ -447,7 +475,8 @@ impl RandomForestClassifier {
         self.inner.attribute_matrix(c"oob_decision_function_")
     }
 
-    // (digest, warnings, devices, modes, as_estimator, as_estimator_mut, into_estimator, close: as KMeans')
+    // (digest, warnings, save_state, restore_state, devices, modes, as_estimator, as_estimator_mut, into_estimator,
+    // close: as KMeans')
 }
 
 // (impl From<&RandomForestClassifier> for Value: as KMeans')
@@ -488,14 +517,14 @@ impl StandardScaler {
 
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,d]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, None, Width::XCols)
+        self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
     /// `fit_transform` of the Python class: `X`, `sample_weight` (optional) -> `F32[n,d]`.
     ///
     /// With [`Options`]: the sample weights.
     pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
-        self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, Some(options), Width::XCols)
+        self.inner.fit_rows(M_STANDARDSCALER__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
     // (inverse_transform, inverse_transform_with, inverse_transform_into: as transform's)
