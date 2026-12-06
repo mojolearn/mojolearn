@@ -41,7 +41,17 @@ next to the params schema; the struct and its words are this file's):
     receives its capacity, and `hidden` (a buffer the entry needs and the function does not return: curve totals,
     a count). A DATA output's rows are element `count_at` of the hidden output `count_output` (an Int64 word), or
     the result word (`count_output` -1), less `count_minus`. A Python RESULT OBJECT (`result_object`) keeps every
-    visible output, scalars included, in the RESULT.
+    visible output, scalars included, in the RESULT, each in its own dtype.
+  - ADDED BY THE AUDIT (lane P3-F0-AUDIT; the contract table of its RESULT is the function lanes' one reference):
+      an array's `cast_from` (the dtypes the core casts; any other is refused with `dtype_text`, as Python refuses
+      an int64 array where its door casts only float64), `min_rows` (fewer rows refused with `shape_text`: Python's
+      "nonempty" rule) and `inplace` (the entry writes the caller's buffer: it must be given as the entry takes it,
+      never cast); an output's `when_slot` / `when_value` / `when_equal` (the output exists in this call only when
+      int slot `when_slot` of the packed request equals `when_value`, or differs from it: r2_score's 'raw_values'
+      [d] array beside its scalar) and `bound_div` (rows = dims[dim0] * bound_mul // bound_div + bound_add, for an
+      ARRAY too: rfft's n // 2 + 1); the layout's `dim_param_slots` / `dim_fallback` (a shape symbol taken from a
+      packed int param when it is >= 0, else from the symbol `dim_fallback` names: fft's n) and `texts` (a TEXT
+      param lent to the entry as its UTF-8 bytes' address and length: a captured program's path).
 
 THE CALL (`function_call_body`), in the Python function's order:
   0. `c_pending` (a function the C path does not serve yet) and the route's refusal (no kernel on this column);
@@ -62,6 +72,7 @@ array whose dtype or layout the entry does not take (the one conversion core doe
 buffers (the RESULT's own, a converted dst's), the small address array on this frame. Nothing per element but the
 casts and scans the Python door makes; nothing per row in this file.
 """
+from std.math import nan
 from std.memory import bitcast
 from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_unresolved
@@ -126,6 +137,9 @@ struct FunctionArraySpec(Copyable, Movable):
     var finite_text: String
     var dtype_text: String
     var shape_text: String
+    var cast_from: Int
+    var min_rows: Int
+    var inplace: Bool
 
     def __init__(out self, var name: String, dtypes: Int, cast: Int, rank: Int, slot: Int):
         self.name = name^
@@ -141,6 +155,10 @@ struct FunctionArraySpec(Copyable, Movable):
         self.finite_text = String("")
         self.dtype_text = String("")
         self.shape_text = String("")
+        # audit P3-F0-AUDIT (module note): every dtype castable by default, no row floor, read only
+        self.cast_from = FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+        self.min_rows = 0
+        self.inplace = False
 
 
 struct FunctionOutputSpec(Copyable, Movable):
@@ -165,6 +183,10 @@ struct FunctionOutputSpec(Copyable, Movable):
     var count_at: Int
     var count_minus: Int
     var hidden: Bool
+    var bound_div: Int
+    var when_slot: Int
+    var when_value: Int
+    var when_equal: Bool
 
     def __init__(out self, var name: String, kind: Int, dtype: Int, rank: Int, slot: Int):
         self.name = name^
@@ -184,6 +206,25 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.count_at = 0
         self.count_minus = 0
         self.hidden = False
+        # audit P3-F0-AUDIT (module note): no divisor, present in every call
+        self.bound_div = 1
+        self.when_slot = -1
+        self.when_value = 0
+        self.when_equal = True
+
+
+struct FunctionTextSpec(Copyable, Movable):
+    """A TEXT param lent to the entry (audit P3-F0-AUDIT): the UTF-8 bytes of param `param`'s value (its default
+    when not given) at address slot `slot` (a word with the words layout), their byte count in int slot
+    `length_slot` (-1: none). The bytes are the caller's value or the plan's default, both alive for the call."""
+    var param: String
+    var slot: Int
+    var length_slot: Int
+
+    def __init__(out self, var param: String, slot: Int, length_slot: Int):
+        self.param = param^
+        self.slot = slot
+        self.length_slot = length_slot
 
 
 struct FunctionLayout(Movable):
@@ -208,6 +249,9 @@ struct FunctionLayout(Movable):
     var c_pending: String
     var mismatch_text: String
     var takes_estimator: Bool
+    var dim_param_slots: List[Int]
+    var dim_fallback: List[Int]
+    var texts: List[FunctionTextSpec]
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -229,6 +273,10 @@ struct FunctionLayout(Movable):
         self.c_pending = String("")
         self.mismatch_text = String("")
         self.takes_estimator = False
+        # audit P3-F0-AUDIT (module note): empty = no symbol comes from a param, no text is lent
+        self.dim_param_slots = List[Int]()
+        self.dim_fallback = List[Int]()
+        self.texts = List[FunctionTextSpec]()
 
 
 struct FunctionRoute(Copyable, Movable):
@@ -257,7 +305,8 @@ struct FunctionRoute(Copyable, Movable):
         self.refusal = String("")
 
     @staticmethod
-    def refused(var text: String) -> FunctionRoute:
+    def refused(var text: String) -> Self:
+        # `-> Self`: the tree's form of a static constructor (core/device_rows_door_run.mojo:27-29)
         var route = FunctionRoute(entry_ref_unresolved())
         route.served = False
         route.refusal = text^
@@ -287,6 +336,8 @@ struct FunctionPlan(Movable):
     var scalars: List[Int]
     var scratch_at: List[Int]
     var device_param: Int
+    var stages: Int
+    var text_params: List[Int]
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -297,6 +348,11 @@ struct FunctionPlan(Movable):
         self.scalars = List[Int]()
         self.scratch_at = List[Int]()
         self.device_param = -1
+        # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
+        # reader only at those (each `schema_check_at` re-matches every key and copies every value), and the param
+        # of each `layout.texts` entry
+        self.stages = -1
+        self.text_params = List[Int]()
 
 
 struct FunctionView(ImplicitlyCopyable, Movable):
@@ -356,6 +412,8 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
             raise Error(what + "names a shape symbol of output " + o.name + " it does not have")
         if result_item_bytes(o.dtype) == 0:
             raise Error(what + "gives output " + o.name + " the dtype code " + String(o.dtype))
+        if o.bound_div < 1 or o.when_slot >= layout.ints:
+            raise Error(what + "gives output " + o.name + " a divisor below 1 or a condition outside its ints")
         var on_frame = not o.from_result and (o.kind == FUNCTION_OUTPUT_SCALAR
                                               or (o.hidden and o.kind != FUNCTION_OUTPUT_DATA))
         if on_frame:
@@ -378,6 +436,33 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     for i in range(len(layout.dim_slots)):  # small-loop(the function's shape symbols)
         if layout.dim_slots[i] >= layout.ints:
             raise Error(what + "packs dim " + layout.dims[i] + " outside its ints")
+    if len(layout.dim_param_slots) > 0 and (len(layout.dim_param_slots) != len(layout.dims)
+                                            or len(layout.dim_fallback) != len(layout.dims)):
+        raise Error(what + "gives dim_param_slots / dim_fallback of another length than its dims")
+    for i in range(len(layout.dim_param_slots)):  # small-loop(the function's shape symbols)
+        if layout.dim_param_slots[i] >= layout.ints or layout.dim_fallback[i] >= len(layout.dims):
+            raise Error(what + "takes dim " + layout.dims[i] + " from outside its ints or symbols")
+    for i in range(len(layout.arrays)):  # small-loop(the function's arrays: in-place ones are taken as given)
+        if layout.arrays[i].inplace and layout.arrays[i].optional:
+            raise Error(what + "makes the in-place array " + layout.arrays[i].name + " optional")
+    var text_params = List[Int]()
+    for t in range(len(layout.texts)):  # small-loop(the function's lent texts)
+        var at = -1
+        for j in range(len(params.params)):  # small-loop(the function's params)
+            if params.params[j].name == layout.texts[t].param:
+                at = j
+        if at < 0 or layout.texts[t].slot < 0 or layout.texts[t].slot >= spaces or layout.texts[t].length_slot >= layout.ints:
+            raise Error(what + "lends text " + layout.texts[t].param + " from no param or outside its request")
+        text_params.append(at)
+    var stages = 0
+    for j in range(len(params.params)):  # small-loop(the function's params: the stages they are checked at)
+        ref p = params.params[j]
+        if p.stage >= 0:
+            stages |= 1 << p.stage
+        if p.value_stage >= 0:
+            stages |= 1 << p.value_stage
+        if p.truncate_stage >= 0:
+            stages |= 1 << p.truncate_stage
     for k in range(len(route.or_slot)):  # small-loop(the route's words)
         if route.or_slot[k] < 0 or route.or_slot[k] >= layout.ints:
             raise Error(what + "gets a route word outside its ints")
@@ -393,6 +478,8 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     plan.scalars = scalars^
     plan.scratch_at = scratch_at^
     plan.device_param = device_param
+    plan.stages = stages
+    plan.text_params = text_params^
     return plan^
 
 
@@ -408,8 +495,14 @@ def _python_list(names: List[String]) -> String:
     """Python's listing of missing arguments: 'a'; 'a' and 'b'; 'a', 'b', and 'c'."""
     var text = String("")
     for i in range(len(names)):  # small-loop(the missing names, refusal only)
-        if i > 0:
-            text += " and " if len(names) == 2 else (", and " if i == len(names) - 1 else ", ")
+        # plain branches (audit P3-F0-AUDIT: a nested string-literal choice appended alone is not a form the tree
+        # compiles; it compiles one level joined to a String, bindings/conformal_unpack.mojo:173)
+        if i > 0 and len(names) == 2:
+            text += " and "
+        elif i > 0 and i == len(names) - 1:
+            text += ", and "
+        elif i > 0:
+            text += ", "
         text += "'" + names[i] + "'"
     return text^
 
@@ -424,13 +517,16 @@ def _missing_text(fn_name: String, names: List[String], what: String) -> String:
 # ---- the keys (step 1)
 
 
-def _admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List[String]) raises -> List[Int]:
+def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List[String],
+                        mut given_at: List[Int]) raises -> List[Int]:
     """Every key names one of the function's params (`keys`) or arrays (`array_keys`), once; a required one is not
     missing. Python's own words (an unexpected keyword argument, multiple values, missing arguments). The answer:
-    for each array spec, the index of its view in the caller's arrays (-1 not given)."""
+    for each array spec, the index of its view in the caller's arrays (-1 not given); `given_at` receives, for each
+    param, the index of its value in `values` (-1 not given: the device and the lent texts read it, no second
+    scan)."""
     ref lay = plan.layout
     ref e = plan.params
-    var given_param = List[Bool](length=len(e.params), fill=False)
+    given_at = List[Int](length=len(e.params), fill=-1)
     for k in range(len(keys)):  # small-loop(the caller's named values, once per call)
         var at = -1
         for j in range(len(e.params)):  # small-loop(the function's params)
@@ -442,9 +538,9 @@ def _admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List[String]
                 if lay.arrays[i].name == keys[k]:
                     raise Error(_fill(_NOT_VALUE_TEXT, lay.name, keys[k]))
             raise Error("TypeError: " + lay.name + "() got an unexpected keyword argument '" + keys[k] + "'")
-        if given_param[at]:
+        if given_at[at] >= 0:
             raise Error("TypeError: " + lay.name + "() got multiple values for argument '" + keys[k] + "'")
-        given_param[at] = True
+        given_at[at] = k
     var view_of = List[Int](length=len(lay.arrays), fill=-1)
     for k in range(len(array_keys)):  # small-loop(the caller's arrays, once per call)
         var at = -1
@@ -467,25 +563,25 @@ def _admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List[String]
     if len(missing) > 0:
         raise Error(_missing_text(lay.name, missing, "positional"))
     for j in range(len(e.params)):  # small-loop(the function's params)
-        if e.params[j].required and not given_param[j]:
+        if e.params[j].required and given_at[j] < 0:
             missing.append(e.params[j].name)
     if len(missing) > 0:
         raise Error(_missing_text(lay.name, missing, "keyword-only"))
     return view_of^
 
 
-def _device_of(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]) -> Int:
+def _device_of(plan: FunctionPlan, given_at: List[Int], values: List[SchemaValue]) -> Int:
     """The device the call names (its `device` param: 'cpu' / 'gpu'; None, absent or no such param: the library's
-    column). A spelling the reader refuses answers DEVICE_INSTALL here: its stage refuses it in its words."""
+    column). A spelling the reader refuses answers DEVICE_INSTALL here: its stage refuses it in its words. The
+    value is found by `function_admit_keys`'s index (no scan of the keys)."""
     if plan.device_param < 0:
         return DEVICE_INSTALL
-    ref name = plan.params.params[plan.device_param].name
-    for k in range(len(keys)):  # small-loop(the caller's named values)
-        if keys[k] == name and values[k].kind == SCHEMA_VALUE_TEXT:
-            if values[k].text == "gpu":
-                return DEVICE_GPU
-            if values[k].text == "cpu":
-                return DEVICE_CPU
+    var k = given_at[plan.device_param]
+    if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT:
+        if values[k].text == "gpu":
+            return DEVICE_GPU
+        if values[k].text == "cpu":
+            return DEVICE_CPU
     return DEVICE_INSTALL
 
 
@@ -499,6 +595,8 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
     `mojolearn_function_outputs`)."""
     ref lay = plan.layout
     var dims = List[Int](length=len(lay.dims), fill=-1)
+    # the array that bound each symbol (its index in `lay.arrays`), for a mismatch's {expected_shape}
+    var bound_by = List[Int](length=len(lay.dims), fill=-1)
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
         if view_of[i] < 0:
             continue
@@ -508,46 +606,96 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
             raise Error("ValueError: mojolearn core C API: " + lay.name + "(): " + spec.name + " has a negative shape ("
                 + String(v.rows) + ", " + String(v.cols) + ")")
         var rank = 1 if v.cols == 0 else 2
-        if (spec.rank == 1 and rank != 1) or (spec.rank == 2 and rank != 2):
+        # the rank, then the emptiness rule (`min_rows`): the array's own words (`shape_text`), else ours. The
+        # shape_text is never a mismatch's text (audit P3-F0-AUDIT: it was, so r2_score's "must be a nonempty (n,)
+        # or (n, n_outputs) array" would have answered y_true and y_pred of different lengths)
+        if (spec.rank == 1 and rank != 1) or (spec.rank == 2 and rank != 2) or v.rows < spec.min_rows:
             var text = spec.shape_text.copy() if spec.shape_text.byte_length() > 0 else String(_RANK_TEXT)
             raise Error(_fill(text, lay.name, spec.name).replace("{expected}", String(spec.rank))
                 .replace("{got}", String(rank)))
-        _bind(dims, plan, spec, spec.dim0, v.rows)
+        _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.rows)
         if rank == 2:
-            _bind(dims, plan, spec, spec.dim1, v.cols)
+            _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.cols)
         elif spec.rank == FUNCTION_RANK_1_OR_2:
-            _bind(dims, plan, spec, spec.dim1, 1)  # "[n] or [n,k]": a vector is one column
+            _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, 1)  # "[n] or [n,k]": a vector is one column
     return dims^
 
 
-def _bind(mut dims: List[Int], plan: FunctionPlan, spec: FunctionArraySpec, d: Int, size: Int) raises:
-    """Symbol `d` (-1: none) takes `size`, or must already hold it (the schema's words, else ours)."""
+def _shape_words(plan: FunctionPlan, which: Int, v: FunctionView) -> String:
+    """Array `which`'s shape as Python prints it: "(n,)", "(n, d)"; a "[n] or [n,k]" vector as "(n, 1)" (the
+    door reads (n,) as (n, 1) and prints that). Refusals only."""
+    if v.cols > 0:
+        return "(" + String(v.rows) + ", " + String(v.cols) + ")"
+    if plan.layout.arrays[which].rank == FUNCTION_RANK_1_OR_2:
+        return "(" + String(v.rows) + ", 1)"
+    return "(" + String(v.rows) + ",)"
+
+
+def _bind(mut dims: List[Int], mut bound_by: List[Int], plan: FunctionPlan, view_of: List[Int],
+          arrays: List[FunctionView], which: Int, d: Int, size: Int) raises:
+    """Symbol `d` (-1: none) takes `size` from array `which`, or must already hold it: the layout's `mismatch_text`
+    (placeholders {fn} {name} {dim} {expected} {got}, and {expected_shape} / {got_shape}: the shapes of the array
+    that bound the symbol and of this one, as Python prints them: r2_score's "y_true and y_pred have different
+    shapes (4, 1) and (3, 1)"), else ours."""
     if d < 0:
         return
     if dims[d] < 0:
         dims[d] = size
+        bound_by[d] = which
         return
     if dims[d] == size:
         return
     ref lay = plan.layout
-    var text = spec.shape_text.copy() if spec.shape_text.byte_length() > 0 else (
-        lay.mismatch_text.copy() if lay.mismatch_text.byte_length() > 0 else String(_MISMATCH_TEXT))
-    raise Error(_fill(text, lay.name, spec.name).replace("{dim}", lay.dims[d])
-        .replace("{expected}", String(dims[d])).replace("{got}", String(size)))
+    var text = lay.mismatch_text.copy() if lay.mismatch_text.byte_length() > 0 else String(_MISMATCH_TEXT)
+    var first = bound_by[d]
+    var expected_shape = _shape_words(plan, first, arrays[view_of[first]]) if first >= 0 else String("")
+    raise Error(_fill(text, lay.name, lay.arrays[which].name).replace("{dim}", lay.dims[d])
+        .replace("{expected}", String(dims[d])).replace("{got}", String(size))
+        .replace("{expected_shape}", expected_shape).replace("{got_shape}", _shape_words(plan, which,
+                                                                                         arrays[view_of[which]])))
+
+
+def function_dims_from_params(plan: FunctionPlan, mut dims: List[Int], words: List[Float64]):
+    """The symbols a packed int param gives (audit P3-F0-AUDIT; layout `dim_param_slots`): symbol d takes the int at
+    slot `dim_param_slots[d]` when it is >= 0 (the param was given: fft's n), else the value of symbol
+    `dim_fallback[d]` when that is >= 0 (the input's own length), else it keeps its array binding. After the
+    params are packed, before any output is sized. Once per call; nothing when the layout names none."""
+    ref lay = plan.layout
+    for d in range(len(lay.dim_param_slots)):  # small-loop(the function's shape symbols)
+        var slot = lay.dim_param_slots[d]
+        if slot < 0:
+            continue
+        var given = _get_int(words, slot)
+        if given >= 0:
+            dims[d] = given
+        elif lay.dim_fallback[d] >= 0 and dims[lay.dim_fallback[d]] >= 0:
+            dims[d] = dims[lay.dim_fallback[d]]
+
+
+def function_output_active(plan: FunctionPlan, which: Int, words: List[Float64]) -> Bool:
+    """Output `which` exists in this call (audit P3-F0-AUDIT; `when_slot`): its condition on the packed int slot
+    holds, or it has none. r2_score: 'score' when multioutput is not 'raw_values', 'scores' [d] when it is."""
+    ref o = plan.layout.outputs[which]
+    if o.when_slot < 0:
+        return True
+    var matched = _get_int(words, o.when_slot) == o.when_value
+    return matched if o.when_equal else not matched
 
 
 def function_output_shape(plan: FunctionPlan, which: Int, dims: List[Int]) -> Tuple[Int, Int]:
-    """(rows, cols) of output `which` for these dims: cols 0 is a vector; a scalar (1, 0); a DATA output its BOUND
-    rows (its real rows are known after the call)."""
+    """(rows, cols) of output `which` for these dims: cols 0 is a vector; a scalar (1, 0); an ARRAY
+    dims[dim0] * bound_mul // bound_div + bound_add rows (dim0 -1: bound_add rows, at least 1); a DATA output its
+    BOUND rows, dims[bound_dim] * bound_mul // bound_div + bound_add (its real rows are known after the call)."""
     ref o = plan.layout.outputs[which]
     var cols = dims[o.dim1] if o.dim1 >= 0 and dims[o.dim1] >= 0 else 0
     if o.kind == FUNCTION_OUTPUT_SCALAR:
         return (1, 0)
     if o.kind == FUNCTION_OUTPUT_DATA:
         var base = dims[o.bound_dim] if o.bound_dim >= 0 and dims[o.bound_dim] >= 0 else 0
-        return (max(base * o.bound_mul + o.bound_add, 0), cols)
-    var rows = dims[o.dim0] if o.dim0 >= 0 and dims[o.dim0] >= 0 else 1
-    return (rows, cols)
+        return (max(base * o.bound_mul // o.bound_div + o.bound_add, 0), cols)
+    if o.dim0 < 0 or dims[o.dim0] < 0:
+        return (max(o.bound_add, 1), cols)
+    return (max(dims[o.dim0] * o.bound_mul // o.bound_div + o.bound_add, 0), cols)
 
 
 # ---- the arrays' contents (step 4)
@@ -589,6 +737,17 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], arrays: List[Functio
             var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
             raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(base)))
         var takes = (spec.dtypes & (1 << base)) != 0 or (spec.dtypes & FUNCTION_DTYPE_LABELS) != 0
+        # audit P3-F0-AUDIT: only the dtypes of `cast_from` are cast (Python's door refuses the rest: r2_score casts
+        # float64 and refuses an int64 array, bindings/metrics_reg_door.mojo:147-161); a matrix the entry takes in
+        # its dtype but given column-major is copied once in the SAME dtype (no rounding), where the lane's body
+        # refused it whenever the spec had no cast; an in-place array is never copied (the entry must write the
+        # caller's own buffer)
+        var castable = (spec.cast >= 0 and (spec.cast_from & (1 << base)) != 0
+                        and (_is_float(spec.cast) or not _is_float(base)))
+        if spec.inplace and not (takes and not column_major):
+            raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is written in place;"
+                + " give it row-major in a dtype the function takes as given (dtype code " + String(base) + " with"
+                + " the layout word " + String(v.dtype - base) + " is not)")
         var finite = True
         if takes and not column_major:
             held.address[i] = v.data
@@ -599,8 +758,8 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], arrays: List[Functio
                 elif base == MEMBER_F64:
                     finite = host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=v.data),
                                                  v.count())
-        elif spec.cast >= 0 and (_is_float(spec.cast) or not _is_float(base)):
-            var target = spec.cast
+        elif takes or castable:
+            var target = base if takes else spec.cast
             var size = result_item_bytes(target)
             var buffer = List[UInt8](unsafe_uninit_length=max(v.count() * size, 8))
             var dst = Int(buffer.unsafe_ptr())
@@ -653,9 +812,10 @@ def _get_int(words: List[Float64], slot: Int) -> Int:
     return Int(bitcast[DType.int64](words[slot]))
 
 
-def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView]) raises:
-    """The caller's dsts: at most one per visible output, given only for an ARRAY output (a scalar goes to
-    `values`, a data-sized output to the RESULT), each of that output's shape and of a dtype the core writes."""
+def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], words: List[Float64]) raises:
+    """The caller's dsts: at most one per visible output, given only for an ARRAY output that exists in this call
+    (a scalar goes to `values`, a data-sized output to the RESULT; `when_slot`), each of that output's shape (the
+    dims after the params' symbols) and of a dtype the core writes. After the params are packed."""
     ref lay = plan.layout
     if len(dsts) > len(plan.visible):
         raise Error("ValueError: mojolearn core C API: " + lay.name + "() has " + String(len(plan.visible))
@@ -668,6 +828,10 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView]) r
             raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name
                 + "' is not written into a dst (a scalar goes to values, a data-sized output or a result object's"
                 + " field to the result); pass NULL for it")
+        if not function_output_active(plan, plan.visible[k], words):
+            raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name
+                + "' does not exist for these arguments (mojolearn_function_outputs answers its dtype -1); pass"
+                + " NULL for it")
         var shape = function_output_shape(plan, plan.visible[k], dims)
         if dsts[k].rows != shape[0] or dsts[k].cols != shape[1] or dsts[k].data == 0:
             raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' is "
@@ -709,28 +873,34 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
     if not lay.result_object and n_values < len(plan.scalars):
         raise Error("ValueError: mojolearn core C API: " + lay.name + "() answers " + String(len(plan.scalars))
             + " values, n_values is " + String(n_values))
-    # 1. the keys, in Python's words
-    var view_of = _admit_keys(plan, keys, array_keys)
-    # 2. the device, then the params read before any array
-    var device_refusal = member_route_device_refusal(_device_of(plan, keys, values))
+    # 1. the keys, in Python's words (and each param's value index, read below with no second scan)
+    var given_at = List[Int]()
+    var view_of = function_admit_keys(plan, keys, array_keys, given_at)
+    # 2. the device, then the params read before any array. A stage no param is checked at is skipped (audit
+    # P3-F0-AUDIT, Care: every `schema_check_at` re-matches every key and copies every value; the lane ran all five)
+    var device_refusal = member_route_device_refusal(_device_of(plan, given_at, values))
     if device_refusal.byte_length() > 0:
         raise Error(device_refusal)
     var at = SchemaAt()
-    schema_check_at(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True, at)
-    schema_check_at(e, keys, values, SCHEMA_STAGE_FIT, True, at)
+    if (plan.stages & (1 << SCHEMA_STAGE_CONSTRUCT)) != 0:
+        schema_check_at(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True, at)
+    if (plan.stages & (1 << SCHEMA_STAGE_FIT)) != 0:
+        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT, True, at)
     # 3. the shapes
     var dims = function_bind_dims(plan, view_of, arrays)
-    _check_dsts(plan, dims, dsts)
     for i in range(len(lay.arrays)):  # small-loop(the arrays: the first given one is the stages' X)
         if view_of[i] >= 0:
             at.n_samples = arrays[view_of[i]].rows
             at.n_features = arrays[view_of[i]].cols if arrays[view_of[i]].cols > 0 else 1
             break
-    schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_X, True, at)
-    schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_XY, True, at)
+    if (plan.stages & (1 << SCHEMA_STAGE_FIT_X)) != 0:
+        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_X, True, at)
+    if (plan.stages & (1 << SCHEMA_STAGE_FIT_XY)) != 0:
+        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_XY, True, at)
     # 4. the contents
     var held = _admit_contents(plan, view_of, arrays)
-    schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_DATA, True, at)
+    if (plan.stages & (1 << SCHEMA_STAGE_FIT_DATA)) != 0:
+        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_DATA, True, at)
     # 5. the request: the packed words are the int and float spans (module note)
     var packed = schema_words_staged_on(e, keys, values)
     var spans = lay.ints + (lay.floats if lay.layout == FUNCTION_LAYOUT_DESCRIPTOR else 0)
@@ -739,6 +909,9 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             + " words, its request has " + String(spans))
     if len(packed.words) == 0:
         packed.words.append(0.0)  # a real address for an entry that checks its spans (counted as 0 below)
+    # the symbols a param gives (fft's n), then the dsts against the outputs that exist in this call
+    function_dims_from_params(plan, dims, packed.words)
+    _check_dsts(plan, dims, dsts, packed.words)
     for d in range(len(lay.dim_slots)):  # small-loop(the shape symbols)
         if lay.dim_slots[d] >= 0:
             _put_int(packed.words, lay.dim_slots[d], max(dims[d], 0))
@@ -772,6 +945,25 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             addresses[packed.aux_index[k]] = address
         else:
             _put_int(packed.words, packed.aux_index[k], address)
+    for t in range(len(lay.texts)):  # small-loop(the TEXT params lent by address: a program's path)
+        var j = plan.text_params[t]
+        var k = given_at[j]
+        var text_at = 0
+        var text_length = 0
+        if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT:
+            var bytes = values[k].text.as_bytes()  # the caller's value: alive for the call
+            text_at = Int(bytes.unsafe_ptr())
+            text_length = len(bytes)
+        elif k < 0 and e.params[j].default_value.kind == SCHEMA_VALUE_TEXT:
+            var bytes = e.params[j].default_value.text.as_bytes()  # the plan's default: alive for the process
+            text_at = Int(bytes.unsafe_ptr())
+            text_length = len(bytes)
+        if descriptor:
+            addresses[lay.texts[t].slot] = text_at
+        else:
+            _put_int(packed.words, lay.texts[t].slot, text_at)
+        if lay.texts[t].length_slot >= 0:
+            _put_int(packed.words, lay.texts[t].length_slot, text_length)
     # the outputs' buffers: on this frame (scalars, hidden counts), the caller's dst, or a buffer the core keeps
     var frame = Array[UInt64, FUNCTION_SCRATCH_WORDS](fill=UInt64(0))
     var frame_at = Int(frame.unsafe_ptr())
@@ -783,8 +975,8 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             dst_of[plan.visible[k]] = k
     for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
         ref o = lay.outputs[i]
-        if o.from_result:
-            continue
+        if o.from_result or not function_output_active(plan, i, packed.words):
+            continue  # an output that does not exist in this call gets no buffer and writes no slot
         var address = 0
         var capacity = 0
         if plan.scratch_at[i] >= 0:
@@ -832,19 +1024,35 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         ref o = lay.outputs[i]
         if o.hidden:
             continue
+        var active = function_output_active(plan, i, packed.words)
         if o.kind == FUNCTION_OUTPUT_SCALAR:
+            if not active:
+                # a scalar that does not exist in this call keeps its place in `values` (static order), as NaN
+                if not lay.result_object:
+                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = nan[DType.float64]()
+                    scalar += 1
+                continue
             var value: Float64
+            var raw: UInt64
+            var raw_dtype = o.dtype
             if o.from_result:
                 value = Float64(word)
+                raw = bitcast[DType.uint64](Int64(word))
+                raw_dtype = MEMBER_I64
             else:
-                value = _scalar_word(frame[plan.scratch_at[i]], o.dtype)
+                raw = frame[plan.scratch_at[i]]
+                value = _scalar_word(raw, o.dtype)
             if lay.result_object:
+                # the field in its own dtype, as the Python result object holds it (audit P3-F0-AUDIT: the lane kept
+                # every scalar field as float64, so an int field such as OptimizeResult.nit read back as a double)
                 var bytes = List[UInt8](length=8, fill=UInt8(0))
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = value
-                kept.append(ResultArray(o.name.copy(), MEMBER_F64, 0, 1, 0, bytes^))
+                MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = raw
+                kept.append(ResultArray(o.name.copy(), raw_dtype, 0, 1, 0, bytes^))
             else:
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = value
                 scalar += 1
+            continue
+        if not active:
             continue
         var shape = function_output_shape(plan, i, dims)
         var rows = shape[0]
@@ -855,7 +1063,12 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             else:
                 var c = o.count_output
                 count = Int(bitcast[DType.int64](frame[plan.scratch_at[c] + o.count_at]))
-            rows = min(max(count - o.count_minus, 0), shape[0])
+            # an entry that reports more rows than the buffer it was given is a defect named here, never cut silently
+            # (audit P3-F0-AUDIT: the lane clamped it to the bound)
+            if count - o.count_minus > shape[0]:
+                raise Error("RuntimeError: mojolearn core: " + lay.path + " output '" + o.name + "' reports "
+                    + String(count - o.count_minus) + " rows, its buffer holds " + String(shape[0]))
+            rows = max(count - o.count_minus, 0)
         if buffer_of[i] < 0:
             continue  # written into the caller's dst by the entry
         var k = dst_of[i]
