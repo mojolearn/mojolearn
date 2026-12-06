@@ -1216,6 +1216,79 @@ def _export(slot: _SlotP, call: _CallP) raises:
     call[].out_cols = 2
 
 
+def _outputs_named(slot: _SlotP, call: _CallP):
+    """OUTPUTS of a C-form PREDICT whose rows the keywords decide (lane GENFIX3, AUDIT-W2-CORE "MEMBERS":
+    core/member_host_door.mojo `member_host_call_result` asks it with the call's option words and query): float32
+    `call.dst.rows` x out_cols read from the option words exactly as the call reads them (`_predict`'s dispatch):
+    Croston predict(h) series x h; GARCH forecast(horizon, method) series x the horizon (the analytic slice's width),
+    simulate(nobs, burn, simulations) (series * simulations) x nobs; VAR forecast(y, steps) steps x neqs;
+    ExponentialSmoothing predict(start, end, index) / forecast(h, index) steps x (series, or 1 with index), score
+    series x 1 (1 x 1 with index), get_level / _trend / _season (n - seasonal_periods) x (series, or 1). A call the
+    method refuses (unfitted, a required keyword missing, a value out of range, another query) is answered 1 x 1: the
+    call then refuses in its own words before it writes. A few word reads, once per sizing call."""
+    call[].classes = 0
+    call[].out_dtype = MEMBER_F32
+    call[].dst.rows = 1
+    call[].out_cols = 1
+    if not slot[].fitted:
+        return
+    var kind = slot[].kind
+    var query = _query(call)
+    var b = slot[].batch
+    var rows = 0
+    var cols = 0
+    if _croston(kind) and query == 0:
+        if _options(call) < 1:
+            return
+        rows = b
+        cols = Int(_option(call, 0))
+    elif kind == FX_KIND_GARCH and query == FX_QUERY_GARCH_SIMULATE:
+        if _options(call) < 1:
+            return
+        var nobs = Int(_option(call, 0))
+        var sims = _option_int(call, 2, 1)
+        if nobs < 1 or _option_int(call, 1, 500) < 0 or sims < 1:
+            return
+        rows = b * sims
+        cols = nobs
+    elif kind == FX_KIND_GARCH and query == 0:
+        var h = _option_int(call, 0, 1)
+        if _option_int(call, 1, 0) == _GARCH_SIMULATION and (h < 1 or _option_int(call, 2, 1000) < 1):
+            return
+        rows = b
+        # the analytic slice (`_garch_forecast`: a longer horizon refits at it; a negative one drops columns); the
+        # simulation's horizon as given
+        cols = h if h >= 0 else max(0, slot[].width + h)
+    elif kind == FX_KIND_VAR and query == 0:
+        if _options(call) < 1:
+            return
+        rows = Int(_option(call, 0))
+        cols = b
+    elif kind == FX_KIND_HW and query == 0:
+        var start = _option_int(call, 0, 0)
+        var end = Int(_option(call, 1)) if _given(call, 2) else slot[].n
+        rows = end - start
+        cols = 1 if _given(call, 4) else b
+    elif kind == FX_KIND_HW and query == FX_QUERY_HW_FORECAST:
+        rows = _option_int(call, 0, 1)
+        cols = 1 if _given(call, 2) else b
+    elif kind == FX_KIND_HW and query == FX_QUERY_HW_SCORE:
+        rows = 1 if _given(call, 1) else b
+        cols = 1
+    elif kind == FX_KIND_HW and (query == FX_QUERY_HW_LEVEL or query == FX_QUERY_HW_TREND
+                                 or query == FX_QUERY_HW_SEASON):
+        rows = slot[].n - slot[].width
+        cols = 1 if _given(call, 1) else b
+    else:
+        return  # STL's predict, another query: the call refuses in its words
+    if rows < 0 or cols < 0 or (kind == FX_KIND_HW and (rows == 0 or cols == 0)):
+        return  # refused by the call (a negative horizon, an empty Holt-Winters span)
+    # (a valid empty answer, Croston h 0, GARCH's empty slice, VAR steps 0: no rows and no columns, which the core's
+    # sizing refuses in its words: Python's empty array has no C form here)
+    call[].dst.rows = rows if cols > 0 else 0
+    call[].out_cols = cols if rows > 0 else 0
+
+
 def _outputs(call: _CallP, fitted_batch: Int) raises:
     """OUTPUTS: PREDICT writes float32, one column per series (VAR: per variable) of the fitted state; the rows are
     the method's keywords' (h, horizon, steps, end - start): the caller sizes dst from them (the theta / ETS form)."""
@@ -1346,7 +1419,13 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call)
     elif operation == MEMBER_OP_OUTPUTS:
-        _outputs(call, slot[].batch if slot[].fitted else 0)
+        # (lane GENFIX3: a sizing that carries the method's option words or a query, core/member_host_door.mojo
+        # `member_host_call_result`, is answered from them: `_outputs_named`; every other caller as before)
+        var named = MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY
+        if (call[].flags & named) != 0 and (call[].flags & ~named) == MEMBER_OP_PREDICT:
+            _outputs_named(slot, call)
+        else:
+            _outputs(call, slot[].batch if slot[].fitted else 0)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
