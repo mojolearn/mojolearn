@@ -2021,8 +2021,10 @@ def cases_c_text(gen, cases, digest):
                     shapes.append("%s_S%d" % (p, j))
                 else:
                     shapes.append("0")
+            # (genfix2: a TEXT array is `rows` strings, its cols their bytes (audit-p3-f6b SN-TEXT): rank 1, never 2)
             out += ["static const int64_t %s_RANKS[] = {%s};" % (p, ", ".join(
-                        "%dLL" % (len(a["shape"]) if "shape" in a else (2 if a.get("cols", 0) else 1)) for a in arrays)),
+                        "%dLL" % (len(a["shape"]) if "shape" in a else
+                                  (2 if a.get("cols", 0) and a.get("dtype") != "TEXT" else 1)) for a in arrays)),
                     "static const int64_t *const %s_SHAPES[] = {%s};" % (p, ", ".join(shapes))]
             fields += ["%s_RANKS" % p, "%s_SHAPES" % p]
         else:

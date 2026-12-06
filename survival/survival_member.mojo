@@ -1248,7 +1248,8 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         _ = len(y_held)
     elif operation == MEMBER_OP_EXPORT:
         if (kind == SURV_KIND_COX and call[].block == MEMBER_BLOCK_FAMILY + SURV_COX_B_STRATA
-                and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and slot[].fit.is_text(SURV_COX_B_STRATA_TEXT)
+                and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0
+                and slot[].fit.is_text(SURV_COX_B_STRATA_TEXT)  # a block id, not a flag: off the `.flags` line
                 and len(slot[].fit.texts[SURV_COX_B_STRATA_TEXT]) > 0):
             # strata_ of a fit on TEXT strata labels: the TEXT classes (Python's strata_ of str), not the empty
             # float64 block (a by-index walk still carries both blocks)

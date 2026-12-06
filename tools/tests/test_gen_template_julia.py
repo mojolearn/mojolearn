@@ -41,6 +41,10 @@ def estimator(name="Est", methods=None, params=None, attributes=None, **kw):
          "methods": methods if methods is not None else [fit(), method("predict")],
          "attributes": attributes or [{"name": "coef_", "shape": "[d]", "rank": 1}]}
     e.update(kw)
+    for a in e["attributes"]:
+        # every manifest attribute has a doc (gen_member_schema.py check_attribute: "no doc" is refused); the
+        # template's docstring prints it
+        a.setdefault("doc", "An attribute.")
     return e
 
 

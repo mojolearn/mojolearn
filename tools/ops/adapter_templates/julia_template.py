@@ -1275,7 +1275,7 @@ def conformance_jl(conformance, manifest, function_conformance=None):
     estimators, _ = julia_offered(manifest)
     served = {e["name"]: e for e in estimators}
     reasons = {e["name"]: offer.estimator_reason(e) for e in manifest["estimators"]}
-    fixtures = conformance.get("fixtures", {"shared": conformance["fixture"]})
+    fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture", {})})
     skipped = []
     for e in conformance["estimators"]:
         if e.get("skip") in WHOLE_SKIPS:

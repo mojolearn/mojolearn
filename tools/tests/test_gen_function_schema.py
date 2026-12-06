@@ -161,8 +161,10 @@ RULE_ZERO = [
                                                     kind_texts=["", "x", "x", "x", "x"])]}, "both go to int word 0"),
     ("a stage of the call", {"params": [value(stage="call")]}, "a function param's stage is"),
     ("estimator pack kind", {"params": [value(pack={"word": 3})]}, "packs int / float / address, not 'word'"),
-    ("estimator-only keys", {"params": [value(none_flag_word=1)]}, "none_flag_word is an estimator param's"),
-    ("array dtypes", {"arrays": [dict(good()["arrays"][0], dtypes=["U8"]), good()["arrays"][1]]},
+    # (W2-GEN, audit-p3-f3b SN5: none_flag_word is a function param's too; ESTIMATOR_ONLY is pack_also / fresh_word)
+    ("estimator-only keys", {"params": [value(fresh_word=2)]}, "fresh_word is an estimator param's"),
+    # (W2-GEN: U8 is an array dtype now, ARRAY_DTYPE_MASK; U16 is none)
+    ("array dtypes", {"arrays": [dict(good()["arrays"][0], dtypes=["U16"]), good()["arrays"][1]]},
      "dtypes is a nonempty list"),
     ("labels need dtype_pack", {"arrays": [{k: v for k, v in good()["arrays"][0].items() if k != "dtype_pack"},
                                            good()["arrays"][1]]}, "gives dtype_pack"),
@@ -530,7 +532,8 @@ WIDE_RULE_ZERO = [
      "when reads int 6, which no param packs"),
     ("when form", {"outputs": [dict(wide()["outputs"][0], when={"int": 3})]}, "when is {\"int\": k"),
     ("dim_params fallback", {"dim_params": {"m": {"int": 2, "fallback": "z"}}}, "fallback 'z' is another symbol"),
-    ("dim_params slot", {"dim_params": {"m": {"int": 5}}}, "reads int 5, which no param packs"),
+    # (W2-GEN audit-p3-f6a N2: an aux_counts count int (wide's int 5) may feed dim_params; int 6 is a capacity)
+    ("dim_params slot", {"dim_params": {"m": {"int": 6}}}, "reads int 6, which no param, fixed word or aux count packs"),
     ("lent text of a number", {"texts": [{"param": "n", "address": 2, "length": {"int": 4}}]},
      "param 'n' takes no str"),
     ("aux count of no lent value", {"aux_counts": [{"address": 2, "count": {"int": 5}}]},
@@ -754,7 +757,8 @@ def test_w2_array_list_and_per_item(repo):
     assert ok and found == [], found
     layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
     assert "    a0.list = True" in layout and "    o0.per_item = 0" in layout
-    assert any(x.startswith("    a0.min_text = SCHEMA_TEXT_FN_METRICS_BETA_ARRAYS_MIN") for x in layout)
+    # (Texts.add returns the constant as `String(<name>)`, as every other text line of the layout)
+    assert "    a0.min_text = String(SCHEMA_TEXT_FN_METRICS_BETA_ARRAYS_MIN)" in layout
     assert '    var o0 = FunctionOutputSpec(String("train"), 2, -1, 1, -1)' in layout
     m = fn.manifest_function(gen, f)
     assert m["arrays"][0]["list"] is True and m["arrays"][0]["min_items"] == 1 and m["outputs"][0]["per_item"] == "arrays"
@@ -845,6 +849,9 @@ def test_w2_default_python_dict_lending_and_cv_roles(repo):
               "kind_texts": ["", "", "", "", ""]}
     w["params"] = w["params"] + [opts, method]
     w["signature"] = w["signature"] + ["options", "method"]
+    # int 7 is the method's here: full's capacity shares spectrum's int 6 (their `when`s on int 3 are complementary,
+    # which W2-GEN's word check allows; every other earlier taker of a word is refused, as int 7 twice would be)
+    w["outputs"] = [w["outputs"][0], dict(w["outputs"][1], capacity={"int": 6}), w["outputs"][2]]
     ok, found = checked(w)
     assert ok and found == [], found
     assert fn.manifest_function(gen, w)["arrays"][1]["default_python"] == "0.0"
