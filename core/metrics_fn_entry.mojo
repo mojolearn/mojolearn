@@ -88,6 +88,8 @@ comptime METRICS_FN_NONE = -9223372036854775808
 #: roc_curve's result bits (the door's UndefinedMetricWarnings)
 comptime METRICS_FN_WARN_NO_NEGATIVE = 1
 comptime METRICS_FN_WARN_NO_POSITIVE = 2
+#: roc_curve's answer is Python's None (a zero-weight class): its outputs are empty (lane P3-F1B, F1 DOUBT 6)
+comptime METRICS_FN_ROC_NONE = 4
 #: The int32 indexing bound of the log-loss program (bindings/mcls_classify_door.mojo `MC_INT32_MAX`).
 comptime _INT32_MAX = 2147483647
 
@@ -366,6 +368,9 @@ def _curve(det: Bool, a: MutPointer[Int, MutUntrackedOrigin], q: MutPointer[Int,
         warn |= METRICS_FN_WARN_NO_NEGATIVE
     if totals[1] <= 0:
         warn |= METRICS_FN_WARN_NO_POSITIVE
+    if word == CV_RESULT_ZERO_CLASS:
+        # lane P3-F1B (F1 DOUBT 6): Python answers None here; the three outputs are empty and this bit says so
+        warn |= METRICS_FN_ROC_NONE
     return warn
 
 
