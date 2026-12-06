@@ -276,13 +276,82 @@ fn save_and_restore_keep_the_fit() -> TestResult {
     let e = KMeans::restore_state(&rf.save_state()?).expect_err("a forest is no KMeans");
     assert_eq!(e.kind(), &ErrorKind::TypeError);
     // bytes that are no saved state are refused in words, never a panic
-    assert!(SavedState::from_bytes(b"not a state").is_err());
-    assert!(SavedState::from_bytes(&bytes_cut(&km.save_state()?.to_bytes()?)).is_err());
+    let refused_in_words = |got: mojolearn::Result<SavedState>, what: &str| match got {
+        Ok(_) => panic!("{what}: read as a saved state"),
+        Err(e) => {
+            assert_eq!(e.kind(), &ErrorKind::ValueError, "{what}: {e}");
+            assert!(e.message().starts_with("these bytes are no saved state: "), "{what}: {e}");
+        }
+    };
+    refused_in_words(SavedState::from_bytes(b"not a state"), "a foreign buffer");
+    let whole = km.save_state()?.to_bytes()?;
+    let back = SavedState::from_bytes(&whole)?;
+    assert_eq!(back.estimator(), "KMeans");
+    // EVERY shorter prefix (a truncated file, at any byte) is refused, never read as a state
+    for n in 0..whole.len() {
+        refused_in_words(SavedState::from_bytes(whole.get(..n).unwrap_or_default()), &format!("the first {n} bytes"));
+    }
+    // a byte after the end, the other byte order's mark, another format version: refused
+    let mut longer = whole.clone();
+    longer.push(0);
+    refused_in_words(SavedState::from_bytes(&longer), "a trailing byte");
+    let magic = b"MOJOLEARN-RS-STATE-1".len();
+    let mut other_order = whole.clone();
+    if let Some(mark) = other_order.get_mut(magic) {
+        *mark = if *mark == 1 { 2 } else { 1 };
+    }
+    refused_in_words(SavedState::from_bytes(&other_order), "the other byte order");
+    let mut other_version = whole.clone();
+    if let Some(v) = other_version.get_mut(magic - 1) {
+        *v = b'2';
+    }
+    refused_in_words(SavedState::from_bytes(&other_version), "format version 2");
     Ok(())
 }
 
-fn bytes_cut(b: &[u8]) -> Vec<u8> {
-    b.get(..b.len() / 2).unwrap_or_default().to_vec()
+#[test]
+fn a_nested_estimator_is_locked_while_another_thread_uses_it() -> TestResult {
+    // capi/mojolearn_core.h "THREADS": "A nested handle given to a construction is read ... during the call: do not
+    // free or fit that nested state on another thread during it". A StateRef carries its state's use lock: the owner
+    // fits and drops it on one thread while another thread passes it, and every construction ends in the core's words
+    // (n_clusters takes no estimator: refused at construction or at fit, as the test above), never a crash or a hang.
+    let x = smoke_x();
+    let view = MatrixView::new(&x, 12, 3)?;
+    let x_owner = x.clone();
+    let mut nested = KMeans::builder().n_clusters(2).random_state(7).build()?;
+    let given = nested.as_estimator().state_ref();
+    let owner = std::thread::spawn(move || -> TestResult {
+        let view = MatrixView::new(&x_owner, 12, 3)?;
+        for _ in 0..20 {
+            nested.fit(view)?;
+        }
+        drop(nested); // freed while the other thread may still pass `given`: it waits for the use lock
+        Ok(())
+    });
+    for _ in 0..20 {
+        let got = KMeans::builder()
+            .set("n_clusters", Value::Estimator(Nested::State(given.clone())))
+            .build()
+            .and_then(|mut m| m.fit(view));
+        // TypeError while the nested state lives; once the owner dropped it, the state table's freed-handle refusal
+        // (whichever check the core makes first): a refusal in words either way
+        let e = got.expect_err("n_clusters takes no estimator");
+        assert!(!e.text().is_empty());
+    }
+    match owner.join() {
+        Ok(r) => r?,
+        Err(_) => panic!("the owner thread panicked"),
+    }
+    // an estimator given ITSELF as a value: its use lock is taken once (no deadlock), the core refuses in words
+    let mut km = KMeans::builder().n_clusters(2).build()?;
+    let me = km.as_estimator().state_ref();
+    let got = km
+        .as_estimator_mut()
+        .set_params(&Params::new().with("n_clusters", Value::Estimator(Nested::State(me))))
+        .and_then(|()| km.fit(view));
+    let e = got.expect_err("n_clusters takes no estimator");
+    assert_eq!(e.kind(), &ErrorKind::TypeError, "{e}");
+    Ok(())
 }
 
 #[test]

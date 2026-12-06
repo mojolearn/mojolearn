@@ -851,7 +851,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         call.flags |= MEMBER_FIT_OPTIONS
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
-    var decoded = labels and operation == MEMBER_OP_PREDICT
+    var decoded = labels and operation == MEMBER_OP_PREDICT and (call.flags & MEMBER_FAMILY_QUERY) == 0  # a PREDICT-op family query (predict_log_proba, GPC latent) writes floats, never class codes (lane M-GP R1-4)
     var said = MEMBER_DTYPE_UNSAID
     if _out_wide(call.dst, decoded) and (call.flags & MEMBER_FAMILY_QUERY) == 0:
         # a float64 / int64 dst or a labelled predict: the member's own dtype (module note), one OUTPUTS call per

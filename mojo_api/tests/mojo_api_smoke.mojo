@@ -287,6 +287,17 @@ def text_labels_case() raises:
     except error:
         refused = String(error).byte_length() > 0
     _require(refused, "predict_text after a numeric fit was not refused")
+    # a label holding a NUL byte cannot be passed (the core reads a value up to its NUL): refused in the packing copy
+    # (lane AUDIT-A2-R)
+    var nul = u.copy()
+    nul[1] = String("a") + chr(0) + String("b")
+    var nul_refused = String("")
+    try:
+        var third = RandomForestClassifier(n_estimators=5, random_state=3)
+        third.fit(x, nul, n, 2)
+    except error:
+        nul_refused = String(error)
+    _require(nul_refused.find("holds a NUL byte") >= 0, "a NUL in a text label was not refused: " + nul_refused)
 
 
 def sizing_case() raises:
@@ -438,7 +449,7 @@ def main() raises:
     text_labels_case()
     function_case()
     unrouted_case()
-    # last: its predict_log_proba part waits on the core's size rule for a query of another op's shape (a2-r RESULT,
-    # SHARED NEEDS 1); every other case has run before it
+    # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
+    # AUDIT-W1B: core/schema "size_as": predict_log_proba as predict_proba): this case is expected to pass
     sizing_case()
     print("mojo_api_smoke: PASS")
