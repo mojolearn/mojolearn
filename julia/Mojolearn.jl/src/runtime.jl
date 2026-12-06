@@ -982,7 +982,8 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
     kw = _keywords(kwargs, s.types)
     if s.output == _OUTPUT.scalar
-        ya = y === nothing ? _NO_ARR : _score_y(m, s, y)
+        # a y the C method does not read (KMeans.score(X, y=None): Python ignores it) is not sent
+        ya = y === nothing || !_has(s.inputs, _INPUT.y) ? _NO_ARR : _score_y(m, s, y)
         wa = w === nothing ? _NO_ARR : _weights_arg(w)
         value = Ref{Float64}(0.0)
         _call!(m, h, s, xa, ya, wa, kw, nothing, 0, 0, flags, value)

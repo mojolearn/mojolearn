@@ -291,9 +291,8 @@ def julia_method_reason(m):
             return "an output of shape %s: the runtime writes a vector or a matrix" % m["output"]["shape"]
         if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "labels", None):
             return "an output of dtype %s has no Julia array form here" % m["output"]["dtype"]
-    if m["op"] == "FIT" and m.get("fit_output"):
-        if output_shape(m["output"]["shape"]) not in (":one", ":d", ":t"):
-            return "a training output of shape %s cannot be sized before the fit" % m["output"]["shape"]
+    # a training output (fit_transform, fit_predict) of any width is offered: the core sizes it before the fit (the
+    # two-call protocol asks the unfitted state) or refuses in its words; the template guesses no width
     return None
 
 
