@@ -44,16 +44,23 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
              an optional input not given is 0 (every subject observed / unit weights)
     6        the column's RUN entry: the address of a `NativeDescriptorCall` (the route row's companion)
     7 .. 13  the outputs (0: an output that does not exist in this call):
-               the log-rank tests: test_statistic, p_value, degrees_of_freedom (Int64), t_0, n_groups (Int64), p, q
                concordance_index: the index; the two scikit-survival indices: cindex, concordant, discordant,
                  tied_risk, tied_time (Int64)
                cumulative_dynamic_auc: auc (t binary64), mean_auc; brier_score: times (t), brier_scores (t);
                integrated_brier_score: the score
+               (the log-rank tests mint their RESULT: THE RESULT below)
   ints (SURV_FN_INTS): 0 .. 6 the shape symbols (each function's dims: logrank_test na nb; multivariate n g;
     concordance_index n s; censored n s e; the IPCW metrics m n ta tb s c t), 7 the weighting (LR_*), 8 the groups'
-    MEMBER dtype code, 9 reserved
-  floats (SURV_FN_FLOATS): 0 t_0 (log-rank) or tied_tol, 1 p (log-rank) or tau (NaN: None), 2 q (NaN: None)
-THE RESULT: 0.
+    MEMBER dtype code, 9 p's absent-value flag (log-rank) or tau's (concordance_index_ipcw), 10 q's (the schema's
+    `none_flag_word`: nonzero when the value was given, 0 for None; never an in-band NaN: audit-p3-f3b SN5),
+    11 .. 16 the column symbol of the array at address 0 .. 5 when it is one-dimensional in Python ("[n] or [n,c]":
+    1 for a vector or an (n, 1) column, bindings/survival_unpack.mojo `_vec`; another count is refused in its words)
+  floats (SURV_FN_FLOATS): 0 t_0 (log-rank) or tied_tol, 1 p (log-rank) or tau, 2 q
+THE RESULT: 0, or for the two log-rank tests a RESULT handle this entry mints (core/entry_result_fields.mojo; the
+call body answers it: audit-p3-f3b SN2) holding lifelines' StatisticalResult fields as `_publish_test` of
+bindings/survival_native_door.mojo sets them: test_statistic, p_value, degrees_of_freedom, t_0, n_groups, the TEXT
+fields test_name, null_distribution and weightings (no value for None), and p, q with the Fleming-Harrington
+weighting only.
 
 CARE: once per call: the door's checks (each one parallel scan or a model-sized loop the door ran), one request, one
 RUN. The two-group joins and codes are the door's bodies. No serial row loop is added; nothing is copied that the
@@ -70,11 +77,15 @@ from survival.run import Words, run_host, MetricRequest, LogrankRequest, RUN_PAI
 from survival.metrics import (
     PC_NUMERATOR, PC_DENOMINATOR, PC_CONCORDANT, PC_DISCORDANT, PC_TIED_RISK, PC_TIED_TIME, PC_WORDS,
 )
-from survival.logrank import LogrankResult, logrank_finish, LR_LOGRANK, LR_FLEMING_HARRINGTON
+from survival.logrank import (
+    LogrankResult, logrank_finish, LR_LOGRANK, LR_WILCOXON, LR_TARONE_WARE, LR_PETO, LR_FLEMING_HARRINGTON,
+)
 from survival.door_run import (
     surv_check_groups, surv_join, surv_group_codes, surv_check_label_count, surv_check_group_count,
 )
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
+from core.result_store import ResultArray
+from core.entry_result_fields import field_f64, field_i64, field_text, fields_mint
 
 comptime SURV_FN_ABI = "mojolearn.survival.functions.v1"
 comptime SURV_FN_LOGRANK_TWO = 0
@@ -87,8 +98,11 @@ comptime SURV_FN_BRIER = 6
 comptime SURV_FN_INTEGRATED_BRIER = 7
 comptime SURV_FN_OPERATION_COUNT = 8
 comptime SURV_FN_ADDRESSES = 14
-comptime SURV_FN_INTS = 10
+comptime SURV_FN_INTS = 17
 comptime SURV_FN_FLOATS = 3
+#: The int of the first absent-value flag (p or tau; q at + 1) and of the first column symbol (address 0's).
+comptime _GIVEN = 9
+comptime _COLS = 11
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime SURV_FN_OPERATIONS = "0 logrank_test -;1 multivariate_logrank_test -;2 concordance_index -;3 concordance_index_censored -;4 concordance_index_ipcw -;5 cumulative_dynamic_auc -;6 brier_score -;7 integrated_brier_score -"
 #: The address slot of the column's RUN entry (the route row's companion).
@@ -154,6 +168,14 @@ def _flags(address: Int, n: Int, who: String, name: String) raises:
     """bindings/survival_metrics_door.mojo `_flags`."""
     if any_not_binary(F64P(unsafe_from_address=address), n):
         raise Error("ValueError: " + who + ": " + name + " must hold 0 and 1 (or False and True)")
+
+
+def _one_column(a: _IP, q: _IP, slot: Int, who: String, name: String) raises:
+    """bindings/survival_unpack.mojo `_vec`'s shape rule: a one-dimensional input or an (n, 1) column (its column
+    symbol, int _COLS + slot, is 1 for both); any other column count is refused in its words. Nothing when the
+    optional array at `slot` was not given."""
+    if a[slot] != 0 and q[_COLS + slot] != 1:
+        raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
 
 
 def _tol(tol: Float64) raises -> Float64:
@@ -243,6 +265,10 @@ def _concordance(lifelines: Bool, a: _IP, q: _IP, f: _FP, run: NativeDescriptorC
     var times_at = a[0] if lifelines else a[1]
     var scores_at = a[1] if lifelines else a[2]
     var events_at = a[2] if lifelines else a[0]
+    # the door's `_vec` per array, in its order: times, scores, then the events
+    _one_column(a, q, 0 if lifelines else 1, who, "event_times" if lifelines else "event_time")
+    _one_column(a, q, 1 if lifelines else 2, who, "predicted_scores" if lifelines else "estimate")
+    _one_column(a, q, 2 if lifelines else 0, who, events_name)
     var n = q[0]
     var ns = q[1]
     # lifelines' event_observed shares the times' symbol (the call refused another length in the door's words)
@@ -282,12 +308,14 @@ def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     var test = _pair(a[1], q[3], q[1], who, "survival_test")
     var n = test.n
     var ns = q[4]
+    _one_column(a, q, 2, who, "estimate")
     _finite(a[2], ns, who, "estimate")
     if ns != n:
         raise Error("ValueError: " + who + ": estimate has " + String(ns) + " values for " + String(n)
                     + " test subjects")
+    # tau's absent-value flag (the door: `args[3] is not None`); a given NaN is a value, as Python's float(nan)
+    var has_tau = q[_GIVEN] != 0
     var tau = f[1]
-    var has_tau = tau == tau  # None packs NaN
     var tol = _tol(f[0])
     var counts = List[Float64](length=PC_WORDS, fill=0.0)
     var req = MetricRequest(RUN_PAIRS)
@@ -302,7 +330,7 @@ def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     req.train_t = train.time
     req.train_e = train.event
     req.has_tau = has_tau
-    req.tau = tau if has_tau else 0.0
+    req.tau = tau if has_tau else 0.0  # the door's word for None
     req.out = Int(counts.unsafe_ptr())
     _run(run, req.write())
     if not (counts[PC_DENOMINATOR] > 0.0):
@@ -321,6 +349,7 @@ def _dynamic_auc(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     var test = _pair(a[1], q[3], q[1], who, "survival_test")
     var n = test.n
     var nt = q[6]
+    _one_column(a, q, 3, who, "times")
     _times(a[3], nt, who, test)
     _estimate(a[2], q[4], q[5], n, nt, who)
     var tol = _tol(f[0])
@@ -353,6 +382,7 @@ def _brier(integrated: Bool, a: _IP, q: _IP, run: NativeDescriptorCall) raises:
     var test = _pair(a[1], q[3], q[1], who, "survival_test")
     var n = test.n
     var nt = q[6]
+    _one_column(a, q, 3, who, "times")
     _times(a[3], nt, who, test)
     if integrated and nt < 2:
         raise Error("ValueError: At least two time points must be given")
@@ -406,11 +436,12 @@ def _t0(t0: Float64) raises -> Float64:
     return t0
 
 
-def _fh(weighting: Int, p: Float64, q: Float64) raises -> Tuple[Float64, Float64]:
-    """bindings/survival_native_door.mojo `_fh` (None packs NaN)."""
+def _fh(weighting: Int, p: Float64, q: Float64, p_given: Bool, q_given: Bool) raises -> Tuple[Float64, Float64]:
+    """bindings/survival_native_door.mojo `_fh`: None is the absent-value flag (ints _GIVEN, _GIVEN + 1), never a
+    value of p or q: a given NaN reaches the sign check, as Python's float('nan') does."""
     if weighting != LR_FLEMING_HARRINGTON:
         return (0.0, 0.0)
-    if p != p or q != q:
+    if not p_given or not q_given:
         raise Error("ValueError: weightings='fleming-harrington' needs p and q")
     if not (p >= 0.0 and q >= 0.0):
         raise Error("ValueError: fleming-harrington p and q must be non-negative")
@@ -442,33 +473,71 @@ def _logrank_run(run: NativeDescriptorCall, dur: Int, ev: Int, wt: Int, codes: I
     return logrank_finish(z, v, k)
 
 
-def _publish_test(a: _IP, test: LogrankResult, t0: Float64, weighting: Int, pq: Tuple[Float64, Float64],
-                  n_groups: Int):
-    """bindings/survival_native_door.mojo `_publish_test`'s numbers (p and q exist with the Fleming-Harrington
-    weighting only: their outputs are absent otherwise). The text fields (test_name, null_distribution,
-    weightings) are owed a text output kind (p3-f2b-RESULT.md SHARED NEEDS)."""
-    _put_f64(a[_OUT], test.statistic)
-    _put_f64(a[_OUT + 1], test.p_value)
-    _put_i64(a[_OUT + 2], test.dof)
-    _put_f64(a[_OUT + 3], t0)
-    _put_i64(a[_OUT + 4], n_groups)
+def _weighting_word(weighting: Int) -> String:
+    """The weightings value as given (the schema's enum codes; None is code 0 and has no word)."""
+    if weighting == LR_WILCOXON:
+        return "wilcoxon"
+    if weighting == LR_TARONE_WARE:
+        return "tarone-ware"
+    if weighting == LR_PETO:
+        return "peto"
     if weighting == LR_FLEMING_HARRINGTON:
-        _put_f64(a[_OUT + 5], pq[0])
-        _put_f64(a[_OUT + 6], pq[1])
+        return "fleming-harrington"
+    return ""
 
 
-def _logrank_two(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
+def _publish_test(test: LogrankResult, name: String, t0: Float64, weighting: Int, pq: Tuple[Float64, Float64],
+                  n_groups: Int) raises -> Int:
+    """bindings/survival_native_door.mojo `_publish_test` as a minted RESULT (module note, THE RESULT): its numbers,
+    and its text fields in its words (lifelines 0.30.3 statistics.py:796-820: the weighting's name replaces
+    "logrank" in test_name, "Flemington-Harrington" kept as lifelines spells it; p and q with that weighting only)."""
+    var title = String("logrank")
+    if weighting == LR_WILCOXON:
+        title = "Wilcoxon"
+    elif weighting == LR_TARONE_WARE:
+        title = "Tarone-Ware"
+    elif weighting == LR_PETO:
+        title = "Peto"
+    elif weighting == LR_FLEMING_HARRINGTON:
+        title = "Flemington-Harrington"
+    var fields = List[ResultArray]()
+    fields.append(field_f64("test_statistic", test.statistic))
+    fields.append(field_f64("p_value", test.p_value))
+    fields.append(field_i64("degrees_of_freedom", test.dof))
+    fields.append(field_f64("t_0", t0))
+    fields.append(field_i64("n_groups", n_groups))
+    var test_name: List[String] = [name.replace("logrank", title)]
+    fields.append(field_text("test_name", test_name))
+    var null_distribution: List[String] = [String("chi squared")]
+    fields.append(field_text("null_distribution", null_distribution))
+    var given = List[String]()
+    if weighting != LR_LOGRANK:
+        given.append(_weighting_word(weighting))
+    fields.append(field_text("weightings", given))
+    if weighting == LR_FLEMING_HARRINGTON:
+        fields.append(field_f64("p", pq[0]))
+        fields.append(field_f64("q", pq[1]))
+    return fields_mint(fields^)
+
+
+def _logrank_two(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> Int:
     """bindings/survival_native_door.mojo `survival_logrank_two` (the inputs' finiteness and lengths are the
-    call's, in the door's words)."""
+    call's, in the door's words); answers the minted RESULT."""
     var who = String("logrank_test")
+    _one_column(a, q, 0, who, "durations_A")
+    _one_column(a, q, 1, who, "durations_B")
     var na = q[0]
     var nb = q[1]
     surv_check_groups(na, nb)
+    _one_column(a, q, 2, who, "event_observed_A")
+    _one_column(a, q, 3, who, "event_observed_B")
     var t0 = _t0(f[0])
+    _one_column(a, q, 4, who, "weights_A")
     _positive(a[4], na, who, "weights_A")
+    _one_column(a, q, 5, who, "weights_B")
     _positive(a[5], nb, who, "weights_B")
     var weighting = q[7]
-    var pq = _fh(weighting, f[1], f[2])
+    var pq = _fh(weighting, f[1], f[2], q[_GIVEN] != 0, q[_GIVEN + 1] != 0)
     var n = na + nb
     # the joined words and the group codes (A 0, B 1): the door's bodies (survival/door_run.mojo)
     var dur = surv_join(a[0], a[1], na, nb)
@@ -481,13 +550,14 @@ def _logrank_two(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     _ = len(ev)
     _ = len(wt)
     _ = len(codes)
-    _publish_test(a, test, t0, weighting, pq, 2)
+    return _publish_test(test, who, t0, weighting, pq, 2)
 
 
-def _logrank(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
+def _logrank(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> Int:
     """bindings/survival_native_door.mojo `survival_logrank`: the labels encoded by the core encoder, one label per
-    duration, at least two groups."""
+    duration, at least two groups; answers the minted RESULT."""
     var who = String("multivariate_logrank_test")
+    _one_column(a, q, 0, who, "event_durations")
     var n = q[0]
     var g = q[1]
     var codes = List[Int32]()
@@ -495,10 +565,12 @@ def _logrank(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     surv_check_label_count(g, n)
     var k = labels.count()
     surv_check_group_count(k)
-    var t0 = _t0(f[0])
+    _one_column(a, q, 2, who, "event_observed")
+    _one_column(a, q, 3, who, "weights")
     _positive(a[3], n, who, "weights")
+    var t0 = _t0(f[0])
     var weighting = q[7]
-    var pq = _fh(weighting, f[1], f[2])
+    var pq = _fh(weighting, f[1], f[2], q[_GIVEN] != 0, q[_GIVEN + 1] != 0)
     var ones = List[Float64](length=n if (a[2] == 0 or a[3] == 0) else 0, fill=1.0)
     var ev = a[2] if a[2] != 0 else Int(ones.unsafe_ptr())
     var wt = a[3] if a[3] != 0 else Int(ones.unsafe_ptr())
@@ -506,7 +578,7 @@ def _logrank(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     _ = len(ones)
     _ = len(codes)
     _ = labels.count()
-    _publish_test(a, test, t0, weighting, pq, k)
+    return _publish_test(test, who, t0, weighting, pq, k)
 
 
 # ---- THE ENTRY
@@ -527,10 +599,11 @@ def survival_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         if a[SURV_FN_RUN_SLOT] == 0:
             raise Error("RuntimeError: survival function entry: no RUN entry in slot " + String(SURV_FN_RUN_SLOT))
         var run = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[SURV_FN_RUN_SLOT])[0]
+        var minted = 0  # the log-rank tests' RESULT handle (module note, THE RESULT)
         if operation == SURV_FN_LOGRANK_TWO:
-            _logrank_two(a, q, f, run)
+            minted = _logrank_two(a, q, f, run)
         elif operation == SURV_FN_LOGRANK:
-            _logrank(a, q, f, run)
+            minted = _logrank(a, q, f, run)
         elif operation == SURV_FN_CONCORDANCE or operation == SURV_FN_CONCORDANCE_CENSORED:
             _concordance(operation == SURV_FN_CONCORDANCE, a, q, f, run)
         elif operation == SURV_FN_CONCORDANCE_IPCW:
@@ -539,7 +612,7 @@ def survival_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             _dynamic_auc(a, q, f, run)
         else:
             _brier(operation == SURV_FN_INTEGRATED_BRIER, a, q, run)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
