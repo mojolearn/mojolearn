@@ -45,11 +45,17 @@ keywords (the method's option words: headers of xpoints [0], ypoints [3], zpoint
 [12] style 0 'points' / 1 'grid'; [13] backend; [14] 1 when n_closest_points is given, [15] its value
 (UniversalKriging, which has no n_closest_points: words 0 .. 13); then the given arrays' float32 words, in that order) run the door's `geo_krige_exec`; its two outputs are kept in the state
 and read back as the RESULT's arrays (blocks MEMBER_BLOCK_FAMILY + 5 estimates, + 6 variances; core/member_host_door
-.mojo `member_host_call`): rows x cols = (ny, nx) for a 2-D grid, (nz, ny * nx) for a 3-D grid (PyKrige's (nz, ny,
-nx) row-major), 1 x nt for points. The data covariance's factor is computed at the first global execute and kept,
-as the door keeps `_geo_factor`. Blocks: MEMBER_BLOCK_FAMILY float32 `variogram_model_parameters`, + 1 `lags`,
-+ 2 `semivariance`; MEMBER_BLOCK_SCALARS float64 [XCENTER, YCENTER, n_iter_, converged_, 1 when
-variogram_parameters was given (the door sets no n_iter_ / converged_ then)].
+.mojo `member_host_call`) IN PYTHON'S SHAPE (bindings/geostat_door.mojo:697-706): rank 1 (nt) for points, rank 2
+(ny, nx) for a 2-D grid, rank 3 (nz, ny, nx) for a 3-D grid. The export says the rank in `call.out_cols` and, for
+rank 3, the middle extent in `dst.steps` (core/member_abi.mojo MemberMatrix: rows x steps x features row-major; the
+RESULT reads them: audit-p3-n-geo SHARED NEED S-B). The data covariance's factor is computed at the first global
+execute and kept, as the door keeps `_geo_factor`. Blocks: MEMBER_BLOCK_FAMILY float32 `variogram_model_parameters`,
++ 1 `lags`, + 2 `semivariance`, + 3 the anisotropy-adjusted data coordinates n x d (PyKrige's X_ADJUSTED,
+Y_ADJUSTED[, Z_ADJUSTED] columns), + 4 the data values as given 1 x n (PyKrige's Z, or VALUES in three dimensions);
+MEMBER_BLOCK_SCALARS float64 [XCENTER, YCENTER, n_iter_, converged_, 1 when variogram_parameters was given (the door
+sets no n_iter_ / converged_ then)]. Blocks + 3 and + 4 are what every execute reads besides the settings (audit-p3-n-geo:
+the core's one digest rule, core/member_digest.mojo, hashes the served attributes and the packed settings, so a C
+refit on new data, whose data no setting holds, changes the digest through them).
 
 A refusal is the door's text from the door's function, in the door's order, except where the schema reads a value
 before the member (core/schema/geostat.json "stages"). Views: X, y and the weights dense host float32 (the core
@@ -96,6 +102,7 @@ from geostat.door_run import (
     geo_exec_check_spec_size, geo_exec_needs_prep, geo_exec_check_closest, geo_exec_check_local_status,
     geo_factor_rhs, geo_exec_check_factor, geo_refuse_if,
 )
+from core.member_schema_text import schema_repr_text
 from geostat.geostat_schema import (
     GEO_VPARAMS_WORDS, GEO_VPARAMS_NONE, GEO_VPARAMS_DICT, GEO_VKEY_NUGGET, GEO_VKEY_RANGE, GEO_VKEY_PSILL,
     GEO_VKEY_SILL, GEO_VKEY_NU,
@@ -143,6 +150,8 @@ comptime _E_WORDS_UNIVERSAL = 14
 comptime GEO_BLOCK_PARAMS = MEMBER_BLOCK_FAMILY
 comptime GEO_BLOCK_LAGS = MEMBER_BLOCK_FAMILY + 1
 comptime GEO_BLOCK_SEMIVARIANCE = MEMBER_BLOCK_FAMILY + 2
+comptime GEO_BLOCK_POS = MEMBER_BLOCK_FAMILY + 3
+comptime GEO_BLOCK_DATA = MEMBER_BLOCK_FAMILY + 4
 comptime GEO_BLOCK_VALUES = MEMBER_BLOCK_FAMILY + 5
 comptime GEO_BLOCK_VARIANCE = MEMBER_BLOCK_FAMILY + 6
 comptime _VM_SCALARS = 6
@@ -195,6 +204,8 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
     var offset: Float32
     var pos: List[Float32]
     var z: List[Float32]
+    # the data values as given (block + 4): kept apart only for SimpleKriging, whose `z` holds z - mean
+    var zin: List[Float32]
     var fm: List[Float32]
     var cxy: List[Float32]
     var lags: List[Float32]
@@ -208,6 +219,8 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
     # the last execute's outputs (read back as the RESULT's arrays right after the call)
     var out_rows: Int
     var out_cols: Int
+    var out_rank: Int       # Python's rank of the outputs: 1 points, 2 a 2-D grid, 3 a 3-D grid
+    var out_steps: Int      # rank 3: ny (the middle extent); else 0
     var zout: List[Float32]
     var sout: List[Float32]
 
@@ -249,6 +262,7 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
         self.offset = Float32(0.0)
         self.pos = List[Float32]()
         self.z = List[Float32]()
+        self.zin = List[Float32]()
         self.fm = List[Float32]()
         self.cxy = List[Float32]()
         self.lags = List[Float32]()
@@ -260,6 +274,8 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
         self.la = List[Float32]()
         self.out_rows = 0
         self.out_cols = 0
+        self.out_rank = 1
+        self.out_steps = 0
         self.zout = List[Float32]()
         self.sout = List[Float32]()
 
@@ -278,8 +294,9 @@ struct GeoMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-# V1: the first layout of this store (THE RULE, core/shared_slot.mojo: bump on a change of GeoMemberSlot).
-comptime _STORE = SharedSlot[GeoMemberStore, "MojolearnGeostatMemberStoreV1", 1]
+# V2 (THE RULE, core/shared_slot.mojo: bump on a change of GeoMemberSlot): audit-p3-n-geo added zin, out_rank,
+# out_steps (V1: the lane's first layout).
+comptime _STORE = SharedSlot[GeoMemberStore, "MojolearnGeostatMemberStoreV2", 1]
 comptime _Slot = MutPointer[GeoMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -364,10 +381,12 @@ def _run(route: DeviceRoute, var w: Words) raises:
     if route.device == DEVICE_CPU:
         run_host(w.address(), w.count())
     else:
-        var a: Array[Int, 1] = [w.address()]
-        var p: Array[Int, 1] = [w.count()]
-        var f: Array[Float64, 0] = []
-        _ = entry_ref_call(route.entry, GEOSTAT_OP_DEVICE_RUN, a, p, f)
+        # the List form over one address and one count word, the door's two words (audit-p3-n-geo: was an
+        # `Array[Float64, 0] = []`, a zero-length inline array with no precedent in the tree; one small list per
+        # request, never per row)
+        var a: List[Int] = [w.address()]
+        var p: List[Int] = [w.count()]
+        _ = entry_ref_call(route.entry, GEOSTAT_OP_DEVICE_RUN, a, p, List[Float64]())
     _ = w^  # read in place by the run above
 
 
@@ -388,25 +407,31 @@ def _vec_finite(address: Int, count: Int, name: String) raises:
         raise Error("Input " + name + " contains NaN or infinity")
 
 
+def _not_1d(name: String, rows: Int, cols: Int) raises:
+    """admit_family's rank refusal of a 2-D input (bindings/admitted_family_door.mojo:171-172: "must be 1-D, got 2-D
+    shape (r, c)", the shape as Python prints a tuple; audit-p3-n-geo: the shape was missing)."""
+    raise Error("mojolearn: " + name + " must be 1-D, got 2-D shape (" + String(rows) + ", " + String(cols) + ")")
+
+
 def _vec_check(rows: Int, cols: Int, address: Int, name: String) raises:
     """A one-dimensional input as the door admits it (bindings/geostat_door.mojo:141 `_vec`: admit_family(source, 1,
     name, finite=True)) from a matrix-words header (a vector is ONE row of `cols` values; more rows is a 2-D array):
-    empty, not 1-D or not finite refused in admit_family's words (bindings/admitted_family_door.mojo:141, :171,
-    :259)."""
+    not 1-D, empty or not finite refused in admit_family's words and order (bindings/admitted_family_door.mojo:167-174
+    rank before emptiness, :259 finiteness)."""
+    if rows > 1:
+        _not_1d(name, rows, cols)
     if rows * cols <= 0:
         _vec_empty(name)
-    if rows != 1:
-        raise Error("mojolearn: " + name + " must be 1-D, got 2-D")
     _vec_finite(address, cols, name)
 
 
 def _column_check(x: MemberMatrix, name: String) raises:
     """A host view of one vector (n x 1, as the C library hands a y or a weight vector, or 1 x n) as `_vec_check`
     (an X column or the y of the C fit)."""
+    if x.rows != 1 and x.cols != 1 and x.rows * x.cols > 0:
+        _not_1d(name, x.rows, x.cols)
     if x.rows * x.cols <= 0:
         _vec_empty(name)
-    if x.rows != 1 and x.cols != 1:
-        raise Error("mojolearn: " + name + " must be 1-D, got 2-D")
     _vec_finite(x.data, x.rows * x.cols, name)
 
 
@@ -436,7 +461,7 @@ def _model_fit(slot: _Slot, call: _Call) raises:
     if not x.dense_host(MEMBER_F32):
         raise Error("TypeError: mojolearn core: VariogramModel.fit reads its lags as a dense host float32 view")
     if x.cols != 1:
-        raise Error("mojolearn: lags must be 1-D, got 2-D")
+        _not_1d("lags", x.rows, x.cols)
     _column_check(x, "lags")
     if not y.dense_host(MEMBER_F32):
         raise Error("TypeError: mojolearn core: VariogramModel.fit reads its semivariance as a dense host float32 view")
@@ -560,15 +585,25 @@ def _krige_vparams(slot: _Slot, who: String, mut nu: Int) raises -> List[Float32
         return out_p^
     var count = Int(w[1])
     geo_vparams_check_count(count, vkind, who)
+    var bad = Int(w[6])  # a str's characters float() refuses (geostat/geostat_schema.mojo `geo_vparams_hook`)
     if vkind == MODEL_NUGGET:
+        _vparams_entry_check(bad, 0, w[2])
         out_p[2] = geo_f32(w[2])
         return out_p^
-    out_p[0] = geo_f32(w[2])
-    out_p[1] = geo_f32(w[3])
-    out_p[2] = geo_f32(w[4])
+    for i in range(3):  # small-loop(psill, range, nugget: the door's float() of each, in order)
+        _vparams_entry_check(bad, i, w[2 + i])
+        out_p[i] = geo_f32(w[2 + i])
     if count == 4:
+        _vparams_entry_check(bad, 3, w[5])
         nu = geo_nu_code(w[5], who)
     return out_p^
+
+
+def _vparams_entry_check(bad: Int, i: Int, word: Float64) raises:
+    """Entry i of a str `variogram_parameters`: float() of a character it refuses, in Python's words
+    (bindings/geostat_door.mojo:482-488 `_f32(value[i])`; the word holds the character's code point)."""
+    if ((bad >> i) & 1) != 0:
+        raise Error("ValueError: could not convert string to float: " + schema_repr_text(String(chr(Int(word)))))
 
 
 def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z: List[Float32], n: Int) raises:
@@ -641,8 +676,10 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     var fm = List[Float32](length=n * geo_drift_width(m), fill=Float32(0.0))
     var offset = Float32(0.0)
     var uses_mean = geo_krige_uses_mean(kind)
+    var zin = List[Float32]()
     if uses_mean:
         offset = slot[].mean
+        zin = z.copy()  # the values as given (block + 4): the preparation below writes z - mean (once per fit)
     if geo_krige_needs_prep(m, kind):
         # the drift rows and simple kriging's z - mean: a request on the route (RUN_PREP)
         _prep(route, pos, n, d, False, False, cxy, scaling, angle, m, linear, spec, n_spec, fm, z, uses_mean, offset)
@@ -656,6 +693,7 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     slot[].offset = offset
     slot[].pos = pos^
     slot[].z = z^
+    slot[].zin = zin^
     slot[].fm = fm^
     slot[].cxy = cxy^
     slot[].lags = lags^
@@ -671,6 +709,8 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     slot[].sout = List[Float32]()
     slot[].out_rows = 0
     slot[].out_cols = 0
+    slot[].out_rank = 1
+    slot[].out_steps = 0
     slot[].fitted = True
     _ = len(spec)  # read by the preparation above
     _ = len(none_fm)
@@ -781,8 +821,6 @@ def _krige_fit(slot: _Slot, call: _Call) raises:
     var vname = String("z") if d == 2 else String("val")
     if not y.dense_host(MEMBER_F32):
         raise Error("TypeError: mojolearn core: " + who + ".fit reads y as a dense host float32 view")
-    if y.cols != 1 and y.rows != 1:
-        raise Error("mojolearn: " + vname + " must be 1-D, got 2-D")
     _column_check(y, vname)
     geo_krige_check_values(y.rows * y.cols, n, who)
     var pos = geo_words(x.data, n * d)
@@ -909,19 +947,25 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     _ = len(f0)
     _ = len(spec)
     _ = len(cxy)
-    # the result's shape: PyKrige's (ny, nx) grid, (nz, ny * nx) for a three-dimensional grid, one row of points
+    # the result's shape, the door's (bindings/geostat_door.mojo:697-706: geo_exec_rank, geo_exec_dim): one row of
+    # points (rank 1), PyKrige's (ny, nx) grid (rank 2), (nz, ny, nx) for a three-dimensional grid (rank 3: rows nz,
+    # each row ny steps of nx, the export's `steps`)
     var out_rows = 1
     var out_cols = nt
+    var out_steps = 0
     if rank == 2:
         out_rows = geo_exec_dim(lens, rank, grid, nt, 0)
         out_cols = geo_exec_dim(lens, rank, grid, nt, 1)
     elif rank == 3:
         out_rows = geo_exec_dim(lens, rank, grid, nt, 0)
+        out_steps = geo_exec_dim(lens, rank, grid, nt, 1)
         out_cols = nt // out_rows
     slot[].zout = zvals^
     slot[].sout = sig^
     slot[].out_rows = out_rows
     slot[].out_cols = out_cols
+    slot[].out_rank = rank
+    slot[].out_steps = out_steps
 
 
 # ================================================================ blocks, sizes, capabilities
@@ -929,8 +973,8 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
 
 def _block_of_index(est: Int, index: Int) raises -> Int:
     """The saved blocks in index order (MEMBER_BLOCK_BY_INDEX): VariogramModel the parameters and the scalars; a
-    kriging object the parameters, the lags, the semivariances and the scalars (an execute's outputs are not
-    saved)."""
+    kriging object the parameters, the lags, the semivariances, the scalars, the adjusted data coordinates and the
+    data values (an execute's outputs are not saved)."""
     if est == GEO_EST_VARIOGRAM:
         if index == 0:
             return GEO_BLOCK_PARAMS
@@ -945,6 +989,10 @@ def _block_of_index(est: Int, index: Int) raises -> Int:
             return GEO_BLOCK_SEMIVARIANCE
         if index == 3:
             return MEMBER_BLOCK_SCALARS
+        if index == 4:
+            return GEO_BLOCK_POS
+        if index == 5:
+            return GEO_BLOCK_DATA
     raise Error("member ABI: a " + _est_name(est) + " member has no block of index " + String(index))
 
 
@@ -958,7 +1006,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var est = slot[].est
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         call[].block = _block_of_index(est, call[].block)
-        call[].out_cols = 2 if est == GEO_EST_VARIOGRAM else 4
+        call[].out_cols = 2 if est == GEO_EST_VARIOGRAM else 6
     var block = call[].block
     if not slot[].fitted:
         var attr = String("variogram_model_parameters_") if block == GEO_BLOCK_PARAMS else String("psill_")
@@ -971,6 +1019,15 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = _f32_view(slot[].lags, 1, len(slot[].lags))
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_SEMIVARIANCE:
         call[].dst = _f32_view(slot[].sv, 1, len(slot[].sv))
+    elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_POS:
+        # the anisotropy-adjusted data coordinates, n x d (the schema's X_ADJUSTED / Y_ADJUSTED / Z_ADJUSTED columns)
+        call[].dst = _f32_view(slot[].pos, slot[].n, slot[].d)
+    elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_DATA:
+        # the data values as given (SimpleKriging keeps them apart from its z - mean)
+        if slot[].kk == GEO_SIMPLE:
+            call[].dst = _f32_view(slot[].zin, 1, len(slot[].zin))
+        else:
+            call[].dst = _f32_view(slot[].z, 1, len(slot[].z))
     elif est != GEO_EST_VARIOGRAM and (block == GEO_BLOCK_VALUES or block == GEO_BLOCK_VARIANCE):
         if slot[].out_rows * slot[].out_cols <= 0:
             raise Error("ValueError: mojolearn core: " + _est_name(est) + " has no execute output yet: call execute "
@@ -979,6 +1036,10 @@ def _export(slot: _Slot, call: _Call) raises:
             call[].dst = _f32_view(slot[].zout, slot[].out_rows, slot[].out_cols)
         else:
             call[].dst = _f32_view(slot[].sout, slot[].out_rows, slot[].out_cols)
+        # Python's rank of the outputs (module note): the RESULT reads it here (SHARED NEED S-B), and a rank-3 grid's
+        # middle extent as the view's steps (rows nz x steps ny x nx)
+        call[].dst.steps = slot[].out_steps
+        call[].out_cols = slot[].out_rank
     else:
         raise Error("member ABI: a " + _est_name(est) + " member has no block " + String(block))
 

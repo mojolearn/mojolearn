@@ -16,9 +16,12 @@ the geostat door's own computation (bindings/geostat_door.mojo), kept in core as
                          request at :590-606), so the count and key refusals (`geo_vparams_check_count` /
                          `geo_vparams_check_keys`) come in the door's order, from the member (geostat/geostat_member.mojo
                          `_krige_vparams`): [k] form 0 None / 1 list / 2 dict; a list: [k+1] its length, [k+2 .. k+5]
-                         its first four numbers; a dict: [k+1] the keys present (1 'nugget', 2 'range', 4 'psill',
-                         8 'sill', 16 'nu'), [k+2] psill, [k+3] range, [k+4] nugget, [k+5] sill, [k+6] nu. A value the
-                         door's len() refuses (an int, a float, a bool: Python's TypeError words) is refused here.
+                         its first four numbers, [k+6] 0 (a str: the bits of the entries whose character float()
+                         refuses, each such entry holding the character's code point; audit-p3-n-geo: a str is the
+                         door's sequence of characters, it was refused in words of our own); a dict: [k+1] the keys
+                         present (1 'nugget', 2 'range', 4 'psill', 8 'sill', 16 'nu'), [k+2] psill, [k+3] range,
+                         [k+4] nugget, [k+5] sill, [k+6] nu. A value the door's len() refuses (an int, a float, a
+                         bool: Python's TypeError words) is refused here.
   `geo_drift_hook`       UniversalKriging `drift_terms`: None, or the term names (a TEXT value: one name, or several
                          joined by "\\x1f", the unit separator: the C form of a list of names, C_LIBRARY_PASS3_SPEC.md
                          9.1 D5; a NUMBERS value: a list whose elements are not names, each read as "" by the door's
@@ -119,6 +122,28 @@ def geo_vparams_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
         schema_word_put(words, k + i, 0.0)
     if value.kind == SCHEMA_VALUE_NONE:
         return
+    if value.kind == SCHEMA_VALUE_TEXT:
+        # a str is a sequence to the door (audit-p3-n-geo, traced: bindings/geostat_door.mojo:479-489): len() counts its
+        # characters and each entry read is float() of one character, AFTER the count check, in the member's place.
+        # So the count and the first four characters are packed: a character float() parses as its number, one it
+        # refuses as its code point with its bit set in word k + 6 (the member raises float()'s words for it when it
+        # reads that entry: geostat/geostat_member.mojo `_krige_vparams`)
+        var count = 0
+        var bad = 0
+        for point in value.text.codepoints():  # small-loop(the characters of one short str, once per construction)
+            var cp = Int(point)
+            if count < 4:
+                var parsed = schema_parse_float(String(chr(cp)))
+                if parsed.ok:
+                    schema_word_put(words, k + 2 + count, parsed.number)
+                else:
+                    schema_word_put(words, k + 2 + count, Float64(cp))
+                    bad |= 1 << count
+            count += 1
+        schema_word_put(words, k, Float64(GEO_VPARAMS_LIST))
+        schema_word_put(words, k + 1, Float64(count))
+        schema_word_put(words, k + 6, Float64(bad))
+        return
     if value.kind == SCHEMA_VALUE_NUMBERS or (value.kind == SCHEMA_VALUE_ARRAY
                                                and (value.cols <= 0 or value.cols == len(value.numbers))):
         # a list (or a vector): the door's len() and its first entries (bindings/geostat_door.mojo:479-489)
@@ -178,6 +203,13 @@ def geo_drift_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
         # a list of numbers: each element is not a str, which the door reads as "" (`_text`)
         for _ in range(len(value.numbers)):  # small-loop(the elements of one drift_terms value)
             names.append(String(""))
+    elif value.kind == SCHEMA_VALUE_DICT:
+        # audit-p3-n-geo, traced (bindings/geostat_door.mojo:615-617): the door takes len(terms), then terms[0]: an
+        # empty dict names no term (accepted, as Python); a C dict has text keys only, so terms[0] is Python's
+        # KeyError for key 0 (was our own words, "drift_terms is a list of drift term names, not a dict")
+        if len(value.keys) > 0:
+            _ = schema_hook_refuse(validate, _kind_text(p.kind_texts, value, e.name, p.name))
+            return
     else:
         _ = schema_hook_refuse(validate, _kind_text(p.kind_texts, value, e.name, p.name))
         return
