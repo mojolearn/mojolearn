@@ -45,6 +45,7 @@ the header keeps them with the state.
 import builtins
 import collections
 import ctypes
+import json as _json
 import os
 import re
 import sys
@@ -2589,12 +2590,15 @@ class _Function:
     """One public function: its id, found ONCE at import (a call by id looks nothing up), its visible outputs' names
     and kinds, and its thread word."""
 
-    __slots__ = ("path", "types", "id", "out_names", "out_kinds", "lock", "refused", "result_object", "result_type")
+    __slots__ = ("path", "types", "id", "out_names", "out_kinds", "lock", "refused", "result_object", "result_type",
+                 "json_outputs")
 
-    def __init__(self, path, types, result_object=False):
+    def __init__(self, path, types, result_object=False, json_outputs=()):
         self.path = path
         self.types = types
         self.result_object = result_object
+        # the outputs whose U8 bytes are a JSON document (the manifest's output "text": "json"): returned decoded
+        self.json_outputs = frozenset(json_outputs)
         self.result_type = None
         self.id = -1
         self.out_names = ()
@@ -2794,7 +2798,10 @@ def _function_call(f, arrays, values, outs=()):
                 elif dsts[k] is not None:
                     outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
                 elif s_dtypes[k] >= 0 and result.value:
-                    outputs[k] = _result_field(result.value, f.out_names[k])
+                    if f.out_names[k] in f.json_outputs:
+                        outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k]).decode("utf-8"))
+                    else:
+                        outputs[k] = _result_field(result.value, f.out_names[k])
         finally:
             if result.value:
                 _result_free(result.value)
@@ -2816,6 +2823,22 @@ class _NoLock:
 
 
 _NO_LOCK = _NoLock()
+
+
+def _result_bytes(result, name):
+    """A U8 field of a RESULT as its bytes, copied once as stored (dst_dtype -1)."""
+    key = name.encode("utf-8")
+    rows, cols, dtype = c_int64(), c_int64(), c_int64()
+    rc = _result_get(result, key, None, 0, -1, byref(rows), byref(cols), byref(dtype))
+    if rc:
+        _raise("result_get", rc)
+    n = rows.value * max(cols.value, 1) * _ITEM.get(dtype.value, 1)
+    buf = ctypes.create_string_buffer(max(n, 1))
+    if n:
+        rc = _result_get(result, key, ctypes.addressof(buf), n, -1, byref(rows), byref(cols), byref(dtype))
+        if rc:
+            _raise("result_get", rc)
+    return buf.raw[:n]
 
 
 def _result_field(result, name):

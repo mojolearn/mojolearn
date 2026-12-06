@@ -5,6 +5,7 @@ estimator and function: construction with the defaults, the generic refusal at i
 labels (numeric and text) through the core, a target axis, the fitted digest, the device and numeric_mode rules.
 
 One test per case: independent, no shared state (pytest -n <cores>)."""
+import json
 import math
 
 import pytest
@@ -306,12 +307,17 @@ def same(got, want, tolerance):
     return bool(np.allclose(got, want, rtol=tolerance, atol=tolerance, equal_nan=True))
 
 
+def slot_of(path):
+    """The function's slot (its outputs' names, its JSON outputs)."""
+    from mojolearn_capi import _generated_functions as gf
+    return getattr(gf, "_F_" + "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in path))
+
+
 def by_name(path, out):
     """A function's return as {output name: value} for the expectations (lane A3-PYTHON: a function returns its
     outputs as the Python function does: one itself, several a tuple of those present, a result object by attribute):
     a tuple of every output is read by position; a shorter one holds the outputs present, in order."""
-    from mojolearn_capi import _generated_functions as gf
-    slot = getattr(gf, "_F_" + "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in path))
+    slot = slot_of(path)
     names = slot.out_names
     if hasattr(out, "_fields"):
         return {n: getattr(out, f) for n, f in zip(names, out._fields)}
@@ -343,10 +349,19 @@ def test_function_cases(entry):
             continue
         out = by_name(entry["function"], fn(**kwargs))
         again = by_name(entry["function"], fn(**kwargs))
+        json_outputs = slot_of(entry["function"]).json_outputs
         for expect in case.get("expect", []):
-            got = out if not isinstance(out, dict) else out[expect["name"]]
+            got = out if not isinstance(out, dict) or not set(out) <= set(slot_of(entry["function"]).out_names) \
+                else out[expect["name"]]
+            if expect["name"] in json_outputs:
+                # lane AUDIT-A3-PYTHON: a JSON output is returned as the value it encodes; the case gives its bytes
+                want = json.loads(bytes(int(v) for v in expect["values"]).decode("utf-8"))
+                assert got == want, (entry["function"], expect["name"], got, want)
+                continue
             assert same(got, expect["values"], expect.get("tolerance", 0)), (entry["function"], expect["name"])
-        if entry.get("twice"):
+        if entry.get("twice") and json_outputs:
+            assert again == out  # a JSON output's decoded value: the same value twice
+        elif entry.get("twice"):
             if isinstance(out, dict):
                 for k in out:
                     if out[k] is not None:

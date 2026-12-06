@@ -975,9 +975,14 @@ def function_lines(f):
     outs = [(by_name[n]["dst_of"], n) for n in order if by_name[n].get("dst_of")]
     dst_params = {n for _, n in outs}
     values = [v for v in values if v[0] not in dst_params]
-    lines = ["%s = _Function(%r, {%s}%s)" % (slot, f["path"], ", ".join(
+    # lane AUDIT-A3-PYTHON: an output whose U8 bytes are a JSON document (the manifest's output "text": "json", lane
+    # P3-F9 SN 5: numeric_mode, vendor, runtime_report, ...) is returned as the Python value it encodes, as the old
+    # package's function returns it ('identical', a dict), never as an array of byte values
+    json_outputs = tuple(o["name"] for o in f["outputs"] if o.get("text") == "json")
+    lines = ["%s = _Function(%r, {%s}%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
-        ", result_object=True" if f.get("result_object") else "")]
+        ", result_object=True" if f.get("result_object") else "",
+        (", json_outputs=%s" % py_value(json_outputs)) if json_outputs else "")]
     if defaults:
         lines.append("_FD%s = (%s%s)" % (slot, ", ".join(defaults), "," if len(defaults) == 1 else ""))
     doc = wrap(f["doc"], "    ") or ["    The function %s." % f["path"]]

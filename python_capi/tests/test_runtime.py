@@ -641,6 +641,16 @@ def test_a_functions_outputs_as_python_returns_them():
     assert np.array_equal(np.asarray(pair[0]), np.asarray(alone))
 
 
+def test_a_json_output_is_the_value_it_encodes():
+    # lane AUDIT-A3-PYTHON: numeric_mode() answers 'identical' as the old package's does, never byte values
+    from mojolearn_capi import _generated_functions as gf
+    slot = getattr(gf, "_F_numeric_mode", None)
+    if slot is None or "value" not in slot.json_outputs:
+        pytest.skip("numeric_mode's output is not marked \"text\": \"json\" in the manifest yet (SHARED NEED)")
+    assert ml.numeric_mode() == COLUMN["numeric_mode"]
+    assert ml.vendor() == COLUMN["vendor"]
+
+
 def test_text_labels_transform_through_the_core():
     cls = need("LabelEncoder")
     if not hasattr(cls, "transform"):
