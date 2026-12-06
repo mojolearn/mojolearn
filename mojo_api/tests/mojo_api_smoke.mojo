@@ -300,17 +300,17 @@ def sizing_case() raises:
         x[i * 2] = Float32(i % 3) * Float32(10.0) + Float32(i) * Float32(0.1)
         x[i * 2 + 1] = Float32(i % 2)
         y[i] = Int32(i % 3)
+    var km = KMeans(n_clusters=3, random_state=7)
+    var distances = km.fit_transform(x, n, 2)
+    _require(len(distances) == n * 3, "KMeans fit_transform: n_clusters columns, " + String(len(distances)))
+    for i in range(len(distances)):  # small-loop(fixture outputs)
+        _require(distances[i] >= 0.0, "KMeans fit_transform distance " + String(i))
     var lda = LinearDiscriminantAnalysis()
     lda.fit(x, y, n, 2, 3)
     var proba = lda.predict_proba(x, n, 2)
     var log_proba = lda.predict_log_proba(x, n, 2)
     _require(len(proba) == n * 3 and len(log_proba) == len(proba),
              "predict_log_proba sized as predict_proba: " + String(len(log_proba)) + " of " + String(len(proba)))
-    var km = KMeans(n_clusters=3, random_state=7)
-    var distances = km.fit_transform(x, n, 2)
-    _require(len(distances) == n * 3, "KMeans fit_transform: n_clusters columns, " + String(len(distances)))
-    for i in range(len(distances)):  # small-loop(fixture outputs)
-        _require(distances[i] >= 0.0, "KMeans fit_transform distance " + String(i))
 
 
 def function_case() raises:
@@ -436,7 +436,9 @@ def main() raises:
     forest_case()
     core_admit_case()
     text_labels_case()
-    sizing_case()
     function_case()
     unrouted_case()
+    # last: its predict_log_proba part waits on the core's size rule for a query of another op's shape (a2-r RESULT,
+    # SHARED NEEDS 1); every other case has run before it
+    sizing_case()
     print("mojo_api_smoke: PASS")
