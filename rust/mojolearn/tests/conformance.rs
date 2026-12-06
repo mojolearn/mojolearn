@@ -234,8 +234,8 @@ fn labels_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
     Ok(())
 }
 
-/// A target axis: y of two columns gives predictions of two columns and one intercept per target where the
-/// estimator has intercept_ (test-conformance.R:100-112).
+/// A target axis: y of two columns is fitted; it gives predictions of two columns where the estimator has predict, and
+/// one intercept per target where it has intercept_ (test-conformance.R:100-112).
 fn targets_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
     let est = case.estimator;
     let x = x_of(fx);
@@ -247,9 +247,14 @@ fn targets_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
     let y = MatrixView::new(&y2, fx.rows, 2).map_err(|e| e.to_string())?;
     let mut m = Estimator::new(est, &params(case, None)).map_err(|e| e.to_string())?;
     m.fit(x, Some(Target::from(y)), &Options::new()).map_err(|e| e.to_string())?;
-    let p = m.call("predict", x, None, &Options::new()).map_err(|e| e.to_string())?;
-    if shape(&p) != (fx.rows, 2) {
-        return Err(format!("predict is {:?}, expected ({}, 2)", shape(&p), fx.rows));
+    // one prediction column per target where the estimator has a predict (the core's answer: has_method asks
+    // mojolearn_estimator_method): `targets` is set from the fit's y alone (tools/ops/gen_member_schema.py
+    // admit_cases), and UMAP's supervised fit takes a target axis with no predict, as in Python
+    if m.has_method("predict") {
+        let p = m.call("predict", x, None, &Options::new()).map_err(|e| e.to_string())?;
+        if shape(&p) != (fx.rows, 2) {
+            return Err(format!("predict is {:?}, expected ({}, 2)", shape(&p), fx.rows));
+        }
     }
     if m.has_attribute("intercept_") {
         let n = match m.attribute("intercept_").map_err(|e| e.to_string())? {
