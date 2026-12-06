@@ -213,14 +213,15 @@ def _cd_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObj
         swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         kind = Int(plan.params[0])
     else:
-        try:
-            # the class constant through getattr on the class: this door's context
-            # connects no public class layouts, so the classical attribute door
-            # refused and every Lasso was planned as kind ElasticNet (lane TFIX-B)
-            var mark = _class_attr(model, "_mojolearn_member")
-            kind = Int(py=mark[1])
-        except:
-            kind = CD_MEMBER_ELASTIC_NET
+        # the class constant through getattr on the class: this door's context
+        # connects no public class layouts, so the classical attribute door
+        # refused and every Lasso was planned as kind ElasticNet (lane TFIX-B).
+        # AUDIT-PYE (2026-12-05): no try / except default here any more, as in the sibling `_xl_public_plan`: every
+        # class this door serves carries the marker (ElasticNet (4, 0), Lasso (4, 1), their host classes in
+        # _host_solver.py, and any subclass through the class's MRO), so a failed read is a defect that must
+        # refuse in its own words, not plan an ElasticNet (the silent default that hid the TFIX-B refusal).
+        var mark = _class_attr(model, "_mojolearn_member")
+        kind = Int(py=mark[1])
         plan.family = MEMBER_FAMILY_CD
         plan.kind = kind
         plan.route = device_route_value(entries.owner)
