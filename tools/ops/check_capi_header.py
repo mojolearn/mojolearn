@@ -17,7 +17,7 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_VENDOR_<N>   == VENDOR_<N>          core/device_route.mojo (ABI 7)
     MOJOLEARN_MODE_FAST / _IDENTICAL == NUMERIC_FAST / NUMERIC_IDENTICAL checks/numerics.mojo; MOJOLEARN_MODE_DEFAULT
                            == MEMBER_ROUTE_MODE_DEFAULT core/member_route_rule.mojo (ABI 7)
-    MOJOLEARN_VALUE_<N>    == SCHEMA_VALUE_<N>    core/member_schema_types.mojo
+    MOJOLEARN_VALUE_<N>    == SCHEMA_VALUE_<N>    core/member_schema_types.mojo (ABI 8: every kind has its define)
     MOJOLEARN_INPUT_<N> / _OUTPUT_<N> / _ROLE_<N> == SCHEMA_INPUT_<N> / ... core/member_schema_types.mojo
     MOJOLEARN_LAYOUT_<N>   == MEMBER_LAYOUT_<N>   core/member_host_door.mojo (the cast's layout flag)
     MOJOLEARN_CLASSES_<N>  == MEMBER_CLASSES_<N>  core/member_labels.mojo (numeric labels the core encodes)
@@ -147,10 +147,15 @@ def main():
                             "SCHEMA_HASH differ or are missing: run python3 tools/ops/gen_member_schema.py")
     except OSError as e:
         problems.append("cannot read a generated schema file: %s" % e)
-    # completeness: every family and every operation of the core has its define
+    # completeness: every family and every operation of the core has its define; ABI 8 (lane SCHEMA-READER): every
+    # value kind (SCHEMA_VALUE_ARRAY / _DICT included; SCHEMA_VALUE_KINDS is a count, not a kind) and every input bit
     for key, prefix, mirror in (("families", "MEMBER_FAMILY_", "MOJOLEARN_FAMILY_"),
-                                ("abi", "MEMBER_OP_", "MOJOLEARN_OP_")):
+                                ("abi", "MEMBER_OP_", "MOJOLEARN_OP_"),
+                                ("schema", "SCHEMA_VALUE_", "MOJOLEARN_VALUE_"),
+                                ("schema", "SCHEMA_INPUT_", "MOJOLEARN_INPUT_")):
         for name in sorted(values[key]):
+            if name == "SCHEMA_VALUE_KINDS":
+                continue
             if name.startswith(prefix) and mirror + name[len(prefix):] not in defines:
                 problems.append("%s: %s (%s) has no %s%s" % (HEADER, name, SOURCES[key], mirror, name[len(prefix):]))
     # the functions

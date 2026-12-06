@@ -37,20 +37,22 @@ from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MOD
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MEMBER_FAMILY_QUERY,
 )
 from std.collections import Optional
 from core.member_route_resolve import member_route
 from core.member_host_door import (
     member_host_mask, member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named,
-    member_host_outputs, member_host_release, member_host_digest,
+    member_host_outputs, member_host_release, member_host_digest, member_host_free,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_shape, member_host_estimator
 from core.member_schema import schema_find
-from core.member_schema_table import schema_estimator
+from core.member_schema_table import schema_estimator, schema_estimator_name
 from core.member_schema_run import schema_attribute_find, schema_attribute_read, schema_attribute_copy
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
@@ -148,6 +150,24 @@ def named_none() -> SchemaValue:
 def named_numbers(values: List[Float64]) -> SchemaValue:
     """A tuple of numbers (MinMaxScaler's feature_range; core/member_schema_types.mojo SCHEMA_VALUE_NUMBERS)."""
     return SchemaValue(values.copy())
+
+
+def named_array(values: List[Float64], cols: Int) -> SchemaValue:
+    """An ARRAY (ABI 8, spec C5): `values` row-major, `cols` its columns (0: a vector; KMeans' init centres)."""
+    return SchemaValue(SCHEMA_VALUE_ARRAY, values.copy(), cols, List[String]())
+
+
+def named_dict(keys: List[String], values: List[Float64]) -> SchemaValue:
+    """A DICT with text keys (ABI 8, spec C5): `values[k]` of `keys[k]` (KernelDensity's metric_params)."""
+    return SchemaValue(SCHEMA_VALUE_DICT, values.copy(), 0, keys.copy())
+
+
+def named_dict(keys: List[Float64], values: List[Float64]) -> SchemaValue:
+    """A DICT with numeric keys (ABI 8, spec C5: class_weight {label: weight}): the keys then the values."""
+    var both = keys.copy()
+    for k in range(len(values)):  # small-loop(the entries of one dict value)
+        both.append(values[k])
+    return SchemaValue(SCHEMA_VALUE_DICT, both^, 0, List[String]())
 
 
 def named_opt_int(value: Optional[Int]) -> SchemaValue:
@@ -271,13 +291,17 @@ struct Member(Movable):
                 _ = member_call(self.plan.member, MEMBER_OP_FREE, free)
             except:
                 pass  # a destructor cannot raise; the store's generation check refuses any later use
-            member_host_release(self.plan.family, self.state)  # the labels the core kept for it (never raises)
+            # the labels and the schema record the core kept for it (never raises)
+            member_host_free(self.plan.family, self.state)
 
     def family(self) -> Int:
         return self.plan.family
 
     def estimator(self) -> String:
-        """The public class name of this state's kind (the name the refusal texts use)."""
+        """The public class name of this state's kind (the name the refusal texts use): its schema estimator for a
+        state made by name, else the capability mask's rule."""
+        if self.index >= 0:
+            return schema_estimator_name(self.index)
         return member_host_estimator(self.plan.family, self.mask)
 
     def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
@@ -325,6 +349,18 @@ struct Member(Movable):
         var call = MemberCall(self.plan.route, self.state)
         call.x = x
         call.dst = dst
+        member_host_apply(self.plan, operation, call)
+        return call.value
+
+    def call(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix, query: Int) raises -> Float64:
+        """`apply` of a method with a QUERY word (ABI 8, spec C24: predict_log_proba, kneighbors, sample, ...: the
+        base operation with MEMBER_FAMILY_QUERY and `call.block` = query; the schema method's `query`, -1 none)."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.dst = dst
+        if query >= 0:
+            call.flags = MEMBER_FAMILY_QUERY
+            call.block = query
         member_host_apply(self.plan, operation, call)
         return call.value
 

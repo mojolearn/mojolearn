@@ -34,13 +34,16 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
-    MEMBER_IMPORT_DONE,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
 )
+
+#: The caller's part of mojolearn_member_call's flags (ABI 8): the query field, k + 1 in the low 16 bits.
+comptime CAPI_QUERY_MASK = 65535
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
 from core.member_host_door import (
     member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named, member_host_outputs,
-    member_host_release, member_host_labels_restore, member_host_digest,
+    member_host_release, member_host_labels_restore, member_host_digest, member_host_free, member_host_named_refusal,
 )
 from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
 from core.member_route_resolve import member_route, member_route_refusal, member_route_serves
@@ -49,7 +52,9 @@ from core.member_route_rule import (
     MEMBER_ROUTE_MODE_DEFAULT, member_route_devices_mask, member_route_modes_mask,
 )
 from core.member_schema import schema_find
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
+)
 from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy,
 )
@@ -170,7 +175,7 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
         var call = MemberCall(plan.route, state)
         _ = member_call(plan.member, MEMBER_OP_FREE, call)
         capi_named_drop(family, state)
-        member_host_release(family, state)  # the labels the core kept for it (lane CORE-ADMIT)
+        member_host_free(family, state)  # the labels and the schema record the core kept for it
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -258,6 +263,13 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         var fit = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, "mojolearn_member_fit")
         if fit.refusal.byte_length() > 0:
             return _arguments(fit.refusal)
+        # ABI 8: the caller's flags are none (the core sets MEMBER_X_TESTED, MEMBER_W_TESTED, the fit options and
+        # every family-local bit itself); a caller bit is refused in words, never silently cleared (spec Q18,
+        # the orchestrator's decision)
+        if flags != 0:
+            return _arguments("mojolearn_member_fit: flags must be 0 (the core sets a fit's flags itself), got "
+                + String(flags))
+        call.flags = 0
         # Admission (the estimator named by the kind's mask), FIT, then THE LIFETIME RULE: the caller's arrays
         # are borrowed for this call only, so a kind whose fitted state still reads them copies them now. One
         # copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
@@ -296,13 +308,21 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call: " + bad)
+    # ABI 8: `flags` IS the query field (spec C24): k + 1 for the method's query k (mojolearn_estimator_method's
+    # *query), 0 none; every other bit is refused in words (the core sets the rest; spec Q18)
+    if flags < 0 or flags > CAPI_QUERY_MASK:
+        return _arguments("mojolearn_member_call: flags is a method's query + 1 (0 none, at most "
+            + String(CAPI_QUERY_MASK) + "), got " + String(flags))
     try:
         var plan = _plan(family)
         var call = MemberCall(plan.route, state)
         call.x = _view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
         call.y = _view(y, y_rows, y_cols, y_dtype)
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
-        call.flags = flags
+        call.flags = 0
+        if flags > 0:
+            call.flags = MEMBER_FAMILY_QUERY
+            call.block = flags - 1
         member_host_apply(plan, op, call)
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
@@ -613,6 +633,40 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             for k in range(count):  # small-loop(the elements of one tuple value, once per call)
                 elements.append(src[k])
             values.append(SchemaValue(elements^))
+        elif kind == SCHEMA_VALUE_ARRAY or kind == SCHEMA_VALUE_DICT:
+            # ABI 8 (spec C5): an ARRAY is integers[i] elements (numbers[i] its columns, 0 a vector) at tuples[i],
+            # row-major; a DICT is integers[i] entries: text keys joined by "\x1f" in texts[i] and the values at
+            # tuples[i], or (texts[i] NULL) numeric keys: tuples[i] holds n keys then n values. Copied once.
+            if integers == 0 or tuples == 0:
+                return _Named.refused(what + ": " + named[i]
+                    + " is ARRAY / DICT: integers (its size) and tuples (its doubles) must not be NULL")
+            var count = Int(integer_words[i])
+            var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
+            var key_text = 0
+            if kind == SCHEMA_VALUE_DICT and texts != 0:
+                key_text = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]
+            var doubles = count if kind == SCHEMA_VALUE_ARRAY or key_text != 0 else 2 * count
+            if count < 0 or count > 16777216 or (doubles > 0 and at == 0):
+                return _Named.refused(what + ": " + named[i] + " is ARRAY / DICT of size " + String(count)
+                    + " at " + (String("NULL") if at == 0 else String("its doubles")) + " (0 .. 16777216 values)")
+            var columns = Int(number_words[i]) if kind == SCHEMA_VALUE_ARRAY else 0
+            if kind == SCHEMA_VALUE_ARRAY and (columns < 0 or (columns > 0 and count % columns != 0)):
+                return _Named.refused(what + ": " + named[i] + " is an ARRAY of " + String(count)
+                    + " elements in " + String(columns) + " columns")
+            var elements = List[Float64](capacity=doubles)
+            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
+            for k in range(doubles):  # small-loop(the elements of one array / dict value, once per call)
+                elements.append(src[k])
+            var dict_keys = List[String]()
+            if key_text != 0 and count > 0:
+                var joined = _c_text(key_text)
+                var parts = joined.split(chr(31))  # the unit separator joins the keys
+                for k in range(len(parts)):  # small-loop(the keys of one dict value)
+                    dict_keys.append(String(parts[k]))
+                if len(dict_keys) != count:
+                    return _Named.refused(what + ": " + named[i] + " is a DICT of " + String(count)
+                        + " entries with " + String(len(dict_keys)) + " keys")
+            values.append(SchemaValue(kind, elements^, columns, dict_keys^))
         elif kind == SCHEMA_VALUE_INT and integers != 0:
             # INTEGERS STAY INTEGERS (ABI 5): the exact int64, never its float64 view
             values.append(SchemaValue(kind, 0.0, integer_words[i], text^))
@@ -631,6 +685,10 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
             + " values")
     try:
         var index = _estimator_index(name)
+        # ABI 8 (spec C27, C31): a c_pending estimator and an unrouted family are refused before anything else
+        var first = member_host_named_refusal(schema_estimator(index))
+        if first.byte_length() > 0:
+            return _refused(first^)
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, "mojolearn_estimator_new_named")
         if given.refusal.byte_length() > 0:
             return _arguments(given.refusal)
@@ -658,7 +716,7 @@ def _put_or_skip(address: Int, value: Int):
 @export
 def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf: Int, name_cap: Int, count: Int,
                                op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
-                               role: Int) abi("C") -> Int:
+                               role: Int, query: Int) abi("C") -> Int:
     try:
         var e = schema_estimator(_estimator_index(estimator))
         var which = index
@@ -682,6 +740,7 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
         _put_or_skip(output, m.output)
         _put_or_skip(output_dtype, m.output_dtype)
         _put_or_skip(role, m.role)
+        _put_or_skip(query, m.query)  # ABI 8: -1 none; else mojolearn_member_call's flags = query + 1
         return CAPI_OK
     except error:
         return _refused(String(error))

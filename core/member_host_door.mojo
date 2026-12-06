@@ -803,6 +803,22 @@ def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
     return digest^
 
 
+def member_host_named_refusal(e: SchemaEstimator) -> String:
+    """What the C path refuses of schema estimator `e` FIRST, before any argument or parameter is read (spec C27,
+    C31): an estimator the C path does not serve yet, in its own words (`c_pending`), then a family this library has
+    no route row for, in the route's words (core/member_route_resolve.mojo `member_route_refusal`). "" when it is
+    served. Two compares on the success path; once per construction."""
+    if e.c_pending.byte_length() > 0:
+        return e.c_pending.copy()
+    if not e.routed or not member_route_serves(e.family):
+        var refusal = member_route_refusal(e.family, -1, -1, -1)
+        if refusal.byte_length() == 0:
+            refusal = ("NotImplementedError: mojolearn core: the " + member_family_name(e.family) + " member family ("
+                + String(e.family) + ") has no route in this library")
+        return refusal^
+    return String("")
+
+
 def member_host_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
     """A state of schema estimator `index` from named values (moved here from the C library root, lane
     ADAPTER-GEN, so the C and Mojo adapters run one copy). Refuses only what the Python constructor refuses: an
@@ -812,15 +828,8 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
     device of another column is refused in words, at construction: the `device` parameter's stage), in the
     library's numeric mode (`numeric_mode` is checked at its own stage, the fit). Once per construction."""
     var e = schema_estimator(index)
-    # FIRST (spec C27, C31): an estimator the C path does not serve yet, in its own words, then a family this
-    # library has no route row for, in the route's words; before any parameter check
-    if e.c_pending.byte_length() > 0:
-        raise Error(e.c_pending)
-    if not e.routed or not member_route_serves(e.family):
-        var refusal = member_route_refusal(e.family, -1, -1, -1)
-        if refusal.byte_length() == 0:
-            refusal = ("NotImplementedError: mojolearn core: the " + member_family_name(e.family) + " member family ("
-                + String(e.family) + ") has no route in this library")
+    var refusal = member_host_named_refusal(e)
+    if refusal.byte_length() > 0:
         raise Error(refusal)
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
     var packed = schema_words_staged_on(e, keys, values)

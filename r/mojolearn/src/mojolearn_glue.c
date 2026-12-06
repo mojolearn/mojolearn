@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 7,
+ * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 8: array and
+ * dict values, a method's query as mojolearn_member_call's flags; written against ABI 7,
  * libmojolearn_core). Nothing here names an estimator, a parameter, a default, a choice, a word position or an
  * attribute's storage: the estimators are made BY NAME from named values (mojolearn_estimator_new_named, the
  * core's defaults, checks and refusal texts and stages), fitted and called by operation (mojolearn_member_fit /
@@ -267,12 +268,22 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
         out->kinds[i] = (int64_t)INTEGER(kinds)[i];
         out->integers[i] = 0;
         out->tuples[i] = NULL;
-        if (out->kinds[i] == MOJOLEARN_VALUE_NUMBERS) {
-            /* a tuple of numbers: the R double vector as it is (borrowed for the call), its length in integers */
+        if (out->kinds[i] == MOJOLEARN_VALUE_NUMBERS || out->kinds[i] == MOJOLEARN_VALUE_ARRAY) {
+            /* a tuple of numbers, or (ABI 8) an ARRAY: the R double vector as it is (borrowed for the call; R/model.R
+             * hands an array's elements row-major and its column count in numbers[i]), its length in integers */
             SEXP tv = VECTOR_ELT(tuples, i);
-            if (TYPEOF(tv) != REALSXP) Rf_error("mojolearn: %s: a tuple value is a double vector", out->keys[i]);
+            if (TYPEOF(tv) != REALSXP) Rf_error("mojolearn: %s: a tuple / array value is a double vector", out->keys[i]);
             out->tuples[i] = REAL(tv);
             out->integers[i] = (int64_t)XLENGTH(tv);
+            continue;
+        }
+        if (out->kinds[i] == MOJOLEARN_VALUE_DICT) {
+            /* ABI 8: a DICT: its values as a double vector; text keys joined by "\x1f" in texts[i] (n entries), or
+             * texts[i] NA and the vector n keys then n values */
+            SEXP tv = VECTOR_ELT(tuples, i);
+            if (TYPEOF(tv) != REALSXP) Rf_error("mojolearn: %s: a dict value is a double vector", out->keys[i]);
+            out->tuples[i] = REAL(tv);
+            out->integers[i] = out->texts[i] != NULL ? (int64_t)XLENGTH(tv) : (int64_t)(XLENGTH(tv) / 2);
             continue;
         }
         if (out->kinds[i] != MOJOLEARN_VALUE_INT) continue;
@@ -325,20 +336,21 @@ SEXP ml_new_named(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP inte
 
 /* ---- the method of a name (the core's words) ----------------------------------------------------- */
 
-/* c(op, fit_output, inputs, output, output_dtype, role) of `method` of `estimator`; the core refuses an unknown one
- * with Python's AttributeError words. */
+/* c(op, fit_output, inputs, output, output_dtype, role, query) of `method` of `estimator` (query -1: none; ABI 8);
+ * the core refuses an unknown one with Python's AttributeError words. */
 SEXP ml_method(SEXP estimator, SEXP method) {
-    int64_t op = 0, fo = 0, in = 0, out = 0, dt = 0, role = 0;
+    int64_t op = 0, fo = 0, in = 0, out = 0, dt = 0, role = 0, query = -1;
     ML_CHECK("estimator_method", mojolearn_estimator_method(ml_string(estimator, "estimator"),
                                                             ml_string(method, "method"), 0, NULL, 0, NULL, &op, &fo,
-                                                            &in, &out, &dt, &role));
-    SEXP v = PROTECT(Rf_allocVector(INTSXP, 6));
+                                                            &in, &out, &dt, &role, &query));
+    SEXP v = PROTECT(Rf_allocVector(INTSXP, 7));
     INTEGER(v)[0] = (int)op;
     INTEGER(v)[1] = (int)fo;
     INTEGER(v)[2] = (int)in;
     INTEGER(v)[3] = (int)out;
     INTEGER(v)[4] = (int)dt;
     INTEGER(v)[5] = (int)role;
+    INTEGER(v)[6] = (int)query;
     UNPROTECT(1);
     return v;
 }
@@ -387,16 +399,19 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_out
 /* One operation over a fitted state: a rows x (mojolearn_member_outputs columns) R matrix written by the core, or
  * (SCORE) one double. y only for SCORE: class codes when classes > 0, else doubles (a classifier fitted on numeric
  * labels takes the labels themselves). */
-SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes) {
+SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_) {
     ml_handle *h = ml_live(state);
     int64_t op = (int64_t)Rf_asInteger(op_);
+    /* ABI 8: the method's query (ml_method's 7th word; -1 none) travels as mojolearn_member_call's flags = query + 1 */
+    int64_t query = (int64_t)Rf_asInteger(query_);
+    int64_t flags = query >= 0 ? query + 1 : 0;
     int64_t rows, cols, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32;
     ml_matrix_shape(X, &rows, &cols);
     const void *yv = ml_y(y, (int64_t)Rf_asInteger(classes), &ny, &ycols, &y_dtype);
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
         ML_CHECK("score", mojolearn_member_call(h->family, h->state, op, REAL(X), rows, cols, ML_R_MATRIX, yv, ny, ycols,
-                                                y_dtype, NULL, 0, 0, 0, 0, &value));
+                                                y_dtype, NULL, 0, 0, 0, flags, &value));
         return Rf_ScalarReal(value);
     }
     int64_t out_cols = 0, out_dtype = -1;
@@ -406,7 +421,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes) {
     int64_t dst_dtype = 0;
     SEXP out = ml_result(rows, out_cols, out_dtype, &dst_dtype, &dst);
     ML_CHECK("call", mojolearn_member_call(h->family, h->state, op, REAL(X), rows, cols, ML_R_MATRIX, NULL, 0, 0, 0,
-                                           dst, rows, out_cols, dst_dtype, 0, NULL));
+                                           dst, rows, out_cols, dst_dtype, flags, NULL));
     UNPROTECT(1);
     return out;
 }
