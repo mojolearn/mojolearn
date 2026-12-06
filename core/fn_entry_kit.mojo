@@ -6,21 +6,21 @@ generic call's descriptor request (core/function_call.mojo) the same way. Python
   FnArray / fn_array          an array argument: its address, its MEMBER dtype (the call's dtype word for an array
                               taken as given), its rank and extents (the call's SHAPE PACK: SHARED NEED X1 of
                               p3-f4-RESULT.md: int k the rank, ints k+1 .. k+8 the extents)
-  fn_as_f32 / fn_as_f64       the array as C-order float32 / float64 words: BORROWED when it already is, else cast
-                              ONCE over the host's cores (core/admitted_input.mojo, the admission's own cast), the
-                              float64 overflow refused in the admission's one text
+  fn_as_f32                   an array taken as given (image's input: its integer kind matters) as C-order float32
+                              words: BORROWED when it already is, else cast ONCE over the host's cores
+                              (core/admitted_input.mojo, the admission's own cast), the float64 overflow refused in
+                              the admission's one text
   fn_numbers                  a list value lent by address (a number_list / int_list param) as float64 words
+  fn_text                     a TEXT value lent by address (a window spec, a wavelet name, a metric name)
   fn_table_call               one operation of the family's own table (the route row's companion entry)
-  fn_shape_text               a shape as Python prints the tuple: "(3,)", "(2, 3)"
+  fn_widen_u8_i32             a kernel's 0 / 1 bytes as int32 words (until uint8 outputs: SHARED NEED X4)
+  fn_shape_text               a shape as Python prints the tuple (core/tensor_view.mojo `shape_text`)
 
-CARE: every helper runs once per call (or once per array per call); the casts are the admission's parallel row
+CARE: every helper runs once per call (or once per array per call); the casts and the widening are parallel element
 tasks; nothing here loops over elements serially."""
-from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.admitted_input import (
-    admitted_cast_f32_words, admitted_cast_f64, admitted_f64_overflow_refuse, ADMITTED_ALL_FINITE,
-)
+from core.admitted_input import admitted_cast_f32_words, admitted_f64_overflow_refuse
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.tensor_view import shape_text
 from core.host_parallel import host_parallelize
@@ -39,7 +39,6 @@ comptime FN_NONE_INT = -9223372036854775808
 
 comptime FnF32Ptr = MutPointer[Float32, MutUntrackedOrigin]
 comptime FnF64Ptr = MutPointer[Float64, MutUntrackedOrigin]
-comptime FnI64Ptr = MutPointer[Int64, MutUntrackedOrigin]
 comptime FnIntPtr = MutPointer[Int, MutUntrackedOrigin]
 
 
@@ -117,15 +116,6 @@ struct FnF32(Movable):
         self.held = held^
 
 
-struct FnF64(Movable):
-    var address: Int
-    var held: List[Float64]
-
-    def __init__(out self, address: Int, var held: List[Float64]):
-        self.address = address
-        self.held = held^
-
-
 def fn_as_f32(x: FnArray) raises -> FnF32:
     """`x` as C-order float32 words: the caller's buffer when it is float32 (the door borrows a C-order float32
     array), else ONE cast over the host's cores (the admission's `admitted_cast_f32_words`), the float64 overflow
@@ -147,23 +137,6 @@ def fn_as_f32(x: FnArray) raises -> FnF32:
     return FnF32(address, held^)
 
 
-def fn_as_f64(x: FnArray) raises -> FnF64:
-    """`x` as C-order float64 words: borrowed when float64, else widened once over the host's cores."""
-    if x.dtype == FN_F64:
-        return FnF64(x.address, List[Float64]())
-    var item = fn_item_bytes(x.dtype)
-    if item == 0:
-        raise Error("TypeError: mojolearn core: an array of dtype code " + String(x.dtype) + " is not accepted "
-            + "(float32, float64, int32, int64 and uint8 arrays are)")
-    var n = x.count()
-    var held = List[Float64](unsafe_uninit_length=max(n, 1))
-    if n > 0:
-        admitted_cast_f64(x.address, item, item, n, 1, item, fn_cast_kind(x.dtype),
-                          FnF64Ptr(unsafe_from_address=Int(held.unsafe_ptr())))
-    var address = Int(held.unsafe_ptr())
-    return FnF64(address, held^)
-
-
 def fn_numbers(address: Int, count: Int) -> List[Float64]:
     """A list value the call lends by address (float64 words; a param's None: address 0, an empty list)."""
     var out = List[Float64](capacity=max(count, 0))
@@ -173,12 +146,6 @@ def fn_numbers(address: Int, count: Int) -> List[Float64]:
     for k in range(count):  # small-loop(one list value's elements: a per-axis parameter or a coefficient table)
         out.append(src[k])
     return out^
-
-
-@always_inline
-def fn_f64_of(q: FnIntPtr, slot: Int) -> Float64:
-    """An int slot read as the float64 bits it holds (a float word packed into an int slot)."""
-    return bitcast[DType.float64](Int64(q[slot]))
 
 
 def fn_table_call(call_address: Int, operation: Int, addresses: List[Int], ints: List[Int],
