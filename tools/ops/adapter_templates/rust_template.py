@@ -125,8 +125,8 @@ RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mo
                  "mojolearn_estimator_attribute_shape", "mojolearn_estimator_result",
                  "mojolearn_estimator_get_param_items", "mojolearn_estimator_describe", "mojolearn_result_count",
                  "mojolearn_result_name",
-                 # ABI 11 (lane W2-GEN T-CR)
-                 "mojolearn_estimator_class"]
+                 # ABI 11 (lane W2-GEN T-CR; AUDIT-W2-GEN: a RESULT's warnings)
+                 "mojolearn_estimator_class", "mojolearn_result_notice"]
 
 
 def rust_ident(name, where):
