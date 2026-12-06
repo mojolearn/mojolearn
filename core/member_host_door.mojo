@@ -168,8 +168,10 @@ from core.member_schema_types import (
     SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_ESTIMATOR, SCHEMA_PARAM_GRID,
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
-    SCHEMA_DTYPE_TEXT, SchemaAttribute,
+    SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT,
 )
+from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
+from core.member_schema_text import schema_float_repr
 from core.member_schema_table import schema_estimator, SCHEMA_ESTIMATOR_COUNT
 from core.device_route import DEVICE_INSTALL
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
@@ -495,6 +497,110 @@ def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValu
     return False
 
 
+def _cw_key_is(value: SchemaValue, key: Int, table: MemberLabels, c: Int, coded: Bool) raises -> Bool:
+    """Python's dict lookup `class_weight[cls]`: key `key` of the DICT `value` equals class c (a numeric key: 1 ==
+    1.0; a text key: the same str; a str never equals a number). `coded`: the fit's classes are codes 0 .. k-1."""
+    if len(value.keys) > 0:
+        if coded or not table.is_text():
+            return False
+        var one = table.text_item(c)
+        _ = one.pop()  # its NUL
+        var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(one.unsafe_ptr())),
+                        length=len(one))
+        var text = String(from_utf8=span)
+        _ = len(one)  # read through the span above
+        return value.keys[key] == text
+    var k = value.numbers[key]
+    if coded:
+        return k == Float64(c)
+    if table.is_text():
+        return False
+    if table.dtype == MEMBER_I64:
+        var whole = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[c]
+        return k == k and k > -9007199254740992.0 and k < 9007199254740992.0 and k == Float64(Int(whole))
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table.address())[c] == k
+
+
+def _cw_class_repr(table: MemberLabels, c: Int, coded: Bool) raises -> String:
+    """Class c as scikit-learn's absent-key words print it (`np.array(unweighted).tolist()`): an int, a float's repr,
+    or a str's repr. Refusal path only."""
+    if coded:
+        return String(c)
+    if table.is_text():
+        var one = table.text_item(c)
+        _ = one.pop()
+        var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(one.unsafe_ptr())),
+                        length=len(one))
+        var text = String(from_utf8=span)
+        _ = len(one)
+        return schema_repr_text(text)
+    if table.dtype == MEMBER_I64:
+        return String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table.address())[c]))
+    var v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=table.address())[c]
+    if v == v and v > -9.2e18 and v < 9.2e18 and v == Float64(Int(v)):
+        return String(Int(v))  # scikit-learn lists int(c) of an integral class (class_weight.py:105-106)
+    return schema_float_repr(v)
+
+
+def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: List[MemberLabels], labelled: Bool,
+                        count: Int, mut options: List[Float64]) raises:
+    """A DICT class_weight packed as a fit option (audit-p3-m-trees SN3; the reader packed MEMBER_CW_DICT at its option
+    word): the dict's keys matched to THIS fit's `count` classes (the encoded labels `fit_classes` of a labelled fit,
+    else codes 0 .. count-1), as bindings/class_weight_boundary_unpack.mojo:64-100 matches them: a class no key names
+    weighs 1.0; a key naming no class is refused only when some class is left unweighted
+    (core/class_weight_plan.mojo `class_weight_dict_refused`, scikit-learn's words). Writes after the option word:
+    [k, all-one, k weights in class order] (core/forest_member_run.mojo FM_OPTION_CW_TABLE). One pass over the
+    estimator's params per fit; the table only for a state given a dict (k compares per key)."""
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
+        ref p = e.params[j]
+        if p.pack != SCHEMA_PACK_FIT_OPTION or j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
+            continue
+        ref value = readv.finals[j]
+        var coded = not labelled or len(fit_classes) == 0
+        # the fit's classes (a copy of a handful of words, once per fit given a dict class_weight only)
+        var table = fit_classes[0].copy() if not coded else MemberLabels(MEMBER_F64, List[UInt64]())
+        var n = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
+        var first = 0 if len(value.keys) > 0 else n
+        var weights = List[Float64](length=count, fill=1.0)
+        var named = List[Bool](length=count, fill=False)
+        var unknown = 0
+        for key in range(n):  # small-loop(the dict's keys, once per fit)
+            var found = False
+            for c in range(count):  # small-loop(the fit's classes)
+                if _cw_key_is(value, key, table, c, coded):
+                    weights[c] = value.numbers[first + key]
+                    named[c] = True
+                    found = True
+                    break
+            if not found:
+                unknown += 1
+        var unweighted = 0
+        for c in range(count):  # small-loop(the fit's classes)
+            if not named[c]:
+                unweighted += 1
+        if class_weight_dict_refused(unknown, unweighted):
+            var listed = String("[")
+            var shown = 0
+            for c in range(count):  # small-loop(the unweighted classes, refusal words only)
+                if not named[c]:
+                    listed += (", " if shown > 0 else "") + _cw_class_repr(table, c, coded)
+                    shown += 1
+            # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's: no class word in the text)
+            raise Error(class_weight_absent_words(listed + "]"))
+        var all_one = True
+        for c in range(count):  # small-loop(the fit's classes)
+            all_one = all_one and weights[c] == 1.0
+        var at = p.index + 1
+        while len(options) < at + 2 + count:  # small-loop(the table's option words, once per fit)
+            options.append(0.0)
+        options[at] = Float64(count)
+        options[at + 1] = 1.0 if all_one else 0.0
+        for c in range(count):  # small-loop(the fit's classes)
+            options[at + 2 + c] = weights[c]
+        _ = table.dtype  # read through its address by `_cw_key_is` above
+        return
+
+
 def _partial_table_kept(mut classes: List[MemberLabels], mut kept: MemberFitKept):
     """A first partial_fit's class table into `kept` AT ONCE (AUDIT M-NB: Python's classes_ stand when the batch or the
     member then refuses); nothing for a later call (its table is the record's, empty here). Once per partial_fit."""
@@ -777,6 +883,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(0.0)
         for k in range(len(record.fit_words)):  # small-loop(the constructor's fit option words)
             options[k] = options[k] + record.fit_words[k]
+    if named >= 0 and len(record.fit_words) > 0 and call.classes > 0:
+        # a DICT class_weight (audit-p3-m-trees SN3): its keys matched to THIS fit's classes, the table after its
+        # option word (one pass over the estimator's params; nothing for a state without a dict class_weight)
+        _class_weight_table(e, named_read, classes, labels, call.classes, options)
     if named >= 0 and e.classes_option >= 0 and call.classes > 0:
         # spec C42 (C33's data_words): the class count of a labelled fit into its fit option word (HighlyVariable-
         # Genes' batch count); the member's reading of it is pass 2's

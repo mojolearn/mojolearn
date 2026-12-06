@@ -867,6 +867,24 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     (`int_code`; `min_code`), its str (`text_of_any`) or its truthiness (`truthy_otherwise`). True when refused."""
     if value.kind == SCHEMA_VALUE_NONE:
         return False
+    if value.kind == SCHEMA_VALUE_DICT and p.pack == SCHEMA_PACK_FIT_OPTION:
+        # A DICT class_weight packed as a FIT OPTION (the trees' class_weight={...}; audit-p3-m-trees SN3, lane
+        # W1C-CORE): each weight admitted now as the door's ClassWeightInputs admits it (finite, nonnegative), the
+        # option word = MEMBER_CW_DICT; its keys are matched to the fit's classes at the fit, after the labels are
+        # encoded (core/member_host_door.mojo `_class_weight_table`: [k, all-one, k weights] after this word)
+        var n = len(value.keys)
+        var first = 0
+        if n == 0:
+            n = len(value.numbers) // 2  # numeric keys: n keys then n values
+            first = n
+        for k in range(n):  # small-loop(the dict's weights, once per construction / stage)
+            if first + k < len(value.numbers):
+                var w = value.numbers[first + k]
+                if not (w == w and w >= 0.0 and w < _infinity()):
+                    # the door's words (core/class_weight_plan.mojo `class_weight_value`, the one text)
+                    return _refuse(validate, "class weights must be finite nonnegative real numbers")
+        _put(e, p, sink, Float64(MEMBER_CW_DICT), Int64(MEMBER_CW_DICT))
+        return False
     if value.kind == SCHEMA_VALUE_DICT or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_NUMBERS:
         # a dict / array a kind text accepted (RandomForest class_weight={...}): no code, and this reading packs
         # nothing for it, so the C path refuses it in words instead of ignoring it (lane AUDIT-READER; spec C5's
