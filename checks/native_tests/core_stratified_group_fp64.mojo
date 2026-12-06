@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
-"""StratifiedGroupKFold's group-fold plan under its explicit fused FP64
-policy, moved from test_stratified_group_fp64_identity.py (2026-11-14; the
-whole file).
+"""StratifiedGroupKFold's group-fold plan under its explicit FP64 policy,
+moved from test_stratified_group_fp64_identity.py (2026-11-14; the whole
+file). The policy is scikit-learn 1.9.1's arithmetic since oracle-1
+(2026-12-05): each square rounded on its own and then summed (np.std), and
+`_find_best_fold`'s np.isclose tie; the fused fma it pinned before picked
+other folds than scikit-learn (oracle_model_selection g20_k4).
 
 The split door (bindings/msel_split_door.mojo msel_strat_group_split, no
 shuffle) encodes the classes by first appearance, counts the group x class
@@ -13,8 +16,9 @@ on the host (strat_group_plan_i32). The independent oracle is the former
 test's `_reference_group_plan`, written here on its own: groups ordered by
 descending class-count deviation (stable), each placed in the fold whose
 mean per-class deviation of the normalized fold distribution is smallest,
-ties to the smaller fold size and then the lower fold; every deviation sums
-squares by fma(delta, delta, total) in binary64.
+a score within np.isclose of the best (rtol 1e-5, atol 1e-8) taken when its
+fold is smaller, then the lower fold; every deviation sums squares rounded
+on their own (`pinned_mul_f64`, never fused) in binary64.
 
 Cases (fixture, rows, groups, folds): (base, 600, 23, 3), (wide, 600, 23,
 3), (ties, 600, 23, 3), (hashed, 600, 23, 3), (base, 577, 17, 4), (base,
@@ -28,7 +32,8 @@ from checks.native_tests.kit import upload
 from std.sys.compile import is_defined
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
-from std.math import fma, sqrt
+from std.math import sqrt
+from checks.numerics import pinned_mul_f64
 from std.memory import bitcast
 from core.hotpath_impl_rows import group_class_counts_i32, strat_group_plan_i32
 from max.gpu.host import DeviceContext
@@ -106,7 +111,7 @@ def _deviation(values: List[Float64]) -> Float64:
     var total = Float64(0)
     for v in values:
         var delta = v - mean
-        total = fma(delta, delta, total)
+        total = total + pinned_mul_f64(delta, delta)
     return sqrt(total / Float64(len(values)))
 
 
@@ -152,7 +157,8 @@ def oracle_plan(enc: List[Int32], k: Int, groups: List[Int32], m: Int, folds: In
                     col[j] = Float64(v) / Float64(counts[c])
                 score += _deviation(col)
             score = score / Float64(k)
-            if best < 0 or score < best_score or (score == best_score and sizes[f] < sizes[best]):
+            var close = best >= 0 and abs(score - best_score) <= 1e-8 + 1e-5 * abs(best_score)
+            if best < 0 or score < best_score or (close and sizes[f] < sizes[best]):
                 best = f
                 best_score = score
         assignment[g] = best
@@ -168,7 +174,7 @@ def check_plan(c: StratCase, enc: List[Int32], k: Int, groups: List[Int32], nati
     require(len(native) == c.groups, tag + ": plan extent")
     for g in range(c.groups):
         require(Int(native[g]) == want[g], tag + ": group " + String(g) + " fold " + String(native[g])
-                + ", the fused FP64 oracle says " + String(want[g]))
+                + ", the FP64 oracle says " + String(want[g]))
     var seen = List[Int](length=c.rows, fill=0)
     for f in range(c.folds):
         for i in range(c.rows):
