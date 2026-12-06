@@ -16,7 +16,7 @@ It prints `mojo_api_smoke: PASS` and exits 0, or raises with the failed claim.
 """
 from std.math import sqrt, nan
 from std.collections import Optional
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_FFT
 from mojo_api.member import Member
 from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
@@ -240,8 +240,9 @@ def unrouted_case() raises:
     var words: List[Float64] = [0.0]
     var text = String("")
     try:
-        # Ensemble (39): unrouted on every column after pass 2 (Gbdt routes on the CPU column; afam2-c item 6)
-        var member = Member(MEMBER_FAMILY_ENSEMBLE, words)
+        # Fft (61): a pass-3 family with no member yet, so no route on any column (Ensemble (39), used here
+        # before, is routed since ABI 9; move this to another unrouted family when lane F-FFT lands)
+        var member = Member(MEMBER_FAMILY_FFT, words)
         _ = member.state
     except error:
         text = String(error)
