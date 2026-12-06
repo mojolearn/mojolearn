@@ -2758,6 +2758,43 @@ def _rp_pool(slot: _Slot, call: _Call, k: Int, words: Int) raises -> Int:
     return kept
 
 
+def _rp_lazy_inverse(slot: _Slot, call: _Call, kc: Int, d: Int) raises:
+    """THE KEPT PSEUDO-INVERSE of a state fitted (or imported) without inverse_components_ (orchestrator's decision,
+    2026-12-06): made at the state's first inverse_transform into block 1 (the room a compute_inverse_components=True
+    fit fills; empty until then) by the entry's XD_RP_PROJECT word 3 (x_decomp/rp_owner.mojo `rp_project_run`
+    `pinv`: the fit's `kit_pinv_rows`, same routine and order, from the components' words or their pool copy), and
+    kept until the state's refit, import or free (each rebuilds `blocks`; components_ changes in no other way: the
+    Python door freezes the public components_ array at that first call, bindings/member_xdecomp_boundary_door.mojo
+    `rp_public_query`, and an assigned one is a hold miss, a new state). Scalars word 3 stays 0, so a save and the
+    fitted digest carry no inverse block (`_export_rp`). TWO THREADS on one state: the fill is published under the
+    store's lock, first one kept (the other's words are dropped: the same bits), and a call reads block 1 only after
+    this returns, when it is filled and never replaced until a refit. Per inverse call on such a state: one lock and
+    one compare; the routine runs once per fitted state."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var filled = False
+    shared_slot_lock(lock)
+    try:
+        filled = len(slot[].blocks[1]) == d * kc
+    finally:
+        shared_slot_unlock(lock)
+    if filled:
+        return
+    var words = List[Float32](length=d * kc, fill=Float32(0.0))
+    var pool = _rp_pool(slot, call, 0, kc * d)
+    # X is not read (word 3 = RP_PROJECT_PINV): the components' address fills the never-null X word, 0 rows
+    var request = RPProjectRequest(_address(slot, 0), _address(slot, 0), Int(words.unsafe_ptr()), 0, kc, d,
+        RP_PROJECT_PINV, pool, -1)
+    _ = rp_project_call(call[].route.entry, request)
+    shared_slot_lock(lock)
+    try:
+        if len(slot[].blocks[1]) != d * kc:
+            swap(slot[].blocks[1], words)   # the state keeps these words; `words` leaves holding the empty room
+    finally:
+        shared_slot_unlock(lock)
+    _ = len(words)
+
+
 def _query_rp(slot: _Slot, call: _Call, inverse: Bool) raises:
     """`rp_project`: transform (X components_^T, the tiled projection of an
     admitted X) or inverse_transform (X inverse_components_^T)."""
@@ -2779,12 +2816,13 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
     var rows = held.n
     var kc = slot[].count
     var d = slot[].features
-    # inverse_transform of a state without inverse_components_ (compute_inverse_components=False; Andrew 2026-12-06,
-    # scikit-learn's `inverse_transform` computes `_compute_inverse_components()` per call and keeps nothing): the
-    # product with the pseudo-inverse of components_, made in the same entry call from the components block
-    # (x_decomp/rp_owner.mojo `rp_project_run` `pinv`: the fit's `kit_pinv_rows`, the same routine and order, so
-    # the words a compute_inverse_components=True fit stores). Before, this was refused
-    # ("inverse_transform needs compute_inverse_components=True"). A state that holds the inverse reads it as before.
+    # inverse_transform of a state without inverse_components_ (compute_inverse_components=False; Andrew 2026-12-06:
+    # do what scikit-learn does, which computes `_compute_inverse_components()` on the fly): the pseudo-inverse of
+    # components_ is made at the FIRST such call and kept with the fitted state (`_rp_lazy_inverse`; orchestrator's
+    # decision 2026-12-06, AGENTS.md Care: hoist what does not change across calls), so later calls pay one lock and
+    # one compare. Every inverse_transform then takes the stored inverse's product, so its bits are the bits of a
+    # compute_inverse_components=True fit's inverse_transform (same pseudo-inverse routine and order, same product).
+    # Before 2026-12-06 this was refused ("inverse_transform needs compute_inverse_components=True").
     var pinv = inverse and slot[].scalars[3] == 0.0
     if inverse:
         decomp_gemm_check(call[].x.cols, kc)
@@ -2793,7 +2831,9 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
     var width = d if inverse else kc
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
-    var k = 1 if inverse and not pinv else 0
+    if pinv:
+        _rp_lazy_inverse(slot, call, kc, d)
+    var k = 1 if inverse else 0
     var pool = _rp_pool(slot, call, k, kc * d)
     # The door's route (bindings/rp_native_door.mojo `rp_project`, lane typed-core-L5 wave 4): a densified
     # sparse X (MEMBER_X_FROM_SPARSE) takes the plain product; a host X its caller did not test
@@ -2802,8 +2842,7 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
     var sparse_input = (call[].flags & MEMBER_X_FROM_SPARSE) != 0
     var untested = (call[].flags & MEMBER_X_UNTESTED) != 0 and not inverse and held.x >= 0
     var request = RPProjectRequest(held.x if held.x >= 0 else 0, _address(slot, k), call[].dst.data, rows,
-        call[].x.cols, width, RP_PROJECT_PINV if pinv else rp_project_tiled(inverse, sparse_input, untested), pool,
-        _pool_of(held))
+        call[].x.cols, width, rp_project_tiled(inverse, sparse_input, untested), pool, _pool_of(held))
     if rp_project_call(call[].route.entry, request) != 0:
         if untested:
             # the entry wording of a deferred test (core/member_abi.mojo MEMBER_X_UNTESTED): the caller's

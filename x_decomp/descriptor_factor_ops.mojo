@@ -156,9 +156,9 @@ def xd_factor_op[E: Exec, D: RDev, RES: Bool, X: DecompDev](op: Int, a: List[Int
         var matrix = xd_f32(a[1])
         var rows = xd_dim(p[2])
         var dst = xd_f32(a[2])
-        # word 3: 0 = plain product, 1 = tiled, 2 = tiled and X not yet tested finite, 3 = plain product with the
-        # pseudo-inverse of the matrix (the components; Andrew 2026-12-06, inverse_transform without
-        # compute_inverse_components)
+        # word 3: 0 = plain product, 1 = tiled, 2 = tiled and X not yet tested finite, 3 = no product: the
+        # pseudo-inverse of the matrix (the components) into dst (inverse_transform without
+        # compute_inverse_components, made once per fitted state; Andrew 2026-12-06)
         return rp_project_run[E, D, RES, X](x, m, d, matrix, rows, p[3] == 1 or p[3] == 2, dst, p[4], p[3] == 2,
                                             p[5], p[3] == 3)
     raise Error("x_decomp native ABI: not a factor operation " + String(op))

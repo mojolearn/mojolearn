@@ -344,9 +344,9 @@ static void smoke_fam2e(void) {
         {"NMF", 3, {"n_components", "random_state", "max_iter"}, {FAM2E_I, FAM2E_I, FAM2E_I}, {2, 0, 50},
          {NULL, NULL, NULL}, 1, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         /* compute_inverse_components=True: inverse_components_ is served only with it (inverse_transform without it
-         * computes the pseudo-inverse per call since 2026-12-06, core/xdecomp_member.mojo `_query_rp_rows`, as
-         * scikit-learn does); the digest of a state without it (2 blocks) is the generic conformance digest's
-         * (lane cfix-e) */
+         * computes the pseudo-inverse at its first call and keeps it unsaved since 2026-12-06,
+         * core/xdecomp_member.mojo `_rp_lazy_inverse`, as scikit-learn computes it); the digest of a state without
+         * it (2 blocks) is the generic conformance digest's (lane cfix-e) */
         {"GaussianRandomProjection", 3, {"n_components", "random_state", "compute_inverse_components"},
          {FAM2E_I, FAM2E_I, FAM2E_B}, {2, 5, 1}, {NULL, NULL, NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         {"SparseRandomProjection", 3, {"n_components", "random_state", "compute_inverse_components"},

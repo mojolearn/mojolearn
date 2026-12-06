@@ -2643,8 +2643,8 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
     var mode = decomp_attr(model, fields, "numeric_mode_")
     var entries = decomp_entries_routed(model, fields, mode, context)
     # inverse_transform without inverse_components_ (Andrew 2026-12-06, scikit-learn's `inverse_transform`: the
-    # pseudo-inverse of components_ computed on the fly, per call, nothing kept): the member makes it from the
-    # components block (core/xdecomp_member.mojo `_query_rp_rows`), so the hold reads what transform's reads.
+    # pseudo-inverse of components_): the member makes it from the components block at the state's first such call
+    # and keeps it (core/xdecomp_member.mojo `_rp_lazy_inverse`), so the hold reads what transform's reads.
     # Before, this refused ("inverse_transform needs compute_inverse_components=True"). One field read per call.
     var pinv = inverse and py_get(fields, "inverse_components_") is None
     if not inverse:
@@ -2661,8 +2661,11 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
     # the pseudo-inverse's rows are components_'s columns (n_features_in_).
     var matrix_key = String("inverse_components_") if inverse and not pinv else String("_rp_components")
     var matrix = py_get(fields, PythonObject(matrix_key))
-    if (held.plan.route.flags & XDECOMP_ROUTE_POOL) != 0:
-        _query_freeze(matrix)  # the member uploads it once and keeps the copy (`_rp_pool`)
+    if pinv or (held.plan.route.flags & XDECOMP_ROUTE_POOL) != 0:
+        # the member uploads it once and keeps the copy (`_rp_pool`); with `pinv` it also keeps the pseudo-inverse
+        # made from these words (`_rp_lazy_inverse`), so they are frozen on every route (THE READ-ONLY RULE: an
+        # in-place write would leave the kept inverse stale; assigning components_ is a hold miss and refills it)
+        _query_freeze(matrix)
     var width = Int(py=matrix.shape[1]) if pinv else Int(py=matrix.shape[0])
     var m = admitted.rows
     var out = decomp_f32(Python.tuple(m, width), context)

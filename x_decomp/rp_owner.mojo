@@ -130,29 +130,31 @@ def rp_project_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     # `x_dev` (lane vdf-scope-neural3): X's resident pool id (a fold taken on the device by the member store,
     # x_decomp/member_store.mojo; the caller owns it, so it is not in this kit's ledger), or -1 for the host X.
     # The same words in the same order either way; the tiled projection reads the id in place (no upload).
-    # `pinv` (Andrew 2026-12-06: inverse_transform without compute_inverse_components, as scikit-learn's
-    # `inverse_transform` computes `_compute_inverse_components()` per call and keeps nothing): `matrix` is the
-    # COMPONENTS (d x rows: n_components x n_features; `matrix_dev` their pool id), and the product is
-    # X (m x d) times pinv(components)^T, the pseudo-inverse made here by the fit's own routine and order
-    # (x_decomp/decomp_owner_kit.mojo `kit_pinv_rows`: C^T (C C^T)^-1 through the LU solve of the Gram, on this
-    # binding's kit), so it holds the words a compute_inverse_components=True fit stores as inverse_components_.
-    # Never tiled.
+    # `pinv` (Andrew 2026-12-06: inverse_transform without compute_inverse_components; audit-decisions: the
+    # orchestrator's decision, computed ONCE per fitted state and kept, not per call): no product. `matrix` is the
+    # COMPONENTS (d x rows: n_components x n_features; `matrix_dev` their pool id) and `out_buf` receives their
+    # pseudo-inverse (rows x d), made by the fit's own routine and order (x_decomp/decomp_owner_kit.mojo
+    # `kit_pinv_rows`: C^T (C C^T)^-1 through the LU solve of the Gram, on this binding's kit), so it holds the words
+    # a compute_inverse_components=True fit stores as inverse_components_; X (`x`, `m`) is not read. The member
+    # keeps them (core/xdecomp_member.mojo `_rp_lazy_inverse`) and every inverse_transform then takes the product
+    # below with them, as with a stored inverse.
     if x_dev >= 0 and (not RES or unchecked):
         raise Error("x_decomp_rp_project: a resident X needs a GPU binding and an admitted (tested) X")
-    if pinv and tiled:
-        raise Error("x_decomp_rp_project: the pseudo-inverse product is never tiled")
+    if pinv and (tiled or x_dev >= 0):
+        raise Error("x_decomp_rp_project: the pseudo-inverse is made alone, from the components only")
     var kit = RKit[E, D, RES]()
     try:
-        var a = kit.add(Int(x) if x_dev < 0 else 0, x_dev, m, d)
         var resident = -1
         comptime if RES:
             resident = matrix_dev
-        var b: Int
         if pinv:
             var components = kit.add(Int(matrix), resident, d, rows)
-            b = kit_pinv_rows[E, D, RES, X](kit, components)   # rows x d: the inverse_components_ words
-        else:
-            b = kit.add(Int(matrix), resident, rows, d)
+            var inv = kit_pinv_rows[E, D, RES, X](kit, components)   # rows x d: the inverse_components_ words
+            kit.copy_out(inv, out_buf, rows * d)
+            kit.close()
+            return 0
+        var a = kit.add(Int(x) if x_dev < 0 else 0, x_dev, m, d)
+        var b = kit.add(Int(matrix), resident, rows, d)
         comptime if RES:
             if tiled:
                 var c = kit.device_output(m, rows)

@@ -38,8 +38,10 @@ def rp_check_features(width: Int, fitted: Int, name: String) raises:
         raise Error("X has " + String(width) + " features, but " + name + " is expecting " + String(fitted))
 
 
-#: XD_RP_PROJECT word 3 (x_decomp/descriptor_schema.mojo): the plain product with the PSEUDO-INVERSE of the matrix
-#: (the components), made in the entry (inverse_transform without compute_inverse_components; Andrew 2026-12-06).
+#: XD_RP_PROJECT word 3 (x_decomp/descriptor_schema.mojo): no product; the PSEUDO-INVERSE of the matrix (the
+#: components) written to dst, made in the entry once per fitted state and kept by the member
+#: (inverse_transform without compute_inverse_components; Andrew 2026-12-06; core/xdecomp_member.mojo
+#: `_rp_lazy_inverse`).
 comptime RP_PROJECT_PINV = 3
 
 

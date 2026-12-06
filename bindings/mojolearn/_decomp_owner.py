@@ -114,8 +114,11 @@ class _RandomProjection(_DeviceDoor, _Base):
 
         With ``compute_inverse_components=True`` the pseudo-inverse stored at
         fit (``inverse_components_``) is used; otherwise it is computed from
-        ``components_`` on each call and not kept, as scikit-learn does. Both
-        give the same values.
+        ``components_`` at the first call and kept for later calls until the
+        next fit (it is not saved with the model and not exposed as
+        ``inverse_components_``). Both give the same values. After that first
+        call ``components_`` is read-only; assigning a new array to it is
+        allowed and the pseudo-inverse is computed again.
 
         Parameters
         ----------
@@ -146,7 +149,7 @@ class GaussianRandomProjection(_RandomProjection):
     compute_inverse_components : bool, default False
         Compute ``inverse_components_`` (the pseudo-inverse of the
         components) in ``fit`` and keep it for ``inverse_transform``;
-        without it ``inverse_transform`` computes it on each call. Raises
+        without it ``inverse_transform`` computes it at its first call. Raises
         ValueError if the components are rank deficient.
     random_state : int or None, default None
         Seed of mojolearn's counter-based random generator; None means 0.
@@ -213,7 +216,7 @@ class SparseRandomProjection(_RandomProjection):
     compute_inverse_components : bool, default False
         Compute ``inverse_components_`` (the pseudo-inverse of the
         components) in ``fit`` and keep it for ``inverse_transform``;
-        without it ``inverse_transform`` computes it on each call. Raises
+        without it ``inverse_transform`` computes it at its first call. Raises
         ValueError if the components are rank deficient.
     random_state : int or None, default None
         Seed of mojolearn's counter-based random generator; None means 0.
