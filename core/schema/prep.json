@@ -75,7 +75,16 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "center_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Per-column median, or None when ``with_centering=False``."},
         {"name": "scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-column scale, or None when ``with_scaling=False``."}
-      ]
+      ],
+      "digest": {
+        "note": "spec C45 (lane AUDIT-STATE): Python's digest_ of RobustScaler is its public fitted attributes (no save schema; no EXTRA row; docs/api/DIGEST_FIELDS.md), as bindings/prep_public_member_door.mojo `_robust_pack_views` publishes them: center_ / scale_ float32 views (d,) of the CENTER / SCALE blocks, None (not hashed) when the block is 1 x 0 (with_centering / with_scaling False: NEW words 1 / 2, core/prep_member.mojo), numeric_mode_ the answered mode text (bindings/scaler_lifecycle_unpack.mojo `scaler_requested_mode`), n_features_in_ the int SCALARS[0]; feature_names_in_ is popped at fit.",
+        "members": [
+          {"name": "center_", "attribute": "center_", "form": "vector", "when": {"words": [1]}},
+          {"name": "n_features_in_", "attribute": "n_features_in_", "form": "scalar"},
+          {"name": "numeric_mode_", "text_of": "mode"},
+          {"name": "scale_", "attribute": "scale_", "form": "vector", "when": {"words": [2]}}
+        ]
+      }
     },
     {
       "name": "MaxAbsScaler",
@@ -119,7 +128,17 @@
         {"name": "n_samples_seen_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of rows seen in fit."},
         {"name": "max_abs_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Per-column maximum absolute value."},
         {"name": "scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-column divisor (``max_abs_``, with zeros replaced by one)."}
-      ]
+      ],
+      "digest": {
+        "note": "spec C45 (lane AUDIT-STATE): Python's digest_ of MaxAbsScaler is its public fitted attributes (no save schema; no EXTRA row; docs/api/DIGEST_FIELDS.md), as bindings/prep_maxabs_public_door.mojo `_maxabs_pack_views` publishes them at fit: max_abs_ / scale_ float32 views (d,) of the MAX_ABS (FAMILY) / SCALE blocks (1 x d, core/prep_member.mojo), n_features_in_ the int SCALARS[0], n_samples_seen_ the int SCALARS[1] (always an int: Int(scalars[1])), numeric_mode_ the answered mode text; feature_names_in_ is popped at fit.",
+        "members": [
+          {"name": "max_abs_", "attribute": "max_abs_", "form": "vector"},
+          {"name": "n_features_in_", "attribute": "n_features_in_", "form": "scalar"},
+          {"name": "n_samples_seen_", "pack": "I64", "items": [{"block": "SCALARS", "at": 1}]},
+          {"name": "numeric_mode_", "text_of": "mode"},
+          {"name": "scale_", "attribute": "scale_", "form": "vector"}
+        ]
+      }
     },
     {
       "name": "Binarizer",
