@@ -71,6 +71,7 @@
           "refuse_when": [
             {"param": "kernel", "not_in": ["poly", "sigmoid"], "if": "differs_from_default", "text": "NotImplementedError: mojolearn SVC: coef0={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly' and kernel='sigmoid'"}
           ],
+          "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted."
@@ -79,6 +80,7 @@
           "name": "C", "type": "number", "default": 1.0, "pack": {"word": 6},
           "finite_text": "mojolearn SVC: C must be finite, got {repr_float} (DEVIATION 636)",
           "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVC: C must be positive, got {repr_float}"},
+          "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "Regularization: the penalty of a misclassified row, positive and finite."
@@ -87,6 +89,7 @@
           "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 7},
           "finite_text": "mojolearn SVC: tol must be finite, got {repr_float} (DEVIATION 636)",
           "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVC: tol must be positive, got {repr_float}"},
+          "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "Tolerance of the stopping criterion, positive and finite."
@@ -96,6 +99,7 @@
           "finite_text": "mojolearn SVC: cache_size is the prediction buffer here (DEVIATION 871) and must be a positive finite MiB, got {repr_float}",
           "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVC: cache_size is the prediction buffer here (DEVIATION 871) and must be a positive finite MiB, got {repr_float}"},
           "nan_refused": true,
+          "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "The prediction buffer in MiB; it does not affect training."
@@ -104,6 +108,7 @@
           "name": "max_iter", "type": "number", "truncate": true, "default": -1, "pack": {"word": 9},
           "min": {"value": -1, "inclusive": true, "text": "mojolearn SVC: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
           "excluded": {"values": [0], "text": "mojolearn SVC: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
+          "text_read": "int",
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
           "doc": "A positive cap on the solver's iterations, or -1 for no limit."
@@ -111,6 +116,7 @@
         {
           "name": "nochange_steps", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 10},
           "min": {"value": 0, "inclusive": true, "text": "mojolearn SVC: nochange_steps cannot be negative, got {repr_int}"},
+          "text_read": "int",
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
           "doc": "Stop when the objective has not changed for this many steps."
@@ -258,6 +264,7 @@
           "refuse_when": [
             {"param": "kernel", "not_in": ["poly", "sigmoid"], "if": "differs_from_default", "text": "NotImplementedError: mojolearn SVR: coef0={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly' and kernel='sigmoid'"}
           ],
+          "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted."
@@ -266,6 +273,7 @@
           "name": "C", "type": "number", "default": 1.0, "pack": {"word": 6},
           "finite_text": "mojolearn SVR: C must be finite, got {repr_float} (DEVIATION 636)",
           "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVR: C must be positive, got {repr_float}"},
+          "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "Regularization: the penalty of a row outside the epsilon tube, positive and finite."
@@ -274,12 +282,14 @@
           "name": "tol", "type": "number", "default": 0.001, "pack": {"word": 7},
           "finite_text": "mojolearn SVR: tol must be finite, got {repr_float} (DEVIATION 636)",
           "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVR: tol must be positive, got {repr_float}"},
+          "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "Tolerance of the stopping criterion, positive and finite."
         },
         {
           "name": "epsilon", "type": "number", "default": 0.1, "pack": {"word": 8},
+          "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "Half-width of the tube within which a prediction costs nothing."
@@ -289,6 +299,7 @@
           "finite_text": "mojolearn SVR: cache_size is the prediction buffer here (DEVIATION 871) and must be a positive finite MiB, got {repr_float}",
           "min": {"value": 0.0, "inclusive": false, "text": "mojolearn SVR: cache_size is the prediction buffer here (DEVIATION 871) and must be a positive finite MiB, got {repr_float}"},
           "nan_refused": true,
+          "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "The prediction buffer in MiB; it does not affect training."
@@ -297,6 +308,7 @@
           "name": "max_iter", "type": "number", "truncate": true, "default": -1, "pack": {"word": 9},
           "min": {"value": -1, "inclusive": true, "text": "mojolearn SVR: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
           "excluded": {"values": [0], "text": "mojolearn SVR: max_iter is a positive cap or -1 for no limit (cuML's default), got {repr_int}"},
+          "text_read": "int",
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
           "doc": "A positive cap on the solver's iterations, or -1 for no limit."
@@ -304,6 +316,7 @@
         {
           "name": "nochange_steps", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 10},
           "min": {"value": 0, "inclusive": true, "text": "mojolearn SVR: nochange_steps cannot be negative, got {repr_int}"},
+          "text_read": "int",
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit", "value": "int",
           "doc": "Stop when the objective has not changed for this many steps."

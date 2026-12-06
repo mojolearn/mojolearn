@@ -15,7 +15,7 @@
       "fixed": {"0": 0.0},
       "params": [
         {
-          "name": "kernel", "type": "enum", "default": "rbf", "pack": {"word": 1},
+          "name": "kernel", "type": "enum", "default": "rbf", "pack": {"word": 1}, "int_code": true,
           "spellings": {"linear": 0, "poly": 1, "polynomial": 1, "rbf": 2, "sigmoid": 3, "laplacian": 5, "cosine": 6, "chi2": 7, "additive_chi2": 8},
           "refused": {"precomputed": "mojolearn Nystroem: kernel='precomputed' is refused by name; the lane forms the kernel matrix on the device and takes no matrix from the caller (kernel_methods/NOT_IMPLEMENTED.tsv)"},
           "enum_text": "mojolearn Nystroem: kernel must be a supported kernel name, got {str}",

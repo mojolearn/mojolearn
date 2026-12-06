@@ -22,7 +22,7 @@
           "doc": "Numeric mode for this estimator; None uses the process default."
         },
         {
-          "name": "kernel", "type": "enum", "default": "linear", "pack": {"word": 0},
+          "name": "kernel", "type": "enum", "default": "linear", "pack": {"word": 0}, "int_code": true,
           "spellings": {"linear": 0, "poly": 1, "polynomial": 1, "rbf": 2, "sigmoid": 3, "precomputed": 4, "laplacian": 5, "cosine": 6, "chi2": 7, "additive_chi2": 8},
           "enum_text": "mojolearn KernelRidge: kernel must be a supported kernel name, got {str}",
           "kind_texts": ["", "TypeError: mojolearn kernel methods: kernel must be a native int", "TypeError: mojolearn kernel methods: kernel must be a native int", "", "TypeError: mojolearn kernel methods: kernel must be a native int"],

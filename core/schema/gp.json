@@ -87,7 +87,7 @@
           "doc": "Seed for the optimizer's restart points, an int in [0, 2**64); required when optimizer is set and n_restarts_optimizer > 0."
         },
         {
-          "name": "alpha", "type": "number", "default": 9.5367431640625e-07, "pack": {"word": 1},
+          "name": "alpha", "type": "number", "default": 9.5367431640625e-07, "pack": {"word": 1}, "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
           "doc": "Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time."
@@ -154,7 +154,7 @@
           "doc": "Only None (or 'none') is accepted."
         },
         {
-          "name": "n_restarts_optimizer", "type": "number", "truncate": true, "default": 0,
+          "name": "n_restarts_optimizer", "type": "number", "truncate": true, "default": 0, "text_read": "int",
           "min": {"value": 0, "inclusive": true, "text": "NotImplementedError: mojolearn GaussianProcessClassifier: n_restarts_optimizer={repr} is refused; it restarts the optimizer, which is refused (DEVIATION 1761)"},
           "max": {"value": 0, "inclusive": true, "text": "NotImplementedError: mojolearn GaussianProcessClassifier: n_restarts_optimizer={repr} is refused; it restarts the optimizer, which is refused (DEVIATION 1761)"},
           "kind_texts": ["", "", "NotImplementedError: mojolearn GaussianProcessClassifier: n_restarts_optimizer={repr} is refused; it restarts the optimizer, which is refused (DEVIATION 1761)", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
