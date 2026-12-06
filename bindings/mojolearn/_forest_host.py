@@ -299,10 +299,10 @@ def _register_tree_twins():
                     host_archive_gbdt_estimators=dict(_gbdt_host.GBDT_ESTIMATORS),
                     host_archive_gbdt_classification_losses=tuple(_gbdt_host._CLASSIFICATION_LOSSES),
                     host_archive_gbdt_proba_losses=tuple(_gbdt_host._PROBA_LOSSES),
-                    # The tree run context the saved models' predicts admit the Forest / Gbdt member
-                    # through, once per hold miss (its host images loaded here, never in a predict)
-                    # (bindings/member_forest_host_public_door.mojo `host_tree_trees_context`).
-                    host_tree_trees_context=_native_trees_bridge.host_tree_run_context())
+                    # The LOADER of the tree run context the saved models' predicts admit the Forest /
+                    # Gbdt member through: called once, at the first hold miss of the process, never at
+                    # this import (bindings/member_forest_host_public_door.mojo `host_tree_trees_context`).
+                    host_tree_run_context_load=_native_trees_bridge.host_tree_run_context)
     _native_host_archive_bridge.register_forest(_ARCHIVE_CONTEXT["host_archive_context"],
                                                 _archive_registry._ARCHIVE_COPIES, _archive_registry._TREE_COPIES,
                                                 metadata)
