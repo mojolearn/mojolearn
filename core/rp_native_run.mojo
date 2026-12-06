@@ -38,6 +38,11 @@ def rp_check_features(width: Int, fitted: Int, name: String) raises:
         raise Error("X has " + String(width) + " features, but " + name + " is expecting " + String(fitted))
 
 
+#: XD_RP_PROJECT word 3 (x_decomp/descriptor_schema.mojo): the plain product with the PSEUDO-INVERSE of the matrix
+#: (the components), made in the entry (inverse_transform without compute_inverse_components; Andrew 2026-12-06).
+comptime RP_PROJECT_PINV = 3
+
+
 @always_inline
 def rp_project_tiled(inverse: Bool, sparse_input: Bool, unchecked: Bool) -> Int:
     var tiled = not inverse and not sparse_input

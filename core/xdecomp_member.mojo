@@ -262,7 +262,9 @@ from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
 )
 from core.admitted_refusals import admitted_finite_refuse
-from core.rp_native_run import rp_density, rp_density_ok, rp_fit_fused_ok, rp_check_features, rp_project_tiled
+from core.rp_native_run import (
+    rp_density, rp_density_ok, rp_fit_fused_ok, rp_check_features, rp_project_tiled, RP_PROJECT_PINV,
+)
 from core.decomp_factor_api import (
     RPFitRequest, RPProjectRequest, rp_fit_call, rp_project_call,
     ICAFitRequest, ICAProjectRequest, ica_fit_call, ica_project_call,
@@ -2777,16 +2779,21 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
     var rows = held.n
     var kc = slot[].count
     var d = slot[].features
+    # inverse_transform of a state without inverse_components_ (compute_inverse_components=False; Andrew 2026-12-06,
+    # scikit-learn's `inverse_transform` computes `_compute_inverse_components()` per call and keeps nothing): the
+    # product with the pseudo-inverse of components_, made in the same entry call from the components block
+    # (x_decomp/rp_owner.mojo `rp_project_run` `pinv`: the fit's `kit_pinv_rows`, the same routine and order, so
+    # the words a compute_inverse_components=True fit stores). Before, this was refused
+    # ("inverse_transform needs compute_inverse_components=True"). A state that holds the inverse reads it as before.
+    var pinv = inverse and slot[].scalars[3] == 0.0
     if inverse:
-        if slot[].scalars[3] == 0.0:
-            raise Error("inverse_transform needs compute_inverse_components=True")
         decomp_gemm_check(call[].x.cols, kc)
     else:
         rp_check_features(call[].x.cols, d, estimator)  # RUN: the door's refusal
     var width = d if inverse else kc
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
-    var k = 1 if inverse else 0
+    var k = 1 if inverse and not pinv else 0
     var pool = _rp_pool(slot, call, k, kc * d)
     # The door's route (bindings/rp_native_door.mojo `rp_project`, lane typed-core-L5 wave 4): a densified
     # sparse X (MEMBER_X_FROM_SPARSE) takes the plain product; a host X its caller did not test
@@ -2795,7 +2802,8 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
     var sparse_input = (call[].flags & MEMBER_X_FROM_SPARSE) != 0
     var untested = (call[].flags & MEMBER_X_UNTESTED) != 0 and not inverse and held.x >= 0
     var request = RPProjectRequest(held.x if held.x >= 0 else 0, _address(slot, k), call[].dst.data, rows,
-        call[].x.cols, width, rp_project_tiled(inverse, sparse_input, untested), pool, _pool_of(held))
+        call[].x.cols, width, RP_PROJECT_PINV if pinv else rp_project_tiled(inverse, sparse_input, untested), pool,
+        _pool_of(held))
     if rp_project_call(call[].route.entry, request) != 0:
         if untested:
             # the entry wording of a deferred test (core/member_abi.mojo MEMBER_X_UNTESTED): the caller's
@@ -3991,8 +3999,7 @@ def _capabilities(call: _Call) raises -> Int:
                 | MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION)
     # Kind-exact (`member_kind_capabilities`): an NMF state answers inverse
     # only when its route's image exports it (NMF_CAP_INVERSE at admit).
-    # A random projection answers inverse only with the pseudo-inverse
-    # (compute_inverse_components, or an imported inverse_components_).
+    # A random projection answers inverse always (2026-12-06; see its arm below).
     var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
     var kind = held[].kind()
     if kind == XDECOMP_KIND_FA:
@@ -4018,8 +4025,10 @@ def _capabilities(call: _Call) raises -> Int:
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE_SAMPLES
                 | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
     if _is_rp(kind):
-        if held[].words[4] != 0.0 or (held[].fitted and held[].scalars[3] != 0.0):
-            mask |= MEMBER_CAN_INVERSE_TRANSFORM
+        # Every random projection state answers inverse (Andrew 2026-12-06): with the stored pseudo-inverse, or
+        # with one made per call from components_ (`_query_rp_rows`, scikit-learn's behaviour). Before, only a state
+        # with compute_inverse_components or an imported inverse_components_ did.
+        mask |= MEMBER_CAN_INVERSE_TRANSFORM
     elif kind != XDECOMP_KIND_NMF or (call[].route.flags & XDECOMP_ROUTE_NMF_INVERSE) != 0:
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
     return mask
