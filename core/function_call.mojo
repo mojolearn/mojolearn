@@ -155,6 +155,17 @@ struct FunctionArraySpec(Copyable, Movable):
     # lane RECONCILE (ABI 9 ranks): the symbol of each axis past the second (rank > 2: axes[k] is axis 2 + k's;
     # empty for rank 0-2, which keep dim0 / dim1 alone)
     var axes: List[Int]
+    # ---- pass 3 wave 1 wiring (lane W1C-CORE; the generator's keys: lane W1C-GEN)
+    # audit-p3-f9 A1, schema "order": "F": the entry takes the matrix COLUMN-major (a column-major array is borrowed,
+    # every other one cast or copied once into column order)
+    var column_major: Bool
+    # lane P3-F9 SN7, schema "rank_pack": {"int": k}: the array's RANK packed into int k (Python hashes (n,) and
+    # (n, 1) differently: runtime digest); -1 none
+    var rank_slot: Int
+    # lane P3-F1 S3's per-array dimension mismatch texts (declared for the generator; read by F1's wiring pass)
+    var mismatch_text: String
+    var mismatch_dims: List[Int]
+    var mismatch_texts: List[String]
 
     def __init__(out self, var name: String, dtypes: Int, cast: Int, rank: Int, slot: Int):
         self.name = name^
@@ -175,6 +186,11 @@ struct FunctionArraySpec(Copyable, Movable):
         self.min_rows = 0
         self.inplace = False
         self.axes = List[Int]()
+        self.column_major = False  # audit P3-F9: schema "order": "F"
+        self.rank_slot = -1
+        self.mismatch_text = String("")
+        self.mismatch_dims = List[Int]()
+        self.mismatch_texts = List[String]()
 
 
 struct FunctionOutputSpec(Copyable, Movable):
@@ -868,6 +884,11 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], arrays: List[Functio
                 + String(v.rank) + "; an array of rank above 2 is given row-major (C order)")
         var cols = v.cols if v.cols > 0 else 1
         var column_major = (v.dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) != 0 and v.rows > 1 and cols > 1
+        # audit P3-F9 SN A: an entry that takes the matrix COLUMN-major (`order` "F") borrows a column-major array and
+        # gets every other one cast or copied ONCE into column order; a vector, one row or one column is either layout
+        var wrong_order = column_major
+        if spec.column_major:
+            wrong_order = not column_major and v.rows > 1 and cols > 1
         var item = result_item_bytes(base)
         if item == 0:
             var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
@@ -880,12 +901,12 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], arrays: List[Functio
         # caller's own buffer)
         var castable = (spec.cast >= 0 and (spec.cast_from & (1 << base)) != 0
                         and (_is_float(spec.cast) or not _is_float(base)))
-        if spec.inplace and not (takes and not column_major):
+        if spec.inplace and not (takes and not wrong_order):
             raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is written in place;"
                 + " give it row-major in a dtype the function takes as given (dtype code " + String(base) + " with"
                 + " the layout word " + String(v.dtype - base) + " is not)")
         var finite = True
-        if takes and not column_major:
+        if takes and not wrong_order:
             held.address[i] = v.data
             held.dtype[i] = base
             if spec.finite_text.byte_length() > 0 and v.count() > 0:
@@ -902,16 +923,26 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], arrays: List[Functio
             # the view's byte strides: row-major (cols elements a row) or column-major (rows elements a column)
             var s0 = item if column_major else cols * item
             var s1 = v.rows * item if column_major else item
+            # the order written: C order of (rows, cols), or column order for an `order` "F" entry (the same cast over
+            # the transposed view: strides and extents swapped; audit P3-F9 SN A)
+            var r = v.rows
+            var c = cols
+            if spec.column_major:
+                var t = s0
+                s0 = s1
+                s1 = t
+                r = cols
+                c = v.rows
             var kind = CAST_KIND_FLOAT if _is_float(base) else CAST_KIND_SIGNED
             if v.count() > 0:
                 if target == MEMBER_F32:
-                    var status = admitted_cast_f32_words(v.data, s0, s1, v.rows, cols, item, kind,
+                    var status = admitted_cast_f32_words(v.data, s0, s1, r, c, item, kind,
                         MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst))
                     if status >= 0:
                         admitted_f64_overflow_refuse(status)
                     finite = status == ADMITTED_ALL_FINITE
                 elif target == MEMBER_F64:
-                    admitted_cast_f64(v.data, s0, s1, v.rows, cols, item, kind,
+                    admitted_cast_f64(v.data, s0, s1, r, c, item, kind,
                         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst))
                     if spec.finite_text.byte_length() > 0:
                         finite = host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst),
@@ -920,9 +951,9 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], arrays: List[Functio
                     # an integer matrix in column order: read as the row-major transpose and written column-major,
                     # which is the caller's matrix row-major (core/member_convert.mojo; refuses a value that does
                     # not fit, never wraps)
-                    member_convert(v.data, base, v.rows, dst, target, cols, v.rows, True)
+                    member_convert(v.data, base, v.rows, dst, target, cols, v.rows, not spec.column_major)
                 else:
-                    member_convert(v.data, base, cols, dst, target, v.rows, cols, False)
+                    member_convert(v.data, base, cols, dst, target, v.rows, cols, spec.column_major)
             held.address[i] = dst
             held.dtype[i] = target
             held.buffers.append(buffer^)
@@ -1102,6 +1133,9 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             _put_int(packed.words, lay.arrays[i].slot, held.address[i])
         if lay.arrays[i].dtype_slot >= 0:
             _put_int(packed.words, lay.arrays[i].dtype_slot, held.dtype[i])
+        if lay.arrays[i].rank_slot >= 0 and view_of[i] >= 0:
+            # the array's rank (lane P3-F9 SN7, "rank_pack": Python hashes (n,) and (n, 1) differently: digest)
+            _put_int(packed.words, lay.arrays[i].rank_slot, arrays[view_of[i]].rank)
     for k in range(len(packed.aux_index)):  # small-loop(the values lent by address: {"address": k} params)
         var address = Int(packed.aux[k].numbers.unsafe_ptr())
         if descriptor:

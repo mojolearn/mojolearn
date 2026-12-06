@@ -41,7 +41,7 @@ named-slot fetch and three compares. Serial by nature (one result per call); the
 """
 from std.memory import alloc, unsafe_memcpy
 from std.sys.info import size_of
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
@@ -59,13 +59,22 @@ comptime _GENERATION_WRAP = 1073741823
 comptime RESULT_LAYOUT_COLUMN_MAJOR = 256
 
 
+#: A TEXT field (decision (a), lane W1C-CORE; core/member_schema_types.mojo SCHEMA_DTYPE_TEXT and capi
+#: MOJOLEARN_DTYPE_TEXT, restated so this light file imports no schema module): `rows` NUL-ended UTF-8 values back
+#: to back in `data` (cols 0); its size is its BYTES (`ResultArray.byte_count`), copied as stored.
+comptime RESULT_DTYPE_TEXT = 5
+
+
 @always_inline
 def result_item_bytes(dtype: Int) -> Int:
-    """The bytes of one element of `dtype` (MEMBER_F32 .. MEMBER_I64; 0 for any other)."""
+    """The bytes of one element of `dtype` (MEMBER_F32 .. MEMBER_I64, MEMBER_U8 one: lane P3-F9 SN6, runtime
+    outputs as UTF-8 JSON bytes; 0 for any other)."""
     if dtype == MEMBER_F32 or dtype == MEMBER_I32:
         return 4
     if dtype == MEMBER_F64 or dtype == MEMBER_I64:
         return 8
+    if dtype == MEMBER_U8:
+        return 1
     return 0
 
 
@@ -93,8 +102,15 @@ struct ResultArray(Copyable, Movable):
         self.shape = List[Int]()
 
     def count(self) -> Int:
-        """The field's element count."""
+        """The field's element count (a TEXT field: its value count)."""
         return self.rows * (self.cols if self.cols > 0 else 1)
+
+    def byte_count(self) -> Int:
+        """The field's bytes as a read copies them: a TEXT field's whole `data` (its NUL-ended values), else its
+        element count times the element's bytes."""
+        if self.dtype == RESULT_DTYPE_TEXT:
+            return len(self.data)
+        return self.count() * result_item_bytes(self.dtype)
 
     def extent(self, axis: Int) -> Int:
         """Extent `axis` (0 .. rank - 1): rows / cols for rank 0-2 (a scalar: 1), `shape[axis]` above."""
@@ -262,6 +278,20 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
     MEMBER_F32 / _F64 / _I32 / _I64, or-ed with RESULT_LAYOUT_COLUMN_MAJOR for a column-major matrix. A buffer too
     small is refused before anything is written. One copy (a same-dtype row-major read is one memcpy; any other
     form one conversion pass over row tasks)."""
+    if field.dtype == RESULT_DTYPE_TEXT:
+        # a TEXT field (decision (a): get_feature_names_out's names) is copied as stored: its NUL-ended values
+        if dst_dtype >= 0 and dst_dtype != RESULT_DTYPE_TEXT:
+            raise Error("TypeError: mojolearn core: result field '" + field.name + "' is TEXT (NUL-ended UTF-8 values): "
+                + "read it with dtype -1 or MOJOLEARN_DTYPE_TEXT, not " + String(dst_dtype))
+        var need = len(field.data)
+        if dst == 0 or dst_bytes < need:
+            raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' needs " + String(need)
+                + " bytes, the buffer holds " + String(dst_bytes))
+        if need > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr())),
+                          count=need)
+        return
     var wanted = field.dtype if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
     var column_major = dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_COLUMN_MAJOR) != 0 and field.rows > 1 and field.cols > 1
     if column_major and field.rank > 2:
