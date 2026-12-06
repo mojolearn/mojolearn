@@ -10,7 +10,8 @@ family's existing typed RUN (`GmmDriver`, core/mixture_native_api.mojo:
 `gmm_fit`, the scoring entries) over the entry of the `DeviceRoute` it is
 handed: `route.entry` is the image's `mixture_native_api_v1` entry,
 `route.flags` that entry's capability word (`MIXTURE_CAP_*`, read once by the
-caller's UNPACK). No other route slot is read. No kernel is touched.
+caller's UNPACK). No other route slot is read, except by the option route
+(`route.third` / `route.fourth`, below). No kernel is touched.
 
 Kind 0 GaussianMixture, the default fit (covariance_type='full', n_init=1,
 no warm start, no explicit weights/means/precisions starts). A

@@ -27,7 +27,9 @@ slots are the ones each family's Python door fills (cited per family below):
                        kind 5): THE KIND DECIDES THE THIRD SLOT (bindings/member_xcluster_boundary_door.mojo:107-139,
                        :369-373, :469-475)
   MIXTURE 26           entry gmm_native_host_v1, flags MIXTURE_NATIVE_CAPABILITIES   gmm_native_device_v1
-                       (bindings/member_mixture_boundary_door.mojo:94-98)
+                       (bindings/member_mixture_boundary_door.mojo:94-98); third bgmm_native_host_v1 /
+                       bgmm_native_device_v1 and fourth the x_cluster member entry xcluster_member_v2: GaussianMixture's
+                       option route (lane P3-M-MIX, mixture/mixture_member.mojo; the Python door's `gmm_ext_public_fit`)
   DENSITY 27           KernelDensity (0): entry kde_native_v1[KDEHostKernels], flags KDE_CAPABILITIES;
                        DBSCAN (1): entry dbscan_native_v1[DBSCANHostKernels], flags DBSCAN_CAPABILITIES:
                        THE KIND DECIDES THE ENTRY (bindings/member_density_boundary_door.mojo:176-196, :234-260)
@@ -294,6 +296,13 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     elif family == MEMBER_FAMILY_MIXTURE:
         route.entry = EntryRef(gmm_native_host_v1, entry_ref_word(m, v, MIXTURE_NATIVE_COUNT))
         route.flags = GmmDriver(route.entry.call).metadata(MIXTURE_NATIVE_CAPABILITIES)
+        # GaussianMixture's OPTION ROUTE (lane P3-M-MIX; mixture/mixture_member.mojo module docstring): the x_cluster
+        # member's kind 5 in plain mode, run by the mixture member through the x_cluster member entry (fourth) on the
+        # BGMM entry (third), the Python door's `gmm_ext_public_fit` slots (XCluster's third, above)
+        route.third = EntryRef(bgmm_native_host_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
+        route.has_third = True
+        route.fourth = EntryRef(xcluster_member_v2, 0)
+        route.has_fourth = True
     elif family == MEMBER_FAMILY_DENSITY:
         if kind == _DENSITY_KIND_KDE:
             route.entry = EntryRef(kde_native_v1[KDEHostKernels], entry_ref_word(m, v, KDE_NATIVE_COUNT))
@@ -368,6 +377,11 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     elif family == MEMBER_FAMILY_MIXTURE:
         route.entry = EntryRef(gmm_native_device_v1, entry_ref_word(m, v, MIXTURE_NATIVE_COUNT))
         route.flags = GmmDriver(route.entry.call).metadata(MIXTURE_NATIVE_CAPABILITIES)
+        # GaussianMixture's OPTION ROUTE (lane P3-M-MIX): as the host slots, the device BGMM entry
+        route.third = EntryRef(bgmm_native_device_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
+        route.has_third = True
+        route.fourth = EntryRef(xcluster_member_v2, 0)
+        route.has_fourth = True
     elif family == MEMBER_FAMILY_DENSITY:
         if kind == _DENSITY_KIND_KDE:
             route.entry = EntryRef(kde_native_v1[KDEDeviceKernels], entry_ref_word(m, v, KDE_NATIVE_COUNT))
