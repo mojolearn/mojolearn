@@ -55,6 +55,34 @@
       ]
     },
     {
+      "function": "ttest_ind",
+      "fixture": "audit-p3-f2a: Welch's test (equal_var=False) by the definition (scipy.stats.ttest_ind `_unequal_var_ttest_denom`) on SciPy's docstring samples: var(a) = 54 / 3 = 18, var(b) = 98 / 4 = 24.5, se^2 = 18 / 4 + 24.5 / 5 = 9.4, df = 9.4^2 / ((18/4)^2 / 3 + (24.5/5)^2 / 4) = 88.36 / 12.7525, t = -7 / sqrt(9.4)",
+      "values": [{"key": "equal_var", "kind": "bool", "integer": 0}],
+      "arrays": [
+        {"key": "a", "dtype": "F64", "rows": 4, "cols": 0, "data": [20, 11, 17, 12]},
+        {"key": "b", "dtype": "F64", "rows": 5, "cols": 0, "data": [19, 22, 16, 29, 24]}
+      ],
+      "expect": [
+        {"name": "df", "values": [6.928837482846501], "tolerance": 1e-4},
+        {"name": "statistic", "values": [-2.2831460877545717], "tolerance": 1e-5},
+        {"name": "estimate", "values": [-7.0], "tolerance": 0}
+      ],
+      "note": "fails if equal_var is ignored (Student's df would be 7.0)"
+    },
+    {
+      "function": "f_classif",
+      "fixture": "audit-p3-f2a: the f_classif case above with TEXT labels (F6b S-TEXT array: 4 values 'a', 'a', 'b', 'b', 8 bytes with their NULs): the classes in code-point order give the same groups, so F = 8 and p = 1 - sqrt(8 / 10)",
+      "values": [],
+      "arrays": [
+        {"key": "X", "dtype": "F64", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]},
+        {"key": "y", "dtype": "TEXT", "rows": 4, "cols": 8, "data": ["a", "a", "b", "b"]}
+      ],
+      "expect": [
+        {"name": "f_statistic", "values": [8.0], "tolerance": 1e-5},
+        {"name": "p_values", "values": [0.10557280900008414], "tolerance": 1e-5}
+      ]
+    },
+    {
       "function": "ttest_rel",
       "fixture": "bindings/mojolearn/_stats.py:512-515 (df 3.0) and the definition: the differences 1, -0.5, 2, 2 have mean 1.125",
       "values": [],
