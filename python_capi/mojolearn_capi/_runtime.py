@@ -112,6 +112,9 @@ _ROLE = _K.ROLES
 _DATETIMES_KIND = _VALUE.get("datetimes", 13)
 _CALLABLE_KIND = _VALUE.get("callable", 14)
 VALUE_LENT = getattr(_K, "VALUE_FLAGS", {}).get("lent", 256)
+# capi/mojolearn_core.h MOJOLEARN_LENT_MIN_ELEMENTS (core/member_lent.mojo LENT_MIN_ELEMENTS): the smallest array the
+# core takes as a view; a smaller one is copied
+LENT_MIN_ELEMENTS = 64
 
 # element size and the numpy / buffer forms of each dtype word. BF16 has no numpy dtype: its elements travel as their
 # raw 16-bit words (uint16), never converted here (a conversion would be computation)
@@ -1134,8 +1137,13 @@ class _Named:
         """Mark every ARRAY / INTEGERS / DATETIMES value LENT (ABI 11, decision (q): MOJOLEARN_VALUE_LENT or-ed into its
         kind): the core may keep the pointer for the state's life instead of copying. Only for a constructor's or
         set_params' values, whose buffers the estimator then holds beside its handle (`_held`, `_adopt`)."""
-        lendable = _LENDABLE
-        self.kinds = [k | VALUE_LENT if k in lendable else k for k in self.kinds]
+        # THE LENT RULE (wiring-contracts "## LENT" (1)): only an ARRAY of at least LENT_MIN_ELEMENTS float64 elements,
+        # whose address is CONTIGUOUS C-ORDER float64 memory (`_pack_array`: the caller's array by pointer, else its
+        # one converted copy, both kept in `held`); a smaller ARRAY, INTEGERS and DATETIMES go without the flag (the
+        # core copies them: the flag would mean a copy there anyway)
+        array = _VALUE["array"]
+        self.kinds = [k | VALUE_LENT if k == array and n >= LENT_MIN_ELEMENTS else k
+                      for k, n in zip(self.kinds, self.integers)]
 
     def c(self):
         """(n, keys, kinds, numbers, integers, texts, tuples address, handles address, keep-alive)."""
@@ -1157,9 +1165,6 @@ _STR_KIND = _VALUE["str"]
 _ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"], _VALUE["dict"], _VALUE["estimator_list"],
                          _VALUE["integers"], _VALUE["texts"]))
 _NUMBER_ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"], _VALUE["dict"]))
-# the value kinds a constructor / set_params value LENDS to the state (ABI 11, decision (q)): their elements are
-# passed by pointer and may be kept by the core until the state is freed or the value replaced
-_LENDABLE = frozenset((_VALUE["array"], _VALUE["integers"], _DATETIMES_KIND))
 
 
 def _lent_now(est):
