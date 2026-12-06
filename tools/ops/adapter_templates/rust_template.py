@@ -187,10 +187,19 @@ def doc(text, indent="", mark="///"):
     return out
 
 
+def py_repr(v):
+    """A default as Python writes it (None, True, 'auto', (0.0, 1.0))."""
+    if isinstance(v, list):
+        return "(%s)" % ", ".join(py_repr(x) for x in v) if len(v) != 1 else "(%s,)" % py_repr(v[0])
+    if isinstance(v, dict):
+        return "{%s}" % ", ".join("%s: %s" % (py_repr(k), py_repr(x)) for k, x in v.items())
+    return repr(v)
+
+
 def default_shown(p):
     if "default_number" in p:
-        return str(p["default_number"])
-    return json.dumps(p.get("default"))
+        return {"inf": "inf", "-inf": "-inf", "nan": "nan"}.get(str(p["default_number"]), str(p["default_number"]))
+    return py_repr(p.get("default"))
 
 
 # ---- THE -sys CRATE: the header's functions and #defines ------------------------------------------------------------
@@ -544,6 +553,8 @@ def value_type(p):
 
 def output_doc(m):
     o = m["output"]
+    if o["form"] == "self":
+        return "the estimator, fitted in place"
     if o["form"] == "scalar":
         return "one number"
     if o["role"] == "class_codes" or o["dtype"] == "labels":
