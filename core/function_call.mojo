@@ -622,7 +622,11 @@ struct FunctionView(ImplicitlyCopyable, Movable):
             elif axis == 1:
                 cols = n
             else:
+                if n > 0 and cols > 576460752303423488 // n:
+                    raise Error("ValueError: mojolearn core C API: an array's extents hold more than 2^59 elements")
                 cols *= n
+        if cols > 0 and rows > 576460752303423488 // cols:
+            raise Error("ValueError: mojolearn core C API: an array's extents hold more than 2^59 elements")
         var view = FunctionView(data, rows, cols, dtype)
         view.rank = rank
         view.shape_at = shape_at if rank > 2 else 0

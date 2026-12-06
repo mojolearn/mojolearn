@@ -131,6 +131,7 @@ comptime SPLIT_KIND_GRID = 20
 comptime SPLIT_KIND_SAMPLER = 21
 comptime SPLIT_KIND_PERMUTATION = 22
 comptime SPLIT_KIND_MONTE_CARLO = 23
+comptime SPLIT_KIND_SCORER = 24  # make_scorer (core/schema/scorer.json; core/msel_scorer_spec.mojo MSEL_SCORER_SPEC_KIND)
 
 # ---- the NEW words (core/schema/split.json "source")
 comptime SPLIT_W_KIND = 0
@@ -241,6 +242,8 @@ def split_kind_name(kind: Int) -> String:
         return "PermutationMethod"
     if kind == SPLIT_KIND_MONTE_CARLO:
         return "MonteCarloMethod"
+    if kind == SPLIT_KIND_SCORER:
+        return "make_scorer"
     return "splitter kind " + String(kind)
 
 
@@ -255,7 +258,7 @@ def _is_grid(kind: Int) -> Bool:
 
 
 def _known_kind(kind: Int) -> Bool:
-    return split_is_splitter(kind) or (kind >= SPLIT_KIND_GRID and kind <= SPLIT_KIND_MONTE_CARLO)
+    return split_is_splitter(kind) or (kind >= SPLIT_KIND_GRID and kind <= SPLIT_KIND_SCORER)
 
 
 # ---------------------------------------------------------------- seeds, sizes, codes
