@@ -37,9 +37,12 @@ const std::vector<float> kX = {-0.25f, 0.0f,  0.25f, 0.0f,  0.25f, -0.25f, 0.25f
                                9.75f,  10.25f, 10.0f, 10.0f, 9.75f, 10.25f, 10.25f, 10.0f, 9.75f};
 const std::vector<double> kY = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
 
+// A freed handle is refused by the state table (core/member_state_table.mojo: a stale generation, in words). The probe
+// is the state's capability mask (capi/mojolearn_core.h mojolearn_member_capabilities), which a live state answers
+// fitted or not; mojolearn_member_shape is refused for every UNFITTED state too, so it cannot tell live from freed.
 bool freed(std::int64_t family, std::int64_t handle) {
-    std::int64_t f = 0, o = 0, c = 0;
-    return mojolearn_member_shape(family, handle, &f, &o, &c) != 0;  // a freed handle is refused by the table
+    std::int64_t mask = 0;
+    return mojolearn_member_capabilities(family, handle, &mask, nullptr, nullptr) != 0;
 }
 
 void ownership() {
