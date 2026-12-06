@@ -30,7 +30,7 @@ INTS (METRICS_FN_INTS = 24):
   11 FI_AVERAGE (FN_AVG_*), 12 FI_CHOICE (the op's spelling: kappa's weights, multi_class, average_method, metric),
   13 FI_POS_LENGTH, 14 FI_LABELS_DTYPE, 15 FI_NAMES_COUNT, 16 FI_K (k / n_neighbors / chunksize / digits),
   17 FI_BATCH (batch_size), 18 FI_D (X_embedded's columns), 19 FI_PRED_ROWS, 20 FI_TRUE_COLS (the first array's
-  second extent: 0 or 1 for labels), 21 FI_PRED_COLS, 22 FI_WEIGHTS_DTYPE (spare), 23 spare
+  second extent: 0 or 1 for labels), 21 FI_PRED_COLS, 22 FI_NAMES_DTYPE (target_names' MEMBER dtype), 23 spare
 FLOATS (METRICS_FN_FLOATS = 4):
    0 FF_PARAM (beta / base / max_fpr / replace_undefined_by / eps), 1 FF_ZD (zero_division's number),
    2 FF_ZD_NUMBER (1.0 when zero_division is a number, 0.0 for 'warn'), 3 FF_PARAM2 (class_likelihood_ratios'
@@ -86,6 +86,7 @@ comptime FI_D = 18
 comptime FI_PRED_ROWS = 19
 comptime FI_TRUE_COLS = 20
 comptime FI_PRED_COLS = 21
+comptime FI_NAMES_DTYPE = 22
 
 comptime FF_PARAM = 0
 comptime FF_ZD = 1
@@ -93,8 +94,8 @@ comptime FF_ZD_NUMBER = 2
 comptime FF_PARAM2 = 3
 
 #: Hidden Int64 words of the counts output: four per entry-sized output (rows, cols, a third extent, MEMBER dtype;
-#: SHARED NEED S7), up to seven.
-comptime FN_COUNTS_WORDS = 28
+#: SHARED NEED S7), up to nine (classification_report's).
+comptime FN_COUNTS_WORDS = 36
 
 #: The operations (core/metrics_fn_entry.mojo METRICS_FN_OPERATIONS; the schema rows' "operation").
 comptime FN_LOG_LOSS = 0

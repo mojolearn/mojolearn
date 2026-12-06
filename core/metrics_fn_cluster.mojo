@@ -312,11 +312,17 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
 
 
 def _pair_confusion(a: FnWords, q: FnWords) raises -> Int:
-    """The 2 x 2 int64 matrix (FA_OUT0, an array of 2 x 2)."""
+    """The 2 x 2 int64 matrix (entry-sized output 0, FA_OUT4)."""
     var ca = _empty_lab()
     var cb = _empty_lab()
     _clusterings(a, q, "pair_confusion_matrix", ca, cb)
-    _cluster_run(a, q, CLU_PAIR, ca, cb, False, 0.0, 0, 0, a[FA_OUT0])
+    var matrix = List[Int64](length=4, fill=Int64(0))
+    _cluster_run(a, q, CLU_PAIR, ca, cb, False, 0.0, 0, 0, Int(matrix.unsafe_ptr()))
+    if a[FA_OUT4] != 0:
+        fn_shape(a, 0, 2, 2, 0, MEMBER_I64)
+        unsafe_memcpy(dest=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fn_sized(a[FA_OUT4], 4, 8)),
+                      src=matrix.unsafe_ptr(), count=4)
+    _ = len(matrix)
     return 0
 
 

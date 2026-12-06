@@ -43,7 +43,7 @@ from core.metrics_fn_request import (
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_OUT1, FA_OUT2, FA_OUT3, FA_OUT4, FA_OUT5, FA_OUT6, FA_OUT7, FA_OUT8,
     FA_LABELS, FA_CLUSTER, FA_POS_TEXT, FA_NAMES, FA_R2,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH, FI_LABELS_DTYPE,
-    FI_LABELS_COUNT, FI_NAMES_COUNT, FI_TRUE_COLS, FI_PRED_COLS,
+    FI_LABELS_COUNT, FI_NAMES_COUNT, FI_NAMES_DTYPE, FI_TRUE_COLS, FI_PRED_COLS,
     FF_PARAM, FF_PARAM2,
     FN_AVG_NONE, FN_AVG_MICRO, FN_AVG_MACRO, FN_AVG_WEIGHTED, FN_AVG_SAMPLES, FN_AVG_BINARY,
     FN_ACCURACY, FN_CONFUSION, FN_PRECISION, FN_RECALL, FN_F1, FN_BALANCED_ACCURACY, FN_LIKELIHOOD_RATIOS,
@@ -495,7 +495,8 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """Outputs: precision / recall / f1-score / support per row label (entry-sized 0-3, FA_OUT4 .. FA_OUT7), the row
     names (TEXT, entry-sized 4, FA_OUT8: target_names, or str(label)), accuracy (entry-sized 5, FA_OUT2: one value,
     or none when labels leave out a present label), micro avg (entry-sized 6, FA_OUT3: precision, recall, f1-score,
-    support; only when there is no accuracy row), macro avg and weighted avg (four values each, FA_OUT0 / FA_OUT1).
+    support; only when there is no accuracy row), macro avg and weighted avg (entry-sized 7 / 8, FA_OUT0 / FA_OUT1:
+    four values each).
     The support total of the average rows is the integer count (unweighted) or the weight total, as binary64."""
     if q[FI_FORM] == 0:
         raise Error("NotImplementedError: mojolearn core C API: classification_report(output_dict=False) answers "
@@ -525,7 +526,15 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         micro_is_accuracy = count == pair.present.count()
     var names = FnClasses(True)
     if a[FA_NAMES] != 0:
-        names = fn_text_values(a[FA_NAMES], q[FI_NAMES_COUNT])
+        # `mx_str_list(target_names)`: TEXT values as given, numbers as str(number)
+        if q[FI_NAMES_DTYPE] == MEMBER_LABELS_TEXT:
+            names = fn_text_values(a[FA_NAMES], q[FI_NAMES_COUNT])
+        else:
+            var given = fn_given_labels(a[FA_NAMES], q[FI_NAMES_DTYPE], q[FI_NAMES_COUNT], "target_names")
+            for i in range(given.count()):  # small-loop(the caller's target names)
+                var s = given.item_text(i, False)
+                names.append_text(Int(s.unsafe_ptr()), s.byte_length())
+                _ = s^
         if names.count() != chosen_raw.count():
             raise Error("Number of classes, " + String(chosen_raw.count()) + ", does not match size of target_names, "
                         + String(names.count()) + ". Try specifying the labels parameter")
@@ -591,7 +600,8 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         if warns:
             warn |= (head.i32(eo) & 7) << shifts[r]
         if a[slots[r]] != 0:
-            var row = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[slots[r]])
+            fn_shape(a, 7 + r, 4, 0, 0, MEMBER_F64)
+            var row = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=fn_sized(a[slots[r]], 4, 8))
             row[0] = head.f64(eo + 2)
             row[1] = head.f64(eo + 4)
             row[2] = head.f64(eo + 6)

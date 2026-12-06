@@ -42,7 +42,7 @@ from core.metrics_fn_request import (
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_OUT4, FA_OUT5, FA_OUT6, FA_LABELS, FA_POS_TEXT, FA_CLUSTER,
     FI_N, FI_TRUE_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH, FI_LABELS_DTYPE,
     FI_LABELS_COUNT, FI_K, FI_TRUE_COLS,
-    FF_PARAM, FF_PARAM2,
+    FF_PARAM, FF_PARAM2, FF_ZD,
     FN_AVG_NONE, FN_AVG_MICRO, FN_AVG_MACRO, FN_AVG_WEIGHTED, FN_AVG_SAMPLES,
     FN_ROC_AUC, FN_PR_CURVE, FN_AVERAGE_PRECISION, FN_TOP_K, FN_BRIER, FN_D2_BRIER, FN_D2_LOG_LOSS, FN_HINGE,
 )
@@ -107,6 +107,19 @@ def _score_dims(q: FnWords, caller: String, name: String, ndim: Int) raises:
         raise Error("mojolearn " + caller + ": " + name + " must be 2-D, got shape (" + String(q[FI_N]) + ",)")
 
 
+def _put_score(a: FnWords, q: FnWords, value: Float64):
+    """A one-value answer of an op whose average=None form answers per-class values (roc_auc_score,
+    average_precision_score): the scalar output (FA_OUT0) when average is given; with average=None (the per-class
+    output FA_OUT4 is the call's output then) the one value as a 1-element per-class array (a binary target's
+    answer: Python's float)."""
+    if q[FI_AVERAGE] != FN_AVG_NONE:
+        fn_scalar(a, FA_OUT0, value)
+        return
+    if a[FA_OUT4] != 0:
+        fn_shape(a, 0, 1, 0, 0, MEMBER_F64)
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=fn_sized(a[FA_OUT4], 1, 8))[] = value
+
+
 def _zero_division_word(word: Int) raises:
     if word == CV_RESULT_ZERO_DIVISION:
         raise Error("ZeroDivisionError: float division by zero")
@@ -160,7 +173,10 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var has_fpr = f[FF_PARAM2] != 0.0
     var max_fpr = f[FF_PARAM]
     var full = not has_fpr or max_fpr == 1.0
-    if (avg == FN_AVG_MACRO and q[FI_CHOICE] == 0 and a[FA_LABELS] == 0 and a[FA_WEIGHTS] == 0 and full
+    # multi_class 'raise' (FI_CHOICE 0) and no other str (the schema's text form marks one in FF_ZD: Python's
+    # `multi_class != "raise"` takes the options route for it)
+    var raise_mode = q[FI_CHOICE] == 0 and f[FF_ZD] == 0.0
+    if (avg == FN_AVG_MACRO and raise_mode and a[FA_LABELS] == 0 and a[FA_WEIGHTS] == 0 and full
             and q[FI_COLS] <= 1):
         return _roc_default(a, q)
     # `_roc_options`
@@ -173,7 +189,7 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     if not multiclass:
         # `_roc_binary`: average's spellings were checked by the schema ('binary' is not one of them)
         if lab.classes.count() != 2:
-            fn_scalar(a, FA_OUT0, _NAN)
+            _put_score(a, q, _NAN)
             return 1
         if k > 1:
             raise Error("mojolearn roc_auc_score: y_score must be 1-D, got shape (" + String(n) + ", " + String(k)
@@ -195,9 +211,9 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         _ = len(flags)  # copied into the program's arena above
         var got = mc_fold_auc_value(arena, out, partial, mf)
         if not got.defined:
-            fn_scalar(a, FA_OUT0, _NAN)
+            _put_score(a, q, _NAN)
             return 1
-        fn_scalar(a, FA_OUT0, got.value)
+        _put_score(a, q, got.value)
         return 0
     if has_fpr and max_fpr != 1:
         raise Error("Partial AUC computation not available in multiclass setting, 'max_fpr' must be "
@@ -451,7 +467,7 @@ def _average_precision(a: FnWords, q: FnWords) raises -> Int:
                                      Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0)
         _ = len(flags)  # read through its address above
         _zero_division_word(word)
-        fn_scalar(a, FA_OUT0, score[0])
+        _put_score(a, q, score[0])
         _ = score
         return 0
     # `mx_eq(pos_label, 1)`: True == 1; a str never equals 1
@@ -506,6 +522,8 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
     normalize (FI_FORM, truthy), sample_weight, labels. The score (FA_OUT0)."""
     var caller = String("top_k_accuracy_score")
     var k = q[FI_K]
+    if k < 1:
+        raise Error("k must be a positive integer")
     var n = q[FI_N]
     var lab = _targets(a, q, caller)
     var present = lab.classes.copy()
