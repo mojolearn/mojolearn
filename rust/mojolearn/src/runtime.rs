@@ -1178,6 +1178,11 @@ pub struct StateRef {
     /// handle-valued attribute ([`Estimator::attribute_estimators`]; the RESULT carries handles and families only).
     name: Key,
     family: i64,
+    /// THE LENT RULE (ABI 11, decision (q); header MOJOLEARN_VALUE_LENT): "a state made from it (... a meta-estimator's
+    /// nested clone) borrows the same buffer under the same rule, so its life extends to the last such state". The
+    /// state's lent values (shared, no copy), so an estimator made with this ref keeps them alive after the nested
+    /// estimator itself is dropped. Arc clones of a handful of values, once per hand-out (never per call or per row).
+    keep: Vec<Arc<Value>>,
 }
 
 impl PartialEq for StateRef {
@@ -1986,6 +1991,11 @@ pub struct Estimator {
     /// False for a state the core made from data this adapter did not give (a model file, a handle-valued attribute):
     /// its values are the core's, so [`Estimator::save_state`] (which needs them) refuses; [`Estimator::save`] serves it.
     params_known: bool,
+    /// ABI 11 (decision (q), the LENT rule): values lent to ANOTHER state that this state may read through: the nested
+    /// candidates a search was given ([`Estimator::grid`]) and, for a state the core handed out (a handle-valued
+    /// attribute's new state), every value its holder was lent (its fitted clones borrow the same buffers). Shared Arcs,
+    /// no copy; released when this estimator is dropped, after its state is freed.
+    holds: Vec<Arc<Value>>,
     /// The lock its calls take (the process lock; None for a `GIL_FREE` kind), resolved once at construction.
     lock: Option<&'static Lock>,
     /// Its use lock, made when a [`StateRef`] of it is first handed out ([`StateLock`]); empty until then.
@@ -2134,6 +2144,7 @@ impl Estimator {
             mask: 0,
             params,
             params_known,
+            holds: Vec::new(),
             lock: kind_lock(false),
             shared: OnceLock::new(),
             labels: LabelState::Unset,
@@ -2166,7 +2177,19 @@ impl Estimator {
     /// Its handle as a parameter value of another estimator (a nested estimator). From now on this state's calls hold
     /// its use lock ([`StateLock`]), as does every call that passes the [`StateRef`].
     pub fn state_ref(&self) -> StateRef {
-        StateRef { handle: self.state, lock: Arc::clone(self.use_lock()), name: self.name.clone(), family: self.family }
+        StateRef {
+            handle: self.state,
+            lock: Arc::clone(self.use_lock()),
+            name: self.name.clone(),
+            family: self.family,
+            keep: self.lent_values(),
+        }
+    }
+
+    /// Every value whose buffer this state (or a state it holds) may have been lent (ABI 11, decision (q)): its own
+    /// construction and set_params values and what it holds for others ([`Estimator::holds`]), as shared Arcs (no copy).
+    fn lent_values(&self) -> Vec<Arc<Value>> {
+        self.params.entries.iter().map(|(_, v)| Arc::clone(v)).chain(self.holds.iter().cloned()).collect()
     }
 
     fn use_lock(&self) -> &StateLock {
@@ -2459,6 +2482,7 @@ impl Estimator {
         // the clone keeps this one's values SHARED (Arc clones, no copy): its state may keep the pointers this state
         // was lent (ABI 11); its class is the one the core answers for it (mojolearn_estimator_class)
         let mut est = Estimator::adopt(self.name.clone(), family, clone, self.params.clone(), self.params_known)?;
+        est.holds = self.holds.clone();
         est.name = Cow::Owned(est.state_class()?);
         Ok(est)
     }
@@ -3347,9 +3371,15 @@ impl Estimator {
         // refuses frees its own state (adopt drops it); the states after it, not yet owned by any Estimator, are freed
         // here (audit-a3-rust: they leaked before)
         let mut out = Vec::with_capacity(handles.len());
+        // ABI 11 (the LENT rule): a handed-out state is a fitted clone of a nested or base state, which borrows the
+        // buffers this estimator's values were lent: each new estimator holds them (Arc clones, once per read)
+        let keep = self.lent_values();
         for (i, (&h, &f)) in handles.iter().zip(&families).enumerate() {
             match Estimator::adopt(Cow::Borrowed(c""), f, h, Params::new(), false) {
-                Ok(est) => out.push(est),
+                Ok(mut est) => {
+                    est.holds = keep.clone();
+                    out.push(est)
+                }
                 Err(e) => {
                     free_states(handles.get(i + 1..).unwrap_or_default(), families.get(i + 1..).unwrap_or_default());
                     return Err(e);
@@ -3561,7 +3591,15 @@ impl Estimator {
             Value::Estimator(Nested::State(s)) if s.handle == handle => Some(s.clone()),
             _ => None,
         });
-        given.unwrap_or_else(|| StateRef { handle, lock: Arc::clone(self.use_lock()), name: Cow::Borrowed(c""), family: -1 })
+        // a nested state the core made for a default: it lives inside this state, which keeps its own lent values;
+        // the ref keeps them too (the holder may be dropped while a meta-estimator made with the ref lives)
+        given.unwrap_or_else(|| StateRef {
+            handle,
+            lock: Arc::clone(self.use_lock()),
+            name: Cow::Borrowed(c""),
+            family: -1,
+            keep: self.lent_values(),
+        })
     }
 
     /// One entry of a search's `param_grid`: dict `grid` of a list of dicts (0 for one dict), parameter `key`, its
@@ -3589,7 +3627,17 @@ impl Estimator {
                 )
             }
         });
-        check("estimator_grid", rc)
+        check("estimator_grid", rc)?;
+        drop(packed);
+        // ABI 11 (the LENT rule): a candidate estimator's clones (the search's fits) borrow the buffers that candidate
+        // was lent: keep its ref (which holds them) for this state's life. Only estimator values (a StateRef clone,
+        // no array copy); once per (dict, key), before the fit.
+        for v in values {
+            if matches!(v, Value::Estimator(_) | Value::EstimatorList { .. }) {
+                self.holds.push(Arc::new(v.clone()));
+            }
+        }
+        Ok(())
     }
 
     /// Explicit folds of a `cv` parameter: fold `fold` (given in order 0, 1, ...) of train and test row numbers.
