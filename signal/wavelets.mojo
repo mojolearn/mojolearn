@@ -132,7 +132,7 @@ def _numbered(name: String, prefix: String, lo: Int, hi: Int) -> Bool:
     """`name` is `prefix` followed by a decimal number in [lo, hi] without a leading zero (pywt's family names)."""
     if not name.startswith(prefix):
         return False
-    var digits = name.as_bytes()[len(prefix):]
+    var digits = name.as_bytes()[prefix.byte_length():]
     if len(digits) == 0 or len(digits) > 2 or digits[0] == UInt8(ord("0")):
         return False
     var value = 0
