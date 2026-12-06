@@ -9,7 +9,9 @@ printed on any of:
      `<STEM>_OPERATION_COUNT`, `<STEM>_OPERATIONS`, `<STEM>_PROGRAMS`, `<STEM>_OPERATION_END`, or a
      table named in TABLES below, whose codes may be names in several files and the integer arms of a
      dispatch): two codes with one value, or a count that is not the highest code plus one (a
-     reader's subset: a code at or above the count). MIRRORS: a count restated for a reader must hold
+     reader's subset: a code at or above the count). A table that lists its operations as text
+     (`<STEM>_OPERATIONS = "0 name ...;1 name ..."` beside `<STEM>_OPERATION_COUNT`, every function
+     entry) is checked on that list, not on the integer constants beside its count. MIRRORS: a count restated for a reader must hold
      the source's value. ABI: one schema constant passed beside two different operation counts (a
      publish of one size and a resolve of another). DISPATCH: one if/elif chain that compares one
      variable with the same code twice (the second arm never runs).
@@ -110,7 +112,13 @@ TABLES: dict[str, dict] = {
     "RS_OPERATIONS": {"names": r"_?RS_OP_\w+", "files": [
         "bindings/linalg_ops_resample_door.mojo", "bindings/resample_resident_pyapi_door.mojo",
         "bindings/resample_rows_pyapi_door.mojo"]},
-    "MEMBER_OPERATION_COUNT": {"names": r"MEMBER_OP_\w+", "files": ["core/member_abi.mojo"]},
+    # MEMBER_OP_NAMES (64, get_feature_names_out) is a method op the CORE answers (core/member_names.mojo), never
+    # sent to a member entry: it is not a code of the member table and must stay at or above its count ("above"),
+    # so a member operation added later can never take its value (core/member_schema_types.mojo SCHEMA_OP_NAMES)
+    "MEMBER_OPERATION_COUNT": {"names": r"MEMBER_OP_(?!NAMES$)\w+", "files": ["core/member_abi.mojo"],
+                               "above": r"MEMBER_OP_NAMES"},
+    # the function generator's literal restatement of PF_OPERATIONS (portfolio/words.mojo): MIRRORS
+    "PORTFOLIO_NATIVE_OPERATION_COUNT": {"skip": "mirror of PF_OPERATIONS (MIRRORS)"},
     "CAUSAL_SESSIONS_OPERATIONS": {"names": r"CAUSAL_SESSION_\w+"},
     "CAUSAL_BLOCK_OPERATIONS": {"skip": "alias of NEURAL_BLOCK_OPERATIONS"},
     "NEURAL_BLOCK_OPERATIONS": {"names": r"NEURAL_BLOCK_(?!OPERATIONS)\w+", "partial": True,
@@ -165,6 +173,7 @@ MIRRORS: list[list[tuple[str, str | None]]] = [
     [("CAUSAL_PRIMITIVE_OPERATIONS", None), ("SAMBA_PRIMITIVE_OPERATIONS", None), ("TRAINING_PRIMITIVE_COUNT", None)],
     [("RS_OPERATIONS", None), ("_RS_OPERATIONS", None), ("RESAMPLE_NATIVE_OPERATION_COUNT", None)],
     [("PARALLEL_SCHEDULE_OPERATIONS", None), ("BYTE_LM_SCHEDULE_OPERATION_COUNT", None)],
+    [("PF_OPERATIONS", "portfolio/words.mojo"), ("PORTFOLIO_NATIVE_OPERATION_COUNT", "portfolio/words.mojo")],
 ]
 # Two prefixes naming the same table's codes in two places: a suffix present in both must hold one
 # value in both.
@@ -502,8 +511,14 @@ def find_tables(root: str, scans: list[FileScan], literal_arms: dict[str, list])
             if re.fullmatch(r"[A-Za-z_]\w*", _strip_comment(count.expr).strip()) and not spec:
                 continue  # an alias of another count: checked where that count is defined
             literals: list[tuple[int, str, int]] = []
+            above: list[Const] = []
             if spec:
                 codes = []
+                if "above" in spec:
+                    rx_above = re.compile(spec["above"])
+                    files = spec.get("files")
+                    pool = [scan] if files is None else [by_rel[f] for f in files if f in by_rel]
+                    above = [c for s in pool for c in s.consts if rx_above.fullmatch(c.name) and c.value is not None]
                 if spec.get("all_before"):
                     codes = [c for c in scan.consts if c.line < count.line and c.value is not None]
                 if "names" in spec:
@@ -518,9 +533,37 @@ def find_tables(root: str, scans: list[FileScan], literal_arms: dict[str, list])
                             if re.fullmatch(spec["literals"], var):
                                 literals.append((value, f, line))
             else:
-                codes = _stem_codes(scan, m.group("stem"), count)
-            tables.append({"count": count, "codes": codes, "literals": literals, "spec": spec, "path": scan.path})
+                named = _stem_codes(scan, m.group("stem"), count)
+                codes = _string_codes(scan, m.group("stem"))
+                if codes is None:
+                    codes = named
+            tables.append({"count": count, "codes": codes, "literals": literals, "spec": spec, "path": scan.path,
+                           "above": above, "named": codes if spec else named})
     return tables
+
+
+OP_ENTRY_RE = re.compile(r"^\s*(?P<code>\d+)\s+(?P<name>\S+)")
+
+
+def _string_codes(scan: FileScan, stem: str) -> list[Const] | None:
+    """The codes of a function table that publishes its operation list as text: `<stem>_OPERATIONS =
+    "0 name params;1 name params;..."` in the count's own file (every `*_fn_entry.mojo`; the function
+    generator reads that list, so it IS the table). Its entries are the codes; the file's other integer
+    constants beside the count (the word counts `<stem>_ADDRESSES` / `_INTS` / `_FLOATS`, word positions,
+    switch values) are not codes, and the named code constants some files keep are readers' names of
+    entries of the list. None when the file has no such list (the stem rule then reads the names)."""
+    name = stem + "_OPERATIONS"
+    texts = scan.strings.get(name)
+    if not texts:
+        return None
+    line = next((c.line for c in scan.consts if c.name == name), 0)
+    codes = []
+    for part in "".join(texts).split(";"):
+        em = OP_ENTRY_RE.match(part)
+        if em:
+            codes.append(Const(f"{name}[{em.group('name')}]", em.group("code"), scan.path, line,
+                               int(em.group("code"))))
+    return codes or None
 
 
 def _stem_codes(scan: FileScan, stem: str, count: Const) -> list[Const]:
@@ -583,6 +626,11 @@ def check_tables(root: str, tables: list[dict], problems: list[str]) -> None:
         codes = table["codes"]
         spec = table["spec"]
         where = f"{rel(root, count.path)}:{count.line}"
+        for code in table.get("above", []):
+            if code.value < count.value:
+                problems.append(f"TABLE {count.name} ({where}) = {count.value}: {code.name} "
+                                f"({rel(root, code.path)}:{code.line}) = {code.value} is answered outside the table "
+                                f"and must sit at or above the count")
         if not codes and not table["literals"]:
             problems.append(f"TABLE {count.name} ({where}): no codes found; name its codes in TABLES")
             continue
@@ -638,7 +686,8 @@ def dispatch_report(root: str, tables: list[dict], scans: list[FileScan]) -> lis
     (a host image without device operations), so this is a report, not a failure."""
     rows = []
     for table in tables:
-        codes = {c.name: c.value for c in table["codes"]}
+        # the named codes (a text-listed table's readers' names, which dispatch arms compare with)
+        codes = {c.name: c.value for c in table["named"]}
         if len(codes) < 3:
             continue
         for scan in scans:

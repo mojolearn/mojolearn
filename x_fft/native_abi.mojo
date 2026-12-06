@@ -3,7 +3,9 @@
 (bindings/x_fft_door.mojo, compiled into both images) reads them without importing either column's bodies."""
 
 comptime FFT_NATIVE_ABI = "mojolearn.fft.v1"
-comptime FFT_NATIVE_COUNT = 1
+#: The table's operation count: RUN (0) and the two lease operations (1, 2) the entry answers (genfix2: was 1 since
+#: lane N-SIGSPEC added the leases, so a route's entry word and a connection's per-operation counters held one).
+comptime FFT_NATIVE_COUNT = 3
 #: RUN of one program: a [words address], p [word count]; the entry answers 0.
 comptime FFT_OP_RUN_WORDS = 0
 #: (lane N-SIGSPEC, pass 3: the C library's spherical transform states, x_fft/sht_member.mojo) a LEASE of the column's
