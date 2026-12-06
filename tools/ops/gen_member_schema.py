@@ -189,11 +189,15 @@ def attribute_words(a, abi):
     return ATTR_SOURCES["block"], block, 0, rank, abi[a["dtype"]]
 
 
-def schema_hash(docs):
-    """THE SCHEMA HASH: the first 60 bits of the SHA-256 of the canonical JSON of every schema file (sorted by
-    name, keys sorted, no spaces): a positive int64 the library (SCHEMA_HASH), the header (MOJOLEARN_SCHEMA_HASH)
-    and the manifest carry, so an adapter generated from other data refuses at load."""
-    canonical = json.dumps(docs, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+def schema_hash(body):
+    """THE SCHEMA HASH: the first 60 bits of the SHA-256 of the canonical JSON (keys sorted, no spaces, UTF-8) of
+    the manifest's ADAPTER-VISIBLE body (`manifest_body`: every estimator's name, family, kind, role, doc, params
+    in signature order with their value types, defaults, choices, keyword-only marks, stages and docs, methods,
+    attributes, and the word tables), never of the JSON files as written: it changes when and only when data an
+    adapter is generated from changes, not for a refusal text, a packing word, a "source" or "stages" note, key
+    order, whitespace or a file name (lane AUDIT-GEN). A positive int64 the library (SCHEMA_HASH), the header
+    (MOJOLEARN_SCHEMA_HASH) and the manifest carry, so an adapter generated from other data refuses at load."""
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return int(hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:15], 16)
 
 
@@ -219,10 +223,8 @@ def load():
     families = family_numbers()
     abi = abi_numbers()
     estimators = []
-    docs = []
     for path in sorted(SCHEMA_DIR.glob("*.json")):
         doc = json.loads(path.read_text())
-        docs.append([path.name, json.loads(path.read_text())])
         fam = doc.get("family")
         if fam not in families:
             raise SchemaError("%s: family %r is not a MEMBER_FAMILY_ of core/member_families.mojo" % (path.name, fam))
@@ -237,7 +239,7 @@ def load():
     names = [e["name"] for e in estimators]
     if len(set(names)) != len(names):
         raise SchemaError("an estimator name appears twice: %s" % names)
-    return estimators, schema_hash(docs)
+    return estimators, schema_hash(manifest_body(estimators))
 
 
 VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict"}
@@ -500,8 +502,15 @@ def manifest_method(m):
 
 def manifest_text(estimators, digest):
     out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-           "abi_version": abi_version(), "schema_hash": digest,
-           "value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4},
+           "abi_version": abi_version(), "schema_hash": digest}
+    out.update(manifest_body(estimators))
+    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+
+
+def manifest_body(estimators):
+    """The manifest's adapter-visible body (everything but "generated", "abi_version" and "schema_hash"): what the
+    schema hash is computed from."""
+    out = {"value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4},
            "stages": {"construct": 0, "fit": 1, "fit_xy": 2, "fit_data": 3},
            "inputs": {"X": INPUT_BITS["X"], "y": INPUT_BITS["y"], "y_codes": INPUT_BITS["codes"],
                       "sample_weight": INPUT_BITS["sample_weight"]},
@@ -527,7 +536,7 @@ def manifest_text(estimators, digest):
             "params": params, "methods": [manifest_method(m) for m in e["methods"]],
             "attributes": [{"name": a["name"], "shape": a["shape"], "rank": w[3],
                             "dtype": a["dtype"], "doc": a["doc"]} for a, w in zip(e["attributes"], e["_attributes"])]})
-    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+    return out
 
 
 # ---- THE CONFORMANCE CASES (capi/tests/conformance.json, conformance.h)

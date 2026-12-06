@@ -17,7 +17,7 @@ typedef struct {
     const char *refusal;   /* the exact text */
 } mojolearn_conformance_case;
 
-#define MOJOLEARN_CONFORMANCE_HASH 192793805778674308LL
+#define MOJOLEARN_CONFORMANCE_HASH 79525200052854993LL
 #define MOJOLEARN_CONFORMANCE_ROWS 12
 #define MOJOLEARN_CONFORMANCE_COLS 3
 #define MOJOLEARN_CONFORMANCE_CLASSES 2
