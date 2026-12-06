@@ -94,7 +94,9 @@ test_that("parsnip arguments the engine does not translate are refused in words,
   x <- pm_iris_x()
   y <- iris$Species
   expect_error(parsnip::fit_xy(pm_spec(parsnip::decision_tree(cost_complexity = 0.01), "classification"),
-                               x = x, y = y), "set_engine(\"mojolearn\", ccp_alpha = )", fixed = TRUE)
+                               x = x, y = y), "the estimator has no cost-complexity pruning", fixed = TRUE)
+  expect_s3_class(parsnip::fit_xy(pm_spec(parsnip::decision_tree(cost_complexity = 0), "classification"),
+                                  x = x, y = y)$fit, "mojolearn_decision_tree_classifier")
   expect_error(parsnip::fit_xy(pm_spec(parsnip::mlp(dropout = 0.2), "classification"), x = x, y = y),
                "the estimator has no dropout", fixed = TRUE)
   # dropout = 0 is no dropout: accepted

@@ -98,12 +98,12 @@
     decision_tree = {
       put("max_depth", .ml_count(take("tree_depth")), "tree_depth")
       put("min_samples_split", .ml_count(take("min_n")), "min_n")
-      # rpart's cp is relative to the root's error; the estimator's ccp_alpha is an absolute impurity decrease: not
-      # the same number, so it is not translated (AUDIT-RFRAMES)
-      if (!is.null(take("cost_complexity"))) {
-        stop(paste0("decision_tree(cost_complexity = ) is rpart's relative complexity parameter, which engine ",
-                    "\"mojolearn\" does not translate; give the estimator's absolute pruning strength with ",
-                    "set_engine(\"mojolearn\", ccp_alpha = ) instead"), call. = FALSE)
+      # cost-complexity pruning: the estimator serves none (its ccp_alpha takes only 0.0, core/schema/tree.json), so
+      # 0 (no pruning) is accepted and any other value refused in words, never dropped (AUDIT-RFRAMES)
+      cp <- take("cost_complexity")
+      if (!is.null(cp) && !(is.numeric(cp) && length(cp) == 1L && !is.na(cp) && cp == 0)) {
+        stop(paste0("decision_tree(cost_complexity = ) with engine \"mojolearn\": the estimator has no ",
+                    "cost-complexity pruning; leave it unset or 0"), call. = FALSE)
       }
     },
     linear_reg = {
