@@ -11,6 +11,8 @@ package mojolearn
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -887,5 +889,118 @@ func TestALabelTransformerTakesTextWithoutX(t *testing.T) {
 	}
 	if fmt.Sprint(floats(t, codes)) != "[0 1]" {
 		t.Errorf("transform of a, b = %v; want [0 1]", floats(t, codes))
+	}
+}
+
+// ---- audit-a3-go: the cases the lane's tests did not hold ---------------------------------------------------------
+
+// A CSR where the core takes no sparse matrix (KMeans' fit X, a regressor's y) reaches the core with its buffers
+// pinned and is refused there in words: an *Error, never a cgo panic (y's descriptor was passed unpinned before).
+func TestACSRWhereNoSparseIsTakenIsRefusedInWords(t *testing.T) {
+	x := fixtureOf(t, "shared").X()
+	s := &CSR{Rows: 2, Cols: 3, Indptr: []int64{0, 1, 3}, Indices: []int64{2, 0, 1}, Data: []float64{1, 2, 3}}
+	km, err := NewKMeans(KMeansNClusters(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer km.Close()
+	if err := km.Fit(s); err == nil {
+		t.Errorf("KMeans fitted on a CSR, which its fit does not take")
+	} else if _, ok := err.(*Error); !ok {
+		t.Errorf("KMeans.Fit(CSR): want an *Error, got %T: %v", err, err)
+	}
+	lr, err := NewLinearRegression()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lr.Close()
+	if err := lr.Fit(x, s); err == nil {
+		t.Errorf("LinearRegression fitted on a CSR y")
+	} else if _, ok := err.(*Error); !ok {
+		t.Errorf("LinearRegression.Fit(X, CSR): want an *Error, got %T: %v", err, err)
+	}
+}
+
+// Load<Estimator> of a model file of another estimator's family is refused (and the state it loaded is freed): a
+// KMeans file is no StandardScaler, though the core loads it as the KMeans it is.
+func TestLoadRefusesAFileOfAnotherFamily(t *testing.T) {
+	km, _ := fitted3(t)
+	defer km.Close()
+	data, err := km.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sc, err := LoadStandardScaler(data); err == nil {
+		_ = sc.Close()
+		t.Errorf("a KMeans model file loaded as a StandardScaler")
+	} else if _, ok := err.(*Error); !ok {
+		t.Errorf("want an *Error, got %T: %v", err, err)
+	}
+}
+
+// WriteFile replaces path only with a whole file: a write that fails (path is a directory) leaves no temporary file
+// beside it and the directory as it was; a write that succeeds loads back.
+func TestWriteFileLeavesNoCutFile(t *testing.T) {
+	km, x := fitted3(t)
+	defer km.Close()
+	dir := t.TempDir()
+	taken := filepath.Join(dir, "taken")
+	if err := os.Mkdir(taken, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(taken, "keep"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := km.WriteFile(taken); err == nil {
+		t.Errorf("WriteFile over a directory succeeded")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "taken" || !entries[0].IsDir() {
+		names := make([]string, 0, len(entries))
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		t.Errorf("after a failed WriteFile the directory holds %v; want only the directory \"taken\"", names)
+	}
+	path := filepath.Join(dir, "km.mojolearn")
+	if err := km.WriteFile(path); err != nil {
+		t.Fatal(err)
+	}
+	back, err := LoadKMeansFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer back.Close()
+	if _, err := back.Predict(x); err != nil {
+		t.Errorf("the written file does not predict: %v", err)
+	}
+}
+
+// A model named from one goroutine while others read its name and call it: every field the runtime reads is read
+// under the model's lock (run with go test -race).
+func TestNamingAModelWhileOthersUseItIsNoRace(t *testing.T) {
+	km, x := fitted3(t)
+	defer km.Close()
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			_ = km.EstimatorName()
+			if _, err := km.Predict(x); err != nil {
+				t.Errorf("predict: %v", err)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			km.WithEstimatorName("KMeans")
+		}()
+	}
+	wg.Wait()
+	if km.EstimatorName() != "KMeans" {
+		t.Errorf("EstimatorName = %q; want KMeans", km.EstimatorName())
 	}
 }
