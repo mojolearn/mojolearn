@@ -268,16 +268,19 @@ def sp_median_pos_unit(t: Int, f: FP, q: IP):
 
 
 def sp_scale_rows_unit(t: Int, f: FP, q: IP):
-    """q = [MODE, X, INDPTR, n, d, SUMS, TARGET, OUT]; t = row. Scanpy's `_normalize_data`: a zero total counts as
-    one, the row's scale is total / TARGET, every value of the row (the left-out columns too) is divided by it.
+    """q = [MODE, X, INDPTR, n, d, SUMS, TARGET, OUT]; t = row. Scanpy's `normalize_total`: the row's scale is
+    total / TARGET, a zero scale counts as one (`axis_mul_or_truediv(..., allow_divide_by_zero=False)`: a row
+    whose total is zero is left unchanged, also when the exclusion rule or the column subset leaves it no counted
+    value), every value of the row (the left-out columns too) is divided by it.
     Dense: OUT is n x d; CSR: OUT is the row's stored values (the structure is the input's)."""
     var mode = p(q, 0)
     var X = p(q, 1)
     var d = p(q, 4)
-    var c = ld(f, p(q, 5) + t)
-    if c == Float32(0):
-        c = Float32(1)
-    var s = div(c, ld(f, p(q, 6)))
+    # oracle-3 (2026-12-05): the zero test is on the scale, after the division, as Scanpy's; before, a zero total
+    # was made one BEFORE the division, so the row was multiplied by TARGET (x_prep d8ee5829cb, Scanpy 1.9's order)
+    var s = div(ld(f, p(q, 5) + t), ld(f, p(q, 6)))
+    if s == Float32(0):
+        s = Float32(1)
     var o = p(q, 7)
     if mode == SP_DENSE:
         for j in range(d):
