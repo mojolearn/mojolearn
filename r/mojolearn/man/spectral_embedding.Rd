@@ -11,7 +11,7 @@ spectral_embedding(n_components = 2, ..., affinity = "nearest_neighbors", random
 \item{affinity}{How the graph is built (default "nearest_neighbors").}
 \item{random_state}{Seed; None is 0 (default NULL).}
 \item{n_neighbors}{Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1) (default NULL).}
-\item{gamma}{Kernel coefficient of the 'rbf' affinity (None is 1.0) (default NULL).}
+\item{gamma}{Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features (default NULL).}
 \item{eigen_solver}{Must be None: the solver is the thick-restart Lanczos (default NULL).}
 \item{eigen_tol}{Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5 (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}

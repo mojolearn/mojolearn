@@ -123,6 +123,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    ClassicalMDS.fit_transform: a training output of shape [n,c] cannot be sized before the fit
    AlternatingLeastSquares.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
    LogisticRegressionCV.Cs_: C path: AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)
+   OneClassSVM.fit_predict: an output of dtype I64 has no Mojo form here
+   OneClassSVM.predict: an output of dtype I64 has no Mojo form here
    KernelPCA.fit_transform: a training output of shape [n,c] cannot be sized before the fit
    PolynomialCountSketch.fit_transform: a training output of shape [n,c] cannot be sized before the fit
    AdditiveChi2Sampler.fit_transform: a training output of shape [n,c] cannot be sized before the fit
@@ -145,7 +147,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 85711352911108453
+comptime MOJO_API_SCHEMA_HASH = 828496625461470130
 
 
 struct ElasticNet(Movable):
@@ -469,8 +471,8 @@ struct CNNClassifier(Movable):
         return self.member.attribute_f32(String("losses_"))
 
     def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("fit_loop_"))
+        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
+        return self.member.attribute_f64(String("fit_loop_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of input features (C * H * W) (shape scalar, I64)."""
@@ -3583,8 +3585,8 @@ struct MLPRegressor(Movable):
         return self.member.attribute_f32(String("loss_curve_"))
 
     def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("fit_loop_"))
+        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
+        return self.member.attribute_f64(String("fit_loop_"))
 
     def n_outputs_(self) raises -> Int:
         """Number of outputs (shape scalar, I64)."""
@@ -3735,8 +3737,8 @@ struct MLPClassifier(Movable):
         return self.member.attribute_f32(String("loss_curve_"))
 
     def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("fit_loop_"))
+        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
+        return self.member.attribute_f64(String("fit_loop_"))
 
     def n_outputs_(self) raises -> Int:
         """Number of outputs (shape scalar, I64)."""
@@ -11288,22 +11290,6 @@ struct OneClassSVM(Movable):
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, sample_weight -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
-
-    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`fit_predict`: X -> I32[n]."""
-        var out = List[Int32](length=rows * 1, fill=0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
-        return out^
-
-    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Int32]:
-        """`fit_predict`: X, sample_weight -> I32[n]."""
-        var out = List[Int32](length=rows * 1, fill=0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
-        return out^
-
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`predict`: X -> I32[n]."""
-        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`decision_function`: X -> F32[n]."""

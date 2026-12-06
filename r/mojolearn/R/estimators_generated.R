@@ -104,7 +104,7 @@
 #   KNNImputer.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "85711352911108453"
+.ml_schema_hash <- "828496625461470130"
 .ml_abi_version <- 8L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L)
@@ -2051,7 +2051,7 @@ spectral_clustering <- function(n_clusters = 8, ..., n_components = NULL, random
 #' @param affinity How the graph is built. (default "nearest_neighbors")
 #' @param random_state Seed; None is 0. (default NULL)
 #' @param n_neighbors Neighbors of the 'nearest_neighbors' graph; None uses max(n_samples // 10, 1). (default NULL)
-#' @param gamma Kernel coefficient of the 'rbf' affinity (None is 1.0). (default NULL)
+#' @param gamma Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. (default NULL)
 #' @param eigen_solver Must be None: the solver is the thick-restart Lanczos. (default NULL)
 #' @param eigen_tol Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5. (default NULL)
 #' @param n_jobs Accepted for scikit-learn compatibility; ignored. (default NULL)

@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 85711352911108453,
+  "schema_hash": 828496625461470130,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -214,12 +214,228 @@
         4.0,
         5.0
       ]
+    },
+    "positive_y": {
+      "rows": 12,
+      "cols": 3,
+      "y": [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0,
+        12.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "classes": 2,
+      "x": [
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0
+      ]
+    },
+    "one_feature": {
+      "rows": 12,
+      "cols": 1,
+      "y": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "classes": 2,
+      "x": [
+        -0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.0,
+        0.25,
+        9.75,
+        10.0,
+        10.25,
+        9.75,
+        10.0,
+        10.25
+      ]
+    },
+    "square": {
+      "rows": 3,
+      "cols": 3,
+      "x": [
+        4.0,
+        2.0,
+        0.4,
+        2.0,
+        5.0,
+        1.0,
+        0.4,
+        1.0,
+        3.0
+      ],
+      "y": [
+        1.0,
+        2.0,
+        3.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        1
+      ],
+      "classes": 2
+    },
+    "series": {
+      "rows": 12,
+      "cols": 3,
+      "y": [
+        10.0,
+        11.25,
+        10.5,
+        9.75,
+        11.0,
+        11.5,
+        10.25,
+        9.5,
+        10.75,
+        11.25,
+        10.0,
+        10.75
+      ],
+      "y_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "classes": 2,
+      "x": [
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0
+      ]
     }
   },
   "estimators": [
     {
       "name": "ElasticNet",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -244,6 +460,7 @@
     {
       "name": "Lasso",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -267,7 +484,8 @@
     },
     {
       "name": "Cholesky",
-      "fixture": "shared",
+      "fixture": "square",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "jitter",
@@ -304,6 +522,27 @@
     {
       "name": "CNNClassifier",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "input_shape",
+          "kind": "numbers",
+          "value": [
+            1,
+            1,
+            3
+          ]
+        },
+        {
+          "param": "kernel_size",
+          "kind": "int",
+          "value": 1
+        },
+        {
+          "param": "pool_size",
+          "kind": "int",
+          "value": 1
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -340,6 +579,7 @@
     {
       "name": "DARTRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "n_estimators",
@@ -376,6 +616,7 @@
     {
       "name": "DARTClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "n_estimators",
@@ -412,6 +653,7 @@
     {
       "name": "PCA",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -448,6 +690,7 @@
     {
       "name": "TruncatedSVD",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "tol",
@@ -484,6 +727,7 @@
     {
       "name": "KernelDensity",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "bandwidth",
@@ -520,6 +764,7 @@
     {
       "name": "DBSCAN",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "prediction_data",
@@ -556,6 +801,7 @@
     {
       "name": "LinearDiscriminantAnalysis",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -584,6 +830,7 @@
     {
       "name": "QuadraticDiscriminantAnalysis",
       "fixture": "counts",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -612,6 +859,7 @@
     {
       "name": "ExtraTreesClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -648,6 +896,7 @@
     {
       "name": "ExtraTreesRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -683,7 +932,8 @@
     },
     {
       "name": "ARIMA",
-      "fixture": "shared",
+      "fixture": "series",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -719,7 +969,8 @@
     },
     {
       "name": "AutoTheta",
-      "fixture": "shared",
+      "fixture": "series",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -755,7 +1006,8 @@
     },
     {
       "name": "Theta",
-      "fixture": "shared",
+      "fixture": "series",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -791,7 +1043,8 @@
     },
     {
       "name": "OptimizedTheta",
-      "fixture": "shared",
+      "fixture": "series",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -827,7 +1080,8 @@
     },
     {
       "name": "DynamicTheta",
-      "fixture": "shared",
+      "fixture": "series",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -863,7 +1117,8 @@
     },
     {
       "name": "DynamicOptimizedTheta",
-      "fixture": "shared",
+      "fixture": "series",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -899,7 +1154,8 @@
     },
     {
       "name": "ETS",
-      "fixture": "shared",
+      "fixture": "series",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -935,7 +1191,8 @@
     },
     {
       "name": "DampedETS",
-      "fixture": "shared",
+      "fixture": "series",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -972,6 +1229,7 @@
     {
       "name": "RandomForestClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1000,6 +1258,7 @@
     {
       "name": "RandomForestRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1053,6 +1312,7 @@
     {
       "name": "GaussianProcessRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1089,6 +1349,7 @@
     {
       "name": "GaussianProcessClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1130,11 +1391,24 @@
     {
       "name": "AgglomerativeClustering",
       "fixture": "shared",
-      "skip": "no parameter refusal the generic conformance case can state; see the family's own smoke case"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "linkage",
+        "kind": "None",
+        "value": null,
+        "stage": "fit_xy",
+        "text": "linkage must be one of ['average', 'complete', 'single', 'ward'], got None"
+      },
+      "unknown_keyword": "TypeError: AgglomerativeClustering.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true
     },
     {
       "name": "IsolationForest",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1171,6 +1445,7 @@
     {
       "name": "Nystroem",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "kernel",
@@ -1195,6 +1470,7 @@
     {
       "name": "RBFSampler",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "gamma",
@@ -1219,6 +1495,7 @@
     {
       "name": "KernelRidge",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -1243,6 +1520,7 @@
     {
       "name": "SVC",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -1267,6 +1545,7 @@
     {
       "name": "SVR",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -1291,6 +1570,7 @@
     {
       "name": "KMeans",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "init",
@@ -1327,6 +1607,7 @@
     {
       "name": "LinearRegression",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -1363,6 +1644,7 @@
     {
       "name": "Ridge",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -1399,6 +1681,7 @@
     {
       "name": "LinearSVC",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "multi_class",
@@ -1423,6 +1706,7 @@
     {
       "name": "LinearSVR",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "epsilon",
@@ -1447,6 +1731,7 @@
     {
       "name": "LogisticRegression",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -1483,6 +1768,7 @@
     {
       "name": "QNRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "loss",
@@ -1519,6 +1805,18 @@
     {
       "name": "UMAP",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "n_neighbors",
+          "kind": "int",
+          "value": 5
+        },
+        {
+          "param": "target_metric",
+          "kind": "str",
+          "value": "l2"
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1555,6 +1853,7 @@
     {
       "name": "GaussianMixture",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "n_init",
@@ -1591,6 +1890,13 @@
     {
       "name": "MLPRegressor",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "random_state",
+          "kind": "int",
+          "value": 0
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "solver",
@@ -1627,6 +1933,13 @@
     {
       "name": "MLPClassifier",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "random_state",
+          "kind": "int",
+          "value": 0
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -1663,6 +1976,7 @@
     {
       "name": "GaussianNB",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1699,6 +2013,7 @@
     {
       "name": "MultinomialNB",
       "fixture": "counts",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1727,6 +2042,7 @@
     {
       "name": "BernoulliNB",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1755,6 +2071,7 @@
     {
       "name": "ComplementNB",
       "fixture": "counts",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1783,6 +2100,7 @@
     {
       "name": "CategoricalNB",
       "fixture": "counts",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -1811,6 +2129,7 @@
     {
       "name": "NearestNeighbors",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "algorithm",
@@ -1839,6 +2158,7 @@
     {
       "name": "KNeighborsClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "metric",
@@ -1867,6 +2187,7 @@
     {
       "name": "KNeighborsRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "metric",
@@ -1915,6 +2236,7 @@
     {
       "name": "PLSRegression",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -1951,6 +2273,13 @@
     {
       "name": "PLSCanonical",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "n_components",
+          "kind": "int",
+          "value": 1
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "algorithm",
@@ -1987,6 +2316,13 @@
     {
       "name": "CCA",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "n_components",
+          "kind": "int",
+          "value": 1
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -2023,6 +2359,7 @@
     {
       "name": "RobustScaler",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2059,6 +2396,7 @@
     {
       "name": "MaxAbsScaler",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2095,6 +2433,7 @@
     {
       "name": "Binarizer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2123,6 +2462,7 @@
     {
       "name": "Normalizer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2151,6 +2491,7 @@
     {
       "name": "PolynomialFeatures",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2179,6 +2520,7 @@
     {
       "name": "QuantileTransformer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2207,6 +2549,7 @@
     {
       "name": "PowerTransformer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2235,6 +2578,7 @@
     {
       "name": "SimpleImputer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2263,6 +2607,7 @@
     {
       "name": "KBinsDiscretizer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2291,6 +2636,7 @@
     {
       "name": "SplineTransformer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2319,6 +2665,7 @@
     {
       "name": "OrdinalEncoder",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2347,6 +2694,7 @@
     {
       "name": "OneHotEncoder",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2380,6 +2728,7 @@
     {
       "name": "Log1pTransformer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2408,6 +2757,7 @@
     {
       "name": "ArcsinhTransformer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2436,6 +2786,7 @@
     {
       "name": "TotalCountNormalizer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2464,6 +2815,7 @@
     {
       "name": "ClippedStandardScaler",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2492,6 +2844,7 @@
     {
       "name": "RegressOut",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2520,6 +2873,7 @@
     {
       "name": "HighlyVariableGenes",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2529,7 +2883,7 @@
         "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
       },
       "unknown_keyword": "TypeError: HighlyVariableGenes.fit() got an unexpected keyword argument 'bogus'",
-      "labels": true,
+      "labels": false,
       "targets": 0,
       "digest": true,
       "device": {
@@ -2558,6 +2912,7 @@
     {
       "name": "StandardScaler",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "copy",
@@ -2594,6 +2949,7 @@
     {
       "name": "MinMaxScaler",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "copy",
@@ -2630,6 +2986,7 @@
     {
       "name": "HostStandardScaler",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "copy",
@@ -2646,6 +3003,7 @@
     {
       "name": "HostMinMaxScaler",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "copy",
@@ -2662,6 +3020,7 @@
     {
       "name": "VarianceThreshold",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2690,6 +3049,13 @@
     {
       "name": "SelectKBest",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "k",
+          "kind": "int",
+          "value": 2
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -2718,6 +3084,7 @@
     {
       "name": "LSTMRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "output",
@@ -2754,6 +3121,7 @@
     {
       "name": "LSTMClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "output",
@@ -2790,6 +3158,7 @@
     {
       "name": "GRURegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "output",
@@ -2826,6 +3195,7 @@
     {
       "name": "GRUClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "output",
@@ -2862,6 +3232,7 @@
     {
       "name": "RNNRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "output",
@@ -2898,6 +3269,7 @@
     {
       "name": "RNNClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "output",
@@ -2934,6 +3306,7 @@
     {
       "name": "SGDClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -2970,6 +3343,7 @@
     {
       "name": "SGDRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3006,6 +3380,7 @@
     {
       "name": "Perceptron",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3042,6 +3417,7 @@
     {
       "name": "PassiveAggressiveClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3078,6 +3454,7 @@
     {
       "name": "PassiveAggressiveRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3114,6 +3491,7 @@
     {
       "name": "SGDOneClassSVM",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3138,6 +3516,7 @@
     {
       "name": "SpectralClustering",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "affinity",
@@ -3154,6 +3533,7 @@
     {
       "name": "SpectralEmbedding",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "affinity",
@@ -3170,6 +3550,7 @@
     {
       "name": "DecisionTreeClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -3206,6 +3587,7 @@
     {
       "name": "DecisionTreeRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -3242,6 +3624,13 @@
     {
       "name": "TSNE",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "perplexity",
+          "kind": "float",
+          "value": 3.0
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -3278,6 +3667,7 @@
     {
       "name": "MiniBatchKMeans",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3314,6 +3704,7 @@
     {
       "name": "BisectingKMeans",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "init",
@@ -3350,6 +3741,7 @@
     {
       "name": "MeanShift",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3386,6 +3778,7 @@
     {
       "name": "OPTICS",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "cluster_method",
@@ -3422,6 +3815,7 @@
     {
       "name": "AffinityPropagation",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "affinity",
@@ -3458,6 +3852,7 @@
     {
       "name": "BayesianGaussianMixture",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "covariance_type",
@@ -3494,6 +3889,7 @@
     {
       "name": "IncrementalPCA",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -3530,6 +3926,7 @@
     {
       "name": "NMF",
       "fixture": "counts",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -3566,6 +3963,13 @@
     {
       "name": "GaussianRandomProjection",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "n_components",
+          "kind": "int",
+          "value": 2
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3602,6 +4006,13 @@
     {
       "name": "SparseRandomProjection",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "n_components",
+          "kind": "int",
+          "value": 2
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3638,6 +4049,7 @@
     {
       "name": "FastICA",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3674,6 +4086,7 @@
     {
       "name": "FactorAnalysis",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "svd_method",
@@ -3710,6 +4123,7 @@
     {
       "name": "DictionaryLearning",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "fit_algorithm",
@@ -3746,6 +4160,7 @@
     {
       "name": "MiniBatchDictionaryLearning",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "fit_algorithm",
@@ -3782,6 +4197,25 @@
     {
       "name": "SparseCoder",
       "fixture": "shared",
+      "construct": [
+        {
+          "param": "dictionary",
+          "kind": "array",
+          "value": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.6,
+              0.8
+            ]
+          ],
+          "cols": 3
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -3818,6 +4252,7 @@
     {
       "name": "SparsePCA",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "method",
@@ -3854,6 +4289,7 @@
     {
       "name": "MiniBatchSparsePCA",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3890,6 +4326,7 @@
     {
       "name": "MinCovDet",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -3926,6 +4363,7 @@
     {
       "name": "EllipticEnvelope",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "contamination",
@@ -3962,6 +4400,7 @@
     {
       "name": "LatentDirichletAllocation",
       "fixture": "counts",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "learning_method",
@@ -3998,26 +4437,155 @@
     {
       "name": "Isomap",
       "fixture": "shared",
-      "skip": "no parameter refusal the generic conformance case can state; see the family's own smoke case"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit_xy",
+        "text": "ValueError: numeric_mode must be fast, identical or None"
+      },
+      "unknown_keyword": "TypeError: Isomap.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "fit_xy",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit_xy",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      }
     },
     {
       "name": "LocallyLinearEmbedding",
       "fixture": "shared",
-      "skip": "no parameter refusal the generic conformance case can state; see the family's own smoke case"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit_xy",
+        "text": "ValueError: numeric_mode must be fast, identical or None"
+      },
+      "unknown_keyword": "TypeError: LocallyLinearEmbedding.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "fit_xy",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit_xy",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      }
     },
     {
       "name": "MDS",
       "fixture": "shared",
-      "skip": "no parameter refusal the generic conformance case can state; see the family's own smoke case"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit_xy",
+        "text": "ValueError: numeric_mode must be fast, identical or None"
+      },
+      "unknown_keyword": "TypeError: MDS.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "fit_xy",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit_xy",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      }
     },
     {
       "name": "ClassicalMDS",
       "fixture": "shared",
-      "skip": "no parameter refusal the generic conformance case can state; see the family's own smoke case"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit_xy",
+        "text": "ValueError: numeric_mode must be fast, identical or None"
+      },
+      "unknown_keyword": "TypeError: ClassicalMDS.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "fit_xy",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit_xy",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      }
     },
     {
       "name": "AlternatingLeastSquares",
       "fixture": "counts",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4054,6 +4622,7 @@
     {
       "name": "PoissonRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4089,7 +4658,8 @@
     },
     {
       "name": "GammaRegressor",
-      "fixture": "shared",
+      "fixture": "positive_y",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4126,6 +4696,7 @@
     {
       "name": "TweedieRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4162,6 +4733,7 @@
     {
       "name": "HuberRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4198,6 +4770,7 @@
     {
       "name": "BayesianRidge",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4234,6 +4807,7 @@
     {
       "name": "ARDRegression",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4270,6 +4844,7 @@
     {
       "name": "Lars",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4306,6 +4881,7 @@
     {
       "name": "LassoLars",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4342,6 +4918,7 @@
     {
       "name": "QuantileRegressor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4378,6 +4955,7 @@
     {
       "name": "RidgeClassifier",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4414,6 +4992,7 @@
     {
       "name": "RidgeCV",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4450,6 +5029,7 @@
     {
       "name": "LassoCV",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4486,6 +5066,7 @@
     {
       "name": "ElasticNetCV",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4522,6 +5103,7 @@
     {
       "name": "LogisticRegressionCV",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4557,7 +5139,8 @@
     },
     {
       "name": "IsotonicRegression",
-      "fixture": "shared",
+      "fixture": "one_feature",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4582,6 +5165,7 @@
     {
       "name": "NearestCentroid",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "metric",
@@ -4610,6 +5194,7 @@
     {
       "name": "LocalOutlierFactor",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "contamination",
@@ -4638,6 +5223,7 @@
     {
       "name": "OneClassSVM",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "kernel",
@@ -4662,6 +5248,7 @@
     {
       "name": "KernelPCA",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "kernel",
@@ -4686,11 +5273,24 @@
     {
       "name": "PolynomialCountSketch",
       "fixture": "shared",
-      "skip": "no parameter refusal the generic conformance case can state; see the family's own smoke case"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "gamma",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "fit_xy",
+        "text": "ValueError: could not convert string to float: 'bogus'"
+      },
+      "unknown_keyword": "TypeError: PolynomialCountSketch.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true
     },
     {
       "name": "AdditiveChi2Sampler",
-      "fixture": "shared",
+      "fixture": "counts",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4727,6 +5327,7 @@
     {
       "name": "SkewedChi2Sampler",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -4773,6 +5374,7 @@
     {
       "name": "KNNImputer",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "missing_values",
@@ -4801,6 +5403,7 @@
     {
       "name": "SVGP",
       "fixture": "shared",
+      "construct": [],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",

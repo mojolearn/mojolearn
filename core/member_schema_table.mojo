@@ -49,7 +49,7 @@ from core.xlinear_schema import xlinear_schema_finish
 
 comptime SCHEMA_ESTIMATOR_COUNT = 160
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 85711352911108453
+comptime SCHEMA_HASH = 828496625461470130
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_MANIFOLD_FIT_CURVE = 4503599627370496
@@ -11865,6 +11865,7 @@ def _estimator_2() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
+    e.fixture = 4
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.route_words.append(1)
@@ -12261,7 +12262,7 @@ def _estimator_3() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("losses_", 0, 65, 0, 1, 0)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("fit_loop_", 0, 4160, 0, 1, 3)
+    var a3 = SchemaAttribute("fit_loop_", 0, 4161, 0, 1, 1)
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a4^)
@@ -15286,6 +15287,7 @@ def _estimator_14() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
+    e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     # device
@@ -15494,6 +15496,7 @@ def _estimator_15() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
+    e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
@@ -15655,6 +15658,7 @@ def _estimator_16() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
+    e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
@@ -15814,6 +15818,7 @@ def _estimator_17() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
+    e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
@@ -15973,6 +15978,7 @@ def _estimator_18() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
+    e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
@@ -16132,6 +16138,7 @@ def _estimator_19() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
+    e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
@@ -16291,6 +16298,7 @@ def _estimator_20() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
+    e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     # device
@@ -16445,6 +16453,7 @@ def _estimator_21() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
+    e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
@@ -20497,6 +20506,7 @@ def _estimator_30() -> SchemaEstimator:
     m3.c_pending = String(SCHEMA_TEXT_GAUSSIANPROCESSCLASSIFIER_METHOD_LATENT_MEAN_AND_VARIANCE_CPENDING)
     e.methods.append(m3^)
     var m4 = SchemaMethod("log_marginal_likelihood", 4, 0, 256, 2, 1, 0)
+    m4.query = 3
     m4.c_pending = String(SCHEMA_TEXT_GAUSSIANPROCESSCLASSIFIER_METHOD_LOG_MARGINAL_LIKELIHOOD_CPENDING)
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -22115,6 +22125,12 @@ def _estimator_37() -> SchemaEstimator:
     p14_f0.word_index.append(17)
     p14_f0.word_what.append(4)
     p14_f0.word_const.append(0.0)
+    p14_f0.word_index.append(18)
+    p14_f0.word_what.append(4)
+    p14_f0.word_const.append(0.0)
+    p14_f0.word_index.append(19)
+    p14_f0.word_what.append(4)
+    p14_f0.word_const.append(0.0)
     p14.forms.append(p14_f0^)
     var p14_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p14_f1.spellings.append("balanced")
@@ -22122,6 +22138,12 @@ def _estimator_37() -> SchemaEstimator:
     p14_f1.enum_text = String(SCHEMA_TEXT_SVC_CLASS_WEIGHT_FORM1ENUM)
     p14_f1.word_index.append(17)
     p14_f1.word_what.append(1)
+    p14_f1.word_const.append(0.0)
+    p14_f1.word_index.append(18)
+    p14_f1.word_what.append(4)
+    p14_f1.word_const.append(0.0)
+    p14_f1.word_index.append(19)
+    p14_f1.word_what.append(4)
     p14_f1.word_const.append(0.0)
     p14.forms.append(p14_f1^)
     var p14_f2 = SchemaForm(SCHEMA_ACCEPT_DICT)
@@ -22170,6 +22192,7 @@ def _estimator_37() -> SchemaEstimator:
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 5, 0, 1, 1, 1, 0)
+    m4.query = 4
     m4.c_pending = String(SCHEMA_TEXT_SVC_METHOD_PREDICT_LOG_PROBA_CPENDING)
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -24754,12 +24777,15 @@ def _estimator_47() -> SchemaEstimator:
     var m5 = SchemaMethod("score", 7, 0, 1, 2, 1, 0)
     e.methods.append(m5^)
     var m6 = SchemaMethod("bic", 7, 0, 1, 2, 1, 0)
+    m6.query = 69
     m6.c_pending = String(SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_BIC_CPENDING)
     e.methods.append(m6^)
     var m7 = SchemaMethod("aic", 7, 0, 1, 2, 1, 0)
+    m7.query = 69
     m7.c_pending = String(SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_AIC_CPENDING)
     e.methods.append(m7^)
     var m8 = SchemaMethod("sample", 4, 0, 256, 1, 0, 0)
+    m8.query = 70
     m8.c_pending = String(SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_SAMPLE_CPENDING)
     e.methods.append(m8^)
     var a0 = SchemaAttribute("weights_", 0, 64, 0, 1, 0)
@@ -25212,7 +25238,7 @@ def _estimator_48() -> SchemaEstimator:
     var a8 = SchemaAttribute("out_activation_", 13, 0, 0, 0, -1)
     a8.text = String(SCHEMA_TEXT_MLPREGRESSOR_ATTR_OUT_ACTIVATION__PENDING)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("fit_loop_", 0, 70, 0, 1, 3)
+    var a9 = SchemaAttribute("fit_loop_", 0, 71, 0, 1, 1)
     e.attributes.append(a9^)
     var a10 = SchemaAttribute("n_outputs_", 3, 0, 1, 0, 3)
     e.attributes.append(a10^)
@@ -25654,7 +25680,7 @@ def _estimator_49() -> SchemaEstimator:
     var a9 = SchemaAttribute("out_activation_", 13, 0, 0, 0, -1)
     a9.text = String(SCHEMA_TEXT_MLPCLASSIFIER_ATTR_OUT_ACTIVATION__PENDING)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("fit_loop_", 0, 70, 0, 1, 3)
+    var a10 = SchemaAttribute("fit_loop_", 0, 71, 0, 1, 1)
     e.attributes.append(a10^)
     var a11 = SchemaAttribute("n_outputs_", 3, 0, 1, 0, 3)
     e.attributes.append(a11^)
@@ -30242,8 +30268,7 @@ def _estimator_80() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_TOTALCOUNTNORMALIZER_TARGET_SUM_KIND7)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 2
-    p1.none_flag_word = 1
-    p1.none_flag_value = 1.0
+    p1.fresh_word = 1
     p1.nan_refused = True
     p1.has_low = True
     p1.low = 0.0
@@ -32092,7 +32117,7 @@ def _estimator_92() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("validation_loss_", 0, 66, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("fit_loop_", 0, 4160, 0, 1, 3)
+    var a5 = SchemaAttribute("fit_loop_", 0, 4161, 0, 1, 1)
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("n_outputs_", 3, 0, 1, 0, 3)
     e.attributes.append(a6^)
@@ -32753,7 +32778,7 @@ def _estimator_93() -> SchemaEstimator:
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("validation_loss_", 0, 66, 0, 1, 0)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("fit_loop_", 0, 4160, 0, 1, 3)
+    var a6 = SchemaAttribute("fit_loop_", 0, 4161, 0, 1, 1)
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("n_outputs_", 3, 0, 1, 0, 3)
     e.attributes.append(a7^)
@@ -33408,7 +33433,7 @@ def _estimator_94() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("validation_loss_", 0, 66, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("fit_loop_", 0, 4160, 0, 1, 3)
+    var a5 = SchemaAttribute("fit_loop_", 0, 4161, 0, 1, 1)
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("n_outputs_", 3, 0, 1, 0, 3)
     e.attributes.append(a6^)
@@ -34069,7 +34094,7 @@ def _estimator_95() -> SchemaEstimator:
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("validation_loss_", 0, 66, 0, 1, 0)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("fit_loop_", 0, 4160, 0, 1, 3)
+    var a6 = SchemaAttribute("fit_loop_", 0, 4161, 0, 1, 1)
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("n_outputs_", 3, 0, 1, 0, 3)
     e.attributes.append(a7^)
@@ -34733,7 +34758,7 @@ def _estimator_96() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("validation_loss_", 0, 66, 0, 1, 0)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("fit_loop_", 0, 4160, 0, 1, 3)
+    var a5 = SchemaAttribute("fit_loop_", 0, 4161, 0, 1, 1)
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("n_outputs_", 3, 0, 1, 0, 3)
     e.attributes.append(a6^)
@@ -35403,7 +35428,7 @@ def _estimator_97() -> SchemaEstimator:
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("validation_loss_", 0, 66, 0, 1, 0)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("fit_loop_", 0, 4160, 0, 1, 3)
+    var a6 = SchemaAttribute("fit_loop_", 0, 4161, 0, 1, 1)
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("n_outputs_", 3, 0, 1, 0, 3)
     e.attributes.append(a7^)
@@ -37697,6 +37722,30 @@ def _estimator_105() -> SchemaEstimator:
     var c0 = SchemaCond(SCHEMA_COND_CODES, 0)
     c0.numbers.append(2.0)
     e.conds.append(c0^)
+    var c1 = SchemaCond(SCHEMA_COND_NONE, 5)
+    e.conds.append(c1^)
+    var c2 = SchemaCond(SCHEMA_COND_NONE, 1)
+    e.conds.append(c2^)
+    var c3 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c3.children.append(1)
+    c3.children.append(2)
+    e.conds.append(c3^)
+    var c4 = SchemaCond(SCHEMA_COND_NONE, 5)
+    e.conds.append(c4^)
+    var c5 = SchemaCond(SCHEMA_COND_NOT_NONE, 1)
+    e.conds.append(c5^)
+    var c6 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c6.children.append(4)
+    c6.children.append(5)
+    e.conds.append(c6^)
+    var c7 = SchemaCond(SCHEMA_COND_NOT_NONE, 5)
+    e.conds.append(c7^)
+    var c8 = SchemaCond(SCHEMA_COND_NONE, 1)
+    e.conds.append(c8^)
+    var c9 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c9.children.append(7)
+    c9.children.append(8)
+    e.conds.append(c9^)
     # affinity
     var p0 = SchemaParam("affinity", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nearest_neighbors"))
@@ -37814,7 +37863,6 @@ def _estimator_105() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_SPECTRALEMBEDDING_N_NEIGHBORS_KIND7)
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 4
-    p5.none_flag_word = 14
     p5.truncate = True
     p5.none_number = 0.0
     p5.has_low = True
@@ -37824,6 +37872,18 @@ def _estimator_105() -> SchemaEstimator:
     p5.stage = SCHEMA_STAGE_FIT
     p5.value_stage = SCHEMA_STAGE_FIT
     p5.text_read = 1
+    var p5_g0 = SchemaGate(3)
+    p5_g0.words_index.append(14)
+    p5_g0.words_value.append(3.0)
+    p5.gates.append(p5_g0^)
+    var p5_g1 = SchemaGate(6)
+    p5_g1.words_index.append(14)
+    p5_g1.words_value.append(1.0)
+    p5.gates.append(p5_g1^)
+    var p5_g2 = SchemaGate(9)
+    p5_g2.words_index.append(14)
+    p5_g2.words_value.append(2.0)
+    p5.gates.append(p5_g2^)
     e.params.append(p5^)
     # random_state
     var p6 = SchemaParam("random_state", SCHEMA_NUMBER)
@@ -39805,12 +39865,14 @@ def _estimator_112() -> SchemaEstimator:
 
 def _estimator_113() -> SchemaEstimator:
     """AffinityPropagation (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 4)."""
-    var e = SchemaEstimator("AffinityPropagation", 25, 4, 7)
+    var e = SchemaEstimator("AffinityPropagation", 25, 4, 9)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.fixed_index.append(8)
+    e.fixed_value.append(0.0)
     # affinity
     var p0 = SchemaParam("affinity", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean"))
@@ -41106,6 +41168,8 @@ def _estimator_119() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.fixed_index.append(5)
+    e.fixed_value.append(1.0)
     var c0 = SchemaCond(SCHEMA_COND_NOT_CODES, 2)
     c0.numbers.append(0.0)
     e.conds.append(c0^)
@@ -44634,6 +44698,7 @@ def _estimator_135() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
@@ -47240,6 +47305,7 @@ def _estimator_148() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.finish = 6
+    e.fixture = 3
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
     # numeric_mode
@@ -47607,10 +47673,10 @@ def _estimator_150() -> SchemaEstimator:
     e.params.append(p9^)
     var m0 = SchemaMethod("fit", 3, 0, 1, 0, -1, 0)
     e.methods.append(m0^)
-    var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 0)
+    var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 3, 0)
     m1.c_pending = String(SCHEMA_TEXT_LOCALOUTLIERFACTOR_METHOD_FIT_PREDICT_CPENDING)
     e.methods.append(m1^)
-    var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 0)
+    var m2 = SchemaMethod("predict", 4, 0, 1, 1, 3, 0)
     m2.c_pending = String(SCHEMA_TEXT_LOCALOUTLIERFACTOR_METHOD_PREDICT_CPENDING)
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
@@ -47850,9 +47916,9 @@ def _estimator_151() -> SchemaEstimator:
     e.params.append(p10^)
     var m0 = SchemaMethod("fit", 3, 0, 9, 0, -1, 0)
     e.methods.append(m0^)
-    var m1 = SchemaMethod("fit_predict", 3, 4, 9, 1, 2, 0)
+    var m1 = SchemaMethod("fit_predict", 3, 4, 9, 1, 3, 0)
     e.methods.append(m1^)
-    var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 0)
+    var m2 = SchemaMethod("predict", 4, 0, 1, 1, 3, 0)
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
     e.methods.append(m3^)
@@ -48228,19 +48294,36 @@ def _estimator_154() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
+    e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     var c0 = SchemaCond(SCHEMA_COND_NONE, 0)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_CODES, 1)
     c1.numbers.append(1.0)
-    c1.numbers.append(2.0)
-    c1.numbers.append(3.0)
     e.conds.append(c1^)
     var c2 = SchemaCond(SCHEMA_COND_ALL, -1)
     c2.children.append(0)
     c2.children.append(1)
     e.conds.append(c2^)
+    var c3 = SchemaCond(SCHEMA_COND_NONE, 0)
+    e.conds.append(c3^)
+    var c4 = SchemaCond(SCHEMA_COND_CODES, 1)
+    c4.numbers.append(2.0)
+    e.conds.append(c4^)
+    var c5 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c5.children.append(3)
+    c5.children.append(4)
+    e.conds.append(c5^)
+    var c6 = SchemaCond(SCHEMA_COND_NONE, 0)
+    e.conds.append(c6^)
+    var c7 = SchemaCond(SCHEMA_COND_CODES, 1)
+    c7.numbers.append(3.0)
+    e.conds.append(c7^)
+    var c8 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c8.children.append(6)
+    c8.children.append(7)
+    e.conds.append(c8^)
     # sample_interval
     var p0 = SchemaParam("sample_interval", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -48255,9 +48338,23 @@ def _estimator_154() -> SchemaEstimator:
     p0.value_stage = SCHEMA_STAGE_FIT_XY
     p0.text_read = 2
     var p0_g0 = SchemaGate(2)
+    p0_g0.words_index.append(2)
+    p0_g0.words_value.append(0.8)
     p0_g0.words_index.append(3)
     p0_g0.words_value.append(1.0)
     p0.gates.append(p0_g0^)
+    var p0_g1 = SchemaGate(5)
+    p0_g1.words_index.append(2)
+    p0_g1.words_value.append(0.5)
+    p0_g1.words_index.append(3)
+    p0_g1.words_value.append(1.0)
+    p0.gates.append(p0_g1^)
+    var p0_g2 = SchemaGate(8)
+    p0_g2.words_index.append(2)
+    p0_g2.words_value.append(0.4)
+    p0_g2.words_index.append(3)
+    p0_g2.words_value.append(1.0)
+    p0.gates.append(p0_g2^)
     e.params.append(p0^)
     # sample_steps
     var p1 = SchemaParam("sample_steps", SCHEMA_NUMBER)

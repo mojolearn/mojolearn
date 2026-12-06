@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 8,
-  "schema_hash": 85711352911108453,
+  "schema_hash": 828496625461470130,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -697,7 +697,8 @@
           "dtype": "F64",
           "doc": "The ridge that was added."
         }
-      ]
+      ],
+      "fixture": "square"
     },
     {
       "name": "CNNClassifier",
@@ -981,7 +982,7 @@
           "name": "fit_loop_",
           "shape": "[2]",
           "rank": 1,
-          "dtype": "I64",
+          "dtype": "F64",
           "doc": "The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."
         },
         {
@@ -4235,7 +4236,8 @@
           "dtype": "F64",
           "doc": "N, the parameter count per series."
         }
-      ]
+      ],
+      "fixture": "series"
     },
     {
       "name": "AutoTheta",
@@ -4400,7 +4402,8 @@
           "doc": "The theta model used for each series.",
           "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)"
         }
-      ]
+      ],
+      "fixture": "series"
     },
     {
       "name": "Theta",
@@ -4565,7 +4568,8 @@
           "doc": "The theta model used for each series.",
           "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)"
         }
-      ]
+      ],
+      "fixture": "series"
     },
     {
       "name": "OptimizedTheta",
@@ -4730,7 +4734,8 @@
           "doc": "The theta model used for each series.",
           "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)"
         }
-      ]
+      ],
+      "fixture": "series"
     },
     {
       "name": "DynamicTheta",
@@ -4895,7 +4900,8 @@
           "doc": "The theta model used for each series.",
           "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)"
         }
-      ]
+      ],
+      "fixture": "series"
     },
     {
       "name": "DynamicOptimizedTheta",
@@ -5060,7 +5066,8 @@
           "doc": "The theta model used for each series.",
           "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)"
         }
-      ]
+      ],
+      "fixture": "series"
     },
     {
       "name": "ETS",
@@ -5222,7 +5229,8 @@
           "dtype": "F32",
           "doc": "Final seasonal states, for seasonal models only."
         }
-      ]
+      ],
+      "fixture": "series"
     },
     {
       "name": "DampedETS",
@@ -5361,7 +5369,8 @@
           "dtype": "F32",
           "doc": "Per-series fit summary."
         }
-      ]
+      ],
+      "fixture": "series"
     },
     {
       "name": "RandomForestClassifier",
@@ -8785,6 +8794,7 @@
             "shape": null,
             "role": "values"
           },
+          "query": 3,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)"
         },
         {
@@ -10473,6 +10483,7 @@
             "shape": "[n,k]",
             "role": "values"
           },
+          "query": 4,
           "c_pending": "NotImplementedError: mojolearn core C API: SVC.predict_log_proba is not served yet (the member's per-call words combine the log mode with decision_function_shape and break_ties: call.block = KSVM_QUERY_WORDS - (ovo | ties | log), svm/kernel_svm_member.mojo:122-126; not one MEMBER_FAMILY_QUERY code)"
         },
         {
@@ -13325,6 +13336,7 @@
             "shape": null,
             "role": "values"
           },
+          "query": 69,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic is not served yet (score word 1 of the member's SCORE: 4.2)"
         },
         {
@@ -13347,6 +13359,7 @@
             "shape": null,
             "role": "values"
           },
+          "query": 69,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.aic is not served yet (score word 2 of the member's SCORE: 4.2)"
         },
         {
@@ -13360,6 +13373,7 @@
             "shape": "[s,d]",
             "role": "values"
           },
+          "query": 70,
           "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)"
         }
       ],
@@ -13868,7 +13882,7 @@
           "name": "fit_loop_",
           "shape": "[2]",
           "rank": 1,
-          "dtype": "I64",
+          "dtype": "F64",
           "doc": "The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."
         },
         {
@@ -14354,7 +14368,7 @@
           "name": "fit_loop_",
           "shape": "[2]",
           "rank": 1,
-          "dtype": "I64",
+          "dtype": "F64",
           "doc": "The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."
         },
         {
@@ -23316,7 +23330,7 @@
           "name": "fit_loop_",
           "shape": "[2]",
           "rank": 1,
-          "dtype": "I64",
+          "dtype": "F64",
           "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."
         },
         {
@@ -23764,7 +23778,7 @@
           "name": "fit_loop_",
           "shape": "[2]",
           "rank": 1,
-          "dtype": "I64",
+          "dtype": "F64",
           "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."
         },
         {
@@ -24182,7 +24196,7 @@
           "name": "fit_loop_",
           "shape": "[2]",
           "rank": 1,
-          "dtype": "I64",
+          "dtype": "F64",
           "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."
         },
         {
@@ -24630,7 +24644,7 @@
           "name": "fit_loop_",
           "shape": "[2]",
           "rank": 1,
-          "dtype": "I64",
+          "dtype": "F64",
           "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."
         },
         {
@@ -25052,7 +25066,7 @@
           "name": "fit_loop_",
           "shape": "[2]",
           "rank": 1,
-          "dtype": "I64",
+          "dtype": "F64",
           "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."
         },
         {
@@ -25504,7 +25518,7 @@
           "name": "fit_loop_",
           "shape": "[2]",
           "rank": 1,
-          "dtype": "I64",
+          "dtype": "F64",
           "doc": "The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last."
         },
         {
@@ -27861,7 +27875,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit",
-          "doc": "Kernel coefficient of the 'rbf' affinity (None is 1.0)."
+          "doc": "Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features."
         },
         {
           "name": "eigen_solver",
@@ -35690,7 +35704,8 @@
           "dtype": "I64",
           "doc": "The number of features seen in `fit`."
         }
-      ]
+      ],
+      "fixture": "positive_y"
     },
     {
       "name": "TweedieRegressor",
@@ -39142,7 +39157,8 @@
           "dtype": "F32",
           "doc": "The y values at the knots."
         }
-      ]
+      ],
+      "fixture": "one_feature"
     },
     {
       "name": "NearestCentroid",
@@ -39530,7 +39546,7 @@
           ],
           "output": {
             "form": "rows",
-            "dtype": "I32",
+            "dtype": "I64",
             "shape": "[n]",
             "role": "values"
           },
@@ -39552,7 +39568,7 @@
           ],
           "output": {
             "form": "rows",
-            "dtype": "I32",
+            "dtype": "I64",
             "shape": "[n]",
             "role": "values"
           },
@@ -39814,7 +39830,7 @@
           ],
           "output": {
             "form": "rows",
-            "dtype": "I32",
+            "dtype": "I64",
             "shape": "[n]",
             "role": "values"
           }
@@ -39835,7 +39851,7 @@
           ],
           "output": {
             "form": "rows",
-            "dtype": "I32",
+            "dtype": "I64",
             "shape": "[n]",
             "role": "values"
           }
@@ -40483,7 +40499,8 @@
           "dtype": "I64",
           "doc": "Number of features seen at `fit`."
         }
-      ]
+      ],
+      "fixture": "counts"
     },
     {
       "name": "SkewedChi2Sampler",

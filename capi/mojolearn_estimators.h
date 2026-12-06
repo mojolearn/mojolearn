@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 160
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 85711352911108453LL
+#define MOJOLEARN_SCHEMA_HASH 828496625461470130LL
 
 #define MOJOLEARN_EST_ELASTICNET "ElasticNet"
 #define MOJOLEARN_EST_ELASTICNET_FAMILY MOJOLEARN_FAMILY_CD
@@ -128,7 +128,7 @@
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY [e] F32
  *   losses_                MOJOLEARN_BLOCK_FAMILY+1 [i] F32
- *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4096 [2] I64
+ *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4097 [2] F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -1072,7 +1072,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,k]
  *   latent_mean_and_variance MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> F64[n,d] (not served yet)
- *   log_marginal_likelihood MOJOLEARN_OP_PREDICT () -> F64 (not served yet)
+ *   log_marginal_likelihood MOJOLEARN_OP_PREDICT query 3 () -> F64 (not served yet)
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
  * GaussianProcessClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
@@ -1282,7 +1282,7 @@
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,c]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,k]
- *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,k] (not served yet)
+ *   predict_log_proba  MOJOLEARN_OP_PREDICT_PROBA query 4 (X:F32[n,d]) -> F64[n,k] (not served yet)
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
  * SVC attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
@@ -1615,9 +1615,9 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
- *   bic                MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64 (not served yet)
- *   aic                MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64 (not served yet)
- *   sample             MOJOLEARN_OP_PREDICT () -> F32[s,d] (not served yet)
+ *   bic                MOJOLEARN_OP_SCORE query 69 (X:F32[n,d]) -> F64 (not served yet)
+ *   aic                MOJOLEARN_OP_SCORE query 69 (X:F32[n,d]) -> F64 (not served yet)
+ *   sample             MOJOLEARN_OP_PREDICT query 70 () -> F32[s,d] (not served yet)
  * GaussianMixture attributes:
  *   weights_               MOJOLEARN_BLOCK_FAMILY [k] F32
  *   means_                 MOJOLEARN_BLOCK_FAMILY+1 [k,d] F32
@@ -1677,7 +1677,7 @@
  *   intercepts_            not served yet [a,b] F32
  *   n_layers_              not served yet scalar I64
  *   out_activation_        not served yet scalar text
- *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+6 [2] I64
+ *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+7 [2] F64
  *   n_outputs_             mojolearn_member_shape outputs scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -1731,7 +1731,7 @@
  *   intercepts_            not served yet [a,b] F32
  *   n_layers_              not served yet scalar I64
  *   out_activation_        not served yet scalar text
- *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+6 [2] I64
+ *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+7 [2] F64
  *   n_outputs_             mojolearn_member_shape outputs scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -2810,7 +2810,7 @@
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+1 [i] F32
  *   validation_loss_       MOJOLEARN_BLOCK_FAMILY+2 [e] F32
- *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4096 [2] I64
+ *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4097 [2] F64
  *   n_outputs_             mojolearn_member_shape outputs scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -2860,7 +2860,7 @@
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+1 [i] F32
  *   validation_loss_       MOJOLEARN_BLOCK_FAMILY+2 [e] F32
- *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4096 [2] I64
+ *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4097 [2] F64
  *   n_outputs_             mojolearn_member_shape outputs scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -2908,7 +2908,7 @@
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+1 [i] F32
  *   validation_loss_       MOJOLEARN_BLOCK_FAMILY+2 [e] F32
- *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4096 [2] I64
+ *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4097 [2] F64
  *   n_outputs_             mojolearn_member_shape outputs scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -2958,7 +2958,7 @@
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+1 [i] F32
  *   validation_loss_       MOJOLEARN_BLOCK_FAMILY+2 [e] F32
- *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4096 [2] I64
+ *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4097 [2] F64
  *   n_outputs_             mojolearn_member_shape outputs scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -3006,7 +3006,7 @@
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+1 [i] F32
  *   validation_loss_       MOJOLEARN_BLOCK_FAMILY+2 [e] F32
- *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4096 [2] I64
+ *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4097 [2] F64
  *   n_outputs_             mojolearn_member_shape outputs scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -3056,7 +3056,7 @@
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+1 [i] F32
  *   validation_loss_       MOJOLEARN_BLOCK_FAMILY+2 [e] F32
- *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4096 [2] I64
+ *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+4097 [2] F64
  *   n_outputs_             mojolearn_member_shape outputs scalar I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
@@ -4793,8 +4793,8 @@
  *   device                     device                 construct default null
  * LocalOutlierFactor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d]) -> I32[n] (not served yet)
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n] (not served yet)
+ *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d]) -> I64[n] (not served yet)
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I64[n] (not served yet)
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n]
  *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
  * LocalOutlierFactor attributes:
@@ -4825,8 +4825,8 @@
  *   numeric_mode               mode                   fit       default null
  * OneClassSVM methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
- *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d], sample_weight:F32[n]?) -> I32[n]
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
+ *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d], sample_weight:F32[n]?) -> I64[n]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I64[n]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n]
  *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
  * OneClassSVM attributes:
