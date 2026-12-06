@@ -1,47 +1,65 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE CSR X OF A MEMBER CALL (lane M-MANI, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6 "sparse X" and
-9.6 "sparse X: M-MANI with R1 and W1"): the ONE admission of a sparse (CSR) X a caller with no Python hands the core,
-and the ONE form a member reads it in. Python-free; the Python package's own CSR admission (bindings/
-umap_graph_input_unpack.mojo `umap_graph_input`: scipy's csr_matrix / csr_array, or an (indptr, indices, data)
-tuple) admits the same three vectors to the same three types, so the member body sees the same words from both.
+9.6 "sparse X: M-MANI with R1 and W1"; THE C FORM of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1, audit lane
+audit-p3-m-mani: the lane's own seven-word form with dtype 8 is replaced by the design's descriptor, so lanes SP1 / SP2
+build on this form and redo nothing): the admission of a sparse X a caller with no Python hands the core, and the ONE
+form a member reads it in. Python-free; the Python package's own CSR admission (bindings/umap_graph_input_unpack.mojo
+`umap_graph_input`: scipy's csr_matrix / csr_array, or an (indptr, indices, data) tuple) admits the same three vectors
+to the same three types, so the member body sees the same words from both.
 
-THE C FORM (the header constant is W1's file: SHARED NEED 1 of lane M-MANI, ~/mojolearn-evidence/briefs-20261206/
-p3-m-mani-RESULT.md): `x_dtype` MOJOLEARN_DTYPE_CSR (8, `MEMBER_CSR` below); `x` the address of SEVEN int64 words
-[indptr address, indptr dtype (MOJOLEARN_DTYPE_I32 / _I64), indices address, indices dtype (_I32 / _I64), data
-address, data dtype (_F32 / _F64), nnz]; `rows` x `cols` the matrix's shape. Every array is borrowed for the call
-(as every other input). A word array, not a struct: every adapter language builds an int64 array.
+THE C FORM (docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1; the header struct and constants are W1's file: SHARED NEED 1 of
+~/mojolearn-evidence/briefs-20261206/audit-p3-m-mani-RESULT.md): `x_dtype` carries MOJOLEARN_LAYOUT_SPARSE (1024,
+`MEMBER_LAYOUT_SPARSE` below); `x` is the address of one borrowed `mojolearn_sparse`, TWELVE int64 words [layout
+(MOJOLEARN_SPARSE_CSR 1, _CSC 2, _COO 3), rows, cols, nnz, data address, data dtype (MOJOLEARN_DTYPE_F32 / _F64 /
+_I32 / _I64), indices address, index dtype (_I32 / _I64), pointers address, pointer dtype (_I32 / _I64), flags
+(MOJOLEARN_SPARSE_ONE_BASED 1, MOJOLEARN_SPARSE_CANONICAL 2), reserved 0]; the call's `rows` x `cols` repeat the
+descriptor's shape (a mismatch is refused in words). Every array is borrowed for the call, as every other input.
 
-THE PATH: the C library hands the view on as the caller gave it (capi/mojolearn_core_capi.mojo `_view`), and the
-host door passes a view of a dtype it does not cast through to the member unchanged (core/member_host_door.mojo
-`member_host_cast`: "a view of another dtype passes through for the member to take or refuse in its own words"); a
-member that takes a CSR X ADMITS it itself with `member_csr_admit` (the one admission, here) and holds the returned
-`MemberCsr` through its kernels' calls (AGENTS.md part 6, "Mojo frees a local at its last named use"); every other
-member refuses the dtype in its own words, as it refuses any dtype it does not take. A member that takes it says so
-in its module docstring (core/manifold_member.mojo: UMAP's metric='precomputed', `_fit_csr`).
+THE PATH: the C library hands the view on as the caller gave it (capi/mojolearn_core_capi.mojo `_view`); the host door
+passes a view whose dtype word carries MEMBER_LAYOUT_SPARSE through to the member unchanged (core/member_host_door.mojo
+`member_host_cast`: SHARED NEED 2 of the audit RESULT, one bit test; without it the bit is masked off and the view is
+read as float32 rows: the two shared needs land together). A member that takes a CSR X ADMITS it itself with
+`member_csr_admit` and holds the returned `MemberCsr` through its kernels' calls (AGENTS.md part 6, "Mojo frees a
+local at its last named use"); every other member refuses the dtype in its own words, as it refuses any dtype it does
+not take. A member that takes it says so in its module docstring (core/manifold_member.mojo: UMAP's
+metric='precomputed', `_fit_csr`). When lane SP1 / SP2 land the core's one sparse admission at the host door
+(core/sparse_admit.mojo, its structure scan and its CSC / COO conversions), its body replaces `member_csr_admit`'s
+and the member reads the same `MemberCsr` words.
 
-THE ADMISSION (`member_csr_admit`), in the Python unpack's order after its square / row-count tests (which are the
-member's, in its own words): the three vectors in the three member types, BORROWED when the caller's already are
-(int64 offsets, int32 columns, float32 values: no copy), else converted once (int32 offsets widened; int64 columns
-narrowed, a column outside int32 refused in the unpack's `admit_typed` words; float64 values cast by the Python
-door's float32 cast, `admitted_cast_f32`, which refuses a finite value outside float32's range); then the offsets'
-first and last words against nnz (the unpack's words). Every row's own contents are checked by the member's kernels,
-as on the Python path (the unpack's docstring: "every row is checked by the kernels").
+THE ADMISSION (`member_csr_admit`), in the Python unpack's order (`admit_typed` of the offsets, the columns, the
+values; then the member's square and row-count tests in its own words; then `member_csr_offsets_check`): the
+descriptor read and refused in words (a layout other than CSR: CSC and COO are converted by SP1's admission, not
+landed yet; a dtype outside the lists; a NULL array with stored entries; a shape differing from the call's); then
+the three vectors in the three member types, BORROWED when the caller's already are (zero-based int64 offsets, int32
+columns, float32 values: no copy), else converted once (int32 offsets widened, one-based ones shifted; int64 columns
+narrowed, a column outside int32 refused in the unpack's `admit_typed` words, one-based ones shifted; float64 or
+integer values cast by the Python door's float32 cast, `admitted_cast_f32`, which refuses a finite float64 outside
+float32's range). Every row's own contents (offsets in order, columns in range, values) are checked by the member's
+kernels, as on the Python path (the unpack's docstring: "every row is checked by the kernels"); the design's core
+structure scan (C_LIBRARY_SPARSE_INPUT.md 2.2 step 2) is SP1's and runs before this when it lands.
 
-COST: only a caller that hands a CSR X pays anything; a dense fit of a member that takes one pays one dtype compare
-(`member_csr_given`). The conversions are split over the host's cores (`host_parallelize`); the two offset reads
+COST: only a caller that hands a sparse X pays anything; a dense fit of a member that takes one pays one bit test
+(`member_csr_given`). The conversions are split over the host's cores (`host_parallelize`); the offsets' two reads
 are O(1). Once per public call.
 """
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HOST
 from core.admitted_input import admitted_cast_f32
-from core.cast_in import CAST_KIND_FLOAT
+from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
-#: The dtype word of a CSR X (the C library's MOJOLEARN_DTYPE_CSR; the next code after MOJOLEARN_DTYPE_BF16 7).
-comptime MEMBER_CSR = 8
-#: The C form's seven int64 words (module docstring) and the admitted form's four Int words (`MemberCsr.words`:
-#: indptr int64, indices int32, data float32 addresses, nnz).
-comptime MEMBER_CSR_C_WORDS = 7
+#: The dtype-word bit of a sparse X (the C library's MOJOLEARN_LAYOUT_SPARSE, C_LIBRARY_SPARSE_INPUT.md 2.1: the free
+#: bit 1024 beside MOJOLEARN_LAYOUT_COLUMN_MAJOR 256 and the array block's ARRAY_INOUT 512).
+comptime MEMBER_LAYOUT_SPARSE = 1024
+#: The descriptor's layouts and flags (C_LIBRARY_SPARSE_INPUT.md 2.1).
+comptime MEMBER_SPARSE_CSR = 1
+comptime MEMBER_SPARSE_CSC = 2
+comptime MEMBER_SPARSE_COO = 3
+comptime MEMBER_SPARSE_ONE_BASED = 1
+comptime MEMBER_SPARSE_CANONICAL = 2
+#: The descriptor's twelve int64 words and the admitted form's four Int words (`MemberCsr.words`: indptr int64,
+#: indices int32, data float32 addresses, nnz).
+comptime MEMBER_SPARSE_WORDS = 12
 comptime MEMBER_CSR_WORDS = 4
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -74,8 +92,8 @@ struct MemberCsr(Movable):
 
 
 def member_csr_given(view: MemberMatrix) -> Bool:
-    """`view` is a CSR X (its dtype word, the layout bits masked off). One compare."""
-    return (view.dtype & 255) == MEMBER_CSR
+    """`view` is a sparse X (its dtype word carries MEMBER_LAYOUT_SPARSE). One bit test."""
+    return (view.dtype & MEMBER_LAYOUT_SPARSE) != 0
 
 
 def member_csr_noun(est: String) -> String:
@@ -86,8 +104,9 @@ def member_csr_noun(est: String) -> String:
     return String("X")
 
 
-def _widen_offsets(src: Int, count: Int, mut dst: List[Int64]):
-    """int32 offsets widened to int64 (exact), split over the host's cores."""
+def _offsets_into(src: Int, wide: Bool, count: Int, shift: Int, mut dst: List[Int64]):
+    """`count` offsets (int64 when `wide`, else int32) less `shift` (1: one-based) into int64 `dst` (exact), split
+    over the host's cores."""
     dst = List[Int64](unsafe_uninit_length=max(count, 1))
     if count <= 0:
         return
@@ -95,20 +114,25 @@ def _widen_offsets(src: Int, count: Int, mut dst: List[Int64]):
     var tasks = host_predict_task_count_work(count, count)
     var chunk = host_predict_chunk(count, tasks)
 
-    def _task(c: Int) {imm src, imm out_at, imm count, imm chunk}:
-        var s = _I32P(unsafe_from_address=src)
+    def _task(c: Int) {imm src, imm wide, imm shift, imm out_at, imm count, imm chunk}:
         var d = _I64P(unsafe_from_address=out_at)
         var lo = c * chunk
         var hi = min(lo + chunk, count)
-        for i in range(lo, hi):  # native input marshaling: this task's offsets
-            d[i] = Int64(s[i])
+        if wide:
+            var s = _I64P(unsafe_from_address=src)
+            for i in range(lo, hi):  # native input marshaling: this task's offsets
+                d[i] = s[i] - Int64(shift)
+        else:
+            var s = _I32P(unsafe_from_address=src)
+            for i in range(lo, hi):  # native input marshaling: this task's offsets
+                d[i] = Int64(s[i]) - Int64(shift)
 
     host_parallelize(_task, tasks)
 
 
-def _narrow_columns(src: Int, count: Int, mut dst: List[Int32]) -> Bool:
-    """int64 columns narrowed to int32, split over the host's cores; False when one lies outside int32 (the caller
-    refuses it in words, as the Python unpack's `admit_typed` does)."""
+def _columns_into(src: Int, wide: Bool, count: Int, shift: Int, mut dst: List[Int32]) -> Bool:
+    """`count` columns (int64 when `wide`, else int32) less `shift` into int32 `dst`, split over the host's cores;
+    False when one lies outside int32 (the caller refuses it in words, as the Python unpack's `admit_typed` does)."""
     dst = List[Int32](unsafe_uninit_length=max(count, 1))
     if count <= 0:
         return True
@@ -118,14 +142,13 @@ def _narrow_columns(src: Int, count: Int, mut dst: List[Int32]) -> Bool:
     var flags = List[Int](length=max(tasks, 1), fill=0)
     var flag_at = Int(flags.unsafe_ptr())
 
-    def _task(c: Int) {imm src, imm out_at, imm count, imm chunk, imm flag_at}:
-        var s = _I64P(unsafe_from_address=src)
+    def _task(c: Int) {imm src, imm wide, imm shift, imm out_at, imm count, imm chunk, imm flag_at}:
         var d = _I32P(unsafe_from_address=out_at)
         var f = _INTP(unsafe_from_address=flag_at)
         var lo = c * chunk
         var hi = min(lo + chunk, count)
         for i in range(lo, hi):  # native input marshaling: this task's columns
-            var v = Int(s[i])
+            var v = (Int(_I64P(unsafe_from_address=src)[i]) if wide else Int(_I32P(unsafe_from_address=src)[i])) - shift
             if v > _I32_MAX or v < _I32_MIN:
                 f[c] = 1
                 d[i] = Int32(0)
@@ -142,63 +165,101 @@ def _narrow_columns(src: Int, count: Int, mut dst: List[Int32]) -> Bool:
 
 
 def member_csr_admit(view: MemberMatrix, est: String) raises -> MemberCsr:
-    """The C form of `view` (module docstring) admitted into a `MemberCsr`: its dtypes refused in words, the three
-    vectors borrowed or converted once, the offsets' first and last words checked against nnz. `view.rows` x
-    `view.cols` is the matrix's shape. Once per public call."""
+    """The C form of `view` (module docstring) admitted into a `MemberCsr`: the descriptor's layout, flags, shape and
+    dtypes refused in words, the three vectors borrowed or converted once. The offsets' first and last words are
+    `member_csr_offsets_check`'s, after the member's own shape tests (the Python unpack's order). Once per public
+    call."""
     if view.data == 0 or view.home != MEMBER_HOME_HOST:
-        raise Error("TypeError: mojolearn core: a CSR X is seven host int64 words (indptr, its dtype, indices, its "
-            + "dtype, data, its dtype, nnz)")
+        raise Error("TypeError: mojolearn core C API: a sparse X is one host mojolearn_sparse descriptor (twelve int64 "
+            + "words: layout, rows, cols, nnz, data, its dtype, indices, its dtype, pointers, their dtype, flags, 0)")
     var noun = member_csr_noun(est)
-    var c = _I64P(unsafe_from_address=view.data)
+    var w = _I64P(unsafe_from_address=view.data)
+    var layout = Int(w[0])
+    if layout == MEMBER_SPARSE_CSC or layout == MEMBER_SPARSE_COO:
+        raise Error("NotImplementedError: mojolearn core C API: " + est + " takes a CSR " + noun + " (layout "
+            + "MOJOLEARN_SPARSE_CSR); a CSC or COO matrix is converted by the core's sparse admission, which is not "
+            + "built yet: convert it to CSR first")
+    if layout != MEMBER_SPARSE_CSR:
+        raise Error("ValueError: mojolearn core C API: a sparse X's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 or _COO 3 ("
+            + String(layout) + " given)")
+    var flags = Int(w[10])
+    if (flags & ~(MEMBER_SPARSE_ONE_BASED | MEMBER_SPARSE_CANONICAL)) != 0 or Int(w[11]) != 0:
+        raise Error("ValueError: mojolearn core C API: a sparse X's flags are MOJOLEARN_SPARSE_ONE_BASED 1 and "
+            + "MOJOLEARN_SPARSE_CANONICAL 2, and its reserved word is 0")
+    var shift = 1 if (flags & MEMBER_SPARSE_ONE_BASED) != 0 else 0
+    var rows = Int(w[1])
+    var cols = Int(w[2])
+    if rows != view.rows or cols != view.cols:
+        raise Error("ValueError: mojolearn core C API: the sparse X descriptor is " + String(rows) + " x "
+            + String(cols) + " but the call says " + String(view.rows) + " x " + String(view.cols))
     var held = MemberCsr()
-    held.rows = view.rows if view.rows > 0 else 0
-    held.cols = view.cols if view.cols > 0 else 0
-    var nnz = Int(c[6])
+    held.rows = rows if rows > 0 else 0
+    held.cols = cols if cols > 0 else 0
+    var nnz = Int(w[3])
     if nnz < 0:
         raise Error("ValueError: " + est + " " + noun + " has a negative stored entry count")
     held.nnz = nnz
-    var indptr_at = Int(c[0])
-    var indptr_dtype = Int(c[1]) & 255
-    var indices_at = Int(c[2])
-    var indices_dtype = Int(c[3]) & 255
-    var data_at = Int(c[4])
-    var data_dtype = Int(c[5]) & 255
-    if indptr_at == 0 or (nnz > 0 and (indices_at == 0 or data_at == 0)):
-        raise Error("TypeError: mojolearn core: a CSR X names its indptr, indices and data arrays (NULL given)")
-    # the offsets: int64 borrowed, int32 widened (exact)
+    var data_at = Int(w[4])
+    var data_dtype = Int(w[5]) & 255
+    var indices_at = Int(w[6])
+    var indices_dtype = Int(w[7]) & 255
+    var indptr_at = Int(w[8])
+    var indptr_dtype = Int(w[9]) & 255
+    if indptr_at == 0 or (nnz > 0 and indices_at == 0):
+        raise Error("TypeError: mojolearn core C API: a CSR X names its pointers and indices arrays (NULL given)")
+    if nnz > 0 and data_at == 0:
+        # the design's pattern form (every stored value 1) is no distance graph
+        raise Error("ValueError: " + est + " " + noun + " needs its stored values (data is NULL, a pattern matrix)")
+    # the offsets, as the unpack admits them first: zero-based int64 borrowed; int32 widened, one-based shifted
     var offsets = indptr_at
-    if indptr_dtype == MEMBER_I32:
-        _widen_offsets(indptr_at, held.rows + 1, held.indptr)
-        offsets = Int(held.indptr.unsafe_ptr())
-    elif indptr_dtype != MEMBER_I64:
+    if indptr_dtype != MEMBER_I32 and indptr_dtype != MEMBER_I64:
         raise Error("TypeError: mojolearn core: " + est + " " + noun + " indptr is int32 or int64 (dtype "
             + String(indptr_dtype) + " given)")
-    # the columns: int32 borrowed, int64 narrowed (a column outside int32 refused, the unpack's words)
+    if indptr_dtype == MEMBER_I32 or shift != 0:
+        _offsets_into(indptr_at, indptr_dtype == MEMBER_I64, held.rows + 1, shift, held.indptr)
+        offsets = Int(held.indptr.unsafe_ptr())
+    # the columns: zero-based int32 borrowed; int64 narrowed (a column outside int32 refused, the unpack's words)
     var columns = indices_at
-    if indices_dtype == MEMBER_I64:
-        if not _narrow_columns(indices_at, nnz, held.indices):
-            raise Error("ValueError: mojolearn: " + noun + " indices holds an id outside int32")
-        columns = Int(held.indices.unsafe_ptr())
-    elif indices_dtype != MEMBER_I32:
+    if indices_dtype != MEMBER_I32 and indices_dtype != MEMBER_I64:
         raise Error("TypeError: mojolearn core: " + est + " " + noun + " indices is int32 or int64 (dtype "
             + String(indices_dtype) + " given)")
-    # the values: float32 borrowed, float64 cast once by the Python door's cast (its overflow refusal)
+    if indices_dtype == MEMBER_I64 or shift != 0:
+        if not _columns_into(indices_at, indices_dtype == MEMBER_I64, nnz, shift, held.indices):
+            raise Error("ValueError: mojolearn: " + noun + " indices holds an id outside int32")
+        columns = Int(held.indices.unsafe_ptr())
+    # the values: float32 borrowed; float64 / int32 / int64 cast once by the Python door's float32 cast (its float64
+    # overflow refusal), nnz row tasks over the host's cores
     var values = data_at
+    var item = 0
+    var kind = CAST_KIND_FLOAT
     if data_dtype == MEMBER_F64:
+        item = 8
+    elif data_dtype == MEMBER_I32:
+        item = 4
+        kind = CAST_KIND_SIGNED
+    elif data_dtype == MEMBER_I64:
+        item = 8
+        kind = CAST_KIND_SIGNED
+    elif data_dtype != MEMBER_F32:
+        raise Error("TypeError: mojolearn core: " + est + " " + noun + " data is float32, float64, int32 or int64 "
+            + "(dtype " + String(data_dtype) + " given)")
+    if item > 0:
         held.data = List[Float32](unsafe_uninit_length=max(nnz, 1))
         if nnz > 0:
-            _ = admitted_cast_f32(data_at, 8, 8, nnz, 1, 8, CAST_KIND_FLOAT,
+            _ = admitted_cast_f32(data_at, item, item, nnz, 1, item, kind,
                                   MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(held.data.unsafe_ptr())))
         values = Int(held.data.unsafe_ptr())
-    elif data_dtype != MEMBER_F32:
-        raise Error("TypeError: mojolearn core: " + est + " " + noun + " data is float32 or float64 (dtype "
-            + String(data_dtype) + " given)")
-    # the offsets' first and last words (bindings/umap_graph_input_unpack.mojo :80-82, its words)
-    var o = _I64P(unsafe_from_address=offsets)
-    if Int(o[0]) != 0 or Int(o[held.rows]) != nnz:
-        raise Error("ValueError: " + est + " " + noun + " offsets must start at 0 and end at the stored entry count")
     held.words[0] = offsets
     held.words[1] = columns
     held.words[2] = values
     held.words[3] = nnz
     return held^
+
+
+def member_csr_offsets_check(held: MemberCsr, est: String) raises:
+    """The offsets' first and last words against nnz (bindings/umap_graph_input_unpack.mojo :80-82, its words), after
+    the member's square and row-count tests (the unpack's order). Two reads, once per public call."""
+    var o = _I64P(unsafe_from_address=held.words[0])
+    if Int(o[0]) != 0 or Int(o[held.rows]) != held.nnz:
+        raise Error("ValueError: " + est + " " + member_csr_noun(est) + " offsets must start at 0 and end at the "
+            + "stored entry count")
