@@ -1,0 +1,22 @@
+[package]
+name = "mojolearn"
+description = "Mojolearn from Rust: the estimators and functions of the Mojolearn core library"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+readme = "README.md"
+build = "build.rs"
+
+[dependencies]
+mojolearn-sys = { path = "../mojolearn-sys", version = "0.0.0" }
+# off by default: TryFrom impls from ndarray's 1-D and 2-D views (no copy for C or Fortran order)
+ndarray = { version = ">=0.15, <0.17", optional = true, default-features = false }
+
+[features]
+default = []
+ndarray = ["dep:ndarray"]
+
+# no dev-dependency: the conformance cases are generated as Rust data (tests/generated/conformance_cases.rs)
+[dev-dependencies]

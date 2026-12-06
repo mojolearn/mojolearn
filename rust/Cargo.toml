@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# The Rust adapter of the Mojolearn core: two crates over libmojolearn_core (capi/mojolearn_core.h).
+#   mojolearn-sys  the raw `extern "C"` declarations and #define constants, GENERATED from the header
+#                  (python3 tools/ops/gen_adapters.py --lang rust); build.rs only finds and links the library
+#   mojolearn      the safe crate: the hand-written runtime (src/runtime.rs) and the estimators, functions and
+#                  constants GENERATED from capi/mojolearn_api.json
+[workspace]
+members = ["mojolearn-sys", "mojolearn"]
+resolver = "2"
+
+[workspace.package]
+# a development version, as r/mojolearn/DESCRIPTION's 0.0.0.9000: nothing is published
+version = "0.0.0"
+edition = "2021"
+# c"..." literals (1.77) in the generated code
+rust-version = "1.77"
+license = "Apache-2.0"
+homepage = "https://mojolearn.org"

@@ -1,0 +1,14 @@
+[package]
+name = "mojolearn-sys"
+description = "Raw C declarations of libmojolearn_core, the Mojolearn core library (generated from mojolearn_core.h)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+# one crate links the core library; its build script passes the directories on as DEP_MOJOLEARN_CORE_LIB_DIR /
+# DEP_MOJOLEARN_CORE_RUNTIME_LIB_DIR to the crates that depend on it directly
+links = "mojolearn_core"
+build = "build.rs"
+
+[dependencies]
