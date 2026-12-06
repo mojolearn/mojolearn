@@ -181,7 +181,15 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
         expect_error(fit(mojolearn:::.ml_model(est, params), X, y), case$mode$on_fast, fixed = TRUE)
       } else {
         # an identical library answers `fast` with its identical kernels, on every platform: the fit runs
-        expect_s3_class(fit(mojolearn:::.ml_model(est, params), X, y), "mojolearn_model")
+        if (identical(est, "Nystroem")) {
+          # the fixture has fewer rows than Nystroem's default n_components (100): the core keeps scikit-learn's
+          # UserWarning for the fit (core/member_notice_text.mojo MEMBER_NOTICE_NYSTROEM_COMPONENTS) and R raises it
+          expect_warning(fitted <- fit(mojolearn:::.ml_model(est, params), X, y),
+                         "n_components > n_samples. This is not possible.", fixed = TRUE)
+          expect_s3_class(fitted, "mojolearn_model")
+        } else {
+          expect_s3_class(fit(mojolearn:::.ml_model(est, params), X, y), "mojolearn_model")
+        }
       }
     }
   }
