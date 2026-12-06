@@ -21,47 +21,61 @@ and their copies go then. Nothing in a kernel changes: bits unchanged.
 
 THE C FORMS (core/schema/forecast_x.json, ProphetForecaster):
   * fit(t, y, holidays=None): X is the time column t, TAKEN AS GIVEN (the member answers MEMBER_X_AS_GIVEN: the core
-    does not cast X to float32; SHARED NEED X1 of the lane's RESULT): X's rows * cols values in C order (Python's
-    `reshape(-1)`), of dtype MEMBER_F64 (days, read in place), MEMBER_F32 / MEMBER_I32 / MEMBER_I64 / MEMBER_U8
-    (numbers of days, converted to float64 once as Python's `astype(float64)`) or MEMBER_DATETIME_NS (int64
-    nanoseconds since 1970, Python's datetime64[ns]: the RUN's datetime form, read in place; SHARED NEED X2). y is
+    does not cast X to float32; SHARED NEED X1 of audit-p3-n-prophet-RESULT.md): X's rows * cols values in C order
+    (Python's `reshape(-1)`), of dtype MEMBER_F64 (days, read in place), MEMBER_F32 / MEMBER_I32 / MEMBER_I64 /
+    MEMBER_U8 (numbers of days, converted to float64 once as Python's `astype(float64)`) or MEMBER_DATETIME_NS (int64
+    nanoseconds since 1970, Python's datetime64[ns]: the RUN's datetime form, read in place; SHARED NEED X2). THE
+    UNIT RULE: a datetime is taken in NANOSECONDS ONLY; an int64 column is always numbers of days (Python's int t),
+    never ticks, so a datetime of another unit is never misread: the adapter hands it as datetime64[ns] (the door's
+    own target dtype, bindings/prophet_buffers_pyapi_door.mojo:238-242 `prophet_nanoseconds`). y is
     SERIES x OBSERVATIONS (y.rows the series, y.cols the observations; Python's one-series (n_obs,) is one row), cast
     to float32 by the core as the door casts it (an int32 / int64 / uint8 y passes the core uncast and is cast here by
     the same body). `holidays` is a KEYWORD of the fit (an ARRAY or list of numbers, option words [0] given, [1] its
     element count, the elements after the fit's words): Python's `reshape(N, -1)` of it, cast to float32.
-  * predict(t, holidays=None): X the time column as fit's; dst is TIMES x SERIES (one row per time, X's rows, one
-    column per series: the C library's sizing, rows = X's rows and columns = the fitted series), the transpose of
-    Python's (batch, n_times) (the same vector for one series). `holidays` as fit's (call option words [0], [1], then
-    the elements); a fit without holiday columns ignores it, as Python's door does (it reads holidays only when the
-    model has some).
+  * predict(t, holidays=None): X the time column as fit's (m = its rows * cols values); dst is SERIES x TIMES,
+    Python's (batch_size, n_times) row-major (audit-p3-n-prophet: the lane wrote times x series, the transpose of
+    Python's, through a second buffer and a transposition pass); one series: any vector of m values (Python's (m,)).
+    The forecast is written by the RUN straight into dst (no copy). OUTPUTS answers the sizing: out_cols = m and
+    `call.dst.rows` = the fitted series (SHARED NEED X6 of audit-p3-n-prophet-RESULT.md: the core's sizing takes a
+    member's own row count). `holidays` as fit's (call option words [0], [1], then the elements); a fit without
+    holiday columns ignores it, as Python's door does (it reads holidays only when the model has some).
   * add_seasonality(name, period, fourier_order, prior_scale=None): the PREDICT query PROPHET_QUERY_ADD_SEASONALITY,
     no X, no output (Python returns the estimator): option words [0] period, [1] fourier_order, [2] prior_scale given,
     [3] prior_scale, [4] the name's count word (MINUS its UTF-8 byte count: a text, the SPLIT lane's R1-6 packing of a
     TEXT value of a count_tail keyword; a non-negative count is numbers, refused in the door's words), the name's
     bytes one per word after the words.
   * the constructor's NEW words (`_W_*` below); `changepoints` is a count_tail ARRAY of times in days (float64, read
-    exactly), or (word `_W_CP_DATETIME` 1, SHARED NEED X3) of datetime64 nanoseconds.
+    exactly), or (word `_W_CP_DATETIME` 1: a MOJOLEARN_VALUE_DATETIMES value, SHARED NEED X3) of datetime64
+    nanoseconds, whose float64 view the words hold.
+  * a seasonality setting (`yearly_seasonality`, ...) is read at FIT, only for a name the table does not hold yet
+    (the door's `_auto_setting`, bindings/xseq_prophet_native_door.mojo:120-134): None packs code 6 and is refused
+    there in int()'s words (audit-p3-n-prophet: the schema refused None at construction, where Python accepts it).
 
 FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 FAMILY):
   MEMBER_BLOCK_SCALARS  float64 x 11: [0 kind 8, 1 series, 2 observations, 3 changepoints s, 4 K, 5 holiday columns,
-                        6 start_, 7 t_scale_, 8 seasonalities, 9 the last predict's times, 10 1 while unfitted]; served
-                        before a fit too (`seasonalities` counts its items there; start_ / t_scale_ refuse while word
-                        10 is not 0)
+                        6 start_, 7 t_scale_, 8 the `seasonalities` list's item count (2 per seasonality: its name,
+                        its values), 9 the last predict's times, 10 1 while unfitted]; served before a fit too
+                        (`seasonalities` counts its items there; start_ / t_scale_ refuse while word 10 is not 0)
   FAMILY      info_ (series x 4: y_scale, objective, iterations, 0)
   FAMILY+1    changepoints_t_ (s x 1)          FAMILY+2  params_ (series x (3 + s + K))
-  FAMILY+3    objective_ (series x 1)          FAMILY+4  n_iter_ (series x 1, int64)
+  FAMILY+3    objective_ (series x 1: info_'s column 1, a strided view, as Python's `info_[:, 1]`)
+  FAMILY+4    n_iter_ (series x 1, int64: info_'s column 2, made at its export)
   FAMILY+5    trend_ (series x times of the last predict, Python's layout)
-  FAMILY+6+i  seasonality i in the model's order: float64 1 x 3 (period, fourier_order, prior_scale)
+  FAMILY+6+2i seasonality i's NAME, TEXT (its UTF-8 bytes and a NUL; SCHEMA_DTYPE_TEXT), in the model's order
+  FAMILY+7+2i seasonality i's values, float64 1 x 3 (period, fourier_order, prior_scale): Python's dict
+              `seasonalities` as its items (name, value) in order (SHARED NEED X5: the list's "cycle" of item dtypes)
 
 THE STATE is OWNED here, in a process-wide store of fixed chunks (core/shared_slot.mojo), as the FORECAST_X member's:
 a slot never moves; the store's lock covers only mint, free and the handle lookup. ONE STATE, ONE THREAD (the C
 library's THREADS rule). A refused or failed fit, predict or add_seasonality leaves the state as it was (Python's door
 stages its fields and commits them at the end).
 
-Cost (AGENTS.md "Care"): every refusal and option read is once per public call; the time-column conversion and the
-times x series transposition of a forecast are one pass each over their values, split into row tasks over the host's
-cores (`_convert_times`, `_transpose`); a float64 time column is read in place (no copy). The few other host loops are
-driver loops over model structure (seasonalities, series) or publication of one result.
+Cost (AGENTS.md "Care"): every refusal and option read is once per public call; the time-column conversion is one
+pass over its values, split into contiguous tasks over the host's cores (`_convert_times`); a float64 or datetime
+time column is read in place (no copy); the forecast is written into the caller's dst by the RUN (no transposition,
+no second buffer). Nothing is done per series at a fit (objective_ is a view of info_; n_iter_ is made at its
+export, paid only by a caller who reads it). The other host loops are driver loops over model structure
+(seasonalities) or the bytes of one name.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
@@ -82,6 +96,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
+from core.member_schema_types import SCHEMA_DTYPE_TEXT
 from sequence.xseq_prophet_run import (
     ProphetSeason, ProphetAuto, ProphetTimes, ProphetFitInput, ProphetFitPlan, ProphetPredictPlan,
     ProphetPredictInput, PROPHET_AUTO_AUTO, PROPHET_AUTO_ON, PROPHET_AUTO_OFF, PROPHET_AUTO_ORDER,
@@ -112,10 +127,11 @@ comptime _W_CP_DATETIME = 16        # 1: the changepoints are datetime64 nanosec
 comptime _W_CP_COUNT = 17           # the changepoints' element count; the elements follow the 18 words
 comptime _WORDS = 18
 # the seasonality setting codes of the schema's union forms (`_auto`): 0 'auto', 3 an order, 4 a bool (order word 1
-# True, 0 False)
+# True, 0 False), 6 None (refused at fit in int()'s words when read: audit-p3-n-prophet)
 comptime _SET_AUTO = 0
 comptime _SET_ORDER = 3
 comptime _SET_BOOL = 4
+comptime _SET_NONE = 6
 comptime _SCALAR_WORDS = 11
 comptime _B_INFO = MEMBER_BLOCK_FAMILY
 comptime _B_CHANGEPOINTS = MEMBER_BLOCK_FAMILY + 1
@@ -154,16 +170,17 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
     var params: List[Float32]
     var info: List[Float32]
     var changepoints: List[Float32]
-    var objective: List[Float32]
-    var n_iter: List[Int64]
     # trend_ of the last predict (series x times); `predicted` False: Python's model has no trend_ yet
     var predicted: Bool
     var trend: List[Float32]
     var trend_batch: Int
     var trend_m: Int
-    # the SCALARS block and one seasonality record, made at their EXPORT (valid until the next operation)
+    # the SCALARS block, one seasonality record or name and n_iter_, made at their EXPORT (valid until the next
+    # operation on the state)
     var scalars: List[Float64]
     var record: List[Float64]
+    var name_bytes: List[UInt8]
+    var n_iter: List[Int64]
 
     def __init__(out self):
         self.generation = 0
@@ -181,14 +198,14 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
         self.params = List[Float32]()
         self.info = List[Float32]()
         self.changepoints = List[Float32]()
-        self.objective = List[Float32]()
-        self.n_iter = List[Int64]()
         self.predicted = False
         self.trend = List[Float32]()
         self.trend_batch = 0
         self.trend_m = 0
         self.scalars = List[Float64]()
         self.record = List[Float64]()
+        self.name_bytes = List[UInt8]()
+        self.n_iter = List[Int64]()
 
 
 struct ProphetStore(Defaultable, Movable):
@@ -205,8 +222,9 @@ struct ProphetStore(Defaultable, Movable):
         self.count = 0
 
 
-# V1 (lane P3-N-PROPHET): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
-comptime _STORE = SharedSlot[ProphetStore, "MojolearnProphetMemberStoreV1", 1]
+# V1 (lane P3-N-PROPHET): the first layout. V2 (audit-p3-n-prophet): objective_ a view of info_, n_iter_ and a
+# seasonality name made at export (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
+comptime _STORE = SharedSlot[ProphetStore, "MojolearnProphetMemberStoreV2", 2]
 
 comptime _SlotP = MutPointer[ProphetSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -231,14 +249,14 @@ def _drop_fit(slot: _SlotP):
     slot[].params = List[Float32]()
     slot[].info = List[Float32]()
     slot[].changepoints = List[Float32]()
-    slot[].objective = List[Float32]()
-    slot[].n_iter = List[Int64]()
     slot[].predicted = False
     slot[].trend = List[Float32]()
     slot[].trend_batch = 0
     slot[].trend_m = 0
     slot[].scalars = List[Float64]()
     slot[].record = List[Float64]()
+    slot[].name_bytes = List[UInt8]()
+    slot[].n_iter = List[Int64]()
 
 
 def _mint(var words: List[Float64]) raises -> Int:
@@ -401,8 +419,10 @@ def _times(view: MemberMatrix, method: String, mut days: List[Float64], mut tick
     """The door's `_times` (bindings/xseq_prophet_native_door.mojo:101-112) over the C time column X (module note THE
     C FORMS): float64 days, or int64 nanoseconds of a datetime64[ns] column (`datetime`), contiguous, n values. A dense
     row-major float64 or datetime column is read IN PLACE (the caller keeps X alive through the call); any other is
-    converted once into `days` / `ticks`, which the caller keeps alive. A t not given is Python's argument TypeError."""
-    if not view.given():
+    converted once into `days` / `ticks`, which the caller keeps alive. A t not given (no buffer) is Python's argument
+    TypeError; an EMPTY t (a buffer of no rows) reaches the RUN's length refusal, as Python's empty array does
+    (audit-p3-n-prophet: `given()` also called an empty t missing)."""
+    if view.data == 0:
         raise Error("TypeError: ProphetForecaster." + method + "() missing 1 required positional argument: 't'")
     if view.home != MEMBER_HOME_HOST:
         raise Error("TypeError: a ProphetForecaster member reads its time column t as a host view")
@@ -462,13 +482,18 @@ def _holidays(call: _CallP, rows: Int, mut held: List[Float32]) raises -> Int:
 # ---------------------------------------------------------------- fit
 
 
-def _auto(words: List[Float64], at: Int) -> ProphetAuto:
-    """The door's `_auto_setting` (bindings/xseq_prophet_native_door.mojo:120-134) from the schema's two words: 'auto',
+def _auto(words: List[Float64], at: Int, seasons: List[ProphetSeason], name: String) raises -> ProphetAuto:
+    """The door's `_auto_setting` (bindings/xseq_prophet_native_door.mojo:120-134) from the schema's two words, in its
+    order: a seasonality the model already has is never read (False, as the door answers :126-127); then 'auto',
     True, False or int(arg) (the union's forms: code 0 'auto'; 4 a bool, the order word 1 True / 0 False; 3 a number,
-    the order word its int()). A seasonality the model already has is never read: the RUN's `_prophet_auto_season`
-    answers it first."""
+    the order word its int(); 6 None, whose int() is refused here in Python's words, :134). Once per fit."""
+    for i in range(len(seasons)):  # driver-loop: over the model's seasonalities (a name already present is not read)
+        if seasons[i].name == name:
+            return ProphetAuto(PROPHET_AUTO_OFF, 0)
     var code = Int(words[at])
     var order = Int(words[at + 1])
+    if code == _SET_NONE:
+        raise Error("TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'")
     if code == _SET_AUTO:
         return ProphetAuto(PROPHET_AUTO_AUTO, 0)
     if code == _SET_BOOL:
@@ -478,9 +503,11 @@ def _auto(words: List[Float64], at: Int) -> ProphetAuto:
 
 def _user_changepoints(words: List[Float64], mut days: List[Float64], mut ticks: List[Int64]) -> ProphetTimes:
     """The constructor's changepoints (the door's `_times(changepoints)`): the elements after the 18 words, float64
-    days read in place, or (word `_W_CP_DATETIME`) datetime64 nanoseconds: the words hold float64(ns), whose int64 is
-    exact, and the RUN's day conversion `Float64(ns) / 86400e9` (sequence/prophet_prep.mojo:98) gives the bits Python's
-    int64 nanoseconds give (Float64 of the int64 is the same rounding)."""
+    days read in place, or (word `_W_CP_DATETIME`) datetime64 nanoseconds: the words hold Float64(ns) (a datetime of
+    today is above 2^53 ns, so that word is ns ROUNDED to float64, not ns itself); the RUN's day conversion is
+    `Float64(ns) / 86400e9` (sequence/prophet_prep.mojo:98), whose first step is that same rounding, and Int64 of the
+    rounded word is exact, so Float64(Int64(word)) / 86400e9 gives the days Python's int64 nanoseconds give (same
+    bits). (audit-p3-n-prophet: the lane's note called the float64 word exact.)"""
     var count = Int(words[_W_CP_COUNT])
     if count <= 0:
         return ProphetTimes(0, 0, False)
@@ -559,9 +586,13 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         changepoint_range = words[_W_CHANGEPOINT_RANGE]
         n_changepoints = Int(words[_W_N_CHANGEPOINTS])
     var seasonality_prior = words[_W_SEASONALITY_PRIOR]
+    # the settings in the door's order (yearly, weekly, daily: :208-210), each read only when its name is new
+    var yearly = _auto(words, _W_YEARLY, slot[].seasons, String("yearly"))
+    var weekly = _auto(words, _W_WEEKLY, slot[].seasons, String("weekly"))
+    var daily = _auto(words, _W_DAILY, slot[].seasons, String("daily"))
     var fit_input = ProphetFitInput(
-        t.copy(), 2, n, finite, slot[].seasons.copy(), _auto(words, _W_YEARLY), _auto(words, _W_WEEKLY),
-        _auto(words, _W_DAILY), seasonality_prior, has_cp, cp.copy(), changepoint_range, n_changepoints)
+        t.copy(), 2, n, finite, slot[].seasons.copy(), yearly^, weekly^, daily^, seasonality_prior, has_cp, cp.copy(),
+        changepoint_range, n_changepoints)
     var plan = prophet_run_prepare_fit(call[].route.entry, fit_input)
     # the holiday columns after the preparation (the door's order, :233-236): none is an N x 1 zero placeholder
     var h_held = List[Float32]()
@@ -580,11 +611,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
                          words[_W_CHANGEPOINT_PRIOR])
     var changepoints = List[Float32](length=max(plan.s, 1), fill=0.0)
     prophet_run_copy_changepoints(plan, Int(changepoints.unsafe_ptr()))
-    var objective = List[Float32](length=max(batch, 1), fill=0.0)
-    var n_iter = List[Int64](length=max(batch, 1), fill=0)
-    for b in range(batch):  # native result publication: one diagnostics row per series (`info_[:, 1]`, int64 of [:, 2])
-        objective[b] = info[b * 4 + 1]
-        n_iter[b] = Int64(info[b * 4 + 2])
+    # objective_ / n_iter_ are info_'s columns 1 / 2, served at their export (audit-p3-n-prophet: a per-series host
+    # loop here copied them at every fit, for callers who never read them)
     # PUBLICATION (the door's `_commit`): the automatic seasonalities this fit added join the table (the RUN never
     # adds a name the table has), with the model's seasonality_prior_scale; then the fitted state. A trend_ of an
     # earlier predict stays, as Python's fields keep it.
@@ -602,8 +630,6 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].params = params^
     slot[].info = info^
     slot[].changepoints = changepoints^
-    slot[].objective = objective^
-    slot[].n_iter = n_iter^
     _ = len(t_days)  # the converted time columns and the cast y / holidays are read through addresses above: named
     _ = len(t_ticks)  # again past the RUN calls
     _ = len(cp_days)
@@ -615,30 +641,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 # ---------------------------------------------------------------- predict
 
 
-def _transpose(src: Int, dst: Int, batch: Int, m: Int):
-    """`src` series x times float32 into `dst` times x series (the C forecast's layout), split into row tasks over the
-    host's cores (each task writes its own rows of dst). Once per forecast of more than one series."""
-    var tasks = host_predict_task_count_work(m, m * batch * 4)
-    var chunk = host_predict_chunk(m, tasks)
-
-    def _task(t: Int) {imm src, imm dst, imm batch, imm m, imm chunk}:
-        var lo = t * chunk
-        var hi = min(lo + chunk, m)
-        for i in range(lo, hi):  # native result publication: this task's times
-            for b in range(batch):  # native result publication: one value per series
-                _F32P(unsafe_from_address=dst)[i * batch + b] = _F32P(unsafe_from_address=src)[b * m + i]
-
-    if tasks <= 1:
-        _task(0)
-    else:
-        host_parallelize(_task, tasks)
-
-
 def _predict(slot: _SlotP, call: _CallP) raises:
     """predict(t, holidays=None) (bindings/xseq_prophet_native_door.mojo `prophet_predict`, in its order): the fitted
     guard, the time column, the holiday columns when the model has some, the typed predict plan over the CURRENT
     seasonality table (an add_seasonality after the fit is refused by the RUN's schema check, as Python's), the
-    forecast into dst (times x series) and trend_ (published at the end)."""
+    forecast into dst (series x times, Python's (batch, n_times); one series: any vector of the m values) and trend_
+    (published at the end)."""
     _whole(call)
     if not slot[].fitted:
         raise Error(_not_fitted())
@@ -666,26 +674,19 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         periods^, order_values^, orders^, slot[].start, slot[].t_scale, nh, slot[].k, slot[].words[_W_MODE] != 0.0,
         Int(slot[].params.unsafe_ptr()), batch, prophet_run_parameter_count(slot[].s, slot[].k),
         Int(slot[].info.unsafe_ptr()), batch, 4, Int(slot[].changepoints.unsafe_ptr()), slot[].s)
-    # dst: times x series float32 on the host (a vector of m values for one series)
+    # dst: series x times float32 on the host, Python's (batch_size, n_times) row-major (one series: a vector of m)
     ref d = call[].dst
     var host = d.home == MEMBER_HOME_HOST and d.dtype == MEMBER_F32 and d.offset == 0
     var dense = d.stride == d.cols or d.rows <= 1
-    var exact = d.rows == m and d.cols == batch
+    var exact = d.rows == batch and d.cols == m
     var vector = batch == 1 and (d.rows == 1 or d.cols == 1) and d.rows * d.cols == m
     if not host or not dense or not (exact or vector) or (m * batch > 0 and d.data == 0):
-        raise Error("ValueError: ProphetForecaster.predict writes " + String(m) + " x " + String(batch)
-            + " float32 values (times x series); the output buffer is " + String(d.rows) + " x " + String(d.cols))
+        raise Error("ValueError: ProphetForecaster.predict writes " + String(batch) + " x " + String(m)
+            + " float32 values (series x times); the output buffer is " + String(d.rows) + " x " + String(d.cols))
     var trend = List[Float32](length=max(batch * m, 1), fill=0.0)
-    var yhat = List[Float32]()
-    var target = d.data
-    if batch > 1:
-        yhat = List[Float32](length=batch * m, fill=0.0)
-        target = Int(yhat.unsafe_ptr())
-    var request = ProphetPredictInput(times.copy(), Int(h_held.unsafe_ptr()) if nh != 0 else 0, holiday_cols, target,
+    var request = ProphetPredictInput(times.copy(), Int(h_held.unsafe_ptr()) if nh != 0 else 0, holiday_cols, d.data,
                                       Int(trend.unsafe_ptr()))
     prophet_run_predict_setup(call[].route.entry, plan, request)
-    if batch > 1 and m > 0:
-        _transpose(target, d.data, batch, m)
     # PUBLICATION: trend_ of this predict (Python's layout, series x times)
     slot[].predicted = True
     slot[].trend = trend^
@@ -694,7 +695,6 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     _ = len(t_days)  # read through addresses above: named again past the RUN call
     _ = len(t_ticks)
     _ = len(h_held)
-    _ = len(yhat)
 
 
 # ---------------------------------------------------------------- add_seasonality
@@ -751,9 +751,10 @@ def _add_seasonality(slot: _SlotP, call: _CallP) raises:
 
 
 def _scalars(slot: _SlotP):
+    # word 8: the `seasonalities` list's items, a name and its values per seasonality (Python's dict items)
     slot[].scalars = [Float64(FX_KIND_PROPHET), Float64(slot[].batch), Float64(slot[].n), Float64(slot[].s),
                       Float64(slot[].k), Float64(slot[].nh), slot[].start, slot[].t_scale,
-                      Float64(len(slot[].seasons)), Float64(slot[].trend_m), 0.0 if slot[].fitted else 1.0]
+                      Float64(2 * len(slot[].seasons)), Float64(slot[].trend_m), 0.0 if slot[].fitted else 1.0]
 
 
 def _attribute_name(block: Int) -> String:
@@ -789,14 +790,25 @@ def _export(slot: _SlotP, call: _CallP) raises:
         _scalars(slot)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block >= _B_SEASON:
-        # seasonality i of the table (Python's `seasonalities` dict, in its order), before or after a fit
-        var i = block - _B_SEASON
+        # item `item` of the `seasonalities` list (Python's dict as its items, in its order), before or after a fit:
+        # an even item is seasonality i's NAME (TEXT: its UTF-8 bytes and a NUL), an odd one its three values
+        var item = block - _B_SEASON
+        var i = item // 2
         if i >= len(slot[].seasons):
             raise Error("member ABI: a ProphetForecaster member has " + String(len(slot[].seasons))
                 + " seasonalities, not " + String(i + 1))
-        slot[].record = [slot[].seasons[i].period, Float64(slot[].seasons[i].fourier_order),
-                         slot[].seasons[i].prior_scale]
-        call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), 1, 3, MEMBER_F64)
+        if item % 2 == 0:
+            var bytes = slot[].seasons[i].name.as_bytes()
+            slot[].name_bytes = List[UInt8](capacity=len(bytes) + 1)
+            for b in range(len(bytes)):  # small-loop(the bytes of one seasonality name, once per export)
+                slot[].name_bytes.append(bytes[b])
+            slot[].name_bytes.append(UInt8(0))
+            call[].dst = MemberMatrix(Int(slot[].name_bytes.unsafe_ptr()), 1, len(slot[].name_bytes),
+                                      SCHEMA_DTYPE_TEXT)
+        else:
+            slot[].record = [slot[].seasons[i].period, Float64(slot[].seasons[i].fourier_order),
+                             slot[].seasons[i].prior_scale]
+            call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), 1, 3, MEMBER_F64)
     elif _attribute_name(block).byte_length() == 0:
         raise Error("member ABI: a ProphetForecaster member has no fitted block " + String(block))
     elif block == _B_TREND:
@@ -813,19 +825,31 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()), b,
                                   prophet_run_parameter_count(slot[].s, slot[].k))
     elif block == _B_OBJECTIVE:
-        call[].dst = MemberMatrix(Int(slot[].objective.unsafe_ptr()), b, 1)
+        # info_[:, 1], a strided view (Python's own `info_out[:, 1]` view: no copy)
+        var column = MemberMatrix(Int(slot[].info.unsafe_ptr()) + 4, b, 1)
+        column.stride = 4
+        call[].dst = column
     else:
+        # n_iter_: int64 of info_[:, 2] (the door's `xseq_column_i64`), made here, once per export of it
+        slot[].n_iter = List[Int64](length=max(b, 1), fill=0)
+        for r in range(b):  # native result publication: one word per series, paid only by a reader of n_iter_
+            slot[].n_iter[r] = Int64(slot[].info[r * 4 + 2])
         call[].dst = MemberMatrix(Int(slot[].n_iter.unsafe_ptr()), b, 1, MEMBER_I64)
     call[].block = block
     call[].out_cols = 2
 
 
 def _outputs(call: _CallP, fitted_batch: Int) raises:
-    """OUTPUTS: PREDICT writes float32, one column per fitted series (the rows are the time column's: X's rows)."""
+    """OUTPUTS: PREDICT writes float32 SERIES x TIMES (Python's (batch_size, n_times)): `call.dst.rows` the fitted
+    series (1 before a fit) and out_cols the m time values of the coming call's t (its X: `call.x.rows` x
+    `call.x.cols`, the sizing's rows and features; X's columns alone when the sizing gave no rows). The core takes the
+    member's row count by SHARED NEED X6 of audit-p3-n-prophet-RESULT.md. Once per sizing call."""
     if call[].flags != MEMBER_OP_PREDICT:
         member_unsupported(String(_CLASS), call[].flags)
+    var cols = call[].x.cols if call[].x.cols > 0 else 0
     call[].classes = 0
-    call[].out_cols = fitted_batch if fitted_batch > 0 else 1
+    call[].out_cols = call[].x.rows * cols if call[].x.rows > 0 else cols
+    call[].dst.rows = fitted_batch if fitted_batch > 0 else 1
     call[].out_dtype = MEMBER_F32
 
 
