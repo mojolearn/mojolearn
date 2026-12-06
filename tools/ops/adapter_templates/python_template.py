@@ -244,8 +244,9 @@ def python_method_reason(m):
         # CORE STILL LACKS: the header names no argument that carries a forecaster's exog or a sequence's lengths
         return "takes %s: capi/mojolearn_core.h names no argument that carries it" % ", ".join(other)
     x = names.get("X")
-    if x is not None and x["shape"] and x["shape"].count(",") != 1:
-        return "takes X of shape %s: the runtime passes a matrix (MOJOLEARN_X_STEPS is not offered)" % x["shape"]
+    if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
+        # a matrix, or X of rank 3 (n x t x f) passed as n rows of t * f columns with MOJOLEARN_X_STEPS(t)
+        return "takes X of shape %s: the runtime passes a matrix or a rank-3 array" % x["shape"]
     if y is not None and y.get("class_codes") and not y.get("labels") and op in ("FIT", "PARTIAL_FIT", "SCORE"):
         # the core takes a classifier's labels and encodes them (MOJOLEARN_CLASSES_LABELS); class codes would be the
         # adapter's encoding (a sort of the distinct labels: computation), which no adapter does (a label

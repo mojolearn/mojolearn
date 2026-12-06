@@ -553,11 +553,13 @@ class _In:
     """One array argument as the core takes it: address, rows, cols, the dtype word (with the layout bit), the
     objects kept alive through the call, and whether this runtime copied it."""
 
-    __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim")
+    __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim", "steps")
 
-    def __init__(self, addr, rows, cols, dtype, keep, copied, ndim):
+    def __init__(self, addr, rows, cols, dtype, keep, copied, ndim, steps=0):
         self.addr, self.rows, self.cols, self.dtype = addr, rows, cols, dtype
         self.keep, self.copied, self.ndim = keep, copied, ndim
+        # X of rank 3 (n x t x f, passed as n rows of t * f columns): t, the call's MOJOLEARN_X_STEPS(t); 0 a matrix
+        self.steps = steps
 
 
 _NO_IN = _In(None, 0, 0, DTYPE_F32, None, False, 0)
@@ -733,12 +735,54 @@ def _sparse_in(X, layout, arg="X"):
                data.copied or minor.copied or major.copied, 2)
 
 
-def _x_in(X, arg="X"):
-    """X of a fit or a call: a sparse matrix as its descriptor, else a dense matrix (THE COPY RULE)."""
+def _x_in(X, arg="X", x3=False):
+    """X of a fit or a call: a sparse matrix as its descriptor; for a method that takes X of rank 3 (`x3`: the
+    method's MOJOLEARN_INPUT_X3), a rank-3 array as n rows of t * f columns with its step count t; else a dense
+    matrix (THE COPY RULE)."""
     layout = _sparse_layout(X)
     if layout is not None:
         return _sparse_in(X, layout, arg)
+    if x3:
+        found = _x3_in(X, arg)
+        if found is not None:
+            return found
     return _matrix_in(X, arg)
+
+
+X_STEPS_SHIFT = 16
+
+
+def _x3_in(X, arg="X"):
+    """X of rank 3 (samples x steps x features) by pointer as the core takes it (capi/mojolearn_core.h
+    MOJOLEARN_X_STEPS: n rows of t * f columns, row-major), with t in `steps`; copied once when it is not dense C order
+    of a dtype the core reads. None when X is not of rank 3."""
+    if _np is not None:
+        arr = _np.asarray(X)
+        if arr.ndim != 3:
+            return None
+        code = _TYPECODE.get(arr.dtype.str)
+        copied = arr is not X and arr.base is None
+        if code is None or not arr.flags.c_contiguous:
+            arr = _np.ascontiguousarray(arr, dtype=arr.dtype if code is not None else _np.float64)
+            copied = True
+        n, t, f = arr.shape
+        flat = arr.reshape(n, t * f)  # a view of the C-ordered rows
+        found = _interface_in(flat, flat.__array_interface__, _CORE_REALS, (2,), arg)
+        found.keep, found.copied, found.steps = (flat, arr, X), copied, t
+        return found
+    try:
+        mv = memoryview(X)
+    except TypeError:
+        return None
+    if mv.ndim != 3:
+        return None
+    if not mv.c_contiguous:
+        raise ValueError("%s is a strided rank-3 buffer: without numpy it is not copied; pass a contiguous one" % arg)
+    n, t, f = mv.shape
+    fmt = mv.format[1:] if mv.format[:1] in ("@", "=") else mv.format
+    found = _buffer_in(mv.cast("B").cast(fmt, (n, t * f)), _CORE_REALS, (2,), arg)
+    found.steps = t
+    return found
 
 
 def _pack_classes(named, classes):
@@ -1793,7 +1837,7 @@ class _Estimator:
         d = self.__dict__
         if d["_pending"]:
             self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)  # a full fit replaces the fit: a new state
-        x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X)
+        x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"])
         ya = _NO_IN
         classes = 0
         label_kind = None
@@ -1817,14 +1861,15 @@ class _Estimator:
             _pack_classes(named, classes_given)
         named = named or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, _h, keep = named.c()
-        flags = OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0
+        steps = x.steps << X_STEPS_SHIFT  # MOJOLEARN_X_STEPS(t) for X of rank 3, 0 for a matrix
+        flags = (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | steps
         out = None
         dst, dst_rows, dst_cols, dst_dtype = None, 0, 0, 0
         with d["_lock"]:
             h = self._live()
             if slot.fit_output:
                 o_rows, o_cols, o_dtype = c_int64(), c_int64(), c_int64(-1)
-                rc = _member_outputs(d["_family"], h, slot.fit_output, SIZE_FIT_OUTPUT, x.rows, x.cols,
+                rc = _member_outputs(d["_family"], h, slot.fit_output, SIZE_FIT_OUTPUT | steps, x.rows, x.cols,
                                      ya.cols if ya.addr else 0, byref(o_rows), byref(o_cols), byref(o_dtype))
                 if rc:
                     _raise("member_outputs", rc)
@@ -1924,7 +1969,7 @@ class _Estimator:
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
         if X is None and (not slot.inputs & _IN["X"] or slot.x_optional):
             return _NO_IN
-        return _x_in(X)
+        return _x_in(X, x3=slot.inputs & _IN["x3"])
 
     def _apply(self, slot, X, y, w, kw):
         """One call of a fitted estimator by slot: a rows output sized by mojolearn_member_outputs and written by
@@ -1945,7 +1990,8 @@ class _Estimator:
             h = self._live()
             o_rows, o_cols, o_dtype = c_int64(), c_int64(), c_int64(-1)
             rows_in = x.rows if x.addr is not None else ya.rows  # a method of y only (a label transformer)
-            rc = _member_outputs(d["_family"], h, slot.op, slot.flags, rows_in, x.cols, ya.cols if ya.addr else 0,
+            rc = _member_outputs(d["_family"], h, slot.op, slot.flags | (x.steps << X_STEPS_SHIFT), rows_in, x.cols,
+                                 ya.cols if ya.addr else 0,
                                  byref(o_rows), byref(o_cols), byref(o_dtype))
             if rc:
                 _raise("member_outputs", rc)
@@ -2001,7 +2047,8 @@ class _Estimator:
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                     ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
                                     texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None,
-                                    None, slot.fit_output if fit else slot.flags, byref(value), byref(result))
+                                    None, (slot.fit_output if fit else slot.flags) | (x.steps << X_STEPS_SHIFT),
+                                    byref(value), byref(result))
             text = _text_of_error("call_named", rc) if rc else None  # read before any other call on this thread
             try:
                 if text is not None:
@@ -2061,7 +2108,8 @@ class _Estimator:
         family = self.__dict__["_family"]
         if named is None:
             rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
-                              ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code, slot.flags, value)
+                              ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code,
+                              slot.flags | (x.steps << X_STEPS_SHIFT), value)
             if rc:
                 _raise("call", rc)
             return
@@ -2079,7 +2127,7 @@ class _Estimator:
         rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, 0, None, None, None, None, None, n_dst, dsts, ranks, shapes, dtypes,
-                                slot.flags, value, byref(result))
+                                slot.flags | (x.steps << X_STEPS_SHIFT), value, byref(result))
         # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
         # mojolearn_core_last_error ... before that thread's next call that may refuse")
         text = _text_of_error("call_named", rc) if rc else None

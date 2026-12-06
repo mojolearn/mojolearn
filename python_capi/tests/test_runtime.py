@@ -610,3 +610,12 @@ def test_text_labels_transform_through_the_core():
     assert np.asarray(enc.transform(words)).tolist() == [1, 0, 2, 0]
     if hasattr(cls, "inverse_transform"):
         assert list(enc.inverse_transform(np.asarray([1, 0, 2], dtype=np.int32))) == ["b", "a", "c"]
+
+
+def test_rank_3_x_is_passed_with_its_steps():
+    X3 = np.arange(2 * 3 * 4, dtype=np.float32).reshape(2, 3, 4)
+    found = rt._x_in(X3, x3=True)
+    assert (found.rows, found.cols, found.steps, found.copied) == (2, 12, 3, False)
+    assert found.addr == X3.__array_interface__["data"][0]  # by pointer
+    assert rt._x_in(X3[:, ::-1, :], x3=True).copied  # strided: copied once into C order
+    assert rt._x_in(X, x3=True).steps == 0  # a matrix stays a matrix
