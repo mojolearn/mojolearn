@@ -55,9 +55,10 @@ core/schema/scaler.json:449, :457, which have no public Python name), plus `mojo
 (capi/mojolearn_core.h:378) for part of `numeric_mode` / `vendor` and `mojolearn_member_digest` (:412) for part of
 `digest`. **825 of the 968 names have no C form.**
 
-Python-free core entries: every member family has its member entry (table 1.3); 37 of the 40 non-member families
-of table 1.5 have a Python-free typed entry (`NativeDescriptorCall`, docs/plans/PYTHON_OUT_OF_CORE.md:36-67) or a
-Python-free word RUN for at least their host column. None of them is compiled into or exported by the C library
+Python-free core entries: every member family has its member entry (table 1.3); of the 48 non-member keys of table
+1.5, 29 have a Python-free typed entry (`NativeDescriptorCall`, docs/plans/PYTHON_OUT_OF_CORE.md:36-67) on the host
+and the device column, 8 a typed device entry and a Python-free word RUN on the host, 7 only Python-free RUN bodies
+the Python door sequences, and 4 compute nothing. None of them is compiled into or exported by the C library
 today: capi/mojolearn_core_capi.mojo exports only the member and schema functions of capi/mojolearn_core.h:362-587.
 The entries' SharedSlot names carry both modes (e.g. causal/native_entry.mojo:40 "...IdenticalV1" / "...FastV1"),
 so each column library can compile its own (the rule of capi/mojolearn_core.h:65-79).
@@ -279,4 +280,171 @@ Python definition paths are under bindings/mojolearn/; schema paths under core/s
 | KNNImputer | MS | _neighbors_knn_imputer.py:20 | xneighbors.json:716 |
 | SVGP | MS | _neighbors_svgp.py:19 | xneighbors.json:792 |
 
-<!-- PART2 -->
+### 1.5 The non-member families (810 names)
+
+Status of the core entry: **E** a Python-free typed entry (`NativeDescriptorCall`) on the host column and the device
+column; **Ed** a typed entry on the device column only, the host column a Python-free word RUN (`run_host(address,
+count)`) the host image calls; **R** Python-free RUN bodies in core but no single entry: the Python door sequences
+them (a typed entry must be written); **N** no computation (a value, a constant, a namespace, or adapter state).
+None of these entries is in the C library today. Door paths are under bindings/.
+
+| key | rows | core computation | Python-free entry today (file:line) | status | Python door |
+|---|---|---|---|---|---|
+| META-E | 16 | core/ensemble_member.mojo (kinds :314-343), core/msel_search_run.mojo, core/meta_iterimp_run.mojo, core/prep_select_run.mojo | core/ensemble_member.mojo:6877 `ensemble_member_v2`, but its nested plans are minted only by the Python door (`meta_plan_mint` :662, called from member_ensemble_boundary_door.mojo:615 `ensemble_member_admit`) | R | member_ensemble_boundary_door.mojo, trees_public_meta_door.mojo, member_rfe_boundary_door.mojo, prep_iterimp_native_door.mojo, msel_search_door.mojo |
+| MET | 69 | core/metrics_*_run.mojo, core/mcls_classify_run.mojo, x_metrics/, metrics/ | core/metrics_reg_entry.mojo:90, metrics_cls_entry.mojo:163, metrics_cluster_entry.mojo:78, metrics_curve_entry.mojo:101, metrics_rank_entry.mojo:85, metrics/host/cluster_entry_host.mojo:189 (device metrics/cluster_entry_device.mojo:248); `log_loss` none (RUN core/mcls_classify_run.mojo) | E (log_loss R) | metrics_reg_door.mojo, metrics_exp_{cls,cluster,rank,curve}_door.mojo, mcls_classify_door.mojo, mcls_cluster_door.mojo |
+| MSEL | 30 | core/msel_split_run.mojo, msel_split_spec_run.mojo, msel_split_plan_run.mojo, msel_parameter_grid_run.mojo, msel_scorer_run.mojo, msel_search_run.mojo; bindings/msel_cv_run.mojo (a RUN under bindings/) | helpers only: core/msel_helpers_host.mojo:294 (device core/msel_helpers_device.mojo:498) | R | model_selection_native_door.mojo, msel_split_door.mojo, msel_cv_door.mojo, msel_parameter_grid_door.mojo, msel_scorer_native_door.mojo |
+| STATS | 10 | x_prep/stats_tests.mojo, x_prep/stats_tests_run.mojo, core/padjust64.mojo, x_prep/host/padjust_host.mojo | none | R | stats_tests_native_door.mojo |
+| SURV | 10 | survival/ | device survival/native_entry.mojo:15; host survival/run.mojo:1049 `run_host` | Ed | survival_native_door.mojo, survival_cox_door.mojo, survival_metrics_door.mojo |
+| SURVX | 8 | survx/ | device survx/native_entry.mojo:15; host survx/reads.mojo:226; RSF host survx/rsf_host_native.mojo:40, device survx/rsf_native.mojo:42 | Ed | survx_{aft,aj,cr,rsf,run}_door.mojo |
+| CAUSAL | 17 | causal/ | device causal/native_entry.mojo:15 only; the host column's bodies are called from the doors (no host entry found) | Ed (host R) | causal_{ipw,dr,match,uplift}_door.mojo |
+| CONF | 14 | conformal/ | device conformal/native_entry.mojo:15; host conformal/run.mojo:158 | Ed | conformal_{array,column,estimator}_door.mojo |
+| BAYES | 13 | bayes/ | device bayes/native_entry.mojo:39; host bayes/run.mojo:235 | Ed | bayes_{mcmc,diag,usermodel}_door.mojo |
+| SEQMC | 9 | seqmc/ | device seqmc/native_entry.mojo:16; host seqmc/run.mojo:11 | Ed | seqmc_{hmm,pf}_door.mojo |
+| SS | 5 | statespace/ | host statespace/host_native_entry.mojo:19; device statespace/native_entry.mojo:19 | E | statespace_door.mojo |
+| MIXED | 14 | mixedmodels/ | host mixedmodels/host/native.mojo:88; device mixedmodels/native.mojo:85 | E | mixedmodels_{gee,lmm,results,route}_door.mojo |
+| GEO | 7 | geostat/ | device geostat/native_entry.mojo:15; host geostat/run.mojo:1006 | Ed | geostat_door.mojo |
+| CHEM | 7 | chem/ | device chem/native_entry.mojo:15; host chem/run.mojo:95 | Ed | chem_door.mojo |
+| MCRISK | 25 | mcrisk/ | host mcrisk/host.mojo:20; device mcrisk/device.mojo:19 | E | mcrisk_native_door.mojo |
+| PORT | 5 | portfolio/ | host portfolio/host/native.mojo:31; device portfolio/native.mojo:31 | E | portfolio_door.mojo |
+| OPT | 7 | optimize/ | host optimize/host/native.mojo:36; device optimize/native.mojo:36 | E | optimize_door.mojo, optimize_usermodel_door.mojo |
+| PDE | 7 | pde/ | host pde/host/native_entry.mojo:18; device pde/native_entry.mojo:18 | E | pde_door.mojo |
+| PHD | 4 | pharmadev/ | host pharmadev/pharmadev_host.mojo:14; device pharmadev/pharmadev_device.mojo:14 | E | pharmadev_native_door.mojo |
+| PMX | 7 | pkpd/, pmx/, nlme/ | pkpd/pkpd_host.mojo:14 (simulate, expm, expm_multiply), pmx/native_host.mojo:32 (vpc, npde); NonlinearMixedEffects: unit entries nlme/unit_base_host.mojo:66, nlme/unit_kx_host.mojo:57 and the typed fit in nlme/fit.mojo, nlme/driver.mojo, sequenced by the door; read_nmtran: not established | E (NLME, read_nmtran R) | pkpd_native_door.mojo, pmx_family_door.mojo, nlme_native_door.mojo, nlme_nmtran_door.mojo |
+| ASTRO | 32 | astro/ | host astro/host/native.mojo:28; device astro/native.mojo:26 | E | astro_door.mojo |
+| IMG | 7 | image/ | host image/host/image_native.mojo:45; device image/image_native.mojo:47 | E | x_image_door.mojo |
+| MEDIMG | 21 | medimg/ | host medimg/host/native.mojo:64; device medimg/native.mojo:65 | E | medimg_door.mojo |
+| SIGNAL | 28 | signal/ | host signal/host/native_entry.mojo:17; device signal/native_entry.mojo:17 | E | signal_door.mojo |
+| FFT | 22 | x_fft/ | host x_fft/host/native_entry.mojo:18; device x_fft/native_entry.mojo:18 | E | x_fft_door.mojo |
+| NOPS | 16 | neuralops/ | host neuralops/host/native_entry.mojo:19; device neuralops/native_entry.mojo:19 | E | neuralops_door.mojo |
+| RESAMPLE | 12 | resample/ | host resample/host/resample_native.mojo:300; device resample/resample_native.mojo:289 | E | resample_rows_pyapi_door.mojo, resample_resident_pyapi_door.mojo |
+| RAND | 3 | randstreams/ | host randstreams/host_native_entry.mojo:16; device randstreams/native_entry.mojo:18 | E | randstreams_door.mojo |
+| LINALG | 44 | gemm/, core/linalg_ops_kit_run.mojo, core/linalg_decomp_run.mojo, pkpd/ (expm) | kernel ops gemm/host/linalg_dispatch.mojo:261, gemm/linalg_dispatch.mojo:206 (`linalg_native_v1`); qr / eigh / svdvals / svd are sequenced by the door over those cells (bindings/linalg_ops_decomp_door.mojo:1-12); expm pkpd/pkpd_host.mojo:14 | E (decompositions R) | linalg_native_door.mojo, linalg_ops_{decomp,lowbit,pmx,resample}_door.mojo |
+| DECOMPFN | 7 | core/linalg_decomp_run.mojo, x_decomp/ | only the kernel-call table x_decomp/descriptor_host.mojo:25 (low-level operations, not the public functions) | R | decomp_native_door.mojo, linalg_ops_decomp_door.mojo |
+| PREPFN | 8 | x_prep/stats.mojo, dmi.mojo, mutual_info.mojo, markers.mojo, select_*.mojo; bindings/prep_markers_run.mojo (a RUN under bindings/) | none | R | prep_select_native_door.mojo, prep_mutual_info_native_door.mojo, prep_rankdata_native_door.mojo, prep_markers_native_door.mojo |
+| SCORECARD | 10 | x_prep/scorecard.mojo | host x_prep/host/scorecard_host.mojo:374; device x_prep/scorecard_device.mojo:802 | E | prep_scorecard_native_door.mojo |
+| PREPX | 2 | x_prep/ | Scrublet host x_prep/host/scrublet_host.mojo:327, device x_prep/scrublet_device.mojo:477; MultiLabelBinarizer none (x_prep label kernels) | E (MLB R) | prep_scprep_native_door.mojo, prep_labels_native_door.mojo |
+| GRAPH | 17 | x_neighbors/ (graph_host, spatial_host, fp_host), neighbors/ | host x_neighbors/native_descriptor_host.mojo:1120 `xn_native_v1`, device x_neighbors/native_descriptor_device.mojo:1121 (which public names its operations cover: not established by reading) | E | neighbors_graph_native_door.mojo, neighbors_spatial_native_door.mojo, fingerprint_native_door.mojo |
+| ANN | 7 | x_ann/, ivf/ | host x_ann/ops_entry_host.mojo:312; device x_ann/ops_entry_device.mojo:415 | E | neighbors_ann_native_door.mojo, neighbors_ann_query_native_door.mojo |
+| XCL | 3 | x_cluster/ | Harmony x_cluster/harmony_host.mojo:12, FlowSOM x_cluster/flowsom_host.mojo:12 (device :12 each); SelfOrganizingMap: not established | E | harmony_native_door.mojo, flowsom_native_door.mojo |
+| SPEC | 3 | spectral/diffmap_words.mojo, spectral/spectral_native_execution.mojo | none | R | cfb_spectral_door.mojo |
+| TSA | 11 | tsa/, arima/, holtwinters/, sequence/ | Holt-Winters tsa/tsa_ops_host.mojo:28, ARIMA ops arima/arima_ops_host.mojo:23; STL / VAR / Croston / GARCH / Prophet: the glue sequence/xseq_glue_host.mojo:20 (per class not established) | E (sequence forecasters R) | tsa_hw_native_door.mojo, tsa_autoarima_native_door.mojo, tsa_public_native_door.mojo, xseq_forecast_native_door.mojo, xseq_prophet_native_door.mojo |
+| TREEX | 5 | xtrees/ | xtrees/glue_runs.mojo:2116 `x_trees_glue_v1`; explainers and the tree import: not established | E (R) | trees_explainer_native_door.mojo, trees_import_door.mojo, trees_public_auxiliary_door.mojo |
+| HOST | 5 | core/host_archive_impl.mojo, core/native_archive_reader.mojo | forest ensemble/host_entry_table_forest.mojo:351, GBDT gbdt/gbdt_host_native_entry.mojo:265 | E | host_archive_native_door.mojo |
+| GPK | 6 | gaussian_process/ reads them | values | N | member_gp_boundary_door.mojo |
+| GBDTX | 22 | gbdt/ | constants; catboost_auto_learning_rate: not established | N | trees_public_gbdt_door.mojo |
+| HDBX | 3 | hdbscan/ | host hdbscan/native_query_host.mojo:65; device hdbscan/native_query_device.mojo:138 | E | the HDBSCAN doors (which file holds the three functions: not established) |
+| NN | 81 | autograd/, sequence/, training/, x_cnn/, mamba/, transformer/, embedding/ | sequence/model_host_dispatch.mojo:24 `model_native_v1` (Sequential, import); autograd/import_reader_dispatch.mojo:58; training/host/native_primitive_dispatch.mojo:74; training/host/optimizer_native.mojo:12; sequence/opt_entry_host.mojo:54; x_cnn/host/entry_runs_host.mojo:641; mamba/host/native_block_dispatch.mojo:58, :111; transformer/host/native_block_dispatch.mojo:63; ops.Session / Program: the autograd executor (an entry name not established) | E (partly R) | autograd_*_pyapi_door.mojo, sequential_*_door.mojo, xcnn_*_door.mojo, training_*_door.mojo, optimizer_*_door.mojo, mamba_public_native_door.mojo, transformer_public_native_door.mojo, embedding_layer_native_door.mojo, scvi_pyapi_door.mojo |
+| LM | 29 | tokenizer/, training/byte_lm_*, transformer/, mamba/, core/lm_batch_run.mojo | training/byte_lm_host_dispatch.mojo:57, training/byte_lm_host_trainer_dispatch.mojo:247, transformer/causal_session_entry.mojo:235, mamba/causal_session_entry.mojo:21; tokenizer: none (Python-free bodies tokenizer/; GPU corpus tokenizer/gpu/corpus_gpu.mojo:353) | E (tokenizer R) | tokenizer_public_native_door.mojo, byte_lm_*_door.mojo, lm_corpus_public_native_door.mojo, causal_lm_public_door.mojo, model_catalog_native_door.mojo |
+| PAR | 53 | core/parallel_entry_table.mojo, ivf/ | core/parallel_base_entry_host.mojo:25 (base folds and merges), ivf/parallel_ivf_entry_host.mojo:24; the drivers are the doors | R | parallel_public_native_door.mojo, parallel_shard_native_door.mojo, cross_vendor_native_door.mojo, parallel_byte_native_door.mojo, parallel_causal_native_door.mojo |
+| RUN | 16 | core/fitted_digest.mojo (digest); the rest is the Python adapter's process state | C has `mojolearn_core_column` (capi/mojolearn_core.h:378) and `mojolearn_member_digest` (:412) | N / partial | backend_public_native_door.mojo, fitted_digest_door.mojo |
+| MOD | 53 | namespaces | - | N | - |
+
+By status, 48 keys: **E 29** (MET, SS, MIXED, MCRISK, PORT, OPT, PDE, PHD, PMX, ASTRO, IMG, MEDIMG, SIGNAL, FFT, NOPS,
+RESAMPLE, RAND, LINALG, SCORECARD, PREPX, GRAPH, ANN, XCL, TSA, TREEX, HOST, HDBX, NN, LM; eight of them with an R
+part named in the row), **Ed 8** (SURV, SURVX, CAUSAL, CONF, BAYES, SEQMC, GEO, CHEM; CAUSAL's host column is R),
+**R 7** (META-E, MSEL, STATS, DECOMPFN, PREPFN, SPEC, PAR), **N 4** (GPK, GBDTX, RUN, MOD).
+
+### 1.6 The non-member rows
+
+Paths are under bindings/mojolearn/. A name without a dot is `mojolearn.<name>`; `sub.name` is `mojolearn.sub.name`.
+
+**META-E** (core Ensemble family 39, `META_*` kinds core/ensemble_member.mojo:314-343)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| VotingClassifier | META | _trees_voting.py:20 | META_VOTE_CLASSIFIER 0 |
+| VotingRegressor | META | _trees_voting.py:163 | META_VOTE_REGRESSOR 1 |
+| StackingClassifier | META | _trees_stacking.py:55 | META_STACK_CLASSIFIER 2 |
+| StackingRegressor | META | _trees_stacking.py:188 | META_STACK_REGRESSOR 3 |
+| OneVsRestClassifier | META | _trees_one_vs_rest.py:18 | META_OVR 4 |
+| CalibratedClassifierCV | META | _trees_calibration.py:31 | META_CALIBRATED 5 |
+| BaggingClassifier | META | _trees_bagging.py:63 | META_BAG_CLASSIFIER 6 |
+| BaggingRegressor | META | _trees_bagging.py:200 | META_BAG_REGRESSOR 7 |
+| AdaBoostClassifier | META | _trees_adaboost.py:37 | META_ADA_CLASSIFIER 8 |
+| AdaBoostRegressor | META | _trees_adaboost.py:163 | META_ADA_REGRESSOR 9 |
+| model_selection.GridSearchCV | META | model_selection.py:1769 | META_SEARCH_CLASSIFIER / _REGRESSOR 10 / 11 (by the base's role) |
+| model_selection.RandomizedSearchCV | META | model_selection.py:1857 | as GridSearchCV, seed word META_SEARCH_SEED |
+| MultiOutputClassifier | META | _trees_multioutput.py:104 | META_MULTI_CLASSIFIER 12 |
+| MultiOutputRegressor | META | _trees_multioutput.py:21 | META_MULTI_REGRESSOR 13 |
+| RFE | META | _prep_encode.py:1673 | META_RFE_CLASSIFIER / _REGRESSOR 14 / 15 |
+| IterativeImputer | META | _prep_encode.py:1036 | META_ITERIMP 16 (core/meta_iterimp_run.mojo) |
+
+**MET** (69; every one `metrics.<name>`; the entry operation in the last column)
+
+| public name | kind | Python definition | entry operation |
+|---|---|---|---|
+| metrics.accuracy_score | FN | _metrics_impl.py:191 | cls 9 |
+| metrics.confusion_matrix | FN | _metrics_impl.py:1212 | cluster table 14 |
+| metrics.precision_score | FN | _metrics_impl.py:1262 | cluster table 15 (PRF) |
+| metrics.recall_score | FN | _metrics_impl.py:1309 | cluster table 15 |
+| metrics.f1_score | FN | _metrics_impl.py:1357 | cluster table 15 |
+| metrics.log_loss | FN | _metrics_impl.py:1024 | none: RUN core/mcls_classify_run.mojo via mcls_classify_door.mojo |
+| metrics.roc_auc_score | FN | _metrics_impl.py:1090 | cluster table 12 |
+| metrics.precision_recall_curve | FN | _metrics_impl.py:1147 | cluster table 13 |
+| metrics.adjusted_rand_score | FN | _metrics_impl.py:284 | cluster table 1 |
+| metrics.completeness_score | FN | _metrics_impl.py:481 | cluster table 4 |
+| metrics.entropy | FN | _metrics_impl.py:324 | cluster table 9 |
+| metrics.fowlkes_mallows_score | FN | _metrics_impl.py:408 | cluster table 6 |
+| metrics.homogeneity_completeness_v_measure | FN | _metrics_impl.py:544 | cluster table 7 |
+| metrics.homogeneity_score | FN | _metrics_impl.py:445 | cluster table 3 |
+| metrics.kl_divergence | FN | _metrics_impl.py:795 | cluster table 10 |
+| metrics.mutual_info_score | FN | _metrics_impl.py:368 | cluster table 2 |
+| metrics.mean_squared_error | FN | _metrics_impl.py:657 | reg 1 |
+| metrics.mean_absolute_error | FN | _metrics_impl.py:702 | reg 2 |
+| metrics.root_mean_squared_error | FN | _metrics_impl.py:746 | reg 3 |
+| metrics.r2_score | FN | _metrics_impl.py:596 | reg 0 |
+| metrics.rand_score | FN | _metrics_impl.py:248 | cluster table 0 |
+| metrics.silhouette_samples | FN | _metrics_impl.py:902 | cluster table 8 |
+| metrics.silhouette_score | FN | _metrics_impl.py:848 | cluster table 8 |
+| metrics.trustworthiness | FN | _metrics_impl.py:962 | cluster table 11 |
+| metrics.v_measure_score | FN | _metrics_impl.py:512 | cluster table 5 |
+| metrics.balanced_accuracy_score | FN | _metrics_classification.py:108 | cls 2 |
+| metrics.class_likelihood_ratios | FN | _metrics_classification.py:199 | cls 7 |
+| metrics.classification_report | FN | _metrics_classification.py:233 | cls 8 |
+| metrics.cohen_kappa_score | FN | _metrics_classification.py:139 | cls 6 |
+| metrics.fbeta_score | FN | _metrics_classification.py:73 | cls 0 |
+| metrics.hamming_loss | FN | _metrics_classification.py:157 | cls 5 |
+| metrics.jaccard_score | FN | _metrics_classification.py:90 | cls 1 |
+| metrics.matthews_corrcoef | FN | _metrics_classification.py:125 | cls 3 |
+| metrics.multilabel_confusion_matrix | FN | _metrics_classification.py:25 | cls 4 |
+| metrics.precision_recall_fscore_support | FN | _metrics_classification.py:52 | cls 0 |
+| metrics.zero_one_loss | FN | _metrics_classification.py:171 | cls 5 |
+| metrics.d2_absolute_error_score | FN | _metrics_regression.py:219 | reg 12 |
+| metrics.d2_pinball_score | FN | _metrics_regression.py:203 | reg 16 |
+| metrics.d2_tweedie_score | FN | _metrics_regression.py:187 | reg 15 |
+| metrics.explained_variance_score | FN | _metrics_regression.py:121 | reg 8 |
+| metrics.max_error | FN | _metrics_regression.py:108 | reg 9 |
+| metrics.mean_absolute_percentage_error | FN | _metrics_regression.py:60 | reg 6 |
+| metrics.mean_gamma_deviance | FN | _metrics_regression.py:174 | reg 11 |
+| metrics.mean_pinball_loss | FN | _metrics_regression.py:76 | reg 13 |
+| metrics.mean_poisson_deviance | FN | _metrics_regression.py:161 | reg 10 |
+| metrics.mean_squared_log_error | FN | _metrics_regression.py:28 | reg 4 |
+| metrics.mean_tweedie_deviance | FN | _metrics_regression.py:146 | reg 14 |
+| metrics.median_absolute_error | FN | _metrics_regression.py:91 | reg 7 |
+| metrics.root_mean_squared_log_error | FN | _metrics_regression.py:45 | reg 5 |
+| metrics.auc | FN | _metrics_curves.py:72 | curve 0 |
+| metrics.average_precision_score | FN | _metrics_curves.py:88 | curve 1-3 |
+| metrics.det_curve | FN | _metrics_curves.py:46 | curve 6 |
+| metrics.roc_curve | FN | _metrics_curves.py:23 | curve 5 |
+| metrics.top_k_accuracy_score | FN | _metrics_curves.py:105 | curve 4 |
+| metrics.brier_score_loss | FN | _metrics_ranking.py:13 | rank 0 |
+| metrics.coverage_error | FN | _metrics_ranking.py:123 | rank 6 |
+| metrics.d2_brier_score | FN | _metrics_ranking.py:47 | rank 2 |
+| metrics.d2_log_loss_score | FN | _metrics_ranking.py:31 | rank 1 |
+| metrics.dcg_score | FN | _metrics_ranking.py:79 | rank 4 |
+| metrics.hinge_loss | FN | _metrics_ranking.py:63 | rank 3 |
+| metrics.label_ranking_average_precision_score | FN | _metrics_ranking.py:136 | rank 7 |
+| metrics.label_ranking_loss | FN | _metrics_ranking.py:149 | rank 8 |
+| metrics.ndcg_score | FN | _metrics_ranking.py:104 | rank 5 |
+| metrics.adjusted_mutual_info_score | FN | _metrics_cluster.py:73 | cluster 3 |
+| metrics.calinski_harabasz_score | FN | _metrics_cluster.py:89 | cluster 4 |
+| metrics.contingency_matrix | FN | _metrics_cluster.py:17 | cluster 0 |
+| metrics.davies_bouldin_score | FN | _metrics_cluster.py:104 | cluster 5 |
+| metrics.normalized_mutual_info_score | FN | _metrics_cluster.py:56 | cluster 2 |
+| metrics.pair_confusion_matrix | FN | _metrics_cluster.py:35 | cluster 1 |
+
+Operation codes: reg = core/metrics_reg_entry.mojo:87, cls = core/metrics_cls_entry.mojo:128, cluster =
+core/metrics_cluster_entry.mojo:75, curve = core/metrics_curve_entry.mojo:98, rank = core/metrics_rank_entry.mojo:82,
+cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/cluster_entry_host.mojo:189).
+
+<!-- PART3 -->
