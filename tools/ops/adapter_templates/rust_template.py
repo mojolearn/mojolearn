@@ -73,7 +73,7 @@ KEYWORDS = {"as", "break", "const", "continue", "crate", "else", "enum", "extern
 RUNTIME_NAMES = {"ArrayData", "ArrayRef", "Attribute", "Column", "ConstValue", "Device", "Dict", "Element", "Error",
                  "ErrorKind", "Estimator", "FunctionOutput", "Labels", "Layout", "Matrix", "MatrixView",
                  "MatrixViewMut", "MethodInfo", "Mode", "NdArray", "Nested", "Options", "Output", "Outputs",
-                 "ParamValue", "Params", "Result", "StateRef", "Target", "TextLabels", "Value", "Vendor", "View",
+                 "ParamValue", "Params", "Result", "StateRef", "Target", "Value", "Vendor", "View",
                  "Warning", "WarningCategory"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)
 STRUCT_RESERVED = {"builder", "digest", "warnings", "as_estimator", "as_estimator_mut", "into_estimator", "close",
@@ -208,12 +208,25 @@ C_BASE = {"int64_t": "i64", "double": "f64", "char": "c_char", "void": "c_void"}
 C_TOKEN = re.compile(r"const|\*|[A-Za-z_][A-Za-z0-9_]*")
 PROTOTYPE = re.compile(r"^int64_t\s+(mojolearn_[a-z0-9_]+)\s*\((.*)\)\s*;$", re.S)
 DEFINE = re.compile(r"^#define\s+([A-Za-z_][A-Za-z0-9_]*)(\(([A-Za-z_][A-Za-z0-9_]*)\))?(?:\s+(.*?))?\s*$")
+#: the lines of a header that declare nothing: its include guard, the C++ `extern "C"` block, its includes. Every
+#: other line is a #define or part of a prototype, or the header is refused in words (a typedef, a struct, a function
+#: pointer, a function of another return type, a conditional block: nothing is skipped silently).
+STRUCTURE = re.compile(r'^(#ifndef\s+[A-Z_][A-Z0-9_]*_H|#ifdef\s+__cplusplus|#endif|extern\s+"C"\s*\{|\}'
+                       r'|#include\s+"[A-Za-z0-9_.]+\.h"|#include\s+<stdint\.h>)$')
 
 
 def c_param(text, where):
     """One C parameter as (Rust name, Rust type): int64_t / double values; pointers to them, char and void, each level
-    *const or *mut as the C declares it (`const char *const *keys` -> `*const *const c_char`)."""
+    *const or *mut as the C declares it (`const char *const *keys` -> `*const *const c_char`, `void *const *dsts` ->
+    `*const *mut c_void`). A top-level `const` after the last `*` (`int64_t *const p`) binds the parameter itself, not
+    what it points at: Rust has no form for it and needs none (the type is unchanged)."""
     text = text.strip()
+    if "(" in text or ")" in text:
+        raise TemplateError("%s: parameter %r is a function pointer (or has parentheses), which the Rust template "
+                            "does not map" % (where, text))
+    if "[" in text or "]" in text:
+        raise TemplateError("%s: parameter %r is an array declarator, which the Rust template does not map "
+                            "(declare it as a pointer)" % (where, text))
     if re.sub(r"const|\*|[A-Za-z_][A-Za-z0-9_]*|\s", "", text):
         raise TemplateError("%s: parameter %r has a form the Rust template does not map" % (where, text))
     tokens = C_TOKEN.findall(text)
@@ -242,12 +255,13 @@ def c_param(text, where):
     return rust_ident(name, where), ty
 
 
-def clean_comment(lines):
-    text = "\n".join(lines).strip()
-    if text.startswith("/*"):
+def clean_comment(text):
+    """The doc lines of one comment (`/* ... */` or `// ...`): the marks and each line's leading `*` removed."""
+    text = text.strip()
+    if text.startswith("//"):
         text = text[2:]
-    if text.endswith("*/"):
-        text = text[:-2]
+    else:
+        text = text[2:-2]  # "/*" ... "*/"
     out = []
     for line in text.split("\n"):
         line = line.strip()
@@ -261,62 +275,102 @@ def clean_comment(lines):
     return out
 
 
+def split_header(text, where):
+    """(code lines, {last line of a comment: its doc lines}) of a header: every comment, wherever it stands (its own
+    lines, after code, between two arguments of a prototype), is replaced by spaces in the code with its newlines kept,
+    so line numbers hold; a string literal (a #define's value, `extern "C"`) is kept whole, so a comment mark inside
+    it stays text. A comment or string that does not end is refused in words."""
+    code, docs = [], {}
+    i, n, line = 0, len(text), 0
+    while i < n:
+        if text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            if j < 0:
+                raise TemplateError("%s:%d: a comment that does not end" % (where, line + 1))
+            body = text[i:j + 2]
+            line += body.count("\n")
+            docs[line] = clean_comment(body)
+            code.append("".join(ch if ch == "\n" else " " for ch in body))
+            i = j + 2
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            docs[line] = clean_comment(text[i:j])
+            code.append(" " * (j - i))
+            i = j
+        elif text[i] == '"':
+            j = i + 1
+            while j < n and text[j] not in '"\n':
+                j += 2 if text[j] == "\\" else 1
+            if j >= n or text[j] != '"':
+                raise TemplateError("%s:%d: a string literal that does not end on its line" % (where, line + 1))
+            code.append(text[i:j + 1])
+            i = j + 1
+        else:
+            if text[i] == "\n":
+                line += 1
+            code.append(text[i])
+            i += 1
+    return "".join(code).split("\n"), docs
+
+
 def parse_header(path):
     """(functions [(name, [(param, type)], doc lines)], defines [(form, name, value, doc lines)]) of one header, in
-    order. A comment block ending on the line before a prototype or a #define is its doc; a prototype right after
-    another shares its doc (mojolearn_function_count / _name)."""
-    lines = path.read_text().split("\n")
-    functions, defines = [], []
-    comment, comment_end, in_comment, block = [], -2, False, []
-    proto, proto_doc = None, None
-    last_doc, last_end = None, -2
+    order. A comment ending on the line before a prototype or a #define is its doc; a prototype right after another
+    shares its doc (mojolearn_function_count / _name). A prototype may span lines and carry comments between its
+    arguments. Every line that is not a #define, a prototype or the header's structure (STRUCTURE) is refused in
+    words: the template never emits a declaration it did not read, and never skips one it does not know."""
     where = path.name
+    lines, docs = split_header(path.read_text(), where)
+    functions, defines = [], []
+    proto, proto_start, proto_doc = None, -1, None
+    last_doc, last_end = None, -2
     for n, line in enumerate(lines):
         s = line.strip()
         if proto is not None:
             proto.append(s)
-            if ");" in s:
-                functions.append(finish_prototype(" ".join(proto), proto_doc, where))
-                last_doc, last_end, proto = proto_doc, n, None
+        elif not s:
             continue
-        if in_comment:
-            block.append(line)
-            if "*/" in line:
-                in_comment, comment, comment_end = False, clean_comment(block), n
+        elif s.startswith("#"):
+            if s.endswith("\\"):
+                raise TemplateError("%s:%d: a preprocessor line continued with a backslash, which the Rust template "
+                                    "does not map: %s" % (where, n + 1, s))
+            if s.startswith("#define"):
+                d = parse_define(s, docs.get(n - 1), where)
+                if d is not None:
+                    defines.append(d)
+            elif not STRUCTURE.match(s):
+                raise TemplateError("%s:%d: a preprocessor line the Rust template does not map: %s" % (where, n + 1, s))
             continue
-        if s.startswith("/*"):
-            block = [line]
-            if "*/" in s:
-                comment, comment_end = clean_comment(block), n
-            else:
-                in_comment = True
+        elif STRUCTURE.match(s):
             continue
-        if s.startswith("int64_t mojolearn_"):
-            proto_doc = comment if comment_end == n - 1 else (last_doc if last_end == n - 1 else None)
-            proto = [s]
-            if ");" in s:
-                functions.append(finish_prototype(s, proto_doc, where))
-                last_doc, last_end, proto = proto_doc, n, None
-            continue
-        if s.startswith("#define"):
-            d = parse_define(s, comment if comment_end == n - 1 else None, where)
-            if d is not None:
-                defines.append(d)
-            continue
-        if re.search(r"\bmojolearn_[a-z0-9_]+\s*\(", s) and not s.startswith("#"):
-            raise TemplateError("%s:%d: a declaration the Rust template does not map (every function returns "
-                                "int64_t): %s" % (where, n + 1, s))
-    if proto is not None or in_comment:
-        raise TemplateError("%s: the header ends inside a %s" % (where, "prototype" if proto else "comment"))
+        else:
+            # a declaration starts here: everything up to its `;` is one prototype, or it is refused
+            proto, proto_start = [s], n
+            proto_doc = docs.get(n - 1) or (last_doc if last_end == n - 1 else None)
+        if ";" in s:
+            text = " ".join(proto)
+            if not text.endswith(";") or text.count(";") != 1:
+                raise TemplateError("%s:%d: a declaration the Rust template does not map (one prototype per "
+                                    "statement, nothing after its `;`): %s" % (where, proto_start + 1, text))
+            functions.append(finish_prototype(text, proto_doc, "%s:%d" % (where, proto_start + 1)))
+            last_doc, last_end, proto = proto_doc, n, None
+    if proto is not None:
+        raise TemplateError("%s:%d: the header ends inside a declaration" % (where, proto_start + 1))
     return functions, defines
 
 
 def finish_prototype(text, doc_lines, where):
     m = PROTOTYPE.match(text)
     if not m:
-        raise TemplateError("%s: a prototype the Rust template does not map: %s" % (where, text))
+        raise TemplateError("%s: a declaration the Rust template does not map (every function of the header returns "
+                            "int64_t and is named mojolearn_*: no typedef, struct, function pointer or other return "
+                            "type): %s" % (where, text))
     name, params = m.group(1), m.group(2).strip()
     mapped = [] if params in ("", "void") else [c_param(p, name) for p in params.split(",")]
+    taken = [p[0] for p in mapped]
+    if len(set(taken)) != len(taken):
+        raise TemplateError("%s: %s gives two parameters one Rust name (%s)" % (where, name, ", ".join(taken)))
     return name, mapped, doc_lines or []
 
 
@@ -359,8 +413,13 @@ def sys_text(manifest):
         seen.add(n)
     ints = {d[1]: d[2] for d in defines if d[0] == "int"}
     for d in defines:
-        if d[0] == "alias" and d[2] not in seen:
-            raise TemplateError("#define %s names %s, which no header defines" % (d[1], d[2]))
+        # an alias is emitted as an i64 constant: it must name an integer #define declared before it (a text #define,
+        # a macro or a function would give a constant of the wrong type)
+        if d[0] == "alias":
+            if d[2] not in ints:
+                raise TemplateError("#define %s names %s, which is no integer #define of the headers (declared "
+                                    "before it)" % (d[1], d[2]))
+            ints[d[1]] = ints[d[2]]
         if d[0] == "shift" and d[2][1] not in ints:
             raise TemplateError("the macro %s shifts by %s, which is no integer #define" % (d[1], d[2][1]))
     # the header wins over the manifest; generation stops when they are of different builds
@@ -388,7 +447,10 @@ def sys_text(manifest):
            "//! `mojolearn` keeps them in its runtime. build.rs links the library (MOJOLEARN_LIB_DIR,",
            "//! MOJOLEARN_RUNTIME_LIB_DIR, MOJOLEARN_LIB_NAME) and generates nothing.",
            "#![no_std]",
+           "#![deny(missing_docs)]",
+           "// the C names are kept as the header writes them (MOJOLEARN_X_STEPS is a function-like macro)",
            "#![allow(non_snake_case)]",
+           "// generated declarations: one form per C declaration, not written for a reader of lints",
            "#![allow(clippy::all)]",
            ""]
     if uses:
@@ -511,7 +573,7 @@ def rust_offered(manifest):
             else:
                 methods.append((m, kind, detail))
         attrs = []
-        for a in e["attributes"]:
+        for a in e.get("attributes", []):
             typed, reason = attribute_type(a)
             if typed is None:
                 left.append((e["name"], a["name"], reason))
@@ -805,6 +867,7 @@ def estimators_text(manifest):
            "//!"]
     out += offer.header_lines(left, "//!")
     out += ["#![forbid(unsafe_code)]",
+            "// the naming rule keeps a Python class name as it is (PCA, TSNE)",
             "#![allow(clippy::upper_case_acronyms)]",
             "// one generated form for every method: `'a` names the borrow of every input, also where one could be elided",
             "#![allow(clippy::needless_lifetimes)]",
@@ -943,7 +1006,10 @@ def functions_text(manifest):
     if not functions:
         out.append("//! The schema of this build serves no function yet.")
     out += offer.header_lines(left, "//!")
-    out += ["#![forbid(unsafe_code)]", "#![allow(clippy::too_many_arguments)]", ""]
+    out += ["#![forbid(unsafe_code)]",
+            "// a wrapper takes every required argument of the Python function, as many as it has",
+            "#![allow(clippy::too_many_arguments)]",
+            ""]
     out += emit_functions(tree_of([(f["module"], f) for f in functions], "functions"), "", "functions")
     return "\n".join(out).rstrip("\n") + "\n"
 
