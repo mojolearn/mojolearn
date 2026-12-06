@@ -1,0 +1,27 @@
+{
+  "source": "lane P3-F5 FN-SCI (2026-12-06): the conformance cases of core/schema/functions/pharmadev.json, inline. tools/oracle/endpoint_map.tsv names no oracle fixture for mojolearn.pharmadev; the expectations are the docstring examples of bindings/mojolearn/pharmadev.py with the values their definitions fix by hand (a maximum and its time, the last positive sample's time, the residual degrees of freedom n - p, the subject identifiers), the refusals the door's words with file:line.",
+  "cases": [
+    {"function": "pharmadev.nca", "fixture": "pharmadev.py:117-121 docstring data; by the definitions: Cmax is each subject's largest concentration (5, 3.5) at Tmax (1, 2), Tlast the time of the last positive one (12, 12); subject the IDs (1, 2)",
+     "values": [{"key": "dose", "kind": "float", "number": 50.0}],
+     "arrays": [{"key": "conc", "dtype": "F32", "rows": 12, "cols": 0, "data": [0.0, 5.0, 4.0, 2.5, 1.0, 0.4, 0.0, 3.0, 3.5, 2.0, 0.8, 0.3]}, {"key": "time", "dtype": "F32", "rows": 12, "cols": 0, "data": [0.0, 1.0, 2.0, 4.0, 8.0, 12.0, 0.0, 1.0, 2.0, 4.0, 8.0, 12.0]}, {"key": "subject", "dtype": "I64", "rows": 12, "cols": 0, "data": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]}],
+     "expect": [{"name": "subject", "values": [1, 2], "tolerance": 0}, {"name": "cmax", "values": [5.0, 3.5], "tolerance": 0}, {"name": "tmax", "values": [1.0, 2.0], "tolerance": 0}, {"name": "tlast", "values": [12.0, 12.0], "tolerance": 0}]},
+    {"function": "pharmadev.nca", "fixture": "bindings/pharmadev_native_door.mojo:216-223 (route)",
+     "values": [{"key": "route", "kind": "str", "text": "oral"}],
+     "arrays": [{"key": "conc", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 5.0, 4.0]}, {"key": "time", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 2.0]}],
+     "refusal": "ValueError: nca: route must be 'extravascular' or 'intravascular'"},
+    {"function": "pharmadev.bioequivalence", "fixture": "pharmadev.py:181-185 docstring example: bool(r['bioequivalent'][0]) is True",
+     "arrays": [{"key": "test", "dtype": "F64", "rows": 6, "cols": 0, "data": [95.0, 110.0, 102.0, 88.0, 120.0, 99.0]}, {"key": "reference", "dtype": "F64", "rows": 6, "cols": 0, "data": [100.0, 105.0, 98.0, 92.0, 115.0, 104.0]}, {"key": "sequence", "dtype": "I32", "rows": 6, "cols": 0, "data": [0, 0, 0, 1, 1, 1]}],
+     "expect": [{"name": "bioequivalent", "values": [1], "tolerance": 0}]},
+    {"function": "pharmadev.drm", "fixture": "pharmadev.py:228-234 docstring data (one LL.4 curve: coefficients (1, 4)); by the definitions: one curve with ID 1 (no curveid), residual degrees of freedom 7 - 4 = 3",
+     "arrays": [{"key": "dose", "dtype": "F32", "rows": 7, "cols": 0, "data": [0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0]}, {"key": "response", "dtype": "F32", "rows": 7, "cols": 0, "data": [98.0, 95.0, 85.0, 60.0, 30.0, 12.0, 5.0]}],
+     "expect": [{"name": "curveid", "values": [1], "tolerance": 0}, {"name": "df", "values": [3], "tolerance": 0}]},
+    {"function": "pharmadev.pbpk_simulate", "fixture": "pharmadev.py:341-347 docstring call (one subject: ID 1, no id column)",
+     "values": [{"key": "hepatic_clint", "kind": "float", "number": 20.0}, {"key": "fraction_unbound", "kind": "float", "number": 0.3}, {"key": "partition_coefficients", "kind": "float", "number": 2.0}],
+     "arrays": [{"key": "time", "dtype": "F32", "rows": 7, "cols": 0, "data": [0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 24.0]}, {"key": "amt", "dtype": "F32", "rows": 7, "cols": 0, "data": [100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "cmt", "dtype": "I32", "rows": 7, "cols": 0, "data": [2, 2, 2, 2, 2, 2, 2]}],
+     "expect": [{"name": "subject", "values": [1], "tolerance": 0}]},
+    {"function": "pharmadev.pbpk_simulate", "fixture": "bindings/pharmadev_native_door.mojo:672-681 (method)",
+     "values": [{"key": "method", "kind": "str", "text": "LSODA"}],
+     "arrays": [{"key": "time", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
+     "refusal": "ValueError: pbpk_simulate: method must be 'BDF', 'RK45' or 'expm'"}
+  ]
+}
