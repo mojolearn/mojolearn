@@ -844,6 +844,8 @@ def check_param(e, p, j, where, ctx):
                 problem(where, "range_after names a param of the same value_stage")
     if "count_text" in p and (t != "max_features" or value_stage != "fit_data" or "{n_features}" not in p["count_text"]):
         problem(where, "count_text is a fit_data max_features text with {n_features}")
+    if "count_text" in p:
+        check_text(p["count_text"], where + " count_text", e, value_place | {"n_features"})
     if "truncate_at" in p:
         ta = p["truncate_at"]
         if _keys(ta, {"stage", "after"}, where + " truncate_at"):
@@ -1057,8 +1059,14 @@ def check_estimator(e, file_doc):
     if "fixed" in e and (not isinstance(e["fixed"], dict) or not all(re.match(r"^\d+$", k) and _is_num(v)
                                                                        for k, v in e["fixed"].items())):
         problem(where, "fixed is {\"<word>\": number}")
-    if "slots" in e and not _keys(e["slots"], {"head", "count", "count_word"}, where + " slots"):
-        pass
+    if "slots" in e and _keys(e["slots"], {"head", "count", "count_word"}, where + " slots"):
+        if not all(_is_int(e["slots"].get(k)) for k in ("head", "count", "count_word")):
+            problem(where, "slots is {\"head\": word, \"count\": n, \"count_word\": word}")
+    if "fixed_slots" in e and ("slots" not in e or not isinstance(e["fixed_slots"], dict)
+                               or not all(re.match(r"^\d+$", k) and _is_int(v) for k, v in e["fixed_slots"].items())):
+        problem(where, "fixed_slots is {\"<slot>\": int} beside \"slots\"")
+    if "fixed_params" in e:
+        problem(where, "fixed_params belongs to an alias (\"alias_of\")")
     if "mode_word" in e:
         mw = e["mode_word"]
         if (not isinstance(mw, dict) or set(mw) != {"word", "identical", "fast"} or not _is_int(mw.get("word"))
