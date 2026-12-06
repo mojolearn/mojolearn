@@ -448,34 +448,26 @@ def _follow_cpu(context, copy):
 #: ExtraTrees images, HostGBDT's the gradient-boosting image (bindings/forest_member_common_boundary_door.mojo
 #: `forest_member_host_admit`, bindings/member_gbdt_boundary_door.mojo `_host_admit`).
 _HOST_TREE_BINDINGS = ("_mojolearn_rf", "_mojolearn_trees", "_mojolearn_gbdt")
-_HOST_TREE_RUN = None
 
 
 def host_tree_run_context():
-    """The run context of the saved tree models' predicts (HostForest, HostGBDT), built once per process, at
-    the first hold miss of such a predict (bindings/member_forest_host_public_door.mojo
-    `host_tree_trees_context`, which keeps the answer; the forest host module's import enters only this loader):
-    on a CPU-only process the connection context itself (its table set is the CPU set); on a GPU process a
-    private copy whose table set is the host modules of `_HOST_TREE_BINDINGS` only and whose vendor is 'cpu'
-    (what the member admissions test, `_process_cpu_only`: the selected set IS the CPU set). Lane TFIX2-TREES:
-    the admissions reached the CPU set through `trees_cpu_context`, whose first use loaded every tree binding's
-    host module (and the label scope); it then built this context at the import, which made every import of
-    `_forest_host` on a GPU process load three host modules (audit lane AUDIT-T2TREES: now at the first use)."""
-    # glue: once per process, at the first saved tree model's hold miss; never at import, never per call
-    global _HOST_TREE_RUN
-    if _HOST_TREE_RUN is not None:
-        return _HOST_TREE_RUN
+    """The run context of the saved tree models' predicts (HostForest, HostGBDT), built once at the forest
+    host module's import (`_forest_host._register_tree_twins`) so that no predict loads a binding: on a CPU-only
+    process the connection context itself (its table set is the CPU set); on a GPU process a private copy whose
+    table set is the host images of `_HOST_TREE_BINDINGS` and whose vendor is 'cpu' (what the member admissions
+    test, `_process_cpu_only`: the selected set IS the CPU set). Lane TFIX2-TREES: the admissions reached the
+    CPU set through `trees_cpu_context`, whose first use loaded every tree binding's host image (and the label
+    scope) with Python inside the predict."""
+    # glue: once, at the forest host module's import
     _, context = connect()
     if "trees_unavailable" in context or context.get("vendor") == "cpu":
-        run = context
-    else:
-        run = dict(context)
-        run["trees_bindings"] = {
-            "identical": _cpu_tables(_HOST_TREE_BINDINGS),
-            "fast": {name: _CPU_FAST_REFUSAL for name in _HOST_TREE_BINDINGS},  # glue: the fixed binding names
-        }
-        run["vendor"] = "cpu"
-    _HOST_TREE_RUN = run
+        return context
+    run = dict(context)
+    run["trees_bindings"] = {
+        "identical": _cpu_tables(_HOST_TREE_BINDINGS),
+        "fast": {name: _CPU_FAST_REFUSAL for name in _HOST_TREE_BINDINGS},  # glue: the fixed binding names
+    }
+    run["vendor"] = "cpu"
     return run
 
 

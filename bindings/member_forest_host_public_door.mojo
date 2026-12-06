@@ -24,7 +24,7 @@ assignment re-imports once); plan key and context the host tree context. The sta
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from bindings.py_balanced import py_get, py_item, py_call, py_setitem
+from bindings.py_balanced import py_get, py_item, py_call
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
 from bindings.host_tree_native_door import host_tree_key, host_tree_array, host_tree_wide, host_tree_labels
 from bindings.host_input_native_door import host_tree_input
@@ -44,29 +44,18 @@ from core.member_abi import (
 def host_tree_trees_context(host: PythonObject) raises -> PythonObject:
     """The saved tree models' run context (bindings/mojolearn/_native_trees_bridge.py `host_tree_run_context`:
     the connection context on a CPU-only process, else a copy whose table set is the host images of the forest
-    and gradient-boosting bindings), which the host tree context `host` holds under `host_tree_trees_context`.
-    The member admissions of a saved model (`forest_member_host_admit`, the Gbdt `_host_admit`) read their
-    table from it. Read once per hold miss, never per predict (a hit reads nothing here).
+    and gradient-boosting bindings, loaded at import), which the host tree context `host` holds under
+    `host_tree_trees_context` (entered once at the forest host module's import, bindings/mojolearn/_forest_host.py
+    `_register_tree_twins`). The member admissions of a saved model (`forest_member_host_admit`, the Gbdt
+    `_host_admit`) read their table from it; no predict loads a binding. Read once per hold miss, never per
+    predict.
     TFIX2-TREES (2026-12-05): waves 4g / 4h (be8ca8909c, 732b058efa) passed the classical saved-model context
     here; it carries no `trees_cpu_bindings` and no tree CPU loader, so every HostForest / HostGBDT predict on
-    a GPU installation refused "device='cpu' is not connected in this installation".
-    AUDIT-T2TREES (2026-12-06): built at the FIRST hold miss of the process, not at the forest host module's
-    import (lane TFIX2-TREES built it there, so on a GPU process every import of `_forest_host`, the GBDT
-    door's CPU categorical path included, initialized the rf / trees / gbdt host modules whether or not a
-    saved model was ever predicted). The import enters only the loader (`host_tree_run_context_load`,
-    bindings/mojolearn/_forest_host.py `_register_tree_twins`); the first miss calls it once (the Python side
-    keeps the one context it builds) and keeps the answer in `host`, so every later miss is one dictionary
-    read, as before."""
+    a GPU installation refused "device='cpu' is not connected in this installation"."""
     var trees = py_get(host, PythonObject("host_tree_trees_context"))
-    if trees is not None:
-        return trees
-    var load = py_get(host, PythonObject("host_tree_run_context_load"))
-    if load is None:
+    if trees is None:
         raise Error("ImportError: device='cpu' is not connected in this installation")
-    # Once per process (per host context copy): the loader is glue that loads the host modules' entry tables.
-    var built = py_call(load)
-    py_setitem(host, PythonObject("host_tree_trees_context"), built)
-    return built
+    return trees
 
 
 def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject,
