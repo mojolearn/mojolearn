@@ -150,27 +150,29 @@ def mt_adaptive_kernel(spec: SigPtr, y: SigPtr, S: Int32, nf: Int32, f_lo: Int32
     while fo < n_f:  # this thread's kept frequencies: the start P, err = 0
         mt_adaptive_start_point(spec, w, s, fo, lo, k2, n_f, kp, tt, lam, two_over2)
         fo += _ADAPT_TPB
-    var shared = stack_allocation[2, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    # slab[0] sigma^2, slab[1] the iteration's max: written by thread 0, read by the block after a barrier (the next
+    # write of slab[1] follows the next block max, whose barriers every thread passes after its read)
+    var slab = stack_allocation[2, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
     barrier()
     if tid == 0:
-        shared[0] = mt_adaptive_sigma(w, k2, n_f, kp)
+        slab[0] = mt_adaptive_sigma(w, k2, n_f, kp)
     barrier()
-    var var2 = shared[0]
+    var var2 = slab[0]
     var late = False
     for n in range(iters):  # the iterations (serial by nature), the block in step
         late = n == iters - 1
-        var local = Float32(0)
+        var mine = Float32(0)
         fo = tid
         while fo < n_f:  # this thread's kept frequencies: d_k and the convergence terms
             var v = mt_adaptive_weights_point(w, fo, k2, n_f, lam, rt, var2)
-            if v > local:
-                local = v
+            if v > mine:
+                mine = v
             fo += _ADAPT_TPB
-        var top = pinned_block_max[_ADAPT_TPB](local)
+        var top = pinned_block_max[_ADAPT_TPB](mine)
         if tid == 0:
-            shared[1] = top
+            slab[1] = top
         barrier()
-        var worst = shared[1]
+        var worst = slab[1]
         if worst < MT_ADAPTIVE_TOL:
             break
         fo = tid
