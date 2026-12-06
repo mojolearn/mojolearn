@@ -172,6 +172,14 @@ def _arguments(text: String) -> Int:
     return CAPI_ARGUMENTS
 
 
+def _arguments_as_raised(var text: String) -> Int:
+    """An argument refusal (return 2) whose text a helper already wrote whole, class word and prefix included
+    (`_copy_name`, `function_name`): kept as raised (lane AUDIT-W2-CAPI: `_arguments` prefixed it a second time,
+    "ValueError: mojolearn core C API: ValueError: mojolearn core C API: ...")."""
+    capi_error_set(text^)
+    return CAPI_ARGUMENTS
+
+
 def _put(address: Int, value: Int):
     MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[] = Int64(value)
 
@@ -237,7 +245,7 @@ def mojolearn_core_version(buf: Int, cap: Int, length: Int) abi("C") -> Int:
         _copy_name(version, buf, cap, "the version")
         return CAPI_OK
     except error:
-        return _arguments(String(error))
+        return _arguments_as_raised(String(error))
 
 
 @export
@@ -2341,7 +2349,7 @@ def mojolearn_function_name(index: Int, buf: Int, cap: Int, length: Int) abi("C"
             _put(length, name.byte_length())
         return CAPI_OK
     except error:
-        return _arguments(String(error))
+        return _arguments_as_raised(String(error))
 
 
 @export

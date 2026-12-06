@@ -137,7 +137,7 @@
  *     unless mojolearn_function_describe answers MOJOLEARN_GIL_FREE in *flags (no function answers it yet). Several threads may call different functions'
  *     describe reads at once (above).
  *   - RESULT HANDLES: minting (inside a call) and mojolearn_result_free take the result table's lock; a result may be
- *     READ (mojolearn_result_get / _shape / _count / _name) from any thread, also from several at once; freeing a
+ *     READ (mojolearn_result_get / _shape / _count / _name / _notice) from any thread, also from several at once; freeing a
  *     result while another thread reads it is the caller's error.
  *   - THE ERROR TEXT is per calling thread (keyed by pthread_self): read mojolearn_core_last_error on the thread whose
  *     call returned nonzero, before that thread's next call that may refuse.
@@ -793,6 +793,9 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_FUNCTION_DTYPE_I8 1024
 #define MOJOLEARN_FUNCTION_DTYPE_C64 2048
 #define MOJOLEARN_FUNCTION_DTYPE_C128 4096
+/* float16 (MOJOLEARN_DTYPE_F16 6; 1 << 13, never 1 << 6, which is LABELS): core/function_call.mojo FUNCTION_DTYPE_F16
+ * (lane AUDIT-W2-CAPI: the core declared it, the header did not) */
+#define MOJOLEARN_FUNCTION_DTYPE_F16 8192
 /* The largest rank of an array, a dst or a result field; an array that may be a vector or a matrix ([n] or [n, k])
  * answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2. ABI 11: an array of ANY rank 0 .. 8 (numpy.fft's `a`; its rank and
  * extents are read by the entry) answers MOJOLEARN_FUNCTION_RANK_ANY; one of rank 2 or 3 MOJOLEARN_FUNCTION_RANK_2_OR_3. */
