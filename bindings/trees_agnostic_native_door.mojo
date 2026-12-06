@@ -37,6 +37,7 @@ from core.member_abi import (
     MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_CAN_CLASSIFIER,
 )
 from core.trees_public_inputs_run import trees_finite_f32
+from core.device_route import DEVICE_CPU
 from bindings.trees_public_inputs_door import trees_table, trees_address, trees_reshape
 from bindings.metrics_native_support_door import metric_is_real
 from bindings.classifier_public_lifecycle_door import classifier_label_list
@@ -750,8 +751,10 @@ def _member_open(mut em: _Member, s: _State, model: PythonObject, x: PythonObjec
                 # one call per chunk on this thread either way (MEMBER_GIL_DOOR:
                 # released as the family's own door releases)
                 gil_free = (kind_mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
-                # MEMBER_GIL_FREE alone: safe on parallel workers (the RUN's chunks on the CPU column).
-                parallel = (kind_mask & MEMBER_GIL_FREE) != 0
+                # MEMBER_GIL_FREE on the CPU route: safe on parallel workers (the RUN's chunks on the CPU column).
+                # A member on a GPU route runs its chunks in order (one process DeviceContext; lane TFIX4,
+                # `_meta_take`), whatever the glue column.
+                parallel = (kind_mask & MEMBER_GIL_FREE) != 0 and held.plan.route.device == DEVICE_CPU
         except:
             cols = -1
         # float64 too (lane mf-shaprfe, 2026-11-23): LogisticRegression, SVC, the DART, GP and (on some routes)
@@ -804,7 +807,12 @@ def _meta_take(mut em: _Member, var opened: MemberHeldCall, class_cols: Int, wei
         em.meta_plan.final_tests = opened.tests
     em.meta_gil_free = em.meta_gil_free and opened.gil_free
     var free = False
-    if opened.held.plan.member.can(MEMBER_GIL_FREE):
+    # THE GIL RULE's worker mode is traced for the CPU route only (lane TFIX4, 2026-12-06): a member on a GPU route
+    # enqueues on its image's ONE process DeviceContext, so its chunks never run on parallel workers, whatever the
+    # meta's glue column. KernelExplainer over MultiOutputRegressor(forest) on the Apple GPU (CPU glue, GPU forest
+    # members) ran forest_predict_resident_into_gpu_native on several workers at once and segfaulted
+    # (test_shap_meta_native::test_multioutput_regressor_shap_per_output, exit 139, build 77389f4a07).
+    if opened.host and opened.held.plan.member.can(MEMBER_GIL_FREE):
         var probe = member_call_of(opened.held.plan, opened.held.state)
         free = (member_call(opened.held.plan.member, MEMBER_OP_CAPABILITIES, probe) & MEMBER_GIL_FREE) != 0
     em.meta_free = em.meta_free and free
