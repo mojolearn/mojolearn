@@ -318,7 +318,6 @@
     },
     {
       "name": "KernelPCA",
-      "c_pending": "NotImplementedError: mojolearn core C API: KernelPCA is not served yet (its eigensolver route, the x_decomp image's entries in the route's second and third slots chosen by eigen_solver and the sizes, and its resident word are resolved by the Python door's decomposition route: core route work)",
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_kernel_pca.py",

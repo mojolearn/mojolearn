@@ -17,7 +17,12 @@
  * Properties where no stored reference exists: the two groups split (clusterers), the codes come back (classifiers),
  * probabilities sum to one, a KernelDensity score is the sum of its score_samples.
  * Not served (c_pending, refused at construction in their words, so not run here): RadiusNeighbors*, IVFIndex,
- * KernelPCA, LabelPropagation, LabelSpreading, HDBSCAN (core/schema/neighbors.json, xneighbors.json, hdbscan.json).
+ * LabelPropagation, LabelSpreading, HDBSCAN (core/schema/neighbors.json, xneighbors.json, hdbscan.json). KernelPCA is
+ * served since lane afam2-d (its eigensolver route in core/member_route_rows_fam2d.mojo).
+ * The refusal texts with a float were traced (lane afam2-d): MeanShift's bandwidth prints format(v, 'f')
+ * (bindings/member_xcluster_boundary_door.mojo:222-224; the schema's {fixed6}, core/member_schema.mojo:171
+ * `_fixed6`: -1.0 -> "-1.000000"); AffinityPropagation's damping prints str(v) (:388; {str} through
+ * core/member_schema_text.mojo `schema_float_repr`: 0.25 -> "0.25").
  */
 #ifndef MOJOLEARN_SMOKE_FAM2D_H
 #define MOJOLEARN_SMOKE_FAM2D_H
@@ -368,6 +373,27 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     if (state) OK(mojolearn_member_free(family, state));
     fam2d_params svb = {1, {"n_inducing"}, {FAM2D_T}, {0}, {"x"}};
     fam2d_refusal("SVGP", &svb, fx, "ValueError: invalid literal for int() with base 10: 'x'");
+    /* KernelPCA(n_components=2, kernel='rbf', gamma=0.1) (lane afam2-d: routed on the x_decomp image's eigensolver):
+     * transform writes rows x 2, every value finite; the eigenvalues come in decreasing order (the attribute's doc,
+     * core/schema/xneighbors.json) */
+    fam2d_params kp = {3, {"n_components", "kernel", "gamma"}, {FAM2D_I, FAM2D_T, FAM2D_F}, {2, 0, 0.1},
+                       {NULL, "rbf", NULL}};
+    fam2d_run("KernelPCA", &kp, fx, NULL, &family, &state);
+    if (state) {
+        float z[FAM2D_ROWS * 2];
+        float lam[2];
+        int64_t r = 0, c = 0, t = -1;
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
+                                 NULL, 0, 0, 0, z, FAM2D_ROWS, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
+        for (int i = 0; i < FAM2D_ROWS * 2; i++) CHECK(isfinite(z[i]), "KernelPCA.transform cell %d is %g", i, z[i]);
+        OK(mojolearn_estimator_attribute("KernelPCA", state, "eigenvalues_", lam, (int64_t)sizeof lam, -1, &r, &c, &t));
+        CHECK(r * c == 2 && lam[0] >= lam[1], "KernelPCA eigenvalues_ (%lld values) %g, %g not decreasing",
+              (long long)(r * c), lam[0], lam[1]);
+        OK(mojolearn_member_free(family, state));
+    }
+    /* the kernel admission of the door (bindings/kpca_native_door.mojo:219, the schema's enum_text) */
+    fam2d_params kpb = {1, {"kernel"}, {FAM2D_T}, {0}, {"bogus"}};
+    fam2d_refusal("KernelPCA", &kpb, fx, "NotImplementedError: KernelPCA: kernel='bogus' is not implemented");
 }
 
 static void smoke_fam2d_kmeans(const float *fx) {
@@ -565,7 +591,7 @@ static void smoke_fam2d(void) {
     smoke_fam2d_hierarchy_spectral(fx);
     /* the c_pending classes are refused at construction in their words (spec C27), before anything else */
     static const char *pending[] = {"RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor",
-                                    "IVFIndex", "KernelPCA", "LabelPropagation", "LabelSpreading", "HDBSCAN"};
+                                    "IVFIndex", "LabelPropagation", "LabelSpreading", "HDBSCAN"};
     for (size_t i = 0; i < sizeof pending / sizeof pending[0]; i++) {
         int64_t family = -1, state = 0;
         int64_t rc = mojolearn_estimator_new_named(pending[i], 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state);
