@@ -174,8 +174,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "c_pending": "AttributeError: fit_predict is not available when novelty=True; use predict on new data", "note": "FILE FIX refused_when {novelty truthy}: a method's availability by a param is the Python pass's (spec 1.99): the C path refuses the method in the door's words until then."},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "c_pending": "AttributeError: predict is not available when novelty=False; use fit_predict", "note": "FILE FIX refused_when {novelty falsy}: as fit_predict's."},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "c_pending": "AttributeError: fit_predict is not available when novelty=True; use predict on new data", "note": "FILE FIX refused_when {novelty truthy}: a method's availability by a param is the Python pass's (spec 1.99): the C path refuses the method in the door's words until then."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "c_pending": "AttributeError: predict is not available when novelty=False; use fit_predict", "note": "FILE FIX refused_when {novelty falsy}: as fit_predict's."},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
       ],
@@ -300,8 +300,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I32[n]"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I64[n]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
       ],
@@ -485,13 +485,14 @@
       "name": "AdditiveChi2Sampler",
       "kind": 5,
       "role": "transformer",
+      "fixture": "counts",
       "python": "bindings/mojolearn/_neighbors_chi2_samplers.py",
       "doc": "Approximate feature map for the additive chi2 kernel.",
       "signature": ["*", "sample_steps", "sample_interval", "numeric_mode", "device"],
       "words": 5,
       "fixed": {"0": 5.0},
       "params": [
-        {"name": "sample_interval", "type": "number", "default": null, "none_flag_word": 3, "pack": {"word": 2}, "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [1, 2, 3]}]}, "words": {"3": 1}}], "note": "FILE FIX given_word 3 + rule achi2_interval_unpack: word 3 (the interval is valid) is 1 when sample_interval is given (none_flag_word) or when it is None and sample_steps is 1, 2 or 3 (the when entry, written after the flag); the member refuses an invalid one at transform (neighbors/chi2_run.mojo:55).","text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_xy", "value": "float|None", "doc": "Sampling interval; None uses scikit-learn's default for `sample_steps`."},
+        {"name": "sample_interval", "type": "number", "default": null, "pack": {"word": 2}, "when": [{"if": {"param": "@self", "none": false}, "words": {"3": 1}}, {"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [1]}]}, "words": {"2": 0.8, "3": 1}}, {"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [2]}]}, "words": {"2": 0.5, "3": 1}}, {"if": {"all": [{"param": "@self", "none": true}, {"param": "sample_steps", "codes": [3]}]}, "words": {"2": 0.4, "3": 1}}], "note": "FILE FIX given_word 3 + rule achi2_interval_unpack (bindings/neighbors_semi_native_door.mojo:223-237): word 2 is the interval and word 3 (the interval is valid) 1 when sample_interval is given; when it is None, scikit-learn's default for sample_steps 1, 2, 3 (0.8, 0.5, 0.4) with word 3 = 1; else word 2 0 and word 3 0, refused by the member at fit (neighbors/chi2_run.mojo:55). Not a none_flag_word: core/member_schema.mojo `_value_phase` writes the none flag AFTER the when gates, so the flag's 0 for None overwrote the gate's 1 and every sample_interval=None fit was refused; and the None interval packed 0, not the door's default (cfix-d).","text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_xy", "value": "float|None", "doc": "Sampling interval; None uses scikit-learn's default for `sample_steps`."},
         {"name": "sample_steps", "type": "number", "truncate": true, "default": 2, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_xy", "value": "int", "doc": "Number of sampling points."},
         {
           "name": "numeric_mode",

@@ -219,9 +219,9 @@
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "bic", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic is not served yet (score word 1 of the member's SCORE: 4.2)"},
-        {"name": "aic", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.aic is not served yet (score word 2 of the member's SCORE: 4.2)"},
-        {"name": "sample", "op": "PREDICT", "inputs": [], "output": "F32[s,d]", "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)"}
+        {"name": "bic", "op": "SCORE", "query": 69, "note": "MIXTURE_SCORE_WORDS (mixture/mixture_member.mojo:107, MEMBER_BLOCK_FAMILY + 5): without a query the pending bic shadowed score (core/member_host_door.mojo member_host_apply matches a pending method by op and query; cfix-d)", "inputs": ["X:F32[n,d]"], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic is not served yet (score word 1 of the member's SCORE: 4.2)"},
+        {"name": "aic", "op": "SCORE", "query": 69, "note": "the same member query as bic (the three score words in one call): a C call with this query is refused in bic's words first", "inputs": ["X:F32[n,d]"], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.aic is not served yet (score word 2 of the member's SCORE: 4.2)"},
+        {"name": "sample", "op": "PREDICT", "query": 70, "note": "MIXTURE_SAMPLE (mixture/mixture_member.mojo:110, MEMBER_BLOCK_FAMILY + 6): without a query the pending sample shadowed predict (cfix-d)", "inputs": [], "output": "F32[s,d]", "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)"}
       ],
       "attributes": [
         {"name": "weights_", "block": "FAMILY", "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},

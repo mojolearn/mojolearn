@@ -1219,8 +1219,10 @@ def _whole(call: _CallPtr, estimator: String) raises:
 
 def _dense(view: MemberMatrix, dtype: Int, what: String, estimator: String) raises:
     if not view.dense_host(dtype):
+        # int64 named too (LocalOutlierFactor's and OneClassSVM's labels): it read "float32" before (cfix-d)
         var word = String("int32") if dtype == MEMBER_I32 else (
-            String("float64") if dtype == MEMBER_F64 else String("float32"))
+            String("int64") if dtype == MEMBER_I64 else (
+                String("float64") if dtype == MEMBER_F64 else String("float32")))
         raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host " + word + " view")
 
 
