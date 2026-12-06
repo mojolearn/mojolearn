@@ -44,7 +44,7 @@ from core.member_abi import (
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
-from core.member_schema_text import schema_float_repr, schema_repr_text
+from core.member_schema_text import schema_float_repr, schema_repr_text, schema_parse_float
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_word,
     archive_word_int, archive_is_fast, archive_f64_at, archive_fitted, archive_c_refusal, archive_c_ancestry,
@@ -252,11 +252,12 @@ def archive_save_svr(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
 # ---- LOAD ----
 
 def _python_float(text: String) raises -> Float64:
-    """`float(text)` of a saved gamma text, refused in Python's words when it is not a number."""
-    try:
-        return atof(text)
-    except:
+    """`float(text)` of a saved gamma text (core/member_schema_text.mojo `schema_parse_float`: the core's one body of
+    Python's float() of a str), refused in Python's words when it is not a number."""
+    var parsed = schema_parse_float(text)
+    if not parsed.ok:
         raise Error("ValueError: could not convert string to float: " + schema_repr_text(text))
+    return parsed.number
 
 
 def _slice(block: Int, member: NativeArchiveDecoded, offset: Int, rows: Int, cols: Int, width: Int,
@@ -298,7 +299,6 @@ def archive_load_svm(members: List[NativeArchiveDecoded], index: Int, classifier
         else:
             degree = Int(plan.reals[hyper_count])  # int() of the saved float: toward zero
             coef0 = plan.reals[hyper_count + 1]
-    var gamma_lower = gamma_setting.lower()
     var gamma_given = archive_value_text(gamma_setting)
     if gamma_setting != "auto" and gamma_setting != "scale":
         gamma_given = archive_value_float(_python_float(gamma_setting))
@@ -323,7 +323,6 @@ def archive_load_svm(members: List[NativeArchiveDecoded], index: Int, classifier
         load.put(String("cache_size"), archive_value_float(plan.reals[3]))
     load.put(String("max_iter"), archive_value_int(plan.ints[3]))
     load.put(String("nochange_steps"), archive_value_int(plan.ints[4]))
-    _ = gamma_lower
     var nf = plan.ints[0]
     var n = plan.ints[1]
     try:
