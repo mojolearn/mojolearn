@@ -72,7 +72,8 @@ FOLDS (lane vdf-scope-gp): MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE on a GPU
 route whose fit and queries all read a device fold slot (`_route_fold`).
 
 CLASSIFIER BLOCKS (MEMBER_BLOCK_BY_INDEX order; m = binary fits): 0 scalars
-(16 float64: kind, rows, features, classes, m, max_iter_predict, then 0,
+(16 float64: kind, rows, features, classes, m, max_iter_predict, the
+log_marginal_likelihood_value_ (`_gpc_lml_value`, lane M-GP), then 0,
 word 15 = N); 1 X_train_ (rows x features f32); 2 the fits' y_train_ (m x
 rows f32); 3 their L_ (m * rows x rows f32); 4 pi_ (m x rows); 5 W_sr_ (m x
 rows); 6 kernel node parameters (N f32); 7 length scales (max(1, S) f32);
@@ -107,6 +108,7 @@ from core.gp_native_api import (
     GP_CAP_OVR, GP_CAP_POINTER, GP_CAP_RESIDENT, GP_CAP_OPTIMIZE,
     GP_CAP_COVARIANCE, GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_THETA,
 )
+from core.gp_native_fit_summary import GPCFitSummary
 from core.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
 from core.gp_native_storage import GPKernelStorage, GPCQueryScratch
 from core.hotpath_impl import cast_elements, HP_I32, HP_I64
@@ -1355,6 +1357,22 @@ def _gpc_latent_query(slot: _Slot, call: _Call) raises:
     _ = scratch^
 
 
+def _gpc_lml_value(slot: _Slot) raises -> Float64:
+    """The classifier's `log_marginal_likelihood_value_` (lane M-GP, pass 3): the binary fit's own value, or past
+    two classes the mean of the one-vs-rest fits' values by core/gp_native_fit_summary.mojo
+    `GPCFitSummary.likelihood` (summed ascending from +0.0, then divided by K): the one body the Python door
+    publishes (bindings/gp_classifier_native_door.mojo `_gpc_set_fitted`: the binary member's value, else
+    `fits.summary.likelihood()` over the same member scalars). Read once per SCALARS export or log_marginal_likelihood
+    call, never per row."""
+    var m = slot[].members
+    if m == 1:
+        return slot[].member_scalars[0]
+    var summary = GPCFitSummary(m)
+    for i in range(m):  # small-loop(one likelihood per one-vs-rest fit)
+        summary.set(i, slot[].member_scalars[3 * i])
+    return summary.likelihood()
+
+
 def _gpc_block(block: Int) raises -> Int:
     """MEMBER_BLOCK_BY_INDEX -> the classifier's block word."""
     if block < 0 or block >= _GPC_BLOCKS:
@@ -1396,6 +1414,9 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
         slot[].scalars[3] = Float64(slot[].classes)
         slot[].scalars[4] = Float64(m)
         slot[].scalars[5] = slot[].params[1]
+        # word 6 (lane M-GP, pass 3; was 0): log_marginal_likelihood_value_, the C attribute's word (gp.json "at": 6).
+        # IMPORT reads words 0-4 and 15 only, so a scalars block written before this change still imports
+        slot[].scalars[6] = _gpc_lml_value(slot)
         slot[].scalars[15] = Float64(len(slot[].kernel.kinds))
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     elif block == _B_X:

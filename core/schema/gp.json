@@ -234,7 +234,7 @@
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels, in sorted order."},
         {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
         {"name": "X_train_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training inputs."},
-        {"name": "log_marginal_likelihood_value_", "c_pending": "AttributeError: mojolearn core C API: log_marginal_likelihood_value_ is not served yet (the mean of column 0 of block FAMILY+11 over the binary fits: column_mean)", "shape": "scalar", "dtype": "F64", "doc": "The binary fit's log marginal likelihood, or the mean over the binary fits past two classes."},
+        {"name": "log_marginal_likelihood_value_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "note": "lane M-GP: the member writes it at SCALARS word 6 (gaussian_process/gp_member.mojo `_gpc_lml_value`: the binary fit's value, else core/gp_native_fit_summary.mojo GPCFitSummary.likelihood over the one-vs-rest fits, the body the Python door publishes)", "doc": "The binary fit's log marginal likelihood, or the mean over the binary fits past two classes."},
         {"name": "n_iter_", "block": "FAMILY+11", "column": 1, "as": "I64", "shape": "[m]", "dtype": "F64", "doc": "Newton iterations run: one per binary fit."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}
       ]
