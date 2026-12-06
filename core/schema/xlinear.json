@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "PoissonRegressor", "kind": 0, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "fit_missing_y": "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'",
       "doc": "Generalized linear model with a Poisson distribution and a log link.",
       "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
       "words": 7,
@@ -35,6 +36,7 @@
     },
     {
       "name": "GammaRegressor", "kind": 1, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "fit_missing_y": "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'",
       "fixture": "positive_y",
       "doc": "Generalized linear model with a Gamma distribution and a log link.",
       "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
@@ -65,6 +67,7 @@
     },
     {
       "name": "TweedieRegressor", "kind": 2, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "fit_missing_y": "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'",
       "doc": "Generalized linear model with a Tweedie distribution.",
       "signature": ["*", "power", "alpha", "fit_intercept", "link", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
       "words": 7,

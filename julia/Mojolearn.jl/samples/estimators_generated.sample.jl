@@ -9,10 +9,9 @@
 # The estimators of the Julia adapter: one constructor per estimator (keywords named as the Python class's,
 # not given = `_UNSET`: the core's default; `nothing` = None), one method per offered Python method, the value forms and
 # attribute ranks the runtime (src/runtime.jl) reads, and each method's slot, whose core words are read once
-# when the package loads. Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang julia.
+# when the package loads. Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang julia.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-#   KMeans.fit_transform: Julia: a training output of shape [n,k] cannot be sized before the fit
 #   ... (one line per left-out estimator, method or attribute, with its reason)
 
 # ---- the method generics (one per offered Python method name; `!` where the method changes the model)
@@ -39,6 +38,13 @@ Fit `model` as `fit!` does and return the training rows' predictions from the sa
 function fit_predict! end
 
 """
+    fit_transform!(model, X[, y]; sample_weight = nothing, kwargs...)
+
+Fit `model` as `fit!` does and return the transformed training rows from the same call.
+"""
+function fit_transform! end
+
+"""
     transform(model, X; kwargs...)
 
 The rows of `X` transformed by a fitted model.
@@ -59,7 +65,7 @@ The probability of each class (columns in the order of `model.classes_`) for eac
 """
 function predict_proba end
 
-export fit!, predict, fit_predict!, transform, score, predict_proba
+export fit!, predict, fit_predict!, fit_transform!, transform, score, predict_proba
 
 # ---- the estimators
 
@@ -87,7 +93,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
 # Methods
-`fit!`, `predict`, `fit_predict!`, `transform`, `score`
+`fit!`, `predict`, `fit_predict!`, `fit_transform!`, `transform`, `score`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
 - `cluster_centers_` ([k,d]): The fitted centers.
@@ -103,17 +109,19 @@ _param_names(::Type{Estimator{:KMeans}}) = ("n_clusters", "init", "n_init", "max
 const _A_KMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "n_iter_" => (0, 3), "n_features_in_" => (0, -1))
 _attributes(::Type{Estimator{:KMeans}}) = _A_KMeans
 _attribute_names(::Type{Estimator{:KMeans}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_iter_"), Symbol("n_features_in_"))
-_methods(::Type{Estimator{:KMeans}}) = ("fit", "predict", "fit_predict", "transform", "score")
+_methods(::Type{Estimator{:KMeans}}) = ("fit", "predict", "fit_predict", "fit_transform", "transform", "score")
 const _M_KMeans_fit = _Method("KMeans", "fit", :none, _NO_TYPES)
-fit!(model::KMeans, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit, X, nothing, sample_weight, kwargs)
+fit!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit, X, y, sample_weight, kwargs)
 const _M_KMeans_predict = _Method("KMeans", "predict", :one, _NO_TYPES)
 predict(model::KMeans, X; kwargs...) = _apply(model, _M_KMeans_predict, X, nothing, nothing, kwargs)
 const _M_KMeans_fit_predict = _Method("KMeans", "fit_predict", :one, _NO_TYPES)
-fit_predict!(model::KMeans, X; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit_predict, X, nothing, sample_weight, kwargs)
+fit_predict!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit_predict, X, y, sample_weight, kwargs)
+const _M_KMeans_fit_transform = _Method("KMeans", "fit_transform", :k, _NO_TYPES)
+fit_transform!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit_transform, X, y, sample_weight, kwargs)
 const _M_KMeans_transform = _Method("KMeans", "transform", :k, _NO_TYPES)
 transform(model::KMeans, X; kwargs...) = _apply(model, _M_KMeans_transform, X, nothing, nothing, kwargs)
 const _M_KMeans_score = _Method("KMeans", "score", :none, _NO_TYPES)
-score(model::KMeans, X; kwargs...) = _apply(model, _M_KMeans_score, X, nothing, nothing, kwargs)
+score(model::KMeans, X, y = nothing; kwargs...) = _apply(model, _M_KMeans_score, X, y, nothing, kwargs)
 export KMeans
 
 """
@@ -144,7 +152,7 @@ _attributes(::Type{Estimator{:LinearRegression}}) = _A_LinearRegression
 _attribute_names(::Type{Estimator{:LinearRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LinearRegression}}) = ("fit", "predict")
 const _M_LinearRegression_fit = _Method("LinearRegression", "fit", :none, _NO_TYPES)
-fit!(model::LinearRegression, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearRegression_fit, X, y, sample_weight, kwargs)
+fit!(model::LinearRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearRegression_fit, X, y, sample_weight, kwargs)
 const _M_LinearRegression_predict = _Method("LinearRegression", "predict", :one, _NO_TYPES)
 predict(model::LinearRegression, X; kwargs...) = _apply(model, _M_LinearRegression_predict, X, nothing, nothing, kwargs)
 export LinearRegression
@@ -204,17 +212,17 @@ _attributes(::Type{Estimator{:RandomForestClassifier}}) = _A_RandomForestClassif
 _attribute_names(::Type{Estimator{:RandomForestClassifier}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
 _methods(::Type{Estimator{:RandomForestClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_RandomForestClassifier_fit = _Method("RandomForestClassifier", "fit", :none, _NO_TYPES)
-fit!(model::RandomForestClassifier, X, y; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestClassifier_fit, X, y, sample_weight, kwargs)
+fit!(model::RandomForestClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestClassifier_fit, X, y, sample_weight, kwargs)
 const _M_RandomForestClassifier_predict = _Method("RandomForestClassifier", "predict", :one, _NO_TYPES)
 predict(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict, X, nothing, nothing, kwargs)
 const _M_RandomForestClassifier_predict_proba = _Method("RandomForestClassifier", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_RandomForestClassifier_score = _Method("RandomForestClassifier", "score", :none, _NO_TYPES)
-score(model::RandomForestClassifier, X, y; kwargs...) = _apply(model, _M_RandomForestClassifier_score, X, y, nothing, kwargs)
+score(model::RandomForestClassifier, X, y = nothing; kwargs...) = _apply(model, _M_RandomForestClassifier_score, X, y, nothing, kwargs)
 export RandomForestClassifier
 
 # every slot, read once by __init__ (src/Mojolearn.jl)
-const _METHODS = _Method[_M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_score, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score]
+const _METHODS = _Method[_M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_fit_transform, _M_KMeans_transform, _M_KMeans_score, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score]
 # the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with
 # the runtime's struct when the package is compiled, so an attribute never hides behind a new field
-const _GENERATED_MODEL_FIELDS = (:handle, :family, :mask, :session, :params, :label_dtype, :y_matrix, :fitted,)
+const _GENERATED_MODEL_FIELDS = (:handle, :family, :mask, :session, :params, :label_dtype, :y_matrix, :fitted, :text_classes,)

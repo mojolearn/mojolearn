@@ -184,12 +184,41 @@ static void w1b_missing_y(void) {
             "LinearRegression.fit without y");
     EXPECT_TEXT("TypeError: LinearRegression.fit() missing 1 required positional argument: 'y'");
     OK(mojolearn_member_free(family, state));
+    /* lane AUDIT-W1B: an INHERITED fit is named by its defining class, as Python's TypeError names it
+       (PoissonRegressor.fit is bindings/mojolearn/_linear_glm.py _GLMBase.fit(self, X, y, sample_weight=None)) */
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_POISSONREGRESSOR, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
+                                     &state));
+    REFUSED(mojolearn_member_fit(family, state, x, W1B_N, W1B_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32,
+                                 NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
+                                 NULL),
+            "PoissonRegressor.fit without y");
+    EXPECT_TEXT("TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'");
+    OK(mojolearn_member_free(family, state));
+}
+
+static void w1b_query_sizing(void) {
+    /* lane AUDIT-W1B: GaussianNB.predict_log_proba (op PREDICT, query 1) is sized as predict_proba: rows x n_classes
+       (scikit-learn: predict_log_proba returns (n_samples, n_classes)), not predict's one column */
+    float x[W1B_N * W1B_D];
+    w1b_rows(x);
+    int32_t y[W1B_N];
+    for (int i = 0; i < W1B_N; i++) y[i] = i % 3; /* three classes */
+    int64_t family = -1, state = 0, orows = -1, oc = -1, od = -2;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_GAUSSIANNB, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    OK(mojolearn_member_fit(family, state, x, W1B_N, W1B_D, MOJOLEARN_DTYPE_F32, y, W1B_N, 1, MOJOLEARN_DTYPE_I32, NULL,
+                            0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
+                            NULL, NULL, NULL));
+    OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 1 + 1, 2, W1B_D, 0, &orows, &oc, &od));
+    CHECK(orows == 2 && oc == 3, "GaussianNB predict_log_proba sized %lld x %lld (expected 2 x 3)", (long long)orows,
+          (long long)oc);
+    OK(mojolearn_member_free(family, state));
 }
 
 static void smoke_p3w1b(void) {
     w1b_text_labels();
     w1b_sizing();
     w1b_missing_y();
+    w1b_query_sizing();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3W1B_H */

@@ -529,9 +529,14 @@ def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
         state = Int(slot[].opt.unsafe_ptr())
     else:
         slot[].opt = List[Float32]()
-    # The rates of the steps t0 .. t0 + steps - 1 (`_rnn_rates_from`).
-    var rates = List[Float32](length=t0 + steps, fill=Float32(w[7]))
-    if w[20] != 0.0:
+    # The rates of the steps t0 .. t0 + steps - 1 (`_rnn_rates_from`). LOOP-NEURAL (2026-12-06): a constant rate
+    # fills this call's `steps` words only; the schedule's series is evaluated from step 0 (its exact values), so
+    # only it pays for the t0 earlier steps. Was t0 + steps words at every partial_fit (a cost growing with the
+    # stream's length, as the old door's `_rnn_rates_from` paid it); the same rates.
+    var scheduled = w[20] != 0.0
+    var skip = t0 if scheduled else 0
+    var rates = List[Float32](length=skip + steps, fill=Float32(w[7]))
+    if scheduled:
         var spec = LrSpec(Int(w[22]), Int(w[23]), Int(w[24]), Int(w[25]), w[26], w[27], w[28], w[29])
         optimizer_schedule_evaluation(Int(w[21]), spec, t0 + steps, True).fill(
             _F32P(unsafe_from_address=Int(rates.unsafe_ptr())))
@@ -543,7 +548,7 @@ def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var optimizer = XseqOptimizer(Int(w[9]), Int(w[10]), [w[11], w[12], w[13], w[14], w[15], w[16]])
     var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, steps_t,
         epochs, schedule.batch, w[6] != 0.0, child)
-    var rates_at = Int(rates.unsafe_ptr()) + 4 * t0
+    var rates_at = Int(rates.unsafe_ptr()) + 4 * skip
     if o[16] != 0.0:
         xseq_run_rnn_fit(_model_entry(call), request, optimizer, call[].x.data, call[].y.data,
             Int(slot[].params.unsafe_ptr()), Int(slot[].curve.unsafe_ptr()), rates_at, _addr(o[3]),
@@ -745,8 +750,12 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
         state = Int(slot[].opt.unsafe_ptr())
     else:
         slot[].opt = List[Float32]()
-    var rates = List[Float32](length=t0 + total, fill=Float32(w[7]))
-    if w[20] != 0.0:
+    # LOOP-NEURAL (2026-12-06): a constant rate fills this call's `total` words only (as `_fit_options`); only a
+    # schedule's series, evaluated from step 0, pays for the t0 earlier steps.
+    var scheduled = w[20] != 0.0
+    var skip = t0 if scheduled else 0
+    var rates = List[Float32](length=skip + total, fill=Float32(w[7]))
+    if scheduled:
         var spec = LrSpec(Int(w[22]), Int(w[23]), Int(w[24]), Int(w[25]), w[26], w[27], w[28], w[29])
         optimizer_schedule_evaluation(Int(w[21]), spec, t0 + total, True).fill(
             _F32P(unsafe_from_address=Int(rates.unsafe_ptr())))
@@ -773,7 +782,7 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var source_words: List[Int] = [_addr(o[20]), Int(o[21])]
     var saved = Int(slot[].stream.unsafe_ptr())
     xseq_run_rnn_fit_stream(_model_entry(call), request, optimizer, Int(slot[].params.unsafe_ptr()),
-        Int(slot[].curve.unsafe_ptr()), Int(rates.unsafe_ptr()) + 4 * t0, Int(slot[].loop.unsafe_ptr()), options,
+        Int(slot[].curve.unsafe_ptr()), Int(rates.unsafe_ptr()) + 4 * skip, Int(slot[].loop.unsafe_ptr()), options,
         source_words, saved, saved + 8 * SOURCE_PART_WORDS, Int(o[28]))
     _ = rates^
     var ran = Int(slot[].stream[SOURCE_PART_WORDS + 2])

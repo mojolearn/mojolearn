@@ -72,11 +72,15 @@ foreach(_generated estimators.hpp functions.hpp constants.hpp)
   endif()
 endforeach()
 
+# The runtime's family and function locks are std::mutex (capi/mojolearn_core.h "THREADS"): the platform's threads
+# library, which older glibc needs linked explicitly.
+find_package(Threads REQUIRED)
+
 add_library(mojolearn_cpp INTERFACE)
 add_library(mojolearn::cpp ALIAS mojolearn_cpp)
 target_include_directories(mojolearn_cpp INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include" "${MOJOLEARN_CAPI_DIR}")
 target_compile_features(mojolearn_cpp INTERFACE cxx_std_17)
-target_link_libraries(mojolearn_cpp INTERFACE "${MOJOLEARN_CORE_LIBRARY}")
+target_link_libraries(mojolearn_cpp INTERFACE "${MOJOLEARN_CORE_LIBRARY}" Threads::Threads)
 target_link_options(mojolearn_cpp INTERFACE "LINKER:-rpath,${MOJOLEARN_LIB_DIR}"
                     "LINKER:-rpath,${MOJOLEARN_RUNTIME_LIB_DIR}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

@@ -76,7 +76,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_SEEN_GIVEN, MEMBER_F64, MEMBER_I64,
 )
 from core.member_families import MEMBER_FAMILY_SCALER
-from core.scaler_member import SCALER_KIND_STANDARD, SCALER_BLOCK_STATS
+from core.scaler_member import SCALER_KIND_STANDARD, SCALER_BLOCK_STATS, SCALER_PARAM_COUNT
 from core.member_schema import schema_pack
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL
 from core.member_schema_table import SCHEMA_INDEX_STANDARDSCALER
@@ -118,6 +118,26 @@ def _standard_plan(model: PythonObject, entries: PythonObject, run: PythonObject
     owner.plan.member = member_resolve_family(MEMBER_FAMILY_SCALER, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
+
+
+def _standard_step_plan(model: PythonObject, entries: PythonObject, run: PythonObject, with_mean: Bool, with_std: Bool,
+    mode: PythonObject) raises -> MemberPlan:
+    """partial_fit's plan (one step of a stream; lane loop-prep): the held plan with its own words when they are this
+    step's (kind 0, the fitted with_mean_ / with_std_, the mode word: every held StandardScaler plan's words were
+    packed by `_words` from those three, so they are the words `_words` would pack again), else `_words` packed once
+    here, as `_standard_plan`. A step no longer builds the core schema's estimator record (`schema_pack`: the
+    estimator's parameter table, its texts) to pack six words it already holds. One held-route read, as before."""
+    var prior = member_held_route_plan(model, entries, run)
+    if not prior.published:
+        return _standard_plan(model, entries, run, _words(with_mean, with_std, mode))
+    var plan = MemberPlan()
+    swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
+    var identical = 1.0 if String(mode) == "identical" else 0.0
+    if not (plan.kind == SCALER_KIND_STANDARD and len(plan.params) == SCALER_PARAM_COUNT
+            and plan.params[0] == Float64(SCALER_KIND_STANDARD) and plan.params[1] == (1.0 if with_mean else 0.0)
+            and plan.params[2] == (1.0 if with_std else 0.0) and plan.params[5] == identical):
+        plan.params = _words(with_mean, with_std, mode)
+    return plan^
 
 
 def _run(plan: MemberPlan, mut call: MemberCall, operation: Int) raises:
@@ -411,7 +431,7 @@ def standard_public_partial_fit(model: PythonObject, source: PythonObject, weigh
             old_var = _statistic(py_item(fields, nk[].k_var_), d, "var_", run)
             rows[1] = Int(py=classical_address(old_var))
     var kept = rows[0] != 0
-    var plan = _standard_plan(model, entries, run, _words(with_mean, with_std, mode))
+    var plan = _standard_step_plan(model, entries, run, with_mean, with_std, mode)
     var state = scaler_member_partial_state(plan, d, rows, 0)
     _ = old_mean
     _ = old_var

@@ -83,7 +83,8 @@ test_that("a tibble works end to end and gives the data frame's answers", {
   x <- tibble::as_tibble(as.data.frame(smoke_kmeans_x()))
   y <- factor(rep(c("low", "high"), each = 6L), levels = c("low", "high"))
   rf <- fit(random_forest_classifier(n_estimators = 5, random_state = 3), x, y)
-  expect_identical(levels(predict(rf, x)), c("low", "high"))
+  # the classes are the core's sorted labels (scikit-learn's classes_), not the factor's level order (lane A2-R)
+  expect_identical(levels(predict(rf, x)), c("high", "low"))
   # a list column is refused naming it
   tl <- tibble::tibble(a = c(1, 2, 3), b = list(1, 2, 3))
   expect_error(fit(standard_scaler(), tl), "column 'b' is a list column", fixed = TRUE)

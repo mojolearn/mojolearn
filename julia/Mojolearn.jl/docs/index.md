@@ -27,16 +27,24 @@ score(model, Xtest, ytest)
 labels = fit_predict!(KMeans(n_clusters = 4), X)
 ```
 
-`X` is a matrix with one row per sample and one column per feature. `sample_weight = w` is a keyword of `fit!` (and
-of `score` where the estimator takes weights). Further keywords of `fit!` are the fit method's
+`X` is a matrix with one row per sample and one column per feature. The positional arguments are the reference
+API's, in its order: `X`, then `y` (`fit!(KMeans(), X)` and `fit!(KMeans(), X, y)` both work, as `KMeans.fit(X, y=None)`
+does; a model that needs `y` and is given none is refused with the reference API's message). `sample_weight = w` is a
+keyword of `fit!` (and of `score` where the estimator takes weights). Further keywords of `fit!` are the fit method's
 (`fit!(forest, X, y; feature_importances = true)`).
 
 ## Labels
 
-A classifier takes numeric class labels. `Float32`, `Float64`, `Int32` and `Int64` labels are read where they are and
-come back from `predict` in the same type; labels of another numeric type are read as `Int64` (integers, `Bool`) or
-`Float64`. `model.classes_` lists the classes in sorted order. Text labels are not taken yet: give each class a
-number.
+A classifier takes numeric or text class labels.
+
+- Numbers: `Float32`, `Float64`, `Int32` and `Int64` labels are read where they are and come back from `predict` in
+  the same type; labels of another numeric type are read as `Int64` (integers, `Bool`) or `Float64`.
+- Text: a vector of strings, `Symbol`s or `Char`s. `predict` returns a `Vector{String}`, and `score` takes the same
+  kind of labels. The classes are sorted as Python sorts strings (by code point: `"B" < "a" < "b"`), so
+  `model.classes_` and the fitted model are those of the reference API for the same labels. A label cannot contain the
+  NUL character. For other label types (a categorical vector, say) pass `string.(y)`.
+
+`model.classes_` lists the classes in sorted order; `predict_proba` has one column per class in that order.
 
 ## Data in and out
 
@@ -70,5 +78,6 @@ digest of a fitted model, the same string the Python package gives for the same 
 ## Resources and threads
 
 A model's native state is freed when the model is garbage collected, or at once with `close(model)`; a closed model
-refuses every call. Use one model from one task at a time. Different models may be used from different threads at
-once; the package itself serializes the estimators whose native code is not safe to run concurrently.
+refuses every call. Use one model from one task at a time, and do not close a model another task is using. Different
+models may be used from different threads at once: models are made and freed concurrently, and the package itself
+runs one call at a time for the estimators (and the functions) whose native code is not safe to run concurrently.

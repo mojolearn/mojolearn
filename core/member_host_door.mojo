@@ -144,6 +144,7 @@ from core.member_labels import (
 from core.member_schema import (
     schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
     schema_words_on, SchemaAt, SchemaPacked, schema_cond_holds, schema_check_param,
+    SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
 )
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -155,6 +156,8 @@ from core.member_schema_types import (
     SCHEMA_INPUT_Y_OPTIONAL,
 )
 from core.member_schema_table import schema_estimator
+# lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
+from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
@@ -413,7 +416,7 @@ def member_host_nested_fit(mut record: MemberSchemaRecord, index: Int, keys: Lis
     construction, with core/meta_admit.mojo `MetaNested.index` / `.keys` / `.values`."""
     if index < 0:
         return
-    var e = schema_estimator(index)
+    ref e = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE: was built per nested estimator)
     var stages = 0
     for j in range(len(e.params)):  # small-loop(the nested estimator's parameters, once per construction)
         ref p = e.params[j]
@@ -437,8 +440,9 @@ def _nested_stage(record: MemberSchemaRecord, stage: Int, at: SchemaAt) raises:
     for n in range(len(record.nested_index)):  # small-loop(the nested estimators of one META: a handful)
         if (record.nested_stages[n] & (1 << stage)) == 0:
             continue
-        var nested_e = schema_estimator(record.nested_index[n])
-        schema_check_at(nested_e, record.nested_keys[n], record.nested_values[n], stage, True, at)
+        # read in place (lane LOOP-SPINE: was a whole build of the nested estimator per stage per fit)
+        var nested_e = schema_estimator_ref(record.nested_index[n])
+        schema_check_at(nested_e[], record.nested_keys[n], record.nested_values[n], stage, True, at)
 
 
 def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
@@ -477,13 +481,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     ref values = record.values
     if named < 0 and keywords:
         raise Error("ValueError: mojolearn core: fit keywords are read by the schema: make the state by name")
-    # an if, not a conditional expression: SchemaEstimator is Movable only (lane AUDIT-ADMIT; the same
-    # move-assignment form as `fit_e` below, which the compiler takes for a Movable value)
-    var e = SchemaEstimator(String(""), plan.family, 0, 0)
+    # the schema estimator READ IN PLACE (lane LOOP-SPINE, core/member_schema_cache.mojo: it was built whole per fit
+    # and per partial_fit step); a state not made by name reads a blank one (never read past the `named` tests
+    # below; `blank` is named again at the end so the address stays valid)
+    var blank = SchemaEstimator(String(""), plan.family, 0, 0)
+    var e_at = SchemaEstimatorPtr(unsafe_from_address=Int(MutPointer(to=blank)))
     var kind = -1
     if named >= 0:
-        e = schema_estimator(named)
-        kind = e.kind
+        e_at = schema_estimator_ref(named)
+        kind = e_at[].kind
+    ref e = e_at[]
     # what the construction kept (the record: its NEW words, the constructor's fit option words and flags), read
     # in place; a state not made by name has none
     ref settings = record.words
@@ -492,11 +499,17 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     for k in range(len(record.pending_ops)):  # small-loop(the pending methods of one estimator)
         if record.pending_ops[k] == operation and (partial or record.pending_queries[k] == call.fit_output):
             raise Error(record.pending_texts[k])
-    var fit_e = SchemaEstimator(String(""), plan.family, 0, 0)
+    # the fit method's keyword view, kept once per binary and read in place (lane LOOP-SPINE: it copied the method's
+    # params and every cond per fit given keywords); none without keywords (a blank, never read: `keywords` tests)
+    var fit_blank = SchemaEstimator(String(""), plan.family, 0, 0)
+    var fit_at = SchemaEstimatorPtr(unsafe_from_address=Int(MutPointer(to=fit_blank)))
+    var fit_read = SchemaGiven()
     if keywords:
-        # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
-        fit_e = schema_method_estimator(e, _fit_method(e, String("partial_fit") if partial else String("fit")))
-        schema_names_check(fit_e, fit_keys, fit_values)
+        # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above); the
+        # keywords are read ONCE here (the names check) and every stage and the packing reuse the reading
+        fit_at = schema_method_view_ref(named, _fit_method(e, String("partial_fit") if partial else String("fit")))
+        fit_read = schema_given(fit_at[], fit_keys, fit_values)
+    ref fit_e = fit_at[]
     if named >= 0 and not call.y.given():
         # A MISSING REQUIRED y (lane P3-W1B, audit-rsce G): the fit method that takes y without the schema's optional
         # mark ("y:...?", SCHEMA_INPUT_Y_OPTIONAL) is refused in Python's argument-binding words, after an unknown
@@ -506,15 +519,21 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             ref m = e.methods[i]
             if (m.op == operation and (partial or m.fit_output == call.fit_output)
                     and (m.inputs & SCHEMA_INPUT_Y) != 0 and (m.inputs & SCHEMA_INPUT_Y_OPTIONAL) == 0):
+                if m.missing_y.byte_length() > 0:
+                    # an inherited fit: Python names its defining class and argument (lane AUDIT-W1B; the schema's
+                    # "fit_missing_y": PoissonRegressor's "_GLMBase.fit()", PLSCanonical's 'Y')
+                    raise Error(m.missing_y)
                 raise Error("TypeError: " + e.name + "." + m.name + "() missing 1 required positional argument: 'y'")
     # what each stage knows of the data (core/member_schema.mojo SchemaAt): y given, then X's shape (fit_x), the
     # class count (fit_data), the fitted rows (the call stage)
     var at = SchemaAt()
     at.input_y = call.y.given()
+    var named_read = SchemaGiven()
     if named >= 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT, True, at)
+        named_read = schema_given(e, keys, values)  # read once per fit (lane LOOP-SPINE: was per stage)
+        schema_check_given(e, named_read, SCHEMA_STAGE_FIT, True, at)
     if keywords:
-        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT, True, at)
+        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT, True, at)  # the reading made at the names check
     # a META's nested estimators at each fit stage, after the META's own (lane RECONCILE; one length test otherwise)
     _nested_stage(record, SCHEMA_STAGE_FIT, at)
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
@@ -562,9 +581,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     at.n_samples = call.x.rows if call.x.rows > 0 else 0
     at.n_features = call.x.cols if call.x.cols > 0 else 0
     if named >= 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_X, True, at)
+        schema_check_given(e, named_read, SCHEMA_STAGE_FIT_X, True, at)
     if keywords:
-        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_X, True, at)
+        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_X, True, at)
     _nested_stage(record, SCHEMA_STAGE_FIT_X, at)
     if labels:
         # X first (the Python door admits X, then reads the labels), then the labels encoded by the core: a
@@ -596,12 +615,14 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             call.y = member_host_cast(call.y, not _fit_takes_labels(e, keys, values), y_held)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
-    member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, call.x, est, settings,
-                               _precomputed(e, keys, values) if named >= 0 else False, plan.route.mode, -1)
+    # the precomputed flag the construction read from these same named values (`_new_made`; set_params makes the
+    # record again), read in place (lane LOOP-SPINE: was a String compare walk of the parameters per fit)
+    member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, call.x, est, settings, record.precomputed,
+                               plan.route.mode, -1)
     if named >= 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_XY, True, at)
+        schema_check_given(e, named_read, SCHEMA_STAGE_FIT_XY, True, at)
     if keywords:
-        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_XY, True, at)
+        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_XY, True, at)
     _nested_stage(record, SCHEMA_STAGE_FIT_XY, at)
     member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
@@ -611,15 +632,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if call.classes > 0:
         at.classes = call.classes
     if named >= 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_DATA, True, at)  # X's width: a max_features count
+        schema_check_given(e, named_read, SCHEMA_STAGE_FIT_DATA, True, at)  # X's width: a max_features count
     # the fit's flags (C19): the estimator's own and a union form's (packed at construction), and KernelRidge's
     # y-tested bit when its admission scanned y (spec C30)
     call.flags |= record.fit_flags  # 0 for a state not made by name
     call.flags |= kernel_family_fit_flags(plan.family)
     var options = List[Float64]()
     if keywords:
-        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_DATA, True, at)
-        options = schema_words_on(fit_e, fit_keys, fit_values).words.copy()
+        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_DATA, True, at)
+        var fit_packed = schema_words_read(fit_e, fit_read)  # the one reading (lane LOOP-SPINE)
+        swap(options, fit_packed.words)  # moved out, not copied
     _nested_stage(record, SCHEMA_STAGE_FIT_DATA, at)
     if len(record.fit_words) > 0:
         # the constructor's fit_option words (C21) merged with the keywords': the generator gives the two disjoint
@@ -681,7 +703,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var fitted_at = at.copy()
         fitted_at.n_samples_fit = at.n_samples
         try:
-            schema_check_at(e, keys, values, SCHEMA_STAGE_CALL, True, fitted_at)
+            schema_check_given(e, named_read, SCHEMA_STAGE_CALL, True, fitted_at)
         except error:
             refusal = String(error)
     kept.refusal_set = True
@@ -711,6 +733,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(w_held)
     _ = len(codes)
     _ = len(options)
+    _ = fit_blank.family  # `fit_e` reads it through `fit_at` (no keywords): keep it alive past every read
+    _ = blank.family  # `e` may read it through `e_at` (a state not made by name): keep it alive past every read
 
 
 def member_host_fit(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
@@ -920,7 +944,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     if not record.named():
         raise Error("ValueError: mojolearn core: a call's keywords, second output and result are read by the schema: "
             + "make the state by name")
-    var e = schema_estimator(record.index)
+    ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE: was built per call given keywords)
     var m = _call_method(e, operation, query)
     if m < 0:
         raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
@@ -929,13 +953,18 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     if len(keys) > 0:
         # the method's keyword view: an unknown keyword is refused first (Python's call), then every check of its
         # keywords at this call (they are the call's own arguments), then their option words
-        var view = schema_method_estimator(e, m)
-        schema_names_check(view, keys, values)
+        ref view = schema_method_view_ref(record.index, m)[]  # kept once per binary (lane LOOP-SPINE: built per call)
+        # ONE reading of the keywords (lane LOOP-SPINE: the names check, the stage check and the packing each matched
+        # every key and copied every value): an unknown keyword is refused here first, as before
+        var read = schema_given(view, keys, values)
         var at = SchemaAt()
         at.n_samples = call.x.rows if call.x.given() else -1
         at.n_features = call.x.cols if call.x.given() else -1
-        schema_check_at(view, keys, values, -1, True, at)
-        var words = schema_words_on(view, keys, values).words.copy()
+        schema_check_missing(view, read)
+        schema_check_given(view, read, -1, True, at)
+        var packed = schema_words_read(view, read)
+        var words = List[Float64]()
+        swap(words, packed.words)  # moved out, not copied
         while len(options) < len(words):  # small-loop(the call's option words, once per call given keywords)
             options.append(0.0)
         for k in range(len(words)):  # small-loop(the method's option words)
@@ -991,7 +1020,7 @@ def member_host_grid(mut record: MemberSchemaRecord, grid: Int, key: String, val
     the candidates in ParameterGrid order). Once per entry, before the fit."""
     if not record.named():
         raise Error("ValueError: mojolearn core: a parameter grid is read by the schema: make the search by name")
-    var e = schema_estimator(record.index)
+    ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
     var takes = False
     var nested_index = -1
     for j in range(len(e.params)):  # small-loop(the search's parameters, once per grid entry)
@@ -1015,7 +1044,7 @@ def member_host_grid(mut record: MemberSchemaRecord, grid: Int, key: String, val
         if nested_index < 0:
             raise Error("ValueError: mojolearn core C API: " + e.name + "'s grid keys are checked by the nested "
                 + "estimator's schema: make its estimator by name and give it before the grid")
-        var nested = schema_estimator(nested_index)
+        ref nested = schema_estimator_ref(nested_index)[]  # read in place (lane LOOP-SPINE)
         var one: List[String] = [key.copy()]
         for k in range(len(values)):  # small-loop(the candidates of one grid entry, once per entry)
             var v = List[SchemaValue]()
@@ -1256,19 +1285,25 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
     P3-W1B, mojolearn_member_outputs). A plain method: `member_host_outputs` (the member's OUTPUTS, which an unfitted
     state answers where the member reads its NEW words: KMeans' fit_transform width) and the call's rows. A QUERY
     method (a state made by name): its schema method's `size_rule`: SCHEMA_SIZE_SCALAR one float64; SCHEMA_SIZE_BASE
-    the base operation's sizing (predict_log_proba as predict_proba); any other is refused in words, never answered
+    the sizing of the method its schema "size_as" names (`size_op`: predict_log_proba as predict_proba; lane
+    AUDIT-W1B); any other is refused in words, never answered
     with the base operation's width (kneighbors' k columns are not predict's). A method without X (its rows come from
     its keywords) is refused in words likewise. Once per sizing call; nothing here runs on a fit or a call."""
     if query >= 0 or (len(record.no_x_ops) > 0 and record.no_x(operation, query)):
         if not record.named():
             raise Error("ValueError: mojolearn core C API: a query method is sized by the schema: make the state by "
                 + "name (mojolearn_estimator_new_named)")
-        var e = schema_estimator(record.index)
+        ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE: was built per sizing call)
         var rule = -1
+        var sized_as = operation
         var name = String("")
         for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per sizing call)
             if e.methods[i].op == operation and e.methods[i].query == query:
                 rule = e.methods[i].size_rule if query >= 0 else -1
+                if e.methods[i].size_op >= 0:
+                    # lane AUDIT-W1B: the schema's "size_as" (NB / LDA / QDA predict_log_proba, op PREDICT, sized as
+                    # predict_proba: the class count, not predict's one column)
+                    sized_as = e.methods[i].size_op
                 name = e.methods[i].name.copy()
         if name.byte_length() == 0:
             raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
@@ -1280,6 +1315,9 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
             raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " is not "
                 + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
                 + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
+        var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets)
+        var as_named: List[Int] = [rows, base_answer[0], base_answer[1]]
+        return as_named^
     var answer = member_host_outputs(plan, record, state, operation, features, targets)
     var sized: List[Int] = [rows, answer[0], answer[1]]
     return sized^
@@ -1367,7 +1405,7 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
     (core/member_route_resolve.mojo `member_route`) for the device the values name (None: the library's column; a
     device of another column is refused in words, at construction: the `device` parameter's stage), in the
     library's numeric mode (`numeric_mode` is checked at its own stage, the fit). Once per construction."""
-    var e = schema_estimator(index)
+    ref e = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE)
     var refusal = member_host_named_refusal(e)
     if refusal.byte_length() > 0:
         raise Error(refusal)
@@ -1399,7 +1437,7 @@ def member_host_new_admitted(index: Int, keys: List[String], values: List[Schema
     library's `mojolearn_estimator_new_with_handles`: the reader checks the nested values, then the kind's admission
     clones them); the rest is `member_host_new_named`'s one tail. Once per META construction; the caller releases
     the plan store entry (`meta_admit_release`) when this raises."""
-    var e = schema_estimator(index)
+    ref e = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE)
     var packed = schema_words_staged_on(e, keys, values)
     var words = plan.params.copy()  # the six admitted words: what NEW reads (never the schema's packed words)
     return _new_made(index, e, keys, values, plan^, words^, packed)

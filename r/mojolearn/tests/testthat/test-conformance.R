@@ -11,6 +11,9 @@ test_that("the conformance cases are of the package's schema", {
 # "fixtures"), and its X as a matrix.
 case_fixture <- function(case) conformance_cases$fixtures[[case$fixture]]
 case_x <- function(fx) matrix(fx$x, nrow = fx$rows, ncol = fx$cols, byrow = TRUE)
+# a classifier's y of a case: its class codes as NUMERIC labels (the core encodes them; lane A2-R: was a factor of
+# the codes, which is now text labels, whose fit has no digest_, as Python's fit on str labels has none)
+case_labels <- function(fx) as.double(fx$y_codes)
 # a case's construct values (spec C29 conformance_construct: the values every construct of its cases passes, e.g.
 # CNNClassifier's input_shape, an MLP's random_state) with `extra` added, `extra` winning; a NULL value is kept (None)
 case_params <- function(case, extra = list()) {
@@ -34,7 +37,7 @@ test_that("every estimator constructs with its defaults and refuses as the core 
       model <- mojolearn:::.ml_model(est, params)
       inputs <- .Call(mojolearn:::C_ml_method, est, "fit")[[3L]]
       y <- if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y_codes"]])) {
-        factor(fx$y_codes)
+        case_labels(fx)
       } else if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y"]])) {
         fx$y
       } else {
@@ -72,7 +75,7 @@ test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, 
     est <- case$estimator
     inputs <- .Call(mojolearn:::C_ml_method, est, "fit")[[3L]]
     y <- if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y_codes"]])) {
-      factor(fx$y_codes)
+      case_labels(fx)
     } else if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y"]])) {
       fx$y
     } else {
@@ -146,7 +149,7 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
     est <- case$estimator
     inputs <- .Call(mojolearn:::C_ml_method, est, "fit")[[3L]]
     y <- if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y_codes"]])) {
-      factor(fx$y_codes)
+      case_labels(fx)
     } else if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y"]])) {
       fx$y
     } else {
@@ -181,7 +184,15 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
         expect_error(fit(mojolearn:::.ml_model(est, params), X, y), case$mode$on_fast, fixed = TRUE)
       } else {
         # an identical library answers `fast` with its identical kernels, on every platform: the fit runs
-        expect_s3_class(fit(mojolearn:::.ml_model(est, params), X, y), "mojolearn_model")
+        if (identical(est, "Nystroem")) {
+          # the fixture has fewer rows than Nystroem's default n_components (100): the core keeps scikit-learn's
+          # UserWarning for the fit (core/member_notice_text.mojo MEMBER_NOTICE_NYSTROEM_COMPONENTS) and R raises it
+          expect_warning(fitted <- fit(mojolearn:::.ml_model(est, params), X, y),
+                         "n_components > n_samples. This is not possible.", fixed = TRUE)
+          expect_s3_class(fitted, "mojolearn_model")
+        } else {
+          expect_s3_class(fit(mojolearn:::.ml_model(est, params), X, y), "mojolearn_model")
+        }
       }
     }
   }

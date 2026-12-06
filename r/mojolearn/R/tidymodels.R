@@ -234,9 +234,17 @@ mojolearn_parsnip_fit <- function(x, y, parsnip_model, parsnip_mode, ...) {
   fit.mojolearn_model(do.call(make, call$args), x, y)
 }
 
-# parsnip's prob predictions: the probability matrix (its columns named by the fit's class levels, in their order)
-# as a data frame; parsnip names the columns .pred_<level>.
+# parsnip's prob predictions: the probability matrix as a data frame whose columns are in the outcome's LEVEL order
+# (object$lvl, parsnip's convention: .pred_<level> in the order of the levels); parsnip names the columns
+# .pred_<level>. The core's columns are its classes_ order (the labels sorted as Python sorts them, lane A2-R): the
+# columns are selected by name into the level order (one column permutation per prob prediction, no arithmetic); a
+# level with no row at fit is no class of the core and has no column, as scikit-learn drops it.
 .ml_parsnip_prob <- function(result, object) {
+  lvl <- object$lvl
+  if (!is.null(lvl) && !is.null(colnames(result))) {
+    lvl <- lvl[lvl %in% colnames(result)]
+    if (!identical(lvl, colnames(result))) result <- result[, lvl, drop = FALSE]
+  }
   out <- as.data.frame(result, stringsAsFactors = FALSE)
   rownames(out) <- NULL
   out

@@ -21,4 +21,4 @@
 \item{x}{a model.}
 \item{...}{not used.}
 }
-\value{predict: a vector (labels as a factor, or as numbers when the fit took numeric labels) or a matrix; transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly.}
+\value{predict: a vector (labels as a factor whose levels are the sorted classes when the fit took text or factor labels, TRUE / FALSE for logical labels, numbers for numeric labels) or a matrix; transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly.}

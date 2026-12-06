@@ -6,7 +6,58 @@ test_that("RandomForest classifier separates two clean groups and keeps the labe
   p <- predict(m, rbind(c(9.5, 10.25, 10.0), c(0.25, -0.5, 0.0)))
   expect_s3_class(p, "factor")
   expect_equal(as.character(p), c("high", "low"))
-  expect_equal(levels(p), c("low", "high"))
+  # the classes are the core's: the labels sorted as Python sorts str (scikit-learn's classes_ = np.unique(y)), not
+  # the factor's level order (capi/mojolearn_core.h "THE LABELS RULE"; lane A2-R: was the factor's own c("low", "high"))
+  expect_equal(levels(p), c("high", "low"))
+  expect_equal(attribute(m, "classes_"), c("high", "low"))
+})
+
+test_that("text labels go to the core as TEXT: classes_ in code point order, predict, score, save / restore", {
+  x <- smoke_kmeans_x()
+  # "B" < "a" < "b" by code point (Python's sort of str), where R's sort() in an English locale gives a < B < b
+  y <- rep(c("b", "B", "a"), 4L)
+  m <- fit(random_forest("classifier", n_estimators = 10, random_state = 3), x, y)
+  expect_identical(attribute(m, "classes_"), c("B", "a", "b"))
+  p <- predict(m, x)
+  expect_s3_class(p, "factor")
+  expect_identical(levels(p), c("B", "a", "b"))
+  expect_true(all(as.character(p) %in% y))
+  # predict_proba's columns are classes_, in its order
+  expect_identical(colnames(predict_proba(m, x)), c("B", "a", "b"))
+  # score takes the text labels (a label the fit did not see is a miss): the accuracy of the model's own predict
+  expect_equal(score(m, x, y), mean(as.character(p) == y))
+  expect_equal(score(m, x, factor(y)), score(m, x, y))
+  # a factor is read as its labels: the same fit as the character vector, whatever its level order
+  f <- fit(random_forest("classifier", n_estimators = 10, random_state = 3), x, factor(y, levels = c("a", "b", "B")))
+  expect_identical(levels(predict(f, x)), c("B", "a", "b"))
+  expect_identical(as.character(predict(f, x)), as.character(p))
+  # UTF-8 labels: one buffer of NUL-ended UTF-8 values, sorted by code point ("é" > "z")
+  u <- fit(random_forest("classifier", n_estimators = 5, random_state = 3), x, rep(c("z", "é"), 6L))
+  expect_identical(attribute(u, "classes_"), c("z", "é"))
+  # save / restore carries classes_ as TEXT (mojolearn_member_labels_restore): the restored model predicts the labels
+  back <- mojolearn_restore_state(mojolearn_save_state(m))
+  expect_identical(predict(back, x), p)
+  expect_identical(attribute(back, "classes_"), c("B", "a", "b"))
+  expect_equal(score(back, x, y), score(m, x, y))
+  # an NA label is a value the core cannot see in text: refused by the glue
+  expect_error(fit(random_forest("classifier", n_estimators = 5), x, replace(y, 2L, NA)),
+               "y has NA labels: a label must be a class", fixed = TRUE)
+})
+
+test_that("logical labels are numbers 0 / 1 to the core and come back logical", {
+  x <- smoke_kmeans_x()
+  y <- rep(c(FALSE, TRUE), each = 6L)
+  m <- fit(random_forest("classifier", n_estimators = 10, random_state = 3), x, y)
+  expect_equal(as.vector(attribute(m, "classes_")), c(0, 1))
+  p <- predict(m, x)
+  expect_type(p, "logical")
+  expect_equal(score(m, x, y), mean(p == y))
+})
+
+test_that("a missing y is the core's refusal, in Python's words", {
+  # ABI 9 amended: the core refuses a fit method's missing required y (no adapter check)
+  expect_error(fit(random_forest("classifier", n_estimators = 5), smoke_kmeans_x()),
+               "TypeError: RandomForestClassifier.fit() missing 1 required positional argument: 'y'", fixed = TRUE)
 })
 
 test_that("RandomForest regressor predicts a constant target exactly", {

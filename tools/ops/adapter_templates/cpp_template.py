@@ -12,8 +12,26 @@ Writes, from capi/mojolearn_api.json and capi/tests/conformance.json:
                                              (mojolearn::metrics::r2_score), with a <name>_params struct
     cpp/include/mojolearn/constants.hpp      the public constants, typed, in their modules' namespaces
     cpp/tests/conformance_generated.hpp      the conformance cases as C++ data (cpp/tests/conformance.cpp replays
-                                             them) and every offered method's manifest words (the runner checks the
-                                             core answers the same)
+                                             them), every offered method's manifest words (the runner checks the
+                                             core answers the same) and the function cases of
+                                             capi/tests/function_conformance.json, inline (`render(...,
+                                             function_conformance=)`, gen_adapters.py; the runner replays them)
+
+POSITIONAL ORDER (lane A2-CPP, from the manifest's per-method "positional", lane P3-W1B): a generated fit, partial_fit,
+fit output or score takes its array arguments in Python's positional order (X, y, then the rest: KMeans.fit(X, y,
+sample_weight)). A name the order holds that the method does not take as an input (Python's ignored y=None of a fit
+without y) is an UNNAMED parameter with a default: accepted as Python accepts it, never passed. A rows method (predict,
+transform, ...) takes X only (plus its Output overload): its optional y is Python's ignored y and a second Input
+parameter would make `transform(X, out)` ambiguous with the Output form.
+
+OUTPUT SIZES are the core's (mojolearn_member_outputs, the two-call protocol): nothing here writes a width or a rows
+rule; a query method (predict_log_proba) and a fit output (KMeans.fit_transform) are offered and the core answers their
+size for each call, or refuses in its words.
+
+TEXT LABELS: a classifier's y (fit, score) takes numbers or text (std::vector<std::string>, mojolearn::TextLabels: the
+runtime packs them once; the core encodes them); each labels method (role class_codes of an estimator whose fit takes
+labels) also gets `<method>_text` returning the texts of a model fitted on text labels (the runtime's index lookup
+through classes_text()).
 
 The runtime is hand-written and generic: cpp/include/mojolearn/mojolearn.hpp (header-only C++17). What this template
 knows is C++'s IDIOM only: how a manifest name becomes a C++ name (the rule below), how a value type is documented, and
@@ -76,13 +94,13 @@ MACRO_NAMES = {
 RUNTIME_NAMES = {
     "Layout", "none_t", "none", "Special", "drop_step", "passthrough_step", "Error", "Matrix", "MatrixView", "Model", "Keywords",
     "Input", "Output", "Nested", "Value", "GridDict", "Grid", "Warning", "WarningHandler", "set_warning_handler",
-    "Estimator", "Column", "column", "AnyArray", "Outputs", "detail", "generated"}
+    "Estimator", "Column", "column", "AnyArray", "Outputs", "TextLabels", "SavedModel", "detail", "generated"}
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
 MODEL_MEMBERS = {
-    "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "attribute",
+    "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "classes_text", "attribute",
     "scalar_attribute", "integer_attribute", "texts_attribute", "text_attribute", "list_attribute", "flag_attribute",
-    "bytes_attribute", "create", "rebind", "apply_grid", "fit_with", "fit_output", "call_rows", "call_into",
-    "call_scalar", "Params", "Model"}
+    "bytes_attribute", "save", "restore", "create", "rebind", "apply_grid", "fit_with", "fit_output", "call_rows",
+    "call_into", "call_scalar", "call_labels", "Params", "Model"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}
@@ -279,18 +297,6 @@ def shape_dims(shape):
     return [] if not shape else shape.strip("[]").split(",")
 
 
-def width_rule(m):
-    """The width of a fit's training-rows output, by its shape: "[n]" one column, "[n,d]" X's, "[n,t]" y's."""
-    dims = shape_dims(m["output"].get("shape"))
-    if len(dims) == 1:
-        return "detail::width_one"
-    if len(dims) == 2 and dims[1] == "d":
-        return "detail::width_x"
-    if len(dims) == 2 and dims[1] == "t":
-        return "detail::width_y"
-    return None
-
-
 def fit_takes_labels(e):
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     return bool(fit) and any(i["name"] == "y" and i.get("labels") for i in fit["inputs"])
@@ -310,9 +316,10 @@ def method_form(e, m):
     y = input_of(m, "y")
     if op == "FIT":
         if m.get("fit_output"):
-            if form != "rows" or width_rule(m) is None:
-                return None, ("C++ runtime: a training output of shape %s cannot be sized before the fit"
-                              % m["output"].get("shape"))
+            # its size is asked of the state before the fit (mojolearn_member_outputs with op = the fit output): the
+            # core answers it or refuses in the member's words; no width rule here
+            if form != "rows":
+                return None, "C++ runtime: a fit output answering %s has no C++ form in this pass" % form
             return "fit_output", None
         if form != "self":
             return None, "C++ runtime: a fit answering %s without a fit output has no C++ form" % form
@@ -323,21 +330,8 @@ def method_form(e, m):
                           "refuses numeric labels there), which the C++ runtime does not pass in this pass")
         return "partial_fit", None
     if form == "rows":
-        dims = shape_dims(m["output"].get("shape"))
-        if not dims or dims[0] != "n":
-            return None, ("C++ runtime: an output of shape %s does not have X's rows; the runtime sizes a rows output as "
-                          "X's rows x mojolearn_member_outputs' columns" % m["output"].get("shape"))
-        if m.get("query") is not None:
-            # mojolearn_member_outputs (capi/mojolearn_core.h:548-553) takes the operation, not its query word, so a
-            # query method is sized as its base operation: offered only when the base operation's rows output has
-            # the same shape (predict_log_proba as predict_proba); else the core need is a `flags` (query) argument
-            # on mojolearn_member_outputs
-            base = next((b for b in e["methods"] if b["op"] == op and b.get("query") is None
-                         and b["output"]["form"] == "rows"), None)
-            if base is None or base["output"].get("shape") != m["output"].get("shape"):
-                return None, ("C++ runtime: query method of shape %s; mojolearn_member_outputs sizes the base operation "
-                              "%s only (it takes no query word), so its width cannot be asked of the core"
-                              % (m["output"].get("shape"), op))
+        # rows and columns (a query method's too: the query flags go with the ask) are the core's answer for each call
+        # (mojolearn_member_outputs, ABI 9 amended); a size the inputs do not give is refused there in words
         if y is not None and not y.get("optional"):
             return None, "C++ runtime: takes y for a rows output (mojolearn_member_call reads y for SCORE only)"
         if input_of(m, "sample_weight") is not None:
@@ -395,10 +389,9 @@ def method_literal(m, form):
                       % (m["name"], m["output"].get("role")))
     fit_output = ("MOJOLEARN_OP_%s" % m["fit_output"]) if m.get("fit_output") else "0"
     query = m.get("query")
-    width = width_rule(m) if form == "fit_output" else "detail::width_none"
-    return "detail::Method{MOJOLEARN_OP_%s, %s, %s, %s, %s, %s, %d, %s}" % (
+    return "detail::Method{MOJOLEARN_OP_%s, %s, %s, %s, %s, %s, %d}" % (
         m["op"], fit_output, inputs_mask(m), FORMS[m["output"]["form"]], "-1" if query is None else str(int(query)),
-        ROLES[m["output"].get("role", "values")], output_rank(m), width)
+        ROLES[m["output"].get("role", "values")], output_rank(m))
 
 
 def element_of(e, m):
@@ -421,19 +414,38 @@ def keyword_doc(m):
         "%s (%s, %s): %s" % (q["name"], value_doc(q), default_doc(q), q.get("doc", "")) for q in m["params"]))]
 
 
+def positional(m):
+    """The method's positional argument names in Python's order: the manifest's "positional" (tools/ops/
+    gen_member_schema.py `positional_order`, lane P3-W1B), which holds every input of the method; a manifest without
+    it (written before that lane) is refused in words, never guessed."""
+    order = m.get("positional")
+    if not isinstance(order, list):
+        raise Refused("cpp_template: method %s has no \"positional\" order in capi/mojolearn_api.json: regenerate it "
+                      "(python3 tools/ops/gen_member_schema.py)" % m["name"])
+    missing = [i["name"] for i in m["inputs"] if i["name"] not in order]
+    if missing:
+        raise Refused("cpp_template: method %s's positional order %s leaves out its input(s) %s"
+                      % (m["name"], order, ", ".join(missing)))
+    return order
+
+
 def signature(m):
-    """(C++ parameters, call arguments X, y, w) of a method's inputs in the manifest's order: a required input after
-    an optional one is given a default too (absent: the core refuses its absence in its words). A classifier's y is
-    its NUMERIC labels, which the core encodes (MOJOLEARN_CLASSES_LABELS): text labels are not taken by the C library
-    (orchestrator decision 2026-12-06: the adapter does not encode them; the core need is "text labels through C").
-    PENDING (lane W1b): the manifest lists only the inputs the C library takes, not Python's positional order (KMeans'
-    fit(X, y=None, sample_weight=None) is listed X, sample_weight), so KMeans.fit(X, w) keeps the manifest's order;
-    follow the manifest's positional order here once W1b adds it."""
+    """(C++ parameters, call arguments X, y, w) of a method in Python's positional order (`positional`): a required
+    input after an optional one is given a default too (absent: the core refuses its absence in its words, as a
+    missing y: MOJOLEARN_INPUT_Y_OPTIONAL). A name of the order the method does not take (Python's ignored y=None of a
+    fit without y) is an unnamed parameter with a default, never passed. A classifier's y is its labels: numbers, or
+    text (std::vector<std::string> / TextLabels, packed once by the runtime), encoded by the core
+    (MOJOLEARN_CLASSES_LABELS)."""
+    inputs = {i["name"]: i for i in m["inputs"]}
     params, given, optional_seen = [], {}, False
-    for i in m["inputs"]:
-        name = i["name"]
+    for name in positional(m):
         if name not in INPUT_ORDER:
-            raise Refused("cpp_template: input %s has no C++ form" % name)
+            raise Refused("cpp_template: %s's positional argument %s has no C++ form" % (m["name"], name))
+        i = inputs.get(name)
+        if i is None:
+            params.append("const Input & /* %s: ignored, as Python ignores it */ = Input()" % name)
+            optional_seen = True
+            continue
         if i.get("optional") or optional_seen:
             params.append("const Input &%s = Input()" % name)
             optional_seen = True
@@ -452,30 +464,30 @@ def method_lines(e, cls, m, form, names):
     lit = method_literal(m, form)
     y = input_of(m, "y")
     labels_y = y is not None and y.get("class_codes")
+    labels_doc = ("; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, "
+                  "TextLabels), encoded by the core")
     params, (X, yy, w) = signature(m)
+    shown = ", ".join(positional(m)) if form != "rows" else "X"
     out = []
     if form == "fit":
-        out.append("    /// fit(%s): fits the model in place and returns it%s." % (
-            ", ".join(i["name"] for i in m["inputs"]),
-            "; y is the numeric class labels (float, double, int32 or int64), encoded by the core" if labels_y
-            else ""))
+        out.append("    /// fit(%s): fits the model in place and returns it%s." % (shown, labels_doc if labels_y else ""))
         out += keyword_doc(m)
         out.append("    %s &%s(%s) {" % (cls, name, params))
         out.append("        fit_with(%s, %s, %s, %s, keywords);" % (lit, X, yy, w))
         out.append("        return *this;")
         out.append("    }")
     elif form == "partial_fit":
-        out.append("    /// %s(%s): one more batch over the fitted state; returns the model." % (
-            m["name"], ", ".join(i["name"] for i in m["inputs"])))
+        out.append("    /// %s(%s): one more batch over the fitted state; returns the model." % (m["name"], shown))
         out += keyword_doc(m)
         out.append("    %s &%s(%s) {" % (cls, name, params))
         out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT);" % (lit, X, yy, w))
         out.append("        return *this;")
         out.append("    }")
     elif form == "fit_output":
-        out.append("    /// %s(%s): fits the model in place and returns the training rows' %s (%s %s; T: the element "
-                   "type wanted)." % (m["name"], ", ".join(i["name"] for i in m["inputs"]), m["fit_output"].lower(),
-                                      m["output"].get("dtype"), m["output"].get("shape")))
+        out.append("    /// %s(%s): fits the model in place and returns the training rows' %s (%s %s, sized by the core "
+                   "before the fit; T: the element type wanted)%s." % (
+                       m["name"], shown, m["fit_output"].lower(), m["output"].get("dtype"), m["output"].get("shape"),
+                       labels_doc if labels_y else ""))
         out += keyword_doc(m)
         out.append("    template <class T = %s>" % element_of(e, m))
         out.append("    Matrix<T> %s(%s) {" % (name, params))
@@ -483,10 +495,12 @@ def method_lines(e, cls, m, form, names):
         out.append("    }")
     elif form == "rows":
         ignored = " (Python's y=None of this method is ignored there and is not a C++ argument)" if y else ""
-        out.append("    /// %s(X): %s %s rows, role %s%s; T: the element type wanted (the core converts once), or "
-                   "write into your own Output view." % (m["name"], m["output"].get("dtype"),
-                                                         m["output"].get("shape"),
-                                                         m["output"].get("role", "values"), ignored))
+        index = (" (a model fitted on text labels answers the class index into classes_text(): %s_text gives the "
+                 "texts)" % m["name"]) if m["output"].get("role") == "class_codes" and fit_takes_labels(e) else ""
+        out.append("    /// %s(X): %s %s rows, role %s%s%s, sized by the core for the call; T: the element type wanted "
+                   "(the core converts once), or write into your own Output view." % (
+                       m["name"], m["output"].get("dtype"), m["output"].get("shape"),
+                       m["output"].get("role", "values"), index, ignored))
         out += keyword_doc(m)
         out.append("    template <class T = %s>" % element_of(e, m))
         out.append("    Matrix<T> %s(const Input &X, const Keywords &keywords = Keywords()) {" % name)
@@ -495,9 +509,18 @@ def method_lines(e, cls, m, form, names):
         out.append("    void %s(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {" % name)
         out.append("        call_into(%s, X, out, keywords);" % lit)
         out.append("    }")
+        if m["output"].get("role") == "class_codes" and fit_takes_labels(e):
+            text = cpp_name(m["name"] + "_text", "method")
+            claim("class %s" % cls, names, text, "the text form of method %s" % m["name"])
+            out.append("    /// %s(X): the labels of a model fitted on TEXT labels, as those texts (the class index "
+                       "the core answers, mapped through classes_text()); a model fitted on numeric labels is "
+                       "refused (its %s answers the labels themselves)." % (text, m["name"]))
+            out += keyword_doc(m)
+            out.append("    std::vector<std::string> %s(const Input &X, const Keywords &keywords = Keywords()) {" % text)
+            out.append("        return call_labels(%s, X, keywords);" % lit)
+            out.append("    }")
     elif form == "scalar":
-        out.append("    /// %s(%s): one number%s." % (m["name"], ", ".join(i["name"] for i in m["inputs"]),
-                                                   "; y is the numeric class labels" if labels_y else ""))
+        out.append("    /// %s(%s): one number%s." % (m["name"], shown, labels_doc if labels_y else ""))
         out += keyword_doc(m)
         out.append("    double %s(%s) {" % (name, params))
         out.append("        return call_scalar(%s, %s, %s, %s, keywords);" % (lit, X, yy, w))
@@ -1034,7 +1057,136 @@ def column_case(entry, key):
                                            cstr(side["text"]))
 
 
-def conformance_hpp(conformance, manifest):
+#: a function case's array dtype -> (C++ element type, the MOJOLEARN_DTYPE_* word), as gen_function_schema.py's
+#: CASE_C_TYPES
+FUNCTION_ARRAY_TYPES = {"F32": ("float", "MOJOLEARN_DTYPE_F32"), "F64": ("double", "MOJOLEARN_DTYPE_F64"),
+                        "I32": ("std::int32_t", "MOJOLEARN_DTYPE_I32"), "I64": ("std::int64_t", "MOJOLEARN_DTYPE_I64")}
+#: a function case value's kind (gen_function_schema.py CASE_KINDS)
+FUNCTION_VALUE_KINDS = {"int", "float", "bool", "str", "None", "numbers"}
+
+
+def number_literal(x, ctype, what):
+    """A case number as a C++ literal of `ctype`: the JSON's number, or its words "inf" / "-inf" / "nan" (the
+    function cases' spelling) as std::numeric_limits."""
+    if isinstance(x, str):
+        if ctype not in ("float", "double"):
+            raise Refused("cpp_template: %s holds %r in an integer array" % (what, x))
+        word = {"inf": "infinity()", "-inf": "infinity()", "nan": "quiet_NaN()"}.get(x)
+        if word is None:
+            raise Refused("cpp_template: %s holds the text %r, not a number" % (what, x))
+        return "%sstd::numeric_limits<%s>::%s" % ("-" if x == "-inf" else "", ctype, word)
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        raise Refused("cpp_template: %s holds %r, not a number" % (what, x))
+    if ctype == "std::int64_t":
+        return cint(x)
+    if ctype == "std::int32_t":
+        v = int(x)
+        if v < -(2 ** 31) or v >= 2 ** 31:
+            raise Refused("cpp_template: %s holds %d, outside int32" % (what, v))
+        return "std::int32_t(%d)" % v
+    v = float(x)
+    if math.isinf(v) or math.isnan(v):
+        return number_literal("nan" if math.isnan(v) else ("inf" if v > 0 else "-inf"), ctype, what)
+    return repr(v) + ("f" if ctype == "float" else "")
+
+
+def function_value_expr(v, what):
+    """A function case value ({key, kind, number | integer | text | tuple}) as a mojolearn::Value expression."""
+    kind = v.get("kind")
+    if kind not in FUNCTION_VALUE_KINDS:
+        raise Refused("cpp_template: %s has kind %r, which the C++ replay does not know" % (what, kind))
+    if kind == "None":
+        return "mojolearn::Value(mojolearn::none)"
+    if kind == "int":
+        return "mojolearn::Value(std::int64_t(%s))" % cint(v.get("integer", 0))
+    if kind == "bool":
+        return "mojolearn::Value(%s)" % ("true" if (v.get("integer") or v.get("number")) else "false")
+    if kind == "str":
+        return "mojolearn::Value(%s)" % cstr(v.get("text", ""))
+    if kind == "float":
+        return "mojolearn::Value(double(%s))" % number_literal(v.get("number", 0.0), "double", what)
+    return "mojolearn::Value::numbers({%s})" % ", ".join(number_literal(x, "double", what) for x in v.get("tuple", []))
+
+
+def function_conformance_lines(function_conformance):
+    """The function cases of capi/tests/function_conformance.json as C++ data (lane P3-W1B's inline cases): helper
+    arrays at namespace scope, then `function_entries()` (cpp/tests/conformance.cpp replays them)."""
+    entries = (function_conformance or {}).get("functions", [])
+    helpers, rows = [], []
+    for i, entry in enumerate(entries):
+        path = entry.get("function")
+        if not isinstance(path, str):
+            raise Refused("cpp_template: function_conformance entry %d names no function" % i)
+        cases = []
+        for j, c in enumerate(entry.get("cases") or []):
+            what = "function case %s #%d" % (path, j)
+            pairs = []
+            for v in c.get("values", []):
+                pairs.append("{%s, %s}" % (cstr(v["key"]), function_value_expr(v, "%s value %s" % (what, v["key"]))))
+            values = ", ".join(pairs)
+            arrays = []
+            for k, a in enumerate(c.get("arrays", [])):
+                if a.get("dtype") not in FUNCTION_ARRAY_TYPES:
+                    raise Refused("cpp_template: %s array %s has dtype %r" % (what, a.get("key"), a.get("dtype")))
+                ctype, word = FUNCTION_ARRAY_TYPES[a["dtype"]]
+                data = "nullptr"
+                if a.get("data"):
+                    data = "function_%d_%d_a%d" % (i, j, k)
+                    helpers.append("inline constexpr %s %s[] = {%s};" % (ctype, data, ", ".join(
+                        number_literal(x, ctype, "%s array %s" % (what, a["key"])) for x in a["data"])))
+                arrays.append("FunctionArray{%s, %s, %s, %s, %s}" % (cstr(a["key"]), word, cint(a["rows"]),
+                                                                    cint(a.get("cols", 0)), data))
+            expects = []
+            for k, x in enumerate(c.get("expect", [])):
+                data = "nullptr"
+                if x.get("values"):
+                    data = "function_%d_%d_e%d" % (i, j, k)
+                    helpers.append("inline constexpr double %s[] = {%s};" % (data, ", ".join(
+                        number_literal(v, "double", "%s expect %s" % (what, x["name"])) for v in x["values"])))
+                expects.append("FunctionExpect{%s, %s, %d, %s}" % (
+                    cstr(x["name"]), data, len(x.get("values") or []),
+                    number_literal(x.get("tolerance", 0.0), "double", "%s tolerance" % what)))
+            cases.append("FunctionCase{%s, mojolearn::Keywords{%s}, {%s}, {%s}, %s}" % (
+                cstr(str(c.get("source") or "")), values, ", ".join(arrays), ", ".join(expects),
+                cstr(c["refusal"]) if c.get("refusal") else "nullptr"))
+        r = entry.get("refusal")
+        if r:
+            refusal = "true, %s, %s, %s" % (cstr(r["param"]), value_expr(r["kind"], r["value"], None,
+                                                                         "%s refusal" % path), cstr(r["text"]))
+        else:
+            refusal = "false, nullptr, mojolearn::Value(), nullptr"
+        rows.append("    out.push_back(FunctionEntry{%s, %s, %s, %s,\n"
+                    "                                %s,\n"
+                    "                                %s,\n"
+                    "                                {%s}});" % (
+                        cstr(path), cstr(entry["skip"]) if entry.get("skip") else "nullptr",
+                        "true" if entry.get("owes_case") else "false",
+                        cstr(entry["unknown_keyword"]) if entry.get("unknown_keyword") else "nullptr", refusal,
+                        "true" if entry.get("twice") else "false", ",\n                                 ".join(cases)))
+    out = ["", "// ---- the function cases (capi/tests/function_conformance.json, inline) ----", "",
+           "/// One array of a function case: its key, MOJOLEARN_DTYPE_* word, rows, columns (0: a vector) and elements.",
+           "struct FunctionArray {", "    const char *key;", "    std::int64_t dtype;", "    std::int64_t rows;",
+           "    std::int64_t cols;", "    const void *data;", "};", "",
+           "/// An expected output by name: its values and tolerance (0: the same bits).",
+           "struct FunctionExpect {", "    const char *name;", "    const double *values;", "    std::int64_t count;",
+           "    double tolerance;", "};", "",
+           "struct FunctionCase {", "    const char *source;", "    mojolearn::Keywords values;",
+           "    std::vector<FunctionArray> arrays;", "    std::vector<FunctionExpect> expect;",
+           "    const char *refusal;  // the exact refusal text; nullptr: the call succeeds", "};", "",
+           "struct FunctionEntry {", "    const char *function;  // the public path",
+           "    const char *skip;      // \"c_pending\": not served through the C library; nullptr: served",
+           "    bool owes_case;", "    const char *unknown_keyword;", "    bool has_refusal;",
+           "    const char *refusal_param;", "    mojolearn::Value refusal_value;", "    const char *refusal_text;",
+           "    bool twice;", "    std::vector<FunctionCase> cases;", "};", ""]
+    out += helpers
+    out += ["", "inline std::vector<FunctionEntry> function_entries() {", "    std::vector<FunctionEntry> out;",
+            "    out.reserve(%d);" % len(rows)]
+    out += rows
+    out += ["    return out;", "}"]
+    return out
+
+
+def conformance_hpp(conformance, manifest, function_conformance=None):
     estimators, _ = cpp_offered(manifest)
     by_name = {e["name"]: e for e in estimators}
     all_by_name = {e["name"]: e for e in manifest["estimators"]}
@@ -1048,7 +1200,8 @@ def conformance_hpp(conformance, manifest):
            "fixture is",
            "// fixtures[k] (the JSON's \"fixtures\"); its construct values are passed to every construction of the "
            "case.", "#ifndef MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP", "#define MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP",
-           "", "#include <array>", "#include <cstdint>", "#include <vector>", "", '#include "mojolearn/mojolearn.hpp"',
+           "", "#include <array>", "#include <cstdint>", "#include <limits>", "#include <vector>", "",
+           '#include "mojolearn/mojolearn.hpp"',
            "", "namespace conformance {", "",
            "inline constexpr std::int64_t schema_hash = %s;" % cint(conformance["schema_hash"]), "",
            "struct Fixture {", "    const char *name;", "    std::int64_t rows;", "    std::int64_t cols;",
@@ -1166,14 +1319,18 @@ def conformance_hpp(conformance, manifest):
             "    mojolearn::detail::Method words;", "};", "",
             "inline constexpr std::array<MethodRow, %d> methods = {{" % len(method_rows)]
     out.append(",\n".join(method_rows))
-    out += ["}};", "", "} // namespace conformance", "", "#endif // MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP"]
+    out.append("}};")
+    out += function_conformance_lines(function_conformance)
+    out += ["", "} // namespace conformance", "", "#endif // MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP"]
     return "\n".join(out) + "\n"
 
 
 # ---- render ----------------------------------------------------------------------------------------------------------
 
-def render(manifest, conformance):
-    # one table of names per C++ scope, shared by the three headers (a function and a constant of one module meet in
+def render(manifest, conformance, function_conformance=None):
+    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py; its
+    # inline cases become conformance_generated.hpp's function_entries(), which cpp/tests/conformance.cpp replays.
+    # One table of names per C++ scope, shared by the three headers (a function and a constant of one module meet in
     # one namespace); namespace mojolearn starts with the runtime's names
     top = {n: "the name %s, which the generated code uses" % n for n in SCOPE_RESERVED}
     top.update({n: "the runtime's %s" % n for n in RUNTIME_NAMES})
@@ -1181,5 +1338,5 @@ def render(manifest, conformance):
     out = {OUT_ESTIMATORS: estimators_hpp(manifest, top)}
     out[OUT_FUNCTIONS] = functions_hpp(manifest, top, scopes)
     out[OUT_CONSTANTS] = constants_hpp(manifest, top, scopes)
-    out[OUT_CONFORMANCE] = conformance_hpp(conformance, manifest)
+    out[OUT_CONFORMANCE] = conformance_hpp(conformance, manifest, function_conformance)
     return out
