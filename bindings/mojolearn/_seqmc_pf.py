@@ -243,6 +243,11 @@ class ParticleFilter:
     _PARAM_NAMES = ("model", "N", "resampling", "ESSrmin", "auxiliary", "store_history", "verbose", "qmc",
                     "collect", "random_state", "device")
 
+    # Device-selectable (lane tfix-a, 2026-12-05): `filter`, its one public call, reads `device` and runs on the image
+    # it names, the host column for device="cpu" beside a GPU set (bindings/seqmc_pf_door.mojo `seqmc_pf_filter`:
+    # `seq_device`, then bindings/seqmc_unpack.mojo `seq_image`).
+    _mojolearn_device = True
+
     def __init__(self, model=None, *, N=100, resampling="systematic", ESSrmin=0.5, auxiliary=False,
                  store_history=False, verbose=False, qmc=False, collect=None, random_state=None, device=None):
         self.model = model

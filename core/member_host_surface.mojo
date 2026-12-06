@@ -92,6 +92,14 @@ def member_host_admit(family: Int, kind_mask: Int, operation: Int, x: MemberMatr
                 + " (the C API takes the labels encoded as codes; " + est + ")")
     elif y.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=y.data), y.rows * y.cols):
         raise Error(admitted_finite_wording(est, "y"))
+    member_host_admit_weights(family, weights)
+
+
+def member_host_admit_weights(family: Int, weights: MemberMatrix) raises:
+    """The sample weights' part of `member_host_admit` (a fit admits them after X and y, as the doors do; the
+    staged fit, core/member_host_door.mojo `member_host_fit_named`, runs a parameter stage in between)."""
+    if family != MEMBER_FAMILY_LINEAR and family != MEMBER_FAMILY_FOREST:
+        return
     if weights.dense_host(MEMBER_F32):
         var words = _F32P(unsafe_from_address=weights.data)
         if not host_all_finite_f32(words, weights.rows):

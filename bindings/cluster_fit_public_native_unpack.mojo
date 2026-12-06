@@ -24,6 +24,7 @@ from bindings.family_common_unpack import (
     family_shape_repr,
 )
 from bindings.family_common_pack import family_call
+from bindings.family_int_float_pack import family_int, family_float
 from core.optics_fit_api import OpticsMetric
 from bindings.cluster_keys_unpack import cluster_keys
 from cluster.cluster_fit_door_run import (
@@ -50,12 +51,12 @@ def _truthy(value: PythonObject) raises -> Bool:
 
 def _int(value: PythonObject) raises -> PythonObject:
     """`int(value)`."""
-    return family_call(builtin_types()[].t_int, value)
+    return family_int(value)
 
 
 def _float(value: PythonObject) raises -> PythonObject:
     """`float(value)`."""
-    return family_call(builtin_types()[].t_float, value)
+    return family_float(value)
 
 
 def _eq(value: PythonObject, other: PythonObject) raises -> Bool:

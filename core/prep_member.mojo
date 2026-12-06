@@ -2339,7 +2339,10 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
             # X: a resident or gathered record never for an input a stage rewrites.
             inputs.append(_x_record(call, record.offset, record.words, held, _in_out(prog, record.offset, record.words),
                                     scoped))
-        elif record.owner == y_owner:
+        elif y_owner >= 1 and record.owner == y_owner:
+            # `y_owner` -1 is "no second gathered input" (`_enc_run`), the same word as a program-owned parameter
+            # list's owner (`EncProgram.input`, owner -1): without the `>= 1` test every parameter list of every
+            # `_enc_run` program was read as `call.y` (address 0 when the call has no y: a segfault).
             inputs.append(_gathered_record(call, record.offset, record.words, held_y,
                                            _in_out(prog, record.offset, record.words), scoped, call[].y, y_index, True))
         else:

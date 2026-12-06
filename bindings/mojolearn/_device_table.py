@@ -75,6 +75,7 @@ def record_loaded(package):
     # glue: class connection, once per class, never product execution
     import inspect
     import sys
+    from ._mode import install_own_device_check as own_device_check
     prefix = package + "."
     for name, module in tuple(sys.modules.items()):  # glue: the loaded package modules
         if module is None or not name.startswith(prefix) or name.startswith(prefix + "tests"):
@@ -95,6 +96,8 @@ def record_loaded(package):
                     takes = False
             if takes:
                 record(cls)
+                # Its own unchecked `device=None` gets the compiled check (lane tfix-a, 2026-12-05).
+                own_device_check(cls)
 
 
 def connect_cpu():

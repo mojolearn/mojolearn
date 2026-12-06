@@ -249,6 +249,15 @@ def _rsf_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     py_setattr(model, "_left", _copy_out(left.addr, nodes, "<i4", context))
     py_setattr(model, "_curves", _copy_out(curves.addr, rsf_curve_words(nodes, slots), "<f4", context))
     py_setattr(model, "_slots", PythonObject(slots))
+    # The five output buffers the PACK above copies from live to here (lane tfix-a, 2026-12-05): each was last
+    # named as `buf.addr` in its `_copy_out` call, so ASAP destruction could free its array before the copy read it,
+    # and the fitted `_colid` / `_left` held freed memory (children 0, feature 51 of 3: predict looped in `rsf_walk`
+    # or read out of bounds).
+    _ = times^
+    _ = colid^
+    _ = quesval^
+    _ = left^
+    _ = curves^
     _ = x^
     _ = ev^
     _ = tm^

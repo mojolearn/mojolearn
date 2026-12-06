@@ -54,6 +54,7 @@ from bindings.family_common_unpack import (
 from bindings.family_common_pack import (
     family_call,
 )
+from bindings.family_int_float_pack import family_int, family_float
 from bindings.linalg_ops_buffers_unpack import lin_truth
 from bindings.admitted_input_unpack import AdmittedBuf, AdmittedTypedPin, admitted_typed_once, admitted_typed_c, admitted_zeros, admitted_shape_tuple
 from core.tensor_view import TensorView
@@ -131,7 +132,7 @@ def rs_code(table_name: String, value: PythonObject, name: String, where: String
         return py_item(table, value)  # tail-call fix (2026-11-12): a std subscript returned directly is emitted as an LLVM tail call; LLVM may drop the borrowed key's stack store (Mojo 1.2.0). Read through the C API.
     if not _rs_is_int(value):
         raise Error("TypeError: mojolearn " + where + ": " + name + " must be a name or its code")
-    return family_call(b.int, value)
+    return family_int(value)
 
 
 def rs_real(value: PythonObject, name: String, where: String) raises -> PythonObject:
@@ -140,7 +141,7 @@ def rs_real(value: PythonObject, name: String, where: String) raises -> PythonOb
     if family_isinstance(value, b[].t_bool) or not family_isinstance(value, Python.tuple(b[].t_int, b[].t_float)):
         raise Error("TypeError: mojolearn " + where + ": " + name + " must be a real number, got "
                     + family_type_name(value))
-    return family_call(b[].t_float, value)
+    return family_float(value)
 
 
 def rs_int(value: PythonObject, name: String, where: String) raises -> PythonObject:
@@ -148,7 +149,7 @@ def rs_int(value: PythonObject, name: String, where: String) raises -> PythonObj
     if not _rs_is_int(value):
         raise Error("TypeError: mojolearn " + where + ": " + name + " must be an int, got "
                     + family_type_name(value))
-    return family_call(builtin_types()[].t_int, value)
+    return family_int(value)
 
 
 def _rs_nonneg(value: PythonObject) raises -> Int:
