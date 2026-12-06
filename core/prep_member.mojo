@@ -344,7 +344,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
     MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
@@ -4769,6 +4769,12 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     var n_top = Int(w[2])
     var n_bins = Int(w[3])
     var batches = Int(w[9])
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
+        # The C / Mojo adapters' fit (core/member_host_door.mojo `_fit_steps`, spec C42): the batch count is the
+        # class count of the labels the core encoded into `call.y`, handed as fit option word 0
+        # (core/schema/prep.json HighlyVariableGenes "classes_option": 0), because a NEW word cannot be written after
+        # NEW. The Python door writes it into NEW word 9 and never sets MEMBER_FIT_OPTIONS here (lane fam2-f).
+        batches = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
     var seconds = sx.seconds.copy()
     var co = -1
     if call[].y.rows > 0:
