@@ -53,8 +53,10 @@ flip a threshold or argmax decision, which is why those decisions are made on th
   bonds.
 - `path_fingerprint` reads linear paths only (`branched_paths=True`, RDKit's default, is refused by name).
 - No kekulisation: aromatic rings are taken as written. A ring written in Kekule form is perceived aromatic as RDKit's
-  sanitisation does (RDKit's default model: each smallest ring, then fused pairs; unions of three or more fused rings
-  are not tried). `include_chirality=True` is refused.
+  sanitisation does (RDKit's default model: fused systems of rings sharing one bond, subsets of up to six rings, the
+  bonds in exactly one ring of an aromatic subset marked, so azulene's fusion bond keeps its order). An aromatic
+  spelling of a system that is aromatic only as a whole (`c1ccc2cccc2cc1`) keeps its fusion bond aromatic, where RDKit
+  kekulises and re-perceives it. `include_chirality=True` is refused.
 - `maxmin_pick(seed=None)` is reproducible (seed 0); RDKit's is not.
 
 ## Comparison to run later (not run)

@@ -1,12 +1,12 @@
 diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
 --- a/mcrisk/copula.mojo
 +++ b/mcrisk/copula.mojo
-@@ -337,7 +337,7 @@
-             # theta (negative dependence, statsmodels' FrankCopula accepts it) has its density too (lane oracle-G7)
-             y_out = mc_a(mc_log(abs(theta)), mc_log(abs(em1)))
-             y_out = mc_s(y_out, mc_m(theta, mc_a(u, v)))
--            y_out = mc_s(y_out, mc_m(Float32(2), mc_log(abs(den))))
-+            y_out = mc_s(y_out, mc_m(Float32(3), mc_log(abs(den))))  # SABOTAGE (coverage-mcrisk-cop-frank-density)
+@@ -378,7 +378,7 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
+             else:
+                 y_out = mc_a(dd if first else Float32(0), tail)
+         else:
+-            y_out = mc_s(mc_s(prm[3], td), mc_m(Float32(2), lbr))
++            y_out = mc_s(mc_s(prm[3], td), mc_m(Float32(3), lbr))  # SABOTAGE (coverage-mcrisk-cop-frank-density)
      if task == COP_PDF:
          y_out = mc_exp(y_out)
      dst[i] = y_out

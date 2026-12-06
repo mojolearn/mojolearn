@@ -795,6 +795,10 @@ def gen_cwt():
         signal_words(c, x, axis)
         c.input64(scales, 0)
         coefs, freqs = pywt.cwt(x, scales, wavelet, sampling_period=period, method="conv", axis=axis)
+        # audit-o3 (2026-12-05): the 1024-word table of precision 10 stands in for the taps' sum on purpose: the taps
+        # of scale s are ceil(16 s + 1) words of the integrated wavelet, so for every scale here (at most 10, 161
+        # taps) the whole table's sum|int_psi| is an upper bound of the convolution's; pywt.cwt itself runs at its
+        # default precision 12, as the product
         int_psi, _ = pywt.integrate_wavelet(wavelet, precision=10)
         smax = max(scales)
         tol = 16.0 * EPS32 * math.sqrt(smax) * float(np.sum(np.abs(int_psi))) * float(np.max(np.abs(x)))
