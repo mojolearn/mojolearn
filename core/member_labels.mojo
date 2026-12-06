@@ -199,9 +199,10 @@ def member_labels_drop(family: Int, state: Int):
         pass
 
 
-def _decode[C: DType, D: DType](codes: Int, classes: Int, count: Int, dst: Int, rows: Int, cols: Int,
-                                column_major: Bool) raises:
-    """dst (dtype D, row- or column-major) <- the class (dtype C) of each code, over row tasks. An integer D that
+def _decode[C: DType, D: DType, W: DType](codes: Int, classes: Int, count: Int, dst: Int, rows: Int, cols: Int,
+                                          column_major: Bool) raises:
+    """dst (dtype D, row- or column-major) <- the class (dtype C) of each code (dtype W: int32, or int64 from a member
+    whose OUTPUTS says int64, LogisticRegression; lanes cfix-a / cfix-shared), over row tasks. An integer D that
     cannot hold one of the `count` classes (int64 labels into an int32, a float64 label into an int64 outside its
     range) is refused before any row is written, never wrapped (lane AUDIT-ADMIT): the test is on the classes,
     once per predict, not on the rows."""
@@ -214,7 +215,7 @@ def _decode[C: DType, D: DType](codes: Int, classes: Int, count: Int, dst: Int, 
     var chunk = host_predict_chunk(rows, tasks)
 
     def _rows(t: Int) {imm codes, imm classes, imm dst, imm rows, imm cols, imm column_major, imm chunk}:
-        var cs = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
+        var cs = MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=codes)
         var table = MutPointer[Scalar[C], MutUntrackedOrigin](unsafe_from_address=classes)
         var written = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
         var lo = t * chunk
@@ -230,37 +231,47 @@ def _decode[C: DType, D: DType](codes: Int, classes: Int, count: Int, dst: Int, 
         host_parallelize(_rows, tasks)
 
 
-def member_labels_decode_rows(labels: MemberLabels, codes: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
-                              column_major: Bool) raises:
-    """The labels of `rows` x `cols` int32 codes (a member's predict, row-major at `codes`) into the caller's `dst`
-    of `dst_dtype` (float32, float64, int32 or int64; row- or column-major). Once per predict."""
-    if rows <= 0 or cols <= 0:
-        return
+def _decode_rows[W: DType](labels: MemberLabels, codes: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
+                           column_major: Bool) raises:
+    """`member_labels_decode_rows` for codes of dtype W (int32 or int64)."""
     var table = labels.address()
     var count = labels.count()
     if labels.dtype == MEMBER_F64:
         if dst_dtype == MEMBER_F64:
-            _decode[DType.float64, DType.float64](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.float64, W](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_F32:
-            _decode[DType.float64, DType.float32](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.float32, W](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_I64:
-            _decode[DType.float64, DType.int64](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.int64, W](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_I32:
-            _decode[DType.float64, DType.int32](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.float64, DType.int32, W](codes, table, count, dst, rows, cols, column_major)
         else:
             raise Error("TypeError: mojolearn core: labels are written as float32, float64, int32 or int64")
     else:
         if dst_dtype == MEMBER_I64:
-            _decode[DType.int64, DType.int64](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.int64, W](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_F64:
-            _decode[DType.int64, DType.float64](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.float64, W](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_I32:
-            _decode[DType.int64, DType.int32](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.int32, W](codes, table, count, dst, rows, cols, column_major)
         elif dst_dtype == MEMBER_F32:
-            _decode[DType.int64, DType.float32](codes, table, count, dst, rows, cols, column_major)
+            _decode[DType.int64, DType.float32, W](codes, table, count, dst, rows, cols, column_major)
         else:
             raise Error("TypeError: mojolearn core: labels are written as float32, float64, int32 or int64")
     _ = len(labels.words)  # read through `table` above
+
+
+def member_labels_decode_rows(labels: MemberLabels, codes: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
+                              column_major: Bool, codes_dtype: Int) raises:
+    """The labels of `rows` x `cols` class codes of `codes_dtype` (int32; or int64, from a member whose OUTPUTS says
+    int64: LogisticRegression, lanes cfix-a / cfix-shared) (a member's predict, row-major at `codes`) into the
+    caller's `dst` of `dst_dtype` (float32, float64, int32 or int64; row- or column-major). Once per predict."""
+    if rows <= 0 or cols <= 0:
+        return
+    if codes_dtype == MEMBER_I64:
+        _decode_rows[DType.int64](labels, codes, dst, dst_dtype, rows, cols, column_major)
+    else:
+        _decode_rows[DType.int32](labels, codes, dst, dst_dtype, rows, cols, column_major)
 
 
 def _code_at(table: Int, count: Int, int_classes: Bool, value: Float64, whole: Int64, is_int: Bool) -> Int32:

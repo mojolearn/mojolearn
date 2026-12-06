@@ -40,14 +40,18 @@ each:
                                            (core/admitted_input.mojo `admitted_cast_f32`, row tasks over the host's
                                            cores): X, a regressor's y and (lane CORE-ADMIT) the sample weights
 
-THE CALLER'S OUTPUT DTYPE AND LAYOUT (lane CORE-ADMIT, ABI 6). A member writes float32 or int32, row-major. A
-caller names the dtype and layout it wants in the dst dtype word: float64 (the float32 values widened), int64 (the
-int32 values widened), and MEMBER_LAYOUT_COLUMN_MAJOR (an R matrix as R allocates it). The member then writes into
-a buffer the door holds (float32 for a float request, int32 for an integer one) and the door writes the caller's
-dst once, over row tasks (`_out_close`, core/member_convert.mojo). A float32 / int32 row-major dst (every caller before ABI 6) is handed to
-the member as it is: two compares, no copy; so is a column-major float32 / int32 dst of one column or one row (the
-same layout). Never two copies: the conversion IS the one boundary copy the adapter made before (the R glue's
-serial `ml_to_r`, deleted).
+THE CALLER'S OUTPUT DTYPE AND LAYOUT (lane CORE-ADMIT, ABI 6). A member writes float32 or int32, row-major, or,
+when its MEMBER_OP_OUTPUTS says so, float64 / int64 (LogisticRegression's int64 codes and float64 probabilities,
+SVC / GaussianProcessClassifier / AdaBoost / DART / the binary GBDT's float64 probabilities, LocalOutlierFactor's
+and OneClassSVM's int64 labels; lanes cfix-a, cfix-b, cfix-shared). A caller names the dtype and layout it wants
+in the dst dtype word: float64, int64, and MEMBER_LAYOUT_COLUMN_MAJOR (an R matrix as R allocates it). Only a
+WIDE request (a float64 / int64 dst, or a predict decoded to labels) asks the member its own dtype (one
+MEMBER_OP_OUTPUTS call, `_member_said`): a member that writes that wide dtype is handed the caller's row-major dst
+as it is; otherwise the member writes into a buffer the door holds (its own dtype: float32 / int32, or the wide
+one it said) and the door writes the caller's dst once, over row tasks (`_out_close`, core/member_convert.mojo).
+A float32 / int32 row-major dst (every caller before ABI 6) is handed to the member as it is: two compares, no
+call, no copy; so is a column-major float32 / int32 dst of one column or one row (the same layout). Never two
+copies: the conversion IS the one boundary copy the adapter made before (the R glue's serial `ml_to_r`, deleted).
 
 THE CALLER'S NUMERIC LABELS (lane CORE-ADMIT, Andrew's decision 2): a FIT whose `call.classes` is
 MEMBER_CLASSES_LABELS takes y as the caller's numeric labels; core/member_labels.mojo encodes them after X's
@@ -67,7 +71,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT,
     MEMBER_OP_SCORE, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_CLASSIFIER, MEMBER_FIT_OPTIONS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES,
-    MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_DTYPE_UNSAID,
 )
 from core.fitted_digest import fitted_digest_hex
 from core.native_archive_write import NativeArchiveMember, archive_owned
@@ -188,8 +192,8 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
 
 struct _Out(Movable):
     """A caller's output view and what the member writes instead (`member`): the caller's own view (`convert`
-    False) or a buffer of the member's dtype the door holds (`held`, 4-byte elements), written into the caller's
-    by `_out_close`."""
+    False) or a buffer of the member's dtype the door holds (`held`, one 4-byte word an element of float32 / int32,
+    two of float64 / int64), written into the caller's by `_out_close`."""
     var caller: MemberMatrix
     var member: MemberMatrix
     var held: List[UInt32]
@@ -206,10 +210,38 @@ struct _Out(Movable):
         self.column_major = False
 
 
-def _out_open(dst: MemberMatrix, labels: Bool) raises -> _Out:
+def _out_wide(dst: MemberMatrix, labels: Bool) -> Bool:
+    """The call asks a wide output: a given float64 / int64 dst, or a predict decoded to labels. Only such a call
+    asks the member its own dtype (`_member_said`); a float32 / int32 dst pays these compares and nothing else."""
+    if not dst.given():
+        return False
+    var wanted = dst.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    return labels or wanted == MEMBER_F64 or wanted == MEMBER_I64
+
+
+def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, targets: Int) -> Int:
+    """The member's own dtype of `operation`'s output for its live `state` (MEMBER_OP_OUTPUTS `out_dtype`), or
+    MEMBER_DTYPE_UNSAID when it does not answer (no word, or an operation its OUTPUTS does not size: the operation
+    itself then refuses in its own words). Asked only for a wide request (`_out_wide`), once per call (lanes cfix-a,
+    cfix-b, reconciled by cfix-shared: X's and y's columns as `member_host_outputs` gives them)."""
+    try:
+        var ask = MemberCall(plan.route, state)
+        ask.flags = operation
+        ask.x.cols = features
+        ask.y.cols = targets
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
+        return ask.out_dtype
+    except error:
+        _ = error
+        return MEMBER_DTYPE_UNSAID
+
+
+def _out_open(dst: MemberMatrix, labels: Bool, said: Int) raises -> _Out:
     """The member's view of the caller's `dst` (module note). `labels`: the member writes class codes the door
-    decodes into the caller's labels. A float32 / int32 row-major dst (and a column-major one of one row or one
-    column) of a call without labels is the member's own view: two compares, no buffer, no copy."""
+    decodes into the caller's labels. `said`: the member's own dtype of this output (`_member_said`, asked only for
+    a wide request; MEMBER_DTYPE_UNSAID otherwise: float32 / int32). A float32 / int32 row-major dst (and a
+    column-major one of one row or one column) of a call without labels is the member's own view: two compares, no
+    buffer, no copy; so is a float64 / int64 one of a member that said that dtype."""
     # `sink`, never `out`: `out` is an argument convention (AGENTS.md part 6; lane AUDIT-ADMIT renamed it here)
     var sink = _Out(dst)
     var dtype = dst.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
@@ -220,11 +252,20 @@ def _out_open(dst: MemberMatrix, labels: Bool) raises -> _Out:
     var column_major = (dst.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and dst.rows > 1 and dst.cols > 1
     var native = dtype
     if labels:
-        native = MEMBER_I32  # the member's class codes
-    elif dtype == MEMBER_F64:
-        native = MEMBER_F32
-    elif dtype == MEMBER_I64:
-        native = MEMBER_I32
+        # the member's class codes: int64 from a member that says so (LogisticRegression), else int32
+        native = MEMBER_I64 if said == MEMBER_I64 else MEMBER_I32
+    elif dtype == MEMBER_F64 or dtype == MEMBER_I64:
+        # the member's own dtype when it said one the caller's dtype holds exactly (it refuses any other): the
+        # caller's dst itself when they agree, else the held buffer of that dtype, converted once (an int32 / int64
+        # code column widened into a float64 dst; int32 into int64). Unsaid, or a float an int64 dst would truncate:
+        # float32 / int32, as before (the member then takes it or refuses in its own words).
+        var exact = said == MEMBER_I32 or said == MEMBER_I64 or (dtype == MEMBER_F64 and said == MEMBER_F32)
+        if said == dtype and not column_major:
+            return sink^  # the member writes the caller's float64 / int64 dst itself
+        if said == dtype or exact:
+            native = said
+        else:
+            native = MEMBER_F32 if dtype == MEMBER_F64 else MEMBER_I32
     elif not column_major:
         return sink^  # the member writes the caller's dst itself (every caller before ABI 6)
     if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
@@ -235,7 +276,8 @@ def _out_open(dst: MemberMatrix, labels: Bool) raises -> _Out:
     sink.convert = True
     sink.labels = labels
     sink.column_major = column_major
-    sink.held = List[UInt32](unsafe_uninit_length=dst.rows * dst.cols)  # the member writes every element
+    var width = 2 if native == MEMBER_F64 or native == MEMBER_I64 else 1  # 4-byte words an element
+    sink.held = List[UInt32](unsafe_uninit_length=dst.rows * dst.cols * width)  # the member writes every element
     sink.member = MemberMatrix(Int(sink.held.unsafe_ptr()), dst.rows, dst.cols, native)
     return sink^
 
@@ -251,7 +293,7 @@ def _out_close(sink: _Out, labels: List[MemberLabels]) raises:
     var cols = sink.caller.cols
     var dtype = sink.caller.dtype
     if sink.labels:
-        member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, sink.column_major)
+        member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, sink.column_major, sink.member.dtype)
     else:
         member_convert(src, sink.member.dtype, cols, dst, dtype, rows, cols, sink.column_major)
     _ = len(sink.held)  # read through `src` above
@@ -370,6 +412,13 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
     # value is refused before an overflowing float64 X, as in Python)
     var labels = call.classes == MEMBER_CLASSES_LABELS
+    if (not labels and not partial and named >= 0 and e.y_by_param >= 0 and call.classes == 0 and call.y.given()
+            and _fit_takes_labels(e, keys, values)):
+        # spec C41 (lane cfix-f SHARED FIX 2): a spelling whose y is labels (SelectKBest's default f_classif, chi2,
+        # mutual_info_classif) takes the caller's y as labels in any dtype the encoder takes, unmarked: the Python
+        # door encodes any y there (bindings/select_public_door.mojo:378 `classical_encode_labels`). Class codes
+        # with their count (classes > 0) are kept as they are. Only an estimator with y_by_param pays the test.
+        labels = True
     if labels and partial:
         # the classes of every batch are fixed by the first (scikit-learn's partial_fit(classes=)), which the C path
         # does not carry: a batch's own labels encoded alone would give another batch's codes other meanings
@@ -454,7 +503,12 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
-    var sink = _out_open(call.dst, False)
+    var said = MEMBER_DTYPE_UNSAID
+    if call.fit_output != 0 and _out_wide(call.dst, False):
+        # a float64 / int64 fit output (LocalOutlierFactor / OneClassSVM fit_predict: int64 labels): the member's
+        # own dtype of the operation it writes, once per such fit (lane cfix-shared, the fit side of cfix-a's fix)
+        said = _member_said(plan, call.state, call.fit_output, call.x.cols, call.y.cols if call.y.given() else 0)
+    var sink = _out_open(call.dst, False, said)
     call.dst = sink.member
     try:
         _ = member_call(plan.member, operation, call)
@@ -609,7 +663,15 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
         call.flags |= MEMBER_FIT_OPTIONS
         call.params = Int(call_words.unsafe_ptr())
         call.param_count = len(call_words)
-    var sink = _out_open(call.dst, labels and operation == MEMBER_OP_PREDICT)
+    var decoded = labels and operation == MEMBER_OP_PREDICT
+    var said = MEMBER_DTYPE_UNSAID
+    if _out_wide(call.dst, decoded) and (call.flags & MEMBER_FAMILY_QUERY) == 0:
+        # a float64 / int64 dst or a labelled predict: the member's own dtype (module note), one OUTPUTS call per
+        # such call; a float32 / int32 dst pays the compares only (lanes cfix-a, cfix-b, cfix-shared). A family
+        # query (predict_log_proba, a score query) is not sized by OUTPUTS, which answers the plain operation: it
+        # keeps the float32 / int32 view, as before
+        said = _member_said(plan, call.state, operation, call.x.cols, call.y.cols if call.y.given() else 0)
+    var sink = _out_open(call.dst, decoded, said)
     call.dst = sink.member
     try:
         _ = member_call(plan.member, operation, call)
