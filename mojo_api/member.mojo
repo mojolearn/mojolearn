@@ -12,8 +12,9 @@ admission, refusal texts and fixes every other adapter gets:
               device= / numeric_mode= of a state made by name follow core/member_route_rule.mojo; the families it
               routes: its MEMBER_ROUTE_FAMILIES; any other refused in words), resolved ONCE per state with its kind
               and kept in `Member.plan`
-  digest      core/member_digest.mojo `member_digest_hex` (`Member.digest`: the fitted digest, ABI 7; Python's
-              `digest_` of the same fit, lane CAPI-STATE)
+  digest      core/member_digest.mojo `member_digest_hex` (`Member.digest`: the core's digest_, lane M-DIGEST;
+              `training_digest`: its training records); `used` (core/member_used.mojo, lane F9); `save` (the model
+              file's bytes, core/archive_member_entry.mojo, lane S1)
   admission   core/member_host_door.mojo `member_host_fit` / `member_host_apply` (the Python doors' words,
               core/member_host_surface.mojo `member_host_admit`), and THE LIFETIME RULE after a fit
   by name     core/member_host_door.mojo `member_host_new_named` / `member_host_fit` (its record named): a state of a schema
@@ -58,7 +59,10 @@ from core.member_host_door import (
     member_host_fit, member_host_apply, member_host_new_named, member_host_outputs_sized, member_host_partial_fit,
     member_host_record,
 )
-from core.member_digest import member_digest_hex
+from core.member_digest import member_digest_hex, member_training_digest_hex
+# ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
+from core.member_used import member_used
+from core.archive_member_entry import archive_model_save
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT
 from core.member_host_surface import member_host_shape
@@ -615,10 +619,27 @@ struct Member(Movable):
         return member_host_shape(self.plan, self.state, self.record.mask, self.record.fitted_shape)
 
     def digest(self) raises -> String:
-        """The fitted digest: 64 lowercase hex digits, Python's `digest_` of the same fit (core/member_digest.mojo,
-        the identity digest; the C API's mojolearn_member_digest), or refused in words for an estimator whose
-        digest_ fields the core schema does not describe yet. The same fit gives the same digest on every column."""
+        """The fitted digest: 64 lowercase hex digits over the fitted attributes that decide the answers and the
+        settings (core/member_digest.mojo; the C API's mojolearn_member_digest), or refused in words. The same fit
+        gives the same digest on every column."""
         return member_digest_hex(self.plan, self.record, self.state)
+
+    def training_digest(self) raises -> String:
+        """The training digest: 64 lowercase hex digits over the fitted state's training records
+        (core/member_digest.mojo `member_training_digest_hex`; the C API's mojolearn_member_training_digest)."""
+        return member_training_digest_hex(self.plan, self.record, self.state)
+
+    def used(self) -> List[Int]:
+        """[device, vendor, mode] this state runs on (core/member_used.mojo; the C API's mojolearn_member_used):
+        Python's numeric_mode_used() is mode 1 'identical' / 0 'fast', vendor_used() 0 cpu / 1 metal / 2 cuda / 3 hip."""
+        var words = member_used(self.plan.route)
+        var out: List[Int] = [words.device, words.vendor, words.mode]
+        return out^
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes of this fitted state made by name (core/archive_member_entry.mojo
+        `archive_model_save`: the file the Python package's save writes; the C API's mojolearn_model_save)."""
+        return archive_model_save(self.plan, self.record, self.state)
 
 
 def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
