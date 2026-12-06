@@ -50,10 +50,14 @@ values (default 5e7) and refused above that in words: the C interface takes dens
 Every model is an S3 object (`mojolearn_model` plus its estimator's class); `print` names the estimator, its
 parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the unfitted model is
 unchanged. Cluster numbers are 1-based in R (the method's role says "cluster labels"); a classifier's `y` may
-be a factor, character or logical vector (R's own levels: `predict` returns a factor with the fit's levels, the
-role "class codes") or a NUMERIC vector of labels (ABI 6: the core encodes them, `predict` returns the labels as
-numbers, `attribute(model, "classes_")` the sorted classes; a non-integral or NaN label is refused in the core's
-words). `fit(model, X, y, feature_importances = TRUE)`: a fit's keywords go by name to the core (an unknown one
+be a character vector or a factor (its labels go to the core as text: the core encodes them, and
+`attribute(model, "classes_")` is the labels SORTED AS PYTHON SORTS THEM, by code point, so `"B"` comes before `"a"`;
+a factor is read as its labels, so the classes follow that sorted order and not the factor's level order, and a
+level with no row is no class; `predict` returns a factor whose levels are the classes, `predict_proba`'s columns
+are in that order), a logical vector (FALSE / TRUE go to the core as 0 / 1; `predict` returns TRUE / FALSE) or a
+NUMERIC vector of labels (ABI 6: the core encodes them, `predict` returns the labels as numbers, `classes_` the sorted
+classes; a non-integral or NaN label is refused in the core's words). A fit on text labels is not digested
+(`fitted_digest` is refused in words, as Python's `digest_` of a fit on str labels). `fit(model, X, y, feature_importances = TRUE)`: a fit's keywords go by name to the core (an unknown one
 is refused in Python's words). Ridge's `y` may be a matrix, one column per target. A value R holds is passed as the core's kind: NULL is None, TRUE / FALSE a bool, a string a
 str, an R integer an int, a `bit64::integer64` an int (its exact 64 bits), a double an int when the parameter
 takes an int and the double is whole, and either the parameter takes no float or the double is above 1 in
@@ -64,8 +68,9 @@ other vector or a matrix is refused in R (it is not one value the core takes).
 
 INPUT ADMISSION is the library's (capi/README.md "Admission", the Python doors' words). The R side checks R
 TYPES only (numeric or logical matrix, or a data frame / tibble of double, integer or logical columns; any other
-column refused naming it; numeric vectors) and turns a classifier's TEXT labels into codes (an NA label is refused
-in R because it has no code); numeric labels are the core's. Tables (R/frames.R): a fit from named columns keeps
+column refused naming it; numeric vectors) and hands a classifier's labels to the core as they are (text packed once
+into one UTF-8 buffer; an NA label is refused by the glue, a value the core cannot see in text): the core encodes
+every label, text and numbers alike. Tables (R/frames.R): a fit from named columns keeps
 the names in the R model (the core's schema has no feature names) and a later call with a named table is
 reordered to them by name, a missing / unseen / repeated name refused; outputs keep the input's row names; a core
 NaN refusal of an input holding R's NA says so. Articles: [Fitting from a data frame or tibble](articles/data_frames.md)

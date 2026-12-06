@@ -79,7 +79,9 @@ Notes on the arguments:
   numeric predictors: a factor column is refused naming it (see
   [Fitting from a data frame or tibble](data_frames.md)).
 - A classification outcome is a factor. Its levels come back exactly: `.pred_class` has the outcome's levels, and
-  the probability columns are `.pred_<level>` in the order of the levels.
+  the probability columns are `.pred_<level>` in the order of the levels. (The fitted model itself, `fitted$fit`,
+  keeps scikit-learn's classes: the labels sorted, as `predict()` and `predict_proba()` of a model fitted directly
+  give them.) A level with no row in the training data has no probability column.
 - `.pred_class` and `.pred` are in the row order of `new_data`.
 - Support vector machines give class probabilities only when fitted for them, as in scikit-learn. To predict `type = "prob"` from `svm_rbf()` or `svm_poly()`, fit with
   `set_engine("mojolearn", probability = TRUE)`. `svm_linear()` has no probabilities.
