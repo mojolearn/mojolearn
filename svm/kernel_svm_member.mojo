@@ -1769,6 +1769,11 @@ def _import(slot: _Slot, call: _Call) raises:
         # takes the imported support_ instead).
         if len(slot[].machines[0].support) == 0:
             swap(slot[].machines[0].support, slot[].support)
+        if len(slot[].n_iter) == 1:
+            # the n_iter_ block a SAVE walk carried (block FAMILY+4, before the machines): the machine table has no
+            # iteration word, so `_binary_layout` would publish 0 (lane SFIX-RESTORE; the model file's tail imports
+            # it after the completion instead, ArchiveLoad.after)
+            slot[].machines[0].n_iter = Int(slot[].n_iter[0])
         slot[].support = List[Int32]()
         slot[].vectors = List[Float32]()
         slot[].dual = List[Float32]()

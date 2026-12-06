@@ -759,9 +759,16 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].scalars = scalars^
     elif block >= MEMBER_BLOCK_FAMILY and block < MEMBER_BLOCK_FAMILY + DA_BLOCKS:
         var size = call[].x.rows * call[].x.cols
-        if size < 1 or not call[].x.dense_host(MEMBER_F32):
+        if size == 0:
+            # A block the state does not hold: `_export` answers it empty (0 x 0), so the SAVE walk carries it so
+            # (an LDA's QDA blocks, a solver's absent transform records); before (lane SFIX-RESTORE) its restore
+            # refused it. The completion checks what the kind needs.
+            slot[].put(block, List[Float32](), 0, 0)
+        elif not call[].x.dense_host(MEMBER_F32):
             raise Error("TypeError: a " + estimator + " member reads a fitted block as a dense host float32 view")
-        slot[].put(block, _copy_out(_F32P(unsafe_from_address=call[].x.data), size), call[].x.rows, call[].x.cols)
+        else:
+            slot[].put(block, _copy_out(_F32P(unsafe_from_address=call[].x.data), size), call[].x.rows,
+                call[].x.cols)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

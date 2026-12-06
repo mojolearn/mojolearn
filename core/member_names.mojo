@@ -22,10 +22,10 @@ DataFrame's columns), so the "input_features is not equal to feature_names_in_" 
 Cost: one attribute read (an export view, or the fitted shape) and count short strings, once per call. Serial by
 nature (a handful of names).
 """
-from core.member_abi import MemberPlan
+from core.member_abi import MemberPlan, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT
-from core.member_schema_run import schema_attribute_read
+from core.member_schema_run import schema_attribute_read, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
 from core.result_store import ResultArray
 
@@ -47,6 +47,25 @@ def _given_count(value: SchemaValue) -> Int:
     return count
 
 
+def _scalar_value(attr: SchemaAttributeRead, est: String, method: String) raises -> Int:
+    """The one word of a scalar attribute's view as an int (Python's int of it), by its dtype. Once per call."""
+    var at = attr.data
+    if at == 0 and len(attr.owned) > 0:
+        at = Int(attr.owned.unsafe_ptr())
+    if at == 0 or attr.rows * attr.cols < 1:
+        raise Error("RuntimeError: mojolearn core: " + est + "." + method + " reads an empty scalar attribute")
+    if attr.dtype == MEMBER_F64:
+        return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
+    if attr.dtype == MEMBER_F32:
+        return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[])
+    if attr.dtype == MEMBER_I64:
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[])
+    if attr.dtype == MEMBER_I32:
+        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[])
+    raise Error("RuntimeError: mojolearn core: " + est + "." + method + " counts its names by a scalar of dtype "
+        + String(attr.dtype))
+
+
 def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
                          method: Int, keys: List[String], values: List[SchemaValue]) raises -> ResultArray:
     """The names of method `method` of `e` (op SCHEMA_OP_NAMES) for the state whose owner holds `record` (module
@@ -62,7 +81,12 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " names no attribute to count")
         var read = schema_attribute_read(plan, record, state, e, m.names_attribute)
         if read.held:
-            count = Int(read.value)  # an int attribute (n_components_ of the random projections)
+            count = Int(read.value)  # a held fitted-shape int
+        elif e.attributes[m.names_attribute].rank == 0:
+            # a SCALAR attribute's VALUE (n_components_ of the random projections, a SCALARS word: Python's
+            # `_prefixed` reads `self.n_components_`, bindings/feature_names_pack.mojo). Lane SFIX-RESTORE: before,
+            # its 1 x 1 view fell to the axis rule below and answered ONE name (capi smoke fam2d:72, p3xdec:494)
+            count = _scalar_value(read, e.name, m.name)
         elif m.names_axis == 0:
             count = read.rows
         elif m.names_axis == 1:

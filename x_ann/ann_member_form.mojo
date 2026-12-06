@@ -25,6 +25,7 @@ Serial by nature here: one table call per operation (each a parallel or device k
 a CPU search is one pass over the indexed rows (the door's `_mask`), made once per fitted index and kept (`AnnFitted.ones`;
 lane AUDIT-P3-M-NBR: was per search).
 """
+from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.ivf_entry_table import (
@@ -578,6 +579,155 @@ def ann_member_export(mut f: AnnFitted, entry: NativeDescriptorCall, handle: Int
         if offset == ANN_BLOCK_GRAPH:
             return MemberMatrix(Int(f.graph.unsafe_ptr()), f.n, f.graph_degree, MEMBER_I32)
     raise Error("member ABI: a fitted " + owner + " holds no block FAMILY+" + String(offset))
+
+
+# ---------------------------------------------------------------- the SAVE walk and its RESTORE (lane SFIX-RESTORE)
+#
+# The Python package pickles and saves every index (bindings/mojolearn/_ann_ivf_pq.py `__getstate__`, the shared
+# native save of _AnnSaved; IVFIndex likewise): its fitted arrays. The member form answered them by name only, so the
+# C library's SAVE walk (mojolearn_member_export by index) was refused ("has no fitted block 0") and no adapter could
+# save, pickle or clone a fitted index. The walk is the kind's fitted arrays in the order below, SCALARS first; the
+# RESTORE takes them in any order and completes at MEMBER_IMPORT_DONE (the device-only arrays, IVF-PQ's codes and
+# IVF-Flat's list vectors, are exported from the handle on first read, so the walk always carries host words; the
+# restored state prepares its resident index at its first search, as after a host build).
+
+
+def ann_member_walk(kind: Int) -> List[Int]:
+    """The SAVE walk of a fitted `kind` (ANN_SEARCH_* or ANN_FITTED_IVF): its block offsets from MEMBER_BLOCK_FAMILY
+    (ANN_BLOCK_*), -1 for SCALARS (index 0). Once per export."""
+    var walk: List[Int] = [-1]
+    if kind == ANN_SEARCH_CAGRA:
+        walk.append(ANN_BLOCK_DATASET)
+        walk.append(ANN_BLOCK_GRAPH)
+        return walk^
+    walk.append(ANN_BLOCK_CENTERS)
+    walk.append(ANN_BLOCK_OFFSETS)
+    walk.append(ANN_BLOCK_INDICES)
+    if kind == ANN_FITTED_IVF:
+        walk.append(ANN_BLOCK_NORMS)
+        walk.append(ANN_BLOCK_LIST_DATA)
+    elif kind == ANN_SEARCH_PQ:
+        walk.append(ANN_BLOCK_CODEBOOKS)
+        walk.append(ANN_BLOCK_CODES)
+    elif kind == ANN_SEARCH_SQ:
+        walk.append(ANN_BLOCK_VMIN)
+        walk.append(ANN_BLOCK_DELTA)
+        walk.append(ANN_BLOCK_CODES)
+    else:
+        walk.append(ANN_BLOCK_CODES)
+        walk.append(ANN_BLOCK_NORMS)
+        walk.append(ANN_BLOCK_IPS)
+    return walk^
+
+
+def _take_words_f32(x: MemberMatrix, owner: String, offset: Int) raises -> List[Float32]:
+    var count = x.rows * x.cols
+    if count > 0 and not x.dense_host(MEMBER_F32):
+        raise Error("member ABI: a " + owner + " block FAMILY+" + String(offset) + " is dense host float32 words")
+    var words = List[Float32](length=count, fill=Float32(0.0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data),
+                      count=count)
+    return words^
+
+
+def _take_words_i32(x: MemberMatrix, owner: String, offset: Int) raises -> List[Int32]:
+    var count = x.rows * x.cols
+    if count > 0 and not x.dense_host(MEMBER_I32):
+        raise Error("member ABI: a " + owner + " block FAMILY+" + String(offset) + " is dense host int32 words")
+    var words = List[Int32](length=count, fill=Int32(0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.data),
+                      count=count)
+    return words^
+
+
+def ann_member_import(mut f: AnnFitted, kind: Int, offset: Int, x: MemberMatrix, done: Bool) raises -> Bool:
+    """One block of the SAVE walk of a `kind` index into `f` (`offset` as `ann_member_walk`; -1 SCALARS; -2 a bare
+    completion, block 0 with MEMBER_IMPORT_DONE), any order; with `done` the state is checked whole and becomes fitted
+    (True). A fitted `f` is replaced at its first block, and stays unfitted until the completion. Refused in words: a
+    block the kind does not hold, a wrong dtype, and at completion any array whose size disagrees with the scalars.
+    Once per RESTORE block."""
+    var owner = ann_member_owner(kind)
+    if f.kind != ANN_FITTED_NONE:
+        f = AnnFitted()
+    var walk = ann_member_walk(kind)
+    var known = offset == -2 and done
+    for i in range(len(walk)):  # small-loop(the kind's few fitted blocks)
+        known = known or walk[i] == offset
+    if not known:
+        raise Error("member ABI: a " + owner + " member imports no fitted block FAMILY+" + String(offset))
+    if offset == -1:
+        if not x.dense_host(MEMBER_F64) or x.rows * x.cols != ANN_SCALAR_COUNT:
+            raise Error("member ABI: the " + owner + " scalars block is " + String(ANN_SCALAR_COUNT)
+                + " host float64 words")
+        var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=x.data)
+        f.n = Int(s[0])
+        f.n_lists = Int(s[1])
+        f.pq_dim = Int(s[2])
+        f.pq_bits = Int(s[3])
+        f.pq_len = Int(s[4])
+        f.seed = Int(s[5])
+        f.graph_degree = Int(s[6])
+        f.metric = Int(s[7])
+    elif offset == ANN_BLOCK_CENTERS:
+        f.centers = _take_words_f32(x, owner, offset)
+        f.dim = x.cols
+    elif offset == ANN_BLOCK_OFFSETS:
+        f.offsets = _take_words_i32(x, owner, offset)
+    elif offset == ANN_BLOCK_INDICES:
+        f.indices = _take_words_i32(x, owner, offset)
+    elif offset == ANN_BLOCK_NORMS:
+        f.norms = _take_words_f32(x, owner, offset)
+    elif offset == ANN_BLOCK_LIST_DATA or offset == ANN_BLOCK_DATASET:
+        f.dataset = _take_words_f32(x, owner, offset)
+        if offset == ANN_BLOCK_DATASET:
+            f.dim = x.cols
+    elif offset == ANN_BLOCK_CODEBOOKS:
+        f.codebooks = _take_words_f32(x, owner, offset)
+    elif offset == ANN_BLOCK_CODES:
+        f.codes = _take_words_i32(x, owner, offset)
+    elif offset == ANN_BLOCK_VMIN:
+        f.vmin = _take_words_f32(x, owner, offset)
+    elif offset == ANN_BLOCK_DELTA:
+        f.delta = _take_words_f32(x, owner, offset)
+    elif offset == ANN_BLOCK_IPS:
+        f.ips = _take_words_f32(x, owner, offset)
+    elif offset == ANN_BLOCK_GRAPH:
+        f.graph = _take_words_i32(x, owner, offset)
+    if not done:
+        return False
+    var n = f.n
+    var d = f.dim
+    var whole = n >= 1 and d >= 1
+    if kind == ANN_SEARCH_CAGRA:
+        whole = whole and f.graph_degree >= 1 and len(f.dataset) == n * d and len(f.graph) == n * f.graph_degree
+    else:
+        whole = (whole and f.n_lists >= 1 and len(f.centers) == f.n_lists * d and len(f.offsets) == f.n_lists + 1
+                 and len(f.indices) == n)
+        if kind == ANN_FITTED_IVF:
+            whole = whole and len(f.norms) == f.n_lists and len(f.dataset) == n * d
+        elif kind == ANN_SEARCH_PQ:
+            whole = (whole and f.pq_dim >= 1 and f.pq_bits >= 1 and f.pq_bits < 31 and f.pq_len >= 1
+                     and len(f.codebooks) == f.pq_dim * (1 << f.pq_bits) * f.pq_len and len(f.codes) == n * f.pq_dim)
+        elif kind == ANN_SEARCH_SQ:
+            whole = whole and len(f.vmin) == d and len(f.delta) == d and len(f.codes) == n * d
+        else:
+            whole = (whole and len(f.codes) == n * rabitq_code_words(d) and len(f.norms) == n
+                     and len(f.ips) == n)
+    if not whole:
+        raise Error("member ABI: a fitted " + owner + " state needs every fitted block of its SAVE walk, of the "
+            + "sizes its scalars give")
+    f.kind = kind
+    f.device_codes = False
+    f.data_on_device = False
+    f.candidates = List[Int32]()
+    f.candidates_rows = -1
+    f.labels = List[Int32]()
+    f.labels_rows = -1
+    f.ones = List[Int32]()
+    _scalars(f)
+    return True
 
 
 def ann_member_release(mut handle: Int, entry: NativeDescriptorCall, ivf: Bool):

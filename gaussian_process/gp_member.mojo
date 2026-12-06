@@ -1287,7 +1287,27 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].y_mean = words[8]
         slot[].y_std = words[9]
         slot[].alpha_used = words[11]
+        # lane SFIX-RESTORE: the optimizer's record (`_export` words 12 and 14), with blocks 7 to 9 below
+        slot[].optimized = words[12] != 0.0
+        slot[].run_count = Int(words[14])
         slot[].kernel = slot[].base.copy()
+    elif block == _B_THETA or block == _B_VALUES or block == _B_RUNS:
+        # The optimizer's theta, its free values and its restart records (blocks 7 to 9 of the SAVE walk; empty
+        # when not optimized). Before (lane SFIX-RESTORE) the walk's restore refused them ("imports no fitted block
+        # 70 / 71 / 72") and so never completed. Copied as float64 words; their counts are checked at completion.
+        var count = call[].x.rows * call[].x.cols
+        var words = List[Float64](length=count, fill=0.0)
+        if count > 0:
+            _dense(call[].x, MEMBER_F64, "the optimizer block")
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
+        if block == _B_THETA:
+            slot[].theta = words^
+        elif block == _B_VALUES:
+            slot[].values = words^
+        else:
+            if call[].x.cols != 4 and count > 0:
+                raise Error("member ABI: the Gp optimizer runs block is runs x 4 float64 words")
+            slot[].runs = words^
     elif block == _B_X:
         if call[].x.rows != slot[].rows or call[].x.cols != slot[].cols:
             raise Error("member ABI: the Gp X_train_ block does not match the scalars block")
@@ -1324,6 +1344,9 @@ def _import(slot: _Slot, call: _Call) raises:
         return
     if slot[].rows < 1 or slot[].x_fit == 0 or len(slot[].factor) != slot[].rows * slot[].rows or len(slot[].dual) != slot[].rows:
         raise Error("member ABI: a fitted Gp state needs its scalars, X_train_, L_ and alpha_ blocks")
+    if slot[].optimized and (len(slot[].theta) != len(slot[].values) or len(slot[].runs) != 4 * slot[].run_count):
+        raise Error("member ABI: an optimized Gp state needs its theta, free values and optimizer runs blocks, of "
+            + "the scalars block's counts")
     slot[].fitted = True
 
 

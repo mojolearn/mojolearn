@@ -543,10 +543,14 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_LOOP or block == _BLOCK_LOOP_MS:
         raise Error("member ABI: the CNNClassifier fit loop record is not imported")
     elif block >= _BLOCK_CURVE:
-        _dense(call[].x, MEMBER_F32, "a fitted block")
         var count = call[].x.rows * call[].x.cols
+        # an empty curve or loss record (a fit that kept none) exports 1 x 0: its SAVE walk carries it so (lane
+        # SFIX-RESTORE); the learned arrays are checked against the layout at completion
+        if count > 0 or block >= _BLOCK_ARRAYS:
+            _dense(call[].x, MEMBER_F32, "a fitted block")
         var words = List[Float32](length=count, fill=0.0)
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         if block == _BLOCK_CURVE:
             slot[].curve = words^
         elif block == _BLOCK_LOSSES:

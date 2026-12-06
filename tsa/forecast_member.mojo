@@ -911,8 +911,13 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].params_at = call[].x.data
             slot[].params_count = count
     elif block >= _BLOCK_SERIES and block <= _BLOCK_STATS:
-        _dense(call[].x, MEMBER_F32, "a fitted block")
-        var words = _copy_f32(call[].x)
+        # An empty block is what `_export` answers for one the state does not hold (the exogenous block of a fit
+        # without exog: an unset view), so the SAVE walk carries it empty; before (lane SFIX-RESTORE) its restore
+        # refused it as "not a dense host float32 view". The completion checks every size against the scalars.
+        var words = List[Float32]()
+        if call[].x.rows * call[].x.cols > 0:
+            _dense(call[].x, MEMBER_F32, "a fitted block")
+            words = _copy_f32(call[].x)
         if block == _BLOCK_SERIES:
             slot[].series = words^
             slot[].series_at = 0

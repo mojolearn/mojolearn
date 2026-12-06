@@ -713,6 +713,65 @@ def _ext_fit(slot: _Slot, call: _Call) raises:
         member_scope_rows_done(call[], x)
 
 
+def _ext_new(slot: _Slot, call: _Call, member: MemberRef) raises -> Int:
+    """A fresh kind-5 state of the x_cluster member with this slot's settings: the 13 scalar words of
+    `_mixture_lent_fit` (bindings/member_xcluster_public_door.mojo): plain mode, the priors -1, random_state by
+    `_seed` (None 0, the low 63 bits). Once per option-route fit or RESTORE (lane SFIX-RESTORE: moved out of
+    `_ext_fit_rows` unchanged, so the restore makes the same state)."""
+    var k = slot[].components
+    var ct = slot[].covariance_code
+    var new_words: List[Float64] = [Float64(_XC_KIND_BGMM), Float64(k), Float64(ct), Float64(slot[].init_code), 0.0,
+        -1.0, -1.0, -1.0, slot[].reg_covar, slot[].tolerance, Float64(slot[].max_iter), Float64(slot[].n_init),
+        bitcast[DType.float64](Int64(slot[].seed & _SEED_LOW63))]
+    var made = MemberCall(call[].route)
+    made.params = Int(new_words.unsafe_ptr())
+    made.param_count = len(new_words)
+    _ = member_call(member, MEMBER_OP_NEW, made)
+    _ = len(new_words)  # read by NEW through the address above
+    return made.state
+
+
+def _ext_walk_export(slot: _Slot, call: _Call) raises:
+    """THE OPTION ROUTE's SAVE walk (lane SFIX-RESTORE): the held kind-5 state's own walk by index (its mixture
+    blocks, scalars and labels: the words its scoring reads), answered as this member's; `_ext_walk_import` gives
+    them back to a fresh kind-5 state. Before, the walk exported the five public views and the import refused every
+    block, so no option-route GaussianMixture could be saved, pickled or cloned through the walk."""
+    var walk = MemberCall(call[].route, slot[].inner)
+    walk.block = call[].block
+    walk.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(_ext_member(call), MEMBER_OP_EXPORT, walk)
+    call[].dst = walk.dst
+    call[].block = walk.block
+    call[].out_cols = walk.out_cols
+
+
+def _ext_walk_import(slot: _Slot, call: _Call) raises:
+    """One block of `_ext_walk_export`'s walk into this slot's kind-5 state (a fresh one at the first block of a
+    RESTORE); MEMBER_IMPORT_DONE completes it there, then this slot's [n_iter, converged, lower_bound] and feature
+    count are read back from it as `_ext_fit_rows` reads them after a fit. Once per RESTORE block."""
+    var member = _ext_member(call)
+    if slot[].fitted or slot[].inner == 0:
+        _inner_free(slot, call)
+        slot[].clear()
+        slot[].inner = _ext_new(slot, call, member)
+    var given = MemberCall(call[].route, slot[].inner)
+    given.block = call[].block
+    given.flags = call[].flags & MEMBER_IMPORT_DONE
+    given.classes = call[].classes
+    given.x = call[].x
+    _ = member_call(member, MEMBER_OP_IMPORT, given)
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var s = _Words(unsafe_from_address=_inner_export(member, call, slot[].inner, MEMBER_BLOCK_SCALARS).data)
+    var scalars = List[Float64](length=3, fill=0.0)
+    scalars[0] = Float64(Int(s[1]))
+    scalars[1] = 1.0 if s[2] != 0.0 else 0.0
+    scalars[2] = s[0]
+    slot[].scalars = scalars^
+    slot[].features = _inner_export(member, call, slot[].inner, _XC_BLOCK + 1).cols
+    slot[].fitted = True
+
+
 def _ext_fit_rows(slot: _Slot, call: _Call, member: MemberRef, x: MemberScopeRows) raises:
     var rows = x.rows
     var d = x.cols
@@ -764,17 +823,7 @@ def _ext_fit_rows(slot: _Slot, call: _Call, member: MemberRef, x: MemberScopeRow
         if len(slot[].starts) > 0:
             aux = base
             aux_count = len(slot[].starts)
-    # the 13 scalar words of `_mixture_lent_fit` (bindings/member_xcluster_public_door.mojo): plain mode, the priors
-    # -1, random_state by `_seed` (None 0, the low 63 bits)
-    var new_words: List[Float64] = [Float64(_XC_KIND_BGMM), Float64(k), Float64(ct), Float64(slot[].init_code), 0.0,
-        -1.0, -1.0, -1.0, slot[].reg_covar, slot[].tolerance, Float64(slot[].max_iter), Float64(slot[].n_init),
-        bitcast[DType.float64](Int64(slot[].seed & _SEED_LOW63))]
-    var made = MemberCall(call[].route)
-    made.params = Int(new_words.unsafe_ptr())
-    made.param_count = len(new_words)
-    _ = member_call(member, MEMBER_OP_NEW, made)
-    _ = len(new_words)  # read by NEW through the address above
-    var fresh = made.state
+    var fresh = _ext_new(slot, call, member)
     var fit_words: List[Float64] = [0.0, 0.0, 1.0 if warm else 0.0, lower, 1.0, Float64(flag_w), Float64(flag_m),
         Float64(flag_p)]
     var scalars = List[Float64](length=3, fill=0.0)
@@ -947,6 +996,9 @@ def _export(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this GaussianMixture member is not fitted yet")
     var block = call[].block
+    if slot[].ext and (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        _ext_walk_export(slot, call)  # THE OPTION ROUTE's SAVE walk: its kind-5 state's (lane SFIX-RESTORE)
+        return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
             raise Error("member ABI: a GaussianMixture member has six fitted blocks")
@@ -977,11 +1029,10 @@ def _import(slot: _Slot, call: _Call) raises:
     if slot[].ext:
         # THE OPTION ROUTE's state is the x_cluster member's kind 5, whose scoring blocks (the means, the FULL
         # precision factors, the log constants: bindings/member_xcluster_public_door.mojo `_gmm_ext_hold`) are not
-        # among the six blocks of this member (lane P3-M-MIX)
-        raise Error("NotImplementedError: mojolearn core: a GaussianMixture with the option route's settings "
-            + "(covariance_type, init_params, n_init, warm_start or an *_init start) imports the x_cluster member's "
-            + "kind-5 scoring blocks (means, full precision factors, log constants), not these six: owed with the "
-            + "save / load of this state (lane S1)")
+        # among the six blocks of this member (lane P3-M-MIX): its SAVE walk is that state's own, and so is its
+        # RESTORE (lane SFIX-RESTORE; before, refused here as owed)
+        _ext_walk_import(slot, call)
+        return
     var k = slot[].components
     var block = call[].block
     if block == MEMBER_BLOCK_FAMILY + 1:
