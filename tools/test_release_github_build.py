@@ -305,7 +305,12 @@ class MergedPlan(unittest.TestCase):
         self.assertIn('default: "auto"', wf.split("jobs:", 1)[1].split("modes:", 1)[0])
         box = (Path(rgb.__file__).resolve().parent / "gha_release_box.sh").read_text()
         self.assertIn('JOBS=${GHA_BUILD_JOBS:-auto}', box)
-        self.assertIn('[[ "$JOBS" = auto ]] && JOBS=$(nproc)', box)
+        # auto: the runner's cores (at most 16) in a shard, whose units the planner packed to fit its RAM; one
+        # unit in every other mode (an assemble job's cache miss compiles under swap sized for one unit).
+        auto = box.split('if [[ "$JOBS" = auto ]]; then', 1)[1].split("\nfi\n", 1)[0]
+        self.assertIn('if [[ "$MODE" = shard ]]; then', auto)
+        self.assertIn("JOBS=$(nproc); (( JOBS <= 16 )) || JOBS=16", auto)
+        self.assertIn("else\n        JOBS=1\n", auto)
 
     def test_pack_units_fits_the_recorded_peaks_and_keeps_indices(self):
         def r(i, group, tier="host"):
