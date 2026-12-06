@@ -3063,6 +3063,21 @@ impl Estimator {
         self.fit_spec(info, View::none(), y, Some(options))
     }
 
+    /// Fits by the FIT or PARTIAL_FIT method `method` by name (`partial_fit`, AutoARIMA's `search`, ...), with X or
+    /// without it (None: x NULL, for an X-less method): the form a generated struct's fit methods take, for a method
+    /// named at run time. Another method is refused in words (call it with [`Estimator::call`]).
+    pub fn fit_method<'a>(&mut self, method: &str, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        let x = x.unwrap_or_else(View::none);
+        let info = self.method_info(method)?;
+        if (info.op != sys::MOJOLEARN_OP_FIT && info.op != sys::MOJOLEARN_OP_PARTIAL_FIT) || info.output != sys::MOJOLEARN_OUTPUT_SELF {
+            return Err(Error::adapter(
+                "TypeError",
+                format!("{}.{method} is not a fit: call it with call() or fit_outputs()", self.name()),
+            ));
+        }
+        self.fit_spec(info, x, y, Some(options))
+    }
+
     /// Calls method `method` by name: rows (by the core's output dtype and role), class labels, one number (a score,
     /// which takes `y`), or the named fields of a method whose outputs are a RESULT. `y` is also a TRANSFORM's where
     /// the method takes one (as given: text labels, numbers).

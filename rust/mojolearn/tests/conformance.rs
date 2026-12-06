@@ -51,6 +51,8 @@ fn value(v: &CaseValue) -> Value {
         CaseValue::None => Value::None,
         CaseValue::Numbers(n) => Value::Numbers(n.to_vec()),
         CaseValue::Array { data, cols } => Value::Array { data: data.to_vec(), cols },
+        CaseValue::Texts(t) => Value::texts(t),
+        CaseValue::Integers(i) => Value::integers(i),
     }
 }
 
@@ -85,18 +87,37 @@ fn fit_case(case: &Case, p: &Params) -> Result<Estimator, Error> {
     Ok(est)
 }
 
-/// The case's fit in its fit form (conformance.json "fit_form"): X and y; y alone (fit without X); or X a column of
-/// ones beside y (a label-count fit).
+/// The case's fit in its fit form (conformance.json "fit_form"): X and y; y alone (fit without X); X a column of ones
+/// beside y (a label-count fit); y_column (no X, the fixture's y as rows x 1); y_pairs (X, and y rows x 2 float32: the
+/// fixture's code, its y). Its fit keywords ("fit_keywords") join `options`; its "before_fit" method (an X-less
+/// PARTIAL_FIT, by name) runs first.
 fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Result<(), Error> {
     let fx = fixture(case);
-    let y = y_of(est, fx)?;
+    if let Some(method) = case.before_fit {
+        est.fit_method(method, None, None, &Options::new())?;
+    }
+    let options = case.fit_keywords.iter().fold(options.clone(), |o, (k, v)| o.keyword(k, value(v)));
+    let options = &options;
     match case.fit_form {
-        "y_only" => est.fit_without_x(y, options),
+        "y_only" => {
+            let y = y_of(est, fx)?;
+            est.fit_without_x(y, options)
+        }
         "label_counts" => {
+            let y = y_of(est, fx)?;
             let ones = vec![1.0f64; fx.rows];
             est.fit(MatrixView::new(&ones, fx.rows, 1)?, y, options)
         }
-        _ => est.fit(x_of(fx), y, options),
+        "y_column" => est.fit_without_x(Some(Target::from(MatrixView::new(fx.y, fx.rows, 1)?)), options),
+        "y_pairs" => {
+            let pairs: Vec<f32> =
+                fx.y_codes.iter().zip(fx.y).flat_map(|(&code, &y)| [code as f32, y as f32]).collect();
+            est.fit(x_of(fx), Some(Target::from(MatrixView::new(&pairs, fx.rows, 2)?)), options)
+        }
+        _ => {
+            let y = y_of(est, fx)?;
+            est.fit(x_of(fx), y, options)
+        }
     }
 }
 
@@ -439,29 +460,55 @@ enum CaseArray {
     F64(Vec<f64>),
     I32(Vec<i32>),
     I64(Vec<i64>),
+    // ABI 11, THE ONE dtype table (the case's numbers; complex as (re, im) parts)
+    U8(Vec<u8>),
+    U32(Vec<u32>),
+    I8(Vec<i8>),
+    C64(Vec<[f32; 2]>),
+    C128(Vec<[f64; 2]>),
+    Text(PackedText),
 }
 
 impl CaseArray {
-    fn of(a: &FnArray) -> CaseArray {
+    fn of(a: &FnArray) -> Result<CaseArray, Error> {
         // the case's integers are written as JSON numbers: `as` reads them back exactly
-        match a.dtype {
+        Ok(match a.dtype {
             "F32" => CaseArray::F32(a.data.iter().map(|&v| v as f32).collect()),
             "I32" => CaseArray::I32(a.data.iter().map(|&v| v as i32).collect()),
             "I64" => CaseArray::I64(a.data.iter().map(|&v| v as i64).collect()),
+            "U8" => CaseArray::U8(a.data.iter().map(|&v| v as u8).collect()),
+            "U32" => CaseArray::U32(a.data.iter().map(|&v| v as u32).collect()),
+            "I8" => CaseArray::I8(a.data.iter().map(|&v| v as i8).collect()),
+            "C64" => CaseArray::C64(a.data.chunks_exact(2).map(|p| [p[0] as f32, p[1] as f32]).collect()),
+            "C128" => CaseArray::C128(a.data.chunks_exact(2).map(|p| [p[0], p[1]]).collect()),
+            "TEXT" => CaseArray::Text(PackedText::new(a.texts)?),
             _ => CaseArray::F64(a.data.to_vec()),
-        }
+        })
     }
 
     fn view<'a>(&'a self, a: &FnArray) -> Result<ArrayRef<'a>, Error> {
-        // one named array, sliced: a temporary in an `if` branch outlives the `let` only from Rust 1.79 (rust-version
-        // is 1.77)
+        // the case's extents (rank 0 .. 8), else its rows x cols view. One named array, sliced: a temporary in an `if`
+        // branch outlives the `let` only from Rust 1.79 (rust-version is 1.77)
         let extents = [a.rows, a.cols];
-        let shape = if a.cols == 0 { &extents[..1] } else { &extents[..] };
+        let shape = if !a.shape.is_empty() {
+            a.shape
+        } else if a.cols == 0 {
+            &extents[..1]
+        } else {
+            &extents[..]
+        };
         match self {
             CaseArray::F32(v) => ArrayRef::new(v, shape),
             CaseArray::F64(v) => ArrayRef::new(v, shape),
             CaseArray::I32(v) => ArrayRef::new(v, shape),
             CaseArray::I64(v) => ArrayRef::new(v, shape),
+            CaseArray::U8(v) => ArrayRef::of(v, shape),
+            CaseArray::U32(v) => ArrayRef::of(v, shape),
+            CaseArray::I8(v) => ArrayRef::of(v, shape),
+            CaseArray::C64(v) => ArrayRef::of(v, shape),
+            CaseArray::C128(v) => ArrayRef::of(v, shape),
+            // a TEXT array: rank 1, its values (header: "rank 1 [values]")
+            CaseArray::Text(t) => Ok(ArrayRef::from(t)),
         }
     }
 }
@@ -469,7 +516,7 @@ impl CaseArray {
 /// The function called with the case's arrays and values (plus `extra`, a keyword or the refused value).
 fn call_case(path: &str, case: Option<&FnCase>, extra: Option<(&str, Value)>) -> Result<Outputs, Error> {
     let arrays = case.map_or(&[][..], |c| c.arrays);
-    let owned: Vec<CaseArray> = arrays.iter().map(CaseArray::of).collect();
+    let owned: Vec<CaseArray> = arrays.iter().map(CaseArray::of).collect::<Result<_, Error>>()?;
     let views = arrays.iter().zip(&owned).map(|(a, o)| Ok((a.key, o.view(a)?))).collect::<Result<Vec<_>, Error>>()?;
     let mut values: Vec<(&str, Value)> =
         case.map(|c| c.values.iter().map(|(k, v)| (*k, value(v))).collect()).unwrap_or_default();
@@ -483,6 +530,16 @@ fn call_case(path: &str, case: Option<&FnCase>, extra: Option<(&str, Value)>) ->
 fn numbers(out: &FunctionOutput) -> Vec<f64> {
     match out {
         FunctionOutput::Scalar(v) => vec![*v],
+        // ABI 11: U32 / I8 / C64 / C128 are held as bytes: decoded by the crate's typed readers (complex as its
+        // (re, im) parts, the case's form)
+        FunctionOutput::Array(a) if a.u32s().is_some() => a.u32s().unwrap_or_default().iter().map(|&x| f64::from(x)).collect(),
+        FunctionOutput::Array(a) if a.i8s().is_some() => a.i8s().unwrap_or_default().iter().map(|&x| f64::from(x)).collect(),
+        FunctionOutput::Array(a) if a.complex64().is_some() => {
+            a.complex64().unwrap_or_default().iter().flat_map(|p| [f64::from(p[0]), f64::from(p[1])]).collect()
+        }
+        FunctionOutput::Array(a) if a.complex128().is_some() => {
+            a.complex128().unwrap_or_default().iter().flat_map(|p| [p[0], p[1]]).collect()
+        }
         FunctionOutput::Array(a) => match a.data() {
             ArrayData::F32(v) => v.iter().map(|&x| f64::from(x)).collect(),
             ArrayData::F64(v) => v.clone(),
@@ -512,6 +569,25 @@ fn same_bits(a: &Outputs, b: &Outputs) -> bool {
                 && va.len() == vb.len()
                 && va.iter().zip(&vb).all(|(x, y)| x.to_bits() == y.to_bits())
         })
+}
+
+/// The MOJOLEARN_DTYPE_* word of a case dtype name (gen_function_schema.py CASE_C_TYPES' words).
+fn dtype_word(name: &str) -> Option<i64> {
+    use mojolearn_sys as sys;
+    Some(match name {
+        "F32" => sys::MOJOLEARN_DTYPE_F32,
+        "F64" => sys::MOJOLEARN_DTYPE_F64,
+        "I32" => sys::MOJOLEARN_DTYPE_I32,
+        "I64" => sys::MOJOLEARN_DTYPE_I64,
+        "U8" => sys::MOJOLEARN_DTYPE_U8,
+        "TEXT" => sys::MOJOLEARN_DTYPE_TEXT,
+        "BF16" => sys::MOJOLEARN_DTYPE_BF16,
+        "U32" => sys::MOJOLEARN_DTYPE_U32,
+        "I8" => sys::MOJOLEARN_DTYPE_I8,
+        "C64" => sys::MOJOLEARN_DTYPE_C64,
+        "C128" => sys::MOJOLEARN_DTYPE_C128,
+        _ => return None,
+    })
 }
 
 /// tolerance 0 is the same bits (NaN where NaN is expected); else within the tolerance.
@@ -553,7 +629,28 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
             for x in case.expect {
                 match out.get(x.name) {
                     None => failures.push(format!("{what}: no output {}", x.name)),
+                    // ABI 11 (THE ONE LIST row 5): a TEXT field compared exactly, as the C smoke compares it (its
+                    // first value, up to its NUL)
+                    Some(o) if x.text.is_some() => {
+                        let got = match o {
+                            FunctionOutput::Texts(t) => t.first().map(String::as_str),
+                            _ => None,
+                        };
+                        if got != x.text {
+                            failures.push(format!("{what}: {} is {o:?}, expected the text {:?}", x.name, x.text));
+                        }
+                    }
                     Some(o) => {
+                        if let (Some(want), FunctionOutput::Array(a)) = (x.dtype, o) {
+                            if dtype_word(want) != Some(a.dtype()) {
+                                failures.push(format!("{what}: {} has dtype {}, expected {want}", x.name, a.dtype()));
+                            }
+                        }
+                        if let (Some(want), FunctionOutput::Array(a)) = (x.shape, o) {
+                            if a.shape() != want {
+                                failures.push(format!("{what}: {} has shape {:?}, expected {want:?}", x.name, a.shape()));
+                            }
+                        }
                         let got = numbers(o);
                         let ok = got.len() == x.values.len()
                             && got.iter().zip(x.values).all(|(&g, &w)| close(g, w, x.tolerance));
