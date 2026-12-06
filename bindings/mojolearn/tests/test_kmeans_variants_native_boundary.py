@@ -83,11 +83,13 @@ def test_bisect_tree_arrays_keep_identity_aliases_and_serialization():
     np.testing.assert_array_equal(model.predict(x), 1 - before)
     restored = pickle.loads(pickle.dumps(model))
     np.testing.assert_array_equal(restored.predict(x), 1 - before)
-    raw = stored._mv
-    expected = raw.tobytes()
-    del restored, model, centers, nodes, view, stored
+    # The fitted Array keeps the storage alive through its owner (`_pin`); its private `_mv` memoryview does not
+    # (`_mv.obj` is None: TESTS_TO_UPDATE row 146, the accepted CausalLM state-buffer form; lane AUDIT-T2NEIGH's
+    # note). So the Array is what this test keeps past the model.
+    expected = np.asarray(stored).tobytes()
+    del restored, model, centers, nodes, view
     gc.collect()
-    assert raw.tobytes() == expected
+    assert np.asarray(stored).tobytes() == expected
 
 
 @pytest.mark.parametrize("name", ["MiniBatchKMeans", "BisectingKMeans"])

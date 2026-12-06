@@ -15,7 +15,7 @@ from bindings.native_error_class import error_without_class
 from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_ATTRIBUTE, ERR_RUNTIME, ERR_DEFAULT_TYPE
 from bindings.sequential_admission_door import sequential_admit_value
 from bindings.sequential_inputs_door import sequential_input
-from bindings.native_numpy_metadata_pack import native_numpy_type, native_numpy_module_fields
+from bindings.native_numpy_metadata_pack import native_numpy_type, native_numpy_module_fields, native_numpy_asarray
 from bindings.classical_keys_unpack import classical_keys
 from bindings.fitted_digest_property_pack import fitted_digest_property, fitted_digest_property_read
 from bindings.optimizer_public_words_unpack import stash_python_error
@@ -494,6 +494,15 @@ def classical_connect_numpy(context: PythonObject) raises:
     # Publish together after setup succeeds. Only admission metadata changes:
     # explicit Host* vendor and binding entries retain their CPU ownership.
     _ = py_call(context.update, update)
+    # NumPy's C asarray for this context's fitted NumPy views (bindings/member_view_array_pack.mojo), resolved here,
+    # once, where the context's NumPy entries are built (audit lane AUDIT-T2OWNERS; the view reads it with one
+    # dictionary read). Connection path only: the connected case returned above. A NumPy whose asarray is refused
+    # is refused where it always was, at the first view publication (`native_numpy_asarray` raises there with the
+    # same words), so a context that publishes no view is never refused for it here.
+    try:
+        _ = native_numpy_asarray(context, modules)
+    except:
+        pass
 
 
 def _attribute_context(model: PythonObject, context: PythonObject) raises -> PythonObject:

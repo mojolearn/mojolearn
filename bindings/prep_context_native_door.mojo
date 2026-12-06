@@ -66,6 +66,12 @@ def _connect_numpy_once(source: PythonObject, context: PythonObject) raises:
     var kept = Python.dict()
     for i in range(len(names)):  # small-loop(the fixed NumPy admission key names)
         py_setitem(kept, names[i], context[names[i]])
+    # NumPy's C asarray, resolved by classical_connect_numpy at this connection (absent only where it is refused,
+    # which the first view publication raises): later operations take it with the rest, never resolving it again
+    # (audit lane AUDIT-T2OWNERS).
+    var asarray = py_get(context, PythonObject("native_numpy_asarray"))
+    if asarray is not None:
+        py_setitem(kept, PythonObject("native_numpy_asarray"), asarray)
     # A new key of the import context, outside the pinned records: the
     # records (and so every operation copy) are unchanged by it.
     py_setitem(source, _NUMPY_CACHE, kept)

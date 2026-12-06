@@ -106,22 +106,46 @@ def test_score_connection_replacement_rechecks_selected_metrics_mode(cls, monkey
     other = context["classical_metrics"]["fast" if mode == "identical" else "identical"]
     if isinstance(other, str):
         pytest.skip("The other metrics tier is not installed on this target")
-    entry(model, "score", (x, y), context)
+    before = entry(model, "score", (x, y), context)
     monkeypatch.setitem(metrics, "_native_entry_connection", other["_native_entry_connection"])
+    # The fitted state resolved its metrics entry once, at its first score (the orchestrator's decision of
+    # 2026-12-06 under "No refactor adds cost on a hot path"): the edited dictionary is not consulted per score,
+    # as the resolved predict route above does not consult the estimator entries.
+    assert entry(model, "score", (x, y), context) == before
+    # A change of the estimator's numeric mode (a product setter) re-resolves its route, so its next score resolves
+    # the metrics entry again and refuses the substitute.
+    model.set_params(numeric_mode=mode)
     with pytest.raises(RuntimeError, match="metrics mode differs"):
         entry(model, "score", (x, y), context)
+    # A state that resolves its metrics entry after the edit refuses it at its first score.
+    fresh = cls()
+    entry(fresh, _fit_operation(cls), (x, y, None), context)
+    with pytest.raises(RuntimeError, match="metrics mode differs"):
+        entry(fresh, "score", (x, y), context)
 
 
 @pytest.mark.parametrize("cls", [Ridge, LinearRegression])
 def test_score_connection_rechecks_selected_metrics_vendor(cls, monkeypatch):
     entry, context, _, model, x, y = setup_case(cls)
-    entry(model, "score", (x, y), context)
+    mode = context["backend_fields"]["_DEFAULT_MODE"]
+    before = entry(model, "score", (x, y), context)
     vendor = context.get("classical_metric_vendor", context["vendor"])
     # Retain the real canonical metrics owner while changing only the selected
     # metrics vendor. The estimator context vendor remains valid and unchanged.
     monkeypatch.setitem(context, "classical_metric_vendor", "metal" if vendor == "cpu" else "cpu")
+    # The fitted state resolved its metrics entry (and checked its vendor) once, at its first score: the vendor
+    # it was resolved for keeps serving it (the orchestrator's decision of 2026-12-06).
+    assert entry(model, "score", (x, y), context) == before
+    # A change of the estimator's numeric mode (a product setter) re-resolves its route, so its next score resolves
+    # the metrics entry again against the selected vendor and refuses the mismatch.
+    model.set_params(numeric_mode=mode)
     with pytest.raises(RuntimeError, match="metrics vendor differs"):
         entry(model, "score", (x, y), context)
+    # A state that resolves its metrics entry after the change refuses it at its first score.
+    fresh = cls()
+    entry(fresh, _fit_operation(cls), (x, y, None), context)
+    with pytest.raises(RuntimeError, match="metrics vendor differs"):
+        entry(fresh, "score", (x, y), context)
 
 
 @pytest.mark.parametrize("cls", [Ridge, LinearRegression])

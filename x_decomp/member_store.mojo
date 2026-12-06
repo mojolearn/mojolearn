@@ -24,7 +24,7 @@ operation is one pool bookkeeping update and one copy or one gather launch on th
 """
 from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.admitted_rows_plan import admitted_rows_range_refusal
+from core.admitted_refusals import admitted_rows_range_refusal
 from core.device_store import _store_take_kernel, _store_grid, STORE_TPB
 from core.device_zero import enqueue_fill
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
