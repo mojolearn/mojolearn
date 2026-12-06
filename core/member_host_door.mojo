@@ -502,8 +502,8 @@ def _digest_block_name(block: Int) -> String:
 def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
     """THE FITTED DIGEST of a member state (lane CAPI-DEVICES, ABI 7: `mojolearn_member_digest`, the Mojo API's
     `Member.digest`): 64 lowercase hex digits from core/fitted_digest.mojo `fitted_digest_hex` (the digest function
-    `model.digest_` and `python -m mojolearn verify` use; their fields differ, below), over this state's fitted fields in NAME order
-    under the public class name of its kind:
+    `model.digest_` and `python -m mojolearn verify` use; their fields differ, below), over this state's fitted
+    fields in NAME order under the public class name of its kind:
       * every block the state exports by index (MEMBER_BLOCK_BY_INDEX: exactly what a SAVE writes), named
         `_digest_block_name(name word)`, its dtype, its shape (rows, cols) and its bytes read in place through the
         export's view (no copy; the views stay valid until the state's next fit, import or free); the notices block
