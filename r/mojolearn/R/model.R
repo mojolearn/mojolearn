@@ -520,6 +520,8 @@ print.mojolearn_model <- function(x, ...) {
   # Refuses a libmojolearn_core of another C API version or another estimator schema (its message names both)
   # before any model is made.
   .Call(C_ml_abi_check, .ml_schema_hash)
+  # the tidymodels engine and the generics::fit method (R/tidymodels.R): registered when parsnip / generics load
+  .ml_tidymodels_onload(pkgname)
   invisible(NULL)
 }
 
