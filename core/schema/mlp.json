@@ -16,7 +16,7 @@
         "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon",
         "n_iter_no_change", "max_fun", "numeric_mode", "device"
       ],
-      "inherits_init": "_BaseMLP",
+      "init_from": "_BaseMLP",
       "words": 21,
       "fixed": {"0": 0.0},
       "params": [
@@ -160,8 +160,7 @@
           ],
           "min": {"value": 1.0, "inclusive": true, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
           "range_after": "alpha",
-          "int_stage": "fit_xy",
-          "int_after": "shuffle",
+          "truncate_at": {"stage": "fit_xy", "after": "shuffle"},
           "stage": "fit",
           "value": "int",
           "doc": "Maximum number of epochs (>= 1)."
@@ -188,15 +187,19 @@
           "name": "hidden_layer_sizes",
           "type": "int_list",
           "default": [100],
-          "pack": {"list": 19},
+          "pack": {"count_tail": 19},
+          "truncate": true,
+          "scalar_as_list": "all",
+          "str_as_sequence": {"element": "int", "then": "value", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}"},
+          "note": "FILE FIX list 19 -> count_tail 19; min -> element_min. An int (or a bool) is (v,); a str is iterated, each character int()'d ('64' -> (6, 4), '' -> no hidden layer: Ag), as the door (P13 asks the Python pass to refuse a str); each element is int()'d (truncate).",
           "kind_texts": [
             "",
             "TypeError: 'float' object is not iterable",
             "",
-            "ValueError: invalid literal for int() with base 10: {repr}",
+            "",
             "TypeError: 'NoneType' object is not iterable"
           ],
-          "min": {"value": 1.0, "inclusive": true, "text": "hidden_layer_sizes must be > 0"},
+          "element_min": {"value": 1.0, "inclusive": true, "text": "hidden_layer_sizes must be > 0"},
           "stage": "fit_xy",
           "value": "int|tuple",
           "doc": "Width of each hidden layer; every width must be > 0."
@@ -242,7 +245,7 @@
           "type": "number",
           "truncate": true,
           "default": null,
-          "pack": {"seed32": 17},
+          "pack": {"split32": 17},
           "fresh_word": 20,
           "text_read": "int",
           "kind_texts": [
@@ -428,10 +431,10 @@
         {"name": "best_loss_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lowest loss seen."},
         {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training samples seen."},
         {"name": "loss_curve_", "block": "FAMILY+2", "shape": "[i]", "dtype": "F32", "doc": "Loss of every epoch."},
-        {"name": "coefs_", "layers": "weights", "block": "FAMILY", "widths_block": "FAMILY+1", "shape": "[l][a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},
-        {"name": "intercepts_", "layers": "biases", "block": "FAMILY", "widths_block": "FAMILY+1", "shape": "[l][b]", "dtype": "F32", "doc": "Bias vector of each layer."},
-        {"name": "n_layers_", "block_cols": "FAMILY+1", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
-        {"name": "out_activation_", "block": "SCALARS", "at": 4, "names": {"0": "identity", "1": "logistic", "4": "softmax"}, "shape": "scalar", "dtype": "str", "doc": "Output activation."},
+        {"name": "coefs_", "c_pending": "AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)", "shape": "[l][a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},
+        {"name": "intercepts_", "c_pending": "AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)", "shape": "[l][b]", "dtype": "F32", "doc": "Bias vector of each layer."},
+        {"name": "n_layers_", "c_pending": "AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
+        {"name": "out_activation_", "c_pending": "AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
         {"name": "fit_loop_", "block": "FAMILY+6", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
@@ -449,7 +452,7 @@
         "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon",
         "n_iter_no_change", "max_fun", "numeric_mode", "device"
       ],
-      "inherits_init": "_BaseMLP",
+      "init_from": "_BaseMLP",
       "words": 21,
       "fixed": {"0": 1.0},
       "params": [
@@ -609,8 +612,7 @@
           ],
           "min": {"value": 1.0, "inclusive": true, "text": "learning_rate_init > 0, max_iter >= 1 and alpha >= 0 are required"},
           "range_after": "alpha",
-          "int_stage": "fit_xy",
-          "int_after": "shuffle",
+          "truncate_at": {"stage": "fit_xy", "after": "shuffle"},
           "stage": "fit",
           "value": "int",
           "doc": "Maximum number of epochs (>= 1)."
@@ -637,15 +639,19 @@
           "name": "hidden_layer_sizes",
           "type": "int_list",
           "default": [100],
-          "pack": {"list": 19},
+          "pack": {"count_tail": 19},
+          "truncate": true,
+          "scalar_as_list": "all",
+          "str_as_sequence": {"element": "int", "then": "value", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}"},
+          "note": "FILE FIX list 19 -> count_tail 19; min -> element_min. An int (or a bool) is (v,); a str is iterated, each character int()'d ('64' -> (6, 4), '' -> no hidden layer: Ag), as the door (P13 asks the Python pass to refuse a str); each element is int()'d (truncate).",
           "kind_texts": [
             "",
             "TypeError: 'float' object is not iterable",
             "",
-            "ValueError: invalid literal for int() with base 10: {repr}",
+            "",
             "TypeError: 'NoneType' object is not iterable"
           ],
-          "min": {"value": 1.0, "inclusive": true, "text": "hidden_layer_sizes must be > 0"},
+          "element_min": {"value": 1.0, "inclusive": true, "text": "hidden_layer_sizes must be > 0"},
           "stage": "fit_xy",
           "value": "int|tuple",
           "doc": "Width of each hidden layer; every width must be > 0."
@@ -675,7 +681,7 @@
           "type": "number",
           "truncate": true,
           "default": null,
-          "pack": {"seed32": 17},
+          "pack": {"split32": 17},
           "fresh_word": 20,
           "text_read": "int",
           "kind_texts": [
@@ -863,10 +869,10 @@
         {"name": "best_loss_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lowest loss seen."},
         {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training samples seen."},
         {"name": "loss_curve_", "block": "FAMILY+2", "shape": "[i]", "dtype": "F32", "doc": "Loss of every epoch."},
-        {"name": "coefs_", "layers": "weights", "block": "FAMILY", "widths_block": "FAMILY+1", "shape": "[l][a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},
-        {"name": "intercepts_", "layers": "biases", "block": "FAMILY", "widths_block": "FAMILY+1", "shape": "[l][b]", "dtype": "F32", "doc": "Bias vector of each layer."},
-        {"name": "n_layers_", "block_cols": "FAMILY+1", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
-        {"name": "out_activation_", "block": "SCALARS", "at": 4, "names": {"0": "identity", "1": "logistic", "4": "softmax"}, "shape": "scalar", "dtype": "str", "doc": "Output activation."},
+        {"name": "coefs_", "c_pending": "AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)", "shape": "[l][a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},
+        {"name": "intercepts_", "c_pending": "AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)", "shape": "[l][b]", "dtype": "F32", "doc": "Bias vector of each layer."},
+        {"name": "n_layers_", "c_pending": "AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)", "shape": "scalar", "dtype": "I64", "doc": "Number of layers, input and output included."},
+        {"name": "out_activation_", "c_pending": "AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)", "shape": "scalar", "dtype": "text", "doc": "Output activation."},
         {"name": "fit_loop_", "block": "FAMILY+6", "shape": "[2]", "dtype": "I64", "doc": "The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last."},
         {"name": "n_outputs_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of outputs."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."}
