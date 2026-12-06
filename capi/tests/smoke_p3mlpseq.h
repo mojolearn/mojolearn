@@ -25,8 +25,10 @@
  *   LSTMRegressor    optimizer_options={'weight_decay': 0.1} fits; {'foo': 1} refused in the door's words
  *                    (bindings/xseq_neural_native_door.mojo:178); output='sequence' with y one row per step: the
  *                    two-call sizing answers 3 columns (T x 1) and predict fills 12 x 3 finite values; its score is
- *                    refused in words; loss_curve_ has n_iter_ losses; validation_loss_ is absent without validation
- *                    (Python sets it only with validation, bindings/member_rnn_boundary_door.mojo:422).
+ *                    the per-step R^2 (finite, at most 1; unweighted and with per-step weights), a y of one value
+ *                    per sequence NumPy's reshape refusal; a refit takes per-step weights as one vector of n T
+ *                    words (audit M-MLPSEQ); loss_curve_ has n_iter_ losses; validation_loss_ is absent without
+ *                    validation (Python sets it only with validation, bindings/member_rnn_boundary_door.mojo:422).
  *   GRURegressor     sample_weight (one per sequence) fits; hidden_sequence refused in its c_pending words.
  *   CNNClassifier    weights (Python's weights(), a list attribute): SCALARS[3] = 2 (blocks + 1) arrays, the first
  *                    conv weight conv_channels[0] * C * k * k = 8 values (input_shape (1, 1, 3), kernel_size 1).
@@ -164,6 +166,27 @@ static void p3ms_mlp_classifier_case(void) {
     REFUSED(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, bad, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels,
                      partial, 0, NULL, NULL, NULL, NULL, NULL, NULL), "MLPClassifier.partial_fit label 5");
     EXPECT_TEXT("ValueError: y holds the label 5, which is not one of the fitted classes array([0, 1])");
+    /* two labels outside the classes: the door loops over the batch's own classes in the encoder's sorted order
+     * (bindings/xseq_neural_native_door.mojo:513-523), so 5 is named although 9 comes first by row (audit M-MLPSEQ:
+     * the first missing ROW's label was named) */
+    bad[1] = 9;
+    REFUSED(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, bad, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels,
+                     partial, 0, NULL, NULL, NULL, NULL, NULL, NULL), "MLPClassifier.partial_fit labels 9 and 5");
+    EXPECT_TEXT("ValueError: y holds the label 5, which is not one of the fitted classes array([0, 1])");
+    OK(mojolearn_member_free(family, state));
+    /* eleven classes: NumPy right-aligns every integer to the widest (IntegerFormat), np.arange(11)'s repr */
+    OK(mojolearn_estimator_new_named(est, 3, k, kk, nn, ii, NULL, NULL, &family, &state));
+    const double eleven[11] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    const double *ctup11[1] = {eleven};
+    int64_t ccount11[1] = {11};
+    OK(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels, partial,
+                1, ck, ckind, ccols, ccount11, NULL, ctup11));
+    bad[1] = y[1];
+    bad[4] = 20;
+    REFUSED(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, bad, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels,
+                     partial, 0, NULL, NULL, NULL, NULL, NULL, NULL), "MLPClassifier(11 classes).partial_fit label 20");
+    EXPECT_TEXT("ValueError: y holds the label 20, which is not one of the fitted classes "
+                "array([ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10])");
     OK(mojolearn_member_free(family, state));
 }
 
@@ -194,7 +217,9 @@ static void p3ms_rnn_classifier_case(void) {
     REFUSED(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, bad, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels,
                      MOJOLEARN_OP_PARTIAL_FIT | steps, 0, NULL, NULL, NULL, NULL, NULL, NULL),
             "LSTMClassifier.partial_fit label 7");
-    EXPECT_TEXT("ValueError: y holds the label 7, which is not one of the fitted classes array([0, 1])");
+    /* the classes keep the first y's dtype (bindings/neural_labels_native_pack.mojo:42-50): an int32 y's classes_ is
+     * an int32 array, whose NumPy repr names its dtype (audit M-MLPSEQ: the dtype word was missing) */
+    EXPECT_TEXT("ValueError: y holds the label 7, which is not one of the fitted classes array([0, 1], dtype=int32)");
     OK(mojolearn_member_free(family, state));
     /* class_weight='balanced' */
     const char *bk[3] = {"max_epochs", "random_state", "class_weight"};
@@ -280,12 +305,30 @@ static void p3ms_rnn_regressor_case(void) {
     int finite = 1;
     for (int i = 0; i < P3MS_N * P3MS_D; i++) finite = finite && isfinite(pred[i]);
     CHECK(finite, "%s(output='sequence') predict is not finite", est);
+    /* score: Python's R^2 over the flattened steps (bindings/xseq_neural_native_door.mojo xseq_rnn_sequence_score;
+     * audit M-MLPSEQ, was refused): y one value per step; a y of one value per sequence is NumPy's reshape refusal.
+     * Properties only: an R^2 is finite and at most 1. */
     double value = NAN;
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
+                             MOJOLEARN_DTYPE_F32, y_seq, P3MS_N * P3MS_D, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0,
+                             0, 0, steps, &value));
+    CHECK(isfinite(value) && value <= 1.0, "%s(output='sequence').score = %g, want a finite R^2 <= 1", est, value);
     REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
                                   MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y, P3MS_N, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
-                                  0, NULL, 0, 0, 0, steps, &value), "score of output='sequence'");
-    P3MS_EXPECT_PREFIX("NotImplementedError: mojolearn core C API: score of an LSTMRegressor fitted with "
-                       "output='sequence'");
+                                  0, NULL, 0, 0, 0, steps, &value), "per-step score with one y per sequence");
+    EXPECT_TEXT("ValueError: cannot reshape array of size 12 into shape (36,)");
+    /* the score's sample_weight per step (n T words) and per sequence (n words) */
+    float w_steps[P3MS_N * P3MS_D];
+    for (int i = 0; i < P3MS_N * P3MS_D; i++) w_steps[i] = 1.0f + (float)(i % 3);
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
+                             MOJOLEARN_DTYPE_F32, y_seq, P3MS_N * P3MS_D, 1, MOJOLEARN_DTYPE_F32, w_steps,
+                             P3MS_N * P3MS_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, steps, &value));
+    CHECK(isfinite(value) && value <= 1.0, "%s per-step weighted score = %g", est, value);
+    /* a refit with per-step sample weights as the C API's one vector of n T words (Python's (n, T)); was refused as a
+     * bad shape (audit M-MLPSEQ) */
+    OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D, MOJOLEARN_DTYPE_F32, y_seq,
+                            P3MS_N * P3MS_D, 1, MOJOLEARN_DTYPE_F32, w_steps, P3MS_N * P3MS_D, MOJOLEARN_DTYPE_F32, 0,
+                            steps, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     OK(mojolearn_member_free(family, state));
 }
 
