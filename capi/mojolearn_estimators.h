@@ -13,31 +13,31 @@
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_KIND 0
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_PARAMS 25
 /* RandomForestClassifier parameters:
- *   criterion                  enum                   default "gini"
- *   min_weight_fraction_leaf   number                 default 0.0
- *   max_leaf_nodes             refuse_unless_default  default null
- *   oob_score                  truthy                 default false
- *   warm_start                 refuse_unless_default  default false
- *   ccp_alpha                  refuse_unless_default  default 0.0
- *   class_weight               enum                   default null
- *   monotonic_cst              refuse_unless_default  default null
- *   n_jobs                     refuse_unless_default  default null
- *   verbose                    refuse_unless_default  default 0
- *   max_samples                number                 default null
- *   n_estimators               number                 default 100
- *   max_depth                  number                 default null
- *   max_leaves                 max_leaves             default -1
- *   max_features               max_features           default "sqrt"
- *   n_bins                     number                 default 128
- *   min_samples_leaf           number                 default 1
- *   min_samples_split          number                 default 2
- *   min_impurity_decrease      number                 default 0.0
- *   bootstrap                  truthy                 default true
- *   random_state               number                 default null
- *   n_streams                  number                 default 4
- *   max_batch_size             number                 default 4096
- *   inference_engine           enum                   default "auto"
- *   device                     device                 default null
+ *   criterion                  enum                   construct default "gini"
+ *   min_weight_fraction_leaf   number                 construct default 0.0
+ *   max_leaf_nodes             refuse_unless_default  construct default null
+ *   oob_score                  truthy                 construct default false
+ *   warm_start                 refuse_unless_default  construct default false
+ *   ccp_alpha                  refuse_unless_default  construct default 0.0
+ *   class_weight               enum                   construct default null
+ *   monotonic_cst              refuse_unless_default  construct default null
+ *   n_jobs                     refuse_unless_default  construct default null
+ *   verbose                    refuse_unless_default  construct default 0
+ *   max_samples                number                 construct default null
+ *   n_estimators               number                 construct default 100
+ *   max_depth                  number                 construct default null
+ *   max_leaves                 max_leaves             construct default -1
+ *   max_features               max_features           fit_data  default "sqrt"
+ *   n_bins                     number                 construct default 128
+ *   min_samples_leaf           number                 construct default 1
+ *   min_samples_split          number                 construct default 2
+ *   min_impurity_decrease      number                 construct default 0.0
+ *   bootstrap                  truthy                 construct default true
+ *   random_state               number                 construct default null
+ *   n_streams                  number                 construct default 4
+ *   max_batch_size             number                 construct default 4096
+ *   inference_engine           enum                   construct default "auto"
+ *   device                     device                 construct default null
  * RandomForestClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:I32codes[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -54,30 +54,30 @@
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_KIND 1
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_PARAMS 24
 /* RandomForestRegressor parameters:
- *   criterion                  enum                   default "squared_error"
- *   min_weight_fraction_leaf   number                 default 0.0
- *   max_leaf_nodes             refuse_unless_default  default null
- *   oob_score                  truthy                 default false
- *   warm_start                 refuse_unless_default  default false
- *   ccp_alpha                  refuse_unless_default  default 0.0
- *   monotonic_cst              refuse_unless_default  default null
- *   n_jobs                     refuse_unless_default  default null
- *   verbose                    refuse_unless_default  default 0
- *   max_samples                number                 default null
- *   n_estimators               number                 default 100
- *   max_depth                  number                 default null
- *   max_leaves                 max_leaves             default -1
- *   max_features               max_features           default 1.0
- *   n_bins                     number                 default 128
- *   min_samples_leaf           number                 default 1
- *   min_samples_split          number                 default 2
- *   min_impurity_decrease      number                 default 0.0
- *   bootstrap                  truthy                 default true
- *   random_state               number                 default null
- *   n_streams                  number                 default 4
- *   max_batch_size             number                 default 4096
- *   inference_engine           enum                   default "auto"
- *   device                     device                 default null
+ *   criterion                  enum                   construct default "squared_error"
+ *   min_weight_fraction_leaf   number                 construct default 0.0
+ *   max_leaf_nodes             refuse_unless_default  construct default null
+ *   oob_score                  truthy                 construct default false
+ *   warm_start                 refuse_unless_default  construct default false
+ *   ccp_alpha                  refuse_unless_default  construct default 0.0
+ *   monotonic_cst              refuse_unless_default  construct default null
+ *   n_jobs                     refuse_unless_default  construct default null
+ *   verbose                    refuse_unless_default  construct default 0
+ *   max_samples                number                 construct default null
+ *   n_estimators               number                 construct default 100
+ *   max_depth                  number                 construct default null
+ *   max_leaves                 max_leaves             construct default -1
+ *   max_features               max_features           fit_data  default 1.0
+ *   n_bins                     number                 construct default 128
+ *   min_samples_leaf           number                 construct default 1
+ *   min_samples_split          number                 construct default 2
+ *   min_impurity_decrease      number                 construct default 0.0
+ *   bootstrap                  truthy                 construct default true
+ *   random_state               number                 construct default null
+ *   n_streams                  number                 construct default 4
+ *   max_batch_size             number                 construct default 4096
+ *   inference_engine           enum                   construct default "auto"
+ *   device                     device                 construct default null
  * RandomForestRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -91,19 +91,19 @@
 #define MOJOLEARN_EST_KMEANS_KIND 0
 #define MOJOLEARN_EST_KMEANS_PARAMS 13
 /* KMeans parameters:
- *   init                       enum                   default "k-means++"
- *   init_centroids             refuse_unless_default  default null
- *   metric                     enum                   default "euclidean"
- *   oversampling_factor        number                 default 2.0
- *   tol                        number                 default 0.0001
- *   random_state               number                 default 0
- *   n_clusters                 number                 default 8
- *   max_iter                   number                 default 300
- *   n_init                     number                 default 1
- *   verbose                    ignored                default 0
- *   copy_x                     ignored                default true
- *   numeric_mode               mode                   default null
- *   device                     device                 default null
+ *   init                       enum                   fit       default "k-means++"
+ *   init_centroids             refuse_unless_default  fit       default null
+ *   metric                     enum                   fit       default "euclidean"
+ *   oversampling_factor        number                 fit       default 2.0
+ *   tol                        number                 fit_xy    default 0.0001
+ *   random_state               number                 fit_xy    default 0
+ *   n_clusters                 number                 fit_xy    default 8
+ *   max_iter                   number                 fit_xy    default 300
+ *   n_init                     number                 fit_xy    default 1
+ *   verbose                    ignored                fit       default 0
+ *   copy_x                     ignored                fit       default true
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
  * KMeans methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -120,9 +120,9 @@
 #define MOJOLEARN_EST_LINEARREGRESSION_KIND 0
 #define MOJOLEARN_EST_LINEARREGRESSION_PARAMS 3
 /* LinearRegression parameters:
- *   fit_intercept              truthy                 default true
- *   numeric_mode               mode                   default null
- *   device                     device                 default null
+ *   fit_intercept              truthy                 fit       default true
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
  * LinearRegression methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -136,12 +136,12 @@
 #define MOJOLEARN_EST_RIDGE_KIND 1
 #define MOJOLEARN_EST_RIDGE_PARAMS 6
 /* Ridge parameters:
- *   alpha                      number                 default 1.0
- *   solver                     enum                   default "auto"
- *   normalize                  refuse_unless_default  default false
- *   fit_intercept              truthy                 default true
- *   numeric_mode               mode                   default null
- *   device                     device                 default null
+ *   alpha                      number                 fit_xy    default 1.0
+ *   solver                     enum                   fit_xy    default "auto"
+ *   normalize                  refuse_unless_default  fit_xy    default false
+ *   fit_intercept              truthy                 fit_xy    default true
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
  * Ridge methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
@@ -155,11 +155,11 @@
 #define MOJOLEARN_EST_STANDARDSCALER_KIND 0
 #define MOJOLEARN_EST_STANDARDSCALER_PARAMS 5
 /* StandardScaler parameters:
- *   copy                       ignored                default true
- *   with_mean                  truthy                 default true
- *   with_std                   truthy                 default true
- *   numeric_mode               mode                   default null
- *   device                     device                 default null
+ *   copy                       ignored                fit       default true
+ *   with_mean                  truthy                 fit       default true
+ *   with_std                   truthy                 fit       default true
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
  * StandardScaler methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]

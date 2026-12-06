@@ -80,7 +80,11 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 3
+#define MOJOLEARN_CORE_ABI_VERSION 4
+/* 4 (2026-12-05, ONE TIMING FOR EVERY ADAPTER): mojolearn_estimator_new_named refuses only what the Python
+ * constructor refuses (an unknown or repeated name, the construct-stage checks); every other invalid value is
+ * refused by mojolearn_member_fit at the point the Python fit raises it, with the same text. No signature
+ * changed. */
 /* 3 (2026-12-05): estimators BY NAME from named parameters (the core schema, core/schema/*.json):
  * mojolearn_estimator_count / _name / _describe / _param / _new_named, MOJOLEARN_VALUE_*, and the generated
  * capi/mojolearn_estimators.h. */
@@ -332,10 +336,13 @@ int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_bu
                                   int64_t *reads, int64_t *default_kind, double *default_number,
                                   char *text_buf, int64_t text_cap);
 
+/* STAGES: each parameter's checks run where the Python surface raises them (capi/mojolearn_estimators.h
+ * lists the stage per parameter): construct here; fit, fit_xy (after X and y) and fit_data (after the weights)
+ * in mojolearn_member_fit of this state. */
 /* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], texts[i]);
  * texts may be NULL when no value is TEXT; every array is borrowed for the call. A parameter not given takes
- * its default. Refusals: an unknown or repeated name (Python's TypeError words), then each parameter's in the
- * door's order. *family receives the member family, *state the new state (as mojolearn_member_new). */
+ * its default. Refusals HERE: an unknown or repeated name (Python's TypeError words), then each construct-stage
+ * check in the door's order; the fit stages refuse at mojolearn_member_fit (ABI 4). *family receives the member family, *state the new state (as mojolearn_member_new). */
 int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *const *keys,
                                       const int64_t *kinds, const double *numbers, const char *const *texts,
                                       int64_t *family, int64_t *state);

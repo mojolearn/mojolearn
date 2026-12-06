@@ -5,7 +5,12 @@ tools/ops/gen_member_schema.py; the types in core/member_schema_types.mojo). Pyt
 (capi/mojolearn_core_capi.mojo `mojolearn_estimator_new_named`); the Mojo API and, later, the Python adapter can
 read the same table.
 
-`schema_pack(index, keys, values)`:
+STAGES (core/member_schema_types.mojo SCHEMA_STAGE_*): every parameter carries the stage at which the Python
+surface raises its checks; `schema_check_on` / `schema_check_stage` check one stage, `schema_words` packs and never
+refuses. Every adapter follows the same stages (the C path: construct at `mojolearn_estimator_new_named`, the fit
+stages in `mojolearn_member_fit`, core/member_host_door.mojo `member_host_fit_named`).
+
+`schema_pack(index, keys, values)` (the words; formerly validating):
   1. every key must name a parameter of the estimator, once: else Python's own words
      ("TypeError: <Name>.__init__() got an unexpected keyword argument '<key>'");
   2. each parameter takes the given value or its default;
@@ -23,6 +28,7 @@ from core.device_route import DEVICE_CPU, DEVICE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator,
+    SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_KINDS,
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
     SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES,
@@ -121,27 +127,30 @@ def _put(e: SchemaEstimator, p: SchemaParam, mut words: List[Float64], x: Float6
         words[e.count_word] = words[e.count_word] + 1.0
 
 
-def _range(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, x: Float64) raises:
-    if p.has_low and (x < p.low or (not p.low_inclusive and x == p.low)):
-        raise Error(schema_format(p.low_text, value, e.name))
-    if p.has_high and (x > p.high or (not p.high_inclusive and x == p.high)):
-        raise Error(schema_format(p.high_text, value, e.name))
+def _refuse(validate: Bool, text: String) raises -> Bool:
+    """A check that failed: raise its text when validating; when packing, report it (the caller packs nothing)."""
+    if validate:
+        raise Error(text)
+    return True
 
 
 def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[SchemaValue],
-           mut words: List[Float64], mut device: Int) raises:
-    """Check one parameter's value in the door's order and pack it (module note, step 3)."""
+           mut words: List[Float64], mut device: Int, validate: Bool, c_path: Bool) raises:
+    """Check one parameter's value (`validate`) and pack it. With `validate` False nothing raises: a value
+    a check would refuse packs nothing (its word keeps the fixed / default layout), so the words can be
+    made whenever an adapter needs them and the refusal comes at the parameter's stage."""
     var kind_text = p.kind_texts[value.kind]
     if kind_text.byte_length() > 0:
-        raise Error(schema_format(kind_text, value, e.name))
+        _ = _refuse(validate, schema_format(kind_text, value, e.name))
+        return
     if p.reads == SCHEMA_IGNORED:
         return
     if p.reads == SCHEMA_TRUTHY:
         var on = _truthy(value)
         if on and p.requires.byte_length() > 0:
-            for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
+            for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per check)
                 if e.params[j].name == p.requires and not _truthy(values[j]):
-                    raise Error(schema_format(p.requires_text, value, e.name))
+                    _ = _refuse(validate, schema_format(p.requires_text, value, e.name))
         _put(e, p, words, 1.0 if on else 0.0)
         return
     if p.reads == SCHEMA_NUMBER:
@@ -151,7 +160,15 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
         var x = value.number
         if p.truncate:
             x = Float64(Int(x))
-        _range(e, p, value, x)
+        if p.nan_refused and x != x:
+            _ = _refuse(validate, schema_format(p.low_text if p.has_low else p.high_text, value, e.name))
+            return
+        if p.has_low and (x < p.low or (not p.low_inclusive and x == p.low)):
+            _ = _refuse(validate, schema_format(p.low_text, value, e.name))
+            return
+        if p.has_high and (x > p.high or (not p.high_inclusive and x == p.high)):
+            _ = _refuse(validate, schema_format(p.high_text, value, e.name))
+            return
         _put(e, p, words, x)
         return
     if p.reads == SCHEMA_ENUM:
@@ -160,20 +177,28 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
         if value.kind != SCHEMA_VALUE_TEXT:
             _put(e, p, words, Float64(Int(value.number)))
             return
+        if c_path:
+            for k in range(len(p.c_refused)):  # small-loop(the spellings the C path cannot serve yet)
+                if p.c_refused[k] == value.text:
+                    _ = _refuse(validate, schema_format(p.c_refused_texts[k], value, e.name))
+                    return
         for k in range(len(p.spellings)):  # small-loop(the spellings of one parameter)
             if p.spellings[k] == value.text:
                 _put(e, p, words, p.codes[k])
                 return
         for k in range(len(p.refused)):  # small-loop(the refused spellings of one parameter)
             if p.refused[k] == value.text:
-                raise Error(schema_format(p.refused_texts[k], value, e.name))
-        raise Error(schema_format(p.enum_text, value, e.name))
+                _ = _refuse(validate, schema_format(p.refused_texts[k], value, e.name))
+                return
+        _ = _refuse(validate, schema_format(p.enum_text, value, e.name))
+        return
     if p.reads == SCHEMA_MODE:
         if value.kind == SCHEMA_VALUE_TEXT and value.text != "identical":
             if value.text == "fast":
-                raise Error("ValueError: mojolearn core: this library is compiled for numeric mode "
+                _ = _refuse(validate, "ValueError: mojolearn core: this library is compiled for numeric mode "
                     + String(Int(GLOBAL_NUMERIC_MODE)) + " (1 identical, 0 fast), got 0 (numeric_mode='fast')")
-            raise Error(schema_format(p.enum_text, value, e.name))
+            else:
+                _ = _refuse(validate, schema_format(p.enum_text, value, e.name))
         return
     if p.reads == SCHEMA_DEVICE:
         if value.kind == SCHEMA_VALUE_TEXT:
@@ -182,21 +207,24 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
             elif value.text == "cpu":
                 device = DEVICE_CPU
             else:
-                raise Error(schema_format(p.enum_text, value, e.name))
+                _ = _refuse(validate, schema_format(p.enum_text, value, e.name))
         return
     if p.reads == SCHEMA_REFUSE_UNLESS_DEFAULT:
         if (p.refuse_truthy and _truthy(value)) or (not p.refuse_truthy and value.kind != SCHEMA_VALUE_NONE):
-            raise Error(schema_format(p.refuse_text, value, e.name))
+            _ = _refuse(validate, schema_format(p.refuse_text, value, e.name))
         return
     if p.reads == SCHEMA_MAX_LEAVES:
         if value.kind == SCHEMA_VALUE_NONE:
             _put(e, p, words, -1.0)
             return
         if value.kind == SCHEMA_VALUE_FLOAT and Float64(Int(value.number)) != value.number:
-            raise Error(schema_format(p.enum_text, value, e.name))
+            _ = _refuse(validate, schema_format(p.enum_text, value, e.name))
+            return
         var leaves = Int(value.number)
         if leaves != -1 and leaves <= 0:
-            raise Error(schema_format(p.low_text, SchemaValue(SCHEMA_VALUE_INT, Float64(leaves), String("")), e.name))
+            _ = _refuse(validate, schema_format(p.low_text, SchemaValue(SCHEMA_VALUE_INT, Float64(leaves), String("")),
+                e.name))
+            return
         _put(e, p, words, Float64(leaves))
         return
     if p.reads == SCHEMA_MAX_FEATURES:
@@ -211,26 +239,30 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
             elif value.text == "log2":
                 form = 2
             else:
-                raise Error(schema_format(p.enum_text, value, e.name))
+                _ = _refuse(validate, schema_format(p.enum_text, value, e.name))
+                return
         elif value.kind == SCHEMA_VALUE_INT:
             form = 3
             count = Int(value.number)
         elif value.kind != SCHEMA_VALUE_NONE:
             var f = value.number
             if not (f > 0.0 and f <= 1.0):
-                raise Error(schema_format(p.high_text, SchemaValue(SCHEMA_VALUE_FLOAT, f, String("")), e.name))
+                var shown = SchemaValue(SCHEMA_VALUE_FLOAT, f, value.text.copy())
+                _ = _refuse(validate, schema_format(p.high_text, shown, e.name))
+                return
             form = 4
             fraction = f
         words[p.index] = Float64(form)
         words[p.index + 1] = Float64(count)
         words[p.index + 2] = fraction
         return
-    raise Error("RuntimeError: mojolearn core: schema parameter " + p.name + " of " + e.name + " has reading "
-        + String(p.reads))
+    _ = _refuse(validate, "RuntimeError: mojolearn core: schema parameter " + p.name + " of " + e.name
+        + " has reading " + String(p.reads))
 
 
 def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> List[Int]:
-    """For each parameter, the index of its given value in `values` (-1: not given), after the key checks."""
+    """For each parameter, the index of its given value in `values` (-1: not given), after the key checks
+    (an unknown or repeated name: Python's construct-time words)."""
     var given = List[Int](length=len(e.params), fill=-1)
     for k in range(len(keys)):  # small-loop(the caller's named parameters, once per construction)
         var at = -1
@@ -249,12 +281,14 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
     return given^
 
 
-def _run(index: Int, keys: List[String], values: List[SchemaValue], only_given: Bool) raises -> SchemaPacked:
-    var e = schema_estimator(index)
-    var given = _given(e, keys, values)
+def _finals(e: SchemaEstimator, given: List[Int], values: List[SchemaValue]) -> List[SchemaValue]:
     var finals = List[SchemaValue](capacity=len(e.params))
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
         finals.append(values[given[j]].copy() if given[j] >= 0 else e.params[j].default_value.copy())
+    return finals^
+
+
+def _layout(e: SchemaEstimator) -> List[Float64]:
     var words = List[Float64](length=e.words + 3 * e.slot_count, fill=0.0)
     for i in range(len(e.fixed_index)):  # small-loop(the fixed words)
         words[e.fixed_index[i]] = e.fixed_value[i]
@@ -265,21 +299,49 @@ def _run(index: Int, keys: List[String], values: List[SchemaValue], only_given: 
             words[at] = bitcast[DType.float64](Int64(e.fixed_slot_value[i]))
             words[at + 1] = Float64(e.fixed_slot_value[i])
             words[at + 2] = 0.0
+    return words^
+
+
+def schema_check_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], stage: Int,
+                    c_path: Bool) raises:
+    """Check the GIVEN parameters of `stage` (-1: of every stage), in the door's order, with the door's texts.
+    A Python door calls it at each point where it raises today (once per stage, or once per parameter where it
+    reads Python lazily in between), on one `schema_estimator` it built once for the construction / fit."""
+    var given = _given(e, keys, values)
+    var finals = _finals(e, given, values)
+    var words = _layout(e)
     var device = DEVICE_CPU
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, in the door's order)
-        if only_given and given[j] < 0:
+        if given[j] < 0 or (stage >= 0 and e.params[j].stage != stage):
             continue
-        _param(e, e.params[j], finals[j], finals, words, device)
+        _param(e, e.params[j], finals[j], finals, words, device, True, c_path)
+
+
+def schema_check_stage(index: Int, stage: Int, keys: List[String], values: List[SchemaValue], c_path: Bool) raises:
+    """`schema_check_on` of estimator `index` (the C path at construction and at each fit stage)."""
+    var e = schema_estimator(index)
+    schema_check_on(e, keys, values, stage, c_path)
+
+
+def schema_check(index: Int, keys: List[String], values: List[SchemaValue]) raises:
+    """Check the given parameters of every stage (a Python door that calls it at its own stage point)."""
+    schema_check_stage(index, -1, keys, values, False)
+
+
+def schema_words(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
+    """The NEW words (and the device) from named values: PACKING NEVER REFUSES (only an unknown or repeated name,
+    which Python refuses at construction): a value its stage will refuse packs nothing. The C path packs at
+    construction (a member state needs its words then) and checks each later stage at fit."""
+    var e = schema_estimator(index)
+    var given = _given(e, keys, values)
+    var finals = _finals(e, given, values)
+    var words = _layout(e)
+    var device = DEVICE_CPU
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+        _param(e, e.params[j], finals[j], finals, words, device, False, False)
     return SchemaPacked(words^, device)
 
 
 def schema_pack(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
-    """The NEW words (and the device) of estimator `index` from named values (module note): every parameter,
-    given or defaulted, is checked in the door's order and packed."""
-    return _run(index, keys, values, False)
-
-
-def schema_check(index: Int, keys: List[String], values: List[SchemaValue]) raises:
-    """Check ONLY the given parameters, in the door's order, with the same texts (a Python door that reads
-    its parameters in stages, around Python-only work, calls it once per stage, so its refusal order holds)."""
-    _ = _run(index, keys, values, True)
+    """`schema_words` (the Python doors' name: they pack values they admitted already)."""
+    return schema_words(index, keys, values)

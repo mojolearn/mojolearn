@@ -34,7 +34,10 @@ from core.member_abi import (
     MEMBER_IMPORT_DONE,
 )
 from core.member_host_surface import member_host_defaults, member_host_shape
-from core.member_host_door import member_host_fit, member_host_apply
+from core.member_host_door import member_host_fit, member_host_apply, member_host_fit_named
+from core.member_schema import schema_check_stage, schema_words
+from core.member_schema_types import SCHEMA_STAGE_CONSTRUCT
+from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
 from core.member_route_resolve import member_route_host, member_route_refusal
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.member_schema import schema_find, schema_pack
@@ -132,6 +135,7 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
         var plan = _plan(family, DEVICE_CPU)
         var call = MemberCall(plan.route, state)
         _ = member_call(plan.member, MEMBER_OP_FREE, call)
+        capi_named_drop(state)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -182,7 +186,12 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # Admission (the estimator named by the kind's mask), FIT, then THE LIFETIME RULE: the caller's arrays
         # are borrowed for this call only, so a kind whose fitted state still reads them copies them now. One
         # copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
-        member_host_fit(plan, call)
+        # A state made BY NAME checks its fit stages here, where the Python fit raises them (one lookup per fit).
+        var named = capi_named_get(state)
+        if len(named) > 0:
+            member_host_fit_named(plan, call, named[0].index, named[0].keys, named[0].values)
+        else:
+            member_host_fit(plan, call)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -463,7 +472,10 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
                     return _arguments("mojolearn_estimator_new_named: " + named[i] + " is TEXT with no text")
                 text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
             values.append(SchemaValue(kind, number_words[i], text^))
-        var packed = schema_pack(index, named, values)
+        # ONE TIMING: only the construct stage refuses here (an unknown name, the constructor's checks); the
+        # words are packed without refusing; the fit stages are checked by mojolearn_member_fit.
+        schema_check_stage(index, SCHEMA_STAGE_CONSTRUCT, named, values, True)
+        var packed = schema_words(index, named, values)
         var e = schema_estimator(index)
         var plan = _plan(e.family, packed.device)
         var call = MemberCall(plan.route)
@@ -471,6 +483,7 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
         call.param_count = len(packed.words)
         _ = member_call(plan.member, MEMBER_OP_NEW, call)
         _ = len(packed.words)
+        capi_named_put(call.state, index, named, values)
         _put(family, e.family)
         _put(state, call.state)
         return CAPI_OK
