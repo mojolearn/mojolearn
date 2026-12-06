@@ -311,10 +311,38 @@ def _schema_words_count(words: _Words) -> Int:
     return want
 
 
-def _schema_settings(slot: _Slot, words: _Words):
-    """The schema form's settings and starts into the slot (once per NEW): the codes, n_init, warm_start, the
-    starts end to end (one allocation, one copy each), and whether the option route fits it (the Python door's
-    `_gmm_needs_ext`: covariance_type, init_params, n_init, warm_start, then any start)."""
+def _schema_starts(words: _Words, mut starts: List[Float32], mut shape: List[Int]):
+    """The schema form's given starts end to end (one allocation, one copy each) and per start [given, rows, cols],
+    read from the NEW words ONCE per NEW, BEFORE the store lock is taken (audit-p3-m-mix: the copy, k*d*d values for
+    a full precisions_init, ran under the process-wide store lock that every other mixture state's lookup takes)."""
+    var total = 0
+    shape = List[Int](length=9, fill=0)
+    for s in range(3):  # driver-loop: the three starts' headers
+        var at = _START_AT + 3 * s
+        if words[at] != 0.0:
+            shape[3 * s] = 1
+            shape[3 * s + 1] = Int(words[at + 1])
+            shape[3 * s + 2] = Int(words[at + 2])
+            total += Int(words[at + 1]) * Int(words[at + 2])
+    starts = List[Float32](length=total, fill=0.0)
+    var word = _SCHEMA_WORDS
+    var put = 0
+    for s in range(3):  # driver-loop: the given starts, in their order
+        if shape[3 * s] == 0:
+            continue
+        var count = shape[3 * s + 1] * shape[3 * s + 2]
+        if count > 0:
+            # the float32 values two per word (core/cluster_member_words.mojo `member_words_append_f32`): their bytes
+            unsafe_memcpy(dest=starts.unsafe_ptr() + put,
+                src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words) + 8 * word), count=count)
+        put += count
+        word += member_words_f32_slots(count)
+
+
+def _schema_settings(slot: _Slot, words: _Words, mut starts: List[Float32], mut shape: List[Int]):
+    """The schema form's settings into the slot (once per NEW, under the store lock): the codes, n_init, warm_start,
+    the starts `_schema_starts` read (MOVED in by swap, no copy), and whether the option route fits it (the Python
+    door's `_gmm_needs_ext`: covariance_type, init_params, n_init, warm_start, then any start)."""
     var code = Int(words[5])
     slot[].init_code = code
     slot[].init_name = _init_name(code)
@@ -322,35 +350,20 @@ def _schema_settings(slot: _Slot, words: _Words):
     slot[].covariance_name = _covariance_name(slot[].covariance_code)
     slot[].n_init = Int(words[7])
     slot[].warm_start = words[8] != 0.0
-    var total = 0
-    var any_start = False
-    slot[].start_shape = List[Int](length=9, fill=0)
-    for s in range(3):  # driver-loop: the three starts' headers
-        var at = _START_AT + 3 * s
-        if words[at] != 0.0:
-            any_start = True
-            slot[].start_shape[3 * s] = 1
-            slot[].start_shape[3 * s + 1] = Int(words[at + 1])
-            slot[].start_shape[3 * s + 2] = Int(words[at + 2])
-            total += Int(words[at + 1]) * Int(words[at + 2])
-    slot[].starts = List[Float32](length=total, fill=0.0)
-    var word = _SCHEMA_WORDS
-    var put = 0
-    for s in range(3):  # driver-loop: the given starts, in their order
-        if slot[].start_shape[3 * s] == 0:
-            continue
-        var count = slot[].start_shape[3 * s + 1] * slot[].start_shape[3 * s + 2]
-        if count > 0:
-            # the float32 values two per word (core/cluster_member_words.mojo `member_words_append_f32`): their bytes
-            unsafe_memcpy(dest=slot[].starts.unsafe_ptr() + put,
-                src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words) + 8 * word), count=count)
-        put += count
-        word += member_words_f32_slots(count)
+    var any_start = shape[0] != 0 or shape[3] != 0 or shape[6] != 0
+    swap(slot[].starts, starts)
+    swap(slot[].start_shape, shape)
     slot[].ext = (slot[].covariance_code != 0 or code == 2 or code == 3 or slot[].n_init != 1 or slot[].warm_start
                   or any_start)
 
 
 def _mint(words: _Words, count: Int) raises -> Int:
+    # THE SCHEMA FORM's starts are read before the lock (audit-p3-m-mix: `_schema_starts`); the door form: none
+    var starts = List[Float32]()
+    var start_shape = List[Int]()
+    var schema_form = _schema_form(words, count)
+    if schema_form:
+        _schema_starts(words, starts, start_shape)
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
@@ -383,12 +396,12 @@ def _mint(words: _Words, count: Int) raises -> Int:
         slot[].starts = List[Float32]()
         slot[].start_shape = List[Int]()
         slot[].inner = 0
-        if _schema_form(words, count):
+        if schema_form:
             # THE SCHEMA FORM (lane P3-M-MIX): random_state None is -1 (the fit's seed 0, `_seed`)
             if slot[].seed < 0:
                 slot[].seed_none = True
                 slot[].seed = 0
-            _schema_settings(slot, words)
+            _schema_settings(slot, words, starts, start_shape)
         elif words[5] < 0.0:
             # A name outside the two the entry runs: its bytes (word 6 the
             # count), handed to the entry by name, which refuses it in its words.
