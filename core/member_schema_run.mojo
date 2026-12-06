@@ -33,7 +33,10 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS,
 )
 from core.member_host_surface import member_host_shape
-from core.member_host_door import MEMBER_LAYOUT_COLUMN_MAJOR
+# the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
+# this module imports no door (lane W1C-CORE: the host door now calls this module for get_feature_names_out and the
+# per-state attribute shape; a door import here would make the two modules import each other)
+from core.result_store import RESULT_LAYOUT_COLUMN_MAJOR as MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SchemaAttribute, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_BLOCK_AT,
