@@ -180,6 +180,12 @@ static void p3digest_properties(void) {
     if (p3digest_x_fit(MOJOLEARN_EST_STANDARDSCALER, NULL, NULL, x, s1)
         && p3digest_x_fit(MOJOLEARN_EST_STANDARDSCALER, NULL, NULL, x2, s2))
         CHECK(strcmp(s1, s2) != 0, "StandardScaler on X and on 2 X share the digest %s", s1);
+    /* nothing of the device is hashed (audit-p3-m-digest): device= this column's own name and device=None (the
+       library's column) are the same model, so one digest; the cross-column half is the GPU column's stored rows */
+    char sd[65];
+    if (s1[0] && p3digest_x_fit(MOJOLEARN_EST_STANDARDSCALER, "device",
+                                column_device == MOJOLEARN_DEVICE_CPU ? "cpu" : "gpu", x, sd))
+        CHECK(!strcmp(s1, sd), "StandardScaler with device=None %s and with the column's device %s", s1, sd);
     /* TEXT labels: served; the same codes under other texts are another model (its classes_ differ) */
     if (p3digest_text_fit("a", "b", x, ab) && p3digest_text_fit("c", "d", x, cd))
         CHECK(strcmp(ab, cd) != 0, "a fit on labels a / b and one on c / d share the digest %s", ab);
@@ -233,6 +239,9 @@ static void smoke_p3digest(void) {
                                          &state));
         OK(mojolearn_member_fit(family, state, x, P3D_N, P3D_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+        REFUSED(mojolearn_member_digest(family, state, text, 65, &length), "a fast state's digest");
+        EXPECT_TEXT("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so "
+                    "a fast model has no digest");
         REFUSED(mojolearn_member_training_digest(family, state, text, 65, &length), "a fast state's training digest");
         EXPECT_TEXT("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so "
                     "a fast model has no digest");
