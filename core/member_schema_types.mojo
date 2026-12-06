@@ -371,11 +371,11 @@ struct SchemaValue(Copyable, Movable):
     # a TEXTS value (C MOJOLEARN_VALUE_TEXTS): kind SCHEMA_VALUE_TEXT, `text` the items joined by "\x1f" (the joined
     # form every TEXT-list reader takes) and `texts` the items; empty for every other value
     var texts: List[String]
-    # THE LENT FORM (decision (q), capi MOJOLEARN_VALUE_LENT; lane W2-CORE): an ARRAY / INTEGERS / DATETIMES value whose
-    # `lent_count` elements of `lent_dtype` (MEMBER_F64 / MEMBER_I64) at `lent_data` the adapter keeps alive for the
-    # state's life. DECLARED, not yet TAKEN by the reader in this pass (every reading reads `numbers`): the C library
-    # decodes a lent value as a copy until the reader, the record and the members read the lent words in place (the
-    # owed design: W2-CORE's RESULT). 0 / -1 / 0: not lent
+    # THE LENT FORM (decision (q), capi MOJOLEARN_VALUE_LENT; declared by lane W2-CORE, TAKEN by lane LENT: the design
+    # and every reading are core/member_lent.mojo's): an ARRAY value whose `lent_count` float64 elements (`lent_dtype`
+    # MEMBER_F64), `cols` columns, are at the caller's `lent_data`, which the adapter keeps alive for the state's life;
+    # `numbers` and `exact` are EMPTY (a copy of the value copies these words only). Read through `lent_len` /
+    # `lent_f64_ptr`, never `numbers`. 0 / -1 / 0: not lent (the value OWNS its elements: the one owner flag)
     var lent_data: Int
     var lent_dtype: Int
     var lent_count: Int

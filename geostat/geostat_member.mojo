@@ -84,6 +84,7 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import entry_ref_call
 from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
+from core.member_lent import member_matrix_slots, member_matrix_take_f32  # lane LENT: a lent model array
 from geostat.native_abi import GEOSTAT_OP_DEVICE_RUN
 from geostat.run import (
     Words, ModelWords, FitRequest, EvalRequest, ExpFitRequest, PrepRequest, FactorRequest, PredictRequest,
@@ -754,10 +755,13 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
         var c = Int(words[h + 2]) if g else 0
         var take = List[Float32]()
         if g and r * c > 0:
-            if tail + member_words_f32_slots(r * c) > count:
+            # lane LENT (core/member_lent.mojo): a LENT array (given word 2.0) is one address word, converted to this
+            # member's float32 form ONCE here from the caller's memory; a packed one as before
+            var slots = member_matrix_slots(words[h], r * c)
+            if tail + slots > count:
                 raise Error("member ABI: a kriging member's array words end before its headers say")
-            take = member_words_take_f32(Int(words), tail, r * c)
-            tail += member_words_f32_slots(r * c)
+            take = member_matrix_take_f32(Int(words), words[h], tail, r * c)
+            tail += slots
         arrays.append(take^)
         rows.append(r)
         cols.append(c)

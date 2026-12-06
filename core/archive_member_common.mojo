@@ -48,6 +48,7 @@ from core.native_archive_write import (
     archive_append, archive_uint, archive_owned, archive_unicode,
 )
 from core.member_labels import MEMBER_LABELS_TEXT
+from core.member_lent import lent_owned  # lane LENT: the save reads a lent view into owned bytes
 from core.member_host_surface import member_host_shape
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE,
@@ -328,7 +329,8 @@ def archive_named_value(record: MemberSchemaRecord, name: String) raises -> Sche
     """The value the state was made with for parameter `name` (its schema default when not given)."""
     for k in range(len(record.keys)):  # small-loop(the named values of one state, once per save)
         if record.keys[k] == name:
-            return record.values[k].copy()
+            # SAVE writes the bytes (lane LENT): a LENT view is read into an owned value here; a loaded state owns it
+            return lent_owned(record.values[k])
     ref e = schema_estimator_ref(record.index)[]
     for p in range(len(e.params)):  # small-loop(the estimator's parameters, once per save)
         if e.params[p].name == name:

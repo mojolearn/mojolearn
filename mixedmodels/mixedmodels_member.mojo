@@ -85,6 +85,7 @@ from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
 from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
 from core.cluster_member_words import member_words_byte_slots
+from core.member_lent import member_tail_count, member_tail_slots, member_tail_lent, member_tail_address  # lane LENT
 from mixedmodels.common import F64P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_normal_quantile
 from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE
 from mixedmodels.plan import (
@@ -290,7 +291,9 @@ def _mint(words: F64P, count: Int, kind: Int) raises -> Int:
         slot[].kind = kind
         var params = List[Float64](unsafe_uninit_length=count)
         if count > 0:
-            unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)  # the NEW words, data included: one copy
+            # the NEW words, data included: one copy; a LENT array's data is not in them (one address word: lane LENT,
+            # read in the caller's memory at every fit and predict, core/member_lent.mojo)
+            unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
         slot[].params = params^
         _empty_blocks(slot)
         return slot[].generation * _INDEX_SPAN + index + 1
@@ -333,7 +336,9 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
 struct _Arr(ImplicitlyCopyable, Movable):
     """One constructor array in the NEW words: given (not None), its first word, its rows and columns (a vector: n x
     1; `matrix` False), as the doors' `mm_vec` / `mm_mat` see it. `form`: the groups' MM_GROUPS_* (a numeric array:
-    MM_GROUPS_F64); `bytes` the byte count of TEXT labels."""
+    MM_GROUPS_F64); `bytes` the byte count of TEXT labels. `address` where its elements are (lane LENT): word `start`
+    of the state's words, or the caller's memory of a LENT array (core/member_lent.mojo: read in place, no copy);
+    resolved once per fit / predict by `_arrays`, read by `_ptr` (0 for a method keyword's array: `start` is read)."""
     var given: Bool
     var start: Int
     var rows: Int
@@ -341,6 +346,7 @@ struct _Arr(ImplicitlyCopyable, Movable):
     var matrix: Bool
     var form: Int
     var bytes: Int
+    var address: Int
 
 
 def _order(kind: Int) -> List[Int]:
@@ -355,16 +361,19 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
     if len(w) < MM_HEAD:
         raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(MM_HEAD) + " NEW words and its "
             + "arrays' values")
-    var found = List[_Arr](length=MM_ARRAYS, fill=_Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0))
+    var found = List[_Arr](length=MM_ARRAYS, fill=_Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0, 0))
     var at = MM_HEAD
     var order = _order(kind)
+    var words = Int(w.unsafe_ptr())
     for i in range(len(order)):  # small-loop(the arrays of one model: at most six)
         var a = order[i]
         var base = MM_ARRAY_BASE + 3 * a
         if w[base] == 0.0:
             continue
         var form = Int(w[base]) if a == MM_A_GROUPS else MM_GROUPS_F64
-        var count = Int(w[base + 1])
+        # lane LENT (core/member_lent.mojo): a negative count word is a LENT array, one tail word its address
+        var count_word = w[base + 1]
+        var count = member_tail_count(count_word)
         if form == MM_GROUPS_TEXT:
             # TEXT labels (the groups hook, mixedmodels/mixedmodels_schema.mojo): `count` labels in `bytes` bytes, each
             # NUL-ended, eight per word
@@ -372,7 +381,7 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
             var slots = member_words_byte_slots(nbytes)
             if count < 0 or nbytes < count or at + slots > len(w):
                 raise Error("member ABI: the " + _kind_name(kind) + " member's group labels overrun its NEW words")
-            found[a] = _Arr(True, at, count, 1, False, form, nbytes)
+            found[a] = _Arr(True, at, count, 1, False, form, nbytes, words + 8 * at)
             at += slots
             continue
         if form != MM_GROUPS_F64 and form != MM_GROUPS_I64:
@@ -382,16 +391,20 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
         var matrix = cols > 0
         var width = cols if matrix else 1
         var rows = count // width if width > 0 else 0
-        if count < 0 or at + count > len(w) or rows * width != count:
+        var slots = member_tail_slots(count_word)  # its elements, or one address word (lane LENT)
+        if count < 0 or at + slots > len(w) or rows * width != count:
             raise Error("member ABI: the " + _kind_name(kind) + " member's array " + String(a) + " overruns its NEW words")
-        found[a] = _Arr(True, at, rows, width, matrix, form, 0)
-        at += count
+        if member_tail_lent(count_word) and (form != MM_GROUPS_F64 or count == 0):
+            raise Error("member ABI: the " + _kind_name(kind) + " member's lent array " + String(a) + " is not float64")
+        found[a] = _Arr(True, at, rows, width, matrix, form, 0, member_tail_address(words, count_word, at))
+        at += slots
     return found^
 
 
 @always_inline
-def _ptr(w: List[Float64], at: Int) -> F64P:
-    return F64P(unsafe_from_address=Int(w.unsafe_ptr()) + 8 * at)
+def _ptr(w: List[Float64], a: _Arr) -> F64P:
+    """Where array `a`'s elements are (lane LENT: the state's words, or the caller's memory of a lent array)."""
+    return F64P(unsafe_from_address=a.address)
 
 
 def _vec(w: List[Float64], a: _Arr, who: String, name: String) raises:
@@ -399,13 +412,13 @@ def _vec(w: List[Float64], a: _Arr, who: String, name: String) raises:
     finite."""
     if a.matrix and a.cols != 1:
         raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
-    if not host_all_finite_f64(_ptr(w, a.start), a.rows):
+    if not host_all_finite_f64(_ptr(w, a), a.rows):
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
 
 
 def _mat(w: List[Float64], a: _Arr, who: String, name: String) raises:
     """The door's `mm_mat` (:55-67): finite (a vector is one column)."""
-    if not host_all_finite_f64(_ptr(w, a.start), a.rows * a.cols):
+    if not host_all_finite_f64(_ptr(w, a), a.rows * a.cols):
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
 
 
@@ -431,7 +444,7 @@ def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
         raise Error("ValueError: " + who + ": groups is required")
     if a.form == MM_GROUPS_TEXT:
         var count = a.rows
-        var first = Int(_ptr(w, a.start))
+        var first = Int(_ptr(w, a))
         # the hook packed exactly `count` NUL-ended labels in `bytes`; a state made from raw words is refused here
         # rather than read past its words (one scan of the bytes, once per fit)
         var nuls = 0
@@ -462,7 +475,7 @@ def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
     var k = 0
     if count > 0:
         # the encoder's dtype code: 1 float64, 3 int64 (core/member_labels.mojo `_label_code`)
-        var request = LabelsPrepareRequest(Int(_ptr(w, a.start)), Int(wide.unsafe_ptr()), Int(codes.unsafe_ptr()), 0,
+        var request = LabelsPrepareRequest(Int(_ptr(w, a)), Int(wide.unsafe_ptr()), Int(codes.unsafe_ptr()), 0,
                                            3 if integers else 1, count, 0, 0)
         try:
             k = labels_prepare_targets[LabelsHostKernels](request)
@@ -494,7 +507,7 @@ def _option_tail(call: _CallPtr, head: Int, given_at: Int, order: List[Int]) -> 
     """The array keyword whose (given, count, columns) words start at `given_at`: its values follow the option words
     (`head` of them) after the earlier array keywords' values in `order` (their given words)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0:
-        return _Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0)
+        return _Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0, 0)
     var words = F64P(unsafe_from_address=call[].params)
     var at = head
     for i in range(len(order)):  # small-loop(the array keywords of one method: at most three)
@@ -505,9 +518,9 @@ def _option_tail(call: _CallPtr, head: Int, given_at: Int, order: List[Int]) -> 
         var cols = Int(words[g + 2])
         var width = cols if cols > 0 else 1
         if g == given_at:
-            return _Arr(True, at, count // width, width, cols > 0, MM_GROUPS_F64, 0)
+            return _Arr(True, at, count // width, width, cols > 0, MM_GROUPS_F64, 0, call[].params + 8 * at)
         at += count
-    return _Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0)
+    return _Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0, 0)
 
 
 def _set(slot: _SlotPtr, k: Int, var values: List[Float64], rows: Int, cols: Int):
@@ -607,7 +620,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: GEE: there must be more rows (" + String(n) + ") than ddof_scale (" + String(ddof)
             + ")")
     var scaling = _option(call, _GEE_SCALING, 1.0)
-    if mm_endog_bad(_ptr(w, ya.start), n, family, False):
+    if mm_endog_bad(_ptr(w, ya), n, family, False):
         raise Error("ValueError: GEE: endog must be in [0, 1] for the binomial family and non-negative for the "
             + "Poisson family")
     # RUN: GEE_FIT on the route's table (the door's words, :139-174)
@@ -620,12 +633,12 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     var scalars = List[Float64](length=3, fill=0.0)
     var counts = List[Int](length=2, fill=0)
     var addresses = List[Int](length=GA_LEN, fill=0)
-    addresses[GA_Y] = Int(_ptr(w, ya.start))
-    addresses[GA_X] = Int(_ptr(w, xa.start))
-    addresses[GA_OFF] = Int(_ptr(w, oa.start)) if oa.given else dummy
-    addresses[GA_EXPOSURE] = Int(_ptr(w, ea.start)) if ea.given else dummy
+    addresses[GA_Y] = Int(_ptr(w, ya))
+    addresses[GA_X] = Int(_ptr(w, xa))
+    addresses[GA_OFF] = Int(_ptr(w, oa)) if oa.given else dummy
+    addresses[GA_EXPOSURE] = Int(_ptr(w, ea)) if ea.given else dummy
     addresses[GA_CODES] = Int(groups.codes.unsafe_ptr())
-    addresses[GA_TIME] = Int(_ptr(w, ta.start)) if ta.given else dummy
+    addresses[GA_TIME] = Int(_ptr(w, ta)) if ta.given else dummy
     addresses[GA_BETA0] = Int(beta0.unsafe_ptr())
     addresses[GA_PARAMS] = Int(params.unsafe_ptr())
     addresses[GA_ROBUST] = Int(cov_robust.unsafe_ptr())
@@ -715,7 +728,7 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
                 + " endog values")
         if za.cols < 1:
             raise Error("ValueError: " + who + ": exog_re must have at least one column")
-        z_address = Int(_ptr(w, za.start))
+        z_address = Int(_ptr(w, za))
         q = za.cols
     var p = xa.cols
     var groups = _groups(w, arr[MM_A_GROUPS], n, who)
@@ -729,7 +742,7 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
         maxiter = Int(_option(call, _GLMM_MAXITER, 1000.0))
         xatol = _option(call, _GLMM_XATOL, 1e-06)
         fatol = _option(call, _GLMM_FATOL, 1e-08)
-        if mm_endog_bad(_ptr(w, ya.start), n, family, True):
+        if mm_endog_bad(_ptr(w, ya), n, family, True):
             raise Error("ValueError: MixedGLM: endog must hold 0 and 1 for the binomial family and non-negative "
                 + "integers for the Poisson family")
     else:
@@ -754,8 +767,8 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     var scalars = List[Float64](length=2, fill=0.0)
     var counts = List[Int](length=3, fill=0)
     var addresses = List[Int](length=LA_LEN, fill=0)
-    addresses[LA_Y] = Int(_ptr(w, ya.start))
-    addresses[LA_X] = Int(_ptr(w, xa.start))
+    addresses[LA_Y] = Int(_ptr(w, ya))
+    addresses[LA_X] = Int(_ptr(w, xa))
     addresses[LA_Z] = z_address
     addresses[LA_CODES] = Int(groups.codes.unsafe_ptr())
     addresses[LA_FE] = Int(fe.unsafe_ptr())
@@ -887,7 +900,7 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: predict: exog has " + String(xa.cols) + " columns for " + String(p)
                 + " coefficients")
         n = xa.rows
-        x_address = Int(_ptr(w, xa.start))
+        x_address = Int(_ptr(w, xa))
         if kind == MM_KIND_GEE:
             var oa = arr[MM_A_OFFSET]
             if oa.given:
@@ -896,7 +909,7 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
                     raise Error("ValueError: predict: offset has " + String(oa.rows) + " values for " + String(n)
                         + " rows")
                 has_offset = True
-                off_address = Int(_ptr(w, oa.start))
+                off_address = Int(_ptr(w, oa))
             var ea = arr[MM_A_EXPOSURE]
             if ea.given:
                 _vec(w, ea, who, "exposure")
@@ -904,7 +917,7 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
                     raise Error("ValueError: predict: exposure has " + String(ea.rows) + " values for " + String(n)
                         + " rows")
                 has_exposure = True
-                exp_address = Int(_ptr(w, ea.start))
+                exp_address = Int(_ptr(w, ea))
     else:
         var xp = F64P(unsafe_from_address=call[].params + 8 * xg.start)
         if not host_all_finite_f64(xp, xg.rows * xg.cols):
