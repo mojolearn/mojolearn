@@ -584,12 +584,22 @@ int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
                               void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype,
                               int64_t flags, double *value);
 
-/* The output of `op` for this fitted state before allocating it: *out_cols the columns per row
- * (rows = the x rows of the call), *out_dtype its MOJOLEARN_DTYPE_* (-1: the member does not say; the
- * family's documented dtype holds; a classifier fitted on numeric labels: PREDICT's labels' dtype, float64 or
- * int64). features / targets: the x and y widths of the coming call. */
-int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int64_t features,
-                                 int64_t targets, int64_t *out_cols, int64_t *out_dtype);
+/* THE TWO-CALL PROTOCOL (ask, allocate, call). ASK: the output of `op` with the coming call's `flags` (its query + 1
+ * and MOJOLEARN_X_STEPS(t), exactly as mojolearn_member_call / _call_named take them) for `rows` x `features` X and
+ * `targets` y columns: *out_rows its rows, *out_cols its columns per row, *out_dtype its MOJOLEARN_DTYPE_* (-1: the
+ * member does not say; the family's documented dtype holds; a classifier fitted on numeric labels: PREDICT's labels'
+ * dtype, float64 or int64; on TEXT labels: int32, the class index). ALLOCATE out_rows x out_cols of that dtype (or
+ * another the call converts to, "DTYPES"). CALL with that dst. A QUERY method is sized by its schema rule: the base
+ * operation's size when its shape is the base method's (predict_log_proba as predict_proba), one float64 for a score
+ * query; a query whose shape names a size the inputs do not give (kneighbors' k, sample's n_samples) and a method
+ * without X are REFUSED in words, never answered with the base operation's width. A FIT OUTPUT (fit_transform,
+ * fit_predict) is asked of the UNFITTED state with op = the fit's fit_output: the member answers from its constructor
+ * words where it can (KMeans' n_clusters), else refuses in its words (c_pending: that member's OUTPUTS reads its
+ * fitted state only; the fix is in the member, not a RESULT form: this ask is the one mechanism). ABI 9 amended (lane
+ * P3-W1B: flags, rows, *out_rows added). out_rows and out_dtype may be NULL; out_cols may not. */
+int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t rows,
+                                 int64_t features, int64_t targets, int64_t *out_rows, int64_t *out_cols,
+                                 int64_t *out_dtype);
 
 /* A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients
  * MOJOLEARN_BLOCK_COEF): *rows, *cols, *dtype receive its shape; with dst != NULL the block is COPIED

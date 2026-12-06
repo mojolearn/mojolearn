@@ -208,6 +208,10 @@ comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: scor
 # and the door copies them, once, into a RESULT the core owns (core/member_host_door.mojo `member_host_call`: the
 # result store's `ResultArray`s, core/result_store.mojo), read by name
 comptime SCHEMA_OUTPUT_RESULT = 3
+# How a query method's output is sized before its call (SchemaMethod.size_rule; lane P3-W1B, mojolearn_member_outputs)
+comptime SCHEMA_SIZE_UNKNOWN = -1   # its shape names a symbol the inputs do not give (kneighbors' k, sample's s)
+comptime SCHEMA_SIZE_BASE = 0       # the base operation's method's shape (predict_log_proba: predict_proba's)
+comptime SCHEMA_SIZE_SCALAR = 1     # one number (a score query)
 #: ABI 9's text dtype (C_LIBRARY_PASS3_SPEC.md 2.6: MOJOLEARN_DTYPE_TEXT 5): UTF-8 values, each ended by a NUL byte
 comptime SCHEMA_DTYPE_TEXT = 5
 comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
@@ -870,6 +874,12 @@ struct SchemaMethod(Copyable, Movable):
     var out_dtypes: List[Int]  # MEMBER_* (SCHEMA_DTYPE_TEXT for a text output)
     var out_ranks: List[Int]   # 0 scalar, 1 vector, 2 matrix
     var out_blocks: List[Int]  # a RESULT output's export block (-1: a dst output)
+    # lane P3-W1B: how a QUERY method's output is sized before the call (mojolearn_member_outputs with the query's
+    # flags): SCHEMA_SIZE_BASE (the same shape as the base operation's method: predict_log_proba as predict_proba),
+    # SCHEMA_SIZE_SCALAR (one number), SCHEMA_SIZE_UNKNOWN (a shape the inputs do not give: refused in words, the
+    # caller sizes it from the call's RESULT or the method waits for its member). Written by the generator for query
+    # methods only; read once per sizing call
+    var size_rule: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -891,6 +901,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_dtypes = List[Int]()
         self.out_ranks = List[Int]()
         self.out_blocks = List[Int]()
+        self.size_rule = SCHEMA_SIZE_UNKNOWN
 
 
 struct SchemaAttribute(Copyable, Movable):

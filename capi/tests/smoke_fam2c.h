@@ -57,7 +57,7 @@ static int64_t fam2c_apply(int64_t family, int64_t state, int64_t op, void *dst,
 
 static int64_t fam2c_cols(int64_t family, int64_t state, int64_t op, const char *what) {
     int64_t cols = -1, dtype = -2;
-    OK(mojolearn_member_outputs(family, state, op, FAM2C_D, 0, &cols, &dtype));
+    OK(mojolearn_member_outputs(family, state, op, 0, 0, FAM2C_D, 0, NULL, &cols, &dtype));
     CHECK(cols >= 1 && cols <= 16, "%s: %lld output columns", what, (long long)cols);
     return cols >= 1 && cols <= 16 ? cols : 1;
 }

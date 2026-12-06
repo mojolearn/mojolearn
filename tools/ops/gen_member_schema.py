@@ -3106,7 +3106,34 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.out_dtypes.append(%d)" % (k, dtype))
         out.append("    m%d.out_ranks.append(%d)" % (k, rank))
         out.append("    m%d.out_blocks.append(%d)" % (k, block))
+    if m.get("query") is not None:
+        out.append("    m%d.size_rule = %d" % (k, query_size_rule(e, m)))
     return out
+
+
+SIZE_UNKNOWN, SIZE_BASE, SIZE_SCALAR = -1, 0, 1  # core/member_schema_types.mojo SCHEMA_SIZE_* (lane P3-W1B)
+SHAPE_RE = re.compile(r"\[([^\]]*)\]")
+
+
+def query_size_rule(e, m):
+    """How a QUERY method's output is sized before its call (mojolearn_member_outputs with the query's flags; lane
+    P3-W1B): SIZE_SCALAR for an output with no shape (a score query's float64), SIZE_BASE when its shape is the base
+    method's (the method of the same op with no query: predict_log_proba "[n,c]" as predict_proba "[n,c]"; the member's
+    OUTPUTS of the base op then answers it), else SIZE_UNKNOWN (a symbol the inputs do not give: kneighbors' k,
+    sample's s; the C library refuses to size it in words). Several outputs or a RESULT: SIZE_UNKNOWN."""
+    output = m.get("output")
+    if not isinstance(output, str) or "outputs" in m:
+        return SIZE_UNKNOWN
+    shape = SHAPE_RE.search(output)
+    if shape is None:
+        return SIZE_SCALAR
+    for b in e.get("methods", []):
+        if b is m or b.get("query") is not None or b.get("op") != m.get("op"):
+            continue
+        base = SHAPE_RE.search(b.get("output") or "") if isinstance(b.get("output"), str) else None
+        if base is not None and base.group(1).replace(" ", "") == shape.group(1).replace(" ", ""):
+            return SIZE_BASE
+    return SIZE_UNKNOWN
 
 
 def dispatch_lines(finishes, hooks):

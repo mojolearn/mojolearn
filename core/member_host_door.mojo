@@ -151,7 +151,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
     SCHEMA_SCORE_R2,
     SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_ESTIMATOR, SCHEMA_PARAM_GRID,
-    SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER,
+    SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
 )
 from core.member_schema_table import schema_estimator
 from core.member_schema_text import schema_repr_text
@@ -1236,6 +1236,42 @@ def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     if operation == MEMBER_OP_PREDICT and state != 0 and _labelled(record):
         answer[1] = record.labels[0].output_dtype()  # TEXT labels: the class index, int32 (lane P3-W1B)
     return answer^
+
+
+def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
+                              rows: Int, features: Int, targets: Int) raises -> List[Int]:
+    """[rows, columns, dtype] of the output of (`operation`, `query`: -1 none) for a coming call of `rows` X rows,
+    `features` X columns and `targets` y columns: THE SIZING OF THE TWO-CALL PROTOCOL (ask, allocate, call; lane
+    P3-W1B, mojolearn_member_outputs). A plain method: `member_host_outputs` (the member's OUTPUTS, which an unfitted
+    state answers where the member reads its NEW words: KMeans' fit_transform width) and the call's rows. A QUERY
+    method (a state made by name): its schema method's `size_rule`: SCHEMA_SIZE_SCALAR one float64; SCHEMA_SIZE_BASE
+    the base operation's sizing (predict_log_proba as predict_proba); any other is refused in words, never answered
+    with the base operation's width (kneighbors' k columns are not predict's). A method without X (its rows come from
+    its keywords) is refused in words likewise. Once per sizing call; nothing here runs on a fit or a call."""
+    if query >= 0 or (len(record.no_x_ops) > 0 and record.no_x(operation, query)):
+        if not record.named():
+            raise Error("ValueError: mojolearn core C API: a query method is sized by the schema: make the state by "
+                + "name (mojolearn_estimator_new_named)")
+        var e = schema_estimator(record.index)
+        var rule = -1
+        var name = String("")
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per sizing call)
+            if e.methods[i].op == operation and e.methods[i].query == query:
+                rule = e.methods[i].size_rule if query >= 0 else -1
+                name = e.methods[i].name.copy()
+        if name.byte_length() == 0:
+            raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
+                + " and query " + String(query))
+        if rule == SCHEMA_SIZE_SCALAR:
+            var scalar: List[Int] = [1, 1, MEMBER_F64]
+            return scalar^
+        if rule != SCHEMA_SIZE_BASE:
+            raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " is not "
+                + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
+                + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
+    var answer = member_host_outputs(plan, record, state, operation, features, targets)
+    var sized: List[Int] = [rows, answer[0], answer[1]]
+    return sized^
 
 
 # lane CAPI-STATE: `member_host_release` (forget a state's fit at an IMPORT) and `member_host_free` (forget its labels

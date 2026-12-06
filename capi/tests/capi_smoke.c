@@ -101,8 +101,12 @@ static void scaler_case(void) {
     OK(mojolearn_member_fit(MOJOLEARN_FAMILY_SCALER, state, x, SN, SD, MOJOLEARN_DTYPE_F32,
                             NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     int64_t cols = -1, dtype = -2;
-    OK(mojolearn_member_outputs(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, SD, 0, &cols, &dtype));
+    int64_t out_rows = -1;
+    OK(mojolearn_member_outputs(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, 0, SN, SD, 0, &out_rows, &cols,
+                                &dtype));
     CHECK(cols == SD, "StandardScaler transform width %lld", (long long)cols);
+    /* the two-call protocol (lane P3-W1B): a row-wise output has the call's rows */
+    CHECK(out_rows == SN, "StandardScaler transform rows %lld (expected the call's %d)", (long long)out_rows, SN);
     OK(mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD, MOJOLEARN_DTYPE_F32,
                              NULL, 0, 0, 0, NULL, 0, 0, dst, SN, SD, MOJOLEARN_DTYPE_F32, 0, NULL));
     for (int j = 0; j < SD; j++) {
@@ -804,7 +808,7 @@ static void core_admit_case(void) {
                             MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL,
                             NULL, NULL));
     int64_t oc = -1, od = -2;
-    OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, d, 0, &oc, &od));
+    OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 0, 0, d, 0, NULL, &oc, &od));
     CHECK(oc == 1 && od == MOJOLEARN_DTYPE_F64, "labelled RandomForestClassifier predict: %lld cols dtype %lld",
           (long long)oc, (long long)od);
     double got[2] = {0, 0};
@@ -990,7 +994,7 @@ static void core_admit_case(void) {
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, rx, 4, 2, MOJOLEARN_DTYPE_F32, ry, 4, 2, MOJOLEARN_DTYPE_F32, NULL, 0,
                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 2, 2, &oc, &od));
+        OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 0, 0, 2, 2, NULL, &oc, &od));
         CHECK(oc == 2, "multi-target Ridge predict width %lld (expected 2)", (long long)oc);
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, rq, 1, 2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, rp, 1,
                                  2, MOJOLEARN_DTYPE_F32, 0, NULL));
@@ -1258,7 +1262,8 @@ static void conformance_case(void) {
                                     k->targets, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, fit.x_flags, 0, NULL, 0,
                                     0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
             int64_t oc = -1, od = -1;
-            OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, fit.x_cols, k->targets, &oc, &od));
+            OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 0, 0, fit.x_cols, k->targets, NULL, &oc,
+                                        &od));
             CHECK(oc == k->targets, "%s predict width %lld (expected %lld)", k->estimator, (long long)oc,
                   (long long)k->targets);
         }

@@ -165,7 +165,7 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
         void *dst = NULL;
         if (output == MOJOLEARN_OUTPUT_ROWS) {
             int64_t odt = -1;
-            int64_t rc = mojolearn_member_outputs(family, state, asked, in_cols, y_rows ? 1 : 0, &width, &odt);
+            int64_t rc = mojolearn_member_outputs(family, state, asked, 0, 0, in_cols, y_rows ? 1 : 0, NULL, &width, &odt);
             if (rc != 0) {
                 CHECK(fam2e_has(last_error(), "is not served yet"), "%s.%s outputs refused: %s", est, name, last_error());
                 continue;

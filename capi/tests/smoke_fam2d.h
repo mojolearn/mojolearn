@@ -118,7 +118,7 @@ static void fam2d_methods(const char *est, int64_t family, int64_t state, const 
         void *dst = NULL;
         char sizing[512] = "";
         if (out == MOJOLEARN_OUTPUT_ROWS) {
-            if (mojolearn_member_outputs(family, state, probe, FAM2D_COLS, 0, &cols, &odt) == 0) {
+            if (mojolearn_member_outputs(family, state, probe, 0, 0, FAM2D_COLS, 0, NULL, &cols, &odt) == 0) {
                 if (cols < 1) cols = 1;
                 /* the destination in the element type the member answers (int32 class codes and cluster ids, int64
                  * outlier labels, float32 values); a member that does not say (-1) gets float64 (below) */

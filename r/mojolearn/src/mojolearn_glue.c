@@ -657,8 +657,11 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_, SE
                                                 y_dtype, w, nw, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, flags, &value));
         return Rf_ScalarReal(value);
     }
-    int64_t out_cols = 0, out_dtype = -1;
-    ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, cols, 0, &out_cols, &out_dtype));
+    int64_t out_rows = 0, out_cols = 0, out_dtype = -1;
+    /* ABI 9 amended (lane P3-W1B): the call's flags size a query method by its own rule (refused in words when the
+       inputs do not size it), never by its base operation's width */
+    ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, rows, cols, 0, &out_rows, &out_cols,
+                                                 &out_dtype));
     if (out_dtype < 0) out_dtype = MOJOLEARN_DTYPE_F32;
     void *dst = NULL;
     int64_t dst_dtype = 0;
