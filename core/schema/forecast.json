@@ -11,6 +11,7 @@
       "python": "bindings/mojolearn/_arima_impl.py",
       "doc": "Batched ARIMA and seasonal ARIMA fitted by maximum likelihood.",
       "signature": ["order", "*", "seasonal_order", "trend", "method", "maxiter", "verbose", "output_type", "numeric_mode", "device"],
+      "fit_flag": "core/member_abi.mojo MEMBER_SERIES_MAJOR",
       "words": 11,
       "fixed": {"0": 0.0},
       "params": [
