@@ -2,15 +2,14 @@
 # The helpers the bagged/boosted ensembles' door (bindings/trees_public_boost_door.mojo) and the DART /
 # RandomTreesEmbedding door (bindings/trees_public_dart_door.mojo) both use, as a leaf (lane family-host-split-1,
 # 2026-11-28). Moved WHOLE out of bindings/trees_public_boost_door.mojo, text unchanged, when that file was cut
-# in two: the estimator's x_trees table and its glue entry, the scalar boxes, the float32 admission of X, an
-# int32 block copy, the row argmax, and the assembly of a tree member from its class and stored state. Nothing
-# here names a member of another family.
-from std.python import Python, PythonObject
+# in two: the estimator's x_trees table and its glue entry, the scalar boxes, the float32 admission of X, the
+# block copy (`trees_block_copy`, also the meta door's), the row argmax, and the assembly of a tree member from its
+# class and stored state. Nothing here names a member of another family.
+from std.python import PythonObject
+from std.memory import unsafe_memcpy
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields
-from bindings.py_attr import py_attr
-from bindings.classical_arrays_door import classical_wrap_array
-from bindings.trees_public_inputs_door import trees_builtins, trees_table, trees_address
-from bindings.admitted_input_unpack import AdmittedX, admit_f32, admitted_vector
+from bindings.trees_public_inputs_door import trees_builtins, trees_table, trees_address, trees_itemsize
+from bindings.admitted_input_unpack import AdmittedX, admit_f32, admitted_vector, admitted_unfilled
 from bindings.trees_public_forest_door import _check_mode, _store_model
 from core.trees_entry_table import TreesEntryKey
 from core.entry_table import EntryRef
@@ -79,14 +78,24 @@ def _x_f32(source: PythonObject, context: PythonObject) raises -> AdmittedX:
     return admit_f32(source, 2, "X", context, finite=False)
 
 
-def _copy_i32(array: PythonObject, start: Int, stop: Int, context: PythonObject) raises -> PythonObject:
-    """`array[start:stop]` of a flat int32 Array: a block copy in C."""
-    var b = trees_builtins()
-    var view = py_call(b.memoryview, array._store)
-    var raw = py_call(py_call(py_attr(view, "__getitem__"), py_call(b.slice, PythonObject(start), PythonObject(stop))).tobytes)
-    var store = py_call(context["array_type"], PythonObject("i"))
-    _ = py_call(store.frombytes, raw)
-    return classical_wrap_array(store, Python.tuple(stop - start), "<i4", "C", context)
+def trees_block_copy(array: PythonObject, start: Int, stop: Int, typestr: String,
+                     context: PythonObject) raises -> PythonObject:
+    """`array[start:stop]` of a flat Array of dtype `typestr` as a new Array: one memcpy from the source's
+    address into an unfilled Array. THE ONE BODY of the tree doors' block copies (audit lane AUDIT-T2TREES,
+    2026-12-06): the meta door's `_copy_block` (Bagging members' model arrays, CV row blocks, MultiOutput
+    columns; lane TFIX2-TREES moved it to this form) and the DART door's `_tree_base` copy (it was `_copy_i32`
+    here: `memoryview(array._store)`, a slice, `tobytes` and `frombytes`, two copies, and a read-only view of a
+    member state's block has no `_store`). The address reads a stored Array and a view alike."""
+    var item = trees_itemsize(typestr)
+    var count = stop - start
+    var shape = List[Int](length=1, fill=count)
+    var block = admitted_unfilled(shape, typestr, context)
+    if count > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=block.addr),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=trees_address(array) + start * item),
+                      count=count * item)
+    _ = array  # the source words stay alive through the copy above
+    return block.keep
 
 
 def _argmax(xt: PythonObject, acc: PythonObject, n: Int, k: Int, context: PythonObject) raises -> PythonObject:

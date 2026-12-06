@@ -151,7 +151,7 @@ from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 # moved WHOLE to bindings/trees_public_boost_common_door.mojo. They are imported back here under the same names for
 # Bagging, AdaBoost, the kind dispatch below and this file's importers.
 from bindings.trees_public_boost_common_door import (
-    _mode, _xt, _xr, _xk, _x, _P, _F, _A, _i32_word, _x_f32, _copy_i32, _argmax,
+    _mode, _xt, _xr, _xk, _x, _P, _F, _A, _i32_word, _x_f32, trees_block_copy, _argmax,
     _new_member, _member_like, _fitted, _member_store,
 )
 from bindings.trees_public_dart_door import rte_fit, rte_transform, rte_fit_transform
@@ -602,7 +602,7 @@ def _unseen_rows(xt: PythonObject, rows: PythonObject, n: Int, context: PythonOb
     var k = xt_unseen_rows(glue, trees_address(rows), trees_address(out), len(rows), n)
     _ = rows
     _ = out  # keep the Python object alive through the native call above
-    return _copy_i32(out, 0, k, context)
+    return trees_block_copy(out, 0, k, "<i4", context)
 
 
 def _bagging_fit_bags(model: PythonObject, fields: PythonObject, X: PythonObject, y_all: PythonObject,

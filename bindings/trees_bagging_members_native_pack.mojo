@@ -10,7 +10,7 @@ from bindings.trees_meta_validate_unpack import meta_seed as _seed
 from xtrees.trees_boost_run import _sub_seed
 from bindings.trees_public_forest_door import forest_get_params
 from bindings.trees_public_forest_door import forest_refresh, forest_capture_mode, forest_kind
-from bindings.trees_public_meta_door import _copy_block
+from bindings.trees_public_boost_common_door import trees_block_copy as _copy_block
 from bindings.trees_public_auxiliary_door import _model_buffers
 from bindings.native_array_storage_door import native_array_from_values
 from bindings.classical_arrays_door import classical_wrap_array
