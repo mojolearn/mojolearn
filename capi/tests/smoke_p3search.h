@@ -28,6 +28,9 @@
  *   randomized  RandomizedSearchCV(Ridge(), {'alpha': [0.1, 1, 10, 100]}, n_iter=2, random_state=0): 2 candidates,
  *               two distinct values, the same candidates and scores at a second fit (the counter RNG of a fixed seed);
  *               n_iter=10: four candidates and the sampler's UserWarning, read twice (audit p3-e1c)
+ *   meta grid   (audit-p3-e0b) GridSearchCV(BaggingRegressor(Ridge(), random_state=0), {'n_estimators': [2, 3]}):
+ *               served; refit predicts as the best candidate fitted on every row, bit for bit; a nested a__b key and
+ *               a freed nested handle refused in words
  *
  * One small part, serial by nature (its cases share one library load).
  */
@@ -368,6 +371,88 @@ static void ps_best_case(void) {
     OK(mojolearn_member_free(family, search));
 }
 
+#ifdef MOJOLEARN_EST_BAGGINGREGRESSOR
+/* BaggingRegressor(Ridge(), random_state=0[, n_estimators=n]) from the ridge handle */
+static int64_t ps_bagging(int64_t ridge, int64_t n_estimators, int with_n, int64_t *family) {
+    const char *k[3] = {"estimator", "random_state", "n_estimators"};
+    int64_t kk[3] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double nn[3] = {0.0, 0.0, (double)n_estimators};
+    int64_t ii[3] = {ridge, 0, n_estimators};
+    int64_t state = 0;
+    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_BAGGINGREGRESSOR, with_n ? 3 : 2, k, kk, nn, ii, NULL, NULL,
+                                            NULL, family, &state));
+    return state;
+}
+
+static void ps_grid_n_estimators(int64_t state) {
+    int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double nums[2] = {2.0, 3.0};
+    int64_t ints[2] = {2, 3};
+    OK(mojolearn_estimator_grid(state, 0, "n_estimators", 2, kinds, nums, ints, NULL, NULL, NULL));
+}
+
+/* audit-p3-e0b: a grid over a META base's OWN parameters (was refused whole in words):
+ * GridSearchCV(BaggingRegressor(Ridge(), random_state=0), {'n_estimators': [2, 3]}, cv=3) gives two candidates in
+ * ParameterGrid's order (param_n_estimators [0, 1]: the indexes of the values given), best_index_ at the larger mean
+ * (the first among ties), and refit=True predicts as BaggingRegressor(Ridge(), n_estimators=<best>, random_state=0)
+ * fitted on every row, bit for bit (scikit-learn's refit fits the best candidate's clone on all the data: the same
+ * admission, the same member, the same seed). A nested 'estimator__alpha' key stays refused in words; a nested handle
+ * freed before the search's fit is refused in words (each candidate is admitted from the base's nested handles). */
+static void ps_meta_grid_case(void) {
+    int64_t ridge = ps_ridge(0.0, 0);
+    int64_t bag_family = -1, family = -1;
+    int64_t bag = ps_bagging(ridge, 0, 0, &bag_family);
+    const char *keys[1] = {"cv"};
+    int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
+    double nums[1] = {3.0};
+    int64_t ints[1] = {3};
+    int64_t search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, bag, 1, keys, kinds, nums, ints, NULL, &family);
+    OK(mojolearn_member_free(bag_family, bag)); /* the search holds a clone; the ridge handle stays live */
+    ps_grid_n_estimators(search);
+    OK(ps_fit(family, search));
+    double at[2], means[2], value[1];
+    CHECK(ps_read(search, "cv_results_", "param_n_estimators", at, 2) == 2 && at[0] == 0.0 && at[1] == 1.0,
+          "param_n_estimators [%g %g], expected [0 1]: %s", at[0], at[1], last_error());
+    CHECK(ps_read(search, "cv_results_", "mean_test_score", means, 2) == 2, "mean_test_score: %s", last_error());
+    int best = means[1] > means[0] ? 1 : 0;
+    CHECK(ps_read(search, "best_index_", "best_index_", value, 1) == 1 && value[0] == (double)best,
+          "best_index_ %g, expected %d", value[0], best);
+    int64_t lone_family = -1;
+    int64_t lone = ps_bagging(ridge, best ? 3 : 2, 1, &lone_family);
+    OK(ps_fit(lone_family, lone));
+    double a[PSN], b[PSN];
+    OK(mojolearn_member_call(family, search, MOJOLEARN_OP_PREDICT, PS_X, PSN, PSD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                             NULL, 0, MOJOLEARN_DTYPE_F32, a, PSN, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
+    OK(mojolearn_member_call(lone_family, lone, MOJOLEARN_OP_PREDICT, PS_X, PSN, PSD, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                             0, NULL, 0, MOJOLEARN_DTYPE_F32, b, PSN, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
+    CHECK(memcmp(a, b, sizeof a) == 0, "the search's predict differs from BaggingRegressor(n_estimators=%d) fitted on "
+          "every row", best ? 3 : 2);
+    OK(mojolearn_member_free(lone_family, lone));
+    OK(mojolearn_member_free(family, search));
+    /* a nested 'a__b' key: refused in words (owed: `_meta_candidate` over a re-made nested estimator) */
+    bag = ps_bagging(ridge, 0, 0, &bag_family);
+    search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, bag, 0, NULL, NULL, NULL, NULL, NULL, &family);
+    OK(mojolearn_member_free(bag_family, bag));
+    const double alphas[2] = {0.1, 1.0};
+    int64_t fk[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT};
+    int64_t fi[2] = {0, 0};
+    OK(mojolearn_estimator_grid(search, 0, "estimator__alpha", 2, fk, alphas, fi, NULL, NULL, NULL));
+    REFUSED(ps_fit(family, search), "a nested a__b key over a META base");
+    CHECK(strstr(last_error(), "a nested 'a__b' key in a parameter grid over a meta-estimator base") != NULL,
+          "the nested key words: %s", last_error());
+    OK(mojolearn_member_free(family, search));
+    /* the nested handle freed before the fit: refused in words, never a stale read */
+    bag = ps_bagging(ridge, 0, 0, &bag_family);
+    search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, bag, 0, NULL, NULL, NULL, NULL, NULL, &family);
+    OK(mojolearn_member_free(bag_family, bag));
+    OK(mojolearn_member_free(MOJOLEARN_EST_RIDGE_FAMILY, ridge));
+    ps_grid_n_estimators(search);
+    REFUSED(ps_fit(family, search), "a grid over a META base whose nested handle was freed");
+    CHECK(strstr(last_error(), "is no live state") != NULL, "the freed nested handle words: %s", last_error());
+    OK(mojolearn_member_free(family, search));
+}
+#endif
+
 #ifdef MOJOLEARN_EST_RANDOMIZEDSEARCHCV
 static void ps_randomized_case(void) {
     const double alphas[4] = {0.1, 1.0, 10.0, 100.0};
@@ -424,6 +509,9 @@ static void smoke_p3search(void) {
     ps_multi_case();
     ps_refusal_case();
     ps_best_case();
+#ifdef MOJOLEARN_EST_BAGGINGREGRESSOR
+    ps_meta_grid_case();
+#endif
 #ifdef MOJOLEARN_EST_RANDOMIZEDSEARCHCV
     ps_randomized_case();
 #endif

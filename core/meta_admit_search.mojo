@@ -50,9 +50,10 @@ fit there): `meta_search_renew` makes the fit's state from it and the entry's me
 NEW and one FREE of a META state per fit (a handful of metadata calls), never per candidate, fold or row.
 
 C_PENDING (refused in words, never silently different; each with its owed work and owner, RESULT "c_pending"): a
-make_scorer specification (an ESTIMATOR or a named ESTIMATOR_LIST `scoring`: lane F8's core/schema/scorer.json SPEC
-record read into `MselScorerOptions`); a grid over a meta-estimator base, its own keys or nested `a__b` keys (lane E0:
-a META re-admitted from clones of its nested estimators); a named scorer over a multi-output CLASSIFIER (per-output
+dict of make_scorer specifications (a named ESTIMATOR_LIST `scoring`; ONE specification is served, audit-p3-f8's
+MERGE NOTE); a nested `a__b` key in a grid over a meta-estimator base (a grid over its OWN parameters is served,
+audit-p3-e0b: `_meta_candidate` re-admits the META per candidate from its nested handles, which must be live at the
+search's fit); a named scorer over a multi-output CLASSIFIER (per-output
 label words); best_estimator_ of a META base (a whole META state's import); scorer_ (a scorer object; the names are
 get_param('scoring')); score() with a scoring (lane E0: the search kind's SCORE through its refit scorer). Served by
 the audit (were c_pending): `groups`, best_estimator_ of a leaf base, a regression scorer over TEXT labels, a 2-D
@@ -90,14 +91,20 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT,
     SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA, SCHEMA_ESTIMATOR_CLASSIFIER,
-    SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_OUTLIER_DETECTOR,
+    SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_OUTLIER_DETECTOR, SCHEMA_HANDLE_DROP,
 )
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import (
     schema_repr_text, schema_float_repr, schema_float_fixed, schema_text_repr, schema_parse_float,
 )
-from core.member_state_table import MemberStatePtr, member_state_mint
+from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find
+# A META base re-admitted per grid candidate (audit-p3-e0b): the kind admissions themselves, NOT
+# core/meta_admit_named.mojo's dispatch (which imports this file: a call back into it would be mutual recursion across
+# admission helpers, AGENTS.md part 6). None of these three imports this file.
+from core.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
+from core.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
+from core.meta_admit_select import meta_admit_select_serves, meta_admit_select
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_encode
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SCORE_FAILED
 from core.member_notice_text import (
@@ -169,10 +176,14 @@ comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 comptime _SPEC_SCORER_PENDING = (_PENDING + "a dict of make_scorer specifications as `scoring` is not served yet "
     + "(owed: each entry's row and options, core/msel_scorer_spec.mojo `msel_scorer_spec_resolve`, beside its key as "
     + "the result suffix); pass one specification, a scorer name, several names joined by chr(31), or None")
-comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over a meta-estimator base (its own parameters or a "
-    + "nested 'a__b' key) is not served yet (owed: the meta-estimator re-admitted per candidate from clones of its "
-    + "nested estimators, core/meta_admit.mojo `meta_readmit` (lane E0, audit p3-e1c SHARED NEED A3)); search the "
-    + "nested estimator's parameters with a leaf base, or give no grid")
+comptime _META_GRID_PENDING = (_PENDING + "a nested 'a__b' key in a parameter grid over a meta-estimator base is "
+    + "not served yet (owed: the nested estimator re-made from its record's values with the key set, then the "
+    + "meta-estimator re-admitted over it, core/meta_admit_search.mojo `_meta_candidate`; audit-p3-e0b); grid the "
+    + "meta-estimator's own parameters, or search the nested estimator's with a leaf base")
+#: (audit-p3-e0b) a grid over a META base re-admits it per candidate from its nested estimators' handles, read at the
+#: search's fit as the Python search clones the base it holds then: a handle freed since its construction cannot be read
+comptime _META_GRID_FREED = (_PENDING + "a parameter grid over a meta-estimator base re-admits it per candidate from "
+    + "its nested estimators' handles at the search's fit, and nested handle ")
 comptime _MULTI_OUTPUT_PENDING = (_PENDING + "a named scorer over a multi-output classifier's labels is not served yet "
     + "(owed: the per-output label words of the Python admission, `_multi_label_values`, over a per-output label "
     + "encoding the C fit does not make yet); score it with scoring=None")
@@ -620,7 +631,8 @@ def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, c: _Candi
     a nested `a__b` key over a leaf base, which has no nested estimator) is refused in the door's set_params words
     before anything changes, the first in the candidate dict's (sorted) key order (bindings/msel_estimator_native_door
     .mojo:824-826; audit p3-e1c: the C path refused `a__b` as c_pending and any other unknown key in the reader's
-    `__init__()` words). `a__b` over a META base is refused before (`_META_GRID_PENDING`)."""
+    `__init__()` words). `a__b` over a META base is refused before (`_META_GRID_PENDING`); a META base's own keys take
+    this body too (audit-p3-e0b: its candidates are then re-admitted, `_meta_candidate`)."""
     var unknown = String("")
     for k in range(len(c.picks)):  # small-loop(the grid entries)
         if c.picks[k] >= 0 and not _is_param(ne, record.grid_keys[k]):
@@ -998,6 +1010,58 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     return nested^
 
 
+def _meta_handles_live(keys: List[String], values: List[SchemaValue]) raises:
+    """A grid over a META base (audit-p3-e0b): every nested estimator handle in the base's named values is a live
+    state of this library, else refused in words naming it before any candidate is admitted (each candidate's
+    admission clones its nested estimators from these handles, as the Python search clones the base it holds at fit).
+    'drop' entries are no estimator. Once per fit; a handful of handles."""
+    for i in range(len(values)):  # small-loop(the base's named values)
+        if values[i].kind != SCHEMA_VALUE_ESTIMATOR and values[i].kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            continue
+        for j in range(len(values[i].handles)):  # small-loop(one value's nested handles)
+            var h = Int(values[i].handles[j])
+            if h == 0 or h == SCHEMA_HANDLE_DROP:
+                continue
+            try:
+                _ = member_state_find(h)
+            except:
+                raise Error(String(_META_GRID_FREED) + String(h) + " (" + keys[i] + ") is no live state: keep the "
+                    + "nested handles until the search's fit, or give no grid")
+
+
+def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue]) raises -> MetaNested:
+    """One candidate of a grid over a META base (audit-p3-e0b): the META kind's own admission over the candidate's
+    named values (`ensemble_member_admit` per candidate clone in the Python search; the kind lanes' bodies, called
+    directly: module imports), its plan cloned as a nested META (`meta_nested_of_plan`: the plan store entry deep-
+    copied into the clone's own), then the admission's plan released (its entry and the nested clones it adopted).
+    A kind's refusal-first plan (the door's words raised by its FIT) is a candidate like any other: its fits fail in
+    those words, as the Python candidate's fit raises them. Once per candidate per fit: metadata (one admission, one
+    plan copy), nothing per fold or row."""
+    var made = List[MetaNested]()  # the nested fit-stage checks' copies: their checks ran at the base's construction
+    var plan = MemberPlan()
+    if meta_admit_vote_serves(ne):
+        plan = meta_admit_vote(ne, keys, values, made)
+    elif meta_admit_boost_serves(ne):
+        plan = meta_admit_boost(ne, keys, values, made)
+    elif meta_admit_select_serves(ne):
+        plan = meta_admit_select(ne, keys, values, made)
+    else:
+        raise Error(_META_GRID_PENDING)
+    var nested = MetaNested(MemberPlan(), 0)
+    try:
+        nested = meta_nested_of_plan(plan.copy())
+    except error:
+        meta_admit_release(plan)
+        raise error^
+    meta_admit_release(plan)
+    nested.type_classifier = ne.role == SCHEMA_ESTIMATOR_CLASSIFIER
+    nested.index = index
+    nested.name = ne.name.copy()
+    nested.keys = keys.copy()
+    nested.values = values.copy()
+    return nested^
+
+
 def _member_refusal(ne: SchemaEstimator, mask: Int, needs: Int, classifier: Bool) -> String:
     """`_search_member_refusal` (:5578-5627) for a candidate its kind does not take: a candidate of the other
     estimator type is an invariant; a response its CLASS lacks is scikit-learn's AttributeError; one its member does
@@ -1112,17 +1176,26 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     # whatever error_score is). Audit p3-e1c: these ran inside the tolerated admission, after the scorers.
     var cand_keys = List[List[String]](capacity=len(candidates))
     var cand_values = List[List[SchemaValue]](capacity=len(candidates))
-    if meta_base:
-        # a nested META base: its clone is the current state's candidate (every candidate is the base: no grid)
-        if len(record.grid_dicts) > 0:
-            raise Error(_META_GRID_PENDING)
+    # A GRID OVER A META BASE'S OWN PARAMETERS (audit-p3-e0b; was refused whole): each candidate's set_params on the
+    # base's named values below (the door's `msel_native_set_params(clone, candidate)` words for a key the class does
+    # not have), then, in the candidate loop, the META admitted again from those values (`_meta_candidate`), as the
+    # Python search admits each candidate's clone. A nested `a__b` key stays refused in words.
+    var meta_grid = meta_base and len(record.grid_dicts) > 0
+    if meta_base and not meta_grid:
+        # a nested META base and no grid: its clone is the current state's candidate (every candidate is the base)
         var plans = meta_state_plans(entry[].state)
         if len(plans) == 0:
             raise Error(_estimator_words(e.name, base_value))
         base_plan = plans[0].copy()
         base_plan.classes = 0
     else:
+        if meta_grid:
+            _meta_handles_live(base_keys, base_values)
         for c in range(len(candidates)):  # driver-loop: over the candidates (set_params, once each per fit)
+            if meta_grid:
+                for k in range(len(candidates[c].picks)):  # small-loop(the grid entries)
+                    if candidates[c].picks[k] >= 0 and record.grid_keys[k].find("__") >= 0:
+                        raise Error(_META_GRID_PENDING)
             var keys = List[String]()
             var values = List[SchemaValue]()
             _candidate_values(ne, record, candidates[c], base_keys, base_values, keys, values)
@@ -1157,7 +1230,9 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
             var failed = False
             var admitted = False
             try:
-                if meta_base:
+                if meta_grid:
+                    nested.append(_meta_candidate(ne, record.nested_index[0], cand_keys[c], cand_values[c]))
+                elif meta_base:
                     var clone = meta_nested_of_plan(base_plan.copy())
                     clone.index = record.nested_index[0]
                     clone.name = ne.name.copy()
