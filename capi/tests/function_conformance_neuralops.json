@@ -1,5 +1,5 @@
 {
-  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.neuralops through the generic C function call (core/schema/functions/neuralops.json). Expectations are the layers' definitions (PyTorch Geometric's GCNConv / SAGEConv / GINConv, neuraloperator's SpectralConv, DeepXDE's DeepONet) on exact one-channel inputs, by hand; refusals the door's text with file:line. A rank-3 / rank-4 array's 'shape' key is SHARED NEED X5 of p3-f4-RESULT.md.",
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06), rewritten by audit P3-F4: the conformance cases of mojolearn.neuralops through the generic C function call (core/schema/functions/neuralops.json). Expectations are the layers' definitions (PyTorch Geometric's GCNConv / SAGEConv / GINConv, neuraloperator's SpectralConv, DeepXDE's DeepONet) on exact one-channel inputs, by hand; refusals the door's text with file:line. mpnn's graph and params are NAMED ARRAY LISTs (keys graph.<column>, params.<state_dict key>), deeponet's four lists UNNAMED ARRAY LISTs (the key once per layer): audit-p3-f3a L1. A rank-3 / rank-4 array's 'shape' key is the case grammar's ranked form (p3-f4 X5 / audit-p3-f6b SN-CASE-RANK).",
   "cases": [
     {
       "function": "neuralops.gcn_conv",
@@ -10,13 +10,20 @@
     },
     {
       "function": "neuralops.gcn_conv_backward",
+      "fixture": "the chain rule on the gcn_conv case (y = A x W^T, A the one edge 0 -> 1, normalize=False) with grad_out [[1], [1]]: grad_x = A^T g W = [1, 0]; grad_weight = sum_i g_i (A x)_i = 1; grad_bias = sum_i g_i = 2 (audit P3-F4: fields named as Python's docstring returns them)",
+      "values": [{"key": "normalize", "kind": "bool", "integer": 0}],
+      "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}],
+      "expect": [{"name": "grad_x", "values": [1, 0], "tolerance": 0}, {"name": "grad_weight", "values": [1], "tolerance": 0}, {"name": "grad_bias", "values": [2], "tolerance": 0}]
+    },
+    {
+      "function": "neuralops.gcn_conv_backward",
       "fixture": "bindings/neuralops_door.mojo:526-528 (grad_out of another shape)",
       "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 1, 1, 1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}],
       "refusal": "ValueError: mojolearn.neuralops.gcn_conv_backward: grad_out must have shape (2, 1), got (2, 2)"
     },
     {
       "function": "neuralops.sage_conv",
-      "fixture": "SAGEConv's definition (mean of the incoming neighbours times lin_l, plus the root times lin_r; no neighbour: 0): edge 0 -> 1, x [1, 2], W_l = W_r = [[1]]: y [1, 3]",
+      "fixture": "SAGEConv's definition (mean of the incoming neighbours times lin_l, plus the root times lin_r; no neighbour: 0): edge 0 -> 1, x [1, 2], W_l = W_r = [[1]], lin_l_bias None (not given): y [1, 3]",
       "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "lin_l_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "lin_r_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}],
       "expect": [{"name": "y", "values": [1, 3], "tolerance": 0}]
     },
@@ -54,19 +61,31 @@
     },
     {
       "function": "neuralops.mpnn",
-      "fixture": "bindings/neuralops_door.mojo:771-773 (a graph record with no molecule)",
-      "arrays": [{"key": "atom_ptr", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "atomic_num", "dtype": "I32", "rows": 1, "cols": 0, "data": [6]}, {"key": "formal_charge", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "is_aromatic", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "num_hs", "dtype": "I32", "rows": 1, "cols": 0, "data": [4]}, {"key": "bond_begin", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "bond_end", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "bond_type", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "lin0_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin0_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "conv_nn_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "conv_nn_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "conv_lin_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "conv_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "gru_weight_ih_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "gru_weight_hh_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "gru_bias_ih_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "gru_bias_hh_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "set2set_lstm_weight_ih_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "set2set_lstm_weight_hh_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "set2set_lstm_bias_ih_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "set2set_lstm_bias_hh_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin1_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin1_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin2_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin2_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
+      "fixture": "bindings/neuralops_door.mojo:771-773 (a graph record with no molecule), the record as the named list graph.<column>",
+      "arrays": [{"key": "graph.atom_ptr", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "graph.atomic_num", "dtype": "I32", "rows": 1, "cols": 0, "data": [6]}, {"key": "graph.formal_charge", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "graph.is_aromatic", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "graph.num_hs", "dtype": "I32", "rows": 1, "cols": 0, "data": [4]}, {"key": "graph.bond_begin", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "graph.bond_end", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "graph.bond_type", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "params.lin0.weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
       "refusal": "ValueError: mojolearn.neuralops.mpnn: the graph has no molecules"
     },
     {
+      "function": "neuralops.mpnn",
+      "fixture": "bindings/neuralops_door.mojo:808-812 (params without 'lin0.bias'); one molecule of two carbons and one bond, valid: the refusal comes from the name index of the named list (audit P3-F4: the lane's 18 stand-in arrays could not express a missing key)",
+      "arrays": [{"key": "graph.atom_ptr", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}, {"key": "graph.atomic_num", "dtype": "I32", "rows": 2, "cols": 0, "data": [6, 6]}, {"key": "graph.formal_charge", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 0]}, {"key": "graph.is_aromatic", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 0]}, {"key": "graph.num_hs", "dtype": "I32", "rows": 2, "cols": 0, "data": [3, 3]}, {"key": "graph.bond_begin", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "graph.bond_end", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "graph.bond_type", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "params.lin0.weight", "dtype": "F32", "rows": 1, "cols": 16, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}],
+      "refusal": "ValueError: mojolearn.neuralops.mpnn: params has no 'lin0.bias'"
+    },
+    {
+      "function": "neuralops.mpnn",
+      "fixture": "bindings/neuralops_door.mojo:802-804 (params that is not a dict: here an item under the plain key 'params', a list's form)",
+      "arrays": [{"key": "graph.atom_ptr", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}, {"key": "graph.atomic_num", "dtype": "I32", "rows": 2, "cols": 0, "data": [6, 6]}, {"key": "graph.formal_charge", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 0]}, {"key": "graph.is_aromatic", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 0]}, {"key": "graph.num_hs", "dtype": "I32", "rows": 2, "cols": 0, "data": [3, 3]}, {"key": "graph.bond_begin", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "graph.bond_end", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "graph.bond_type", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "params", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
+      "refusal": "TypeError: mojolearn.neuralops.mpnn: params must be a dict of the network's arrays (its state_dict names: lin0.weight, ...)"
+    },
+    {
       "function": "neuralops.mpnn_backward",
-      "fixture": "bindings/neuralops_door.mojo:771-773 (a graph record with no molecule)",
-      "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "atom_ptr", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "atomic_num", "dtype": "I32", "rows": 1, "cols": 0, "data": [6]}, {"key": "formal_charge", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "is_aromatic", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "num_hs", "dtype": "I32", "rows": 1, "cols": 0, "data": [4]}, {"key": "bond_begin", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "bond_end", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "bond_type", "dtype": "I32", "rows": 1, "cols": 0, "data": [1]}, {"key": "lin0_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin0_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "conv_nn_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "conv_nn_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "conv_lin_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "conv_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "gru_weight_ih_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "gru_weight_hh_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "gru_bias_ih_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "gru_bias_hh_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "set2set_lstm_weight_ih_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "set2set_lstm_weight_hh_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "set2set_lstm_bias_ih_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "set2set_lstm_bias_hh_l0", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin1_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin1_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin2_weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "lin2_bias", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
-      "refusal": "ValueError: mojolearn.neuralops.mpnn_backward: the graph has no molecules"
+      "fixture": "bindings/neuralops_door.mojo:734-737 (a graph record without its atomic_num column)",
+      "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "graph.atom_ptr", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "params.lin0.weight", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
+      "refusal": "TypeError: mojolearn.neuralops.mpnn_backward: graph must be a molecular graph record (mojolearn.chem.read_smiles); it has no atomic_num"
     },
     {
       "function": "neuralops.spectral_conv1d",
-      "fixture": "SpectralConv's definition with one mode: the weight [1 + 0i] keeps the mean of x [1, 3]: irfft([4, 0], 2) = [2, 2]",
+      "fixture": "SpectralConv's definition with one mode: the weight [1 + 0i] keeps the mean of x [1, 3]: rfft = [4, -2], kept [4, 0], irfft([4, 0], 2) = [2, 2]",
       "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 2], "data": [1, 3]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 1, 2], "data": [1, 0]}],
       "expect": [{"name": "y", "values": [2, 2], "tolerance": 1e-6}]
     },
@@ -90,17 +109,27 @@
     },
     {
       "function": "neuralops.deeponet",
-      "fixture": "DeepONet's definition (the branch's last layer linear, every trunk layer activated, the dot product plus the bias): one-unit nets of weight 1, bias 0, u = y = [[1]]: 1 * relu(1) + 0 = 1",
-      "values": [{"key": "branch_dims", "kind": "numbers", "tuple": [1, 1]}, {"key": "trunk_dims", "kind": "numbers", "tuple": [1, 1]}],
-      "arrays": [{"key": "u", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_weights", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}, {"key": "branch_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "trunk_weights", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}, {"key": "trunk_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
+      "fixture": "DeepONet's definition (the branch's last layer linear, every trunk layer activated, the dot product plus the bias): one-unit nets of weight [[1]], bias [0], u = y = [[1]]: 1 * relu(1) + 0 = 1; the four lists as unnamed ARRAY LISTs",
+      "arrays": [{"key": "u", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_weights", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "trunk_weights", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "trunk_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
       "expect": [{"name": "out", "values": [1], "tolerance": 0}]
     },
     {
+      "function": "neuralops.deeponet",
+      "fixture": "bindings/neuralops_door.mojo:969-971 (the chain: branch_weights[1] takes 2 inputs; layer 0 gives 1), two items under the one key",
+      "arrays": [{"key": "u", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_weights", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_weights", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "branch_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "trunk_weights", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "trunk_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
+      "refusal": "ValueError: mojolearn.neuralops.deeponet: branch_weights[1] takes 2 inputs; layer 0 gives 1"
+    },
+    {
+      "function": "neuralops.deeponet",
+      "fixture": "bindings/neuralops_door.mojo:1007 (each net needs one bias per weight): two biases for one weight. The door indexes its widths past their end at :974 before reaching :1007 (audit P3-F4: a door defect, owed in the Python pass); the C entry refuses in :1007's words",
+      "arrays": [{"key": "u", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_weights", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "branch_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "trunk_weights", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "trunk_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
+      "refusal": "ValueError: mojolearn.neuralops.deeponet: each net needs one bias per weight"
+    },
+    {
       "function": "neuralops.deeponet_backward",
-      "fixture": "the chain rule on the deeponet case with grad_out [[1]]: dbias = 1; d branch = g * trunk = 1 so dW_b = u = 1, db_b = 1; d trunk = g * branch = 1 through the active ReLU so dW_t = y = 1, db_t = 1",
-      "values": [{"key": "branch_dims", "kind": "numbers", "tuple": [1, 1]}, {"key": "trunk_dims", "kind": "numbers", "tuple": [1, 1]}],
-      "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "u", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_weights", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}, {"key": "branch_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "trunk_weights", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}, {"key": "trunk_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
-      "expect": [{"name": "d_branch_weights", "values": [1], "tolerance": 0}, {"name": "d_branch_biases", "values": [1], "tolerance": 0}, {"name": "d_trunk_weights", "values": [1], "tolerance": 0}, {"name": "d_trunk_biases", "values": [1], "tolerance": 0}, {"name": "d_bias", "values": [1], "tolerance": 0}]
+      "fixture": "the chain rule on the deeponet case with grad_out [[1]]: grad_bias = 1; d branch = g * trunk = 1 so dW_b = u = 1, db_b = 1; d trunk = g * branch = 1 through the active ReLU so dW_t = y = 1, db_t = 1; one field per layer (Python's lists)",
+      "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "u", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_weights", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "branch_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}, {"key": "trunk_weights", "dtype": "F32", "rows": 1, "cols": 1, "data": [1]}, {"key": "trunk_biases", "dtype": "F32", "rows": 1, "cols": 0, "data": [0]}],
+      "expect": [{"name": "branch_weights_0", "values": [1], "tolerance": 0}, {"name": "branch_biases_0", "values": [1], "tolerance": 0}, {"name": "trunk_weights_0", "values": [1], "tolerance": 0}, {"name": "trunk_biases_0", "values": [1], "tolerance": 0}, {"name": "grad_bias", "values": [1], "tolerance": 0}]
     }
   ]
 }
