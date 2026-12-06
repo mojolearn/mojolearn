@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""The spectral estimators against their pinned reference fixtures (lane new-signal, 2026-12-06): dpss (SciPy),
-psd_array_multitaper (MNE), lombscargle (SciPy), lombscargle_model and lombscargle_false_alarm_probability (astropy).
+"""The spectral estimators against their pinned reference fixtures (lane new-signal, 2026-12-06; audit-new-signal):
+dpss (SciPy), psd_array_multitaper (MNE), multitaper_ftest (Thomson's statistic in numpy over SciPy's tapers),
+lombscargle (SciPy), lombscargle_model and lombscargle_false_alarm_probability (astropy).
 
 The files are checks/oracle_fixtures/signal_spectral/*.oracle, written once, offline, by
 tools/oracle/gen_signal_spectral.py (RUN OWED: the orchestrator runs it once with --write and commits the files; its
@@ -13,6 +14,7 @@ files are independent units across the host cores (`check_cases`).
     pixi run mojo run -I . checks/native_tests/oracle_signal_spectral.mojo
 """
 from std.memory import bitcast
+from std.math import inf, nan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
@@ -21,16 +23,17 @@ from checks.native_tests.oracle_fixture import (
 from signal.design_words import DW
 from signal.spectral_entry import (
     SpectralWords, spectral_dpss_decode, spectral_mt_decode, spectral_mt_finish, spectral_ls_decode,
-    SPECTRAL_OP_MULTITAPER, SPECTRAL_OP_LOMBSCARGLE, SPECTRAL_OP_LS_MODEL, SPECTRAL_OP_LS_FAP,
-    SIGNAL_SPECTRAL_ADDRESSES, SIGNAL_SPECTRAL_INTS, SIGNAL_SPECTRAL_FLOATS,
+    SPECTRAL_OP_MULTITAPER, SPECTRAL_OP_FTEST, SPECTRAL_OP_LOMBSCARGLE, SPECTRAL_OP_LS_MODEL, SPECTRAL_OP_LS_FAP,
+    SIGNAL_SPECTRAL_ADDRESSES, SIGNAL_SPECTRAL_INTS, SIGNAL_SPECTRAL_FLOATS, DPSS_WORD_NONE,
 )
 from signal.host.dpss_host import dpss_host
 from signal.host.mt_host import mt_run_host
 from signal.host.ls_host import ls_run_host
 from signal.multitaper import MT_OUTPUT_COMPLEX
 
-#: one file per public function with a library reference (the F-test is checked analytically)
-comptime SPECTRAL_ORACLE_FILES = 5
+#: one file per public function (the F-test's reference is Thomson's statistic written out in numpy:
+#: tools/oracle/gen_signal_spectral.py `thomson_ftest`)
+comptime SPECTRAL_ORACLE_FILES = 6
 
 
 struct _Req(Movable):
@@ -62,14 +65,14 @@ def _first(values: List[Float64], n: Int) -> List[Float64]:
 def _dpss(c: OracleCase) raises -> List[List[Float64]]:
     var r = _Req()
     var m = c.word("M", 0)
-    var kmax = c.word("KMAX", -1)
-    var k = kmax if kmax >= 0 else 1
-    var win = List[Float64](length=max(k * m, 1), fill=0.0)
+    var kmax = c.word("KMAX", DPSS_WORD_NONE)
+    var k = kmax if kmax > 0 else 1
+    var win = List[Float64](length=max(k * max(m, 0), 1), fill=0.0)
     var rat = List[Float64](length=max(k, 1), fill=0.0)
     r.q[0] = m
     r.q[1] = kmax
     r.q[2] = c.word("SYM", 1)
-    r.q[3] = c.word("NORM", -1)
+    r.q[3] = c.word("NORM", DPSS_WORD_NONE)
     r.q[4] = c.word("RATIOS", 0)
     r.q[5] = len(win)
     r.q[6] = len(rat)
@@ -85,7 +88,16 @@ def _dpss(c: OracleCase) raises -> List[List[Float64]]:
     return out^
 
 
-def _multitaper(c: OracleCase) raises -> List[List[Float64]]:
+def _f32_first(values: List[Float32], n: Int) -> List[Float64]:
+    var e32 = List[Float32](length=n, fill=Float32(0))
+    for i in range(n):  # driver-loop: over one output's cells (a copy for the comparison)
+        e32[i] = values[i]
+    return widen(e32)
+
+
+def _multitaper(c: OracleCase, op: Int) raises -> List[List[Float64]]:
+    """psd_array_multitaper (op MULTITAPER: the estimate, the freqs) or multitaper_ftest (op FTEST: the F
+    statistics, the amplitudes' (re, im) pairs, the freqs)."""
     var r = _Req()
     var s = c.word("S", 1)
     var t = c.word("T", 1)
@@ -94,7 +106,9 @@ def _multitaper(c: OracleCase) raises -> List[List[Float64]]:
     var est = List[Float32](length=max(2 * s * t * keep, 1), fill=Float32(0))
     var freqs = List[Float64](length=keep, fill=0.0)
     var weights = List[Float64](length=max(t, 1), fill=0.0)
+    var amp = List[Float32](length=max(2 * s * keep, 1), fill=Float32(0))
     var sizes = List[Int64](length=2, fill=0)
+    var ftest = op == SPECTRAL_OP_FTEST
     r.q[0] = s
     r.q[1] = t
     r.q[2] = c.word("ADAPTIVE", 0)
@@ -102,35 +116,35 @@ def _multitaper(c: OracleCase) raises -> List[List[Float64]]:
     r.q[4] = c.word("NORMALIZATION", 0)
     r.q[5] = c.word("OUTPUT", 0)
     r.q[6] = c.word("REMOVE_DC", 1)
-    r.q[7] = c.word("MAX_ITER", 150)
-    r.q[8] = c.word("HAS_BW", 0)
+    r.q[7] = c.word("MAX_ITER", 150 if not ftest else 1)
     r.q[9] = len(est)
     r.q[10] = len(freqs)
-    r.q[11] = len(weights)
+    r.q[11] = len(amp) if ftest else len(weights)
     r.f[0] = c.real("SFREQ", 1.0)
     r.f[1] = c.real("FMIN", 0.0)
-    r.f[2] = c.real("FMAX", 1.0e308)
-    r.f[3] = c.real("BW", -1.0)
+    r.f[2] = c.real("FMAX", inf[DType.float64]())
+    r.f[3] = c.real("BW", nan[DType.float64]())
     r.a[0] = Int(x.unsafe_ptr())
     r.a[1] = Int(est.unsafe_ptr())
     r.a[2] = _addr(freqs)
-    r.a[3] = _addr(weights)
+    r.a[3] = Int(amp.unsafe_ptr()) if ftest else _addr(weights)
     r.a[4] = Int(sizes.unsafe_ptr())
     var w = r.words()
-    var req = spectral_mt_decode(SPECTRAL_OP_MULTITAPER, w)
+    var req = spectral_mt_decode(op, w)
     mt_run_host(req)
     var result = List[Int](length=1, fill=0)
     spectral_mt_finish(req, w, Int(result.unsafe_ptr()))
     var nf = Int(sizes[0])
     var kk = Int(sizes[1])
-    var words = s * nf * (2 * kk if r.q[5] == MT_OUTPUT_COMPLEX else 1)
-    var e32 = List[Float32](length=words, fill=Float32(0))
-    for i in range(words):  # driver-loop: over the estimate's cells (a copy for the comparison)
-        e32[i] = est[i]
     var out = List[List[Float64]]()
-    out.append(widen(e32))
+    if ftest:
+        out.append(_f32_first(est, s * nf))
+        out.append(_f32_first(amp, 2 * s * nf))
+    else:
+        out.append(_f32_first(est, s * nf * (2 * kk if r.q[5] == MT_OUTPUT_COMPLEX else 1)))
     out.append(_first(freqs, nf))
     _ = x^
+    _ = weights^
     return out^
 
 
@@ -189,7 +203,9 @@ def _run_case(c: OracleCase) raises:
         if c.op == "DPSS":
             results = _dpss(c)
         elif c.op == "MULTITAPER":
-            results = _multitaper(c)
+            results = _multitaper(c, SPECTRAL_OP_MULTITAPER)
+        elif c.op == "FTEST":
+            results = _multitaper(c, SPECTRAL_OP_FTEST)
         elif c.op == "LOMBSCARGLE":
             results = _lomb(c, SPECTRAL_OP_LOMBSCARGLE)
         elif c.op == "MODEL":
