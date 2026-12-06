@@ -54,11 +54,11 @@ from core.member_abi import (
     MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
     MEMBER_HOME_HOST,
 )
-from core.member_host_door import MemberNamed, member_host_new_named, member_host_labels_restore
+from core.member_host_door import MemberNamed, member_host_new_named, member_host_labels_restore, member_host_fit
 from core.member_host_surface import member_host_shape_from_fit
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
-from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_route_rule import member_route_mode_refusal
@@ -537,12 +537,17 @@ struct ArchiveLoad(Movable):
     var labels: List[UInt8]
     var shape: List[Int]
     var mode: Int
+    # a format that holds the training rows instead of the fitted state (mojolearn-iforest-1): the state is FIT on
+    # them (the member's own fit, with the saved settings and seed), as the Python package's loaded model fits them
+    # at its first score; empty: the blocks are imported
+    var fit_rows: List[ArchiveBlock]
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
         self.keys = List[String]()
         self.values = List[SchemaValue]()
         self.blocks = List[ArchiveBlock]()
+        self.fit_rows = List[ArchiveBlock]()
         self.classes = 0
         self.labels_dtype = -1
         self.labels_count = 0
@@ -713,19 +718,35 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
         load.put("numeric_mode", archive_value_text(String("fast")))
     var made = member_host_new_named(index, load.keys, load.values)
     try:
-        var count = len(load.blocks)
-        for i in range(count):  # driver-loop: over the format's fitted blocks (a handful), in import order
-            ref item = load.blocks[i]
-            var call = MemberCall(made.plan.route, made.state)
-            call.block = item.block
-            call.flags = MEMBER_IMPORT_DONE if i == count - 1 else 0
-            call.classes = load.classes if i == count - 1 else 0
-            call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
-            _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
-        _ = load.blocks  # the owned words are read by IMPORT through their addresses: kept alive past it
-        made.record.forget_fit()
-        if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
-            made.record.fitted_shape = load.shape.copy()
+        if len(load.fit_rows) > 0:
+            # the training rows' fit (the member's own FIT: its admission, the saved settings, its seed)
+            ref rows = load.fit_rows[0]
+            var fit = MemberCall(made.plan.route, made.state)
+            fit.x = MemberMatrix(rows.data, rows.rows, rows.cols, rows.dtype)
+            var kept = MemberFitKept()
+            var failed = String("")
+            try:
+                member_host_fit(made.plan, made.record, fit, List[String](), List[SchemaValue](), kept)
+            except problem:
+                failed = String(problem)
+            made.record.keep_fit(kept)
+            _ = load.fit_rows  # the rows are read by FIT through their address: kept alive past it
+            if failed.byte_length() > 0:
+                raise Error(failed)
+        else:
+            var count = len(load.blocks)
+            for i in range(count):  # driver-loop: over the format's fitted blocks (a handful), in import order
+                ref item = load.blocks[i]
+                var call = MemberCall(made.plan.route, made.state)
+                call.block = item.block
+                call.flags = MEMBER_IMPORT_DONE if i == count - 1 else 0
+                call.classes = load.classes if i == count - 1 else 0
+                call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
+                _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
+            _ = load.blocks  # the owned words are read by IMPORT through their addresses: kept alive past it
+            made.record.forget_fit()
+            if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
+                made.record.fitted_shape = load.shape.copy()
         if load.labels_dtype >= 0 and load.labels_count > 0:
             var restored = member_host_labels_restore(made.plan, made.record, made.state, load.labels_dtype,
                                                       Int(load.labels.unsafe_ptr()), load.labels_count)
