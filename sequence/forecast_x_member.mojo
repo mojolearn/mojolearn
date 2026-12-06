@@ -216,7 +216,9 @@ struct ForecastXStore(Defaultable, Movable):
 
 
 # V1 (lane P3-N-FCST): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
-comptime _STORE = SharedSlot[ForecastXStore, "MojolearnForecastXMemberStoreV1", 1]
+# V2 (audit-p3-n-fcst): the same fields, read differently (GARCH words 6 with the density; `i64` holds VAR's neqs and
+# STL's config): a V1 state read by this code would answer a wrong block, so the two never share a store.
+comptime _STORE = SharedSlot[ForecastXStore, "MojolearnForecastXMemberStoreV2", 2]
 
 comptime _SlotP = MutPointer[ForecastXSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
