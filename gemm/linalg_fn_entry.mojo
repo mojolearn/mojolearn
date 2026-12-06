@@ -86,13 +86,17 @@ from core.result_store import ResultArray
 from core.tensor_view import shape_text
 from core.linalg_ops_lowbit_run import (
     LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8, LIN_OP_GEMM_INT15,
-    LIN_OP_QUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT15, LIN_OP_TO_BF16, LIN_OP_FROM_BF16, LIN_OP_LINALG_NUMERIC_MODE,
-    LIN_OP_LINALG_PROFILE_VERSION, LIN_OP_LOWBIT_PROFILE_VERSION, LIN_OP_INT15_PROFILE_VERSION, LIN_OP_GEMM_FUSED,
+    LIN_OP_QUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT15, LIN_OP_TO_BF16, LIN_OP_FROM_BF16, LIN_OP_GEMM_FUSED,
     LIN_OP_SVDVALS, LIN_OP_QR_R,
 )
 from core.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
 from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS
-from gemm.contract import GEMM_NUMERICAL_PROFILE, OP_NN, OP_NT, OP_TN
+from gemm.contract import (
+    GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION, OP_NN, OP_NT,
+    OP_TN,
+)
+# the build's numeric mode: the value the linalg table answers for LIN_OP_LINALG_NUMERIC_MODE (gemm/linalg_dispatch.mojo)
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from pkpd.pkpd_api import PkpdDriver
 from pkpd.door_run import pk_time_grid
 from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
@@ -313,6 +317,42 @@ def _operand(name: String, dtype: Int, shape: List[Int]) raises:
             + "unchecked.")
 
 
+def _rank_at(a: _IntP, which: Int) raises -> Int:
+    """Input `which`'s rank, read from its N9 shape block in place (no list: the GEMM path's form)."""
+    var at = a[LINALG_FN_SHAPE0 + which]
+    if not at:
+        _layout()
+    var rank = Int(_I64P(unsafe_from_address=at)[0])
+    if rank < 0 or rank > 8:
+        _layout()
+    return rank
+
+
+def _dim_at(a: _IntP, which: Int, axis: Int) -> Int:
+    """Extent `axis` of input `which` (its shape block was checked by `_rank_at`)."""
+    return Int(_I64P(unsafe_from_address=a[LINALG_FN_SHAPE0 + which])[1 + axis])
+
+
+def _operand_at(name: StaticString, a: _IntP, q: _IntP, which: Int) raises:
+    """`_operand` of input `which` read in place: the same refusals in the same order (dtype, rank, empty), and on the
+    accepted path no allocation (the shape list and the name text are built only to refuse). The GEMM ops' form
+    (audit P3-F3a: matmul is the product's most repeated call)."""
+    var dtype = q[LINALG_FN_DTYPE0 + which]
+    var rank = _rank_at(a, which)
+    if dtype != MEMBER_F32 or rank != 2 or _dim_at(a, which, 0) == 0 or _dim_at(a, which, 1) == 0:
+        _operand(String(name), dtype, linalg_fn_shape(a, which))
+
+
+def _gemm_call(lin: EntryRef, op_code: Int, dst: Int, left: Int, right: Int, m: Int, n: Int, k: Int, op: Int) raises:
+    """One fp32 GEMM of the linalg table over inline request envelopes (core/entry_table.mojo `entry_ref_call` over
+    `Array`s: no heap). ORDER MATCHES gemm/linalg_native.mojo gemm_native (the door's words): the output address
+    first, then a and b; params (m, n, k, op)."""
+    var addresses: Array[Int, 3] = [dst, left, right]
+    var params: Array[Int, 4] = [m, n, k, op]
+    var no_floats: Array[Float64, 0] = []
+    _ = entry_ref_call(lin, op_code, addresses, params, no_floats)
+
+
 def _operand_bits(name: String, dtype: Int, shape: List[Int]) raises:
     """`lin_operand_bits(x, name)` (:350-369): bf16 BITS (Python's uint16 buffer), 2-D, not empty."""
     if dtype != LINALG_FN_DT_BF16:
@@ -428,33 +468,56 @@ def _experiment_profile(version: Int) -> String:
     return String("")
 
 
-def linalg_fn_mode(lin: EntryRef) raises -> String:
-    """`lin_mode` / `numeric_mode()`: this library's compiled mode (the linalg table's answer), checked against the
-    binary's profile version and name in the door's words. The door's first check (the binary compiled in another
-    mode than the process selected: a .so in the wrong directory) has no C form: a C library IS one column and mode
-    (capi/mojolearn_core.h DEVICE AND NUMERIC MODE). Once per call that reads the mode."""
-    var raw = _lin_call(lin, LIN_OP_LINALG_NUMERIC_MODE, List[Int](), List[Int]())
-    var compiled = String("identical") if raw == 1 else (String("fast") if raw == 0 else String("unknown"))
-    var version = _lin_call(lin, LIN_OP_LINALG_PROFILE_VERSION, List[Int](), List[Int]())
-    var actual = String(GEMM_NUMERICAL_PROFILE)
-    var known = String(LINALG_FN_PROFILE) if version == LINALG_FN_PROFILE_VERSION else _experiment_profile(version)
-    var configured = String(getenv(_EXPECTED_PROFILE_ENV))
-    var expected = String(LINALG_FN_PROFILE) if configured == "" else configured
-    if known == "" or actual != known or actual != expected:
-        raise Error("RuntimeError: mojolearn.linalg: binary numerical profile " + _repr_text(actual)
+def _profile_check() raises:
+    """`lin_mode`'s profile checks in the door's words and order. The compiled mode and the profile version are this
+    library's own build constants: the linalg table answers LIN_OP_LINALG_NUMERIC_MODE / _PROFILE_VERSION with these
+    very comptime values (gemm/linalg_dispatch.mojo and gemm/host/linalg_dispatch.mojo ops 11-12, compiled into the
+    same library with the same defines), so they are read at compile time here, never by a table call per call
+    (audit P3-F3a: the lane's form made two table calls per matmul where the door reads its once-per-process cache).
+    What is left per call is the door's environment read (MOJOLEARN_EXPERIMENT_GEMM_PROFILE) and two compares; no
+    allocation on the accepted path."""
+    comptime version = GEMM_NUMERICAL_PROFILE_VERSION
+    var configured = getenv(_EXPECTED_PROFILE_ENV)
+    var known_ok: Bool
+    comptime if version == LINALG_FN_PROFILE_VERSION:
+        known_ok = GEMM_NUMERICAL_PROFILE == LINALG_FN_PROFILE
+    else:
+        var known = _experiment_profile(version)
+        known_ok = known.byte_length() > 0 and known == GEMM_NUMERICAL_PROFILE
+    var expected_ok = (GEMM_NUMERICAL_PROFILE == LINALG_FN_PROFILE) if configured.byte_length() == 0 else (
+        configured == GEMM_NUMERICAL_PROFILE)
+    if not known_ok or not expected_ok:
+        var expected = String(LINALG_FN_PROFILE) if configured.byte_length() == 0 else configured
+        raise Error("RuntimeError: mojolearn.linalg: binary numerical profile " + _repr_text(String(GEMM_NUMERICAL_PROFILE))
             + " (version " + String(version) + ") does not match the supported expected profile "
             + _repr_text(expected) + ". The version names the arithmetic; unknown or stale "
             + "profiles cannot be substituted. Experimental arms require their "
             + "exact " + String(_EXPECTED_PROFILE_ENV) + " value and remain unqualified.")
-    if version != LINALG_FN_PROFILE_VERSION and compiled != "identical":
+    comptime if version != LINALG_FN_PROFILE_VERSION and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         raise Error("RuntimeError: Experimental neural GEMM profiles require IDENTICAL mode")
-    return compiled
+
+
+def _compiled_identical() -> Bool:
+    """This library's compiled mode is `identical` (the linalg table's LIN_OP_LINALG_NUMERIC_MODE answer)."""
+    return GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+
+
+def linalg_fn_mode(lin: EntryRef) raises -> String:
+    """`lin_mode` / `numeric_mode()`: this library's compiled mode, checked against its profile version and name in
+    the door's words (`_profile_check`; `lin` is not read: the answers are the library's build constants). The door's
+    first check (the binary compiled in another mode than the process selected: a .so in the wrong directory) has no
+    C form: a C library IS one column and mode (capi/mojolearn_core.h DEVICE AND NUMERIC MODE)."""
+    _profile_check()
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        return String("identical")
+    return String("fast") if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else String("unknown")
 
 
 def linalg_fn_require_identical(lin: EntryRef) raises:
-    """`lin_require_identical` (`require_identical()`), the door's words."""
-    var loaded = linalg_fn_mode(lin)
-    if loaded != "identical":
+    """`lin_require_identical` (`require_identical()`), the door's words. The accepted path builds no text."""
+    _profile_check()
+    if not _compiled_identical():
+        var loaded = linalg_fn_mode(lin)
         raise Error("RuntimeError: mojolearn.linalg: this process loaded the " + loaded.upper()
             + " build, which makes NO cross-vendor identity claim; " + String(LINALG_FN_PROFILE)
             + " is what the IDENTICAL build computes.\n"
@@ -470,8 +533,9 @@ def linalg_fn_require_identical(lin: EntryRef) raises:
 def linalg_fn_lowbit(lin: EntryRef) raises:
     """`lin_lowbit` (`_lowbit_binding()`): the identical build with the low-bit profile version the wrapper expects."""
     linalg_fn_require_identical(lin)
-    var v = _lin_call(lin, LIN_OP_LOWBIT_PROFILE_VERSION, List[Int](), List[Int]())
-    if v != LINALG_FN_LOWBIT_VERSION:
+    # the table's LIN_OP_LOWBIT_PROFILE_VERSION answer is this build constant (no table call per call: _profile_check)
+    comptime v = LOWBIT_PROFILE_VERSION
+    comptime if v != LINALG_FN_LOWBIT_VERSION:
         raise Error("RuntimeError: mojolearn.linalg: the loaded extension implements low-bit "
             + "profile version " + String(v) + ", this wrapper expects " + String(LINALG_FN_LOWBIT_VERSION))
 
@@ -479,8 +543,9 @@ def linalg_fn_lowbit(lin: EntryRef) raises:
 def _int15(lin: EntryRef) raises:
     """`lin_int15` (`_int15_binding()`)."""
     linalg_fn_require_identical(lin)
-    var v = _lin_call(lin, LIN_OP_INT15_PROFILE_VERSION, List[Int](), List[Int]())
-    if v != LINALG_FN_INT15_VERSION:
+    # the table's LIN_OP_INT15_PROFILE_VERSION answer is this build constant (no table call per call: _profile_check)
+    comptime v = INT15_PROFILE_VERSION
+    comptime if v != LINALG_FN_INT15_VERSION:
         raise Error("RuntimeError: mojolearn.linalg: the loaded extension implements fifteen-bit "
             + "profile version " + String(v) + ", this wrapper expects " + String(LINALG_FN_INT15_VERSION))
 
@@ -490,7 +555,7 @@ def _profile(a: _IntP, lin: EntryRef) raises:
     int, a bool as 0 / 1, a tuple of texts as one TEXT field of several values). `binary` is the loaded file in
     Python; a C library names its column (no file path is known to the core: DOUBT in p3-f3a-RESULT.md)."""
     var mode = linalg_fn_mode(lin)
-    var version = _lin_call(lin, LIN_OP_LINALG_PROFILE_VERSION, List[Int](), List[Int]())
+    var version = GEMM_NUMERICAL_PROFILE_VERSION  # the table's LIN_OP_LINALG_PROFILE_VERSION answer (_profile_check)
     var experiment = version != LINALG_FN_PROFILE_VERSION
     linalg_fn_text(a, String("profile"), String(GEMM_NUMERICAL_PROFILE))
     linalg_fn_int(a, String("profile_version"), version)
@@ -546,33 +611,33 @@ def _matmul(a: _IntP, q: _IntP) raises:
     """Op 0 `matmul(a, b, *, transpose_a, transpose_b, out, identical, device)` (`_lin_matmul`, :418-475): ints 0
     transpose_a, 1 transpose_b, 2 identical; inputs a, b; output 0 the m x n product (the caller's dst when given:
     Python's `out`)."""
+    # CARE (audit P3-F3a): per call this op does the door's checks on the shape words in place, the mode check over
+    # build constants (`_profile_check`: one environment read), and ONE table call over inline envelopes. No heap
+    # allocation, no copy of an operand (a and b are the caller's buffers, borrowed), no lookup by name (the table is
+    # the route row's companion, resolved once per plan), and the product is written straight into the caller's dst.
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     if q[2] != 0:
         linalg_fn_require_identical(lin)
     else:
-        _ = linalg_fn_mode(lin)
+        _profile_check()
     var ta = q[0] != 0
     var tb = q[1] != 0
     var op = _transposed_op(ta, tb)
-    var sa = linalg_fn_shape(a, 0)
-    _operand(String("a"), q[LINALG_FN_DTYPE0], sa)
-    var sb = linalg_fn_shape(a, 1)
-    _operand(String("b"), q[LINALG_FN_DTYPE0 + 1], sb)
-    var m = sa[1] if ta else sa[0]
-    var k = sa[0] if ta else sa[1]
-    var n = sb[0] if tb else sb[1]
-    var kb = sb[1] if tb else sb[0]
+    _operand_at("a", a, q, 0)
+    _operand_at("b", a, q, 1)
+    var m = _dim_at(a, 0, 1) if ta else _dim_at(a, 0, 0)
+    var k = _dim_at(a, 0, 0) if ta else _dim_at(a, 0, 1)
+    var n = _dim_at(a, 1, 0) if tb else _dim_at(a, 1, 1)
+    var kb = _dim_at(a, 1, 1) if tb else _dim_at(a, 1, 0)
     if k != kb:
         raise Error("mojolearn.linalg.matmul: contracted extents disagree, a gives "
-            + "k=" + String(k) + " and b gives k=" + String(kb) + " (a.shape=" + shape_text(sa) + ", "
-            + "b.shape=" + shape_text(sb) + ", transpose_a=" + _bool_text(ta) + ", "
+            + "k=" + String(k) + " and b gives k=" + String(kb) + " (a.shape=" + shape_text(linalg_fn_shape(a, 0))
+            + ", b.shape=" + shape_text(linalg_fn_shape(a, 1)) + ", transpose_a=" + _bool_text(ta) + ", "
             + "transpose_b=" + _bool_text(tb) + "). The row-major shapes for each "
             + "op are in this function's table and in contract section 0.1.")
     if not a[LINALG_FN_OUT0]:
         _layout()
-    # ORDER MATCHES gemm/linalg_native.mojo gemm_native (the door's words): the output address first, then a and b;
-    # params (m, n, k, op)
-    _ = _lin_call(lin, LIN_OP_GEMM, [a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1]], [m, n, k, op])
+    _gemm_call(lin, LIN_OP_GEMM, a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], m, n, k, op)
 
 
 def _matmul_bf16(a: _IntP, q: _IntP) raises:
@@ -831,7 +896,7 @@ def _matmul_fused(a: _IntP, q: _IntP) raises:
     inputs a, b, bias, residual; output 0 the product. The arm exists only where the column's capability word says
     so (the binding's `gemm_fused` attribute in Python)."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
-    _ = linalg_fn_mode(lin)
+    _profile_check()  # the door's `lin_mode` (its returned text is not read)
     if (q[LINALG_FN_CAPS] & LINALG_FN_CAP_FUSED) == 0:
         raise Error("NotImplementedError: mojolearn.linalg_fast.matmul_fused: the loaded linalg binding has no "
             + "gemm_fused entry; it is a FAST, Apple-GPU build with "
