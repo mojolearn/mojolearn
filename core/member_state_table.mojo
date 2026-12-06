@@ -7,6 +7,9 @@ later C call of the state reads it back in constant time: no lock, no scan, no r
   member_state_mint(plan, state)     once per construction (locked): the C handle of a new state
   member_state_at(family, handle)    every C call of a state (NO lock): the entry, its plan and the member's state word
   member_state_release(handle)       once per free (locked)
+  member_state_find(handle)          a handle of ANY family (a nested estimator's; NO lock)
+  member_state_hold / _unhold        ABI 9: a state that keeps another alive (once at its construction / free)
+  member_state_defer_free(handle)    ABI 9: the C free of a held state waits for its last holder
 
 THE HANDLE is opaque to every adapter (capi/mojolearn_core.h): (generation << 32) | (slot + 1), never 0. The member's
 own state word (`entry.state`) is what the member is called with.
@@ -20,7 +23,7 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV2`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV3`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
@@ -36,10 +39,19 @@ Cost: mint and release are one locked append / free-list operation each; `member
 lookup a C call of a state makes. Serial by nature (one state per call).
 """
 from std.sys.info import size_of
-from core.member_abi import MemberPlan
+from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
 from core.member_families import member_family_name
+from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_schema_state import MemberSchemaRecord
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+
+#: THIS LIBRARY'S WORD (ABI 9, lane P3-W1): (device * 4 + vendor) * 2 + mode, the plan table's section form
+#: (core/function_route.mojo `_PLANS_SECTION`). Kept in each entry at mint, so a caller that holds a handle of ANY
+#: library loaded in the process (the table is shared by name) can tell a state of another library (another column or
+#: mode) apart from its own without a route resolution: the resolver of a nested estimator handle refuses it in words
+#: (capi/mojolearn_core_capi.mojo `_c_named`). Read only there: `member_state_at` does not compare it (a handle used
+#: through the other library still runs the making library's kernels, as before).
+comptime MEMBER_STATE_LIBRARY = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + MEMBER_ROUTE_MODE
 
 comptime _CHUNK = 256
 #: The chunk words of the table, fixed at creation: at most _CHUNKS * _CHUNK (1,048,576) live C states at once.
@@ -56,6 +68,13 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
     var state: Int
     var plan: MemberPlan
     var record: MemberSchemaRecord
+    # ABI 9 (lane P3-W1): the library that made the state (MEMBER_STATE_LIBRARY of its mint); STATES THAT HOLD OTHER
+    # STATES (docs/plans/C_LIBRARY_NN_SURFACE.md 3.3): `holders` the states that keep this one alive
+    # (`member_state_hold` / `_unhold`), `free_pending` a free that waits for the last holder (`live` is then False,
+    # so every later call is refused in a freed handle's words, at no cost to `member_state_at`)
+    var library: Int
+    var holders: Int
+    var free_pending: Bool
 
     def __init__(out self):
         self.generation = 0
@@ -64,6 +83,9 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
         self.state = 0
         self.plan = MemberPlan()
         self.record = MemberSchemaRecord()
+        self.library = -1
+        self.holders = 0
+        self.free_pending = False
 
 
 struct MemberStateTable(Defaultable, Movable):
@@ -84,8 +106,10 @@ struct MemberStateTable(Defaultable, Movable):
 
 
 # V2 (lane CAPI-STATE): MemberStateEntry gained `record`; a new name, so no library built with the V1 entry layout
-# ever shares this table
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV2", 2]
+# ever shares this table. V3 (lane P3-W1, ABI 9): MemberSchemaRecord grew (lane R1's pass-3 fields and lane
+# RECONCILE's `nested_*`) and the entry gained `library`, `holders`, `free_pending`: a new name again, so a V2 library
+# loaded in the same process never reads a V3 entry
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV3", 3]
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 
@@ -123,6 +147,9 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
         entry[].state = state
         entry[].plan = plan^
         entry[].record = record^
+        entry[].library = MEMBER_STATE_LIBRARY
+        entry[].holders = 0
+        entry[].free_pending = False
         entry[].live = True
         return entry[].generation * _INDEX_SPAN + index + 1
     finally:
@@ -185,8 +212,10 @@ def member_state_release(handle: Int):
         var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
         if base != 0:
             var entry = MemberStatePtr(unsafe_from_address=base + (index % _CHUNK) * size_of[MemberStateEntry]())
-            if entry[].live and entry[].generation == generation:
+            if (entry[].live or entry[].free_pending) and entry[].generation == generation:
                 entry[].live = False
+                entry[].free_pending = False
+                entry[].holders = 0
                 entry[].state = 0
                 entry[].plan = MemberPlan()
                 entry[].record = MemberSchemaRecord()  # its lists go with the state
@@ -194,3 +223,110 @@ def member_state_release(handle: Int):
         shared_slot_unlock(lock)
     except:
         pass
+
+
+# ---- STATES THAT HOLD OTHER STATES (ABI 9, lane P3-W1; docs/plans/C_LIBRARY_NN_SURFACE.md 3.3, its SHARED NEED 4)
+#
+# A state that keeps another state alive (a decode session its block, a GenerationStream its model, a TokenBatches its
+# corpus: the wave-2 neural / LM members) calls `member_state_hold(handle)` ONCE at its own construction and
+# `member_state_unhold(handle)` ONCE at its own free. A C free of a held state (`member_state_defer_free`, from
+# `mojolearn_member_free`) marks it free-pending: `live` False at once (every later call is refused in a freed
+# handle's words, `member_state_at` unchanged), and the member's FREE and the slot's release run when the last holder
+# lets go. In a garbage-collected adapter finalizers run in any order, so the core decides when a held state goes.
+# A META state holds none (its nested estimators are CLONES: spec 3.3, the caller may free them at once).
+# Cost: one locked update at a holder's construction and one at its free; nothing per call.
+
+
+def _entry_address(handle: Int) raises -> Int:
+    """The address of `handle`'s entry whether live or free-pending (its generation checked); 0 when none. The caller
+    holds the table's lock (the chunk words never move, as `member_state_at` reads them)."""
+    if handle <= 0:
+        return 0
+    var index = handle % _INDEX_SPAN - 1
+    var generation = handle // _INDEX_SPAN
+    if index < 0 or index >= _CHUNKS * _CHUNK:
+        return 0
+    var table = _TABLE.get_or_create_ptr()
+    var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
+    if base == 0:
+        return 0
+    var address = base + (index % _CHUNK) * size_of[MemberStateEntry]()
+    var entry = MemberStatePtr(unsafe_from_address=address)
+    if entry[].generation != generation or not (entry[].live or entry[].free_pending):
+        return 0
+    return address
+
+
+def member_state_hold(handle: Int) raises:
+    """One more state keeps `handle` alive (a live state of any family; refused in words otherwise). Once per holder,
+    at its construction."""
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var held = False
+    shared_slot_lock(lock)
+    try:
+        var address = _entry_address(handle)
+        if address != 0:
+            var entry = MemberStatePtr(unsafe_from_address=address)
+            if entry[].live:
+                entry[].holders += 1
+                held = True
+    finally:
+        shared_slot_unlock(lock)
+    if not held:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+
+
+def member_state_unhold(handle: Int):
+    """A holder of `handle` lets go (once per holder, at its free). When it was the last holder of a state whose free
+    was asked (`member_state_defer_free`), the member's FREE runs now (outside the lock) and the slot is released.
+    Never raises (a holder's free must not fail on its held state); a handle that is not held is left alone."""
+    var free_now = False
+    var plan = MemberPlan()
+    var state = 0
+    try:
+        var table = _TABLE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            var address = _entry_address(handle)
+            if address != 0:
+                var entry = MemberStatePtr(unsafe_from_address=address)
+                if entry[].holders > 0:
+                    entry[].holders -= 1
+                    if entry[].holders == 0 and entry[].free_pending:
+                        free_now = True
+                        plan = entry[].plan.copy()
+                        state = entry[].state
+        finally:
+            shared_slot_unlock(lock)
+    except:
+        return
+    if free_now:
+        try:
+            var call = MemberCall(plan.route, state)
+            _ = member_call(plan.member, MEMBER_OP_FREE, call)
+        except:
+            pass  # the holder's free goes on; the member's refusal has no caller to reach
+        member_state_release(handle)
+
+
+def member_state_defer_free(handle: Int) raises -> Bool:
+    """The C free of `handle` (`mojolearn_member_free`, before it calls the member's FREE): True when the state is
+    held by another state, so its free is DEFERRED (marked free-pending, its handle refused from now on; the last
+    `member_state_unhold` frees it); False when the caller frees it now (no holder: one compare under the lock)."""
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var deferred = False
+    shared_slot_lock(lock)
+    try:
+        var address = _entry_address(handle)
+        if address != 0:
+            var entry = MemberStatePtr(unsafe_from_address=address)
+            if entry[].live and entry[].holders > 0:
+                entry[].live = False
+                entry[].free_pending = True
+                deferred = True
+    finally:
+        shared_slot_unlock(lock)
+    return deferred
