@@ -33,7 +33,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from chem.graph import GL, elem_slot, ELEM_SLOTS
+from chem.graph import GL, elem_slot, ELEM_SLOTS, BOND_AROMATIC
 from chem.chem_host import MolBatch, host_read_smiles, host_morgan, host_paths, host_descriptors
 from chem.descriptors import DESC_COUNT, D_MOLWT, D_HEAVY_MOLWT, D_HEAVY_ATOMS, D_HETERO, D_RINGS, D_VALENCE_E, D_TPSA
 from chem.descriptors import desc_name
@@ -165,13 +165,26 @@ def _same_molecule_pairs() -> List[String]:
         "CC(C)Cc1ccc(cc1)C(C)C(=O)O", "OC(=O)C(C)c1ccc(CC(C)C)cc1",
         "Cn1cnc2c1c(=O)n(C)c(=O)n2C", "O=c1n(C)c(=O)c2c(ncn2C)n1C",
         "ClC(Cl)Cl", "C(Cl)(Cl)Cl",
+        # the Kekulé spellings RDKit's sanitisation reads aromatic (its canonical SMILES first): pyrrole and
+        # thiophene (a two-electron N-H and S), caffeine (exocyclic C=O gives none), 2-pyridone, naphthalene, and
+        # azulene (neither ring alone has 4n + 2 electrons, the fused pair has 10)
+        "c1cc[nH]c1", "C1=CNC=C1",
+        "c1ccsc1", "S1C=CC=C1",
+        "Cn1cnc2c1c(=O)n(C)c(=O)n2C", "CN1C=NC2=C1C(=O)N(C)C(=O)N2C",
+        "O=c1cccc[nH]1", "O=C1C=CC=CN1",
+        "c1ccc2ccccc2c1", "C1=CC=C2C=CC=CC2=C1",
+        "c1ccc2cccc2cc1", "C1=CC=C2C=CC=C2C=C1",
     ]
     return p^
 
 
 def _same_aromaticity() -> List[Int]:
-    """The pairs of `_same_molecule_pairs` whose two spellings agree on aromaticity (not the Kekulé ones)."""
-    var k: List[Int] = [0, 1, 4, 5, 6]
+    """The pairs of `_same_molecule_pairs` compared on every column and fingerprint: all of them. The reader
+    perceives aromaticity as RDKit's sanitisation does (chem/smiles.mojo `aromaticity_item`), so a Kekulé spelling
+    (pairs 2, 3 and 7 to 12) is the aromatic molecule (oracle-3, 2026-12-05; before, pairs 2 and 3 were left out
+    because the reader kept Kekulé rings Kekulé, and pyridine's TPSA failed: 12.36, the [N](-*)=* fragment, against
+    12.89)."""
+    var k: List[Int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     return k^
 
 
@@ -195,8 +208,7 @@ def test_chem_atom_order_and_kekule() raises:
             elif formula_level:
                 require(a == z, p[i] + " / " + p[i + 1] + ": " + desc_name(col) + " " + String(a) + " vs "
                         + String(z))
-    # the aromatic and Kekulé forms are only compared on the formula-level columns above; the remaining
-    # columns (donors, acceptors, rotatable, ...) are compared for the pairs that are both aromatic or both not
+    # every column of every pair (the Kekulé spellings included: the reader perceives aromaticity, as RDKit)
     var same = _same_aromaticity()
     for t in range(len(same)):  # small-loop(the pairs of one aromaticity)
         var i = 2 * same[t]
@@ -216,6 +228,27 @@ def _counts(b: MolBatch, fp: Int, paths: Bool) -> List[UInt32]:
         host_morgan(b.address(), l, 2, fp, 1, 0, Int(res.unsafe_ptr()))
     _ = b.words[0]  # the batch outlives the call that reads it through b.address()
     return res^
+
+
+def test_chem_aromaticity_perception() raises:
+    """The reader's perception (chem/smiles.mojo `aromaticity_item`) on rings RDKit's default model leaves
+    non-aromatic: cyclopentadiene and cycloheptatriene (a CH2 gives no electron), fulvene (5 electrons: the exocyclic
+    C=C carbon gives one), cyclooctatetraene (8 electrons), and on Kekulé benzene: every atom and ring bond
+    aromatic, its six hydrogens kept."""
+    var p: List[String] = ["C1=CCC=C1", "C1=CC=CCC=C1", "C=C1C=CC=C1", "C1=CC=CC=CC=C1", "C1=CC=CC=C1"]
+    var b = _read(p)
+    var l = b.layout()
+    for m in range(len(p)):  # small-loop(five molecules)
+        var want = 1 if m == len(p) - 1 else 0
+        for a in range(Int(b.words[l.atom_ptr() + m]), Int(b.words[l.atom_ptr() + m + 1])):  # driver-loop: atoms
+            require(Int(b.words[l.arom() + a]) == want, p[m] + ": atom " + String(a) + " is_aromatic "
+                    + String(Int(b.words[l.arom() + a])) + ", RDKit's is " + String(want))
+        for e in range(Int(b.words[l.bond_ptr() + m]), Int(b.words[l.bond_ptr() + m + 1])):  # driver-loop: bonds
+            var aromatic = Int(b.words[l.bt() + e]) == BOND_AROMATIC
+            require(aromatic == (want == 1), p[m] + ": bond " + String(e) + " type "
+                    + String(Int(b.words[l.bt() + e])))
+    var c = _element_counts(b, len(p) - 1)
+    require(c[0] == 6, "Kekulé benzene holds " + String(c[0]) + " hydrogens, not 6")
 
 
 def test_chem_fingerprint_invariants() raises:

@@ -52,7 +52,9 @@ flip a threshold or argmax decision, which is why those decisions are made on th
 - `NumRotatableBonds` is RDKit's NonStrict pattern; RDKit's default (Strict) also excludes amide C-N, CF3 and t-butyl
   bonds.
 - `path_fingerprint` reads linear paths only (`branched_paths=True`, RDKit's default, is refused by name).
-- No kekulisation: aromatic rings are taken as written; `include_chirality=True` is refused.
+- No kekulisation: aromatic rings are taken as written. A ring written in Kekule form is perceived aromatic as RDKit's
+  sanitisation does (RDKit's default model: each smallest ring, then fused pairs; unions of three or more fused rings
+  are not tried). `include_chirality=True` is refused.
 - `maxmin_pick(seed=None)` is reproducible (seed 0); RDKit's is not.
 
 ## Comparison to run later (not run)

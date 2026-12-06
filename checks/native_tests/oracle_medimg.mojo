@@ -167,7 +167,8 @@ def _smooth_image(d1: Int, d2: Int) -> List[Float32]:
         for j in range(d2):  # driver-loop: over the columns of a small test image
             var di = Float32(i) - Float32(d1) * 0.45
             var dj = Float32(j) - Float32(d2) * 0.55
-            img[i * d2 + j] = Float32(10.0) / (Float32(1.0) + (di * di + dj * dj) * Float32(0.05)) + Float32(0.1) * Float32(j)
+            var blob = Float32(10.0) / (Float32(1.0) + (di * di + dj * dj) * Float32(0.05))
+            img[i * d2 + j] = blob + Float32(0.1) * Float32(j)
     return img^
 
 
