@@ -348,6 +348,14 @@ def ang(v, deg):
     return v * D2R if deg else v
 
 
+def spacing_atol(values, k, floor):
+    """k float32 spacings of the largest |value| of an output slot (an angle word in its own unit), at least `floor`:
+    a word near 160 degrees is spaced 1.5e-5 degrees (2.7e-7 rad), so a radian bound converted to degrees can be
+    below one spacing of the word that carries it (lane oracle-3, 2026-12-05)."""
+    big = float(np.max(np.abs(np.asarray(values, dtype=np.float64))))
+    return max(floor, k * float(np.spacing(np.float32(big))))
+
+
 def ang_out(v, deg):
     return v / D2R if deg else v
 
@@ -463,9 +471,15 @@ def gen_local(name):
                 outs = (ang_out(la, deg), ang_out(lo, deg), hh)
                 at = 1.2e-7 / (D2R if deg else 1.0)
                 mode = "angle_deg" if deg else "angle_rad"
-                tols = [(0.0, at, mode), (0.0, at, mode), (0.0, 0.01, "plain")]
+                # lane oracle-3 (2026-12-05): the angle bound is one float32 spacing of the output word (a degree
+                # word above 128 is spaced 1.5e-5, more than 1.2e-7 rad), and the height carries the correction's
+                # own accuracy, `to_local`'s ~1e-7 of the offset (geodetic2enu's bound), over 1 cm
+                off = float(np.max(np.sqrt(ee.astype(float) ** 2 + en.astype(float) ** 2 + eu.astype(float) ** 2)))
+                tols = [(0.0, spacing_atol(outs[0], 1, at), mode), (0.0, spacing_atol(outs[1], 1, at), mode),
+                        (0.0, 0.01 + 3e-7 * off, "plain")]
                 why = ("the ECEF route then one local correction (astro/geodesy.mojo from_local): the angles within"
-                       " about one float32 spacing (1.2e-7 rad, 0.8 m north), the height within 1 cm")
+                       " about one float32 spacing of the output word (at least 1.2e-7 rad, 0.8 m north), the height"
+                       " within 1 cm plus the correction's 3e-7 of the offset")
         else:
             if src == "ecef":
                 dx, dy, dz = enu_inv(e, nn, u, la0r, lo0r)
@@ -479,9 +493,13 @@ def gen_local(name):
                 lo = lo0r + e / (A * np.cos(la0r))
                 ins = (f32(ang_out(la, deg)), f32(ang_out(lo, deg)), f32(h0w + u))
                 px, py, pz = ecef(ang(ins[0], deg), ang(ins[1], deg), ins[2])
-                tols = [(3e-7, 3e-3, "plain")] * 3
+                # lane oracle-3 (2026-12-05): 3e-7 of the OFFSET (the vector), as the reason states, not of each
+                # component: an up of 1.3 km on a 250 km offset carries the offset's float32 error (~2 cm)
+                ox, oy, oz = px - x0, py - y0, pz - z0
+                off = float(np.max(np.sqrt(ox * ox + oy * oy + oz * oz)))
+                tols = [(0.0, 3e-3 + 3e-7 * off, "plain")] * 3
                 why = ("from angle and height differences (astro/geodesy.mojo geodetic_to_enu), ~1e-7 of the offset:"
-                       " rtol 3e-7 plus 3 mm")
+                       " 3e-7 of the largest offset of the case plus 3 mm, on every component")
             oe, on, ou = enu_rot(px - x0, py - y0, pz - z0, la0r, lo0r)
             outs = (oe, on, ou) if dst == "enu" else (on, oe, -ou)
         c = fix.case(case).items(n).op(op).word("OW_DEG", deg).word("OW_IN_KIND", kin).word("OW_OUT_KIND", kout)
@@ -723,11 +741,15 @@ def gen_vincenty_direct():
         at = 1.5e-7 / (D2R if deg else 1.0)
         c = fix.case(case).items(n).op("ASTRO_OP_VINCENTY_DIRECT").word("OW_DEG", deg).word("OW_MAXIT", 200)
         c.float("F_PARAM", 1e-7).input(la1, 1).input(lo1, 1).input(az, 1).input(s, 1)
-        c.output([ang_out(x[0], deg) for x in res], 1, 0.0, at, mode)
-        c.output([ang_out(x[1], deg) for x in res], 1, 0.0, at, mode)
+        # lane oracle-3 (2026-12-05): "two float32 spacings of the angle" is two spacings of the output word (a
+        # degree word near 150 is spaced 1.5e-5, a radian word near 3 2.4e-7), at least 1.5e-7 rad
+        lat_out = [ang_out(x[0], deg) for x in res]
+        lon_out = [ang_out(x[1], deg) for x in res]
+        c.output(lat_out, 1, 0.0, spacing_atol(lat_out, 2, at), mode)
+        c.output(lon_out, 1, 0.0, spacing_atol(lon_out, 2, at), mode)
         c.output([ang_out(x[2], deg) for x in res], 1, 0.0, 3e-5 / (D2R if deg else 1.0), mode)
-        c.why("the end point within 1.5e-7 rad (about 1 m, two float32 spacings of the angle) after the float32"
-              " sigma iteration; the end azimuth within 3e-5 rad; compared modulo a full turn")
+        c.why("the end point within two float32 spacings of the output word (at least 1.5e-7 rad, about 1 m) after"
+              " the float32 sigma iteration; the end azimuth within 3e-5 rad; compared modulo a full turn")
     zero_items(fix, "ASTRO_OP_VINCENTY_DIRECT", [1, 1, 1, 1], [1, 1, 1], (("OW_DEG", 1), ("OW_MAXIT", 200)))
     return fix
 
@@ -942,7 +964,7 @@ FORCES = {"two_body": 0, "j2": 1, "drag": 2, "j2_drag": 3, "ballistic": 4}
 
 
 def propagate_case(fix, case, method, model, r0, v0, t, p, t0=0.0, dt=None, rtol=1e-6, atol=1e-3,
-                   max_step=float("inf"), floor_r=30.0, floor_v=0.03):
+                   max_step=float("inf"), floor_r=30.0, floor_v=0.03, why_fixed=None):
     n, nt = len(r0), len(t)
     f = force_rhs(model, p)
     ro = np.zeros((n, nt, 3))
@@ -980,10 +1002,43 @@ def propagate_case(fix, case, method, model, r0, v0, t, p, t0=0.0, dt=None, rtol
               f" step decisions may part on float32 error estimates, so the bound is {floor_r} m / {floor_v} m/s of"
               f" float32 accumulation plus five times SciPy RK45's own distance from a DOP853 rtol 1e-12 solution"
               f" ({spread_r:.3g} m, {spread_v:.3g} m/s)")
+    elif why_fixed is not None:
+        c.why(why_fixed)
     else:
         c.why(f"the same method and step rule in float64: only float32 accumulation differs (state words spaced"
               f" 0.5 m near 7e6 m over every step): {floor_r} m and {floor_v} m/s")
     return c
+
+
+def leapfrog_f32_bound(model, p, r0, v0, t, dt, t0=0.0):
+    """The worst case of the float32 rounding of the body's kick-drift-kick along the float64 trajectory (lane
+    oracle-3, 2026-12-05): each fused update rounds once, so a drift moves a position word by at most half its
+    spacing and a kick a velocity word by at most half its spacing, which the drifts carry to the last output time.
+    A constant acceleration on a fixed grid rounds the same way at every kick, so the errors add rather than
+    average. The largest component of every body."""
+    f = force_rhs(model, p)
+    t_end = float(t[-1])
+    worst = 0.0
+    for k in range(len(r0)):
+        y = np.concatenate([np.asarray(r0[k], float), np.asarray(v0[k], float)])
+        tt, bound = t0, 0.0
+        for target in t:
+            span = float(target) - tt
+            if span <= 0:
+                continue
+            n = max(1, math.ceil(span / dt))
+            h = span / n
+            for _ in range(n):
+                y[3:] += h / 2 * f(0.0, y)[3:]
+                bound += 0.5 * float(np.max(np.spacing(np.abs(y[3:]).astype(np.float32)))) * (t_end - tt)
+                y[:3] += h * y[3:]
+                bound += 0.5 * float(np.max(np.spacing(np.abs(y[:3]).astype(np.float32))))
+                y[3:] += h / 2 * f(0.0, y)[3:]
+                bound += 0.5 * float(np.max(np.spacing(np.abs(y[3:]).astype(np.float32)))) * (t_end - tt - h)
+                tt += h
+            tt = float(target)
+        worst = max(worst, bound)
+    return worst
 
 
 def leo(r, n):
@@ -1040,8 +1095,15 @@ def gen_ballistic_trajectory():
     pd = dict(p, bc=float(np.float32(1e-3)))
     propagate_case(fix, "rk45_drag", "RK45", "ballistic", r0, v0, t, pd, floor_r=0.05, floor_v=2e-3)
     propagate_case(fix, "rk4_drag", "RK4", "ballistic", r0, v0, t, pd, dt=0.05, floor_r=0.05, floor_v=2e-3)
-    propagate_case(fix, "leapfrog_vacuum", "leapfrog", "ballistic", r0, v0, t, p, dt=0.1, floor_r=0.02,
-                   floor_v=1e-3)
+    # lane oracle-3 (2026-12-05): the position bound is the worst case of float32 accumulation over the 200 steps
+    # (`leapfrog_f32_bound`); the 0.02 m before (and its reason, "0.5 m near 7e6 m") was the orbit cases' text
+    bound = leapfrog_f32_bound("ballistic", p, r0, v0, t, 0.1)
+    propagate_case(fix, "leapfrog_vacuum", "leapfrog", "ballistic", r0, v0, t, p, dt=0.1, floor_r=max(0.02, bound),
+                   floor_v=1e-3,
+                   why_fixed=(f"the same method and step rule in float64: only float32 accumulation differs, at most"
+                              f" half a spacing per fused update, the velocity's carried to the last time (a"
+                              f" constant acceleration rounds the same way at every kick): {max(0.02, bound):.3g} m"
+                              f" and 0.001 m/s"))
     return fix
 
 
