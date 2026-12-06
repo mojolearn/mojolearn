@@ -1819,7 +1819,11 @@ def _fit_outputs_before_state(plan: MemberPlan, record: MemberSchemaRecord, oper
     StandardScaler's fit_transform sizing): the member asked BEFORE ANY STATE (`call.state` 0, `call.params` the
     state's NEW words, `call.x.cols` the coming X's width), the form every member's OUTPUTS documents as "the width of
     the X it will be fitted on, as a fitted state answers" (core/scaler_member.mojo, core/select_member.mojo's k).
-    A member that refuses that ask too: the first refusal, in its words. Once per such sizing call."""
+    A member that refuses that ask too: the first refusal, in its words. Only a refusal that says the width waits for a
+    fit is asked again (any other, an operation the member does not serve, stays the answer). Once per such sizing call."""
+    var said = String(why)
+    if not (said.startswith("NotFittedError") or said.find("known after its fit") >= 0):
+        raise why^
     var call = MemberCall(plan.route, 0)
     call.flags = operation
     call.x.cols = features
