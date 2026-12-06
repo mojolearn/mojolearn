@@ -346,7 +346,7 @@ def functions_r(manifest):
     """The generated lines of the functions and constants (empty when the manifest has none)."""
     functions, _ = r_functions(manifest)
     envs = module_names(manifest, functions)
-    if not envs and not functions:
+    if not envs and not functions and not manifest.get("constants"):
         return []
     out = ["# ---- the public functions and constants, one environment per module (C_LIBRARY_PASS3_SPEC.md 4.5, 5.5)",
            "", ".ml_functions <- list("]
@@ -363,9 +363,12 @@ def functions_r(manifest):
     for f in functions:
         out += function_text(f)
     for c in manifest.get("constants", []):
+        shown = r_value([list(x) for x in c["value"]] if c.get("form") == "pairs" else c["value"])
         if c["module"]:
-            out.append("%s$%s <- %s  # %s" % (module_env(c["module"]), c["name"], r_value(
-                [list(x) for x in c["value"]] if c.get("form") == "pairs" else c["value"]), doc_line(c["doc"])))
+            out.append("%s$%s <- %s  # %s" % (module_env(c["module"]), c["name"], shown, doc_line(c["doc"])))
+        else:
+            # a top-level constant (lane RECONCILE: it was dropped silently): bound and exported by its name
+            out.append("%s <- %s  # %s" % (c["name"], shown, doc_line(c["doc"])))
     out.append("")
     for env in envs:
         out.append("lockEnvironment(%s, bindings = TRUE)" % module_env(env))
@@ -374,10 +377,12 @@ def functions_r(manifest):
 
 
 def function_exports(manifest):
-    """The names the functions and constants export: each module's environment and each top-level function."""
+    """The names the functions and constants export: each module's environment, each top-level function and each
+    top-level constant."""
     functions, _ = r_functions(manifest)
-    return [module_env(m) for m in module_names(manifest, functions)] + [f["name"] for f in functions
-                                                                         if not f["module"]]
+    return ([module_env(m) for m in module_names(manifest, functions)] + [f["name"] for f in functions
+                                                                          if not f["module"]]
+            + [c["name"] for c in manifest.get("constants", []) if not c["module"]])
 
 
 def function_pages(manifest):
