@@ -1964,13 +1964,16 @@ layout); MS 143 (their remaining gaps: section 2's lanes; their Python doors: PY
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 9. THE CONTRACT AS IMPLEMENTED (R1)
+## 9. THE CONTRACT AS IMPLEMENTED (R1, E0, F0, R2; made one by lane RECONCILE)
 
 Written by lane P3-R1-AUDIT (2026-12-06) from the code of lane/p3-r1-audit (lane R1 READER-3's 8d2d120d92 plus the
-audit's fixes). Sections 2.2-2.6, 3.3 and 4.3 name the grammar KEYS; the struct fields, constants and core functions
-below are the names the reader DECLARES, and every other lane (R2's generator, W1's C decoding, E0 / E1*, F0 / F*,
-the member lanes) uses them exactly. The code is the source when this text and the code differ. Line numbers are
-those of lane/p3-r1-audit.
+audit's fixes); made ONE contract by lane RECONCILE (lane/p3-reconcile, after the merge of R1, E0, F0, R2, NN0,
+DECISIONS and their audits on lane/pass3 3ea2819e7a): 9.2-9.5 below are the reconciled contract (no mismatch rows
+left), 9.6 the items still open with their owner lane. Sections 2.2-2.6, 3.3 and 4.3 name the grammar KEYS; the
+struct fields, constants and core functions below are the names the core DECLARES, and every other lane (R2's
+generator, W1's C decoding, E0 / E1*, F0 / F*, the member lanes) uses them exactly. The code is the source when this
+text and the code differ. Line numbers in 9.1 are those of lane/p3-r1-audit (search the names: later lanes moved
+them).
 
 ### 9.1 The fourteen declarations (R1's D1-D14)
 
@@ -1988,59 +1991,89 @@ those of lane/p3-r1-audit.
 | D10 | the call | member_host_door.mojo:841 `member_host_call(plan, record, operation, mut call, keys: List[String], values: List[SchemaValue], second: MemberMatrix, mut result: List[ResultArray])` (AUDIT CHANGE: was `mut result: MemberResult`); a call with no keywords, no second output and no RESULT is `member_host_apply`'s body (`_apply` :704) at its cost. Method keywords pack into the method's option words and are SUMMED with the record's call words (as a fit's): GEN keeps call_option and method option indexes disjoint. X-less: SCHEMA_INPUT_NO_X on a non-fit method; the record keeps (op, query) in `no_x_ops` / `no_x_queries` (state :80-81, `no_x(op, query)` :151); RESULT methods in `result_ops` / `result_queries` (:82-83, `returns_result` :159). :909 `member_host_nested(plan, state: Int, record, handle: Int) -> SchemaNested` (its `fitted` from one shape read). |
 | D11 | aux lending | `SchemaEstimator.aux_lent: Bool` (types :1092; JSON "aux_lent": true, default false: false keeps the construction refusal "NotImplementedError: mojolearn core C API: <Est> takes an array parameter the member reads as an auxiliary buffer, which the C path does not lend yet", word for word as before). True: member_host_door.mojo:999 `_aux_copy` makes the state's own float32 copy at construction (record `aux: List[Float32]`, `aux_parts: List[Int]` = per array [aux index, first word, rows, cols], state :78-79), :1024 `_aux_lend` lends it at every FIT / PARTIAL_FIT with MEMBER_SEEDS_LENT as ONE dense view (one array in its rows x cols, a vector 1 x n; several end to end 1 x total). AUDIT CHANGE: the view goes to `call.eval_x` for role regressor / classifier, else to `call.y`, by the schema role (was: by whether the caller passed a y). |
 | D12 | list / text attributes | types :241 `SCHEMA_ATTR_LIST = 15` (item i = export block `block + i * list_step`, dtype `list_dtypes[i]` or `dtype`; count `list_count` > 0, else the float64 word SCALARS[`list_count_at`]), :244 `SCHEMA_ATTR_TEXT_CODES = 16` (the block's float64 / int32 codes printed as `texts[code]`, a NUL after each); `SchemaAttribute` fields `list_count`, `list_count_at`, `list_step` (default 1), `list_dtypes`, `texts` (:913-917); :212 `SCHEMA_DTYPE_TEXT = 5`. core/member_schema_run.mojo:317 `schema_attribute_items(plan, record, state, e, which) -> Int` (-1: not a list), :342 `schema_attribute_item(plan, record, state, e, which, item) -> SchemaAttributeRead`; `SchemaAttributeRead.text: Bool` (:77) marks NUL-ended UTF-8 bytes (dtype MEMBER_U8 inside; the C library answers 5). `schema_attribute_read` of a LIST refuses, naming the two calls. |
-| D13 | function schema | core/function_schema.mojo: `FunctionSchema(var name (public path), var module, var function (Python name))` (:104) with `python, signature, devices, modes, entry_table, entry_operation, entry_host, entry_device: String`, `layout`, `params: SchemaEstimator` (its `function` ""), `arrays: List[FunctionArray]` (:66, `FunctionArray(var name, dtypes, var shape, optional)` + `role, cast, address`), `outputs: List[FunctionOutput]` (:89, `FunctionOutput(var name, kind, dtype, var shape)`), `takes_estimator, ints, floats, addresses, fixture`; `FUNCTION_LAYOUT_DESCRIPTOR 0 / _WORDS 1`, `FUNCTION_OUTPUT_SCALAR 0 / _ARRAY 1 / _DATA 2`, `FUNCTION_DTYPE_F32 1, _F64 2, _I32 4, _I64 8, _LABELS 16`, `FUNCTION_STAGE_CALL / _SHAPES / _CONTENTS` = CONSTRUCT / FIT_X / FIT_DATA; packs types :99 `SCHEMA_PACK_INT = 13`, :100 `SCHEMA_PACK_FLOAT = 14` into `SchemaPacked.ints: List[Int64]` / `.floats: List[Float64]` (member_schema.mojo:122-123); reader `function_check`, `function_pack`, `function_arrays_admit -> FunctionBound`, `function_output_shape(f, k, bound) -> List[Int]`; table (GEN) `FUNCTION_SCHEMA_COUNT`, `function_schema(index) -> FunctionSchema`, `function_schema_name(index)`. An estimator whose `function` is "" is refused in a function's words (member_schema.mojo:1755 `_callable`). NOT USED by F0 or R2: see 9.3, 9.4 and 9.5. |
+| D13 | function schema | SUPERSEDED (9.5, lane RECONCILE): R1's core/function_schema.mojo (`FunctionSchema`, `FunctionArray`, `FunctionOutput`, `function_check` / `_pack` / `_arrays_admit` / `_output_shape`, its `FUNCTION_*` constants), `SCHEMA_PACK_INT 13` / `SCHEMA_PACK_FLOAT 14` and `SchemaPacked.ints` / `.floats` are DELETED (recoverable at 3ea2819e7a). A function is described once, by lane F0's core/function_call.mojo (9.3). What stays of D13: an estimator whose `function` is "" is refused in a FUNCTION's words (member_schema.mojo `_callable`: "TypeError: r2_score() got an unexpected keyword argument 'x'"), and a function's params are read by this reader as F0's call body calls it (core/tests/schema_reader3_suite.mojo `function_case`). |
 | D14 | C43 unlabeled | core/member_labels.mojo:134 `member_labels_encode_unlabeled(y, est, mut codes) -> MemberLabels` (-1 is no class; its rows keep code -1), used by `_fit_steps` when `SchemaEstimator.unlabeled`. |
 
 Also: core/member_schema.mojo:1892 `schema_check_param(e, keys, values, j, c_path, at)` checks one parameter ahead of
 its stage (P35: SelectKBest's score_func before y; AUDIT CHANGE: a y_by_param estimator's float32 y is now also CAST
 after that check, with an int y cast as the Python door's admit_f32 casts it).
 
-### 9.2 E0 (origin/lane/p3-e0 7e56d9b849) against R1
+### 9.2 E0 with R1 (reconciled)
 
-| E0 file:line | R1 file:line | mismatch | who changes |
+| what | the contract (file) | lane RECONCILE's change |
+|---|---|---|
+| a nested handle | E0 resolves each handle itself (core/meta_admit.mojo `meta_nested_of_handle` -> core/member_state_table.mojo `member_state_find(handle)`, the family-free lookup) and clones plan + record; the reader checks `SchemaValue.nested` (filled by W1's resolver through member_host_door.mojo `member_host_nested`). Two readers of one handle with two jobs (the reader's checks; E0's clone) | `member_state_find` added (E0 SHARED NEED 1, its text) |
+| a nested state with lent aux arrays (D11) | refused in words: meta_admit.mojo `META_NESTED_AUX` + the class name (C_PENDING: the META's member set fits nested members with NEW words only) | added beside META_NESTED_OPTIONS |
+| handle 0 | the reader's words ("<estimator>: <p> names state 0 ...") reach the user (the reader runs first at construction); meta_admit's own text stays as a guard for a caller that skips the reader | none (confirmed) |
+| THE NESTED FIT-STAGE CHECKS (E0 SHARED NEED 2) | the META's C owner keeps each nested estimator at construction: core/member_host_door.mojo `member_host_nested_fit(mut record, index, keys, values)` (schema index, the fit stages its params use, a copy of its named values; record fields `nested_index` / `nested_stages` / `nested_keys` / `nested_values`, core/member_schema_state.mojo); the META's fit (`_fit_steps`) runs each nested estimator's FIT, FIT_X, FIT_XY, FIT_DATA checks right after the META's own (`_nested_stage`): one length test for every other state | added; the E1 kind lanes / W1 call `member_host_nested_fit` once per MetaNested before the mint (W1 MUST DO) |
+
+### 9.3 THE FUNCTION DESCRIPTION: F0's, and R1's reader as F0 calls it (reconciled)
+
+| what | the contract |
+|---|---|
+| the description | ONE: core/function_call.mojo `FunctionLayout` (+ `FunctionArraySpec`, `FunctionOutputSpec`, `FunctionTextSpec`) and `FunctionPlan.params: SchemaEstimator`; the contract table of p3-f0-audit-RESULT.md is the function lanes' one reference. R1's core/function_schema.mojo is deleted (9.1 D13) |
+| the generated table | core/function_schema_table.mojo (tools/ops/gen_function_schema.py; also with zero function files): `FUNCTION_SCHEMA_COUNT`, `FUNCTION_SCHEMA_HASH`, `FUNCTION_INDEX_<PATH>`, `function_schema_path(i) -> String`, `function_schema_params(i) raises -> SchemaEstimator` (`SchemaEstimator(<name>, -1, 0, ints + floats)`, `function = ""`), `function_schema_layout(i) raises -> FunctionLayout`; it imports `FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec, FUNCTION_DTYPE_*, FUNCTION_RANK_1_OR_2` from core/function_call.mojo and no entry file |
+| the params' words | ONE word list (`schema_words_staged_on`) that IS the request's spans: {"int": k} -> SCHEMA_PACK_WORD_BITS k (the entry reads the word's bits as Int64), {"float": k} -> SCHEMA_PACK_WORD at ints + k, {"word": k} (words layout) -> WORD_BITS for an integer reading (int, enum code, truthy, a truncated number) and WORD for a float reading (type number with "float" and no truncate: the float64's own bits; F0 `_put_int` / `_get_int`, settled from the call body), {"address": k} -> SCHEMA_PACK_AUX k (an ARRAY, NUMBERS or list value lent as float64; its element count into an int with `aux_counts`); a fixed int word, `mode_identical` / `mode_fast` as the float64 bitcast of their Int64 |
+| `FUNCTION_DTYPE_LABELS` | 64, declared once (core/function_call.mojo); the table imports it |
+| `function_output_shape` | one signature: `function_output_shape(plan, which, dims) -> Tuple[Int, Int]` (the flat rows x cols view), and `function_output_extent(plan, which, dims, axis) -> Int` for an axis of a rank > 2 output |
+| the result type | core/result_store.mojo `ResultArray` (name, dtype, rank, rows, cols, data, + `shape` for rank > 2), minted by `result_mint`; member RESULT methods fill it through core/member_result.mojo `member_result_array` (R1 audit) |
+| stages | the call body checks CONSTRUCT, FIT (before the arrays), FIT_X, FIT_XY (after the shapes), FIT_DATA (after the contents), only those its params use (`FunctionPlan.stages`) |
+| the F0 audit's keys (generated) | `dim_params` -> `dim_param_slots` / `dim_fallback` (one per symbol), `texts` -> `FunctionTextSpec(param, slot, length_slot)`, `aux_counts` -> `aux_count_index` / `aux_count_slot`, arrays `cast_from` (a FUNCTION_DTYPE_* mask), `min_rows`, `inplace` (never cast, never optional), outputs `when` {"int": k, "equals" / "not": v} (k a param's int) -> `when_slot` / `when_value` / `when_equal`, `bound` "s * m // d + a" -> `bound_mul` / `bound_div` / `bound_add` (`bound_dim` for a DATA output; an ARRAY output's bound names its shape's first symbol) |
+
+### 9.4 R2's generator with R1's types (reconciled: every row below was R2's to change and is changed; kept as the record of what the table emits)
+
+| R2 (before) | R1 core/member_schema_types.mojo | what was wrong | now emitted |
 |---|---|---|---|
-| core/meta_admit.mojo:175 `member_state_find(handle)`, :178-213 | member_schema_types.mojo:257 `SchemaNested`, member_host_door.mojo:909 `member_host_nested` | E0 resolves each handle itself and clones plan + record; it never reads `SchemaValue.nested`. Two resolvers of one handle, with different jobs (the reader's checks; E0's clone). No name conflict. | nobody (R1's note corrected by the audit) |
-| core/meta_admit.mojo:186 refuses a nested state with fit_words / fit_flags / call_words | member_schema_state.mojo:78-79 `aux`, `aux_parts` (D11) | a nested estimator with lent aux arrays (aux_lent) would be cloned from `record.words` (:205) WITHOUT its aux copy: its fits inside the META get no aux words | E0: add `or len(entry[].record.aux) > 0` to :186 (C_PENDING), or carry `aux` / `aux_parts` into the clone |
-| core/meta_admit.mojo:173 "ValueError: mojolearn core C API: a nested estimator handle is 0 (pass None as NONE)" | member_schema.mojo `_nested_one` "ValueError: mojolearn core C API: {estimator}: <p> names state 0, which is not a live estimator state of this library (...)" | two texts for one refusal; the reader runs first at construction, so E0's text is reached only by a caller that skips the reader | E0 (keep its check as a guard; the user sees R1's words) |
+| role strings | `est_roles: List[Int]` | name and element type | `est_roles.append(SCHEMA_ESTIMATOR_<ROLE>)` |
+| role_text, needs, need_texts, default_estimator*, prefit*, list_named, allow_* | `est_role_text`, `est_needs`, `est_need_texts`, `est_default_name` / `_keys` / `_values`, `est_prefit`, `est_prefit_when`, `est_named`, `est_allow_drop`, `est_allow_passthrough` | field names | R1's names (gen_member_schema.py `reading_lines`) |
+| no "splitter" role | `SCHEMA_ESTIMATOR_SPLITTER = 7` | a splitter written "spec" refused by every cv | "splitter": 7 |
+| `unavailable_text` | `available_text` | field name | `available_text` |
+| output_names / _kinds / _dtypes / _ranks / _when | `out_names`, `out_dtypes`, `out_ranks`, `out_blocks` | names | R1's four lists (`method_pass3_lines`); RECONCILE: the second dst output is refused the labels dtype at generation (the core refuses -1 at every call) and a method output has at most two axes |
+| SCHEMA_ATTR_TEXT with a UTF-8 form, `text_names` | `SCHEMA_ATTR_TEXT_CODES = 16`, `texts` | names | `texts` of codes (the UTF-8 form: 9.6) |
+| list count in arg0 / arg1 | `list_count`, `list_count_at`, `list_step`, `list_dtypes` | encoding | R1's fields (a count outside SCALARS: 9.6) |
+| `SCHEMA_PACK_ADDRESS = 15` | none | an undeclared pack | dropped: {"address": k} is SCHEMA_PACK_AUX (9.3); RECONCILE: rule zero takes it for an array, numbers or list value |
+| no "aux_lent" key | `aux_lent` | no aux array could be lent | "aux_lent": true (estimator level, needs an {"aux": k} param) |
+| available_when at stage "call" | decided at construction | a cond reading data | refused at generation when it reads data |
+| `SchemaFunction` | none | the function table did not compile | F0's table (9.3) |
 
-### 9.3 F0 (origin/lane/p3-f0 621f08f2eb) against R1
+Existing estimators: their generated tables change only by the imports (core_words now names R1's new SCHEMA_*
+words), the schema hash (the manifest gains "functions", "constants", value kinds 8 / 9 and "estimator_list_words")
+and nothing else: kind_texts[8] / [9] are emitted only when the JSON gives them, every pass-3 field only when its key
+is given, the D10 option-word rule refuses nothing in the repository (method option packs exist only in forest.json
+and prep.json, call_option only in sequence.json and neighbors.json).
 
-| F0 file:line | R1 file:line | mismatch | who changes |
-|---|---|---|---|
-| core/function_route.mojo:76-78 imports `FUNCTION_SCHEMA_COUNT, function_schema_path, function_schema_params, function_schema_layout` | core/function_schema.mojo:6-8 (D13) `FUNCTION_SCHEMA_COUNT, function_schema(index) -> FunctionSchema, function_schema_name` | the generated table's interface: three different forms (R2's is a third, 9.4) | see 9.5 |
-| core/function_call.mojo:189 `FunctionLayout` + `FunctionPlan.params: SchemaEstimator` | core/function_schema.mojo:104 `FunctionSchema` | two descriptions of one function; F0's carries what the call body needs and R1's lacks (address / capacity / count slots, dims slots, hidden outputs, result_object, refusal texts) | see 9.5 |
-| core/function_call.mojo:96 `FUNCTION_DTYPE_LABELS = 64` | core/function_schema.mojo:55 `FUNCTION_DTYPE_LABELS = 16` | the same name, two values (R2: `1 << 8` = 256, tools/ops/gen_function_schema.py:66) | see 9.5 |
-| core/function_call.mojo:539 `function_output_shape(plan, which, dims) -> Tuple[Int, Int]` | core/function_schema.mojo:341 `function_output_shape(f, k, bound) -> List[Int]` | one name, two signatures in two modules: a file importing both does not compile | see 9.5 |
-| core/function_call.mojo:735 packs with `schema_words_staged_on` into ONE word list: {"int": k} = SCHEMA_PACK_WORD_BITS k, {"float": k} = SCHEMA_PACK_WORD ints + k, {"address": k} = SCHEMA_PACK_AUX k (p3-f0-RESULT.md CONTRACT DEVIATIONS 2) | types :99-100 SCHEMA_PACK_INT 13 / FLOAT 14 into `SchemaPacked.ints` / `.floats` | a param GEN packs as SCHEMA_PACK_INT lands in `.ints`, which F0 never reads: F0 would send zeros | see 9.5 |
-| p3-f0-RESULT.md:365-366 `.function = <fn name>` on the params SchemaEstimator | function_schema.mojo:143 `params.function = ""`, member_schema.mojo:1755 `_callable` | with `function` set to the name, the reader's own key / missing-argument words read "r2_score.r2_score() ..."; F0 checks keys and missing arguments itself first, so it is reached only through the reader's own refusals | GEN (whichever table form is kept): `function = ""` |
-| core/result_store.mojo:62 `ResultArray`, :137 `result_mint(function, var arrays: List[ResultArray])` | (was) core/member_result.mojo `MemberResult` | two result types | R1: FIXED by the audit (D9: `member_result_array` fills `ResultArray`) |
-| core/function_call.mojo:719-733 checks stages CONSTRUCT, FIT, FIT_X, FIT_XY, FIT_DATA | function_schema.mojo:59-61 CALL / SHAPES / CONTENTS = CONSTRUCT / FIT_X / FIT_DATA | F0 checks a superset: compatible | nobody |
+### 9.5 THE ORCHESTRATOR'S CALL, APPLIED: one function description, ABI 9 ranks, the notice text channel
 
-### 9.4 R2 (origin/lane/p3-r2 1a834df0da, in progress) against R1: the table R2 writes must compile against R1's types
+- One function description (F0's): done (9.1 D13, 9.3).
+- ABI 9 RANKS (decided for fftn / image volumes and the neural surface, C_LIBRARY_NN_SURFACE.md 6.2 D2): an array or
+  output of a function has a rank 0 .. 8 (`FUNCTION_RANK_MAX`); "[n] or [n,k]" is `FUNCTION_RANK_1_OR_2` = 12 (it was
+  3, a real rank now). core/function_call.mojo `FunctionView(data, rows, cols, dtype)` stays the rank 1 / 2 form (a
+  plain rank-2 call: two more Int words in the view, nothing read); `FunctionView.ranked(data, rank, shape_at, dtype)`
+  is the ABI 9 form (rank 0-2 become rows / cols; rank > 2 keeps the caller's int64 extents by address, borrowed,
+  and its row-major FLAT view rows = extent 0, cols = the product of the rest), `.extent(axis)`; specs carry `axes`
+  (the symbols past the second); `function_bind_dims` binds every axis; a dst of a rank > 2 output gives the same rank
+  and extents, row-major; a RESULT field of rank > 2 keeps its `shape` (core/result_store.mojo `ResultArray.shape`,
+  `.extent`; read row-major only); `function_sizes` answers `FUNCTION_SIZE_WORDS` = 10 words per visible output:
+  rank, dtype, 8 extents (data-sized: extent 0 = -1; absent: rank 0, dtype -1). The generator writes shapes "[]" ..
+  eight symbols and the manifest's array "rank" (an int, or [1, 2] for "[n] or [n,k]"). Member methods keep rank <= 2
+  (a member writes a rows x cols view) until the NN array block (D2, wave 2).
+- THE C TEXT CHANNEL FOR NOTICES: core/member_notice_text.mojo `member_notice_texts(words)` (the one table of notice
+  code -> category and text with its values filled in, the Python PACK's words and order), `member_notices_render(plan,
+  state)` (a state's pending notices as texts), `member_notice_category_name`; categories MEMBER_NOTICE_CATEGORY_USER 1
+  / RUNTIME 2 / UNDEFINED_METRIC 3; core/member_schema_text.mojo `schema_float_g` (Python's format(x, 'g')). The
+  header constants MOJOLEARN_NOTICE_<CODE> / MOJOLEARN_NOTICE_CATEGORY_<NAME> are generated into
+  capi/mojolearn_estimators.h from the core's lines (gen_member_schema.py `notice_lines`); the C entry
+  `mojolearn_estimator_notice` is W1's (~/mojolearn-evidence/briefs-20261205/p3-reconcile-RESULT.md, W1 MUST DO).
 
-| R2 tools/ops/gen_member_schema.py:line | R1 core/member_schema_types.mojo:line | mismatch | who changes |
-|---|---|---|---|
-| :2738 `roles.append("<role word>")` (strings) | :520 `est_roles: List[Int]` (SCHEMA_ESTIMATOR_* codes) | name and element type | R2: `est_roles.append(SCHEMA_ESTIMATOR_<ROLE>)` |
-| :2740 `role_text`, :2742 `needs`, need_texts, :2747 `default_estimator`, default_estimator_keys / _values, :2759 `prefit`, :2761 `prefit_when`, :2763 `list_named`, :2765 `allow_drop` / `allow_passthrough` | :521-532 `est_role_text`, `est_needs`, `est_need_texts`, `est_default_name`, `est_default_keys`, `est_default_values`, `est_prefit`, `est_prefit_when`, `est_named`, `est_allow_drop`, `est_allow_passthrough` | field names (grid_distributions and scorer_multi agree) | R2 |
-| :150 ESTIMATOR_ROLES has "spec": 6 and no "splitter" | :163 `SCHEMA_ESTIMATOR_SPLITTER = 7`; a cv value's roles default to [SPLITTER] (member_schema.mojo `_nested_reading`) | a splitter schema written with role "spec" is refused by every cv ("must be a splitter, got KFold (a spec)") | R2: add "splitter": 7 (a scorer spec and a splitter must not be interchangeable) |
-| :2929 `unavailable_text` | :863 `available_text` | field name (JSON key "unavailable_text" may stay) | R2 |
-| :2935-2939 `output_names`, `output_kinds`, `output_dtypes`, `output_ranks`, `output_when` | :868-871 `out_names`, `out_dtypes`, `out_ranks`, `out_blocks`; a RESULT method is `output == SCHEMA_OUTPUT_RESULT` (3) | names; R2 has a per-output kind (data = 2) and `when` (a keyword that turns the output on: return_std), R1 has the export block of a RESULT output and no `when` | R2 emits R1's names and `out_blocks`; `output_when` is a capability R1's reader lacks: ADD it to R1 when a member lane needs it (predict(return_std=True) of GP) |
-| :171 / :178 "text": SCHEMA_ATTR_TEXT (16), arg0 0 = UTF-8 block / 1 = codes, :2912 `text_names` | :244 `SCHEMA_ATTR_TEXT_CODES = 16`, :917 `texts` (codes only) | constant and field names; R2 also has a UTF-8 block form R1 does not read | R2 emits SCHEMA_ATTR_TEXT_CODES / `texts`; the UTF-8 form is refused by R1's reader until a lane needs it |
-| :2094 / :2099 list count in `arg0` / `arg1` (fixed: -1, n; or any block and element) | :913-916 `list_count`, `list_count_at` (SCALARS only), `list_step`, `list_dtypes` | encoding; R2 can count from any block, R1 from SCALARS | R2 emits R1's fields; a count outside SCALARS is a reader addition when a lane needs it |
-| :116-118 `SCHEMA_PACK_ADDRESS = 15` | none | R1 declares no 15 | decided with 9.5 |
-| (absent) no "aux_lent" key | :1092 `aux_lent` (D11) | a member lane cannot set "aux_lent": true (rule zero refuses an unknown key), so no aux array is ever lent | R2: allow "aux_lent" (estimator level, true only) and emit `e.aux_lent = True` |
-| :2928 available_when compiled at stage "call" | member_host_door.mojo (member_host_new_named) decides it at construction from the named values | compatible while the cond reads only parameters (it must: no data exists at construction) | R2: refuse an available_when cond that reads data |
-| gen_function_schema.py:479 imports `SchemaFunction` from core/member_schema_types.mojo; :582 `function_schema(index) -> SchemaFunction` | no `SchemaFunction` anywhere | the generated function table does not compile | see 9.5 |
+### 9.6 OPEN (each with its owner lane)
 
-### 9.5 ORCHESTRATOR'S CALL: one function description (R1, F0, R2 wrote three)
-
-Recommendation: F0's form is the contract. It is the call body's own input (core/function_call.mojo `FunctionLayout`,
-`FunctionPlan`), it carries what the body needs (address / int / capacity / count slots, dims slots, hidden outputs,
-result objects, the refusal texts), it resolves the dims once per plan where R1's reader parses shape strings on every
-call, and the C runner (capi/tests/function_smoke.c) is written against it. Then: R2 generates F0's
-`function_schema_path / _params / _layout` (p3-f0-RESULT.md:358-376) with packs WORD_BITS / WORD / AUX and the
-params' `function` "" (9.3); R1's core/function_schema.mojo, `SCHEMA_PACK_INT` / `SCHEMA_PACK_FLOAT`,
-`SchemaPacked.ints` / `.floats` and the suite's `function_case` are deleted (nothing else reads them); R2's
-`SchemaFunction` and `SCHEMA_PACK_ADDRESS` are dropped. The audit lane did not delete R1's file: choosing between
-three lanes' designs is the orchestrator's.
+| item | owner | why still open |
+|---|---|---|
+| the C entries of everything above (function entries with ranks, result shape, notice entry, nested resolution, grid / folds, call_named, attribute items, state table V3, family numbers 44-61) | W1 | capi/ and core/member_route_resolve.mojo are W1's files: p3-reconcile-RESULT.md "W1 MUST DO" gives each signature and body |
+| `output_when` (a method keyword that turns an output on: GaussianProcessRegressor predict(return_std=True)) | R1's reader with M-GP | not small: the second output's existence must follow a method keyword at the call (a cond over method keywords, which the cond table does not hold); no member lane needs it in wave 1 |
+| a list attribute counted outside SCALARS; a UTF-8 text block attribute | R1's reader with the lane that needs it | no schema needs them; the generator refuses both in words |
+| sparse X (spec 2.6) | M-MANI with R1 and W1 | no input bit and no C form declared |
+| the Python PACK's copy of the notice texts (bindings/member_fit_notices_pack.mojo) | the Python pass (7.4) | bindings/ is not edited before it; the pass raises core/member_notice_text.mojo's texts and deletes its copy |
+| MEMBER_NOTICE_SCORE_FAILED's text | E1c (searches) | its words live in the search result's `score_failed` list, not in the triple; the core text names where |
+| the order of a META's own and its nested estimators' fit-stage refusals | E1 kind lanes | the C fit runs the META's stage then the nested ones'; the Python door's order per kind was not traced (doubt in p3-reconcile-RESULT.md) |
 
