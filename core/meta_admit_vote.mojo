@@ -69,6 +69,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XNEIGHBORS
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_device_refusal
 from core.member_route_resolve import member_route, member_route_words
+from core.device_work_lock import device_work_at
 from core.member_schema import schema_given, SchemaGiven, schema_words_staged_on, SchemaPacked, schema_cond_holds
 from core.member_schema import schema_find, schema_type_name
 from core.member_schema_cache import schema_estimator_ref
@@ -146,17 +147,34 @@ def meta_admit_vote(e: SchemaEstimator, keys: List[String], values: List[SchemaV
     var given = schema_given(e, keys, values)
     var cap = _cap(_final(e, given, "n_jobs"))
     var kind = e.kind
+    var plan = MemberPlan()
     if kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR:
-        return _admit_vote(e, given, kind, cap, nested)
-    if kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR:
-        return _admit_stack(e, given, packed, kind, cap, nested)
-    if kind == META_OVR:
-        return _admit_ovr(e, given, cap, nested)
-    if kind == META_CALIBRATED:
-        return _admit_calibrated(e, given, packed, cap, nested)
-    if kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR:
-        return _admit_multi(e, given, kind, cap, nested)
-    raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is not a kind of core/meta_admit_vote.mojo")
+        plan = _admit_vote(e, given, kind, cap, nested)
+    elif kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR:
+        plan = _admit_stack(e, given, packed, kind, cap, nested)
+    elif kind == META_OVR:
+        plan = _admit_ovr(e, given, cap, nested)
+    elif kind == META_CALIBRATED:
+        plan = _admit_calibrated(e, given, packed, cap, nested)
+    elif kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR:
+        plan = _admit_multi(e, given, kind, cap, nested)
+    else:
+        raise Error("NotImplementedError: mojolearn core C API: " + e.name + " is not a kind of core/meta_admit_vote.mojo")
+    # THE DEVICE-WORK LOCK (lane audit-p3-e1a; core/device_work_lock.mojo, core/member_route_resolve.mojo
+    # `member_route`): `meta_admit_plan` builds the META plan with `meta_route` alone, so `plan.member.work` was 0 and
+    # a META state's own operations (the vote / stack / calibration glue between its nested members' calls, and the
+    # whole operation as ONE holder, so another thread's operation cannot interleave between two nested calls) took
+    # no device lock on a GPU column. The address is resolved once here, per construction; every `member_call` of the
+    # state then holds the lock (re-entrant for the nested members' calls, lent to the member set's workers). A CPU
+    # column gets 0 (nothing taken). RESULT audit-p3-e1a SHARED NEED 1 moves this line into `meta_admit_plan` for every
+    # E1 kind (then delete it here).
+    try:
+        plan.member.work = device_work_at(plan.route.vendor)
+    except error:
+        meta_admit_release(plan)  # the plan store entry and every clone it adopted
+        nested = List[MetaNested]()
+        raise error^
+    return plan^
 
 
 # ------------------------------------------------------------------ the kinds
