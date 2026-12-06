@@ -133,6 +133,11 @@ MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "label_dtype", 
 #: function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime body
 PROTOCOLS = {"len": ("Base.length", "_protocol_length"), "iter": ("Base.iterate", "_protocol_iterate"),
              "getitem": ("Base.getindex", "_protocol_getindex")}
+#: the Base functions the runtime extends for every model (src/runtime.jl: close, show, getproperty, propertynames,
+#: broadcastable, deepcopy_internal) and those a protocol method generates (PROTOCOLS, firstindex / lastindex): a Python
+#: method of one of these names is not offered (it would replace the runtime's method for its type)
+RUNTIME_BASE_METHODS = {"close", "show", "getproperty", "propertynames", "broadcastable", "deepcopy", "showerror"}
+PROTOCOL_BASE_METHODS = {"length", "iterate", "getindex", "firstindex", "lastindex"}
 #: the inputs the Julia runtime passes: X (a matrix, a rank-3 array, a sparse matrix where the method takes one, or none
 #: where it is optional), y, sample_weight, and partial_fit's `classes` (the header's partial_fit keyword `classes`)
 JULIA_INPUTS = {"X", "y", "sample_weight", "classes"}
@@ -408,6 +413,15 @@ def julia_offered(manifest):
                 # a method named as a Base function (a splitter's `split`) EXTENDS Base's function for the estimator's
                 # type (`Base.split(model::KFold, X)`): a method of our own type shadows nothing, and `split(model, X)`
                 # reads as Julia's own
+                if name in RUNTIME_BASE_METHODS or name in PROTOCOL_BASE_METHODS:
+                    # audit-a3-julia F4: the runtime (or a protocol) already extends this Base function for every model;
+                    # a method of that name would replace it for this type (close(model) would no longer free it)
+                    left.append((e["name"], m["name"], "Julia: Base.%s is the runtime's for every model" % name))
+                    continue
+                if not name[:1].islower():
+                    # a Base type or module (Dict, Iterators, ...): no function to extend
+                    left.append((e["name"], m["name"], "Julia: %s is a Base type or module, not a function" % name))
+                    continue
                 m = dict(m, julia_base=True)
             keep.append(m)
             if m["name"] == "fit":

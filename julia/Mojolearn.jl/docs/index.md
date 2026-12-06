@@ -34,7 +34,7 @@ keyword of `fit!` (and of `score` where the estimator takes weights). Further ke
 (`fit!(forest, X, y; feature_importances = true)`).
 
 A method that takes no `X` takes what the reference API's takes: `fit!(LabelEncoder(), labels)`,
-`transform(encoder, labels)`, `fit!(forecaster, series)`, `sample(model; n_samples = 5)`. A sequence model's `X` is a
+`transform(encoder, labels)`, `fit!(forecaster, series)`. A sequence model's `X` is a
 3-dimensional array (samples, steps, features). `partial_fit!(model, X, y; classes = [0, 1])` takes the classes of the
 whole stream on its first call, as the reference API does.
 
