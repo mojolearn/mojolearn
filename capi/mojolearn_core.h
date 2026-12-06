@@ -1251,7 +1251,8 @@ int64_t mojolearn_estimator_get_param(int64_t state, const char *key, int64_t *k
  * (integers_cap words), `texts_buf` a DICT's text keys, a TEXTS value's items or an ESTIMATOR_LIST's names joined by
  * "\x1f" with a NUL (texts_cap bytes); *count the item count (as get_param's *integer), *texts_length the text's bytes
  * without the NUL. The counts are written first; a buffer too short for its part is refused before anything is
- * written into any. Every pointer but key may be NULL (that part not written). */
+ * written into any. Every pointer but key may be NULL (that part not written). ABI 11: a DATETIMES value answers as an
+ * INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`. */
 int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, double *numbers, int64_t numbers_cap,
                                             int64_t *integers, int64_t integers_cap, char *texts_buf,
                                             int64_t texts_cap, int64_t *count, int64_t *texts_length);
@@ -1358,7 +1359,10 @@ int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *cons
 /* ONE CALL. dsts[k] is visible output k's buffer (dst_ranks[k], dst_shapes[k], dst_dtypes[k] as an array's; the
  * function's own dtype or any other, converted once), NULL to keep that output in the RESULT. `values` receives the
  * visible SCALAR outputs in order (n_values places; an output absent for these values keeps its place as NaN).
- * *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept). */
+ * *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept). ABI 11: a call
+ * that leaves WARNINGS keeps a RESULT for them even when every output went into a dst (its only fields then the
+ * reserved "notices" / "notice_categories": core/function_call.mojo appends them before it decides to mint), so an
+ * adapter reads mojolearn_result_notice from any nonzero *result. */
 int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
                                 const double *numbers, const int64_t *integers, const char *const *texts,
                                 const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,

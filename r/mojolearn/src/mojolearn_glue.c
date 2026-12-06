@@ -355,9 +355,8 @@ static void ml_release(SEXP ptr) {
     R_SetExternalPtrTag(ptr, ml_tag_freed());
     /* a nonzero return is a handle the store no longer knows: nothing to do about it in a finalizer */
     (void)mojolearn_member_free(h->family, h->state);
-    /* ABI 11: the LENT buffers the state borrowed (ml_keep_lent) may go once the core state is gone (a clone that
-     * borrows them holds its own reference) */
-    R_SetExternalPtrProtected(ptr, R_NilValue);
+    /* (ABI 11: the protected slot, the LENT buffers ml_keep_lent hung there, stays with the pointer until R collects it:
+     * a state handed out by this one, ml_attribute_states, holds this pointer for the buffers it may borrow) */
     free(h);
 }
 
@@ -826,14 +825,17 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
                 adata[i] = words;
                 adtypes[i] = MOJOLEARN_DTYPE_U32 | layout;
             } else if (!strcmp(form, "datetime") && TYPEOF(data) == REALSXP) {
-                /* nanoseconds since 1970 (R/model.R: seconds * 1e9, rounded); NA / NaN is NaT (INT64_MIN) */
+                /* R's POSIXct SECONDS since 1970 (R/model.R hands them as R holds them, lane AUDIT-W2-GEN) into int64
+                 * NANOSECONDS: whole seconds and the fraction apart, so the seconds stay exact (a double of nanoseconds
+                 * near today is past 2^53); NA / NaN is NaT (INT64_MIN) */
                 int64_t *ticks = (int64_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(int64_t));
                 for (R_xlen_t k = 0; k < m; k++) {  /* one conversion of the times */
                     double x = REAL(data)[k];
                     if (ISNAN(x)) {
                         ticks[k] = INT64_MIN;
-                    } else if (x >= -9223372036854775808.0 && x < 9223372036854775808.0) {
-                        ticks[k] = (int64_t)x;
+                    } else if (x > -9.2e9 && x < 9.2e9) {  /* inside int64 nanoseconds (about +-292 years) */
+                        double s = floor(x);
+                        ticks[k] = (int64_t)s * 1000000000LL + (int64_t)llround((x - s) * 1e9);
                     } else {
                         Rf_error("mojolearn: %s: a date-time outside int64 nanoseconds (element %lld)", akeys[i],
                                  (long long)k + 1);
@@ -900,7 +902,8 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
         /* (ABI 11: a complex output too: read from the RESULT as R complex; an entry-minted output answers rank -1) */
         if (okind[k] != MOJOLEARN_OUTPUT_KIND_ARRAY || sdtypes[k] < 0 || sranks[k] > 2 || sranks[k] < 0 ||
             (sranks[k] > 0 && s[0] < 0) || sdtypes[k] == MOJOLEARN_DTYPE_TEXT || sdtypes[k] == MOJOLEARN_DTYPE_U8 ||
-            sdtypes[k] == MOJOLEARN_DTYPE_C64 || sdtypes[k] == MOJOLEARN_DTYPE_C128) {
+            sdtypes[k] == MOJOLEARN_DTYPE_C64 || sdtypes[k] == MOJOLEARN_DTYPE_C128 ||
+            sdtypes[k] == MOJOLEARN_DTYPE_ESTIMATOR) {  /* ABI 11: a NEW state handle, adopted (ml_result_states) */
             continue;
         }
         int64_t rows = sranks[k] >= 1 ? s[0] : 1, cols = sranks[k] == 2 ? s[1] : 1;
@@ -1112,6 +1115,37 @@ static SEXP ml_bytes_logical(const unsigned char *buf, int64_t rank, int64_t row
     return out;
 }
 
+/* ABI 11 (decision (s); AUDIT-W2-GEN R5): a field of NEW state handles (MOJOLEARN_DTYPE_ESTIMATOR: a function that
+ * answers an estimator, pharmacometrics.from_nmtran, model_selection.check_cv / get_scorer): each handle the caller's,
+ * adopted at once under its class (mojolearn_estimator_class) and family (mojolearn_estimator_describe of that class):
+ * one handle its external pointer, several a list of them. A refusal frees the result first; the handles adopted
+ * before it are freed by their finalizers. Returned unprotected. */
+static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
+    if (n < 0 || n > INT_MAX) {
+        (void)mojolearn_result_free(result);
+        Rf_error("mojolearn: the result field %s holds %lld states", name, (long long)n);
+    }
+    int64_t *handles = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
+    int64_t rows = 0, cols = 0, dtype = 0;
+    if (n > 0) {
+        int64_t rc = mojolearn_result_get(result, name, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    }
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n));
+    for (int64_t i = 0; i < n; i++) {  /* each handle adopted at once (its finalizer frees it) */
+        int64_t length = 0, family = -1, kind = -1, params = 0;
+        int64_t rc = mojolearn_estimator_class(handles[i], NULL, 0, &length);
+        char *cls = (char *)ml_alloc(length + 1, 1);
+        if (rc == 0) rc = mojolearn_estimator_class(handles[i], cls, length + 1, &length);
+        if (rc == 0) rc = mojolearn_estimator_describe(cls, &family, &kind, &params);
+        if (rc != 0) ml_raise_core_freeing("estimator_class", rc, result);
+        SET_VECTOR_ELT(out, (R_xlen_t)i, ml_adopt(family, handles[i], cls));
+        UNPROTECT(1);
+    }
+    UNPROTECT(1);
+    return n == 1 ? VECTOR_ELT(out, 0) : out;
+}
+
 /* Field `name` of RESULT `result` as R holds it, copied once by the core in R's dtype and layout: a TEXT field (names)
  * a character vector; a BYTE field a logical; an int32 field an integer vector / matrix; every other (float32 / float64
  * values, int64 indices and counts: exact below 2^53) a double vector / matrix; rank 0 one number; rank above 2 the
@@ -1128,6 +1162,7 @@ static SEXP ml_result_field(int64_t result, const char *name) {
         Rf_error("mojolearn: the result field %s is %lld x %lld", name, (long long)rows, (long long)cols);
     }
     if (dtype == MOJOLEARN_DTYPE_NONE) return R_NilValue; /* ABI 11: Python's None (GEN's R glue need (b)) */
+    if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) return ml_result_states(result, name, rows * (cols > 0 ? cols : 1));
     if (dtype == MOJOLEARN_DTYPE_TEXT) {
         /* rows values, cols their bytes (every NUL included): copied as stored, split at the NULs */
         char *buf = (char *)ml_alloc(cols > 0 ? cols : 1, 1);
@@ -1216,6 +1251,9 @@ static SEXP ml_result_fields(int64_t result) {
         SET_STRING_ELT(names, (R_xlen_t)k, Rf_mkCharCE(name, CE_UTF8));
         SET_VECTOR_ELT(out, (R_xlen_t)k, ml_result_field(result, name));
     }
+    /* ABI 11 (THE ONE LIST row 2; AUDIT-W2-GEN R3): the method's warnings ride on the list (attr "ml_notices"), as a
+     * function call's do (R/model.R `.ml_warn_result` raises them); before, the RESULT was freed with them unread */
+    ml_result_notices(out, result);
     (void)mojolearn_result_free(result);
     Rf_setAttrib(out, R_NamesSymbol, names);
     UNPROTECT(2);
@@ -1499,11 +1537,14 @@ SEXP ml_attribute_states(SEXP state, SEXP name) {
     int64_t *handles = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
     int64_t *families = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
     if (n > 0) {
-        rc = mojolearn_result_get(result, attribute, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
-        if (rc == 0) rc = mojolearn_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols,
-                                               &fdtype);
+        /* the families first, then the handles (lane AUDIT-W2-CAPI): once the handles are read every state can be freed
+         * (mojolearn_member_free needs its family); freeing the RESULT never frees the states it names (the comment here
+         * said it did), so a refusal after the handles frees each state itself */
+        rc = mojolearn_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols, &fdtype);
+        if (rc == 0) rc = mojolearn_result_get(result, attribute, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                                               &dtype);
         if (rc != 0) {
-            /* the handles are the caller's already: free them with the result (none is wrapped yet) */
+            /* no handle was read: nothing of the caller's can be named to free (a copy of int64 words into int64) */
             char text[ML_ERROR_CAP];
             text[0] = '\0';
             (void)mojolearn_core_last_error(text, (int64_t)sizeof text);
@@ -1517,7 +1558,11 @@ SEXP ml_attribute_states(SEXP state, SEXP name) {
     SEXP states = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n));
     SEXP fams = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)n));
     for (int64_t i = 0; i < n; i++) {  /* each handle adopted at once (its finalizer frees it) */
-        SET_VECTOR_ELT(states, (R_xlen_t)i, ml_adopt(families[i], handles[i], ""));
+        SEXP one = ml_adopt(families[i], handles[i], "");
+        /* ABI 11 (the header's LENT rule; AUDIT-W2-GEN R1): a handed-out fitted estimator may borrow its parent's LENT
+         * buffers, so it holds the parent (and the parent's slot) while it lives */
+        R_SetExternalPtrProtected(one, state);
+        SET_VECTOR_ELT(states, (R_xlen_t)i, one);
         UNPROTECT(1);
         INTEGER(fams)[i] = (int)families[i];
     }
@@ -1543,9 +1588,9 @@ SEXP ml_clone(SEXP state) {
 
 /* ABI 11 (decision (m)): the Python class name of a state (mojolearn_estimator_class: made by name, loaded, cloned or
  * handed out by a handle-valued attribute), THE TEXT BUFFER PROTOCOL: the length first, then the name. R/model.R names
- * a handed-out or loaded model's class by it (`.ml_state_class`: C_ml_estimator_class, the name GEN's R runtime calls;
- * lane AUDIT-W2-CAPI: registered as ml_class, the runtime's .Call found no such routine). */
-SEXP ml_estimator_class(SEXP state) {
+ * a handed-out or loaded model's class by it (`.ml_state_class`: C_ml_class; lane AUDIT-W2-CAPI: pass3-b2's R runtime
+ * called C_ml_estimator_class, which lane AUDIT-W2-GEN changed to C_ml_class: one name, this one). */
+SEXP ml_class(SEXP state) {
     ml_handle *h = ml_live(state);
     int64_t length = 0;
     ML_CHECK("estimator_class", mojolearn_estimator_class(h->state, NULL, 0, &length));

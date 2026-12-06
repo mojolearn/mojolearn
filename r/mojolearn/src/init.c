@@ -38,7 +38,7 @@ SEXP ml_column(void);
 SEXP ml_digest(SEXP);
 SEXP ml_training_digest(SEXP);
 SEXP ml_used(SEXP);
-SEXP ml_estimator_class(SEXP);
+SEXP ml_class(SEXP);
 SEXP ml_estimator_model_format(SEXP);
 
 static const R_CallMethodDef call_methods[] = {
@@ -73,7 +73,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_digest", (DL_FUNC)&ml_digest, 1},
     {"ml_training_digest", (DL_FUNC)&ml_training_digest, 1},
     {"ml_used", (DL_FUNC)&ml_used, 1},
-    {"ml_estimator_class", (DL_FUNC)&ml_estimator_class, 1},
+    {"ml_class", (DL_FUNC)&ml_class, 1},
     {"ml_estimator_model_format", (DL_FUNC)&ml_estimator_model_format, 1},
     {NULL, NULL, 0}};
 
