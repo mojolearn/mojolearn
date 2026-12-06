@@ -447,19 +447,34 @@ pub const MOJOLEARN_VALUE_TEXTS: i64 = 12;
 pub const MOJOLEARN_VALUE_DATETIMES: i64 = 13;
 /// `#define MOJOLEARN_VALUE_CALLABLE` of the header.
 pub const MOJOLEARN_VALUE_CALLABLE: i64 = 14;
-/// ABI 11 (decision (q)): THE LENT ARRAY. A flag or-ed into kinds[i] of an ARRAY, INTEGERS or DATETIMES value given to a
-/// CONSTRUCTION (mojolearn_estimator_new_named / _new_with_handles, mojolearn_estimator_set_params): the elements at
-/// tuples[i] are LENT TO THE STATE, not copied. WHO OWNS: the caller (its language's array). UNTIL WHEN: until the state
-/// is freed (mojolearn_member_free), or until mojolearn_estimator_set_params replaces that parameter's value, whichever
-/// comes first; a state made from it (mojolearn_estimator_clone, a meta-estimator's nested clone) borrows the same
-/// buffer under the same rule, so its life extends to the last such state. WHAT AN ADAPTER MUST KEEP ALIVE: the array
-/// object itself, unmodified and not moved, held by the model object beside the handle (a reference in the R / Python /
-/// Julia object, a pinned slice in Go / Rust, an owning member in C++). The core reads it in place at every fit and call
-/// that needs it (a mixed model's groups and data, a kriging model's points, a Kalman model's matrices, HostGBDT's map),
-/// so a model's data is held once (by the caller), never once per layer. Without the flag the value is copied during
-/// the call, as before. On a fit keyword, a method keyword or a function value the flag means "lent for the call" (the
-/// same as without it). mojolearn_estimator_get_param answers the plain kind with the same elements.
+/// ABI 11 (decision (q); lane LENT, core/member_lent.mojo): THE LENT ARRAY. A flag or-ed into kinds[i] of an ARRAY given
+/// to a CONSTRUCTION (mojolearn_estimator_new_named / _new_with_handles, mojolearn_estimator_set_params): the elements
+/// at tuples[i] are LENT TO THE STATE, not copied: the C entry, the core's reader and the state keep only the address.
+/// WHAT IS LENT: integers[i] >= MOJOLEARN_LENT_MIN_ELEMENTS float64 elements, DENSE, C (row-major) order, numbers[i]
+/// columns (0 a vector): the ARRAY encoding exactly. A smaller ARRAY is copied (the flag is ignored: a setting-sized
+/// value); an INTEGERS or DATETIMES value with the flag is converted once into the core's own form (a copy, owned by the
+/// state); another dtype, a strided or a Fortran-order array is the ADAPTER's to make contiguous float64 first (it then
+/// keeps that copy) or to pass without the flag.
+/// WHO OWNS: the caller (its language's array). UNTIL WHEN: until the state is freed (mojolearn_member_free), or until
+/// mojolearn_estimator_set_params gives that parameter a new value, whichever comes first (the parameters set_params
+/// does not give stay borrowed by the remade state). A state made from it (mojolearn_estimator_clone, a meta-estimator's
+/// nested clone, a state an attribute hands back, MixedLM's Results.model) BORROWS THE SAME MEMORY under the same rule,
+/// so the array's life extends to the last such state. WHAT AN ADAPTER MUST KEEP ALIVE: the array object itself,
+/// unmodified and not moved, held by the model object beside the handle (a reference in the R / Python / Julia object,
+/// a pinned slice in Go, an owned Vec / Arc in Rust, an owning member in C++), and copied onto every object made from
+/// it (a clone, a returned model). THE CORE never writes it and reads it where it needs the data: a mixed model reads
+/// its data in place at every fit and predict; a Kalman filter and a kriging model convert their matrices to their
+/// float32 form once, when the state is made; the forecasters' endog (an auxiliary array) is converted once when the
+/// state is made; every other estimator packs the elements into its own settings once (its one copy). THE DIGEST
+/// hashes the elements, read from the caller's memory when it is asked (never the address): a lent and a copied
+/// construction of the same values have the same digest. MOJOLEARN MODEL FILES (mojolearn_model_save) hold the bytes;
+/// a loaded state owns its arrays. Without the flag the value is copied once during the call and owned by the state.
+/// On a fit keyword, a method keyword or a function value the flag means "lent for the call" (the same as without it).
+/// mojolearn_estimator_get_param of a lent value answers the plain kind (ARRAY), its count and columns, and in *handle
+/// THE CALLER'S OWN ADDRESS (0 for a copied value): no copy is made; _get_param_items copies the elements out of it.
 pub const MOJOLEARN_VALUE_LENT: i64 = 256;
+/// `#define MOJOLEARN_LENT_MIN_ELEMENTS` of the header.
+pub const MOJOLEARN_LENT_MIN_ELEMENTS: i64 = 64;
 /// `#define MOJOLEARN_HANDLE_DROP` of the header.
 pub const MOJOLEARN_HANDLE_DROP: i64 = -1;
 /// `#define MOJOLEARN_HANDLE_PASSTHROUGH` of the header.
@@ -4670,7 +4685,7 @@ extern "C" {
     /// MOJOLEARN_VALUE_INTEGERS / _TEXTS answers that kind (*integer its count; a TEXTS value's text its items joined by
     /// "\x1f"). ABI 11 (audit-a3-rust SHARED NEED 2): *number is an ARRAY's (or a matrix INTEGERS value's) COLUMN COUNT, 0
     /// for a vector, as the value encoding's numbers[i]; a DATETIMES value answers MOJOLEARN_VALUE_DATETIMES; a value given
-    /// LENT answers its plain kind.
+    /// LENT answers its plain kind, and *handle THE ADDRESS THE CALLER LENT (no copy; 0 for a value the core copied).
     pub fn mojolearn_estimator_get_param(state: i64, key: *const c_char, kind: *mut i64, number: *mut f64, integer: *mut i64, text_buf: *mut c_char, text_cap: i64, text_length: *mut i64, handle: *mut i64) -> i64;
     /// ABI 10 (a2-go SHARED NEED 1): THE ELEMENTS of get_params()[key]: `numbers` the value's doubles as stored (a NUMBERS
     /// / ARRAY value's elements row-major; a DICT with text keys its n values, with numeric keys its n keys then its n
