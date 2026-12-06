@@ -24,6 +24,10 @@ comptime KPCA_NEIGHBOR_RESIDENT = XN_KPCA_RESIDENT
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): every export here drives device runs with no
+# core entry of its own, so its GIL release takes the device's lock after the release and gives it before the GIL
+# returns (door-level; moves to core with the Python pass)
+from bindings.device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -88,7 +92,7 @@ def sqdist_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises 
     var v_m = _n(i_, 1)
     var v_d = _n(i_, 2)
     var v_status = _n(i_, 3) if len(i_) > 3 else 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_sqdist(v_x, v_y, v_res, v_n, v_m, v_d, v_status)
     return PythonObject(None)
 
@@ -100,7 +104,7 @@ def l1dist_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises 
     var v_n = _n(i_, 0)
     var v_m = _n(i_, 1)
     var v_d = _n(i_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_l1dist(v_x, v_y, v_res, v_n, v_m, v_d)
     return PythonObject(None)
 
@@ -117,7 +121,7 @@ def kernel_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises 
     var v_coef0 = _f(f_, 1)
     var v_degree = _n(i_, 4)
     var v_status = _n(i_, 5) if len(i_) > 5 else 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_kernel(v_x, v_y, v_res, v_n, v_m, v_d, v_kind, v_gamma, v_coef0, v_degree, v_status)
     return PythonObject(None)
 
@@ -129,7 +133,7 @@ def matmul_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises 
     var v_n = _n(i_, 0)
     var v_k = _n(i_, 1)
     var v_m = _n(i_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_matmul(v_a, v_b, v_res, v_n, v_k, v_m)
     return PythonObject(None)
 
@@ -139,7 +143,7 @@ def rowsum_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises 
     var v_res = _a(a_, 1)
     var v_n = _n(i_, 0)
     var v_m = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_rowsum(v_a, v_res, v_n, v_m)
     return PythonObject(None)
 
@@ -149,7 +153,7 @@ def colsum_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises 
     var v_res = _a(a_, 1)
     var v_n = _n(i_, 0)
     var v_m = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_colsum(v_a, v_res, v_n, v_m)
     return PythonObject(None)
 
@@ -161,7 +165,7 @@ def unary_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -
     var v_op = _n(i_, 1)
     var v_a = _f(f_, 0)
     var v_b = _f(f_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_unary(v_x, v_res, v_count, v_op, v_a, v_b)
     return PythonObject(None)
 
@@ -174,7 +178,7 @@ def knn_select_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rai
     var v_m = _n(i_, 1)
     var v_k = _n(i_, 2)
     var v_exclude_self = _n(i_, 3)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_knn_select(v_dmat, v_dist, v_idx, v_n, v_m, v_k, v_exclude_self)
     return PythonObject(None)
 
@@ -186,7 +190,7 @@ def take_rows_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rais
     var v_n_out = _n(i_, 0)
     var v_d = _n(i_, 1)
     var v_n_src = _n(i_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_take_rows(v_src, v_rows, v_res, v_n_out, v_d, v_n_src)
     return PythonObject(None)
 
@@ -198,7 +202,7 @@ def take_cols_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rais
     var v_n = _n(i_, 0)
     var v_src_c = _n(i_, 1)
     var v_c = _n(i_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_take_cols(v_src, v_cols, v_res, v_n, v_src_c, v_c)
     return PythonObject(None)
 
@@ -207,7 +211,7 @@ def variance_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raise
     var v_x = _a(a_, 0)
     var v_res = _a(a_, 1)
     var v_count = _n(i_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_variance(v_x, v_res, v_count)
     return PythonObject(None)
 
@@ -220,7 +224,7 @@ def lof_lrd_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises
     var v_k = _n(i_, 0)
     var v_n = _n(i_, 1)
     var v_n_fit = _n(i_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_lof_lrd(v_dist, v_idx, v_fit_dist, v_lrd, v_k, v_n, v_n_fit)
     return PythonObject(None)
 
@@ -233,7 +237,7 @@ def lof_score_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rais
     var v_k = _n(i_, 0)
     var v_n = _n(i_, 1)
     var v_n_fit = _n(i_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_lof_score(v_idx, v_fit_lrd, v_lrd, v_score, v_k, v_n, v_n_fit)
     return PythonObject(None)
 
@@ -246,7 +250,7 @@ def kpca_center_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     var v_res = _a(a_, 4)
     var v_n = _n(i_, 0)
     var v_m = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_kpca_center(v_k, v_fit_cols, v_pred_rows, v_fit_all, v_res, v_n, v_m)
     return PythonObject(None)
 
@@ -256,7 +260,7 @@ def scale_div_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rais
     var v_res = _a(a_, 1)
     var v_count = _n(i_, 0)
     var v_s = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_scale_div(v_x, v_res, v_count, v_s)
     return PythonObject(None)
 
@@ -268,7 +272,7 @@ def kpca_alpha_scale_binding(a_: PythonObject, i_: PythonObject, f_: PythonObjec
     var v_n = _n(i_, 0)
     var v_c = _n(i_, 1)
     var v_divide = _n(i_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_kpca_alpha_scale(v_v, v_w, v_res, v_n, v_c, v_divide)
     return PythonObject(None)
 
@@ -282,7 +286,7 @@ def nc_std_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises 
     var v_d = _n(i_, 1)
     var v_n_classes = _n(i_, 2)
     var v_status = _n(i_, 3) if len(i_) > 3 else 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_nc_std(v_x, v_lab, v_cent, v_std, v_n, v_d, v_n_classes, v_status)
     return PythonObject(None)
 
@@ -300,7 +304,7 @@ def nc_shrink_d_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     var v_do_shrink = _n(i_, 3)
     var v_med = _f(f_, 0)
     var v_shrink = _f(f_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_nc_shrink_d(v_dsc, v_cent, v_nk, v_std, v_res, v_devs, v_n, v_d, v_n_classes, v_do_shrink, v_med, v_shrink)
     return PythonObject(None)
 
@@ -318,7 +322,7 @@ def nc_shrink_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rais
     var v_do_shrink = _n(i_, 3)
     var v_med = _f(f_, 0)
     var v_shrink = _f(f_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_nc_shrink(v_x, v_cent, v_nk, v_std, v_res, v_devs, v_n, v_d, v_n_classes, v_do_shrink, v_med, v_shrink)
     return PythonObject(None)
 
@@ -333,7 +337,7 @@ def nc_decision_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     var v_d = _n(i_, 1)
     var v_n_classes = _n(i_, 2)
     var v_status = _n(i_, 3) if len(i_) > 3 else 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_nc_decision(v_q, v_cent, v_std, v_prior, v_res, v_n, v_d, v_n_classes, v_status)
     return PythonObject(None)
 
@@ -343,7 +347,7 @@ def softmax_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises
     var v_res = _a(a_, 1)
     var v_n = _n(i_, 0)
     var v_c = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_softmax(v_x, v_res, v_n, v_c)
     return PythonObject(None)
 
@@ -355,7 +359,7 @@ def softmax64_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rais
     var v_res = _a(a_, 1)
     var v_n = _n(i_, 0)
     var v_c = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_softmax64(v_x, v_res, v_n, v_c)
     return PythonObject(None)
 
@@ -365,7 +369,7 @@ def log_softmax_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     var v_res = _a(a_, 1)
     var v_n = _n(i_, 0)
     var v_c = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_log_softmax(v_x, v_res, v_n, v_c)
     return PythonObject(None)
 
@@ -377,7 +381,7 @@ def achi2_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -
     var v_d = _n(i_, 1)
     var v_steps = _n(i_, 2)
     var v_interval = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_achi2(v_x, v_res, v_n, v_d, v_steps, v_interval)
     return PythonObject(None)
 
@@ -390,7 +394,7 @@ def skew_transform_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject)
     var v_n = _n(i_, 0)
     var v_d = _n(i_, 1)
     var v_nc = _n(i_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_skew_transform(v_lx, v_w, v_off, v_res, v_n, v_d, v_nc)
     return PythonObject(None)
 
@@ -400,7 +404,7 @@ def absdiff_sum_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     var v_b = _a(a_, 1)
     var v_res = _a(a_, 2)
     var v_count = _n(i_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_absdiff_sum(v_a, v_b, v_res, v_count)
     return PythonObject(None)
 
@@ -410,7 +414,7 @@ def row_normalize_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) 
     var v_res = _a(a_, 1)
     var v_n = _n(i_, 0)
     var v_m = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_row_normalize(v_a, v_res, v_n, v_m)
     return PythonObject(None)
 
@@ -422,7 +426,7 @@ def lp_clamp_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raise
     var v_res = _a(a_, 3)
     var v_n = _n(i_, 0)
     var v_c = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_lp_clamp(v_ld, v_ystatic, v_unlabeled, v_res, v_n, v_c)
     return PythonObject(None)
 
@@ -433,7 +437,7 @@ def ls_clamp_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raise
     var v_res = _a(a_, 2)
     var v_count = _n(i_, 0)
     var v_alpha = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_ls_clamp(v_ld, v_ystatic, v_res, v_count, v_alpha)
     return PythonObject(None)
 
@@ -447,7 +451,7 @@ def knn_impute_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rai
     var v_d = _n(i_, 2)
     var v_k = _n(i_, 3)
     var v_weights = _n(i_, 4)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_knn_impute(v_x, v_fx, v_res, v_n, v_m, v_d, v_k, v_weights)
     return PythonObject(None)
 
@@ -456,7 +460,7 @@ def col_degree_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rai
     var v_a = _a(a_, 0)
     var v_res = _a(a_, 1)
     var v_n = _n(i_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_col_degree(v_a, v_res, v_n)
     return PythonObject(None)
 
@@ -466,7 +470,7 @@ def ls_laplacian_deg_binding(a_: PythonObject, i_: PythonObject, f_: PythonObjec
     var v_deg = _a(a_, 1)
     var v_res = _a(a_, 2)
     var v_n = _n(i_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_ls_laplacian_deg(v_a, v_deg, v_res, v_n)
     return PythonObject(None)
 
@@ -476,7 +480,7 @@ def row_all_zero_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) r
     var v_res = _a(a_, 1)
     var v_n = _n(i_, 0)
     var v_m = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_row_all_zero(v_a, v_res, v_n, v_m)
     return PythonObject(None)
 
@@ -485,7 +489,7 @@ def graph_symmetry_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject)
     var v_a = _a(a_, 0)
     var v_flags = _a(a_, 1)
     var v_n = _n(i_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_graph_symmetry(v_a, v_flags, v_n)
     return PythonObject(None)
 
@@ -497,7 +501,7 @@ def svgp_var_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raise
     var v_n = _n(i_, 0)
     var v_m = _n(i_, 1)
     var v_kdiag = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_svgp_var(v_ksu, v_cmat, v_res, v_n, v_m, v_kdiag)
     return PythonObject(None)
 
@@ -512,7 +516,7 @@ def nc_median_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rais
     var v_n_classes = _n(i_, 2)
     var v_p = _n(i_, 3)
     var v_n_steps = _n(i_, 4)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_nc_median(v_x, v_lab, v_start, v_cent, v_n, v_d, v_n_classes, v_p, v_n_steps)
     return PythonObject(None)
 
@@ -522,7 +526,7 @@ def row_argmax_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rai
     var v_res = _a(a_, 1)
     var v_n = _n(i_, 0)
     var v_m = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_row_argmax(v_a, v_res, v_n, v_m)
     return PythonObject(None)
 
@@ -533,7 +537,7 @@ def nc_med_std_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rai
     var v_d = _n(i_, 0)
     var v_p = _n(i_, 1)
     var v_n_steps = _n(i_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_nc_med_std(v_std, v_res, v_d, v_p, v_n_steps)
     return PythonObject(None)
 
@@ -544,7 +548,7 @@ def pos_compact_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     var v_vals = _a(a_, 2)
     var v_info = _a(a_, 3)
     var v_n = _n(i_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_pos_compact(v_w, v_rows, v_vals, v_info, v_n)
     return PythonObject(None)
 
@@ -554,7 +558,7 @@ def p2m_mask_value_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject)
     var v_res = _a(a_, 1)
     var v_count = _n(i_, 0)
     var v_want = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_mask_value(v_x, v_res, v_count, v_want)
     return PythonObject(None)
 
@@ -565,7 +569,7 @@ def p2m_zero_cols_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) 
     var v_res = _a(a_, 2)
     var v_n = _n(i_, 0)
     var v_d = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_zero_cols(v_x, v_flags, v_res, v_n, v_d)
     return PythonObject(None)
 
@@ -579,7 +583,7 @@ def p2m_nan_indicator_binding(a_: PythonObject, i_: PythonObject, f_: PythonObje
     var v_d = _n(i_, 1)
     var v_c = _n(i_, 2)
     var v_q = _n(i_, 3)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_nan_indicator(v_src, v_cur, v_cols, v_res, v_n, v_d, v_c, v_q)
     return PythonObject(None)
 
@@ -590,7 +594,7 @@ def p2m_sign_label_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject)
     var v_count = _n(i_, 0)
     var v_mode = _n(i_, 1)
     var v_thr = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_sign_label(v_x, v_res, v_count, v_mode, v_thr)
     return PythonObject(None)
 
@@ -600,7 +604,7 @@ def p2m_relabel_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     var v_res = _a(a_, 1)
     var v_info = _a(a_, 2)
     var v_n = _n(i_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_relabel(v_lab, v_res, v_info, v_n)
     return PythonObject(None)
 
@@ -611,7 +615,7 @@ def p2m_class_counts_binding(a_: PythonObject, i_: PythonObject, f_: PythonObjec
     var v_info = _a(a_, 2)
     var v_n = _n(i_, 0)
     var v_n_classes = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_class_counts(v_lab, v_nk, v_info, v_n, v_n_classes)
     return PythonObject(None)
 
@@ -621,7 +625,7 @@ def p2m_const_cols_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject)
     var v_flag = _a(a_, 1)
     var v_n = _n(i_, 0)
     var v_d = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_const_cols(v_x, v_flag, v_n, v_d)
     return PythonObject(None)
 
@@ -635,7 +639,7 @@ def p2m_lp_labels_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) 
     var v_c = _n(i_, 1)
     var v_skip = _n(i_, 2)
     var v_a = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_lp_labels(v_codes, v_ld, v_ys, v_unl, v_n, v_c, v_skip, v_a)
     return PythonObject(None)
 
@@ -644,7 +648,7 @@ def p2m_fill_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raise
     var v_res = _a(a_, 0)
     var v_count = _n(i_, 0)
     var v_value = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_fill(v_res, v_count, v_value)
     return PythonObject(None)
 
@@ -652,7 +656,7 @@ def p2m_fill_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raise
 def p2m_iota_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:
     var v_res = _a(a_, 0)
     var v_count = _n(i_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_iota(v_res, v_count)
     return PythonObject(None)
 
@@ -662,7 +666,7 @@ def p2m_transpose_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) 
     var v_res = _a(a_, 1)
     var v_r = _n(i_, 0)
     var v_c = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_transpose(v_src, v_res, v_r, v_c)
     return PythonObject(None)
 
@@ -672,7 +676,7 @@ def p2m_transpose_i_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject
     var v_res = _a(a_, 1)
     var v_r = _n(i_, 0)
     var v_c = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_transpose_i(v_src, v_res, v_r, v_c)
     return PythonObject(None)
 
@@ -687,7 +691,7 @@ def p2m_row_sort_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) r
     var v_nnz = _n(i_, 1)
     var v_p = _n(i_, 2)
     var v_n_steps = _n(i_, 3)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_p2m_row_sort(v_indptr, v_cols, v_dists, v_out_cols, v_out_d, v_nq, v_nnz, v_p, v_n_steps)
     return PythonObject(None)
 
@@ -703,7 +707,7 @@ def nc_stats_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raise
     var v_d = _n(i_, 1)
     var v_n_classes = _n(i_, 2)
     var v_status = _n(i_, 3) if len(i_) > 3 else 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_nc_stats(v_x, v_lab, v_nk, v_cent, v_std, v_dsc, v_n, v_d, v_n_classes, v_status)
     return PythonObject(None)
 
@@ -716,7 +720,7 @@ def lp_knn_graph_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) r
     var v_m = _n(i_, 1)
     var v_k = _n(i_, 2)
     var v_variant = _n(i_, 3)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_lp_knn_graph(v_idx, v_cols, v_vals, v_n, v_m, v_k, v_variant)
     return PythonObject(None)
 
@@ -730,7 +734,7 @@ def lp_knn_product_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject)
     var v_m = _n(i_, 1)
     var v_k = _n(i_, 2)
     var v_c = _n(i_, 3)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_lp_knn_product(v_cols, v_vals, v_x, v_res, v_n, v_m, v_k, v_c)
     return PythonObject(None)
 
@@ -756,7 +760,7 @@ def lp_iterate_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rai
     var v_tol_hi = _n(i_, 4)
     var v_tol_lo = _n(i_, 5)
     var v_alpha = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_lp_iterate(v_g, v_ld, v_ystatic, v_unlabeled, v_info, v_n, v_c, v_max_iter, v_variant, v_tol_hi, v_tol_lo, v_alpha)
     return PythonObject(None)
 
@@ -773,7 +777,7 @@ def pr_iterate_sparse_binding(a_: PythonObject, i_: PythonObject, f_: PythonObje
     var v_thr_lo = _n(i_, 3)
     var v_binary = _n(i_, 4)
     var v_alpha = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_pr_iterate_sparse(v_a, v_x, v_p, v_dw, v_info, v_n, v_max_iter, v_thr_hi, v_thr_lo, v_binary, v_alpha)
     return PythonObject(None)
 
@@ -790,7 +794,7 @@ def pcs_resident_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) r
     var v_degree = _n(i_, 4)
     var v_gamma = _f(f_, 0)
     var v_coef0 = _f(f_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_pcs_resident(v_x, v_hidx, v_hbit, v_res, v_n, v_d_in, v_nf, v_nc, v_degree, v_gamma, v_coef0)
     return PythonObject(None)
 
@@ -806,7 +810,7 @@ def knn_sq_tiled_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) r
     var v_k = _n(i_, 3)
     var v_exclude_self = _n(i_, 4)
     var v_status = _n(i_, 5) if len(i_) > 5 else 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_knn_sq_tiled(v_x, v_y, v_dist, v_idx, v_n, v_m, v_d, v_k, v_exclude_self, v_status)
     return PythonObject(None)
 
@@ -822,7 +826,7 @@ def knn_impute_tiled_binding(a_: PythonObject, i_: PythonObject, f_: PythonObjec
     var v_k = _n(i_, 3)
     var v_weights = _n(i_, 4)
     var v_nc = _n(i_, 5)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_knn_impute_tiled(v_cells, v_x, v_fx, v_res, v_n, v_m, v_d, v_k, v_weights, v_nc)
     return PythonObject(None)
 
@@ -833,7 +837,7 @@ def cc_iterate_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rai
     var v_info = _a(a_, 2)
     var v_n = _n(i_, 0)
     var v_scope = _n(i_, 1) if len(i_) > 1 else 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_cc_iterate(v_a, v_lab, v_info, v_n, v_scope)
     return PythonObject(None)
 
@@ -845,7 +849,7 @@ def cc_iterate_csr_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject)
     var v_info = _a(a_, 3)
     var v_n = _n(i_, 0)
     var v_nnz = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_cc_iterate_csr(v_indptr, v_indices, v_lab, v_info, v_n, v_nnz)
     return PythonObject(None)
 
@@ -858,7 +862,7 @@ def nan_cells_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rais
     var v_n = _n(i_, 0)
     var v_d = _n(i_, 1)
     var v_only = _n(i_, 2) if len(i_) > 2 else 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_nan_cells(v_x, v_cells, v_colmiss, v_info, v_n, v_d, v_only)
     return PythonObject(None)
 
@@ -879,7 +883,7 @@ def kpca_transform_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject)
     var v_gamma = _f(f_, 0)
     var v_coef0 = _f(f_, 1)
     var v_s = _f(f_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_kpca_transform(v_q, v_fitx, v_fit_cols, v_fit_all, v_alphas, v_res, v_nq, v_nf, v_d, v_c, v_kind, v_degree, v_gamma, v_coef0, v_s)
     return PythonObject(None)
 
@@ -897,7 +901,7 @@ def kernel_matmul_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) 
     var v_degree = _n(i_, 5)
     var v_gamma = _f(f_, 0)
     var v_coef0 = _f(f_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_kernel_matmul(v_q, v_y, v_w, v_res, v_n, v_m, v_d, v_c, v_kind, v_degree, v_gamma, v_coef0)
     return PythonObject(None)
 
@@ -919,7 +923,7 @@ def svgp_fit_ff_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     var v_noise = _f(f_, 2)
     var v_jitter = _f(f_, 3)
     var v_kdiag = _f(f_, 4)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_svgp_fit_ff(v_x, v_z, v_y, v_alpha, v_cmat, v_qmu, v_qsqrt, v_info, v_n, v_m, v_d, v_gamma, v_variance, v_noise, v_jitter, v_kdiag)
     return PythonObject(None)
 
@@ -937,7 +941,7 @@ def svgp_predict_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) r
     var v_gamma = _f(f_, 0)
     var v_variance = _f(f_, 1)
     var v_kdiag = _f(f_, 2)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_svgp_predict(v_q, v_z, v_alpha, v_cmat, v_mean, v_var_, v_n, v_m, v_d, v_gamma, v_variance, v_kdiag)
     return PythonObject(None)
 
@@ -957,7 +961,7 @@ def lp_iterate_knn_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject)
     var v_tol_hi = _n(i_, 5)
     var v_tol_lo = _n(i_, 6)
     var v_alpha = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_lp_iterate_knn(v_cols, v_vals, v_ld, v_ystatic, v_unlabeled, v_info, v_n, v_k, v_c, v_max_iter, v_variant, v_tol_hi, v_tol_lo, v_alpha)
     return PythonObject(None)
 
@@ -971,7 +975,7 @@ def ocsvm_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -
     var v_n = _n(i_, 0)
     var v_eps = _f(f_, 0)
     var v_max_iter = _n(i_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_ocsvm(v_q, v_cv, v_alpha, v_info, v_iters, v_n, v_eps, v_max_iter)
     return PythonObject(None)
 
@@ -984,7 +988,7 @@ def louvain_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises
     var v_max_level = _n(i_, 1)
     var v_resolution = _f(f_, 0)
     var v_threshold = _f(f_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_louvain(v_a, v_labels, v_info, v_n, v_max_level, v_resolution, v_threshold)
     return PythonObject(None)
 
@@ -1008,7 +1012,7 @@ def pr_csr_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises 
     var v_p_uniform = _n(i_, 8)
     var v_dw_uniform = _n(i_, 9)
     var v_alpha = _f(f_, 0)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_pr_csr(v_indptr, v_indices, v_vals, v_x, v_p, v_dw, v_info, v_n, v_nnz, v_has_vals, v_max_iter, v_thr_hi, v_thr_lo, v_binary, v_x_uniform, v_p_uniform, v_dw_uniform, v_alpha)
     return PythonObject(None)
 
@@ -1025,7 +1029,7 @@ def louvain_csr_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     var v_max_level = _n(i_, 3)
     var v_resolution = _f(f_, 0)
     var v_threshold = _f(f_, 1)
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         op_louvain_csr(v_indptr, v_indices, v_vals, v_labels, v_info, v_n, v_nnz, v_has_vals, v_max_level, v_resolution, v_threshold)
     return PythonObject(None)
 
