@@ -113,8 +113,10 @@ def test_tokenizer_cpu_runs_the_host_code_in_identical_mode(identical_mode):
     assert isinstance(vocab, TrainedBpeVocabulary)
 
 
+@pytest.mark.needs_fast_tier
 def test_tokenizer_cpu_in_fast_mode_is_refused():
-    # Holds where numeric_mode 'fast' exists (Apple, mojolearn.vendor() == "metal");
+    # Holds where numeric_mode 'fast' exists (Apple, mojolearn.vendor() == "metal", with the fast tier's
+    # binaries installed: set_numeric_mode('fast') raises ImportError on a wheel built identical + host only);
     # on other installations set_numeric_mode('fast') is not the fast arm's mode.
     if mojolearn.vendor() != "metal":
         return
