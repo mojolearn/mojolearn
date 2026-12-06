@@ -41,3 +41,9 @@ if [ "$target" != host ] && [ -n "${LD_LIBRARY_PATH:-}" ]; then
     keep="LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
 fi
 env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name"
+# ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
+# r2_score / roc_curve fixture, RESULT handles, the generated function_conformance.h cases); prints
+# `function_smoke: PASS`
+cc -std=c11 -O1 -Wall -Wextra -I capi -I capi/tests -o "build/capi/function_smoke_$name" capi/tests/function_smoke.c \
+    -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
+env -i PATH=/usr/bin:/bin $keep "build/capi/function_smoke_$name"
