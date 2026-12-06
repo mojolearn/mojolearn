@@ -105,6 +105,7 @@
             "",
             "mojolearn: shrinkage must be 'auto' or a float in [0, 1], got {repr}"
           ],
+          "value_after": "covariance_estimator",
           "stage": "fit",
           "value": "str|float|None",
           "doc": "Covariance shrinkage for 'lsqr' and 'eigen': 'auto' uses the Ledoit-Wolf estimate on standardized classes, a float in [0, 1] sets it directly."
@@ -153,6 +154,7 @@
             "inclusive": true,
             "text": "The 'n_components' parameter of LinearDiscriminantAnalysis must be an int in the range [1, inf) or None. Got {repr} instead."
           },
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
@@ -175,6 +177,7 @@
             "param": "solver",
             "in": ["svd"]
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -197,11 +200,12 @@
             "count_word": 12,
             "tail": true
           },
+          "scalar_as_list": true,
           "kind_texts": [
-            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
-            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
-            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
-            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "",
+            "",
+            "",
+            "TypeError: the values must be a sequence of real numbers",
             "",
             ""
           ],
@@ -290,6 +294,16 @@
           "op": "TRANSFORM",
           "inputs": [
             "X:F32[n,d]"
+          ],
+          "output": "F32[n,c]"
+        },
+        {
+          "name": "fit_transform",
+          "op": "FIT",
+          "fit_output": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:labels[n]"
           ],
           "output": "F32[n,c]"
         },
@@ -514,6 +528,7 @@
             "param": "solver",
             "in": ["svd"]
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -536,11 +551,12 @@
             "count_word": 12,
             "tail": true
           },
+          "scalar_as_list": true,
           "kind_texts": [
-            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
-            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
-            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
-            "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}",
+            "",
+            "",
+            "",
+            "TypeError: the values must be a sequence of real numbers",
             "",
             ""
           ],
@@ -573,6 +589,7 @@
           "pack": {
             "word": 4
           },
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
