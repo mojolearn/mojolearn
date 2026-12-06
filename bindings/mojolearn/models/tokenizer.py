@@ -17,8 +17,9 @@ _NATIVE = _binding()._module
 __all__ = ["Tokenizer", "PATTERNS", "pretokenize", "pattern_name"]
 
 #: pattern name -> the regex spellings that name it (the first is canonical). GENERATED from
-#: core/schema/imports/tokenizers.json (tools/ops/gen_import_formats.py; lane FORMATS): the core reads the same rows
-#: (core/import_formats_table.mojo), no hand-written copy here.
+#: core/schema/imports/tokenizers.json (tools/ops/gen_import_formats.py; lane FORMATS), no hand-written copy here;
+#: core/import_formats_table.mojo holds the same rows, and checks/native_tests/import_formats_drift.mojo holds them to
+#: the core's PATTERN_* codes.
 from .._import_formats import TOKENIZER_PATTERNS as PATTERNS  # noqa: E402
 
 _NAME_OF = {spelling: name for name, spellings in PATTERNS.items() for spelling in spellings}
