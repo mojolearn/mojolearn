@@ -38,7 +38,9 @@ and the same fitted bits on the same column. The per-candidate fits of the host 
 PARALLEL PLAN (AGENTS.md "write code to run in parallel"): the independent units are the CANDIDATE ORDERS of one
 differencing group (their fits), the CHOSEN MODELS of a fit and the MODELS of a predict. On the host column they run
 across the host's workers (`host_parallelize`, one task per candidate / model; a model's own series loop then runs
-on its task's thread under the nested rule, core/host_parallel.mojo); the fold over the candidates' likelihoods is
+on its task's thread under the nested rule, core/host_parallel.mojo) when they are at least as many as the workers or
+the series too few to fill them; otherwise one after another, each fit's own series split filling the workers
+(`_split_units`: the larger of the two splits); the fold over the candidates' likelihoods is
 sequential BY NATURE (a running first minimum: the earlier candidate wins a tie) and runs after every fit, in trial
 order, as a cheap pass of `count` compares per candidate. On a GPU column the candidates and models are launched one
 after another on the one device (each is batched across its series on the device, the door's form; one device
@@ -62,7 +64,7 @@ from core.member_abi import (
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk, host_predict_workers
 from core.arima_run import (
     arima_fast_search_mode_run, arima_order_caps_run, arima_search_switches_run, arima_route_searches,
     arima_route_has_ic, arima_ndiffs_run, arima_order_search_run, arima_order_search_fit_run,
@@ -397,7 +399,11 @@ def _candidate_llfs(route: DeviceRoute, arima: MemberRef, sub: Int, count: Int, 
                 failed_at[t] = 1
                 errors_at[t] = String(error)
 
-        host_parallelize(task, trials)
+        if _split_units(trials, count):
+            host_parallelize(task, trials)
+        else:
+            for t in range(trials):  # driver-loop: over candidates, each fit splitting its own series across the workers
+                task(t)
         for t in range(trials):  # driver-loop: over the candidates' outcomes, in trial order
             if failed[t] != 0:
                 raise Error(errors[t])
@@ -428,6 +434,16 @@ def _ic_fold(device_ic: Bool, llf: List[Int], count: Int, grid: List[_Candidate]
 
 
 # ---------------------------------------------------------------- rows
+
+
+def _split_units(units: Int, series: Int) -> Bool:
+    """Whether the independent units (candidates, models) run across the host workers (module note PARALLEL PLAN):
+    when they are at least as many as the workers, or when the series are too few for one unit's own series split to
+    fill them; else the units run one after another on the calling thread and each unit's batched fit or query splits
+    its series across the workers (the larger split). Once per search group, fit or predict; the bits do not depend
+    on it (every series is computed by the same body in the caller's floating-point environment)."""
+    var workers = host_predict_workers()
+    return units >= workers or series < workers
 
 
 def _gather_rows(src: Int, ids: List[Int], width: Int) -> List[Float32]:
@@ -800,7 +816,11 @@ def autoarima_fit_run(route: DeviceRoute, arima: MemberRef, y: Int, search: Auto
                 failed_at[g] = 1
                 errors_at[g] = String(error)
 
-        host_parallelize(task, groups)
+        if _split_units(groups, search.batch):
+            host_parallelize(task, groups)
+        else:
+            for g in range(groups):  # driver-loop: over models, each fit splitting its own series across the workers
+                task(g)
     else:
         for g in range(groups):  # driver-loop: over chosen models (each fit batched across its series on the device)
             try:
@@ -862,7 +882,11 @@ def autoarima_predict_run(route: DeviceRoute, arima: MemberRef, search: AutoArim
                 failed_at[g] = 1
                 errors_at[g] = String(error)
 
-        host_parallelize(task, groups)
+        if _split_units(groups, search.batch):
+            host_parallelize(task, groups)
+        else:
+            for g in range(groups):  # driver-loop: over models, each query splitting its own series across the workers
+                task(g)
     else:
         for g in range(groups):  # driver-loop: over chosen models (each query batched across its series on the device)
             _predict_model(route, arima, search.groups[g], handles[g], dst, start, steps, span)
