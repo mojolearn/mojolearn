@@ -7,6 +7,7 @@ their Python arguments, call ONE of these with their own `ClusterOps`, and
 hand the `ClusterOut` back. The integer and float parameter lists are
 documented per entry and mirrored in `python/mojolearn/_x_cluster_impl.py`."""
 from x_cluster.affinity import affinity_fit
+from core.member_schema_text import schema_float_fixed
 from x_cluster.agglo import agglo_tree
 from x_cluster.bgmm import BgmmPriors, BgmmState, bgmm_fit, bgmm_score
 from x_cluster.bisect import BisectTree, bisect_fit, bisect_predict
@@ -338,7 +339,9 @@ def bgmm_entry[O: ClusterOps](
     var mpp = fp[1] if fp[1] >= 0 else 1.0
     var dofp = fp[2] if fp[2] >= 0 else Float64(d)
     if dofp <= Float64(d) - 1.0:
-        raise Error("The parameter 'degrees_of_freedom_prior' should be greater than " + String(d - 1) + ", but got " + String(dofp) + ".")
+        # scikit-learn's text: "... greater than %d, but got %.3f." (sklearn/mixture/_bayesian_mixture.py); the
+        # float through core's exact '%.3f' (lane CFIX-2: String(Float64) printed Mojo's own digits)
+        raise Error("The parameter 'degrees_of_freedom_prior' should be greater than " + String(d - 1) + ", but got " + schema_float_fixed(dofp, 3) + ".")
     var plain = len(ip) > 12 and ip[12] != 0
     var pr = BgmmPriors(kc, d, ip[3] != 0, wcp, mpp, mean_prior.copy(), dofp, cov_prior.copy(), cov_type, not plain)
     var best = BgmmState()

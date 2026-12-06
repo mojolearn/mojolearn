@@ -82,7 +82,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_text import (
     schema_repr_text, schema_text_repr, schema_text_str, schema_text_type, schema_text_fill, schema_text_format,
-    schema_infinity, schema_parse_int, schema_parse_float, schema_characters, schema_float_repr,
+    schema_infinity, schema_parse_int, schema_parse_float, schema_characters, schema_float_repr, schema_float_fixed,
 )
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name, schema_finish, schema_hook,
@@ -174,29 +174,10 @@ def schema_fill(text: String, repr_text: String, str_text: String, type_name: St
 
 
 def _fixed6(x: Float64) -> String:
-    """format(x, 'f'): six decimals, rounded half to even on the decimal (the printf rule for these values;
-    a value beyond 2**53 / 1e6 prints its float64 integer part)."""
-    if x != x:
-        return String("nan")
-    if x - x != x - x:
-        return String("inf") if x > 0.0 else String("-inf")
-    var negative = x < 0.0
-    var a = -x if negative else x
-    if a >= 9.0e15:
-        return ("-" if negative else "") + String(Int(a)) + ".000000"
-    var scaled = a * 1000000.0
-    var whole = Int(scaled)
-    var rest = scaled - Float64(whole)
-    if rest > 0.5 or (rest == 0.5 and whole % 2 == 1):
-        whole += 1
-    var head = whole // 1000000
-    var tail = String(whole % 1000000)
-    while tail.byte_length() < 6:  # small-loop(at most six padding digits of one number)
-        tail = "0" + tail
-    var shown = String(head) + "." + tail
-    if negative and whole > 0:
-        shown = "-" + shown
-    return shown
+    """format(x, 'f'): six decimals of the exact binary value, half to even on an exact tie, the sign kept on a
+    zero ("-0.000000"), any magnitude (core/member_schema_text.mojo `schema_float_fixed`; the old body scaled by a
+    rounding float multiply, dropped the sign of a value rounding to zero and overflowed Int past 2**63)."""
+    return schema_float_fixed(x, 6)
 
 
 def _repr_float(value: SchemaValue) -> String:
