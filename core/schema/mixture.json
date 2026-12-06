@@ -221,5 +221,5 @@
       ]
     }
   ],
-  "stages": "The route decision reads int(n_init) and bool(warm_start) first (fit, before X). Default route: X admitted, n_components (exact int), covariance_type and init_params (str), n_components >= 1, tol, reg_covar (real), max_iter, [the mode], random_state (fit_xy); the names are decoded at NEW by the member's entry (mixture/estimator.mojo texts). Option route: covariance_type, init_params (fit), X finite, n_components against the rows, the warm state and the three *_init arrays against k and d, reg_covar, tol, max_iter, n_init >= 1, random_state (`_seed`: None is 0) (fit_xy).."
+  "stages": "The route decision reads int(n_init) and bool(warm_start) first (fit, before X). Default route: X admitted, n_components (exact int), covariance_type and init_params (str), n_components >= 1, tol, reg_covar (real), max_iter, [the mode], random_state (fit_xy); the names are decoded at NEW by the member's entry (mixture/estimator.mojo texts). Option route: covariance_type, init_params (fit), X finite, n_components against the rows, the warm state and the three *_init arrays against k and d, reg_covar, tol, max_iter, n_init >= 1, random_state (`_seed`: None is 0) (fit_xy)."
 }
