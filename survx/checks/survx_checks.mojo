@@ -286,6 +286,14 @@ def check_normal_tail() raises:
     var past_switch = 30.000000000000004  # the double after 30.0 (30 + 2^-48)
     require(past_switch > at_switch, "the double above the switch")
     require(_near(mills(at_switch), mills(past_switch), 1e-9), "m continuous at the switch")
+    # each form against the value itself (lane audit-o2: continuity alone passes two forms wrong alike): m(w) from
+    # the continued fraction Q / phi = 1 / (w + 1 / (w + 2 / (w + 3 / ...))), 3000 terms in 50-digit decimals
+    # (Python's decimal, offline), on the phi / Q side (10, 30) and the series side (the double above 30, 40); 1e-11
+    # relative covers the series' truncation (945 / w^10: 1.6e-12 at 30) and a few roundings of the float64 forms
+    require(_near(mills(10.0), 10.098093233962512, 1e-11), "m(10) (phi / Q)")
+    require(_near(mills(at_switch), 30.033259667433677, 1e-11), "m(30) (phi / Q)")
+    require(_near(mills(past_switch), 30.033259667433677, 1e-11), "m(30+) (the series)")
+    require(_near(mills(40.0), 40.02496884720726, 1e-11), "m(40) (the series)")
     require(_near(log_q(-3.0), log(1.0 - 0.0013498980316301), 1e-12), "log Q(-3)")
 
 

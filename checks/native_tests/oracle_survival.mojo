@@ -19,7 +19,7 @@ beta / std, se = the root of the variance's diagonal). The files are independent
 """
 from std.math import sqrt
 from std.testing import TestSuite
-from checks.native_tests.testsuite_cases import check_cases, require
+from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
@@ -474,6 +474,18 @@ def test_cox_ll_null_probe() raises:
                     continue
                 var res = _cox(fx.cases[k])
                 print("PROBE cox_ll_null sweep", sweep, fx.cases[k].label(), "ll", res[2][0], "ll_null", res[3][0])
+
+
+def test_survival_oracle_serial_probe() raises:
+    """PROBE (lane audit-o2, 2026-12-05; delete with test_cox_ll_null_probe once decided): the same ten files one
+    after another on the calling thread (`check_cases_serial`: no pool region open, no other file running beside the
+    Cox fits). The failing values reproduce to the last digit on two runs (17abe8ac9f, 66c0e260e1), so no timing race;
+    yet the robust and cluster cases, whose extra steps only READ the fit's state (survival/run.mojo cox_fit_host:
+    cox_score_residuals, _host_sandwich), pass on the same data. Read with the probe above: this passing while
+    test_survival_oracle fails names the concurrent files / the nested region (check_cases runs the Cox file on the
+    calling thread with every split inline while the other nine run on the pool); this failing too names the Cox
+    fit itself in the files' order."""
+    check_cases_serial("survival oracle (serial probe)", len(oracle_index("survival")), _survival_file)
 
 
 def test_survival_oracle() raises:

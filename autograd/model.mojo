@@ -2324,8 +2324,12 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         if cfg.init:
             raise Error("model fit: resuming continues from the saved parameters (init must be 0)")
         if St[FS_VALID] != 1 or Int(St[FS_OPT]) != cfg.opt.kind or Int(St[FS_NPARAMS]) != spec.n_params:
+            # AGENTS.md part 2: a refusal names the supported alternative (lane audit-o2): a model that has
+            # parameters but no fit of its own (load_state_dict, params_) trains them with a fresh optimizer through
+            # fit without resume, which starts from them
             raise Error("model fit: resume needs the training state of an earlier fit of this model "
-                        + "with the same optimizer")
+                        + "with the same optimizer; to train the current parameters with a fresh optimizer state, "
+                        + "fit without resume")
         start = Int(St[FS_EPOCH])
         step = Int(St[FS_STEP])
         monitor = EpochMonitor.resumed(Float64(cfg.tol), cfg.patience, bitcast[DType.float64](St[FS_BEST]),

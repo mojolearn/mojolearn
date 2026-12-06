@@ -186,9 +186,9 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     # lmm_re_count)
     var leaves = mm_leaf_count(g_count)
     var d_xinv = mmw_zeros(ctx, p * p)
-    var d_hparts = mmw_zeros(ctx, leaves * lmm_hess_width(p, q))
+    var d_hparts = mmw_zeros(ctx, leaves * lmm_hess_width(p, q, reml))
     var d_hws = mmw_zeros(ctx, leaves * lmm_hess_work_width(p, q))
-    var d_hwork = mmw_zeros(ctx, lmm_hess_finish_width(p, q))
+    var d_hwork = mmw_zeros(ctx, lmm_hess_finish_width(p, q, reml))
     var d_cov_re = mmw_zeros(ctx, q * q)
     var d_scale = mmw_zeros(ctx, 1)
     var d_flag = mmw_zeros(ctx, 1)
@@ -203,7 +203,7 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
                                                b.lw.unsafe_ptr(), b.beta.unsafe_ptr(), d_xinv.unsafe_ptr(),
                                                Int32(1 if reml else 0), d_hws.unsafe_ptr(), d_hparts.unsafe_ptr(),
                                                Int32(leaves), grid_dim=mmw_grid(leaves), block_dim=MMW_TPB)
-    mmw_tree_device(ctx, d_hparts, lmm_hess_width(p, q), leaves)
+    mmw_tree_device(ctx, d_hparts, lmm_hess_width(p, q, reml), leaves)
     ctx.enqueue_function[lmm_hess_cov_kernel](d_hparts.unsafe_ptr(), b.parts.unsafe_ptr(), d_xinv.unsafe_ptr(),
                                               b.ev.unsafe_ptr(), Int32(n), Int32(p), Int32(q),
                                               Int32(1 if reml else 0), d_hwork.unsafe_ptr(), d_cov_fe.unsafe_ptr(),
