@@ -246,6 +246,7 @@
           "pair_refused_before": {"rule": "dbscan_check_prediction", "params": ["metric", "prediction_data"], "text": "mojolearn DBSCAN: prediction_data=True with metric='precomputed' is refused by name: predict needs each query's distances to the core samples, which a distance matrix over the training rows does not give"},
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "min": {"value": 0, "inclusive": false, "text": "mojolearn DBSCAN eps must be positive"},
+          "nan_refused": true,
           "stage": "fit",
           "value": "float",
           "doc": "Neighborhood radius."
