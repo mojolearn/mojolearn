@@ -54,7 +54,7 @@ from bindings.x_prep_native_owner_door import xprep_storage, xprep_take
 from core.x_prep_native_owner_run import xprep_r3
 from bindings.prep_encode_words_unpack import enc_caps, _seed64, _truth
 from bindings.prep_encode_cats_unpack import (
-    _category_record, _check_width, encode_record_owner, encode_record_kept, encode_record_hold,
+    _category_record, _check_width, encode_record_owner, encode_record_kept, encode_record_hold, encode_held_plan_head,
 )
 from bindings.prep_encode_cats_pack import encode_categories_of, encode_categories_record, prep_block_export, _f32_array
 from core.prep_encode_target_run import TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN
@@ -70,7 +70,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import (
     PREP_KIND_TARGET, PREP_ENC_TAIL_TARGET, PREP_TARGET_CATEGORIES, PREP_TARGET_RUN, PREP_TARGET_ENC_IN_ARENA,
-    PREP_TARGET_OUT_TABLE, PREP_TARGET_OUT_TABLE_WORDS, PREP_EXPORT_REFUSED,
+    PREP_TARGET_OUT_TABLE, PREP_TARGET_OUT_TABLE_WORDS, PREP_EXPORT_REFUSED, PREP_TARGET_PARAM_COUNT,
     PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, prep_cat_codes_fit_words, prep_target_fit_request,
     prep_target_fit_dst_words, prep_target_dst_words, prep_target_in_region,
 )
@@ -105,7 +105,7 @@ def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries
     if prior.published:
         var plan = MemberPlan()
         swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
-        plan.params = owner.plan.params.copy()
+        swap(plan.params, owner.plan.params)  # the admitted words moved, not copied (as the encoders' R1-PREP); `owner` is not read after
         return plan^
     owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
@@ -502,7 +502,9 @@ def _hold(model: PythonObject, fields: PythonObject, record: PythonObject, entri
                 and native[].views[0] == 4 and native[].views[1] == keys[0] and native[].views[2] == keys[1]
                 and native[].views[3] == keys[2] and native[].views[4] == keys[3] and len(native[].words) == 2
                 and native[].words[0] == Float64(T) and native[].words[1] == Float64(cmax)):
-            return _TargetHeld(native[].plan.copy(), native[].state, keeper, False)
+            # The kind's fixed words only (lane loop-prep): the transform reads word [4]; the member reads its state's.
+            return _TargetHeld(encode_held_plan_head(native[].plan, PREP_TARGET_PARAM_COUNT), native[].state, keeper,
+                               False)
     var plan = _serving_plan(model, fields, entries, run)
     var state = prep_target_serving_state(record, fields, run, plan, columns)
     var kept = False
