@@ -733,15 +733,11 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
     var spec = MselSplitSpec()
     var folds = Int(p[3])
     var int_cv = True
-    if direct:
-        # THE C PATH (lane fam2-a, 2026-12-06): an integer cv comes as word 3 > 0 (core/schema/xlinear.json packs
-        # it). Its range first, in the words the spec arm below raises for the same integer cv. The Python callers
-        # never fail it: the member door mints a spec (word 3 < 0) and the public door
-        # (bindings/member_xlinear_boundary_door.mojo `xl_ridge_cv_public_fit`) passes word 3 > 0 only on its
-        # k-fold rule (unweighted, 2 <= cv, two rows a fold), which implies cv <= n_samples: two compares per fit.
-        if not (2 <= folds and folds <= n):
-            raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
-    else:
+    # THE C PATH (lane fam2-a, 2026-12-06): an integer cv comes as word 3 > 0 (core/schema/xlinear.json packs it).
+    # Its range [2, n_samples] is the schema's (`min`, `rows_text`, checked at fit_xy in the public door's words and
+    # place: lane afam2-a), so word 3 is never 0 < cv < 2 or above the rows here; the Python public door passes
+    # word 3 > 0 only on its k-fold rule. (The range check lane fam2-a added here is removed: the schema owns it.)
+    if not direct:
         spec = msel_spec_copy(Int(-p[3]))
         folds = spec.k
         int_cv = spec.int_cv
