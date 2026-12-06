@@ -2,7 +2,7 @@
   "family": "MIXTURE",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "bindings/mojolearn/mixture.py GaussianMixture.__init__ (n_components=1, covariance_type='full', tol=1e-3, reg_covar=1e-6, max_iter=100, init_params='kmeans', random_state=0, n_init=1, warm_start=False, means_init=None, weights_init=None, precisions_init=None, *, numeric_mode=None, device=None); the constructor stores (bindings/mixture_public_native_pack.mojo:215 `_gmm_public_initialize`, device checked there); fit: bindings/mixture_public_native_pack.mojo:134 `_gmm_fit` chooses by bindings/mixture_public_native_unpack.mojo:340 `_gmm_needs_ext` (covariance_type != 'full', init_params in ('k-means++', 'random_from_data'), int(n_init) != 1, warm_start truthy, any *_init not None): THE DEFAULT ROUTE (this family's member, mixture/mixture_member.mojo; bindings/member_xcluster_public_door.mojo:1824 `gmm_default_public_fit`: X admitted, :383 `gmm_fit_settings` n_components exact int, covariance_type / init_params str, n_components >= 1 (mixture/mixture_door_run.mojo:35), tol and reg_covar real (:334 `_real`), max_iter int(), then random_state int(); the names decoded by mixture/estimator.mojo:189 `covariance_type_from_name` / :237 `init_params_from_name`) or THE OPTION ROUTE (the x_cluster member's kind 5 in plain mode: :450 `gmm_ext_fit_stage`: covariance_type, init_params (sorted-list texts), X finite, n_components against the rows, warm state, weights_init, means_init, precisions_init, reg_covar, tol, max_iter, n_init, random_state by `_seed`). NEW words of the default route: mixture/mixture_member.mojo (6: n_components, max_iter, tol, reg_covar, random_state bits, init_params code; a name other than kmeans / random as bytes from word 7).",
+  "source": "bindings/mojolearn/mixture.py GaussianMixture.__init__ (n_components=1, covariance_type='full', tol=1e-3, reg_covar=1e-6, max_iter=100, init_params='kmeans', random_state=0, n_init=1, warm_start=False, means_init=None, weights_init=None, precisions_init=None, *, numeric_mode=None, device=None); the constructor stores (bindings/mixture_public_native_pack.mojo:215 `_gmm_public_initialize`, device checked there); fit: bindings/mixture_public_native_pack.mojo:134 `_gmm_fit` chooses by bindings/mixture_public_native_unpack.mojo:340 `_gmm_needs_ext` (covariance_type != 'full', init_params in ('k-means++', 'random_from_data'), int(n_init) != 1, warm_start truthy, any *_init not None): THE DEFAULT ROUTE (this family's member, mixture/mixture_member.mojo; bindings/member_xcluster_public_door.mojo:1824 `gmm_default_public_fit`: X admitted, :383 `gmm_fit_settings` n_components exact int, covariance_type / init_params str, n_components >= 1 (mixture/mixture_door_run.mojo:35), tol and reg_covar real (:334 `_real`), max_iter int(), then random_state int(); the names decoded by mixture/estimator.mojo:189 `covariance_type_from_name` / :237 `init_params_from_name`) or THE OPTION ROUTE (the x_cluster member's kind 5 in plain mode: :450 `gmm_ext_fit_stage`: covariance_type, init_params (sorted-list texts), X finite, n_components against the rows, warm state, weights_init, means_init, precisions_init, reg_covar, tol, max_iter, n_init, random_state by `_seed`). NEW words of the Python door's default route: mixture/mixture_member.mojo (6: n_components, max_iter, tol, reg_covar, random_state bits, init_params code; a name other than kmeans / random as bytes from word 7). NEW words of a state made by name (lane P3-M-MIX): the member's SCHEMA FORM (18 + the starts' values), which chooses the default route or the option route once at NEW, by the door's `_gmm_needs_ext`.",
   "estimators": [
     {
       "name": "GaussianMixture",
@@ -11,20 +11,19 @@
       "python": "bindings/mojolearn/mixture.py",
       "doc": "Gaussian mixture model fitted by expectation-maximization.",
       "signature": ["n_components", "covariance_type", "tol", "reg_covar", "max_iter", "init_params", "random_state", "n_init", "warm_start", "means_init", "weights_init", "precisions_init", "*", "numeric_mode", "device"],
-      "words": 6,
+      "words": 18,
       "fixed": {},
-      "note": "route_rule {gmm_needs_ext; other: XCLUSTER kind 5, plain}: GaussianMixture is one route (Ad: the option route's texts); the words its route fills are route_words (C20, pass 2's route row).",
-      "route_words": {"11": "n_init (route_word 11)", "2": "covariance_type (route_word 2)"},
+      "note": "ONE ESTIMATOR, TWO ROUTES IN ONE MEMBER (lane P3-M-MIX, 2026-12-06): the NEW words are the mixture member's SCHEMA FORM (mixture/mixture_member.mojo module docstring: [0] n_components, [1] max_iter, [2] tol, [3] reg_covar, [4] random_state bits (None -1), [5] init_params code, [6] covariance_type code, [7] n_init, [8] warm_start, [9]-[17] the three starts' matrix headers, then their float32 values). The member chooses the route ONCE at NEW by the Python door's rule (`_gmm_needs_ext`): the default fit, or THE OPTION ROUTE on the x_cluster member's kind 5 in plain mode (the Python door's `gmm_ext_public_fit` body: one body). The starts are matrix_words (not aux): the member's refusals quote each start's own shape against k and d (`gmm_ext_fit_stage`), which an aux view (one 1 x total lending, C_LIBRARY_PASS3_SPEC.md 2.5) does not carry. Was: route_rule / route_words (C20) with the option route refused on the C path.",
       "params": [
         {
           "name": "n_init",
           "type": "number",
           "truncate": true,
           "default": 1,
-          "note": "FILE FIX route_word 11: the estimator's route_words (C20).",
+          "pack": {"word": 7},
+          "note": "NEW word 7 (lane P3-M-MIX; was route_word 11, refused unless 1 on the C path): the option route's kind-5 word 11.",
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "min": {"value": 1, "inclusive": true, "text": "n_init and max_iter must be >= 1"},
-          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: GaussianMixture with n_init other than 1 is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)",
           "stage": "fit",
           "value": "int",
           "doc": "Number of initializations; the best one is kept."
@@ -33,8 +32,8 @@
           "name": "warm_start",
           "type": "truthy",
           "default": false,
+          "pack": {"word": 8},
           "kind_texts": ["", "", "", "", ""],
-          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: GaussianMixture with warm_start=True is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)",
           "stage": "fit",
           "value": "bool",
           "doc": "Start from the previous fit's solution when the shape and covariance type match."
@@ -43,9 +42,9 @@
           "name": "covariance_type",
           "type": "enum",
           "default": "full",
-          "note": "FILE FIX route_word 2: the estimator's route_words (C20).",
+          "pack": {"word": 6},
+          "note": "NEW word 6 (lane P3-M-MIX; was route_word 2, refused unless 'full' on the C path): the option route's kind-5 word 2.",
           "spellings": {"full": 0, "tied": 1, "diag": 2, "spherical": 3},
-          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: GaussianMixture with covariance_type other than 'full' is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)",
           "enum_text": "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
           "kind_texts": [
             "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
@@ -64,10 +63,6 @@
           "default": "kmeans",
           "pack": {"word": 5},
           "spellings": {"kmeans": 0, "random": 1, "k-means++": 2, "random_from_data": 3},
-          "c_refused": {
-            "k-means++": "NotImplementedError: mojolearn core C API: GaussianMixture with init_params='k-means++' is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)",
-            "random_from_data": "NotImplementedError: mojolearn core C API: GaussianMixture with init_params='random_from_data' is not supported yet (it fits on the option route, the x_cluster member's kind 5 in plain mode, which the C path does not choose yet)"
-          },
           "enum_text": "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
           "kind_texts": [
             "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
@@ -145,8 +140,9 @@
           "name": "random_state",
           "type": "number",
           "default": 0,
-          "none": 0,
+          "none": -1,
           "pack": {"word_bits": 4},
+          "note": "None packs -1 (lane P3-M-MIX; was 0, and low_bits 63): the member's fit reads it as seed 0 (`_seed`) and its `sample` refuses it in the Python door's words (bindings/member_xcluster_public_door.mojo:2053-2055). low_bits 63 is dropped: it masked None's -1 too, and an accepted value is a non-negative int64 already (min 0); the option route keeps `_seed`'s low 63 bits in the member.",
           "kind_texts": [
             "",
             "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
@@ -155,7 +151,6 @@
             ""
           ],
           "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)"},
-          "low_bits": 63,
           "stage": "fit_xy",
           "value": "int",
           "doc": "Seed for initialization and for `sample`."
@@ -164,8 +159,8 @@
           "name": "weights_init",
           "type": "array",
           "default": null,
-          "pack": {"aux": 0},
-          "note": "FILE FIX route_aux weights_init -> aux 0 (the indices are this file's). size_text 'The parameter 'weights' should have the shape of ({param_str:n_components},)' ({str_k} -> {param_str:n_components}): a length check against n_components, which no 0.4 key states (width_text is against X's columns): the member's / pass 2's check.",
+          "pack": {"matrix_words": 9},
+          "note": "NEW words 9-11 and its float32 values (lane P3-M-MIX; was aux 0, refused on the C path). Its size against n_components ('The parameter 'weights' should have the shape of (k,)') is the member's check at FIT, in the Python door's order (mixture/mixture_member.mojo `_ext_fit_rows`, mixture/mixture_door_run.mojo `mixture_weights_size`).",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
           "value": "array|None",
@@ -175,7 +170,8 @@
           "name": "means_init",
           "type": "array",
           "default": null,
-          "pack": {"aux": 1},
+          "pack": {"matrix_words": 12},
+          "note": "NEW words 12-14 and its float32 values (lane P3-M-MIX; was aux 1): finite, then its shape against (k, d), the member's checks at FIT (`mixture_values_finite`, `mixture_means_shape`).",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
           "value": "array|None",
@@ -185,7 +181,8 @@
           "name": "precisions_init",
           "type": "array",
           "default": null,
-          "pack": {"aux": 2},
+          "pack": {"matrix_words": 15},
+          "note": "NEW words 15-17 and its float32 values (lane P3-M-MIX; was aux 2): its value count by the covariance type, then finite, the member's checks at FIT (`mixture_precision_values`, `mixture_precisions_finite`).",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
           "value": "array|None",
@@ -219,9 +216,9 @@
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "bic", "op": "SCORE", "query": 69, "note": "MIXTURE_SCORE_WORDS (mixture/mixture_member.mojo:107, MEMBER_BLOCK_FAMILY + 5): without a query the pending bic shadowed score (core/member_host_door.mojo member_host_apply matches a pending method by op and query; cfix-d)", "inputs": ["X:F32[n,d]"], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)"},
-        {"name": "aic", "op": "SCORE", "query": 69, "note": "the same member query as bic (the three score words in one call): a C call with this query cannot say which of the two it asks, so both carry the one text that names both (lane AUDIT-CFIX; it was refused in bic's words when asked as aic)", "inputs": ["X:F32[n,d]"], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)"},
-        {"name": "sample", "op": "PREDICT", "query": 70, "note": "MIXTURE_SAMPLE (mixture/mixture_member.mojo:110, MEMBER_BLOCK_FAMILY + 6): without a query the pending sample shadowed predict (cfix-d)", "inputs": [], "output": "F32[s,d]", "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)"}
+        {"name": "bic", "op": "SCORE", "query": 71, "note": "MIXTURE_BIC (mixture/mixture_member.mojo, MEMBER_BLOCK_FAMILY + 7; lane P3-M-MIX): `call.value` = word 1 of the entry's score words (default route) or `gmm_information`'s bic over the option route's score, as the Python door's `_gmm_bic_aic` (bindings/mixture_public_native_pack.mojo:85). Was query 69 (the three words in one call), c_pending.", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "aic", "op": "SCORE", "query": 72, "note": "MIXTURE_AIC (MEMBER_BLOCK_FAMILY + 8; lane P3-M-MIX): word 2, as bic.", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "sample", "op": "PREDICT", "query": 70, "note": "MIXTURE_SAMPLE (mixture/mixture_member.mojo, MEMBER_BLOCK_FAMILY + 6): the member's schema form (lane P3-M-MIX): n_samples is the method's option word 0, the seed the state's random_state; x n_samples x features float32, y the component of each draw (int32), grouped ascending, as bindings/mojolearn/mixture.py:350 documents. Refused, in the Python door's words and order (bindings/member_xcluster_public_door.mojo:2041-2055): an option-route fit, an unfitted state, random_state None. n_samples' type is checked at the call (the door checks it after the fitted check). The outputs are sized by the caller from n_samples and n_features_in_ (mojolearn_member_outputs refuses a size the inputs do not give, C_LIBRARY_PASS3_SPEC.md 9.6).", "inputs": [], "params": [{"name": "n_samples", "type": "number", "default": 1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: mojolearn GaussianMixture: n_samples must be an int", "TypeError: mojolearn GaussianMixture: n_samples must be an int", "TypeError: mojolearn GaussianMixture: n_samples must be an int", "TypeError: mojolearn GaussianMixture: n_samples must be an int"], "stage": "call", "value": "int", "doc": "Number of rows to draw; below 1 is refused."}], "outputs": [{"name": "x", "dtype": "F32", "shape": "[s,d]", "doc": "The drawn rows, grouped by component in ascending order."}, {"name": "y", "dtype": "I32", "shape": "[s]", "doc": "The component each row was drawn from."}]}
       ],
       "attributes": [
         {"name": "weights_", "block": "FAMILY", "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},
@@ -236,5 +233,5 @@
       ]
     }
   ],
-  "stages": "ONE WORDING, ONE RULE (audit lane afam1-d, 2026-12-06): the schema states the option route's texts and rule for BOTH routes: covariance_type and init_params refused at fit before X with the sorted-list texts (bindings/mixture_public_native_unpack.mojo:460 / :463; any non-str value takes the same text, as `py_contains` refuses it there), and random_state by `_seed` (:226-232: None is seed 0, a negative or non-int refused). Today the default route (taken only when covariance_type == 'full', init_params is 'kmeans' / 'random' / unknown, int(n_init) == 1, no warm start, no *_init) refuses an unknown init_params in mixture/estimator.mojo:266's words, a non-str name with :394's TypeError, and random_state with int() (None refused, :405 `gmm_fit_random_state`): the Python pass switches that route to these texts and this rule (its other name refusals, mixture/estimator.mojo covariance_type_from_name and the k-means++ / random_from_data texts, are unreachable behind `_gmm_needs_ext`). The route decision reads int(n_init) and bool(warm_start) first (fit, before X). Default route: X admitted, n_components (exact int), covariance_type and init_params (str), n_components >= 1, tol, reg_covar (real), max_iter, [the mode], random_state (fit_xy); the names are decoded at NEW by the member's entry (mixture/estimator.mojo texts). Option route: covariance_type, init_params (fit), X finite, n_components against the rows, the warm state and the three *_init arrays against k and d, reg_covar, tol, max_iter, n_init >= 1, random_state (`_seed`: None is 0) (fit_xy)."
+  "stages": "ONE WORDING, ONE RULE (audit lane afam1-d, 2026-12-06): the schema states the option route's texts and rule for BOTH routes: covariance_type and init_params refused at fit before X with the sorted-list texts (bindings/mixture_public_native_unpack.mojo:460 / :463; any non-str value takes the same text, as `py_contains` refuses it there), and random_state by `_seed` (:226-232: None is seed 0, a negative or non-int refused). Today the default route (taken only when covariance_type == 'full', init_params is 'kmeans' / 'random' / unknown, int(n_init) == 1, no warm start, no *_init) refuses an unknown init_params in mixture/estimator.mojo:266's words, a non-str name with :394's TypeError, and random_state with int() (None refused, :405 `gmm_fit_random_state`): the Python pass switches that route to these texts and this rule (its other name refusals, mixture/estimator.mojo covariance_type_from_name and the k-means++ / random_from_data texts, are unreachable behind `_gmm_needs_ext`). The route decision reads int(n_init) and bool(warm_start) first (fit, before X). Default route: X admitted, n_components (exact int), covariance_type and init_params (str), n_components >= 1, tol, reg_covar (real), max_iter, [the mode], random_state (fit_xy); the names are decoded at NEW by the member's entry (mixture/estimator.mojo texts). Option route: covariance_type, init_params (fit), X finite, n_components against the rows, the warm state and the three *_init arrays against k and d, reg_covar, tol, max_iter, n_init >= 1, random_state (`_seed`: None is 0) (fit_xy). ON THE C PATH (lane P3-M-MIX): the stages above run as written (n_init >= 1 at fit, before X: the door reaches it at the kind-5 NEW, after the starts), then the member's FIT checks the warm state and the three starts against k and d in the door's order (mixture/mixture_member.mojo `_ext_fit_rows`): the order differs from the door's only where a stage's check and a start's check both refuse one fit."
 }

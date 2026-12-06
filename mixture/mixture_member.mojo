@@ -15,18 +15,52 @@ caller's UNPACK). No other route slot is read. No kernel is touched.
 Kind 0 GaussianMixture, the default fit (covariance_type='full', n_init=1,
 no warm start, no explicit weights/means/precisions starts). A
 GaussianMixture whose options need the option-parity fit is admitted by
-its UNPACK as the x_cluster family's kind 5 in plain mode
-(core/xcluster_member.mojo, lane mf-clu6), the entry `_gmm_ext_fit` runs.
+its Python UNPACK as the x_cluster family's kind 5 in plain mode
+(x_cluster/xcluster_member.mojo, lane mf-clu6), the entry `_gmm_ext_fit` runs.
 An init_params name other than 'kmeans' / 'random' travels as its bytes
 and the entry refuses it by name, as for the class.
 A clusterer, not a classifier: `y` is not read, `classes` is 0.
 
-MEMBER_OP_NEW parameters (Float64 words, 6): [0] n_components, [1] max_iter,
-[2] tol, [3] reg_covar, [4] random_state as the BITS of an int64
-(`bitcast[DType.float64](Int64(seed))`, the estimator's own integer reading),
-[5] init_params (0 'kmeans', 1 'random', -1 another name: [6] its byte
-count, then its UTF-8 bytes packed from word 7). The entry decodes the two
-option names by name; the state holds them as strings built once at NEW.
+MEMBER_OP_NEW parameters, THE DOOR FORM (Float64 words, 6; the Python door,
+bindings/member_xcluster_public_door.mojo `gmm_default_public_fit`): [0]
+n_components, [1] max_iter, [2] tol, [3] reg_covar, [4] random_state as the
+BITS of an int64 (`bitcast[DType.float64](Int64(seed))`, the estimator's own
+integer reading), [5] init_params (0 'kmeans', 1 'random', -1 another name:
+[6] its byte count, then its UTF-8 bytes packed from word 7). The entry
+decodes the two option names by name; the state holds them as strings built
+once at NEW.
+
+THE SCHEMA FORM (lane P3-M-MIX, 2026-12-06; Float64 words, 18 + data: what
+core/schema/mixture.json packs for a state made by name, the C library and
+every adapter over it): [0]-[3] as above, [4] random_state's int64 bits (-1:
+None, which the fit reads as seed 0, `_seed`'s rule, and `sample` refuses in
+the Python door's words), [5] init_params (0 'kmeans', 1 'random',
+2 'k-means++', 3 'random_from_data'), [6] covariance_type (0 'full', 1 'tied',
+2 'diag', 3 'spherical'), [7] n_init, [8] warm_start (0/1), [9]-[11]
+weights_init (given 0/1, rows, cols), [12]-[14] means_init, [15]-[17]
+precisions_init, then the given starts' float32 values two per word in that
+order (core/cluster_member_words.mojo, the schema's matrix_words pack). The
+state keeps the starts end to end (`starts`), copied ONCE at NEW.
+
+THE OPTION ROUTE (schema form only; `ext`): settings `_gmm_needs_ext` reads
+(covariance_type != 'full', init_params 'k-means++' / 'random_from_data',
+n_init != 1, warm_start, any start given) fit as the Python door fits them:
+the x_cluster member's kind 5 in plain mode (ONE BODY:
+`gmm_ext_public_fit` -> `_mixture_lent_fit`), a NEW kind-5 state per fit with
+the 13 scalar words and the lent fit (MEMBER_SEEDS_LENT: the eight fit words,
+the warm state or the starts as the auxiliary words), after the starts'
+checks of `gmm_ext_fit_stage` in its order. The route then holds the BGMM
+entry in `route.third` and the x_cluster member entry in `route.fourth` (the
+C library's route row, core/member_route_rows_fam2d.mojo); a route without
+them refuses the option route in words. The queries run on the held kind-5
+state; bic / aic are `gmm_information` over its score (the Python door's
+`_gmm_bic_aic`); the fitted blocks are views of its blocks (covariances_
+and precisions_cholesky_ in the covariance type's shape); `sample` is refused
+in the door's words; an import is refused in words (the kind-5 blocks are not
+the six of this member). warm_start: a refit of the same state starts from
+the held state's warm words when X has its feature count (Python's key
+(n_components, n_features, covariance_type); the other two cannot change on
+a fitted state).
 
 Views: X dense row-major host float32, BORROWED for the call (never copied:
 the entry reads the caller's words, as the estimator's own door reads the
@@ -55,11 +89,16 @@ Score (lane mf-rows8c): `call.value` = the mean log-likelihood, the public
 `MIXTURE_SCORE_WORDS` (lane typed-core-L4 wave 4h, family-local, default
 off: no other caller sets it on a score) the entry's three words (score,
 bic, aic) are also written into `call.dst`, a host float64 1 x 3 view: the
-public `bic` / `aic` read words 1 and 2 of the same call. Sample (lane
-typed-core-L4 wave 5b): MEMBER_OP_PREDICT with `call.block` =
+public `bic` / `aic` read words 1 and 2 of the same call. `call.block` =
+`MIXTURE_BIC` / `MIXTURE_AIC` (lane P3-M-MIX: the schema's bic / aic queries,
+one method each) sets `call.value` to word 1 / word 2 of the same entry call.
+Sample (lane typed-core-L4 wave 5b): MEMBER_OP_PREDICT with `call.block` =
 `MIXTURE_SAMPLE` (family-local, default off) draws n_samples rows into
 `call.dst` and their components into `call.y` (`_sample`, the image's
-MIXTURE_NATIVE_SAMPLE: the public GaussianMixture.sample).
+MIXTURE_NATIVE_SAMPLE: the public GaussianMixture.sample). The door form
+hands three words in `call.params` (n_samples, the seed's low and high 32
+bits); the schema form (MEMBER_FIT_OPTIONS: the method's option word 0 is
+n_samples; no words: n_samples 1) draws with the state's own random_state.
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 0 `MEMBER_BLOCK_FAMILY` float32 1 x k, the weights;
@@ -98,6 +137,13 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.mixture_native_api import MIXTURE_CAP_DEV_STORE
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
+# lane P3-M-MIX: the schema form (bic / aic queries, sample's option word, the option route on the x_cluster member)
+from core.member_abi import MemberRef, member_call, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT
+from core.cluster_member_words import member_words_f32_slots
+from mixture.mixture_door_run import (
+    MIX_GMM, mixture_rows_cover, mixture_weights_size, mixture_means_shape, mixture_precision_values,
+    mixture_precisions_finite, mixture_values_finite, gmm_information,
+)
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -108,6 +154,25 @@ comptime MIXTURE_SCORE_WORDS = MEMBER_BLOCK_FAMILY + 5
 # A predict call's family-local word (`call.block`, lane typed-core-L4 wave 5b; no export block takes it): draw
 # samples instead (`_sample`; the public GaussianMixture.sample).
 comptime MIXTURE_SAMPLE = MEMBER_BLOCK_FAMILY + 6
+# A score call's family-local words (lane P3-M-MIX; core/schema/mixture.json queries 71 / 72): `call.value` is the
+# bic / aic word of the same entry call (module docstring), one schema method each.
+comptime MIXTURE_BIC = MEMBER_BLOCK_FAMILY + 7
+comptime MIXTURE_AIC = MEMBER_BLOCK_FAMILY + 8
+# THE SCHEMA FORM's scalar words (module docstring); its starts' headers at 9, 12, 15.
+comptime _SCHEMA_WORDS = 18
+comptime _START_AT = 9
+# The x_cluster member's kind 5 (x_cluster/xcluster_member.mojo module docstring: `_KIND_BGMM`, the 13 NEW words,
+# the eight lent fit words, block `MEMBER_BLOCK_FAMILY + 8 + j` = the entry's f[j], the warm words FAMILY + 47, the
+# scalars [lower_bound, n_iter, converged, ...]); the Python door names the same numbers
+# (bindings/member_xcluster_public_door.mojo `_BGMM_BLOCK`, `_BGMM_WARM`).
+comptime _XC_KIND_BGMM = 5
+comptime _XC_BLOCK = MEMBER_BLOCK_FAMILY + 8
+comptime _XC_WARM = MEMBER_BLOCK_FAMILY + 47
+comptime _SEED_LOW63 = 0x7FFFFFFFFFFFFFFF
+comptime _TEXT_SAMPLE_EXT = ("NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with "
+    + "the options routed to x_cluster does not sample (x_cluster/NOT_IMPLEMENTED.tsv)")
+comptime _TEXT_SAMPLE_SEED = ("mojolearn GaussianMixture: sample needs random_state to be an int in [0, 2**64), got "
+    + "None; it is the key of every draw (DEVIATION 2791)")
 
 
 struct MixtureMemberSlot(Copyable, Movable, Defaultable):
@@ -128,6 +193,16 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
     var precisions: List[Float32]
     var log_det: List[Float32]
     var scalars: List[Float64]
+    # lane P3-M-MIX, THE SCHEMA FORM (module docstring); the door form leaves them at their defaults
+    var seed_none: Bool          # random_state None (word 4 = -1): the fit's seed 0, `sample` refused
+    var init_code: Int           # 0 'kmeans', 1 'random', 2 'k-means++', 3 'random_from_data'
+    var covariance_code: Int     # 0 'full', 1 'tied', 2 'diag', 3 'spherical'
+    var n_init: Int
+    var warm_start: Bool
+    var ext: Bool                # THE OPTION ROUTE
+    var starts: List[Float32]    # weights_init, means_init, precisions_init (the given ones) end to end
+    var start_shape: List[Int]   # per start [given, rows, cols]
+    var inner: Int               # the option route's fitted x_cluster kind-5 state (0: none)
 
     def __init__(out self):
         self.generation = 0
@@ -147,6 +222,15 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
         self.precisions = List[Float32]()
         self.log_det = List[Float32]()
         self.scalars = List[Float64]()
+        self.seed_none = False
+        self.init_code = 0
+        self.covariance_code = 0
+        self.n_init = 1
+        self.warm_start = False
+        self.ext = False
+        self.starts = List[Float32]()
+        self.start_shape = List[Int]()
+        self.inner = 0
 
     def clear(mut self):
         self.fitted = False
@@ -173,7 +257,9 @@ struct MixtureMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[MixtureMemberStore, "MojolearnMixtureMemberStoreV2", 2]
+# V3 (lane P3-M-MIX): the slot gained the schema form's fields (core/shared_slot.mojo: the name's V<n> and the
+# version move together on any field change of the slot).
+comptime _STORE = SharedSlot[MixtureMemberStore, "MojolearnMixtureMemberStoreV3", 3]
 comptime _Slot = MutPointer[MixtureMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -186,7 +272,84 @@ def _slot_address(index: Int) raises -> Int:
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[MixtureMemberSlot]()
 
 
-def _mint(words: _Words) raises -> Int:
+def _schema_form(words: _Words, count: Int) -> Bool:
+    """THE SCHEMA FORM (module docstring): 18 or more words with an init_params code 0 .. 3 (the door form has six
+    words, or a -1 code and a name's bytes)."""
+    return count >= _SCHEMA_WORDS and words[5] >= 0.0
+
+
+def _init_name(code: Int) -> String:
+    """The init_params name of a schema-form code (core/schema/mixture.json spellings)."""
+    if code == 1:
+        return String("random")
+    if code == 2:
+        return String("k-means++")
+    if code == 3:
+        return String("random_from_data")
+    return String("kmeans")
+
+
+def _covariance_name(code: Int) -> String:
+    """The covariance_type name of a code (core/schema/mixture.json spellings; the x_cluster member's word [2])."""
+    if code == 1:
+        return String("tied")
+    if code == 2:
+        return String("diag")
+    if code == 3:
+        return String("spherical")
+    return String("full")
+
+
+def _schema_words_count(words: _Words) -> Int:
+    """The word count of a schema-form NEW: 18, plus each given start's float32 words two per word."""
+    var want = _SCHEMA_WORDS
+    for s in range(3):  # driver-loop: the three starts' headers
+        var at = _START_AT + 3 * s
+        if words[at] != 0.0:
+            want += member_words_f32_slots(Int(words[at + 1]) * Int(words[at + 2]))
+    return want
+
+
+def _schema_settings(slot: _Slot, words: _Words):
+    """The schema form's settings and starts into the slot (once per NEW): the codes, n_init, warm_start, the
+    starts end to end (one allocation, one copy each), and whether the option route fits it (the Python door's
+    `_gmm_needs_ext`: covariance_type, init_params, n_init, warm_start, then any start)."""
+    var code = Int(words[5])
+    slot[].init_code = code
+    slot[].init_name = _init_name(code)
+    slot[].covariance_code = Int(words[6])
+    slot[].covariance_name = _covariance_name(slot[].covariance_code)
+    slot[].n_init = Int(words[7])
+    slot[].warm_start = words[8] != 0.0
+    var total = 0
+    var any_start = False
+    slot[].start_shape = List[Int](length=9, fill=0)
+    for s in range(3):  # driver-loop: the three starts' headers
+        var at = _START_AT + 3 * s
+        if words[at] != 0.0:
+            any_start = True
+            slot[].start_shape[3 * s] = 1
+            slot[].start_shape[3 * s + 1] = Int(words[at + 1])
+            slot[].start_shape[3 * s + 2] = Int(words[at + 2])
+            total += Int(words[at + 1]) * Int(words[at + 2])
+    slot[].starts = List[Float32](length=total, fill=0.0)
+    var word = _SCHEMA_WORDS
+    var put = 0
+    for s in range(3):  # driver-loop: the given starts, in their order
+        if slot[].start_shape[3 * s] == 0:
+            continue
+        var count = slot[].start_shape[3 * s + 1] * slot[].start_shape[3 * s + 2]
+        if count > 0:
+            # the float32 values two per word (core/cluster_member_words.mojo `member_words_append_f32`): their bytes
+            unsafe_memcpy(dest=slot[].starts.unsafe_ptr() + put,
+                src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words) + 8 * word), count=count)
+        put += count
+        word += member_words_f32_slots(count)
+    slot[].ext = (slot[].covariance_code != 0 or code == 2 or code == 3 or slot[].n_init != 1 or slot[].warm_start
+                  or any_start)
+
+
+def _mint(words: _Words, count: Int) raises -> Int:
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
@@ -210,7 +373,22 @@ def _mint(words: _Words) raises -> Int:
         slot[].reg_covar = words[3]
         slot[].seed = Int(bitcast[DType.int64](words[4]))
         slot[].covariance_name = String("full")
-        if words[5] < 0.0:
+        slot[].seed_none = False
+        slot[].init_code = 0
+        slot[].covariance_code = 0
+        slot[].n_init = 1
+        slot[].warm_start = False
+        slot[].ext = False
+        slot[].starts = List[Float32]()
+        slot[].start_shape = List[Int]()
+        slot[].inner = 0
+        if _schema_form(words, count):
+            # THE SCHEMA FORM (lane P3-M-MIX): random_state None is -1 (the fit's seed 0, `_seed`)
+            if slot[].seed < 0:
+                slot[].seed_none = True
+                slot[].seed = 0
+            _schema_settings(slot, words)
+        elif words[5] < 0.0:
             # A name outside the two the entry runs: its bytes (word 6 the
             # count), handed to the entry by name, which refuses it in its words.
             slot[].init_name = member_words_take_text(Int(words), 7, Int(words[6]))
@@ -239,6 +417,8 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
         if release:
             slot[].live = False
             slot[].clear()
+            slot[].starts = List[Float32]()  # the schema form's starts (its inner state was freed by FREE)
+            slot[].inner = 0
             store[].free.append(index)
         return address
     finally:
@@ -274,6 +454,9 @@ def _destination(call: _Call, rows: Int, cols: Int, dtype: Int, what: String) ra
 def _fit(slot: _Slot, call: _Call) raises:
     if call[].weights.rows > 0:
         raise Error("TypeError: GaussianMixture takes no sample_weight")
+    if slot[].ext:
+        _ext_fit(slot, call)  # THE OPTION ROUTE (lane P3-M-MIX; one bool read for every other state)
+        return
     var x = _rows(call)
     try:
         _fit_rows(slot, call, x)
@@ -352,16 +535,50 @@ def _sample(slot: _Slot, call: _Call) raises:
     (the body each binding's deleted Python `gmm_sample` entry ran, the same words: core/mixture_native_api.mojo).
     `call.params`: three words, n_samples and random_state's low and high 32 bits; `call.dst` X out (max(n, 1) x
     features float32) and `call.y` the components (max(n, 1) x 1 int32): never a zero-length buffer, as the
-    public door allocated them. X is not read."""
+    public door allocated them. X is not read.
+    THE SCHEMA FORM (lane P3-M-MIX; the C library's `sample`, core/schema/mixture.json query 70): `call.flags`
+    MEMBER_FIT_OPTIONS with the method's option word 0 = n_samples, or no words (n_samples 1, its default); the seed
+    is the state's random_state, refused when it is None, in the Python door's words and order
+    (bindings/member_xcluster_public_door.mojo `gmm_default_public_sample`: an option-route fit, the fitted check,
+    [n_samples' type: the schema's call stage], random_state); `call.dst` n_samples x features and `call.y`
+    n_samples x 1 (the caller sizes them from n_samples); n_samples < 1 meets the entry's own refusal (drawn into one
+    held row, as the door draws into max(n, 1) rows). The Python door switches to this form in the Python pass."""
+    if slot[].ext and slot[].fitted:
+        raise Error(_TEXT_SAMPLE_EXT)
+    var schema_form = (call[].flags & MEMBER_FIT_OPTIONS) != 0 or call[].param_count == 0
     if not slot[].fitted:
+        if schema_form:
+            raise Error(MIX_GMM + "call fit before sample")  # the door's words (gmm_default_public_sample)
         raise Error("RuntimeError: " + String(_EST) + ": call fit before sample")
-    if call[].param_count != 3 or not call[].params:
-        raise Error("member ABI: a GaussianMixture sample takes three words (n_samples, random_state's low and"
-            + " high 32 bits)")
-    var words = _Words(unsafe_from_address=call[].params)
-    var n = Int(words[0])
-    var seed = (UInt64(Int(words[2])) << 32) | UInt64(Int(words[1]))
+    var n = 1
+    var seed = UInt64(0)
+    if schema_form:
+        if call[].param_count >= 1 and call[].params:
+            n = Int(_Words(unsafe_from_address=call[].params)[0])
+        if slot[].seed_none:
+            raise Error(_TEXT_SAMPLE_SEED)
+        seed = UInt64(slot[].seed)
+    else:
+        if call[].param_count != 3 or not call[].params:
+            raise Error("member ABI: a GaussianMixture sample takes three words (n_samples, random_state's low and"
+                + " high 32 bits)")
+        var words = _Words(unsafe_from_address=call[].params)
+        n = Int(words[0])
+        seed = (UInt64(Int(words[2])) << 32) | UInt64(Int(words[1]))
     var d = slot[].features
+    if schema_form and n < 1:
+        # the entry's refusal of n_samples (mixture/checks/sample.mojo `gmm_sample_components`), reached as the door
+        # reaches it: a draw into one held row (never a zero-length buffer)
+        var held_x = List[Float32](length=max(d, 1), fill=0.0)
+        var held_y = List[Int32](length=1, fill=0)
+        var refused = GmmScoreRequest(Int(slot[].weights.unsafe_ptr()), Int(slot[].means.unsafe_ptr()),
+            Int(slot[].covariances.unsafe_ptr()), Int(slot[].precisions.unsafe_ptr()),
+            Int(slot[].log_det.unsafe_ptr()), 0, Int(held_x.unsafe_ptr()), slot[].components, d,
+            Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, n, slot[].scalars[2])
+        GmmDriver(call[].route.entry.call).sample(refused, Int(held_y.unsafe_ptr()), seed)
+        _ = len(held_x)  # written through their addresses by the entry above
+        _ = len(held_y)
+        raise Error("RuntimeError: mojolearn core: the GaussianMixture sample entry accepted n_samples=" + String(n))
     var rows = max(n, 1)
     _destination(call, rows, d, MEMBER_F32, "the sample buffer")
     if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != rows or call[].y.cols != 1:
@@ -412,11 +629,275 @@ def _score_mean_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     else:
         GmmDriver(call[].route.entry.call).score(MIXTURE_NATIVE_SCORE_BIC_AIC, request)
     call[].value = words[0]
+    # bic / aic as one method each (lane P3-M-MIX): word 1 / word 2 of the same entry call, as the Python door's
+    # `_gmm_bic_aic` reads them
+    if call[].block == MIXTURE_BIC:
+        call[].value = words[1]
+    elif call[].block == MIXTURE_AIC:
+        call[].value = words[2]
     if all_words:
         var dst = _Words(unsafe_from_address=call[].dst.data)
         for i in range(3):  # driver-loop: the entry's three score words
             dst[i] = words[i]
     _ = len(words)  # written through its address by the entry above
+
+
+# ------------------------------------------------------------------ THE OPTION ROUTE (lane P3-M-MIX)
+def _ext_member(call: _Call) raises -> MemberRef:
+    """The x_cluster member entry the option route runs (`route.fourth`; its BGMM entry is `route.third`), or the
+    refusal of a route that holds none. Once per option-route operation."""
+    if not call[].route.has_third or not call[].route.has_fourth:
+        raise Error("NotImplementedError: mojolearn core: this GaussianMixture's settings (covariance_type, "
+            + "init_params, n_init, warm_start or an *_init start) fit on the option route, the x_cluster member's "
+            + "kind 5 in plain mode, and this route holds no BGMM entry (route.third) or x_cluster member "
+            + "(route.fourth)")
+    return MemberRef(call[].route.fourth, 0)
+
+
+def _host_rows(call: _Call) raises -> MemberScopeRows:
+    """The call's X as host rows (the option route's kind 5 reads the borrowed host X, as the Python door hands it):
+    `_rows`'s refusals, a row index gathered on the host cores, never the resident store."""
+    if call[].column_index.rows > 0:
+        raise Error("TypeError: a GaussianMixture member reads no column index")
+    if call[].x.home == MEMBER_HOME_DEVICE:
+        raise Error("TypeError: a GaussianMixture member reads X as a dense host float32 view")
+    return member_scope_rows(call[], _PREFIX, False, _EST)
+
+
+def _inner_export(member: MemberRef, call: _Call, state: Int, block: Int) raises -> MemberMatrix:
+    """A view of block `block` of the kind-5 `state` (its words, valid until its next fit or free)."""
+    var export = MemberCall(call[].route, state)
+    export.block = block
+    _ = member_call(member, MEMBER_OP_EXPORT, export)
+    return export.dst
+
+
+def _inner_free(slot: _Slot, call: _Call) raises:
+    """Free the slot's kind-5 state, if it holds one (a refit's previous state, FREE)."""
+    var inner = slot[].inner
+    if inner == 0:
+        return
+    slot[].inner = 0
+    var free = MemberCall(call[].route, inner)
+    _ = member_call(_ext_member(call), MEMBER_OP_FREE, free)
+
+
+def _ext_fit(slot: _Slot, call: _Call) raises:
+    """`GaussianMixture.fit` on THE OPTION ROUTE (module docstring): the Python door's `gmm_ext_public_fit` after
+    its UNPACK's settings, on the x_cluster member's kind 5 (ONE BODY). The schema's stages ran covariance_type,
+    init_params, X, n_components against the rows and the scalars; here, in `gmm_ext_fit_stage`'s order after X: the
+    rows cover (again, as the door does), the warm state or the three starts against k and d, then NEW + the lent
+    FIT. fit_predict: the fit, then predict over the same rows, as the door's `fit(X).predict(X)`."""
+    var member = _ext_member(call)
+    var output = call[].fit_output
+    if output != 0 and output != MEMBER_OP_PREDICT:
+        member_unsupported(_EST, output)
+    var x = _host_rows(call)
+    try:
+        _ext_fit_rows(slot, call, member, x)
+    finally:
+        member_scope_rows_done(call[], x)
+
+
+def _ext_fit_rows(slot: _Slot, call: _Call, member: MemberRef, x: MemberScopeRows) raises:
+    var rows = x.rows
+    var d = x.cols
+    var k = slot[].components
+    var ct = slot[].covariance_code
+    if call[].fit_output == MEMBER_OP_PREDICT:
+        _destination(call, rows, 1, MEMBER_I32, "the label buffer")
+    mixture_rows_cover(k, rows)
+    # the warm state: warm_start with a previous option-route fit of the same key (n_components and covariance_type
+    # are this state's own; n_features is X's), as the door compares `_ext`'s key
+    var warm = slot[].warm_start and slot[].inner != 0 and slot[].fitted and slot[].features == d
+    var aux = 0
+    var aux_count = 0
+    var lower = 0.0
+    var flag_w = 0
+    var flag_m = 0
+    var flag_p = 0
+    if warm:
+        # the previous state's warm words, lent as they are (that state is freed only after this fit)
+        var view = _inner_export(member, call, slot[].inner, _XC_WARM)
+        aux = view.data
+        aux_count = view.rows * view.cols
+        lower = slot[].scalars[2]  # its lower_bound_, as the door reads `lower_bound_`
+    else:
+        # the starts in the door's order and words: weights (size), means (finite, then shape), precisions (size by
+        # the covariance type, then finite)
+        var base = Int(slot[].starts.unsafe_ptr())
+        var at = 0
+        if slot[].start_shape[0] != 0:
+            var size = slot[].start_shape[1] * slot[].start_shape[2]
+            mixture_weights_size(size, k)
+            flag_w = 1
+            at += size
+        if slot[].start_shape[3] != 0:
+            var m_rows = slot[].start_shape[4]
+            var m_cols = slot[].start_shape[5]
+            mixture_values_finite(base + 4 * at, m_rows * m_cols, "means_init")
+            mixture_means_shape(m_rows, m_cols, k, d)
+            flag_m = 1
+            at += m_rows * m_cols
+        if slot[].start_shape[6] != 0:
+            var size = slot[].start_shape[7] * slot[].start_shape[8]
+            var want = mixture_precision_values(ct, k, d)
+            if size != want:
+                raise Error("The parameter '" + _covariance_name(ct) + " precision' has " + String(size)
+                    + " values, expected " + String(want))
+            mixture_precisions_finite(base + 4 * at, size)
+            flag_p = ct + 1
+        if len(slot[].starts) > 0:
+            aux = base
+            aux_count = len(slot[].starts)
+    # the 13 scalar words of `_mixture_lent_fit` (bindings/member_xcluster_public_door.mojo): plain mode, the priors
+    # -1, random_state by `_seed` (None 0, the low 63 bits)
+    var new_words: List[Float64] = [Float64(_XC_KIND_BGMM), Float64(k), Float64(ct), Float64(slot[].init_code), 0.0,
+        -1.0, -1.0, -1.0, slot[].reg_covar, slot[].tolerance, Float64(slot[].max_iter), Float64(slot[].n_init),
+        bitcast[DType.float64](Int64(slot[].seed & _SEED_LOW63))]
+    var made = MemberCall(call[].route)
+    made.params = Int(new_words.unsafe_ptr())
+    made.param_count = len(new_words)
+    _ = member_call(member, MEMBER_OP_NEW, made)
+    _ = len(new_words)  # read by NEW through the address above
+    var fresh = made.state
+    var fit_words: List[Float64] = [0.0, 0.0, 1.0 if warm else 0.0, lower, 1.0, Float64(flag_w), Float64(flag_m),
+        Float64(flag_p)]
+    var scalars = List[Float64](length=3, fill=0.0)
+    try:
+        var fit = MemberCall(call[].route, fresh)
+        fit.x = MemberMatrix(x.source, rows, d)
+        if aux_count > 0:
+            fit.y = MemberMatrix(aux, 1, aux_count)
+        fit.params = Int(fit_words.unsafe_ptr())
+        fit.param_count = len(fit_words)
+        fit.flags = MEMBER_SEEDS_LENT
+        _ = member_call(member, MEMBER_OP_FIT, fit)
+        # the kind-5 scalars [lower_bound, n_iter, converged, ...] as this member's [n_iter, converged, lower_bound]
+        # (the door's n_iter_ = Int(s[1]), converged_ = s[2] != 0, lower_bound_ = s[0])
+        var s = _Words(unsafe_from_address=_inner_export(member, call, fresh, MEMBER_BLOCK_SCALARS).data)
+        scalars[0] = Float64(Int(s[1]))
+        scalars[1] = 1.0 if s[2] != 0.0 else 0.0
+        scalars[2] = s[0]
+    except error:
+        var free = MemberCall(call[].route, fresh)
+        try:
+            _ = member_call(member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the fit's refusal is raised
+        raise error^
+    _ = len(fit_words)  # read by the fit through the address above
+    # the previous state (whose warm words the fit read) goes now; a refused fit kept it, as the door keeps `_ext`
+    _inner_free(slot, call)
+    slot[].clear()
+    slot[].inner = fresh
+    slot[].scalars = scalars^
+    slot[].features = d
+    slot[].fitted = True
+    if call[].fit_output == MEMBER_OP_PREDICT:
+        _ = _ext_query(slot, call, member, x, MEMBER_OP_PREDICT)
+
+
+def _ext_query(slot: _Slot, call: _Call, member: MemberRef, x: MemberScopeRows, operation: Int) raises -> Float64:
+    """One query of the held kind-5 state over host rows `x` into the caller's dst (checked here in this member's
+    words, as the default route checks it); returns the member's value (SCORE: the mean log-likelihood)."""
+    var rows = x.rows
+    var d = slot[].features
+    if x.cols != d:
+        raise Error(String(_EST) + ": X has " + String(x.cols) + " features, the fit had " + String(d))
+    if operation == MEMBER_OP_PREDICT:
+        _destination(call, rows, 1, MEMBER_I32, "the label buffer")
+    elif operation == MEMBER_OP_PREDICT_PROBA:
+        _destination(call, rows, slot[].components, MEMBER_F32, "the probability buffer")
+    elif operation == MEMBER_OP_SCORE_SAMPLES:
+        _destination(call, rows, 1, MEMBER_F32, "the log-likelihood buffer")
+    var query = MemberCall(call[].route, slot[].inner)
+    query.x = MemberMatrix(x.source, rows, d)
+    if operation != MEMBER_OP_SCORE:
+        query.dst = call[].dst
+    _ = member_call(member, operation, query)
+    return query.value
+
+
+def _ext_call(slot: _Slot, call: _Call, operation: Int) raises:
+    """predict, predict_proba, score_samples and score (with bic / aic: `call.block`) of an option-route state: the
+    Python door's `gmm_ext_public_query` / `gmm_ext_public_score`, bic and aic as `_gmm_bic_aic` computes them
+    (mixture/mixture_door_run.mojo `gmm_information` over the mean log-likelihood, X's rows, k, d and the covariance
+    type)."""
+    if not slot[].fitted:
+        raise Error("RuntimeError: " + String(_EST) + ": call fit before " + _operation_name(operation))
+    var member = _ext_member(call)
+    if operation == MEMBER_OP_SCORE and call[].weights.rows > 0:
+        raise Error("TypeError: GaussianMixture.score takes no sample_weight")
+    var x = _host_rows(call)
+    try:
+        var value = _ext_query(slot, call, member, x, operation)
+        if operation == MEMBER_OP_SCORE:
+            var block = call[].block
+            call[].value = value
+            if block == MIXTURE_BIC or block == MIXTURE_AIC or block == MIXTURE_SCORE_WORDS:
+                var words = gmm_information(value, x.rows, slot[].components, slot[].features,
+                                            slot[].covariance_code)
+                if block == MIXTURE_BIC:
+                    call[].value = words[1]
+                elif block == MIXTURE_AIC:
+                    call[].value = words[2]
+                else:
+                    if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows * call[].dst.cols != 3:
+                        raise Error("TypeError: a GaussianMixture member writes the score words (score, bic, aic) as"
+                            + " a dense host float64 1 x 3 view")
+                    var dst = _Words(unsafe_from_address=call[].dst.data)
+                    for i in range(3):  # driver-loop: the three score words
+                        dst[i] = words[i]
+    finally:
+        member_scope_rows_done(call[], x)
+
+
+def _operation_name(operation: Int) -> String:
+    """The public method of a query operation, for the not-fitted words."""
+    if operation == MEMBER_OP_PREDICT_PROBA:
+        return String("predict_proba")
+    if operation == MEMBER_OP_SCORE_SAMPLES:
+        return String("score_samples")
+    if operation == MEMBER_OP_SCORE:
+        return String("score")
+    return String("predict")
+
+
+def _ext_export(slot: _Slot, call: _Call, block: Int) raises:
+    """A fitted block of an option-route state: a view of the kind-5 state's block (the Python door's attribute
+    views, `_gmm_ext_pack_views`): weights f[0] 1 x k, means f[1] k x d, covariances f[13] and precision factors
+    f[14] in the covariance type's shape (full k x d*d, tied d x d, diag k x d, spherical 1 x k), log_det_chol f[12]
+    1 x k; the scalars are this slot's own [n_iter, converged, lower_bound]."""
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
+        return
+    var inner_block = -1
+    if block == MEMBER_BLOCK_FAMILY:
+        inner_block = _XC_BLOCK
+    elif block == MEMBER_BLOCK_FAMILY + 1:
+        inner_block = _XC_BLOCK + 1
+    elif block == MEMBER_BLOCK_FAMILY + 2:
+        inner_block = _XC_BLOCK + 13
+    elif block == MEMBER_BLOCK_FAMILY + 3:
+        inner_block = _XC_BLOCK + 14
+    elif block == MEMBER_BLOCK_FAMILY + 4:
+        inner_block = _XC_BLOCK + 12
+    else:
+        raise Error("member ABI: a GaussianMixture member has no fitted block " + String(block))
+    var view = _inner_export(_ext_member(call), call, slot[].inner, inner_block)
+    if block == MEMBER_BLOCK_FAMILY + 2 or block == MEMBER_BLOCK_FAMILY + 3:
+        var k = slot[].components
+        var d = slot[].features
+        var ct = slot[].covariance_code
+        var rows = k if (ct == 0 or ct == 2) else (d if ct == 1 else 1)
+        var cols = d * d if ct == 0 else (d if (ct == 1 or ct == 2) else k)
+        if view.rows * view.cols != rows * cols:
+            raise Error("member ABI: the GaussianMixture option route's block " + String(block) + " holds "
+                + String(view.rows * view.cols) + " values, not " + String(rows * cols))
+        call[].dst = MemberMatrix(view.data, rows, cols)
+    else:
+        call[].dst = view
 
 
 def _block_list(slot: _Slot, block: Int) raises -> Int:
@@ -456,7 +937,9 @@ def _export(slot: _Slot, call: _Call) raises:
         if block < 0 or block >= _BLOCKS:
             raise Error("member ABI: a GaussianMixture member has six fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 5 else MEMBER_BLOCK_FAMILY + block
-    if block == MEMBER_BLOCK_SCALARS:
+    if slot[].ext:
+        _ext_export(slot, call, block)  # THE OPTION ROUTE: views of the kind-5 state's blocks (lane P3-M-MIX)
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
     else:
         call[].dst = MemberMatrix(_block_list(slot, block), _block_rows(slot, block), _block_cols(slot, block))
@@ -477,6 +960,14 @@ def _take(call: _Call, count: Int, what: String) raises -> List[Float32]:
 def _import(slot: _Slot, call: _Call) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state. The
     means block comes first: it sets the feature count."""
+    if slot[].ext:
+        # THE OPTION ROUTE's state is the x_cluster member's kind 5, whose scoring blocks (the means, the FULL
+        # precision factors, the log constants: bindings/member_xcluster_public_door.mojo `_gmm_ext_hold`) are not
+        # among the six blocks of this member (lane P3-M-MIX)
+        raise Error("NotImplementedError: mojolearn core: a GaussianMixture with the option route's settings "
+            + "(covariance_type, init_params, n_init, warm_start or an *_init start) imports the x_cluster member's "
+            + "kind-5 scoring blocks (means, full precision factors, log constants), not these six: owed with the "
+            + "save / load of this state (lane S1)")
     var k = slot[].components
     var block = call[].block
     if block == MEMBER_BLOCK_FAMILY + 1:
@@ -535,18 +1026,33 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
         var words = _Words(unsafe_from_address=call[].params)
         if words[0] < 1.0:
             raise Error("ValueError: n_components must be at least 1, got " + String(Int(words[0])))
-        if words[5] != 0.0 and words[5] != 1.0 and words[5] != -1.0:
-            raise Error("member ABI: a GaussianMixture member's init_params is 0 ('kmeans'), 1 ('random') or -1"
-                + " (a name's bytes follow)")
-        var want = 6 if words[5] >= 0.0 else (7 + member_words_byte_slots(Int(words[6])) if call[].param_count >= 7
-            else 7)
-        if call[].param_count != want:
-            raise Error("member ABI: a GaussianMixture member takes six parameters, then for init_params -1 the"
-                + " name's byte count and bytes")
-        call[].state = _mint(words)
+        if _schema_form(words, call[].param_count):
+            # THE SCHEMA FORM (lane P3-M-MIX; module docstring)
+            if words[5] > 3.0 or words[6] < 0.0 or words[6] > 3.0:
+                raise Error("member ABI: a GaussianMixture member's schema form has init_params 0 .. 3 (word 5) and"
+                    + " covariance_type 0 .. 3 (word 6)")
+            var count = _schema_words_count(words)
+            if call[].param_count != count:
+                raise Error("member ABI: a GaussianMixture member's schema form takes " + String(count)
+                    + " parameter words (18, then the given starts' float32 values), got "
+                    + String(call[].param_count))
+        else:
+            if words[5] != 0.0 and words[5] != 1.0 and words[5] != -1.0:
+                raise Error("member ABI: a GaussianMixture member's init_params is 0 ('kmeans'), 1 ('random') or -1"
+                    + " (a name's bytes follow)")
+            var want = 6 if words[5] >= 0.0 else (7 + member_words_byte_slots(Int(words[6]))
+                if call[].param_count >= 7 else 7)
+            if call[].param_count != want:
+                raise Error("member ABI: a GaussianMixture member takes six parameters, then for init_params -1 the"
+                    + " name's byte count and bytes")
+        call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        try:
+            _inner_free(held, call)  # the option route's kind-5 state (lane P3-M-MIX); none: one compare
+        finally:
+            _ = _lookup(call[].state, True)
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -568,6 +1074,9 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT and call[].block == MIXTURE_SAMPLE:
         _sample(slot, call)
+    elif slot[].ext and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
+            or operation == MEMBER_OP_SCORE_SAMPLES or operation == MEMBER_OP_SCORE):
+        _ext_call(slot, call, operation)  # THE OPTION ROUTE (lane P3-M-MIX; one bool read for every other state)
     elif operation == MEMBER_OP_PREDICT:
         _score(slot, call, MIXTURE_NATIVE_PREDICT)
     elif operation == MEMBER_OP_PREDICT_PROBA:
