@@ -18,12 +18,14 @@
  * The forms (core/schema/spectral.json, signal.json, fft.json):
  *   DiffusionMap   fit(X n x n connectivities); embedding_ / eigenvalues_ attributes; pseudotime: op PREDICT, query
  *                  80 (flags 81), X-less, keywords root / n_dcs / n_branchings, dst n float32
- *   Pelt           fit(X n x d signal); predict: op PREDICT, X-less, keyword pen, RESULT "breakpoints" (int64)
+ *   Pelt           fit(X n x d signal, read as given: float64, column-major too); predict: op PREDICT, X-less,
+ *                  keyword pen (a number or a numeric str), RESULT "breakpoints" (int64); fit_predict: op FIT through
+ *                  mojolearn_member_call_named, query field MOJOLEARN_OP_PREDICT, keyword pen, the same RESULT
  *   WaveletPacket  fit(X: the data, each row a signal for axis -1); get_level (query 80) RESULT "data" (2**level rows)
  *                  and "natural_index"; __getitem__ (query 81) keyword path, RESULT "data"; reconstruct (query 82)
  *                  RESULT "data"; attributes maxlevel, data
- *   *SHT           made by name (the plan); __call__ = op TRANSFORM, one field per row of X, complex values as
- *                  float32 (re, im) pairs
+ *   *SHT           made by name (the plan); __call__ = op TRANSFORM, one field per row of X; complex values as
+ *                  complex64 (MOJOLEARN_DTYPE_C64, Python's default) or, with pairs=True, float32 (re, im) pairs
  */
 #ifndef MOJOLEARN_SMOKE_P3SIGSPEC_H
 #define MOJOLEARN_SMOKE_P3SIGSPEC_H
@@ -231,6 +233,29 @@ static int64_t p3ss_call(int64_t family, int64_t state, int64_t op, int64_t quer
     return rc;
 }
 
+/* p3ss_call with an X (x_dtype its dtype and layout) and a dst of dtype dst_dtype (audit N-SIGSPEC: fit_predict's
+   FIT with a RESULT, query = the fit_output; the SHT calls with pairs / complex dtypes) */
+static int64_t p3ss_call_x(int64_t family, int64_t state, int64_t op, int64_t query, int nk, const char *const *keys,
+                           const int64_t *kinds, const double *numbers, const char *const *texts, const void *x,
+                           int64_t rows, int64_t cols, int64_t x_dtype, void *dst, int64_t dst_rank,
+                           const int64_t *dst_shape, int64_t dst_dtype, int64_t *result) {
+    void *dsts[1] = {dst};
+    int64_t ranks[1] = {dst_rank};
+    const int64_t *shapes[1] = {dst_shape};
+    int64_t dtypes[1] = {dst_dtype};
+    double value = 0.0;
+    int64_t kept = 0;
+    int64_t rc = mojolearn_member_call_named(family, state, op, x, rows, cols, x_dtype, NULL, 0, 0,
+                                             MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, nk,
+                                             nk ? keys : NULL, nk ? kinds : NULL, nk ? numbers : NULL, NULL, texts,
+                                             NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, dst ? 1 : 0,
+                                             dst ? dsts : NULL, dst ? ranks : NULL, dst ? shapes : NULL,
+                                             dst ? dtypes : NULL, query >= 0 ? query + 1 : 0, &value, &kept);
+    if (result) *result = rc == 0 ? kept : 0;
+    else if (kept > 0) mojolearn_result_free(kept);
+    return rc;
+}
+
 /* RESULT field `name` into buf (cap elements of `dtype`): its element count, -1 when refused */
 static int64_t p3ss_field(int64_t result, const char *name, void *buf, int64_t cap, int64_t dtype,
                           int64_t *rows_out, int64_t *cols_out) {
@@ -359,6 +384,32 @@ static void p3ss_diffmap(void) {
         EXPECT_TEXT("ValueError: mojolearn DiffusionMap: n_comps=8 must be below the number of nodes (8)");
         OK(mojolearn_member_free(family, state));
     }
+    /* CLOSED FORM (audit N-SIGSPEC): the path 0 - 1 - 2 with unit weights. Scanpy's diffusion operator: degrees
+       q = (1, 2, 1), density-normalized K = W / (q q^T) (K01 = K12 = 1/2), its row sums z = (1/2, 1, 1/2), the
+       symmetric T = D_z^-1/2 K D_z^-1/2 = (1 / sqrt 2) A(P3), and A(P3) has eigenvalues sqrt 2, 0, -sqrt 2: T's are
+       EXACTLY 1, 0, -1. n_comps = 2 = n - 1 is the solver's direct dense eigensolve
+       (spectral/host/spectral_oracle.mojo `oracle_embedding_capped`: k == n - 1), n_comps = 1 its Lanczos on the full
+       space (n = 3 > k + 1: ncv = n, exact after one build; the same rule the 3-node conformance fixture "square"
+       meets, spectral/impl/preprocessing/detail/spectral_embedding.mojo:543-544 on the device). */
+    {
+        float p3[9] = {0, 1, 0, 1, 0, 1, 0, 1, 0};
+        float values[2] = {-9.0f, -9.0f};
+        for (int comps = 1; comps <= 2; comps++) {
+            double cn[2] = {(double)comps, 0.0};
+            OK(p3ss_new(est, 2, keys, kinds, cn, NULL, &family, &state));
+            if (state == 0) continue;
+            OK(p3ss_fit(family, state, p3, 3, 3, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0));
+            int64_t er = 0, ec = 0, ed = -1;
+            OK(mojolearn_estimator_attribute(est, state, "eigenvalues_", values, (int64_t)sizeof values, -1, &er, &ec,
+                                             &ed));
+            CHECK(er * (ec > 0 ? ec : 1) == comps, "P3 n_comps=%d: %lld eigenvalues", comps, (long long)(er * ec));
+            CHECK(fabsf(values[0] - 1.0f) <= 1e-4f, "P3 n_comps=%d: eigenvalue 0 = %.9g, closed form 1", comps,
+                  values[0]);
+            if (comps == 2)
+                CHECK(fabsf(values[1]) <= 1e-4f, "P3 n_comps=2: eigenvalue 1 = %.9g, closed form 0", values[1]);
+            OK(mojolearn_member_free(family, state));
+        }
+    }
 }
 
 /* ---- Pelt (SIGNAL kind 0): checks/oracle_fixtures/signal/Pelt.oracle ------------------------------------------ */
@@ -396,6 +447,39 @@ static void p3ss_pelt_case(const char *name) {
             p3ss_compare(what, &c, 0, NULL, got, (long)count + 1);
         }
         if (result > 0) mojolearn_result_free(result);
+        /* audit N-SIGSPEC: the same signal COLUMN-MAJOR (R's matrices; the member reads X as given and transposes
+           it in its one pass) and fit_predict(signal, pen) in ONE call (a FIT whose output is the RESULT) give the
+           fixture's breakpoints too */
+        double *colmajor = (double *)malloc(sizeof(double) * (size_t)(n * d));
+        for (int pass = 0; pass < 2 && colmajor; pass++) {
+            const void *x = c.in64[0];
+            int64_t dtype = MOJOLEARN_DTYPE_F64;
+            if (pass == 0) {
+                for (long long i = 0; i < n; i++)
+                    for (long long j = 0; j < d; j++) colmajor[i + j * n] = c.in64[0][i * d + j];
+                x = colmajor;
+                dtype = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+            }
+            int64_t made = 0, fam = -1;
+            OK(p3ss_new("Pelt", 2, keys, kinds, numbers, NULL, &fam, &made));
+            if (made == 0) continue;
+            int64_t res = 0;
+            OK(p3ss_call_x(fam, made, MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, 1, pk, pkind, pen, NULL, x, n, d, dtype,
+                           NULL, 0, NULL, MOJOLEARN_DTYPE_F32, &res));
+            int64_t got_count = res > 0 ? p3ss_field(res, "breakpoints", bkps, 512, MOJOLEARN_DTYPE_I64, NULL, NULL)
+                                        : -1;
+            if (got_count >= 0) {
+                double got[513];
+                got[0] = (double)got_count;
+                for (int64_t i = 0; i < got_count; i++) got[1 + i] = (double)bkps[i];
+                char what[96];
+                snprintf(what, sizeof what, "Pelt %s fit_predict%s", name, pass == 0 ? " (column-major X)" : "");
+                p3ss_compare(what, &c, 0, NULL, got, (long)got_count + 1);
+            }
+            if (res > 0) mojolearn_result_free(res);
+            OK(mojolearn_member_free(fam, made));
+        }
+        free(colmajor);
     }
     if (state != 0) OK(mojolearn_member_free(family, state));
     p3ss_case_free(&c);
@@ -403,8 +487,49 @@ static void p3ss_pelt_case(const char *name) {
 
 static void p3ss_pelt(void) {
     p3ss_pelt_case("two_steps");
+    p3ss_pelt_case("defaults_d3");
     p3ss_pelt_case("jump1_min5");
     p3ss_pelt_case("no_change");
+    p3ss_pelt_case("min_size_equals_jump");
+    /* pen as float() reads it (bindings/signal_door.mojo:2034 `_float`): the str '3' is 3.0, two_steps' penalty
+       (its PEN word 4613937818241073152 is the float64 3.0), and gives the fixture's breakpoints; an unparsable str
+       is refused in the door's TypeError words */
+    {
+        p3ss_case c;
+        if (p3ss_case_read("checks/oracle_fixtures/signal/Pelt.oracle", "two_steps", &c) == 0 && c.n_ins > 0
+            && c.in64[0] && p3ss_float(&c, "PEN", 0.0) == 3.0) {
+            int64_t fam = -1, made = 0;
+            const char *sk[2] = {"min_size", "jump"};
+            int64_t skind[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+            double snum[2] = {(double)p3ss_word(&c, "MIN_SIZE", 2), (double)p3ss_word(&c, "JUMP", 5)};
+            OK(p3ss_new("Pelt", 2, sk, skind, snum, NULL, &fam, &made));
+            if (made != 0) {
+                OK(p3ss_fit(fam, made, c.in64[0], p3ss_word(&c, "N", 1), p3ss_word(&c, "D", 1), MOJOLEARN_DTYPE_F64, 0,
+                            NULL, 0, 0));
+                const char *tk[1] = {"pen"};
+                int64_t tkind[1] = {MOJOLEARN_VALUE_TEXT};
+                double tnum[1] = {0.0};
+                const char *three[1] = {"3"};
+                int64_t res = 0;
+                OK(p3ss_call(fam, made, MOJOLEARN_OP_PREDICT, -1, 1, tk, tkind, tnum, three, NULL, 0, NULL, &res));
+                int64_t bk[512];
+                int64_t count = res > 0 ? p3ss_field(res, "breakpoints", bk, 512, MOJOLEARN_DTYPE_I64, NULL, NULL) : -1;
+                if (count >= 0) {
+                    double got[513];
+                    got[0] = (double)count;
+                    for (int64_t i = 0; i < count; i++) got[1 + i] = (double)bk[i];
+                    p3ss_compare("Pelt two_steps pen='3'", &c, 0, NULL, got, (long)count + 1);
+                }
+                if (res > 0) mojolearn_result_free(res);
+                const char *abc[1] = {"abc"};
+                REFUSED(p3ss_call(fam, made, MOJOLEARN_OP_PREDICT, -1, 1, tk, tkind, tnum, abc, NULL, 0, NULL, NULL),
+                        "pen='abc'");
+                EXPECT_TEXT("TypeError: mojolearn.signal.Pelt: pen must be a real number, got 'abc'");
+                OK(mojolearn_member_free(fam, made));
+            }
+        }
+        p3ss_case_free(&c);
+    }
     /* refusals in the door's words (bindings/signal_door.mojo:2010, :2030, :2036) */
     int64_t family = -1, state = 0;
     const char *mk[1] = {"model"};
@@ -425,6 +550,10 @@ static void p3ss_pelt(void) {
     REFUSED(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, -1, 1, pk, pkind, pen, NULL, NULL, 0, NULL, NULL),
             "predict before fit");
     EXPECT_TEXT("ValueError: Pelt.predict: call fit(signal) first");
+    /* fit_predict without pen: Python's binding words (bindings/mojolearn/_signal_api.py:1043) */
+    REFUSED(p3ss_call_x(family, state, MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, 0, NULL, NULL, NULL, NULL, x, 12, 1,
+                        MOJOLEARN_DTYPE_F32, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, NULL), "fit_predict without pen");
+    EXPECT_TEXT("TypeError: Pelt.fit_predict() missing 1 required positional argument: 'pen'");
     OK(p3ss_fit(family, state, x, 12, 1, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0));
     double negative[1] = {-1.0};
     REFUSED(p3ss_call(family, state, MOJOLEARN_OP_PREDICT, -1, 1, pk, pkind, negative, NULL, NULL, 0, NULL, NULL),
@@ -614,18 +743,53 @@ static void p3ss_sht_case(const char *est, const char *name) {
     if (state != 0 && c.n_ins > 0 && c.in32[0] && c.n_outs > 0 && batch > 0 && c.in_count[0] % batch == 0
         && c.out_count[0] % batch == 0 && c.out_count[0] <= P3SS_SHT_CAP) {
         long words_in = c.in_count[0] / batch, words_out = c.out_count[0] / batch;
+        int inverse = strncmp(est, "Inverse", 7) == 0;
+        /* Python's default form (audit N-SIGSPEC): a forward transform's complex64 coefficients (C64 = 9, the complex
+           count a row), an inverse transform's float32 fields */
         int64_t asked_rows = 0, asked_cols = 0, asked_dtype = -1;
         OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_TRANSFORM, 0, batch, words_in, 0, &asked_rows,
                                     &asked_cols, &asked_dtype));
-        CHECK(asked_rows == batch && asked_cols == words_out, "%s %s: sized %lld x %lld, the fixture's %lld x %ld",
-              est, name, (long long)asked_rows, (long long)asked_cols, batch, words_out);
+        long want_cols = inverse ? words_out : words_out / 2;
+        CHECK(asked_rows == batch && asked_cols == want_cols && asked_dtype == (inverse ? MOJOLEARN_DTYPE_F32 : 9),
+              "%s %s: sized %lld x %lld dtype %lld, the fixture's %lld x %ld", est, name, (long long)asked_rows,
+              (long long)asked_cols, (long long)asked_dtype, batch, want_cols);
         static float out[P3SS_SHT_CAP];
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, c.in32[0], batch, words_in,
-                                 MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                 out, batch, words_out, MOJOLEARN_DTYPE_F32, 0, NULL));
+        /* the float32 (re, im) pair form: pairs=True (the fixture's words are the pairs) */
+        const char *pk[1] = {"pairs"};
+        int64_t pkind[1] = {MOJOLEARN_VALUE_BOOL};
+        double ptrue[1] = {1.0};
+        int64_t shape[2] = {batch, words_out};
+        OK(p3ss_call_x(family, state, MOJOLEARN_OP_TRANSFORM, -1, 1, pk, pkind, ptrue, NULL, c.in32[0], batch,
+                       words_in, MOJOLEARN_DTYPE_F32, out, 2, shape, MOJOLEARN_DTYPE_F32, NULL));
         char what[96];
-        snprintf(what, sizeof what, "%s %s", est, name);
+        snprintf(what, sizeof what, "%s %s (pairs=True)", est, name);
         p3ss_compare(what, &c, 0, out, NULL, c.out_count[0]);
+        /* without pairs Python refuses a real input to an inverse transform, in the door's words
+           (bindings/x_fft_door.mojo:227-230) */
+        if (inverse) {
+            REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, c.in32[0], batch, words_in,
+                                          MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                          MOJOLEARN_DTYPE_F32, out, batch, words_out, MOJOLEARN_DTYPE_F32, 0, NULL),
+                    "an inverse transform of real X without pairs");
+            char want[256];
+            snprintf(want, sizeof want, "TypeError: mojolearn.fft.%s: a is real ('<f4'); this transform takes complex "
+                     "coefficients (complex64), or float32 (re, im) pairs with pairs=True", est);
+            EXPECT_TEXT(want);
+        }
+#ifdef MOJOLEARN_DTYPE_C64
+        /* the complex64 form (pairs=False, Python's default): the same words, read / written as C64 values */
+        static float again[P3SS_SHT_CAP];
+        if (inverse)
+            OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, c.in32[0], batch, words_in / 2,
+                                     MOJOLEARN_DTYPE_C64, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
+                                     again, batch, words_out, MOJOLEARN_DTYPE_F32, 0, NULL));
+        else
+            OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, c.in32[0], batch, words_in,
+                                     MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
+                                     again, batch, words_out / 2, MOJOLEARN_DTYPE_C64, 0, NULL));
+        CHECK(memcmp(out, again, sizeof(float) * (size_t)c.out_count[0]) == 0,
+              "%s %s: the complex64 form's words differ from the pairs form's", est, name);
+#endif
         int64_t lmax = attr_i64(est, state, "lmax");
         CHECK(lmax == p3ss_word(&c, "LMAX", 0), "%s %s: lmax_ %lld", est, name, (long long)lmax);
     }
