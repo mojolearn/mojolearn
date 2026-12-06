@@ -109,9 +109,13 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
+        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (whether the fit's X had to be copied to C-order float32: on the C path the core's own cast decides it, core/member_host_door.mojo `member_host_cast`, and the fit keeps no record of it; owed: the fit's kept record (MemberFitKept) and an attribute source that reads it)", "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (bindings/decomp_inputs_unpack.mojo `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Principal axes, sorted by decreasing explained variance."},
         {"name": "mean_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean of the training data."},
         {"name": "explained_variance_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Variance explained by each component."},
@@ -235,9 +239,13 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
+        {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (whether the fit's X had to be copied to C-order float32: on the C path the core's own cast decides it, core/member_host_door.mojo `member_host_cast`, and the fit keeps no record of it; owed: the fit's kept record (MemberFitKept) and an attribute source that reads it)", "shape": "scalar", "dtype": "U8", "note": "lane P3-M-XDEC: Python's door record (bindings/decomp_inputs_unpack.mojo `decomp_input_copied`), as UMAP's in manifold.json", "doc": "Whether X had to be copied to C-order float32."},
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Right singular vectors."},
         {"name": "explained_variance_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Variance of each transformed column."},
         {"name": "explained_variance_ratio_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F32", "doc": "`explained_variance_` divided by the total variance of `X`."},

@@ -40,7 +40,10 @@
         {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Principal axes, sorted by decreasing explained variance."},
@@ -90,13 +93,14 @@
         {"name": "n_components", "type": "union", "default": "auto", "none": -1, "pack": {"word": 1},
          "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"auto": -1}}, {"accept": "int"}, {"accept": "float"}],
          "truncate": true,
-         "note": "FILE FIX auto_int (auto -1): None and 'auto' pack -1, an int itself (another str int()'d: text_read after the spelling).",
+         "read_when": {"param": "init", "not_in": ["custom"]},
+         "note": "FILE FIX auto_int (auto -1): None and 'auto' pack -1, an int itself (another str int()'d: text_read after the spelling). Lane AUDIT-P3-M-XDEC: read_when init is not 'custom', as the Python door's custom branch never reads it (bindings/member_xdecomp_boundary_door.mojo:3278-3286: W, H and the custom shape check; n_components is H's rows); unread, the default packs -1, which the member's custom fit does not read.",
          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
          "stage": "fit_xy", "value": "int|str|None", "doc": "Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`)."},
         {"name": "init", "type": "enum", "default": null, "pack": {"word": 2},
-         "spellings": {"random": 0, "nndsvd": 1, "nndsvda": 2, "nndsvdar": 3},
+         "spellings": {"random": 0, "nndsvd": 1, "nndsvda": 2, "nndsvdar": 3, "custom": 4},
          "falsy_as": "default",
-         "c_refused": {"custom": "NotImplementedError: mojolearn core C API: init='custom' (W and H given to fit) is not supported yet"},
+         "note": "lane P3-M-XDEC: 'custom' is code 4 (x_decomp/nmf_owner.mojo NMF_INIT_GIVEN): W and H are the fit's keywords (the fit / fit_transform params below), read by the member from the fit's option words (core/xdecomp_member.mojo `_nmf_custom`); was c_refused.",
          "enum_text": "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)",
          "kind_texts": ["init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)", "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)", "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)", "", ""],
          "stage": "fit_xy", "value": "str|None", "doc": "Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'."},
@@ -135,17 +139,38 @@
          "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
+         "note": "lane P3-M-XDEC: W and H (init='custom') as Python's fit(X, y=None, **params) takes them; W is listed first so its header (words 3 .. 5) and values (from word 6) are packed before H's (header words 0 .. 2, values after W's): core/xdecomp_member.mojo `_nmf_custom` reads that layout",
+         "params": [
+           {"name": "W", "type": "array", "default": null, "pack": {"matrix_words": 3},
+            "kind_texts": ["TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}"],
+            "stage": "fit_xy", "value": "array|None", "doc": "Starting W, of shape (n_samples, n_components); read with init='custom' only."},
+           {"name": "H", "type": "array", "default": null, "pack": {"matrix_words": 0},
+            "kind_texts": ["TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}"],
+            "stage": "fit_xy", "value": "array|None", "doc": "Starting H, of shape (n_components, n_features); read with init='custom' only."}
+         ]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+         "note": "lane P3-M-XDEC: W and H as fit's (Python's fit_transform(X, y=None, W=None, H=None)), the same layout",
+         "params": [
+           {"name": "W", "type": "array", "default": null, "pack": {"matrix_words": 3},
+            "kind_texts": ["TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}"],
+            "stage": "fit_xy", "value": "array|None", "doc": "Starting W, of shape (n_samples, n_components); read with init='custom' only."},
+           {"name": "H", "type": "array", "default": null, "pack": {"matrix_words": 0},
+            "kind_texts": ["TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}"],
+            "stage": "fit_xy", "value": "array|None", "doc": "Starting H, of shape (n_components, n_features); read with init='custom' only."}
+         ]},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The factorization matrix H."},
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
         {"name": "reconstruction_err_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The beta divergence between X and W @ H."},
-        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -191,7 +216,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The random projection matrix."},
@@ -249,7 +277,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The random projection matrix."},
@@ -267,7 +298,7 @@
       "doc": "Independent component analysis with the FastICA algorithm.",
       "signature": ["n_components", "*", "algorithm", "whiten", "fun", "fun_args", "max_iter", "tol", "w_init", "whiten_solver", "random_state", "numeric_mode", "device"],
       "words": 12,
-      "fixed": {"0": 7.0, "5": 1.0},
+      "fixed": {"0": 7.0},
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null,
          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
@@ -297,11 +328,10 @@
          "enum_text": "fun must be 'logcosh', 'exp' or 'cube' (a callable is not carried)",
          "kind_texts": ["fun must be 'logcosh', 'exp' or 'cube' (a callable is not carried)", "fun must be 'logcosh', 'exp' or 'cube' (a callable is not carried)", "fun must be 'logcosh', 'exp' or 'cube' (a callable is not carried)", "", "fun must be 'logcosh', 'exp' or 'cube' (a callable is not carried)"],
          "stage": "fit_data", "value": "str", "doc": "The contrast function."},
-        {"name": "fun_args", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null,
+        {"name": "fun_args", "type": "hook", "hook": "core/xdecomp_schema.mojo ica_fun_args_hook", "default": null, "pack": {"word": 5},
          "read_when": {"param": "fun", "in": ["logcosh"]},
-         "refuse_text": "AttributeError: '{type}' object has no attribute 'get'",
-         "kind_texts": ["", "", "", "", "", "", "", "NotImplementedError: mojolearn core C API: fun_args (a dict: logcosh's alpha in [1, 2]) is not supported yet; alpha is 1.0"],
-         "note": "afam1-e2: read only for fun='logcosh' (bindings/member_xdecomp_boundary_door.mojo :430-433); a falsy value is the default, a truthy non-dict fails `.get` (refuse_text); a dict is Python's alpha, which the C path does not carry yet (the dict kind text). Word 5 (alpha) is therefore fixed at 1.0, the door's default (cfix-e: it was never packed, so the C path ran logcosh with alpha 0: g = tanh(0) = 0, W collapsed to 0 and every fit was refused 'the components are rank deficient').",
+         "kind_texts": ["", "", "", "", "", "", "", ""],
+         "note": "afam1-e2: read only for fun='logcosh' (bindings/member_xdecomp_boundary_door.mojo :430-436). Lane P3-M-XDEC: the hook is the door's reading: a falsy value is alpha 1.0, a truthy non-dict fails `.get` ('{type}' object has no attribute 'get'), a dict gives its 'alpha' (1.0 when absent) refused outside [1, 2] ('alpha must be in [1,2]', P40), packed into word 5; unread (fun 'exp' / 'cube') the default None packs 1.0, as the door. Word 5 was fixed at 1.0 (cfix-e) while a dict was refused on the C path.",
          "stage": "fit_data", "value": "dict|None", "doc": "Arguments of `fun`: {'alpha': a} with a in [1, 2] for 'logcosh'."},
         {"name": "w_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
          "refuse_text": "NotImplementedError: mojolearn core C API: w_init (an initial unmixing matrix) is not supported yet",
@@ -326,8 +356,15 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+         "note": "lane P3-M-XDEC: Python's transform(X, copy=True) (bindings/mojolearn/_decomp_owner.py:572): the keyword is accepted and not read (the input is never modified)",
+         "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; the input is never modified."}]},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]",
+         "note": "lane P3-M-XDEC: Python's inverse_transform(X, copy=True) (bindings/mojolearn/_decomp_owner.py:587), as transform's",
+         "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; the input is never modified."}]},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The unmixing matrix."},
@@ -335,7 +372,7 @@
         {"name": "whitening_", "block": "FAMILY+2", "shape": "[c,d]", "dtype": "F32", "doc": "The whitening matrix (whitening only)."},
         {"name": "mean_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean (whitening only)."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
-        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -392,14 +429,22 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n,o]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "get_covariance", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
+         "note": "lane P3-M-XDEC: the member's derived block 1 (core/xdecomp_member.mojo `_derived_fa`, the public door's MEMBER_DERIVED form) named by its query; no X; the caller sizes dst n_features_in_ x n_features_in_"},
+        {"name": "get_precision", "op": "TRANSFORM", "query": 2, "inputs": [], "output": "F32[d,d]",
+         "note": "lane P3-M-XDEC: the member's derived block 2 (`_derived_fa`) named by its query; no X"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Components with maximum variance."},
         {"name": "noise_variance_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Estimated noise variance per feature."},
         {"name": "mean_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of EM iterations run."},
-        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "loglike_", "block": "SCALARS", "stride": [4, 1], "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the EM log-likelihoods the member keeps after its four head scalars (core/xdecomp_member.mojo FactorAnalysis blocks), the list the Python door publishes at fit", "doc": "The log-likelihood at each EM iteration."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -494,7 +539,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The dictionary atoms."},
@@ -598,7 +646,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The dictionary atoms."},
@@ -666,7 +717,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The dictionary atoms (the `dictionary` as float32)."},
@@ -733,7 +787,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The sparse components."},
@@ -806,7 +863,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The sparse components."},
@@ -848,7 +908,11 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "note": "lane P3-M-XDEC: the squared distances (core/xdecomp_member.mojo `_query_mcd` under XDECOMP_MCD_MAHALANOBIS, the public door's form) named by query 2 (`_MCD_QUERY_MAHALANOBIS`)"},
+        {"name": "get_precision", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
+         "note": "lane P3-M-XDEC: the fitted precision (`_derived_mcd`, the public door's MEMBER_DERIVED block 1) named by query 1; no X; dst n_features_in_ x n_features_in_"}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The robust location."},
@@ -905,7 +969,11 @@
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,o]"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n,o]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:I32codes[n]"], "output": "F64",
-         "note": "spec 2.5 Also / afam1-e2 A9: the accuracy of predict's +1 / -1 against y given as int32 (C25; bindings/mcd_native_door.mojo `elliptic_score`), not the member's SCORE (MinCovDet's log-likelihood). The door's sample_weight is not offered here: the composed accuracy is unweighted (core/member_host_door.mojo `_score_composed`)."}
+         "note": "spec 2.5 Also / afam1-e2 A9: the accuracy of predict's +1 / -1 against y given as int32 (C25; bindings/mcd_native_door.mojo `elliptic_score`), not the member's SCORE (MinCovDet's log-likelihood). The door's sample_weight is not offered here: the composed accuracy is unweighted (core/member_host_door.mojo `_score_composed`)."},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "note": "lane P3-M-XDEC: as MinCovDet's (inherited in Python): query 2, the squared distances, not negated"},
+        {"name": "get_precision", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
+         "note": "lane P3-M-XDEC: as MinCovDet's: query 1, the fitted precision, no X"}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The robust location."},
@@ -947,10 +1015,9 @@
          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
          "stage": "fit_xy", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
-        {"name": "batch_size", "type": "number", "default": 128, "pack": {"word": 5},
-         "read_when": {"param": "learning_method", "in": ["online"]},
-         "min": {"value": 1, "inclusive": true, "text": "batch_size must be a positive integer"},
-         "kind_texts": ["", "batch_size must be a positive integer", "batch_size must be a positive integer", "batch_size must be a positive integer", "batch_size must be a positive integer"],
+        {"name": "batch_size", "type": "hook", "hook": "core/xdecomp_schema.mojo lda_batch_size_hook", "default": 128, "pack": {"word": 5},
+         "note": "Lane AUDIT-P3-M-XDEC: the hook reads it where the Python door does (bindings/lda_native_door.mojo `_batch_size`, an int >= 1, not a bool; bindings/member_xdecomp_boundary_door.mojo `_lda_words` :3792): refused at an online fit, never at a batch fit; under 'batch' a value the door would refuse packs 0 and the member's partial_fit refuses it in the door's words (core/xdecomp_member.mojo `_lda_own_partial`). Lane P3-M-XDEC had a range_when and kind texts, which refused a bool / float / str at a batch fit that Python accepts.",
+         "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "int", "doc": "Documents per online mini-batch."},
         {"name": "max_iter", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
@@ -979,8 +1046,8 @@
         {"name": "perp_tol", "type": "number", "default": 0.1, "pack": {"word": 14},
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "float", "doc": "Perplexity tolerance of the batch method."},
-        {"name": "total_samples", "type": "number", "default": 1000000.0,
-         "note": "afam1-e2: read as float() by partial_fit (bindings/member_xdecomp_boundary_door.mojo :3976) and perplexity; query_param (A5; spec 4.1, pass 2): Python checks it there, not at fit; no NEW word.",
+        {"name": "total_samples", "type": "number", "default": 1000000.0, "pack": {"word": 13},
+         "note": "afam1-e2: read as float() by partial_fit (bindings/member_xdecomp_boundary_door.mojo :3982) and perplexity; query_param (A5; spec 4.1, pass 2): Python checks it there, not at fit. Lane P3-M-XDEC: packed into NEW word 13, which the state's own partial_fit and perplexity read (the Python door passes it in the call's words).",
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit", "value": "float", "doc": "Total documents, read by `partial_fit` and `perplexity(sub_sampling=True)`; a fit uses its own row count."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
@@ -994,10 +1061,20 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: LatentDirichletAllocation.partial_fit is not served yet (its nineteen call words are read from the estimator per call: batch_size, which the NEW words carry only for learning_method='online', the fitted priors, the draw counter and n_batch_iter_, and the previous state: bindings/member_xdecomp_boundary_door.mojo `lda_public_partial_fit`, core/xdecomp_member.mojo `_partial_lda`; a state's own partial fit needs those words kept in the state)"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"}
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "lane P3-M-XDEC: THE STATE'S OWN PARTIAL FIT (core/xdecomp_member.mojo `_lda_own_partial_words`): the door's nineteen call words read from the state (NEW words incl. batch_size word 5 and total_samples word 13, the fitted priors and counters), the previous state the state itself"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+         "note": "lane P3-M-XDEC: Python's transform(X, *, normalize=True) (bindings/mojolearn/_decomp_owner.py:929): option word 0, read by core/xdecomp_member.mojo `_query_lda_rows` (the door's call word [17])",
+         "params": [{"name": "normalize", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Normalize each row of the document-topic distribution to sum to one."}]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+         "note": "lane P3-M-XDEC: Python's fit_transform(X, y=None, *, normalize=True) (:945): the fit's option word 0, read by the transform of the fit",
+         "params": [{"name": "normalize", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Normalize each row of the document-topic distribution to sum to one."}]},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "perplexity", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+         "note": "lane P3-M-XDEC: Python's perplexity(X, sub_sampling=False) (:974): the member's LDA op 4 (the public door's XDECOMP_LDA_PERPLEXITY flag) named by query 1 (`_LDA_QUERY_PERPLEXITY`); sub_sampling is option word 0; total_samples is NEW word 13",
+         "params": [{"name": "sub_sampling", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Scale the document count by total_samples, as the online updates do."}]},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Variational parameters of the topic-word distribution."},
@@ -1085,7 +1162,12 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "reconstruction_error", "op": "SCORE", "query": 1, "inputs": [], "output": "F64",
+         "note": "lane P3-M-XDEC: Python's reconstruction_error() (bindings/mojolearn/_decomp_manifold.py:197): the member's `_iso_reconstruction_error` (the public door's XDECOMP_ISO_RECON transform) named by SCORE query 1 (`_ISO_QUERY_RECONSTRUCTION`), its scalar the call's value; no X"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+5", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
@@ -1160,7 +1242,10 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "get_feature_names_out", "op": "TRANSFORM", "query": 4000, "inputs": [], "output": "F32[c]",
+         "note": "lane P3-M-XDEC: op TRANSFORM query 4000 only keys this pending refusal (the member has no query 4000); the output form is a placeholder until a method can return text",
+         "c_pending": "NotImplementedError: mojolearn core C API: get_feature_names_out is not served yet (its output is a list of str, the class name in lower case followed by the column number, as bindings/feature_names_pack.mojo `_prefixed` builds it, with input_features checked against n_features_in_; a method's text output has no C form: C_LIBRARY_PASS3_SPEC.md 2.6 gives text to attributes only)"}
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
@@ -1233,13 +1318,21 @@
          "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
+         "note": "lane P3-M-XDEC: Python's fit(X, y=None, init=None) / fit_transform(X, y=None, init=None) (bindings/mojolearn/_decomp_manifold.py:401, :442): the start array as the fit's option words (matrix_words 0), read in place by core/xdecomp_member.mojo `_fit_mds` (the public door lends it in call.y with XDECOMP_MDS_INIT_LENT); every fit form takes fit's keywords",
+         "params": [{"name": "init", "type": "array", "default": null, "pack": {"matrix_words": 0},
+                     "kind_texts": ["TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}"],
+                     "stage": "fit_xy", "value": "array|None", "doc": "Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start."}]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+         "params": [{"name": "init", "type": "array", "default": null, "pack": {"matrix_words": 0},
+                     "kind_texts": ["TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}"],
+                     "stage": "fit_xy", "value": "array|None", "doc": "Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start."}]}
       ],
       "attributes": [
         {"name": "dissimilarity_matrix_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Pairwise dissimilarities of the training rows."},
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "stress_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Final value of the stress."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 8, "shape": "scalar", "dtype": "F64", "note": "lane P3-M-XDEC: the last scalar word (core/xdecomp_member.mojo `_mani_scalars`: four head words, (rows, cols) of the two matrices, then n_iter_)", "doc": "Number of iterations of the best start."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -1333,14 +1426,46 @@
          "stage": "fit", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
+         "note": "lane P3-M-XDEC: Python's fit(user_items, show_progress=False) (bindings/mojolearn/_decomp_als.py:96): show_progress accepted, not read",
+         "params": [{"name": "show_progress", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for compatibility with implicit; no progress is shown."}]},
+        {"name": "recommend", "op": "PREDICT", "query": 1, "inputs": [],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "doc": "The top item ids, at most N."},
+                     {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their scores."}],
+         "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's recommend(userid, user_items, N=10, filter_already_liked_items=True) (bindings/mojolearn/_decomp_als.py:124) as a RESULT of two outputs, the member's `_query_als_result` (core/xdecomp_member.mojo: the door's checks in its order, then the same `_query_als` body into the state's result lists, exported by name: XDECOMP_BLOCK_ALS_IDS / _SCORES); userid option 0, N option 1, filter option 2, user_items matrix_words 3 (header words 3 .. 5, its values from word 6). Needs G1 (a method keyword's matrix_words) as NMF's W / H.",
+         "params": [
+           {"name": "userid", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0},
+            "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "stage": "call", "value": "int", "doc": "Row of the user."},
+           {"name": "user_items", "type": "array", "required": true, "default": null, "pack": {"matrix_words": 3},
+            "kind_texts": ["TypeError: {estimator}: user_items takes an array or None, not {type}", "TypeError: {estimator}: user_items takes an array or None, not {type}", "TypeError: {estimator}: user_items takes an array or None, not {type}", "TypeError: {estimator}: user_items takes an array or None, not {type}", "", "TypeError: {estimator}: user_items takes an array or None, not {type}", "", "TypeError: {estimator}: user_items takes an array or None, not {type}"],
+            "stage": "call", "value": "array|None", "doc": "Interactions used to filter items the user already has: row `userid`, or the single row given; None filters nothing."},
+           {"name": "N", "type": "number", "default": 10, "truncate": true, "pack": {"option": 1},
+            "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "stage": "call", "value": "int", "doc": "Number of items to return; must be non-negative."},
+           {"name": "filter_already_liked_items", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Skip items with a nonzero entry in the user's row."}
+         ]},
+        {"name": "similar_items", "op": "PREDICT", "query": 2, "inputs": [],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "doc": "The ids of the most similar items, at most N."},
+                     {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their cosine similarities."}],
+         "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's similar_items(itemid, N=10) (bindings/mojolearn/_decomp_als.py:154) as a RESULT, as recommend's; itemid option 0, N option 1.",
+         "params": [
+           {"name": "itemid", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0},
+            "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "stage": "call", "value": "int", "doc": "Row of the item."},
+           {"name": "N", "type": "number", "default": 10, "truncate": true, "pack": {"option": 1},
+            "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "stage": "call", "value": "int", "doc": "Number of items to return; must be non-negative."}
+         ]}
       ],
       "attributes": [
         {"name": "user_factors", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "doc": "The user factors."},
         {"name": "user_factors_", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "doc": "The user factors (scikit-learn style name)."},
         {"name": "item_factors", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors."},
         {"name": "item_factors_", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors (scikit-learn style name)."},
-        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
+        {"name": "training_loss_", "block": "FAMILY+4098", "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the losses recorded after the six head scalars (core/xdecomp_member.mojo XDECOMP_BLOCK_ALS_LOSS), refused as Python's missing attribute without calculate_training_loss", "doc": "The training loss after each sweep (with `calculate_training_loss`)."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
       ]
     }
   ],

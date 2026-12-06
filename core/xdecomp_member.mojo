@@ -142,7 +142,9 @@ MEMBER_OP_NEW parameters, NMF (12):
       (NMF_INIT_GIVEN, wave 4c: the fit reads W in `call.y`, n x n_components,
       and H in `call.weights`, n_components x features, host float32, as the
       public door admitted them; n_components is H's rows; a pipeline's
-      admission still refuses 'custom')
+      admission still refuses 'custom'); with MEMBER_FIT_OPTIONS (the C
+      library's and the Mojo API's fit keywords W and H, lane P3-M-XDEC) the
+      two come from the fit's option words instead (`_nmf_custom`)
   [3] solver: 0 'cd', 1 'mu'     [4] beta: 2 frobenius, 1 kullback-leibler, 0 itakura-saito
   [5] max_iter   [6] tol   [7] alpha_W   [8] alpha_H (alpha_W for 'same')
   [9] l1_ratio   [10] shuffle 0 / 1   [11] seed: random_state & 0xFFFFFFFF, 0 for None
@@ -255,7 +257,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
-from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE
+from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
@@ -291,7 +293,7 @@ from core.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
 from core.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
 from core.als_run import (
     AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
-    als_recommend_skip_row,
+    als_recommend_skip_row, als_count_refused,
 )
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
@@ -456,6 +458,22 @@ comptime XDECOMP_BLOCK_MEAN = MEMBER_BLOCK_FAMILY + 2
 comptime XDECOMP_BLOCK_VAR = MEMBER_BLOCK_FAMILY + 3
 comptime XDECOMP_BLOCK_VARIANCE = MEMBER_BLOCK_FAMILY + 4
 comptime XDECOMP_BLOCK_RATIO = MEMBER_BLOCK_FAMILY + 5
+#: `fit_loop_` (lane P3-M-XDEC, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 2.3): EXPORT by name only, float64 1 x 2
+#: (iterations, milliseconds), the pair the Python door packs at fit (bindings/member_xdecomp_boundary_door.mojo
+#: `FitLoop(iterations, loop_ns, True)` -> (iterations, milliseconds())) from the scalars' iteration and nanosecond
+#: words of NMF (2, 4), FastICA (2, 5), FactorAnalysis (2, 3) and AlternatingLeastSquares (3, 4). Refused after an
+#: import (no loop ran). The same number as the sequence member's (sequence/fit_loop_words.mojo pattern, lane
+#: cfix-g); family-local, never an index block (a save and the digest do not read it).
+comptime XDECOMP_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 4097
+#: AlternatingLeastSquares `training_loss_` (lane P3-M-XDEC): EXPORT by name only, float64 1 x k, the losses the
+#: fit recorded after its six head scalars (`_ALS_HEAD`), as the Python door publishes them; refused in Python's
+#: words when the fit recorded none (calculate_training_loss=False: the Python object has no such attribute).
+comptime XDECOMP_BLOCK_ALS_LOSS = MEMBER_BLOCK_FAMILY + 4098
+#: AlternatingLeastSquares recommend / similar_items as schema RESULT methods (lane AUDIT-P3-M-XDEC): the top-N ids
+#: (int32, 1 x c) and scores (float32, 1 x c) the last `_query_als_result` kept, EXPORT by name only (the result's two
+#: outputs, read right after the call: core/member_host_door.mojo `member_host_call`); never an index block.
+comptime XDECOMP_BLOCK_ALS_IDS = MEMBER_BLOCK_FAMILY + 4099
+comptime XDECOMP_BLOCK_ALS_SCORES = MEMBER_BLOCK_FAMILY + 4100
 
 comptime XDECOMP_ROUTE_RESIDENT = 1
 comptime XDECOMP_ROUTE_NMF_INVERSE = 2
@@ -501,6 +519,21 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # one digest. Rebuilt at each by-index export of the scalars of NMF, FastICA, FactorAnalysis and ALS; empty
     # otherwise. The by-name export (every Python door read, the attributes) is the live `scalars`, unchanged.
     var saved: List[Float64]
+    # THE FIT LOOP RECORD (lane P3-M-XDEC, 2026-12-06): `looped` is True after a member FIT of NMF, FastICA,
+    # FactorAnalysis or AlternatingLeastSquares (its scalars hold the loop's iterations and nanoseconds), False
+    # after an import (a loaded model has no loop to report, as the Python door sets `fit_loop_` at fit only);
+    # `loop_ms` is the float64 (iterations, milliseconds) pair a by-name export of XDECOMP_BLOCK_FIT_LOOP
+    # lends (`_export_fit_loop`), valid until the state's next such export, fit, import or free.
+    var looped: Bool
+    var loop_ms: List[Float64]
+    # THE QUERY RESULT (lane AUDIT-P3-M-XDEC, 2026-12-06): AlternatingLeastSquares recommend / similar_items as schema
+    # RESULT methods (`_query_als_result`): the top-N ids (int32) and scores (float32) the member's query wrote,
+    # `als_found` of them (-1: none held), exported by name right after the call (XDECOMP_BLOCK_ALS_IDS / _SCORES);
+    # valid until the state's next such query, fit, import or free. The Python door's queries write into its own
+    # stores (a table in dst) and never touch these.
+    var als_ids: List[Int32]
+    var als_scores: List[Float32]
+    var als_found: Int
 
     def __init__(out self):
         self.generation = 0
@@ -516,6 +549,11 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.users = 0
         self.release_owed = False
         self.saved = List[Float64]()
+        self.looped = False
+        self.loop_ms = List[Float64]()
+        self.als_ids = List[Int32]()
+        self.als_scores = List[Float32]()
+        self.als_found = -1
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -529,6 +567,11 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.blocks = List[List[Float32]]()
         self.scalars = List[Float64]()
         self.saved = List[Float64]()
+        self.looped = False
+        self.loop_ms = List[Float64]()
+        self.als_ids = List[Int32]()
+        self.als_scores = List[Float32]()
+        self.als_found = -1
 
 
 struct XDecompMemberStore(Defaultable, Movable):
@@ -545,7 +588,7 @@ struct XDecompMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV4", 4]  # V4: slot saved (lane cfix-e); V3: users/release_owed (lane FZ)
+comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV6", 6]  # V6: slot als_ids / als_scores / als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3: users/release_owed (lane FZ)
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1099,6 +1142,40 @@ def _nmf_args(words: _F64P, rows: Int, features: Int, update_h: Bool) -> NmfArgs
         regs.l2w, regs.l2h, words[10] != 0.0, Int(words[11]))
 
 
+#: NMF fit keywords (lane P3-M-XDEC): the option-word layout core/schema/xdecomp.json gives the fit / fit_transform
+#: params W (matrix_words 3: [3] given, [4] rows, [5] cols) and H (matrix_words 0: [0] given, [1] rows, [2] cols),
+#: packed in that order, so W's float32 values (two per word) start at word 6 and H's right after W's.
+comptime _NMF_OPTION_H = 0
+comptime _NMF_OPTION_W = 3
+comptime _NMF_OPTION_HEAD = 6
+#: A missing W or H under init='custom' (lane AUDIT-P3-M-XDEC): the Python door's text, its admission of None
+#: (bindings/member_xdecomp_boundary_door.mojo:3279 `decomp_admit(w_given, ...)` -> bindings/admitted_input_unpack.mojo
+#: `classical_view` -> bindings/sequential_inputs_door.mojo:170, a None root: "inputs must contain numeric scalars").
+#: Lane P3-M-XDEC's own ValueError text replaced.
+comptime _NMF_CUSTOM_MISSING = "TypeError: inputs must contain numeric scalars"
+
+
+def _nmf_custom(call: _Call, estimator: String, mut w: MemberMatrix, mut h: MemberMatrix) raises:
+    """init='custom' on the C path: W and H from the fit's option words (`call.params`, MEMBER_FIT_OPTIONS), as views
+    of their packed float32 values (no copy: the words are 8-byte aligned and outlive the fit call). Python's door
+    admits both (`nmf_public_fit_transform`: `decomp_admit(W)`, `decomp_admit(H)`), so a missing one is refused in
+    its admission's words for None (`_NMF_CUSTOM_MISSING`)."""
+    var count = call[].param_count
+    var o = _F64P(unsafe_from_address=call[].params)
+    if count < _NMF_OPTION_HEAD or o[_NMF_OPTION_W] == 0.0 or o[_NMF_OPTION_H] == 0.0:
+        raise Error(_NMF_CUSTOM_MISSING)
+    var w_rows = Int(o[_NMF_OPTION_W + 1])
+    var w_cols = Int(o[_NMF_OPTION_W + 2])
+    var h_rows = Int(o[_NMF_OPTION_H + 1])
+    var h_cols = Int(o[_NMF_OPTION_H + 2])
+    var w_at = _NMF_OPTION_HEAD
+    var h_at = w_at + member_words_f32_slots(w_rows * w_cols)
+    if h_at + member_words_f32_slots(h_rows * h_cols) > count:
+        raise Error("member ABI: an NMF fit's option words hold W and H after their six header words")
+    w = MemberMatrix(call[].params + 8 * w_at, w_rows, w_cols)
+    h = MemberMatrix(call[].params + 8 * h_at, h_rows, h_cols)
+
+
 def _fit_nmf(slot: _Slot, call: _Call) raises:
     """THE RESIDENT ROUTE wrapper (lane vdf-scope-neural4): `_fit_nmf_rows` over the call's rows (`_rows`)."""
     var estimator = _name(slot)
@@ -1130,12 +1207,22 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     var w_given = -1
     var h_given = -1
     if given:
-        _dense(call[].y, "W", estimator)
-        _dense(call[].weights, "H", estimator)
+        var w_view = call[].y
+        var h_view = call[].weights
+        if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+            # THE FIT KEYWORDS W AND H (lane P3-M-XDEC; C_LIBRARY_PASS3_SPEC.md 2.4: the C library and the Mojo API,
+            # `fit(X, W=..., H=...)`): the schema packs each as matrix_words into this fit's option words
+            # (core/schema/xdecomp.json NMF fit / fit_transform params), read in place as float32 (`_nmf_custom`)
+            _nmf_custom(call, estimator, w_view, h_view)
+        elif not w_view.given() or not h_view.given():
+            # a C fit with init='custom' given no keywords at all (the Python door always lends both): W and H None
+            raise Error(_NMF_CUSTOM_MISSING)
+        _dense(w_view, "W", estimator)
+        _dense(h_view, "H", estimator)
         # RUN: the door's custom shape check; n_components is H's rows
-        nc = nmf_check_custom(n, d, call[].y.rows, call[].y.cols, call[].weights.rows, call[].weights.cols)
-        w_given = call[].y.data
-        h_given = call[].weights.data
+        nc = nmf_check_custom(n, d, w_view.rows, w_view.cols, h_view.rows, h_view.cols)
+        w_given = w_view.data
+        h_given = h_view.data
     else:
         var nc_auto = slot[].words[1] < 0.0
         nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
@@ -1175,6 +1262,7 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     # word 4 (wave 4c): the solver loop's nanoseconds, the door's `fit_loop_` (result.loop_ns)
     slot[].scalars = [Float64(nc), Float64(d), Float64(result.iterations), result.error, Float64(result.loop_ns)]
     slot[].fitted = True
+    slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 2 and 4
 
 
 def _query_nmf(slot: _Slot, call: _Call, inverse: Bool) raises:
@@ -1375,6 +1463,7 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].features = d
     slot[].scalars = [Float64(nc), Float64(d), Float64(iterations), Float64(code), Float64(cols), Float64(loop_ns[0])]
     slot[].fitted = True
+    slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 2 and 5
 
 
 def _query_ica(slot: _Slot, call: _Call, inverse: Bool) raises:
@@ -1564,6 +1653,7 @@ def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].count = nc
     slot[].features = d
     slot[].fitted = True
+    slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 2 and 3
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _query_fa_rows(slot, call, _FA_TRANSFORM, held)
 
@@ -2164,6 +2254,9 @@ def _kit_width(words: MutPointer[Float64, MutUntrackedOrigin], asked: Int, featu
 # device across queries (pool ids handles[0], [1]), as the door's record.
 
 comptime _MCD_BLOCKS = 8
+#: `mahalanobis(X)` as a schema SCORE_SAMPLES query (lane P3-M-XDEC; core/schema/xdecomp.json MinCovDet /
+#: EllipticEnvelope): the public door's XDECOMP_MCD_MAHALANOBIS flag named by its query.
+comptime _MCD_QUERY_MAHALANOBIS = 2
 
 
 def _u8_block(support: List[UInt8], n: Int) -> List[Float32]:
@@ -2417,6 +2510,9 @@ comptime _LDA_PARTIAL = 1
 comptime _LDA_TRANSFORM = 2
 comptime _LDA_SCORE = 3
 comptime _LDA_PERPLEXITY = 4
+#: `perplexity(X, sub_sampling=False)` as a schema SCORE query (lane P3-M-XDEC; core/schema/xdecomp.json): the
+#: public door's XDECOMP_LDA_PERPLEXITY flag named by its query; sub_sampling is the method's option word 0.
+comptime _LDA_QUERY_PERPLEXITY = 1
 
 
 def _lda_request_words(w: MutPointer[Float64, MutUntrackedOrigin], op: Int, comps_in: Int, exp_in: Int,
@@ -2522,6 +2618,15 @@ def _query_lda_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
         request = _lda_request_words(w, op, _address(slot, 0), _address(slot, 1), spare, _address(slot, 1), dst, nc,
                                      False, w[17] != 0.0, False, 1, w[13], LDA_REFUSAL_TRANSFORM, Int(w[15]),
                                      Int(w[16]), w[2], w[3], held)
+    elif call[].param_count == 1 and call[].params:
+        # THE METHOD'S KEYWORD (lane P3-M-XDEC; the C library and the Mojo API): option word 0 is transform's and
+        # fit_transform's `normalize`, or perplexity's `sub_sampling`, the flag the door's call words carry at [17];
+        # every other word is the state's own, as below
+        var flag = _F64P(unsafe_from_address=call[].params)[0] != 0.0
+        var own = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+        request = _lda_request_words(own, op, _address(slot, 0), _address(slot, 1), spare, spare, dst, nc, False,
+                                     flag, False, 1, slot[].words[13], LDA_REFUSAL_TRANSFORM, Int(slot[].scalars[3]),
+                                     Int(slot[].scalars[4]), slot[].scalars[6], slot[].scalars[7], held)
     else:
         request = _lda_request(slot, call, op, _address(slot, 0), _address(slot, 1), spare, spare, dst, nc, False,
                                slot[].words[13], LDA_REFUSAL_TRANSFORM, Int(slot[].scalars[3]),
@@ -2553,12 +2658,12 @@ def _partial_lda(slot: _Slot, call: _Call) raises:
     _dense(call[].x, "X", estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
-    if call[].param_count != XDECOMP_LDA_PARTIAL_WORDS or not call[].params:
-        raise Error("member ABI: a LatentDirichletAllocation partial_fit takes nineteen words (the call's words, "
-            + "n_components, batch_size, the first-batch word and the previous state)")
-    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var fresh = w[17] != 0.0
-    var previous_state = Int(w[18])
+    # THE WORDS OF THIS BATCH: the door's nineteen call words, or (param_count 0) the state's own
+    # (`_lda_own_partial`): read once here into locals, nothing built per call
+    var own = _lda_own_partial(slot, call)
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=own.words_at)
+    var fresh = own.fresh
+    var previous_state = own.previous_state
     var held = _rows(call, estimator)
     try:
         var v = call[].x.cols
@@ -2589,19 +2694,67 @@ def _partial_lda(slot: _Slot, call: _Call) raises:
         var comps = Int(blocks[0].unsafe_ptr())
         var exp_dir = Int(blocks[1].unsafe_ptr())
         var request = _lda_request_words(w, _LDA_PARTIAL, comps if fresh else prior_c, comps if fresh else prior_e,
-                                         comps, exp_dir, comps, nc, fresh, False, False, Int(w[5]), w[13],
-                                         LDA_REFUSAL_PARTIAL_FIT, Int(w[15]), Int(w[16]), w[2], w[3], held)
+                                         comps, exp_dir, comps, nc, fresh, False, False, own.batch, w[13],
+                                         LDA_REFUSAL_PARTIAL_FIT, own.draw, own.n_batch_iter, own.doc, own.topic,
+                                         held)
         var answer = lda_call(call[].route.entry, request)
         slot[].clear()
         slot[].blocks = blocks^
         var scalars: List[Float64] = [Float64(nc), Float64(v), iterations, Float64(answer.draw),
-                                      Float64(answer.n_batch_iter), bound, w[2], w[3]]
+                                      Float64(answer.n_batch_iter), bound, own.doc, own.topic]
         slot[].scalars = scalars^
         slot[].count = nc
         slot[].features = v
         slot[].fitted = True
     finally:
         seq_rows_close(call, held)
+
+
+@fieldwise_init
+struct _LdaPartialWords(Copyable, Movable):
+    """The words of one LatentDirichletAllocation partial_fit batch (`_lda_own_partial`): `words_at` the words
+    [1] n_components, [6] .. [14] the iteration and tolerance words (`_lda_request_words` reads them, [13]
+    total_samples), and the door's per-call words as values."""
+    var words_at: Int
+    var fresh: Bool
+    var previous_state: Int
+    var batch: Int
+    var draw: Int
+    var n_batch_iter: Int
+    var doc: Float64
+    var topic: Float64
+
+
+def _lda_own_partial(slot: _Slot, call: _Call) raises -> _LdaPartialWords:
+    """THE WORDS OF ONE PARTIAL_FIT BATCH. The public door's nineteen call words (`lda_public_partial_fit`: the
+    estimator's words read per call, as the old door's `_run`), or, with no call words (param_count 0: the C
+    library and the Mojo API, whose state is the estimator, as IncrementalPCA's `_partial_ipca`; lane P3-M-XDEC),
+    THE STATE'S OWN: the NEW words in place (n_components [1], max_iter .. perp_tol [6] .. [14], total_samples [13],
+    the seed word [8]), batch_size NEW word [5] (read on every partial_fit whatever learning_method, as the door's
+    `_batch_size`: refused below in its words; core/xdecomp_schema.mojo `lda_batch_size_hook` packs 0 for a value
+    the door would refuse), the fitted priors and counters `_draw` / `n_batch_iter_` from the fitted scalars (an
+    unfitted state: the NEW priors, 1 / n_components for None, and 0 / 1, the door's `_init_fields`), the previous
+    state THIS one (read by the request before its blocks are replaced: the new rooms are swapped in after the
+    call). Lane AUDIT-P3-M-XDEC: the state's own words are read in place (was a 19-word list built and copied per
+    batch). Once per partial_fit; nothing per row."""
+    if call[].param_count != 0:
+        if call[].param_count != XDECOMP_LDA_PARTIAL_WORDS or not call[].params:
+            raise Error("member ABI: a LatentDirichletAllocation partial_fit takes nineteen words (the call's words, "
+                + "n_components, batch_size, the first-batch word and the previous state)")
+        var w = _F64P(unsafe_from_address=call[].params)
+        return _LdaPartialWords(call[].params, w[17] != 0.0, Int(w[18]), Int(w[5]), Int(w[15]), Int(w[16]), w[2],
+                                w[3])
+    var words_at = Int(slot[].words.unsafe_ptr())
+    var batch = slot[].words[5]
+    if batch < 1.0:
+        # the door's `_batch_size` (bindings/lda_native_door.mojo:130-137), after X's admission as there
+        raise Error("batch_size must be a positive integer")
+    if not slot[].fitted:
+        return _LdaPartialWords(words_at, True, call[].state, Int(batch), 0, 1, slot[].words[2], slot[].words[3])
+    if len(slot[].scalars) < 8:
+        raise Error("member ABI: a fitted LatentDirichletAllocation state needs its scalars block")
+    return _LdaPartialWords(words_at, False, call[].state, Int(batch), Int(slot[].scalars[3]),
+                            Int(slot[].scalars[4]), slot[].scalars[6], slot[].scalars[7])
 
 
 def _export_lda(slot: _Slot, call: _Call) raises:
@@ -2867,6 +3020,11 @@ def _export_rp(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
     elif block == XDECOMP_BLOCK_RP_INVERSE and slot[].scalars[3] != 0.0:
         call[].dst = MemberMatrix(_address(slot, 1), slot[].features, slot[].count)
+    elif block == XDECOMP_BLOCK_RP_INVERSE:
+        # inverse_components_ read by name from a state fitted with compute_inverse_components=False (lane
+        # P3-M-XDEC): scikit-learn's object has no such attribute (the kept pseudo-inverse of a first
+        # inverse_transform is not it: `_rp_lazy_inverse`), so the read is refused in Python's words
+        raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'inverse_components_'")
     else:
         raise Error("member ABI: a random projection member has no fitted block " + String(block))
     call[].block = block
@@ -3248,21 +3406,35 @@ def _query_iso(slot: _Slot, call: _Call) raises:
 def _query_iso_recon(slot: _Slot, call: _Call) raises:
     """XDECOMP_ISO_RECON: `_iso_reconstruction_error`'s RUN over the state's _Kc and eigenvalues_m_ (the copies
     the RUN makes for the other side kept, as `mk_keep`); one Float64 to `call.dst.data`."""
-    _mani_ready(slot)
     if call[].dst.data == 0:
         raise Error("member ABI: an Isomap reconstruction error is written to call.dst")
+    _F64P(unsafe_from_address=call[].dst.data)[0] = _iso_reconstruction_error(slot, call)
+
+
+#: Isomap's `reconstruction_error()` as a schema SCORE query (lane P3-M-XDEC; core/schema/xdecomp.json): the scalar
+#: in `call.value`, no X.
+comptime _ISO_QUERY_RECONSTRUCTION = 1
+
+
+def _iso_reconstruction_error(slot: _Slot, call: _Call) raises -> Float64:
+    """THE ONE BODY of Isomap's reconstruction error (the public door's XDECOMP_ISO_RECON transform and the schema's
+    SCORE query): `iso_reconstruction_error_run` over the state's _Kc and eigenvalues_m_ (kept as `mk_keep`)."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+    _mani_ready(slot)
     var run = MRun()
+    var error = Float64(0.0)
     try:
         var k = run.image(_mani_image(slot, call))
         var kc = _mani_fitted(slot, call, run, _ISO_KC)
         var values = _mani_fitted(slot, call, run, _ISO_W)
-        var error = iso_reconstruction_error_run(run, k, kc, values)
+        error = iso_reconstruction_error_run(run, k, kc, values)
         _mani_keep(slot, call, run, kc, _ISO_KC)
         _mani_keep(slot, call, run, values, _ISO_W)
         _mani_keep_one(slot, call, run)
-        _F64P(unsafe_from_address=call[].dst.data)[0] = error
     finally:
         run.close()
+    return error
 
 
 def _fit_lle(slot: _Slot, call: _Call) raises:
@@ -3367,6 +3539,21 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
         plan.init_rows = call[].y.rows
         plan.init_cols = call[].y.cols
         plan.init_ndim = 2
+    elif (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count >= 3 and call[].params:
+        # THE FIT KEYWORD `init` (lane P3-M-XDEC; `MDS.fit(X, init=...)` on the C library and the Mojo API): the
+        # schema packs the array as matrix_words 0 into the fit's option words ([0] given, [1] rows, [2] cols, its
+        # float32 values from word 3), read in place as the lent init is (no copy); None (given 0): NEW word [9]
+        var o = _F64P(unsafe_from_address=call[].params)
+        if o[0] != 0.0:
+            var rows = Int(o[1])
+            var cols = Int(o[2])
+            if 3 + member_words_f32_slots(rows * cols) > call[].param_count:
+                raise Error("member ABI: an MDS fit's option words hold the init array after its three header words")
+            plan.init = MDS_INIT_ARRAY
+            plan.init_address = call[].params + 8 * 3
+            plan.init_rows = rows
+            plan.init_cols = cols
+            plan.init_ndim = 2
     plan.restarts = Int(slot[].words[10])
     plan.seed = Int(slot[].words[11])
     plan.max_iter = Int(slot[].words[12])
@@ -3618,6 +3805,7 @@ def _fit_als(slot: _Slot, call: _Call) raises:
         slot[].count = n
         slot[].features = Int(slot[].words[4])
         slot[].fitted = True
+        slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 3 and 4
     finally:
         kit.close()
 
@@ -3715,6 +3903,97 @@ def _query_als(slot: _Slot, call: _Call) raises:
         kit.close()
 
 
+#: recommend / similar_items as schema queries (lane AUDIT-P3-M-XDEC; core/schema/xdecomp.json
+#: AlternatingLeastSquares): PREDICT query 1 / 2 under MEMBER_FAMILY_QUERY, a RESULT of two outputs.
+comptime _ALS_QUERY_RECOMMEND = 1
+comptime _ALS_QUERY_SIMILAR = 2
+#: their option words: [0] userid / itemid, [1] N, [2] filter_already_liked_items (recommend), [3] .. [5]
+#: user_items' matrix header (given, rows, cols) and its float32 values from word 6 (recommend)
+comptime _ALS_OPTION_USER_ITEMS = 3
+comptime _ALS_OPTION_HEAD = 6
+
+
+def _query_als_result(slot: _Slot, call: _Call) raises:
+    """`recommend(userid, user_items, N=10, filter_already_liked_items=True)` / `similar_items(itemid, N=10)` on the
+    C library and the Mojo API (lane AUDIT-P3-M-XDEC; were c_pending): the Python door's `als_public_query` in its
+    order (bindings/member_xdecomp_boundary_door.mojo:6068-6140: the fitted check, the id's row check against the
+    held rows BEFORE N, N's refusal with its value, user_items only with the filter and a given array), then THE SAME
+    query body (`_query_als`: the same kit runs, `als_recommend_run` / `als_similar_run`) into the state's own result
+    lists, sized min(N, n_items) as the door's two stores, exported by name right after the call (the RESULT's
+    `ids` int32 and `scores` float32). The id and N come from the method's option words (int() of the caller's
+    values, the door's `kit_int`); user_items is read in place (no copy). Once per call; the top-N lists are this
+    state's (one allocation each per call, as the door allocates its two stores per call)."""
+    if not slot[].fitted:
+        raise Error("RuntimeError: AlternatingLeastSquares is not fitted; call fit first")
+    var similar = call[].block == _ALS_QUERY_SIMILAR
+    if not similar and call[].block != _ALS_QUERY_RECOMMEND:
+        raise Error("member ABI: an AlternatingLeastSquares member has no query " + String(call[].block))
+    var needed = 2 if similar else _ALS_OPTION_HEAD
+    if call[].param_count < needed or not call[].params:
+        raise Error("member ABI: an AlternatingLeastSquares " + (String("similar_items") if similar else
+            String("recommend")) + " takes its keywords' option words")
+    var o = _F64P(unsafe_from_address=call[].params)
+    var index = Int(o[0])
+    var count = Int(o[1])
+    var item_rows = Int(slot[].scalars[1])
+    var id_rows = item_rows if similar else Int(slot[].scalars[0])
+    if index < 0 or index >= id_rows:
+        # the door's row check of the id, before N (its order; the member's own check never fires after it)
+        raise Error("x_decomp: matrix store does not match its shape")
+    if als_count_refused(count):
+        raise Error((String("similar_items") if similar else String("recommend")) + ": N must be non-negative, got "
+                    + String(count))
+    var words = List[Float64](length=XDECOMP_ALS_QUERY_WORDS, fill=0.0)
+    words[0] = 1.0 if similar else 0.0
+    words[1] = Float64(index)
+    words[2] = Float64(count)
+    var user_items = MemberMatrix()
+    if not similar and o[2] != 0.0 and o[_ALS_OPTION_USER_ITEMS] != 0.0:
+        # `filter_already_liked_items` truthy and user_items not None (the door's `Bool(args[3]) and args[1] is not
+        # None`): the packed float32 matrix, read in place as the door's admitted array is
+        var rows = Int(o[_ALS_OPTION_USER_ITEMS + 1])
+        var cols = Int(o[_ALS_OPTION_USER_ITEMS + 2])
+        if _ALS_OPTION_HEAD + member_words_f32_slots(rows * cols) > call[].param_count:
+            raise Error("member ABI: a recommend's option words hold user_items after their six header words")
+        user_items = MemberMatrix(call[].params + 8 * _ALS_OPTION_HEAD, rows, cols)
+        words[3] = 1.0
+    var bound = min(count, item_rows)  # the door's bound of its two stores
+    slot[].als_found = -1
+    slot[].als_ids = List[Int32](length=max(bound, 1), fill=Int32(0))
+    slot[].als_scores = List[Float32](length=max(bound, 1), fill=Float32(0))
+    var table: List[Int] = [Int(slot[].als_ids.unsafe_ptr()), Int(slot[].als_scores.unsafe_ptr()), bound]
+    # the query body reads the door's call form: its four words, the table of the two stores in dst, user_items in y
+    var given_params = call[].params
+    var given_count = call[].param_count
+    var given_dst = call[].dst
+    var given_y = call[].y
+    call[].params = Int(words.unsafe_ptr())
+    call[].param_count = XDECOMP_ALS_QUERY_WORDS
+    call[].dst = MemberMatrix(Int(table.unsafe_ptr()), 1, 3, MEMBER_I64)
+    call[].y = user_items
+    try:
+        _query_als(slot, call)
+    finally:
+        call[].params = given_params
+        call[].param_count = given_count
+        call[].dst = given_dst
+        call[].y = given_y
+    slot[].als_found = call[].out_cols
+    _ = len(words)  # read by the query body through call.params: named again past it
+    _ = len(table)  # read by the query body through call.dst
+
+
+def _export_als_result(slot: _Slot, call: _Call) raises:
+    """The RESULT's outputs of the last `_query_als_result` (by name): `ids` int32 and `scores` float32, 1 x c."""
+    if slot[].als_found < 0:
+        raise Error("member ABI: this AlternatingLeastSquares state holds no recommend / similar_items result")
+    var c = slot[].als_found
+    if call[].block == XDECOMP_BLOCK_ALS_IDS:
+        call[].dst = MemberMatrix(Int(slot[].als_ids.unsafe_ptr()), 1, c, MEMBER_I32)
+    else:
+        call[].dst = MemberMatrix(Int(slot[].als_scores.unsafe_ptr()), 1, c, MEMBER_F32)
+
+
 def _export_als(slot: _Slot, call: _Call) raises:
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
@@ -3792,11 +4071,57 @@ def _import_als(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
+def _export_fit_loop(slot: _Slot, call: _Call) raises:
+    """`fit_loop_` (XDECOMP_BLOCK_FIT_LOOP, by name; lane P3-M-XDEC): the float64 (iterations, milliseconds) pair
+    of the state's last member fit, from its scalars' iteration and nanosecond words, as the Python door packs it at
+    fit (core/fit_loop_clock.mojo `FitLoop.milliseconds`: the same division). A state that holds no loop record (an
+    import) refuses in Python's words for a loaded model, which has no `fit_loop_`. Once per attribute read: two
+    words written into the slot's own pair, nothing on a fit or a query."""
+    var kind = slot[].kind()
+    var at_iterations = 2
+    var at_ns = -1
+    if kind == XDECOMP_KIND_NMF:
+        at_ns = 4
+    elif kind == XDECOMP_KIND_ICA:
+        at_ns = 5
+    elif kind == XDECOMP_KIND_FA:
+        at_ns = 3
+    elif kind == XDECOMP_KIND_ALS:
+        at_iterations = 3
+        at_ns = 4
+    else:
+        raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(call[].block))
+    if not slot[].looped or len(slot[].scalars) <= at_ns:
+        raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'fit_loop_'")
+    var loop = FitLoop(Int(slot[].scalars[at_iterations]), Int(slot[].scalars[at_ns]), True)
+    var pair: List[Float64] = [Float64(loop.iterations), loop.milliseconds()]
+    slot[].loop_ms = pair^
+    call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, 2, MEMBER_F64)
+    call[].block = XDECOMP_BLOCK_FIT_LOOP
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+    if call[].block == XDECOMP_BLOCK_FIT_LOOP and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _export_fit_loop(slot, call)  # `fit_loop_` by name (one compare on every other export)
+        return
+    if (call[].block == XDECOMP_BLOCK_ALS_LOSS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0
+            and slot[].kind() == XDECOMP_KIND_ALS):
+        # `training_loss_` by name (lane P3-M-XDEC): the recorded losses after the head, as the door lists them
+        # (bindings/member_xdecomp_boundary_door.mojo:5895-5900: only with calculate_training_loss, NEW word [8])
+        if slot[].words[8] == 0.0 or len(slot[].scalars) < _ALS_HEAD:
+            raise Error("AttributeError: 'AlternatingLeastSquares' object has no attribute 'training_loss_'")
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * _ALS_HEAD, 1,
+                                  len(slot[].scalars) - _ALS_HEAD, MEMBER_F64)
+        call[].block = XDECOMP_BLOCK_ALS_LOSS
+        return
+    if ((call[].block == XDECOMP_BLOCK_ALS_IDS or call[].block == XDECOMP_BLOCK_ALS_SCORES)
+            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and slot[].kind() == XDECOMP_KIND_ALS):
+        _export_als_result(slot, call)  # recommend / similar_items' RESULT (lane AUDIT-P3-M-XDEC)
+        return
     if slot[].kind() == XDECOMP_KIND_NMF:
         _export_nmf(slot, call)
         return
@@ -3976,6 +4301,10 @@ def _outputs(call: _Call) raises:
         if kind == XDECOMP_KIND_ICA:
             call[].out_cols = _ica_width(words[1], words[2], call[].x.cols)
             return
+        if kind == XDECOMP_KIND_NMF and words[2] == Float64(NMF_INIT_GIVEN):
+            # init='custom' (lane P3-M-XDEC): the width is H's rows, a fit keyword; n_components is not read
+            raise Error("NotFittedError: an NMF member with init='custom' knows its output width (the rows of H) "
+                        + "at its fit")
         if words[1] >= 0.0:
             call[].out_cols = Int(words[1])
             return
@@ -4023,6 +4352,10 @@ def _outputs(call: _Call) raises:
     if asked == MEMBER_OP_TRANSFORM and slot[].kind() == XDECOMP_KIND_ICA:
         call[].out_cols = _ica_width(slot[].words[1], slot[].words[2], call[].x.cols)
         return
+    if asked == MEMBER_OP_TRANSFORM and slot[].kind() == XDECOMP_KIND_NMF and slot[].words[2] == Float64(NMF_INIT_GIVEN):
+        # init='custom' (lane P3-M-XDEC): H's rows, known at the fit (n_components is not read)
+        raise Error("NotFittedError: this NMF member with init='custom' knows its output width (the rows of H) at its "
+                    + "fit")
     if asked == MEMBER_OP_TRANSFORM and slot[].words[1] >= 0.0:
         call[].out_cols = Int(slot[].words[1])
         return
@@ -4212,7 +4545,10 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         else:
             _fit_ipca(slot, call)
     elif kind == XDECOMP_KIND_ALS and operation == MEMBER_OP_PREDICT:
-        _query_als(slot, call)
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+            _query_als_result(slot, call)  # the schema's recommend / similar_items (lane AUDIT-P3-M-XDEC)
+        else:
+            _query_als(slot, call)  # the Python door's table form
     elif kind == XDECOMP_KIND_ALS and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT:
         # recommend / similar_items are PREDICT; the class has no transform, score or partial_fit
         member_unsupported(_name(slot), operation)
@@ -4220,6 +4556,11 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         _partial_ipca(slot, call)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE_SAMPLES):
+        if (operation == MEMBER_OP_SCORE_SAMPLES and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+                and call[].block == _MCD_QUERY_MAHALANOBIS):
+            # `mahalanobis(X)` named by its schema query (lane P3-M-XDEC: the C library's and the Mojo API's form of
+            # the public door's flag)
+            call[].flags |= XDECOMP_MCD_MAHALANOBIS
         var mahalanobis = operation == MEMBER_OP_SCORE_SAMPLES and (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0
         if slot[].words[4] == 0.0 and not mahalanobis:
             # MinCovDet (contamination word 0): scikit-learn's own failure, the class has no such method
@@ -4232,7 +4573,8 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
             and (slot[].words[4] == 0.0 or (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0)):
         _score_mcd(slot, call)
     elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_TRANSFORM
-            and (call[].flags & MEMBER_DERIVED) != 0):
+            and (call[].flags & (MEMBER_DERIVED | MEMBER_FAMILY_QUERY)) != 0):
+        # MEMBER_DERIVED block 1 (the public door), or the schema's query 1 (`get_precision`, lane P3-M-XDEC)
         _derived_mcd(slot, call)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_TRANSFORM
             or operation == MEMBER_OP_INVERSE_TRANSFORM):
@@ -4240,7 +4582,10 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
     elif kind == XDECOMP_KIND_LDA and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_SCORE):
         var lda_op = _LDA_TRANSFORM
         if operation == MEMBER_OP_SCORE:
-            lda_op = _LDA_PERPLEXITY if (call[].flags & XDECOMP_LDA_PERPLEXITY) != 0 else _LDA_SCORE
+            # perplexity: the public door's flag, or the schema's query 1 (lane P3-M-XDEC)
+            var perplexity = (call[].flags & XDECOMP_LDA_PERPLEXITY) != 0 or (
+                (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == _LDA_QUERY_PERPLEXITY)
+            lda_op = _LDA_PERPLEXITY if perplexity else _LDA_SCORE
         _query_lda(slot, call, lda_op)
     elif kind == XDECOMP_KIND_LDA and operation == MEMBER_OP_PARTIAL_FIT:
         _partial_lda(slot, call)
@@ -4256,12 +4601,19 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
                     + ("transform" if operation == MEMBER_OP_TRANSFORM else "inverse_transform") + "'")
     elif kind == XDECOMP_KIND_ISOMAP and operation == MEMBER_OP_TRANSFORM:
         _query_iso(slot, call)
+    elif (kind == XDECOMP_KIND_ISOMAP and operation == MEMBER_OP_SCORE and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == _ISO_QUERY_RECONSTRUCTION):
+        # `reconstruction_error()` named by its schema query (lane P3-M-XDEC): the same RUN as the public door's
+        # XDECOMP_ISO_RECON transform, its scalar in `call.value` (a SCORE's scalar), no X
+        call[].value = _iso_reconstruction_error(slot, call)
     elif kind == XDECOMP_KIND_LLE and operation == MEMBER_OP_TRANSFORM:
         _query_lle(slot, call)
     elif _is_mani(kind) and operation == MEMBER_OP_INVERSE_TRANSFORM:
         member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_FA and operation == MEMBER_OP_TRANSFORM:
-        if (call[].flags & MEMBER_DERIVED) != 0:
+        if (call[].flags & (MEMBER_DERIVED | MEMBER_FAMILY_QUERY)) != 0:
+            # MEMBER_DERIVED block 1 / 2 (the public door), or the schema's queries 1 `get_covariance` and 2
+            # `get_precision` (lane P3-M-XDEC): the same `call.block` codes
             _derived_fa(slot, call)
         else:
             _query_fa(slot, call, _FA_TRANSFORM)

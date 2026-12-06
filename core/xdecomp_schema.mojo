@@ -15,12 +15,18 @@ each, called by core/member_schema_table.mojo `schema_hook` at the parameter's v
                         (core/xdecomp_member.mojo XDECOMP_ISOMAP_PARAM_COUNT "plus the radius text's byte words").
   lda_prior_hook        LatentDirichletAllocation doc_topic_prior / topic_word_prior: None packs 1 / n_components
                         (scikit-learn's default prior), a number packs itself.
+  ica_fun_args_hook     FastICA fun_args (lane P3-M-XDEC): falsy -> alpha 1.0; a dict's 'alpha' (1.0 absent) in
+                        [1, 2]; a truthy non-dict fails `.get` in Python's words; the alpha into word 5.
+  lda_batch_size_hook   LatentDirichletAllocation batch_size (lane AUDIT-P3-M-XDEC): a positive int packs itself;
+                        anything else is refused under learning_method='online' and packs 0 under 'batch' (the
+                        member's partial_fit refuses it), as the door reads it at an online fit and a partial_fit.
 
 The parameter's own kind texts and number checks ran before the hook (core/member_schema.mojo); a str reaches a
 hook unread. Python-free; once per construction or fit stage. Serial by nature.
 """
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
 from core.member_schema_text import (
     schema_param_index, schema_word_put, schema_number_of, schema_hook_refuse, schema_text_format,
@@ -185,3 +191,76 @@ def lda_prior_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
         _ = schema_hook_refuse(validate, "ZeroDivisionError: float division by zero")
         return
     schema_word_put(words, p.index, 1.0 / n)
+
+
+def ica_fun_args_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                      validate: Bool) raises:
+    """FastICA `fun_args` (lane P3-M-XDEC, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 2.3 "Also" and P40), read for
+    fun='logcosh' only (the param's read_when; otherwise its default None reaches here and packs 1.0): the door's
+    `_ica_words` (bindings/member_xdecomp_boundary_door.mojo:430-436): a falsy value is {} (alpha 1.0); a truthy
+    value that is not a dict fails `.get` ("AttributeError: '<type>' object has no attribute 'get'"); a dict gives
+    its 'alpha' (1.0 when absent; other keys unread), refused outside [1, 2] (NaN included: Python's chained
+    compare) in the door's words "alpha must be in [1,2]". The alpha into the pack word (NEW word 5). A NumPy array
+    of more than one element has no truth value (NumPy's ValueError). Once per construction or fit stage."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    var alpha = 1.0
+    var truthy = False
+    if value.kind == SCHEMA_VALUE_DICT:
+        # text keys: `keys` with their values in `numbers`; numeric keys (`keys` empty): n keys then n values
+        truthy = len(value.keys) > 0 or len(value.numbers) > 0
+        for k in range(len(value.keys)):  # small-loop(the keys of one fun_args dict)
+            if value.keys[k] == "alpha" and k < len(value.numbers):
+                alpha = value.numbers[k]
+        if truthy and not (1.0 <= alpha and alpha <= 2.0):
+            _ = schema_hook_refuse(validate, "alpha must be in [1,2]")
+            return
+        schema_word_put(words, p.index, alpha)
+        return
+    if value.kind == SCHEMA_VALUE_ARRAY and len(value.numbers) > 1:
+        _ = schema_hook_refuse(validate, "ValueError: The truth value of an array with more than one element is "
+            + "ambiguous. Use a.any() or a.all()")
+        return
+    if value.kind == SCHEMA_VALUE_INT or value.kind == SCHEMA_VALUE_FLOAT or value.kind == SCHEMA_VALUE_BOOL:
+        truthy = value.number != 0.0
+    elif value.kind == SCHEMA_VALUE_TEXT:
+        truthy = value.text.byte_length() > 0
+    elif value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY:
+        truthy = len(value.numbers) > 0 and (value.kind == SCHEMA_VALUE_NUMBERS or value.numbers[0] != 0.0)
+    elif value.kind != SCHEMA_VALUE_NONE:
+        truthy = True  # an estimator handle or a list of them: a truthy object without `.get`
+    if truthy:
+        if value.kind == SCHEMA_VALUE_ARRAY:
+            # an AttributeError names a NumPy array by its qualified type, 'numpy.ndarray' (lane AUDIT-P3-M-XDEC: the
+            # generic {type} is type(x).__name__, 'ndarray', the TypeError form)
+            _ = schema_hook_refuse(validate, "AttributeError: 'numpy.ndarray' object has no attribute 'get'")
+            return
+        _ = schema_hook_refuse(validate, schema_text_format("AttributeError: '{type}' object has no attribute 'get'",
+            value, e.name))
+        return
+    schema_word_put(words, p.index, alpha)
+
+
+def lda_batch_size_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                        validate: Bool) raises:
+    """LatentDirichletAllocation `batch_size` (lane AUDIT-P3-M-XDEC, 2026-12-06): read where the Python door reads
+    it, `_batch_size` (bindings/lda_native_door.mojo:130-137: an int, not a bool, >= 1, else "batch_size must be a
+    positive integer"), at an ONLINE fit and at every partial_fit (bindings/member_xdecomp_boundary_door.mojo
+    `_lda_words` :3792), never at a batch fit. Under learning_method='online' the fit refuses here (its stage); under
+    'batch' nothing is refused (a batch fit does not read it) and a value the door would refuse packs 0, which the
+    member's partial_fit refuses in the door's words (core/xdecomp_member.mojo `_lda_own_partial`). A positive int
+    packs itself into word 5. Was (lane P3-M-XDEC) a range_when with kind texts that refused a bool / float / str at
+    a batch fit, which Python accepts. Once per construction or fit stage."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    var positive = value.kind == SCHEMA_VALUE_INT and value.integer >= 1
+    if positive:
+        schema_word_put(words, p.index, value.number)
+        return
+    var method_at = schema_param_index(e, "learning_method")
+    var online = (method_at >= 0 and method_at < len(finals) and finals[method_at].kind == SCHEMA_VALUE_TEXT
+                  and finals[method_at].text == "online")
+    if online:
+        _ = schema_hook_refuse(validate, "batch_size must be a positive integer")
+        return
+    schema_word_put(words, p.index, 0.0)
