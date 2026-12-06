@@ -271,9 +271,22 @@ def _fit_method(e: SchemaEstimator) raises -> Int:
     raise Error("ValueError: mojolearn core: " + e.name + " has no fit method in the schema")
 
 
-def _fit_takes_labels(e: SchemaEstimator) -> Bool:
+def _fit_takes_labels(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
     """The estimator's fit takes y as labels (SCHEMA_INPUT_Y_LABELS on its "fit" method; spec C32: a transformer
-    whose y is labels has them encoded by the core as a classifier's)."""
+    whose y is labels has them encoded by the core as a classifier's). With `y_by_param` (spec C41: SelectKBest's
+    score_func) the parameter's final spelling decides: one of `y_labels_spellings` takes labels, any other value
+    float32 targets."""
+    if e.y_by_param >= 0 and e.y_by_param < len(e.params):
+        var chosen = e.params[e.y_by_param].default_value.copy()
+        for k in range(len(keys)):  # small-loop(the caller's named values, once per labelled fit)
+            if keys[k] == e.params[e.y_by_param].name:
+                chosen = values[k].copy()
+        if chosen.kind != SCHEMA_VALUE_TEXT:
+            return False
+        for s in range(len(e.y_labels_spellings)):  # small-loop(the spellings that take labels)
+            if e.y_labels_spellings[s] == chosen.text:
+                return True
+        return False
     for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per labelled fit)
         if e.methods[i].name == "fit":
             return (e.methods[i].inputs & SCHEMA_INPUT_Y_LABELS) != 0
@@ -327,6 +340,10 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
     var settings = List[Float64]()
     if len(record) > 0:
         settings = record[0].words.copy()
+        # a fit method the C path does not serve yet (spec C27), told apart by its fit_output, before anything is read
+        for k in range(len(record[0].pending_ops)):  # small-loop(the pending methods of one estimator)
+            if record[0].pending_ops[k] == MEMBER_OP_FIT and record[0].pending_queries[k] == call.fit_output:
+                raise Error(record[0].pending_texts[k])
     var fit_e = SchemaEstimator(String(""), plan.family, 0, 0)
     if keywords:
         # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
@@ -371,7 +388,7 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
         # classifier's, or a transformer's whose fit takes y as labels (spec C32: HVG batches, TargetEncoder, ...)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est,
                           deferred)
-        var y_labels = named >= 0 and _fit_takes_labels(e)
+        var y_labels = named >= 0 and _fit_takes_labels(e, keys, values)
         if (mask & MEMBER_CAN_CLASSIFIER) == 0 and not y_labels:
             raise Error("ValueError: mojolearn core: " + est + " is not a classifier: its y is not class labels")
         classes.append(member_labels_encode(call.y, est, codes))
@@ -412,6 +429,12 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
             options.append(0.0)
         for k in range(len(record[0].fit_words)):  # small-loop(the constructor's fit option words)
             options[k] = options[k] + record[0].fit_words[k]
+    if named >= 0 and e.classes_option >= 0 and call.classes > 0:
+        # spec C42 (C33's data_words): the class count of a labelled fit into its fit option word (HighlyVariable-
+        # Genes' batch count); the member's reading of it is pass 2's
+        while len(options) <= e.classes_option:  # small-loop(the fit's option words, once per fit)
+            options.append(0.0)
+        options[e.classes_option] = Float64(call.classes)
     if len(options) > 0:
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
@@ -478,12 +501,18 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
     layout. A classifier fitted on numeric labels predicts labels (PREDICT) and takes SCORE's y as labels (a label
     the fit did not see is a miss)."""
     # a state made by name (core/member_schema_state.mojo): its schema estimator and kind, its call-stage refusal and
-    # call words, its SCORE composition, StandardScaler's copy=False. One locked lookup, no copy on the success
-    # path; a state not made by name pays the lookup and nothing else.
+    # call words, its SCORE composition, the methods the C path does not serve yet. One locked lookup, no copy on
+    # the success path; a state not made by name pays the lookup and nothing else.
     var peek = member_schema_state_peek(plan.family, call.state)
     var record = List[MemberSchemaRecord]()
-    if peek.refused or peek.call_words > 0 or _needs_settings(plan.family) or peek.in_place:
+    if peek.refused or peek.call_words > 0 or _needs_settings(plan.family) or peek.pending > 0:
         record = member_schema_state_get(plan.family, call.state)
+    if peek.pending > 0 and len(record) > 0:
+        # a method the C path does not serve yet (spec C27: the method's c_pending words), before anything is read
+        var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
+        for k in range(len(record[0].pending_ops)):  # small-loop(the pending methods of one estimator)
+            if record[0].pending_ops[k] == operation and record[0].pending_queries[k] == query:
+                raise Error(record[0].pending_texts[k])
     if peek.refused and len(record) > 0:
         raise Error(record[0].call_refusal)  # the CALL stage's refusal, kept after the fit (spec C11)
     if operation == MEMBER_OP_SCORE and peek.score != SCHEMA_SCORE_MEMBER:
@@ -492,7 +521,6 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
     var x_held = List[Float32]()
     var y_held = List[Float32]()
     var codes = List[Int32]()
-    var caller_x = call.x  # StandardScaler(copy=False) writes the transform into it (below)
     var mask = member_host_mask(plan, call.state)
     var classes = List[MemberLabels]()
     if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_SCORE:
@@ -538,12 +566,9 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
         if deferred:
             member_host_entry_refuse(error, est)  # the deferred test's refusal in the door's words
         raise error^
-    if peek.in_place and operation == MEMBER_OP_TRANSFORM and caller_x.given() and sink.member.given():
-        # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): the transformed rows are also
-        # written into the caller's X, in its dtype and layout, once, after the transform succeeded
-        member_convert(sink.member.data, MEMBER_F32, sink.member.cols, caller_x.data,
-                       caller_x.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1), caller_x.rows, caller_x.cols,
-                       (caller_x.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and caller_x.rows > 1 and caller_x.cols > 1)
+    # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): the caller passes its X as the
+    # transform's dst (an explicit output; an elementwise transform may alias X), so the core never writes the
+    # caller's const X (lane AUDIT-READER: the write into x is gone; capi/mojolearn_core.h mojolearn_member_call)
     _out_close(sink, classes)
     _ = len(x_held)  # read through call's views: keep them alive past the operation
     _ = len(y_held)
@@ -861,20 +886,17 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
     record.fit_words = packed.fit_words.copy()
     record.fit_flags = packed.fit_flags
     record.call_words = packed.call_words.copy()
-    record.y_labels = _fit_takes_labels(e)
+    record.y_labels = _fit_takes_labels(e, keys, values)
     record.precomputed = _precomputed(e, keys, values)
-    for m in range(len(e.methods)):  # small-loop(the estimator's methods: its SCORE composition)
-        if e.methods[m].op == MEMBER_OP_SCORE:
+    for m in range(len(e.methods)):  # small-loop(the estimator's methods: its SCORE composition, its pending ones)
+        if e.methods[m].c_pending.byte_length() > 0:
+            # a method the C path does not serve yet (spec C27): refused in its words by a call of its op and query
+            # (a FIT method is told apart by its fit_output: fit / fit_predict / fit_transform)
+            record.pending_ops.append(e.methods[m].op)
+            record.pending_queries.append(e.methods[m].fit_output if e.methods[m].op == MEMBER_OP_FIT
+                                          else e.methods[m].query)
+            record.pending_texts.append(e.methods[m].c_pending.copy())
+        elif e.methods[m].op == MEMBER_OP_SCORE:
             record.score = e.methods[m].score
-    if e.family == MEMBER_FAMILY_SCALER:
-        # StandardScaler(copy=False): the transform writes X too (core/schema/scaler.json "in_place" note)
-        for j in range(len(e.params)):  # small-loop(the estimator's parameters)
-            if e.params[j].name == "copy":
-                var given = e.params[j].default_value.copy()
-                for k in range(len(keys)):  # small-loop(the caller's named values)
-                    if keys[k] == "copy":
-                        given = values[k].copy()
-                record.in_place = given.kind != SCHEMA_VALUE_NONE and given.number == 0.0 and (
-                    given.kind == SCHEMA_VALUE_BOOL or given.kind == SCHEMA_VALUE_INT)
     member_schema_state_put(record)
     return MemberNamed(plan^, call.state)

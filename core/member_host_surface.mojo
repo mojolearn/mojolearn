@@ -61,7 +61,7 @@ from core.kernel_family_admit import kernel_family_host_admit, kernel_family_adm
 from core.classify_xprep_admit import xprep_classify_admit_x, xprep_classify_host_admit, naive_bayes_admit_weights
 from core.trees_member_admit import trees_member_admit, trees_member_admit_targets, trees_member_admit_weights
 from core.decomp_families_host_admit import (
-    pls_host_admit, decomposition_host_admit, xdecomp_host_admit, tsne_host_admit, cholesky_host_admit,
+    pls_host_admit, decomposition_host_admit, xdecomp_host_admit, tsne_host_after_fit_xy, cholesky_host_admit,
     decomp_families_host_shape, XDECOMP_HOST_KIND_DL, XDECOMP_HOST_KIND_ENVELOPE, XDECOMP_HOST_KIND_ALS,
 )
 from core.prep_admit import prep_host_admit_x, prep_host_admit_data
@@ -252,9 +252,8 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         if not _xdecomp_kit(kind):
             xdecomp_host_admit(kind, operation, x, est)
         return
-    if family == MEMBER_FAMILY_TSNE:
-        tsne_host_admit(operation, x)
-        return
+    # Tsne (42): no value-part check here: its sample floor is made after the FIT_XY stage
+    # (`member_host_admit_after_xy`, afam1-e2 A12)
     if family == MEMBER_FAMILY_XCLUSTER:
         if x.dense_host(MEMBER_F32):
             xcluster_check_finite("X", x.data, x.rows * x.cols, False)
@@ -308,6 +307,14 @@ def member_host_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation
     if family == MEMBER_FAMILY_HDBSCAN:
         if operation == MEMBER_OP_FIT:
             hdbscan_fit_rows(x.rows, x.cols)
+        return
+    if family == MEMBER_FAMILY_TSNE:
+        # afam1-e2 A12: Python admits X, resolves the route (numeric_mode: the FIT_XY stage), THEN refuses fewer than
+        # 2 samples (bindings/mani_tsne_native_unpack.mojo :122, :135), before the fit_data parameters. The function
+        # is lane afam1-e2's (core/decomp_families_host_admit.mojo, commit 5dd9c553ff, replacing `tsne_host_admit`):
+        # the merge of origin/lane/afam1-e2 brings it.
+        if operation == MEMBER_OP_FIT:
+            tsne_host_after_fit_xy(x)
         return
     if family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT:
         prep_host_admit_data(family, kind, operation, x, y, est)

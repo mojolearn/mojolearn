@@ -12,8 +12,11 @@ calls, so the staged fit and every later call of the state read it once instead 
   call_words         the call-stage params' option words (C22), handed to every non-fit call
   call_refusal       the CALL stage's refusal, checked once after a fit: the state's next non-fit call raises it
   score              the SCORE method's composition (SCHEMA_SCORE_*: C25)
-  y_labels           the fit takes y as labels (a transformer's, C32)
-  in_place           StandardScaler(copy=False): the transform writes X too (FILE FIX "in_place")
+  y_labels           the fit takes y as labels (a transformer's, C32; or by a parameter's spelling, C41)
+  pending_*          the methods the C path does not serve yet (spec C27: a method's c_pending): their operation,
+                     query (-1 none) and refusal text, raised by a call of that operation and query
+(lane AUDIT-READER removed `in_place`: StandardScaler(copy=False) is the caller passing its X as the transform's
+dst, an explicit output; the core never writes the caller's const X: capi/mojolearn_core.h mojolearn_member_call.)
 
 ONE process-wide slot (`MojolearnMemberSchemaStatesV1`, core/shared_slot.mojo), as core/member_labels.mojo keeps the
 labels: put at construction (`member_host_new_named`), the call refusal set after each fit, dropped at free. A
@@ -38,8 +41,10 @@ struct MemberSchemaRecord(Copyable, Movable):
     var call_refusal: String
     var score: Int
     var y_labels: Bool
-    var in_place: Bool
     var precomputed: Bool      # the affinity / metric / kernel is 'precomputed' (spec C30's square-X rows)
+    var pending_ops: List[Int]
+    var pending_queries: List[Int]
+    var pending_texts: List[String]
 
     def __init__(out self, family: Int, state: Int, index: Int, kind: Int):
         self.family = family
@@ -53,8 +58,10 @@ struct MemberSchemaRecord(Copyable, Movable):
         self.call_refusal = String("")
         self.score = 0
         self.y_labels = False
-        self.in_place = False
         self.precomputed = False
+        self.pending_ops = List[Int]()
+        self.pending_queries = List[Int]()
+        self.pending_texts = List[String]()
 
 
 struct MemberSchemaPeek(Copyable, Movable):
@@ -66,7 +73,7 @@ struct MemberSchemaPeek(Copyable, Movable):
     var refused: Bool
     var call_words: Int
     var y_labels: Bool
-    var in_place: Bool
+    var pending: Int
 
     def __init__(out self):
         self.found = False
@@ -76,7 +83,7 @@ struct MemberSchemaPeek(Copyable, Movable):
         self.refused = False
         self.call_words = 0
         self.y_labels = False
-        self.in_place = False
+        self.pending = 0
 
 
 struct MemberSchemaStates(Defaultable, Movable):
@@ -135,7 +142,7 @@ def member_schema_state_peek(family: Int, state: Int) raises -> MemberSchemaPeek
             peek.refused = slot[].records[i].call_refusal.byte_length() > 0
             peek.call_words = len(slot[].records[i].call_words)
             peek.y_labels = slot[].records[i].y_labels
-            peek.in_place = slot[].records[i].in_place
+            peek.pending = len(slot[].records[i].pending_ops)
             break
     shared_slot_unlock(word)
     return peek^

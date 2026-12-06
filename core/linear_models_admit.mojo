@@ -4,7 +4,6 @@ XLinear (2), Sgd (3), Cd (4) and LinearSvm (5). The checks the Python doors make
 and the members do NOT repeat, with the doors' words, so a C / R / Mojo caller is refused as Python refuses
 (fam1-a-RESULT.md lists, per family, every door check and where it already lives). Python-free; no adapter import.
 
-    linear_models_host_estimator(family, kind)       the public class name of a kind (the refusal texts)
     linear_models_host_admit(family, kind, op, y)    the X / y stage (after X and y, before the weights)
     linear_models_host_admit_weights(family, kind, w, rows) the sample weights' stage (after X and y, as the doors)
     (the member's NEW words from the schema-packed words: the generated table's `schema_finish`, spec C18)
