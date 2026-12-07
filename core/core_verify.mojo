@@ -97,7 +97,7 @@ from core.host_parallel import host_parallelize
 from core.verify_types import VerifyCall, VERIFY_FILL_RAMP, VERIFY_FILL_NN3_RAMP, VERIFY_ON_LANE
 from core.member_schema_types import SchemaArray
 from core.member_abi import MEMBER_U8
-from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
+from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from core.verify_batch_shards import batch_source_light_write
 from core.member_host_door import member_host_call
 from core.member_state_ops import member_state_outputs
@@ -733,13 +733,34 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         if r < 0 or r >= len(outs) or outs[r] == 0:
             raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " names no product of call "
                 + String(r))
-        keys.append(vc.ref_keys[s].copy())
-        values.append(_product_value(outs[r]))
+        _append_product(keys, values, vc.ref_keys[s], outs[r])
     var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered)
     # a state a call made is kept NEGATED (its handle), a tensor id as it is: `_product_value` gives the one an
     # ESTIMATOR value (a Program handed to Session.run / gradcheck), the other an INT (lane nn1b)
     outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
     return done^
+
+
+def _append_product(mut keys: List[String], mut values: List[SchemaValue], key: String, product: Int) raises:
+    """Append an earlier call's product as the value of `key` (lane nn1b). A tensor id whose key the call already gave
+    as a tensor id (or a list of them) joins it: the key given twice is ONE list value, a NUMBERS value of the ids
+    (`exact` the ids), as the C library decodes MOJOLEARN_VALUE_TENSORS (Session.capture(inputs=[x, gy]))."""
+    if product > 0:
+        for k in range(len(keys)):  # small-loop(the call's values: a handful)
+            if keys[k] == key and (values[k].kind == SCHEMA_VALUE_INT or values[k].kind == SCHEMA_VALUE_NUMBERS):
+                var ids = values[k].exact.copy()
+                if values[k].kind == SCHEMA_VALUE_INT:
+                    ids = [values[k].integer]
+                ids.append(Int64(product))
+                var views = List[Float64](capacity=len(ids))
+                for j in range(len(ids)):  # small-loop(the list's ids: a few)
+                    views.append(Float64(ids[j]))
+                var listed = SchemaValue(views^)
+                listed.exact = ids^
+                values[k] = listed^
+                return
+    keys.append(key.copy())
+    values.append(_product_value(product))
 
 
 def _product_value(product: Int) raises -> SchemaValue:
@@ -1076,8 +1097,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
                 var r = lane.ref_calls[s]
                 if r < 0 or r >= len(outs) or outs[r] == 0:
                     raise Error("RuntimeError: " + _WORDS + lane.name + " names no product of call " + String(r))
-                keys.append(lane.ref_keys[s].copy())
-                values.append(_product_value(outs[r]))  # lane nn1b: a made state as an ESTIMATOR value
+                _append_product(keys, values, lane.ref_keys[s], outs[r])  # lane nn1b: a state as an ESTIMATOR
         digest = _function_digest_with(lane, keys, values, arrays, held)
     except error:
         _free_held(minted)

@@ -6,7 +6,15 @@
   "estimators": [
     {
       "name": "Session",
-      "conformance_verify": {"none": "A Session's results come from a sequence of calls (uploads, operations, a read-back), which the one-call verify lane cannot state (the multi-call form of the NN1 RESULT WIRING gives it one)."},
+      "conformance_verify": {"note": "lane nn1b (W9): a recording session's forward, mean loss, backward and the weight's gradient (the digest); tamper: the first float32 word of x", "construct": {"record": true}, "fit": false, "calls": [
+        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.5, -0.25, 1.0, 0.75, -0.5, 0.25]}], "as": "$x"},
+        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.5, -1.0, 0.25, 0.5, -0.75, 0.125]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$h"},
+        {"method": "relu", "values": [{"key": "x", "ref": "$h"}], "as": "$r"},
+        {"method": "mean", "values": [{"key": "x", "ref": "$r"}], "as": "$m"},
+        {"method": "backward", "values": [{"key": "loss", "ref": "$m"}]},
+        {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}
+      ]},
       "kind": 0,
       "role": "spec",
       "receivers": [],
@@ -273,7 +281,14 @@
     },
     {
       "name": "Program",
-      "conformance_verify": {"none": "A Program is made by a Session's capture of earlier operations, a sequence of calls the one-call verify lane cannot state (the multi-call form of the NN1 RESULT WIRING gives it one)."},
+      "conformance_verify": {"note": "lane nn1b (W9): a Program captured by a Session (estimator Session) and run on new inputs (\"on\": \"$p\", the state the capture made: WIRING W2); tamper: the first float32 word of the captured weight w", "estimator": "Session", "construct": {"record": false}, "fit": false, "calls": [
+        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.5, -1.0, 0.25, 0.5, -0.75, 0.125]}], "as": "$w"},
+        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.5, -0.25, 1.0, 0.75, -0.5, 0.25]}], "as": "$x"},
+        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$h"},
+        {"method": "relu", "values": [{"key": "x", "ref": "$h"}], "as": "$r"},
+        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$r"}], "as": "$p"},
+        {"on": "$p", "method": "run", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 3], "data": [1.0, 0.5, -0.5, -1.0, 0.25, 0.75]}], "digest": true}
+      ]},
       "kind": 4,
       "role": "spec",
       "receivers": ["Session.run.program", "Session.scan.cell", "Session.checkpoint.segment", "Session.custom_op.forward", "Session.custom_op.backward", "gradcheck.forward", "gradcheck.backward", "gradcheck.expected"],
@@ -358,7 +373,9 @@
     },
     {
       "name": "BatchSource",
-      "conformance_verify": {"none": "A BatchSource opens a directory of batch shards on disk, which the core verify fixtures do not hold."},
+      "conformance_verify": {"note": "lane nn1b (W9): a BatchSource on the light shard fixture the core verify writes (\"shards\": true, core/verify_batch_shards.mojo: four records of 2, 3, 1, 3 steps), its first epoch's batch plan read by next_records (the digest: the Fisher-Yates order and the length buckets); tamper: the fixture's record lengths (WIRING W3)", "shards": true, "construct": {"batch_size": 2, "inputs": ["steps", "lengths"], "target": "targets", "shuffle": true, "seed": 3, "bucket_batches": 2}, "fit": false, "calls": [
+        {"method": "next_records", "digest": true}
+      ]},
       "kind": 1,
       "role": "spec",
       "receivers": ["Program.fit.source", "Program.save_training.source", "Session.load_training.source"],

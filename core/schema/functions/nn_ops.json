@@ -11,7 +11,16 @@
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.nn.gradcheck.v1", "operation": 0, "host": "autograd/session_member.mojo nn1_gradcheck_entry_v1", "device": "autograd/session_member.mojo nn1_gradcheck_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 3},
       "takes_estimator": true,
-      "conformance": {"verify_none": "Its forward and backward are Program states a Session captured, which a function conformance case cannot make (a lane needs the multi-call verify form of the NN1 RESULT WIRING)."},
+      "conformance": {"verify": {"note": "lane nn1b (W9): make 0 a Session; its calls capture forward y = x * x and the rule backward (x, gy) -> 2 * x * gy; gradcheck of the two on one 2 x 2 input (the report's numbers are the digest); a value key given twice ('inputs' of the backward capture) is one list of the two products (core/core_verify.mojo `_append_product`); tamper: the input's first word", "makes": [{"estimator": "Session", "construct": {"record": false}}], "calls": [
+        {"on": 0, "method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.5, -0.25, 0.75, 1.0]}], "as": "$x"},
+        {"on": 0, "method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$x"}], "as": "$y"},
+        {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$y"}], "as": "$f"},
+        {"on": 0, "method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.5, -0.25, 0.75, 1.0]}], "as": "$bx"},
+        {"on": 0, "method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 1.0, 1.0, 1.0]}], "as": "$gy"},
+        {"on": 0, "method": "mul", "values": [{"key": "a", "ref": "$bx"}, {"key": "b", "ref": "$gy"}], "as": "$p"},
+        {"on": 0, "method": "scale", "values": [{"key": "x", "ref": "$p"}, {"key": "factor", "kind": "float", "number": 2.0}], "as": "$gx"},
+        {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "$bx"}, {"key": "inputs", "ref": "$gy"}, {"key": "outputs", "ref": "$gx"}], "as": "$b"}
+      ], "values": [{"key": "forward", "ref": "$f"}, {"key": "backward", "ref": "$b"}, {"key": "raise_exception", "kind": "bool", "integer": 0}], "arrays": [{"key": "inputs", "dtype": "F32", "shape": [2, 2], "data": [0.5, -0.25, 0.75, 1.0]}], "digest": "result"}},
       "arrays": [
         {"name": "inputs", "role": "input", "dtypes": ["F32", "F64", "F16", "I32", "I64", "U8"], "shape": "[...]", "list": true, "any_rank": true, "pack": {"address": 0}, "doc": "One array per input of the forward program, of its captured rank (an integer array for an input made with Session.ids, which takes no gradient and is not checked)."}
       ],
