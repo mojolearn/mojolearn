@@ -8,7 +8,10 @@ it with the lane's ONE recorded reference (in `identical` mode the same digest o
 everything the core needs for that, compiled into the core as core/member_schema_table.mojo is:
 
   lanes       from capi/tests/conformance.json (tools/ops/gen_member_schema.py: each estimator's conformance case, its
-              fixture, construct values, fit form, fit keywords) and capi/tests/function_conformance.json
+              fixture, construct values, fit form, fit keywords; lane VERIFY-COVER: an estimator the generic case
+              cannot run has its own lane in the entry's "verify", from its schema's `conformance_verify`: earlier
+              makes and references, the estimator that reads a specification, a grid, a fit or none, one call, or in
+              "verify_none" the one sentence why it has no lane) and capi/tests/function_conformance.json
               (tools/ops/gen_function_schema.py: each function's first succeeding case, its values and arrays as data)
   references  core/verify_references.json: one digest per lane ("estimator:<Class>" / "function:<path>"); a lane
               without one is OWED in the verify, never a pass
@@ -153,12 +156,13 @@ def mojo_f32_literal(x):
 # ---- estimator lanes
 
 
-def construct_value_lines(var, c, where):
+def construct_value_lines(var, c, where, owner="lane"):
     """The Mojo lines that append one construct value / fit keyword `c` ({"param", "kind", "value", "cols"}) to
-    `<var>keys` / `<var>values`, decoded as capi/mojolearn_core_capi.mojo `_c_named` decodes the C smoke's arrays
-    (tools/ops/gen_member_schema.py `construct_c_lines`)."""
+    `<owner>.<var>keys` / `<owner>.<var>values`, decoded as capi/mojolearn_core_capi.mojo `_c_named` decodes the C
+    smoke's arrays (tools/ops/gen_member_schema.py `construct_c_lines`). `owner` (lane VERIFY-COVER): "lane", or a
+    make's variable."""
     kind, v = c["kind"], c.get("value")
-    key = "    lane.%skeys.append(String(%s))" % (var, mojo_string(c["param"]))
+    key = "    %s.%skeys.append(String(%s))" % (owner, var, mojo_string(c["param"]))
     if kind == "int":
         value = "SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(%d), String(\"\"))" % int(v)
     elif kind == "float":
@@ -178,7 +182,61 @@ def construct_value_lines(var, c, where):
             value = "SchemaValue(SCHEMA_VALUE_ARRAY, %s, %d, List[String]())" % (items, int(c.get("cols") or 0))
     else:
         raise TableError("%s: a construct value of kind %r has no decoding here" % (where, kind))
-    return [key, "    lane.%svalues.append(%s)" % (var, value)]
+    return [key, "    %s.%svalues.append(%s)" % (owner, var, value)]
+
+
+def ref_lines(owner, r):
+    """The Mojo line that appends one reference to earlier makes (lane VERIFY-COVER; core/verify_types.mojo
+    VerifyRef) to `<owner>.refs`."""
+    makes = "_ints([%s])" % ", ".join(str(int(k)) for k in r["makes"])
+    names = "_texts([%s])" % ", ".join("String(%s)" % mojo_string(n) for n in r["names"]) if r["names"] else \
+        "List[String]()"
+    return ["    %s.refs.append(VerifyRef(String(%s), %s, %s, %s))" % (
+        owner, mojo_string(r["param"]), "True" if r["list"] else "False", makes, names)]
+
+
+def verify_lane_lines(v, name):
+    """The Mojo lines of a lane's own construction (lane VERIFY-COVER: the conformance entry's "verify", written by
+    tools/ops/gen_member_schema.py `check_conformance_verify`): its earlier makes, its estimator, values, references,
+    grid, fit and call."""
+    lines = []
+    for k, mk in enumerate(v["makes"]):
+        var = "make_%d" % k
+        lines.append("    var %s = VerifyMake(String(%s))" % (var, mojo_string(mk["estimator"])))
+        for c in mk["construct"]:
+            lines += construct_value_lines("", c, "%s make %d" % (name, k), owner=var)
+        for r in mk["refs"]:
+            lines += ref_lines(var, r)
+        lines.append("    lane.makes.append(%s^)" % var)
+    if v["estimator"] != name:
+        lines.append("    lane.estimator = String(%s)" % mojo_string(v["estimator"]))
+    if v["fit_method"] != "fit":
+        lines.append("    lane.fit_method = String(%s)" % mojo_string(v["fit_method"]))
+    for c in v["construct"]:
+        lines += construct_value_lines("", c, name)
+    for r in v["refs"]:
+        lines += ref_lines("lane", r)
+    for k, g in enumerate(v["grid"]):
+        var = "grid_%d" % k
+        lines.append("    var %s = VerifyGrid(%d, String(%s))" % (var, int(g["dict"]), mojo_string(g["key"])))
+        for c in g["values"]:
+            # a candidate is a value without a name: only its value line (the key line is the grid's)
+            lines += construct_value_lines("", c, "%s grid %d" % (name, k), owner=var)[1:]
+        lines.append("    lane.grid.append(%s^)" % var)
+    for c in v["fit_keywords"]:
+        lines += construct_value_lines("fit_", c, name)
+    call = v.get("call")
+    if call:
+        lines.append("    lane.call_method = String(%s)" % mojo_string(call["method"]))
+        lines.append("    lane.call_input = %d" % CALL_INPUTS[call["input"]])
+        for c in call["keywords"]:
+            lines += construct_value_lines("call_", c, name)
+    return lines
+
+
+#: what a lane's call reads of its fixture (core/verify_types.mojo VERIFY_INPUT_*; tools/ops/gen_member_schema.py
+#: VERIFY_CALL_INPUTS)
+CALL_INPUTS = {"none": 0, "x": 1, "xy": 2}
 
 
 def estimator_lanes(conformance, fixture_codes, fit_forms, references):
@@ -187,8 +245,20 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
     for entry in conformance["estimators"]:
         name = entry["name"]
         skip = entry.get("skip")
+        v = entry.get("verify")
+        if v is not None:
+            # lane VERIFY-COVER: the estimator's own verify lane (a specification, a nested meta-estimator, a fit the
+            # generic case cannot give)
+            if v["fixture"] not in fixture_codes:
+                why[name] = "its verify fixture %r is not one of the conformance fixtures" % v["fixture"]
+                continue
+            lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
+                          "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
+                          "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
+                          "before_fit": bool(v.get("before_fit")), "lines": verify_lane_lines(v, name)})
+            continue
         if skip in SKIP_WHY:
-            why[name] = SKIP_WHY[skip]
+            why[name] = entry.get("verify_none") or SKIP_WHY[skip]
             continue
         if not entry.get("digest"):
             why[name] = "the conformance case says it has no digest"
@@ -399,10 +469,16 @@ def coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance):
         name = e["name"]
         lane = by_key.get("estimator:" + name)
         entry = entries.get(name, {})
-        has_fixture = bool(entry) and entry.get("skip") not in SKIP_WHY
+        # lane VERIFY-COVER: an estimator with its own verify lane ("verify") has its fixture and its digest (its
+        # fitted state's, or its one call's outputs')
+        has_fixture = bool(entry) and (entry.get("skip") not in SKIP_WHY or "verify" in entry)
         served = not e.get("c_pending") and e.get("routed", True)
         why = "" if lane else est_why.get(name, "no conformance case")
-        rows.append((name, 0, 1 if lane else 0, 1 if has_fixture else 0, 1 if served and entry.get("digest") else 0,
+        if not lane and e.get("c_pending") and not entry.get("verify_none"):
+            # the manifest's own words for an estimator the C path does not make (its first sentence)
+            why = "the C path does not serve it yet: " + str(e["c_pending"]).split(" (", 1)[0]
+        rows.append((name, 0, 1 if lane else 0, 1 if has_fixture else 0,
+                     1 if served and (entry.get("digest") or "verify" in entry) else 0,
                      1 if lane and lane["expected"] else 0, why))
     for f in manifest.get("functions", []):
         path = f["path"]
@@ -446,6 +522,7 @@ def table_text(conformance, function_conformance, manifest, references):
            ")",
            "from core.verify_types import (",
            "    VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUNCTION,",
+           "    VerifyRef, VerifyMake, VerifyGrid,",
            ")",
            "",
            "#: the schema these lanes were generated from (core/member_schema_table.mojo SCHEMA_HASH must equal it)",
@@ -468,6 +545,8 @@ def table_text(conformance, function_conformance, manifest, references):
            "def _f64(values: List[Float64]) -> List[Float64]:",
            "    return values.copy()", "", "",
            "def _i64(values: List[Int64]) -> List[Int64]:",
+           "    return values.copy()", "", "",
+           "def _ints(values: List[Int]) -> List[Int]:",
            "    return values.copy()", "", "",
            "def _shape(values: List[Int64]) -> List[Int64]:",
            "    return values.copy()", "", "",
