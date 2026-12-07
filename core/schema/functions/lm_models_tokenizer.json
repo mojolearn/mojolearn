@@ -1,0 +1,56 @@
+{
+  "module": "models.tokenizer",
+  "source": "lane LM3 HF-MODELS (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 14 row LM3). bindings/mojolearn/models/tokenizer.py pattern_name :28 and pretokenize :39 -> bindings/tokenizer_public_native_door.mojo `tokenizer_public_call` 'vocab_pattern' (:2150) and 'vocab_cut' (:2159, `_cut_device` :707, `_bytes` :358, `_vocab_pattern` :1387, `_cut_gpu` :760). THE C FORM: transformer/hf_models_fn_entry.mojo (table mojolearn.models.hf.v1, the host entry: the spellings from core/import_formats_table.mojo, the host cut tokenizer/impl/pretokenize.mojo `pretokenize_pattern`) and transformer/hf_models_fn_device.mojo (a GPU library: the GPU cut tokenizer/gpu/pretokenize_gpu.mojo `pretokenize_gpu_into`). Lane LM3 also writes lm_models.json (module models); two files because one file carries one module.",
+  "functions": [
+    {
+      "name": "pattern_name",
+      "python": "bindings/mojolearn/models/tokenizer.py pattern_name",
+      "doc": "The name of a known pre-tokenization pattern spelling ('gpt2', 'llama3' or 'qwen2'), or None for any other value, as JSON text.",
+      "signature": ["regex"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.models.hf.v1", "operation": 0, "host": "transformer/hf_models_fn_entry.mojo hf_models_host_v1", "device": "transformer/hf_models_fn_device.mojo hf_models_device_v1", "layout": "descriptor", "addresses": 2, "ints": 3, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "regex", "type": "ignored", "required": true,
+         "kind_texts": ["", "", "", "", "", "", "", ""],
+         "stage": "construct", "value": "object",
+         "doc": "A regex spelling, as tokenizer.json writes it. Any value that is not one of the spellings in PATTERNS (including a value that is not a str) answers None.",
+         "note": "Total, never a refusal (the door's 'vocab_pattern': a value that is not an exact str is None). Lent to the entry as its UTF-8 bytes when it is a TEXT value; any other kind lends no text (address 0), which the entry answers null."}
+      ],
+      "texts": [{"param": "regex", "address": 1, "length": {"int": 1}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer: the pattern's name as a JSON string, or null."}],
+      "conformance": {"note": "pattern_name refuses nothing (any value answers a name or null): its cases are in capi/tests/function_conformance_lm3.json."}
+    },
+    {
+      "name": "pretokenize",
+      "python": "bindings/mojolearn/models/tokenizer.py pretokenize",
+      "doc": "Pre-token boundaries of data (bytes) under a pattern: m + 1 offsets, the first 0 and the last len(data). Every device returns the same offsets.",
+      "signature": ["data", "pattern", "*", "device"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.models.hf.v1", "operation": 1, "host": "transformer/hf_models_fn_entry.mojo hf_models_host_v1", "device": "transformer/hf_models_fn_device.mojo hf_models_device_v1", "layout": "descriptor", "addresses": 2, "ints": 3, "floats": 0},
+      "dims": {"n": {"int": 1}, "m": null},
+      "arrays": [
+        {"name": "data", "role": "x", "dtypes": ["U8"], "shape": "[n]", "pack": {"address": 1},
+         "dtype_text": "TypeError: tokenizer text requires str or bytes-like data",
+         "doc": "The text to cut: its bytes (an adapter hands a str as its UTF-8 bytes)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None",
+         "doc": "Where the cut runs: None on this library's column, 'cpu' or 'gpu'. Every device returns the same offsets.",
+         "note": "Admitted first, before the data is read (the door's `_cut_device`, core/function_device.mojo's one rule)."},
+        {"name": "pattern", "type": "enum", "required": true, "pack": {"int": 2},
+         "spellings": {"gpt2": 0, "llama3": 1, "qwen2": 2},
+         "enum_text": "ValueError: tokenizer unknown pattern {str}",
+         "kind_texts": ["TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str", "TypeError: tokenizer pattern requires an exact str"],
+         "stage": "construct", "value": "str",
+         "doc": "The pre-tokenization pattern: 'gpt2', 'llama3' or 'qwen2'.",
+         "note": "bindings/tokenizer_public_native_door.mojo `_vocab_pattern` :1387 (`_str` :219 for a value that is not a str); the codes are tokenizer/impl/pretokenize.mojo PATTERN_GPT2 0, PATTERN_LLAMA3 1, PATTERN_QWEN2 2."}
+      ],
+      "outputs": [{"name": "offsets", "kind": "data", "dtype": "I64", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "n + 1", "count": "result", "doc": "The m + 1 boundaries (Python's list of int), the first 0 and the last len(data)."}],
+      "conformance": {"refusal": {"param": "pattern", "kind": "str", "value": "gpt4", "text": "ValueError: tokenizer unknown pattern gpt4"}}
+    }
+  ]
+}

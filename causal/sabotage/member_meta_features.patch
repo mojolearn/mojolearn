@@ -1,0 +1,13 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+index 56a127bdb1..b3bc5d3871 100644
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1173,7 +1173,7 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
+     _ = len(held_x)
+     _ = len(held_y)
+     # PACK
+-    slot[].scalars = [Float64(d)]
++    slot[].scalars = [Float64(d + 1)]  # SABOTAGE causal-member-meta-features (lane causal): n_features_in_ one too many, both columns
+     slot[].blocks = List[CausalBlock]()
+     slot[].blocks.append(CausalBlock(Int(coefs.unsafe_ptr()), MEMBER_F32, meta_rows(mk), width))
+     slot[].fitted = True

@@ -959,6 +959,11 @@ struct MemberCall(Movable):
     # searched over the same candidates after the call's own target, one mean test score each). 0: none. Every
     # other member ignores it.
     var targets: Int
+    # APPENDED 2026-12-07 (lane lack-a2; additive, the layout word does not move). MEMBER_OP_FIT: the query id of each
+    # HELD-OUT row (`eval_x`'s rows; the Gbdt member's grouped eval_set, `(X_eval, y_eval, eval_group_id)`), int32 or
+    # int64 rows x 1 (a TEXT id coded once by the core: equal spellings, equal ids). Not given (rows 0): no eval
+    # groups. A member that reads no held-out set ignores it.
+    var eval_groups: MemberMatrix
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -999,6 +1004,7 @@ struct MemberCall(Movable):
         self.weights_pin = 0
         self.weights_pin_kept = 0
         self.targets = 0
+        self.eval_groups = MemberMatrix()
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no

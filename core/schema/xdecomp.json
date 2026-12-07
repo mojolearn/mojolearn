@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "IncrementalPCA",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_ipca.py",
@@ -61,6 +62,7 @@
     },
     {
       "name": "NMF",
+      "sparse": {"rule": "densify"},
       "fixture": "counts",
       "kind": 3,
       "role": "transformer",
@@ -149,7 +151,7 @@
             "kind_texts": ["TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}"],
             "stage": "fit_xy", "value": "array|None", "doc": "Starting H, of shape (n_components, n_features); read with init='custom' only."}
          ]},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "python_positional": ["W", "H"],
          "note": "lane P3-M-XDEC: W and H as fit's (Python's fit_transform(X, y=None, W=None, H=None)), the same layout",
          "params": [
            {"name": "W", "type": "array", "default": null, "pack": {"matrix_words": 3},
@@ -176,6 +178,7 @@
     },
     {
       "name": "GaussianRandomProjection",
+      "sparse": {"rule": "densify"},
       "conformance_construct": {"n_components": 2},
       "kind": 5,
       "role": "transformer",
@@ -230,6 +233,7 @@
     },
     {
       "name": "SparseRandomProjection",
+      "sparse": {"rule": "densify"},
       "conformance_construct": {"n_components": 2},
       "kind": 6,
       "role": "transformer",
@@ -292,6 +296,7 @@
     },
     {
       "name": "FastICA",
+      "sparse": {"rule": "densify"},
       "kind": 7,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -356,10 +361,10 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "python_positional": ["copy"],
          "note": "lane P3-M-XDEC: Python's transform(X, copy=True) (bindings/mojolearn/_decomp_owner.py:572): the keyword is accepted and not read (the input is never modified)",
          "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; the input is never modified."}]},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]",
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]", "python_positional": ["copy"],
          "note": "lane P3-M-XDEC: Python's inverse_transform(X, copy=True) (bindings/mojolearn/_decomp_owner.py:587), as transform's",
          "params": [{"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility; the input is never modified."}]},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
@@ -378,6 +383,7 @@
     },
     {
       "name": "FactorAnalysis",
+      "sparse": {"rule": "densify"},
       "kind": 8,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -450,6 +456,7 @@
     },
     {
       "name": "DictionaryLearning",
+      "sparse": {"rule": "densify"},
       "kind": 9,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_dl.py",
@@ -553,6 +560,7 @@
     },
     {
       "name": "MiniBatchDictionaryLearning",
+      "sparse": {"rule": "densify"},
       "kind": 10,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_dl.py",
@@ -718,8 +726,8 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0}, "c_pending": "NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)",
-         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0, "word": 9, "unfitted": true},
+         "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used. Lane lack-b2: Python counts the dictionary parameter's rows and needs no fit (scikit-learn's SparseCoder is stateless): the count is NEW word 9 (the dictionary's matrix header: word 8 given, 9 rows, 10 columns; core/member_names.mojo names_word), answered unfitted (names_unfitted), input_features checked against the dictionary's columns before a fit",
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
@@ -730,6 +738,7 @@
     },
     {
       "name": "SparsePCA",
+      "sparse": {"rule": "densify"},
       "kind": 12,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_dl.py",
@@ -803,6 +812,7 @@
     },
     {
       "name": "MiniBatchSparsePCA",
+      "sparse": {"rule": "densify"},
       "kind": 13,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_dl.py",
@@ -878,6 +888,7 @@
     },
     {
       "name": "MinCovDet",
+      "sparse": {"rule": "densify"},
       "kind": 14,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_mcd.py",
@@ -928,6 +939,7 @@
     },
     {
       "name": "EllipticEnvelope",
+      "sparse": {"rule": "densify"},
       "kind": 14,
       "role": "outlier_detector",
       "python": "bindings/mojolearn/_decomp_mcd.py",
@@ -990,6 +1002,7 @@
     },
     {
       "name": "LatentDirichletAllocation",
+      "sparse": {"rule": "densify"},
       "fixture": "counts",
       "kind": 15,
       "role": "transformer",
@@ -1070,7 +1083,7 @@
          "note": "lane P3-M-XDEC: Python's fit_transform(X, y=None, *, normalize=True) (:945): the fit's option word 0, read by the transform of the fit",
          "params": [{"name": "normalize", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Normalize each row of the document-topic distribution to sum to one."}]},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "perplexity", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+        {"name": "perplexity", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64", "python_positional": ["sub_sampling"],
          "note": "lane P3-M-XDEC: Python's perplexity(X, sub_sampling=False) (:974): the member's LDA op 4 (the public door's XDECOMP_LDA_PERPLEXITY flag) named by query 1 (`_LDA_QUERY_PERPLEXITY`); sub_sampling is option word 0; total_samples is NEW word 13",
          "params": [{"name": "sub_sampling", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Scale the document count by total_samples, as the online updates do."}]},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
@@ -1090,6 +1103,7 @@
     },
     {
       "name": "Isomap",
+      "sparse": {"rule": "densify"},
       "kind": 16,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_manifold.py",
@@ -1179,6 +1193,7 @@
     },
     {
       "name": "LocallyLinearEmbedding",
+      "sparse": {"rule": "densify"},
       "kind": 17,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_manifold.py",
@@ -1256,6 +1271,7 @@
     },
     {
       "name": "MDS",
+      "sparse": {"rule": "densify"},
       "kind": 18,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_manifold.py",
@@ -1319,12 +1335,12 @@
          "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "python_positional": ["init"],
          "note": "lane P3-M-XDEC: Python's fit(X, y=None, init=None) / fit_transform(X, y=None, init=None) (bindings/mojolearn/_decomp_manifold.py:401, :442): the start array as the fit's option words (matrix_words 0), read in place by core/xdecomp_member.mojo `_fit_mds` (the public door lends it in call.y with XDECOMP_MDS_INIT_LENT); every fit form takes fit's keywords",
          "params": [{"name": "init", "type": "array", "default": null, "pack": {"matrix_words": 0},
                      "kind_texts": ["TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}"],
                      "stage": "fit_xy", "value": "array|None", "doc": "Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start."}]},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "python_positional": ["init"],
          "params": [{"name": "init", "type": "array", "default": null, "pack": {"matrix_words": 0},
                      "kind_texts": ["TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}"],
                      "stage": "fit_xy", "value": "array|None", "doc": "Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start."}]}
@@ -1339,6 +1355,7 @@
     },
     {
       "name": "ClassicalMDS",
+      "sparse": {"rule": "densify"},
       "kind": 19,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_manifold.py",
@@ -1427,10 +1444,10 @@
          "stage": "fit", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "input_names": {"X": "user_items"}, "python_no_y": true, "python_positional": ["show_progress"],
          "note": "lane P3-M-XDEC: Python's fit(user_items, show_progress=False) (bindings/mojolearn/_decomp_als.py:96): show_progress accepted, not read",
          "params": [{"name": "show_progress", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for compatibility with implicit; no progress is shown."}]},
-        {"name": "recommend", "op": "PREDICT", "query": 1, "inputs": [],
+        {"name": "recommend", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["userid", "user_items", "N", "filter_already_liked_items"],
          "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "doc": "The top item ids, at most N."},
                      {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their scores."}],
          "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's recommend(userid, user_items, N=10, filter_already_liked_items=True) (bindings/mojolearn/_decomp_als.py:124) as a RESULT of two outputs, the member's `_query_als_result` (core/xdecomp_member.mojo: the door's checks in its order, then the same `_query_als` body into the state's result lists, exported by name: XDECOMP_BLOCK_ALS_IDS / _SCORES); userid option 0, N option 1, filter option 2, user_items matrix_words 3 (header words 3 .. 5, its values from word 6). Needs G1 (a method keyword's matrix_words) as NMF's W / H.",
@@ -1447,7 +1464,7 @@
            {"name": "filter_already_liked_items", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
             "stage": "call", "value": "bool", "doc": "Skip items with a nonzero entry in the user's row."}
          ]},
-        {"name": "similar_items", "op": "PREDICT", "query": 2, "inputs": [],
+        {"name": "similar_items", "op": "PREDICT", "query": 2, "inputs": [], "python_positional": ["itemid", "N"],
          "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "doc": "The ids of the most similar items, at most N."},
                      {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their cosine similarities."}],
          "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's similar_items(itemid, N=10) (bindings/mojolearn/_decomp_als.py:154) as a RESULT, as recommend's; itemid option 0, N option 1.",

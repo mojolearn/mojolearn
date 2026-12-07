@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "NearestNeighbors",
+      "sparse": {"rule": "densify"},
       "kind": 2,
       "role": "transformer",
       "python": "bindings/mojolearn/neighbors.py",
@@ -206,6 +207,7 @@
     },
     {
       "name": "KNeighborsClassifier",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "classifier",
       "python": "bindings/mojolearn/neighbors.py",
@@ -403,6 +405,7 @@
     },
     {
       "name": "KNeighborsRegressor",
+      "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/neighbors.py",
@@ -1272,7 +1275,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"}, "python_positional": ["filter"],
          "note": "lane M-NBR: NB_QUERY_IVF_SEARCH (core/neighbors_ivf_words.mojo), the member form's search (x_ann/ann_member_form.mojo `ivf_member_search`); call option words [n_neighbors, n_probes]; Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distances under `metric`, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf."},

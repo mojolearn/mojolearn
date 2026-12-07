@@ -1,0 +1,12 @@
+diff --git a/transformer/safetensors_core.mojo b/transformer/safetensors_core.mojo
+--- a/transformer/safetensors_core.mojo
++++ b/transformer/safetensors_core.mojo
+@@ -167,7 +167,7 @@
+         raise Error("TypeError: model metadata requires an exact dictionary")
+     var f = StFile()
+     f.path = path
+-    f.data_start = 8 + n
++    f.data_start = 12 + n  # SABOTAGE faults-lm3-safetensors-data-start (lane LM3, 2026-12-07): the data section read 4 bytes late (both columns; SafetensorsFile, Checkpoint)
+     f.data_size = total - 8 - n
+     for k in range(json_count(doc, root)):  # driver-loop: over the header's entries (validated before publishing)
+         var name = doc.names[root][k].copy()

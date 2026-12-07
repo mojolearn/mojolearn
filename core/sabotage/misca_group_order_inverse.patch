@@ -1,0 +1,11 @@
+diff --git a/core/msel_group_order.mojo b/core/msel_group_order.mojo
+index 65ac41d737..de69c44ef6 100644
+--- a/core/msel_group_order.mojo
++++ b/core/msel_group_order.mojo
+@@ -52,5 +52,5 @@ def msel_group_order(codes: List[Int32], n: Int) raises -> MselGroupOrder:
+         out.order[Int(fill[c])] = Int32(i)
+         fill[c] += 1
+     for p in range(n):  # driver-loop: over the order (its inverse)
+-        out.inverse[Int(out.order[p])] = Int32(p)
++        out.inverse[Int(out.order[p])] = Int32(n - 1 - p)
+     return out^

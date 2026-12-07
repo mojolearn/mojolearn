@@ -1,0 +1,13 @@
+diff --git a/training/byte_lm_checkpoint_codec.mojo b/training/byte_lm_checkpoint_codec.mojo
+index 735de89500..6d0a464c1e 100644
+--- a/training/byte_lm_checkpoint_codec.mojo
++++ b/training/byte_lm_checkpoint_codec.mojo
+@@ -565,7 +565,7 @@ def byte_config_text(data: ByteCoreData) -> String:
+     _put_text(dst, ",\"dampening\":" + schema_float_repr(data.scalars[6]))
+     _put_text(dst, ",\"eps\":" + schema_float_repr(data.scalars[3]))
+     _put_text(dst, ",\"kind\":" + String(data.kind))
+-    _put_text(dst, ",\"lr\":" + schema_float_repr(data.scalars[0]))
++    _put_text(dst, ",\"lr\":" + schema_float_repr(data.scalars[0] * 2.0))  # SABOTAGE lm2: the state's lr written doubled
+     _put_text(dst, ",\"max_norm\":" + schema_float_repr(data.scalars[7]))
+     _put_text(dst, ",\"momentum\":" + schema_float_repr(data.scalars[5]))
+     _put_text(dst, ",\"nesterov\":" + String("true" if data.nesterov != 0 else "false"))

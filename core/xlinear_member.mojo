@@ -184,6 +184,7 @@ from x_linear.door_run import (
     ALGO_RIDGE, xl_run_block, XlRidgeCvRequest, xl_ridge_out, xl_ridge_singular, xl_ridge_cv_plain_run,
     xl_ridge_cv_kfold_run, XlFitRequest, XlDecisionRequest, xl_fit_run, xl_huber_fit_run, xl_decision_run, xl_r2_run, xl_lbfgs_work,
     XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
+    xl_bayes_sigma_run,
 )
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
 from core.member_abi import MEMBER_CODES_ADMITTED
@@ -226,6 +227,10 @@ comptime XL_MEMBER_BLOCK_OUTLIERS = MEMBER_BLOCK_FAMILY
 comptime XL_MEMBER_BLOCK_SIGMA = MEMBER_BLOCK_FAMILY + 8
 comptime XL_MEMBER_BLOCK_X_OFFSET = MEMBER_BLOCK_FAMILY + 9
 comptime XL_MEMBER_BLOCK_FACTOR = MEMBER_BLOCK_FAMILY + 10
+# Lane lack-b2 (by name only, never a saved block): BayesianRidge's sigma_ (d x d float32, formed from the factor on
+# its first read) and the posterior kinds' X_scale_ (1 x d float32 ones)
+comptime XL_MEMBER_BLOCK_BAYES_SIGMA = MEMBER_BLOCK_FAMILY + 11
+comptime XL_MEMBER_BLOCK_X_SCALE = MEMBER_BLOCK_FAMILY + 12
 # Family flag of a classifier kind's PREDICT / DECISION / PREDICT_PROBA /
 # SCORE and of ARDRegression's PREDICT_STD (lane R2-LIN; 2^48: a family-local bit, not core/sgd_member.mojo's
 # SGD_MEMBER_VIEWS_READ 2^47, since one public door sets both): the caller
@@ -340,6 +345,12 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     var offset: List[Float32]
     var kept: List[Int32]
     var dk: Int
+    # Lane lack-b2: BayesianRidge's sigma_ (d x d, formed from the factor on its first read, as the old public
+    # property formed it: x_linear/door_run.mojo `xl_bayes_sigma_run`) and the posterior kinds' X_scale_ (d ones, as
+    # the old PACK wrote them); export blocks XL_MEMBER_BLOCK_BAYES_SIGMA / XL_MEMBER_BLOCK_X_SCALE, by name only.
+    # Emptied by `forget` and whenever the factor changes (a fit, an import).
+    var bayes_sigma: List[Float32]
+    var x_scale: List[Float32]
     # THE SPLITTER CV (lane mf-split5): the fold count of the last fit (the
     # rows of mse_path_ / scores_; a splitter's is the fit's), and the FIT
     # NOTICES (core/member_notices.mojo: RidgeCV's undefined split R^2).
@@ -368,6 +379,8 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
         self.offset = List[Float32]()
         self.kept = List[Int32]()
         self.dk = 0
+        self.bayes_sigma = List[Float32]()
+        self.x_scale = List[Float32]()
         self.cv_folds = 0
         self.notices = List[Float64]()
 
@@ -390,6 +403,8 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
         self.offset = List[Float32]()
         self.kept = List[Int32]()
         self.dk = 0
+        self.bayes_sigma = List[Float32]()
+        self.x_scale = List[Float32]()
         self.cv_folds = 0
         self.notices = List[Float64]()
 
@@ -1293,6 +1308,7 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
         # the posterior (x_linear/bayes_words.mojo): the factor V | ev (one
         # O(d^2) copy; sigma_ is never formed here), X_offset_
         slot[].factor = List[Float32](length=d * d + d, fill=0.0)
+        slot[].bayes_sigma = List[Float32]()  # lane lack-b2: re-formed from this factor on its next read
         if d > 0:
             unsafe_memcpy(dest=slot[].factor.unsafe_ptr(), src=result.unsafe_ptr() + bayes_v_at(d), count=d * d + d)
         _keep_posterior(slot, result, 0, 0, bayes_offset_at(d), d)
@@ -1558,6 +1574,26 @@ def _export(slot: _SlotP, call: _CallP) raises:
         if block < 0 or block >= count:
             raise Error("member ABI: this " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         block = names[block]
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and _has_posterior(slot) and (
+            (block == XL_MEMBER_BLOCK_BAYES_SIGMA and _kind(slot) == XL_MEMBER_BAYES) or block == XL_MEMBER_BLOCK_X_SCALE):
+        # lane lack-b2: the attributes the old PACK / property formed (by name only): once per state, then a view
+        var d = slot[].features
+        if block == XL_MEMBER_BLOCK_X_SCALE:
+            if len(slot[].x_scale) != d:
+                slot[].x_scale = List[Float32](length=d, fill=Float32(1.0))
+            call[].dst = MemberMatrix(Int(slot[].x_scale.unsafe_ptr()), 1, d)
+        else:
+            if len(slot[].bayes_sigma) != d * d:
+                # sigma_ = V diag(1 / (alpha_ ev + lambda_)) V' from the factor (V d x d, then ev d) and the scalars
+                # [intercept, alpha_, lambda_, n_iter]: the property's own RUN, parallel over the cells
+                slot[].bayes_sigma = List[Float32](length=d * d, fill=Float32(0))
+                var v = Int(slot[].factor.unsafe_ptr())
+                xl_bayes_sigma_run(v, v + 4 * d * d, d, slot[].scalars[1], slot[].scalars[2],
+                    Int(slot[].bayes_sigma.unsafe_ptr()))
+            call[].dst = MemberMatrix(Int(slot[].bayes_sigma.unsafe_ptr()), d, d)
+        call[].block = block
+        call[].out_cols = count
+        return
     var held = False
     for i in range(count):  # driver-loop: over the state's few block names
         held = held or names[i] == block
@@ -1741,6 +1777,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             if call[].x.rows != call[].x.cols + 1:
                 raise Error("member ABI: the " + _name(slot) + " factor block is (d + 1) x d float32 words")
             slot[].factor = words^
+            slot[].bayes_sigma = List[Float32]()  # lane lack-b2: re-formed from this factor on its next read
             slot[].dk = call[].x.cols
         else:
             slot[].record = words^

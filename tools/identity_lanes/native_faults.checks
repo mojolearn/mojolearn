@@ -540,3 +540,185 @@ checks/native_tests/sequential_describe_check.mojo	autograd/sabotage/seq_triple_
 # faults-nn2a-layer-norm-weight: sequence/nn_layer_member.mojo:203 nn_layer_norm_new fills the weight with 2 (both columns); LayerNorm (forward, backward, weight)
 # C smoke: capi/tests/smoke_p3nn2a.h nn2a_layer_norm_case does not catch it (row means stay 0, the bias gradient is the rows' sum); the core verify lane of LayerNorm (forward digest) does
 checks/native_tests/sequential_describe_check.mojo	sequence/sabotage/layer_norm_weight.patch
+# ---- misc-b (lane misc-b, 2026-12-07: digest served through C, check and recipe in core)
+# faults-misc-b-digest-rank: core/runtime_fn_entry.mojo:209 runtime_digest_array hashes a (n,) array as (n, 1) (both columns); digest
+# C smoke: function_conformance_misc_b.json digest cases succeed either way (no stored digest); the native check catches it
+checks/native_tests/runtime_misc_b.mojo	core/sabotage/misc_b_digest_rank.patch
+# faults-misc-b-verdict-shape: core/runtime_fn_entry.mojo:432 runtime_outputs_digest leaves the shape out (both columns); check, check_verdict
+# C smoke: smoke_misc_b.h's check compares one shape on both sides, so it does not catch it; the native check does
+checks/native_tests/runtime_misc_b.mojo	core/sabotage/misc_b_verdict_shape.patch
+# ---- p1c cross_vendor (lane P1c, 2026-12-07: the C library's cross_vendor functions and its CROSS_VENDOR members)
+# p1c-fold-skip-last: core/cross_vendor_fn_entry.mojo:170 `_fold` folds every gradient but the last (both columns);
+# ordered_fold, fold_pair. Caught by cross_vendor_c_check cases 0 and 1 (1.75 -> 1.5; 14 -> 11). C smoke:
+# function_conformance_p1c.json ordered_fold cases 1-3 and fold_pair case 1 catch it (exact expectations).
+checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_fold_skip_last.patch
+# p1c-state-hash-order: core/cross_vendor_fn_entry.mojo:191 `_state_hash` hashes m before parameters; state_hash.
+# Caught by cross_vendor_c_check case 3 (FIPS 180-2 B.2 digest). C smoke: function_conformance_p1c.json state_hash
+# case 1 catches it.
+checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_state_hash_order.patch
+# p1c-rate-step: core/cross_vendor_member.mojo:912 LearningRateTable.__call__ reads the next step's rate;
+# LearningRateTable. Caught by cross_vendor_c_check case 5 (step 11: 0.1 instead of 0.25). C smoke: smoke_p1c.h
+# p1c_rates catches it.
+checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_rate_step.patch
+# p1c-feed-shard: core/cross_vendor_member.mojo:535 BatchFeed.__call__ returns the next shard's batch; BatchFeed.
+# Caught by cross_vendor_c_check case 6 ([9, 10, 11] for shard 0; shard 1 refused). C smoke: smoke_p1c.h p1c_feed
+# catches it.
+checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_feed_shard.patch
+# ---- sparse (lane sparse, 2026-12-07: the core's one sparse admission, core/sparse_admit.mojo; every sparse X of the
+# C library's members and functions passes it)
+# faults-sparse-index-shift: core/sparse_admit.mojo:212 `_index32_of` adds the one-based shift instead of taking it
+# off (both columns: host admission); caught by core/tests/sparse_admit_suite.mojo forms_case (the one-based int64
+# CSR's words). C smoke: smoke_sparse.h gives no one-based X (not caught there)
+core/tests/core_member_smoke.mojo	core/sabotage/sparse_index_shift.patch
+# faults-sparse-densify-overwrite: core/sparse_admit.mojo:560 `_scatter` stores a repeated entry over the previous one
+# instead of adding it (both columns: host densify); caught by sparse_admit_suite densify_case (5 summed) and by
+# smoke_sparse.h's PCA(whiten=True) COO case (components_ of a matrix whose (5, 3) is 3, not 5)
+core/tests/core_member_smoke.mojo	core/sabotage/sparse_densify_overwrite.patch
+# ---- p1a-parallel-classical (lane P1a MULTI-GPU-CLASSICAL, 2026-12-07): the drivers' own arithmetic in
+# core/parallel_classical_plan.mojo (the members they run keep their own families' arms; the resampling functions run
+# the resample entry, whose arms are its family's; fit_arima / fit_exponential_smoothing add no arithmetic)
+# faults-p1a-rbf-block-end: core/parallel_classical_plan.mojo:44 pc_rbf_block_plan ends each row block one row early (both
+# columns build it; the GPU column's transform_rbf_sampler uses it: the last row of each block is never written)
+# caught by test_rbf_blocks_follow_shard_bounds (word 1 is 2, expected 3). C smoke: none (the estimator cases of
+# capi/tests/function_estimator_cases_p1a.json catch it on a GPU library once replayed: rows 2 and 5 differ)
+checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_rbf_block_end.patch
+# faults-p1a-rbf-block-slot: core/parallel_classical_plan.mojo:45 pc_rbf_block_plan sends block r to slot r + 1 (both
+# columns build it); caught by test_rbf_blocks_follow_shard_bounds (word 2 is 1, expected 0). Placement only: the
+# output bits do not move by design (each row a function of its own row), so no smoke catches it
+checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_rbf_block_slot.patch
+# faults-p1a-devices-fraction: core/parallel_classical_plan.mojo:22 pc_devices_admit truncates a fractional index instead
+# of refusing it (every parallel_classical function); caught by test_devices_refused_in_the_pool_words (a fraction).
+# C smoke: none (the reader's element_text refuses a fraction first on the C path)
+checks/native_tests/parallel_classical_check.mojo	core/sabotage/p1a_devices_fraction.patch
+# ---- lm3 (lane LM3, 2026-12-07: the Hugging Face model functions and family 72 LM_CAUSAL in core)
+# faults-lm3-plan-head-dim: transformer/hf_config_plan.mojo:401 `_config_transformer` plan.head_dim one too large (both
+# columns; host work by nature); models.plan_for (and the Python door's planner, the same body). Caught by
+# hf_plan_for_check case 0 (head_dim 4). C smoke: function_conformance_lm3.json's first plan_for case is the core
+# verify's lane of models.plan_for: its digest moves (caught at the release's verify).
+checks/native_tests/hf_plan_for_check.mojo	transformer/sabotage/lm3_plan_head_dim.patch
+# faults-lm3-safetensors-data-start: transformer/safetensors_core.mojo:170 `st_file_open` data section four bytes late
+# (both columns); SafetensorsFile, Checkpoint (read). Caught by safetensors_core_check cases 1-5, 7, 8. C smoke:
+# smoke_p3lm3.h's read('b') / read('c') / Checkpoint.read('a') values (caught).
+checks/native_tests/safetensors_core_check.mojo	transformer/sabotage/lm3_safetensors_data_start.patch
+# ---- nn2b (lane NN2b OPTIM-FN, 2026-12-07: the training functions through the C function call, training/fn_entry_nn2b.mojo)
+# faults-nn2b-rms-forward-mean: training/host/samba_ops_oracle.mojo:221 host_samba_rms_norm_forward counts the mean square
+# twice (host column); training.rms_norm_forward (and the primitive table's RMS operation every host caller reaches)
+# C smoke: function_conformance_nn2b.json training.rms_norm_forward case ([2, 3] becomes [2, 3] / sqrt(2): caught)
+checks/native_tests/training_primitives.mojo	training/sabotage/nn2b_rms_forward_mean.patch	# column: cpu
+# faults-nn2b-ce-mean-divisor: training/checks/loss_contract.mojo:168 ce_divisor's MEAN divides by count + 1 (every column);
+# cross_entropy (mean), the session and Sequential losses that share the one divisor
+# C smoke: function_conformance_nn2b.json cross_entropy case (log 2 becomes log 2 / 2: caught)
+checks/native_tests/oracle_training.mojo	training/sabotage/nn2b_ce_mean_divisor.patch
+# faults-nn2b-residual-add: training/residual_dropout_host.mojo:30 the residual minus the dropped values (host column);
+# training.residual_dropout
+# C smoke: function_conformance_nn2b.json training.residual_dropout case ([11, 22] becomes [9, 18]: caught)
+checks/native_tests/oracle_residual_dropout.mojo	training/sabotage/nn2b_residual_add.patch	# column: cpu
+# faults-nn2b-accumulate-left-twice: training/host/samba_ops_oracle.mojo:429 host_samba_accumulate counts the left leaf
+# twice (host column); training.accumulate_grads
+# C smoke: function_conformance_nn2b.json training.accumulate_grads case ([4, 6] becomes [5, 8]: caught)
+checks/native_tests/training_primitives.mojo	training/sabotage/nn2b_accumulate_left_twice.patch	# column: cpu
+# layer_norm_forward / layer_norm_backward: the LayerNorm statistics arm is sequence/checks/sabotage/
+# seam_5515_layernorm_stats.patch (tools/identity_lanes/sequence.checks); C smoke: function_conformance_nn2b.json
+# layer_norm_forward / layer_norm_backward cases reach the same layer_norm_impl.
+# faults-nn2b-kaiming-bound: core/generator_draw_run.mojo:112 generator_kaiming_uniform_bound over 3.5 / fan_in (every
+# column); training.Generator.kaiming_uniform (the C member and the Python door share the RUN)
+# C smoke: smoke_p3nn2b.h draws uniform only (would not catch); the driver's scale cases do
+checks/native_tests/oracle_generator.mojo	training/sabotage/nn2b_kaiming_bound.patch
+# faults-nn2b-step-exponent: sequence/lr_table.mojo:214 pow_values one decay further (every column); StepLR,
+# ExponentialLR (and every lr_schedule that is one of them)
+# C smoke: smoke_p3nn2b.h StepLR.lr_at(1) (0.1 becomes 0.01: caught)
+checks/native_tests/lr_schedule_check.mojo	training/sabotage/nn2b_step_exponent.patch
+# ---- lm1 (lane LM1, 2026-12-07: the LM_TOKENIZER family 70 and the lm_corpus functions through the C library)
+# faults-lm1-utf8-replace: tokenizer/tokenizer_text.mojo:93 errors='replace' writes U+FFFE for U+FFFD (every column);
+# BpeTokenizer.decode / decode_batch. Caught by test_utf8_replace. C smoke: capi/tests/smoke_p3lm1.h decode([255],
+# 'replace') catches it.
+checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_utf8_replace.patch
+# faults-lm1-step-base: tokenizer/tokenizer_member.mojo:1265 tok_step_base one id late (every column); TokenBatches.ids /
+# prefetch. Caught by test_step_base. C smoke: smoke_p3lm1.h ids(1) / prefetch(0, 2) catch it.
+checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_step_base.patch
+# faults-lm1-expected-vocabulary: tokenizer/tokenizer_member.mojo:1220 a checkpoint state's nested data_schedule is not
+# read; lm_corpus.require_vocabulary / tokenizer_for (the function family). Caught by test_expected_vocabulary. C smoke:
+# none (the smoke's records are data schedules, read the same either way).
+checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_expected_vocabulary.patch
+# ---- lane misc-a (2026-12-07): the pure steps of the cross-validation tools' and host model functions' entries
+# misca-group-order-inverse: core/msel_group_order.mojo:55 msel_group_order writes each row's position reversed
+# (both columns: host code); permutation_test_score with groups (its permuted targets' within-group draws read it).
+# C smoke: none (a tool case needs an estimator state: misc-a-RESULT.md WIRING W-VERIFY-1)
+checks/native_tests/misca_check.mojo	core/sabotage/misca_group_order_inverse.patch
+# misca-host-file-first-byte: core/host_file_read.mojo:15 host_file_bytes drops the file's first byte (both columns);
+# host_model, host_predict, host_predict_proba (a saved model's ZIP then fails to parse).
+# C smoke: function_conformance_misca.json's host cases are refusals of a missing file (not caught there)
+checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.patch
+# ---- lane LM2 (2026-12-07): the LM_BYTE family (SmallByteLanguageModelTrainer / LanguageModelTrainer,
+# LanguageModelInference, ByteLanguageModelConfig / LanguageModelConfig) served through C
+# lm2-config-text-lr: training/byte_lm_checkpoint_codec.mojo:568 byte_config_text writes the state's lr doubled (both
+# columns: the state text, the JSON checkpoint, export_state's `state` field and the binary archive's header); the
+# trainer's export_state, checkpoints and restores
+# C smoke: capi/tests/smoke_p3lm2.h's model file round trip (a doubled lr changes the continued step) and the core
+# verify's SmallByteLanguageModelTrainer lane (export_state's digest) both catch it
+training/checks/byte_lm_codec_check.mojo	training/sabotage/byte_lm_config_text_lr.patch
+# ---- lane NN1 (2026-12-07): the session's per-operation admission in core (autograd/session_op_admit.mojo)
+# faults-nn1-linear-relu-code: autograd/session_op_admit.mojo:1700 session_eager maps linear's activation 'relu' to the
+# sigmoid code (2), so the first layer of the oracle network squashes instead of rectifying (both columns: admission is
+# host code); Session.linear through C (and every C eager op shares the dispatch)
+# C smoke: capi/tests/smoke_p3nn1.h predict_relu and sgd_relu against checks/oracle_fixtures/blocks/Sequential.oracle
+# catch it
+checks/native_tests/session_admit_check.mojo	autograd/sabotage/nn1_linear_relu_code.patch
+# ---- nn3 (lane NN3, 2026-12-07): the NN_BLOCK family (65), Mamba1/2/3 and Transformer blocks through the C library
+# faults-nn3-decode-row-shift: mamba/nn_block_member.mojo:1409 `_session_decode` copies the next token's rows into the
+# step input (both columns); Mamba1/2/3DecodeSession.decode, TransformerDecodeSession.decode
+# C smoke: capi/tests/smoke_p3nn3.h nn3_property (decode == prefill, identical) catches it
+checks/native_tests/nn_block_member_check.mojo	mamba/sabotage/nn3_decode_row_shift.patch
+# ---- p1b (lane P1b MULTI-GPU-REST, 2026-12-07): the multi-GPU drivers in core (core/parallel_drive.mojo). Driver
+# checks/native_tests/parallel_drive_check.mojo (host column: the merges and the device admission every function and
+# holder of parallel_ensemble, parallel_forecasting, parallel_gaussian_process, parallel_graph, parallel_preprocessing,
+# parallel_model_selection, ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors and DistributedIVFIndex
+# runs).
+# faults-p1b-forest-rebase: core/parallel_drive.mojo par_rebase_offsets, every later tree range's offsets one node
+# short; parallel_ensemble.fit_forest. Check: "par_rebase_offsets" [0, 3, 7, 12]. C smoke: smoke_p1b.h p1b_forest
+# (a 4-tree forest of two ranges against a plain fit) catches it.
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_forest_rebase.patch
+# faults-p1b-scaler-gather: core/parallel_drive.mojo par_gather_cols ignores the block's first column; fit_scaler's
+# column blocks. Check: "par_gather_cols" [1, 2, 5, 6, 9, 10]. C smoke: smoke_p1b.h p1b_scalers catches it.
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_scaler_gather.patch
+# faults-p1b-row-blocks: core/parallel_drive.mojo par_shards rounds the even split down; the holders' row blocks and
+# last_shards_, transform_scaler, predict_gaussian_process_classifier. Check: "par_shards(10, none, 3)". C smoke:
+# none (the answers do not depend on the cut: only last_shards_ moves).
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_row_blocks.patch
+# faults-p1b-devices: core/parallel_drive.mojo par_devices adds one to every index; every function's devices=.
+# Check: "par_devices([0, 2])". C smoke: smoke_p1b.h (devices=(0,) becomes (1,): refused or a missing device on a
+# one-device box).
+checks/native_tests/parallel_drive_check.mojo	core/sabotage/p1b_devices.patch
+# ---- causal member (lane causal, E3a META-CAUSAL, 2026-12-07): the CAUSAL member family through the C library
+# (causal/causal_member.mojo, reached by the C library's route row and by core/meta_admit_causal.mojo's admission).
+# Driver checks/native_tests/causal_member_check.mojo makes each class as the C library makes it by name and checks
+# hand-derived values; each arm changes one step of the member's own sequence (the bodies it calls are the doors',
+# whose arms are causal/sabotage/*.patch above this block's lanes in tools/identity_lanes/causal.py).
+# faults-causal-member-propensity-intercept: causal/causal_member.mojo `_propensity_keep_fit` intercept_ + 0.5 (both
+# columns); LogisticRegressionPropensityModel, compute_propensity_score's model. Caught by test_propensity_intercept.
+# C smoke: smoke_causal.h csl_propensity (scores read the fitted words, not intercept_: not caught there); the core
+# verify's LogisticRegressionPropensityModel lane (its digest covers intercept_) catches it.
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_propensity_intercept.patch
+# faults-causal-member-ipw-clip: causal/causal_member.mojo `_ipw_fit` scores clipped to [lo, lo] (host and device
+# lines); IPWEstimator. Caught by test_ipw_horvitz_thompson (every weight 1000, the effect far from 3). C smoke:
+# smoke_causal.h csl_ipw uses Hajek weights, which a constant score per arm leaves unchanged (not caught there).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_ipw_clip.patch
+# faults-causal-member-dr-intercept: causal/causal_member.mojo `_dr_fit` intercept_ of a fit without X one off the
+# ATE (both columns); DRLearner. Caught by test_dr_intercept_without_x. C smoke: not caught (csl_dr fits with X).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_dr_intercept.patch
+# faults-causal-member-match-sides: causal/causal_member.mojo `_match_call` the pairs' treated and control sides
+# swapped (host and device lines); NearestNeighborMatch.match / estimate_att. Caught by test_match_pairs. C smoke:
+# smoke_causal.h csl_match_oracle catches it (the sorted codes treated * N + control move).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_match_sides.patch
+# faults-causal-member-s-kind: causal/causal_member.mojo `_meta_kind` SLearner fitted as a T-learner (both columns);
+# SLearner. Caught by test_s_learner_coef_row (two rows of d + 1 words, not one of d + 2). C smoke: smoke_causal.h
+# csl_meta's S-learner effect (2 on every row) likely still holds: not relied on.
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_s_kind.patch
+# faults-causal-member-meta-features: causal/causal_member.mojo `_meta_fit` n_features_in_ one too many (both
+# columns); SLearner, TLearner, XLearner. Caught by test_t_learner_effect (n_features_in_ 2, and effect(X) refused
+# for its width). C smoke: smoke_causal.h csl_meta's effect calls are refused (caught).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_meta_features.patch
+# faults-causal-member-x-kind: causal/causal_member.mojo `_meta_kind` XLearner fitted as a T-learner (both columns);
+# XLearner. Caught by test_x_learner_coef_rows (two rows, not five). C smoke: smoke_causal.h csl_meta checks
+# XLearner.models_coef_'s ten words (caught).
+checks/native_tests/causal_member_check.mojo	causal/sabotage/member_x_kind.patch

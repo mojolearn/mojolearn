@@ -1,0 +1,139 @@
+{
+  "family": "PARALLEL",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the four holder classes of the multi-GPU modules, bindings/mojolearn/parallel_ensemble.py ParallelForestPredictor :209, parallel_neighbors.py ParallelQueries :55, parallel_neighbors_reference.py ReferenceShardedNeighbors :35, parallel_ivf.py DistributedIVFIndex :40; their old doors bindings/parallel_public_native_door.mojo `_predictor` and bindings/parallel_shard_native_door.mojo `_holder_init` / `_parallel_queries` / `_reference_query` / `_ivf_from_index` / `_ivf_search`. THE ONE BODY: core/parallel_member.mojo (`parallel_member_v1`; its module note gives every word and block) over core/parallel_drive.mojo. NEW WORDS (every estimator of the family): [0] kind (1 ParallelForestPredictor, 2 ParallelQueries, 3 ReferenceShardedNeighbors, 4 DistributedIVFIndex); [1] rows_per_shard / query_rows_per_shard; [2] reference_rows_per_shard (0: None); [3] the devices' count, the indices after the four words (count_tail). The wrapped estimator (`estimator`, DistributedIVFIndex's `index`) is a state handle in the state's named values, read once right after NEW by `parallel_member_attach` (the construction's hook; WIRING of p1b-RESULT.md). close() is the runtime's free; a context manager is each adapter's idiom over it.",
+  "estimators": [
+    {
+      "name": "ParallelForestPredictor",
+      "kind": 1,
+      "role": "spec",
+      "python": "bindings/mojolearn/parallel_ensemble.py",
+      "modules": ["parallel_ensemble"],
+      "doc": "Predict with a fitted forest whose trees are held across several GPUs. The forest is copied when the predictor is created; later changes to the estimator do not affect it.",
+      "signature": ["estimator", "*", "devices"],
+      "words": 4,
+      "fixed": {"0": 1},
+      "conformance_verify": {"none": "Its estimator must be a FITTED forest state and the verify's makes are not fitted, so the core verify has no lane for it."},
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "roles": ["classifier", "regressor"], "role_text": "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "fitted": "prefit",
+         "kind_texts": ["TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: ParallelForestPredictor requires a mojolearn RandomForest or ExtraTrees estimator"],
+         "stage": "construct", "value": "estimator", "doc": "A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' in the identical numeric mode (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0, 1], "pack": {"count_tail": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices, at most 64."}
+      ],
+      "methods": [
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "note": "the copy's own predict (labels of a classifier, decoded by the copy's call; values of a regressor), its dtype the copy's OUTPUTS answer (core/parallel_member.mojo `_outputs`)"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."},
+        {"name": "n_estimators_", "block": "FAMILY+4", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (classifiers only)."}
+      ]
+    },
+    {
+      "name": "ParallelQueries",
+      "kind": 2,
+      "role": "spec",
+      "python": "bindings/mojolearn/parallel_neighbors.py",
+      "modules": ["parallel_neighbors"],
+      "doc": "Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own.",
+      "signature": ["estimator", "*", "devices", "rows_per_shard"],
+      "words": 4,
+      "fixed": {"0": 2},
+      "conformance_verify": {"none": "Its estimator must be a FITTED neighbors or density state at the query and the verify's makes are not fitted, so the core verify has no lane for it."},
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null,
+         "kind_texts": ["TypeError: parallel queries require an exact neighbors or KernelDensity estimator", "TypeError: parallel queries require an exact neighbors or KernelDensity estimator", "TypeError: parallel queries require an exact neighbors or KernelDensity estimator", "TypeError: parallel queries require an exact neighbors or KernelDensity estimator", "TypeError: parallel queries require an exact neighbors or KernelDensity estimator"],
+         "stage": "construct", "value": "estimator", "doc": "A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in the identical numeric mode (its state handle, kept alive by the holder)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"count_tail": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices; each answers row blocks."},
+        {"name": "rows_per_shard", "type": "number", "default": 128, "pack": {"word": 1}, "kind_texts": ["", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer", "ValueError: rows_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: rows_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Number of query rows sent to a device at a time."}
+      ],
+      "methods": [
+        {"name": "query", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+         "params": [
+           {"name": "method", "type": "enum", "default": null, "none": 0, "int_code": true, "pack": {"option": 0},
+            "spellings": {"kneighbors": 1, "radius_neighbors": 2, "predict": 3, "predict_proba": 4, "score_samples": 5},
+            "enum_text": "ValueError: unsupported parallel query method: {str}",
+            "kind_texts": ["TypeError: query method must be an ordinary string", "TypeError: query method must be an ordinary string", "TypeError: query method must be an ordinary string", "", ""],
+            "stage": "call", "value": "str|None", "doc": "'kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples'; None: the first method the estimator supports in that order."},
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 1}, "kwarg": true, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "stage": "call", "value": "int|None", "doc": "kneighbors' number of neighbors; None uses the estimator's."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 2}, "kwarg": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "kneighbors: also return the distances."}
+         ],
+         "outputs": [
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "kneighbors: the distances, rows x n_neighbors, nearest first."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "positions": true, "doc": "kneighbors: the fitted rows' indices, rows x n_neighbors."},
+           {"name": "values", "kind": "data", "dtype": "F64", "block": "FAMILY+2", "rank": "call", "doc": "predict / predict_proba / score_samples: the estimator's answer for each row."}
+         ],
+         "note": "Python's query(X=None, method=None, **kwargs) returns what the estimator's method returns; the C form is a RESULT whose fields are the method's (core/parallel_member.mojo `_query`). radius_neighbors' ragged rows are refused in words (lane RESULT: still not served)."}
+      ],
+      "attributes": [
+        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I64", "doc": "One row per block of the last query: its first row, its end row and its device."}
+      ]
+    },
+    {
+      "name": "ReferenceShardedNeighbors",
+      "kind": 3,
+      "role": "spec",
+      "python": "bindings/mojolearn/parallel_neighbors_reference.py",
+      "modules": ["parallel_neighbors_reference"],
+      "doc": "Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator with the work split across GPUs; the answers are the estimator's own.",
+      "signature": ["estimator", "*", "devices", "reference_rows_per_shard", "query_rows_per_shard"],
+      "words": 4,
+      "fixed": {"0": 3},
+      "conformance_verify": {"none": "Its estimator must be a FITTED k-NN state at the query and the verify's makes are not fitted, so the core verify has no lane for it."},
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null,
+         "kind_texts": ["TypeError: reference shards require a brute-force KNN estimator", "TypeError: reference shards require a brute-force KNN estimator", "TypeError: reference shards require a brute-force KNN estimator", "TypeError: reference shards require a brute-force KNN estimator", "TypeError: reference shards require a brute-force KNN estimator"],
+         "stage": "construct", "value": "estimator", "doc": "A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the identical numeric mode (its state handle, kept alive by the holder)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"count_tail": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices."},
+        {"name": "reference_rows_per_shard", "type": "number", "default": null, "none": 0, "pack": {"word": 2}, "kind_texts": ["", "ValueError: reference_rows_per_shard must be a positive integer", "ValueError: reference_rows_per_shard must be a positive integer", "ValueError: reference_rows_per_shard must be a positive integer", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: reference_rows_per_shard must be a positive integer"}, "stage": "construct", "value": "int|None", "doc": "Reference rows per block (admitted; see the family's source: the C library splits the queries, not the reference set)."},
+        {"name": "query_rows_per_shard", "type": "number", "default": 128, "pack": {"word": 1}, "kind_texts": ["", "ValueError: query_rows_per_shard must be a positive integer", "ValueError: query_rows_per_shard must be a positive integer", "ValueError: query_rows_per_shard must be a positive integer", "ValueError: query_rows_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: query_rows_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Number of query rows answered per block."}
+      ],
+      "methods": [
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first (may be omitted when return_distance is False)."},
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
+         ],
+         "params": [
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "stage": "call", "value": "int|None", "doc": "Number of neighbors; None uses the estimator's n_neighbors."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Also return the distances."}
+         ]},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "note": "the estimator's predict (labels of a classifier, values of a regressor), its dtype the estimator's OUTPUTS answer"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+      ],
+      "attributes": [
+        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I64", "doc": "One row per block of the last call: its first row, its end row and its device."}
+      ]
+    },
+    {
+      "name": "DistributedIVFIndex",
+      "kind": 4,
+      "role": "spec",
+      "python": "bindings/mojolearn/parallel_ivf.py",
+      "modules": ["parallel_ivf"],
+      "doc": "Search a fitted IVF index with the queries spread over the GPUs; DistributedIVFIndex.from_index(index, devices=(0, 1)) keeps the index's coarse quantizer and probes, so the answers are the index's own.",
+      "signature": ["*", "index", "devices"],
+      "added_at_import": ["index", "devices"],
+      "words": 4,
+      "fixed": {"0": 4},
+      "conformance_verify": {"none": "Its index must be a FITTED IVFIndex state and the verify's makes are not fitted, so the core verify has no lane for it."},
+      "params": [
+        {"name": "index", "type": "estimator", "required": true, "default": null, "fitted": "prefit",
+         "kind_texts": ["TypeError: from_index requires a fitted mojolearn IVFIndex", "TypeError: from_index requires a fitted mojolearn IVFIndex", "TypeError: from_index requires a fitted mojolearn IVFIndex", "TypeError: from_index requires a fitted mojolearn IVFIndex", "TypeError: from_index requires a fitted mojolearn IVFIndex"],
+         "stage": "construct", "value": "estimator", "doc": "The fitted IVFIndex (its state handle): from_index's index, copied when the holder is made."},
+        {"name": "devices", "type": "int_list", "default": [0, 1], "pack": {"count_tail": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "from_index's distinct device indices."}
+      ],
+      "methods": [
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+         "note": "Python names X `queries`; the index's own search (its n_neighbors and n_probes) over row blocks (core/parallel_member.mojo `_ivf_search`)",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distances, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf."},
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "The original row ids, -1 where padded."}
+         ]}
+      ],
+      "attributes": []
+    }
+  ]
+}

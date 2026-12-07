@@ -901,7 +901,7 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 | linalg.to_bf16 | FN | _linalg_impl.py:308 | lowbit.Int8Weight | CU | lowbit.py:64 |
 | linalg.from_bf16 | FN | _linalg_impl.py:324 | lowbit.pack | FN | lowbit.py:163 |
 | linalg.quantize_int8 | FN | _linalg_impl.py:355 | lowbit.unpack | FN | lowbit.py:184 |
-| linalg.dequantize_int8 | FN | _linalg_impl.py:375 | lowbit.materialize | FN | lowbit.py:205 (an alias of a function) |
+| linalg.dequantize_int8 | FN | _linalg_impl.py:375 | lowbit.materialize | FN | lowbit.py:184 (`materialize = unpack`, lowbit.py:205: the def of unpack) |
 | linalg.PROFILE_BF16 | CONST | _linalg_impl.py:106 | lowbit.format_of | FN | lowbit.py:96 |
 | linalg.PROFILE_INT8 | CONST | _linalg_impl.py:107 | lowbit.is_packed | FN | lowbit.py:91 |
 | linalg.matmul_int15 | FN | _linalg_impl.py:471 | lowbit.pack_one | FN | lowbit.py:124 |
@@ -1018,11 +1018,11 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 
 **GPK** (6, CU: kernel values the GP estimators take as `kernel=`; c_refuse_unless_default today, gp.json:34, :152)
 
-| public name | Python definition | public name | Python definition |
-|---|---|---|---|
-| ConstantKernel | _gp_impl.py:170 | WhiteKernel | _gp_impl.py:206 |
-| Matern | _gp_impl.py:284 | TanimotoKernel | _gp_impl.py:329 |
-| RBF | _gp_impl.py:244 | MinMaxKernel | _gp_impl.py:388 |
+| public name | kind | Python definition | public name | kind | Python definition |
+|---|---|---|---|---|---|
+| ConstantKernel | CU | _gp_impl.py:170 | WhiteKernel | CU | _gp_impl.py:206 |
+| Matern | CU | _gp_impl.py:284 | TanimotoKernel | CU | _gp_impl.py:329 |
+| RBF | CU | _gp_impl.py:244 | MinMaxKernel | CU | _gp_impl.py:388 |
 
 **GBDTX** (22; ensemble.py)
 

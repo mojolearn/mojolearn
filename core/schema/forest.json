@@ -646,9 +646,12 @@
           "op": "SCORE",
           "inputs": [
             "X:F32[n,d]",
-            "y:labels[n]"
+            "y:labels[n]",
+            "sample_weight:F32[n]?"
           ],
-          "output": "F64"
+          "output": "F64",
+          "score": "member_or_accuracy",
+          "note": "lane lack-a: Python's score(X, y, sample_weight=None) (scikit-learn's ClassifierMixin.score, bindings/mojolearn/_forest_protocol.py): without sample_weight the member's own SCORE (core/forest_member_run.mojo _score, its resident fold path), with it the core's PREDICT then weighted accuracy (core/member_host_door.mojo _score_composed): the member publishes no weighted score"
         },
         {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]", "positions": true,"note": "lane M-TREES: leaf ids, rows x trees: core/forest_member_run.mojo FM_QUERY_APPLY (MEMBER_BLOCK_FAMILY + 12), the door's `forest_auxiliary` body (XT_FOREST_AUXILIARY over the x_trees glue entry the route names third: the Forest route row's third is a SHARED NEED of lane M-TREES for W1); bindings/mojolearn/_forest_protocol.py `apply`"},
         {"name": "staged_predict", "op": "PREDICT", "query": 77, "inputs": ["X:F32[n,d]"], "outputs": [{"name": "staged", "dtype": "F32", "shape": "[n,t*o]", "doc": "The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order."}], "note": "lane M-TREES: FM_QUERY_STAGED (MEMBER_BLOCK_FAMILY + 13); bindings/mojolearn/_forest_protocol.py `staged_predict`"},

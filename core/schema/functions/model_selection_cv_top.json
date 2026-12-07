@@ -1,0 +1,36 @@
+{
+  "module": "",
+  "source": "lane misc-a (2026-12-07): cross_val_score, the one cross-validation tool the old package lays out at its top level (bindings/mojolearn/__init__.py; model_selection.py:252). Its entry, request words and C forms are its five siblings' (core/schema/functions/model_selection_cv.json; core/msel_cv_entry.mojo operation 0).",
+  "functions": [
+    {
+      "name": "cross_val_score", "python": "bindings/mojolearn/model_selection.py",
+      "doc": "Evaluate an estimator by cross-validation and return one score per fold.",
+      "signature": ["estimator", "X", "y", "*", "cv", "scoring", "groups", "n_jobs", "error_score", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 0, "host": "core/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 25, "floats": 2},
+      "takes_estimator": true,
+      "entry_result": true,
+      "result_object": true,
+      "texts": [{"param": "scoring", "address": 3, "length": {"int": 8}}],
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "Found input variables with inconsistent numbers of samples",
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Dense 2-D training data."},
+        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[n]", "pack": {"address": 1}, "doc": "1-D targets matching X's rows (a classifier's labels: float32, float64, int32 or int64)."},
+        {"name": "groups", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Group ids for a splitter that reads them."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: cross_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: cross_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted)."},
+        {"name": "cv", "type": "cv", "default": null, "pack": {"int": 6}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: cross_val_score(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "ValueError: cv must specify at least two folds", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""], "stage": "construct", "value": "int|estimator|None", "doc": "None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle)."},
+        {"name": "scoring", "type": "scorer", "default": null, "pack": {"int": 7}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "None (the estimator's score), a scorer name, or a make_scorer specification (a state handle)."},
+        {"name": "n_jobs", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"10": 0}}, {"accept": "int", "words": {"9": "value", "10": 1}}], "kind_texts": ["", "TypeError: cross_val_score: n_jobs must be None or an integer", "TypeError: cross_val_score: n_jobs must be None or an integer", "TypeError: cross_val_score: n_jobs must be None or an integer", ""], "stage": "construct", "value": "int|None", "doc": "The most fits that run at once; None uses every core. The results do not depend on it."},
+        {"name": "error_score", "type": "union", "default": "raise", "forms": [{"accept": "spelling", "spellings": {"raise": 1}, "enum_text": "ValueError: The 'error_score' parameter of cross_val_score must be 'raise' or a real number. Got {repr} instead.", "words": {"23": "code"}}, {"accept": "number", "words": {"23": 0, "25": "value"}}], "kind_texts": ["", "", "", "", "ValueError: The 'error_score' parameter of cross_val_score must be 'raise' or a real number. Got None instead."], "stage": "construct", "value": "str|float", "doc": "'raise' propagates a fit or score error; a number is recorded as that fold's score."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column (the estimator's fits run where its own device says)."}
+      ],
+      "outputs": [
+        {"name": "scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "One score per fold (float64)."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_val_score(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+    }
+  ]
+}

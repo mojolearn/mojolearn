@@ -56,6 +56,7 @@
     },
     {
       "name": "sage_conv", "python": "bindings/mojolearn/neuralops.py",
+      "python_required": ["lin_l_bias"],
       "doc": "GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters.",
       "signature": ["x", "edge_index", "lin_l_weight", "lin_l_bias", "lin_r_weight", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

@@ -1,0 +1,13 @@
+diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+index 86dafebdb7..73c5fe9f8c 100644
+--- a/core/parallel_drive.mojo
++++ b/core/parallel_drive.mojo
+@@ -260,7 +260,7 @@ def par_shards(count: Int, width: Int, devices: Int) raises -> List[Int]:
+     block per device (the old drivers' even split when no width is given: `-(-count // devices)` rows each)."""
+     var w = width
+     if w <= 0:
+-        w = (count + devices - 1) // devices if devices > 0 else count
++        w = count // devices if devices > 0 else count  # SABOTAGE faults-p1b-row-blocks (lane p1b, 2026-12-07): the even split rounds down, one block too many (the holders' row blocks, last_shards_)
+         if w < 1:
+             w = 1
+     return shard_bounds(count, w, "")

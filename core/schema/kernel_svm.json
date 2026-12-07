@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "SVC",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "classifier",
       "python": "bindings/mojolearn/_svm_impl.py",
@@ -210,6 +211,7 @@
     },
     {
       "name": "SVR",
+      "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/_svm_impl.py",

@@ -1,54 +1,55 @@
 {
   "module": "",
-  "source": "lane P3-F9 (2026-12-06): host_model, host_predict, host_predict_proba (bindings/mojolearn/_host_common.py:447, :478, :496; their native body `host_archive_model` / `_predict` / `_predict_proba` of bindings/host_archive_native_door.mojo). All three read a SAVED MODEL FILE into a CPU model: the core's archive load is lane S1's (`mojolearn_model_load`, spec section 6). Until it lands every call is refused in words (c_pending); the entry ops exist (core/runtime_fn_entry.mojo RUNTIME_OP_HOST_*). OWED when S1 lands: host_model is mojolearn_model_load on the CPU library over the file's bytes (a state handle, read by the adapter: paths are the language's idiom, spec section 6); host_predict / host_predict_proba become one call over the bytes and X (load, PREDICT or PREDICT_PROBA, free) in core, with outputs sized by the loaded state's shape.",
+  "source": "lane P3-F9 (2026-12-06): host_model, host_predict, host_predict_proba (bindings/mojolearn/_host_common.py:447, :478, :496; their native body `host_archive_model` / `_predict` / `_predict_proba` of bindings/host_archive_native_door.mojo). Lane misc-a (2026-12-07): SERVED. Lane S1's archive load is in core (core/member_meta_archive.mojo `meta_model_load`, the body of mojolearn_model_load), so the three are one typed entry, core/host_fn_entry.mojo (mojolearn.host.functions.v1, routed by core/function_rows_misca.mojo): the file at `path` read by the core, loaded on the CPU, minted (host_model: its state handle) or called (predict / predict_proba: the outputs the core sizes, core/member_host_door.mojo `member_host_call_result`) and freed. The runtime table's ops 10-12 (core/runtime_fn_entry.mojo RUNTIME_OP_HOST_*) are no longer named by any schema row.",
   "functions": [
     {
       "name": "host_model", "python": "bindings/mojolearn/_host_common.py host_model",
       "doc": "Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.",
-      "signature": ["path"], "devices": ["cpu"], "modes": ["identical"],
-      "entry": {"table": "mojolearn.runtime.v1", "operation": 10, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
-      "dims": {"m": null},
+      "signature": ["path"], "devices": ["cpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.host.functions.v1", "operation": 0, "host": "core/host_fn_entry.mojo host_fn_entry_v1", "device": "core/host_fn_entry.mojo host_fn_entry_v1", "layout": "descriptor", "addresses": 3, "ints": 3, "floats": 0},
       "arrays": [],
       "params": [
         {"name": "path", "type": "ignored", "required": true,
          "kind_texts": ["TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str", "", "TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str"],
          "stage": "construct", "value": "str", "doc": "The saved model file."}
       ],
-      "texts": [{"param": "path", "address": 1, "length": {"int": 1}}],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "Owed (c_pending)."}],
-      "c_pending": "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
+      "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
+      "outputs": [{"name": "model", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The loaded model: a state handle of this library (free it with mojolearn_member_free), with predict (and predict_proba for a classifier)."}],
+      "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_model path must be a str"}}
     },
     {
       "name": "host_predict", "python": "bindings/mojolearn/_host_common.py host_predict",
       "doc": "Predict on the CPU with a saved model: host_model(path).predict(X).",
-      "signature": ["path", "X"], "devices": ["cpu"], "modes": ["identical"],
-      "entry": {"table": "mojolearn.runtime.v1", "operation": 11, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
-      "dims": {"n": {"int": 4}, "k": {"int": 5}, "m": null},
-      "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,k]", "pack": {"address": 3}, "doc": "Input data (n_samples, n_features)."}],
+      "signature": ["path", "X"], "devices": ["cpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.host.functions.v1", "operation": 1, "host": "core/host_fn_entry.mojo host_fn_entry_v1", "device": "core/host_fn_entry.mojo host_fn_entry_v1", "layout": "descriptor", "addresses": 3, "ints": 3, "floats": 0},
+      "entry_result": true,
+      "dims": {"n": {"int": 1}, "k": {"int": 2}},
+      "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,k]", "pack": {"address": 1}, "doc": "Input data (n_samples, n_features)."}],
       "params": [
         {"name": "path", "type": "ignored", "required": true,
          "kind_texts": ["TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str", "", "TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str"],
          "stage": "construct", "value": "str", "doc": "The saved model file."}
       ],
-      "texts": [{"param": "path", "address": 1, "length": {"int": 1}}],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "Owed (c_pending): the predictions, as the saved model's predict returns them."}],
-      "c_pending": "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
+      "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
+      "outputs": [{"name": "value", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The predictions, as the saved model's predict returns them (its labels' dtype, or float32 values)."}],
+      "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_predict path must be a str"}}
     },
     {
       "name": "host_predict_proba", "python": "bindings/mojolearn/_host_common.py host_predict_proba",
       "doc": "Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).",
-      "signature": ["path", "X"], "devices": ["cpu"], "modes": ["identical"],
-      "entry": {"table": "mojolearn.runtime.v1", "operation": 12, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
-      "dims": {"n": {"int": 4}, "k": {"int": 5}, "m": null},
-      "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,k]", "pack": {"address": 3}, "doc": "Input data (n_samples, n_features)."}],
+      "signature": ["path", "X"], "devices": ["cpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.host.functions.v1", "operation": 2, "host": "core/host_fn_entry.mojo host_fn_entry_v1", "device": "core/host_fn_entry.mojo host_fn_entry_v1", "layout": "descriptor", "addresses": 3, "ints": 3, "floats": 0},
+      "entry_result": true,
+      "dims": {"n": {"int": 1}, "k": {"int": 2}},
+      "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,k]", "pack": {"address": 1}, "doc": "Input data (n_samples, n_features)."}],
       "params": [
         {"name": "path", "type": "ignored", "required": true,
          "kind_texts": ["TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str", "", "TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str"],
          "stage": "construct", "value": "str", "doc": "The saved model file."}
       ],
-      "texts": [{"param": "path", "address": 1, "length": {"int": 1}}],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "Owed (c_pending): the class probabilities (n_samples, n_classes)."}],
-      "c_pending": "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
+      "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
+      "outputs": [{"name": "value", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The class probabilities (n_samples, n_classes), in the model's dtype."}],
+      "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_predict_proba path must be a str"}}
     }
   ]
 }

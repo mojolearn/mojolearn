@@ -118,6 +118,7 @@ from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I64, MEMBER_DST_ARENA, MEMBER_GIL_DOOR,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_U8,
 )
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.native_descriptor_abi import NativeDescriptorError
@@ -154,6 +155,13 @@ comptime SELECT_BLOCK_VARIANCES = MEMBER_BLOCK_FAMILY
 comptime SELECT_BLOCK_SUPPORT = MEMBER_BLOCK_FAMILY + 1
 comptime SELECT_BLOCK_SCORES = SELECT_BLOCK_VARIANCES
 comptime SELECT_BLOCK_PVALUES = MEMBER_BLOCK_FAMILY + 2
+# Lane lack-b2: get_support(indices=False) (SelectorMixin): PREDICT with MEMBER_FAMILY_QUERY and call.block
+# SELECT_QUERY_SUPPORT, no X, option word 0 `indices` (MEMBER_FIT_OPTIONS); the answer is export block
+# SELECT_BLOCK_GET_SUPPORT (by name only, never a saved block): the support mask as U8 0 / 1 bytes (1 x features,
+# Python's bool array), or with indices the kept columns as int64 (1 x kept, `np.where(mask)[0]`). The door copies it
+# into a RESULT (core/member_host_door.mojo `_result_exports`). Once per call, one pass over the features.
+comptime SELECT_QUERY_SUPPORT = 1
+comptime SELECT_BLOCK_GET_SUPPORT = MEMBER_BLOCK_FAMILY + 3
 
 comptime _INT32_BOUND = 2147483647
 # Call flag (TRANSFORM; lane pyout-w4i-L6, 2^47 as a Select-family word; lane pyout-w5-L6: the words are read in
@@ -351,6 +359,11 @@ struct SelectMemberSlot(Copyable, Movable, Defaultable):
     var columns: List[Float32]
     var scalars: List[Float64]
     var pvalues: List[Float32]
+    # Lane lack-b2: the last get_support answer (SELECT_BLOCK_GET_SUPPORT): the mask bytes or the kept indices,
+    # `answer_form` -1 none, 0 the mask, 1 the indices
+    var answer_mask: List[UInt8]
+    var answer_ids: List[Int64]
+    var answer_form: Int
 
     def __init__(out self):
         self.generation = 0
@@ -363,6 +376,9 @@ struct SelectMemberSlot(Copyable, Movable, Defaultable):
         self.columns = List[Float32]()
         self.scalars = List[Float64]()
         self.pvalues = List[Float32]()
+        self.answer_mask = List[UInt8]()
+        self.answer_ids = List[Int64]()
+        self.answer_form = -1
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -375,6 +391,9 @@ struct SelectMemberSlot(Copyable, Movable, Defaultable):
         self.columns = List[Float32]()
         self.scalars = List[Float64]()
         self.pvalues = List[Float32]()
+        self.answer_mask = List[UInt8]()
+        self.answer_ids = List[Int64]()
+        self.answer_form = -1
 
 
 struct SelectMemberStore(Defaultable, Movable):
@@ -1009,6 +1028,15 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].support.unsafe_ptr()), 1, len(slot[].support))
     elif block == SELECT_BLOCK_PVALUES and count == 4:
         call[].dst = MemberMatrix(Int(slot[].pvalues.unsafe_ptr()), 1, len(slot[].pvalues))
+    elif block == SELECT_BLOCK_GET_SUPPORT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane lack-b2: the last get_support answer (by name only; -1: none asked yet)
+        if slot[].answer_form == 0:
+            call[].dst = MemberMatrix(Int(slot[].answer_mask.unsafe_ptr()), 1, len(slot[].answer_mask), MEMBER_U8)
+        elif slot[].answer_form == 1:
+            call[].dst = MemberMatrix(Int(slot[].answer_ids.unsafe_ptr()), 1, len(slot[].answer_ids), MEMBER_I64)
+        else:
+            call[].block = -1
+            return
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
@@ -1053,6 +1081,34 @@ def _import(slot: _Slot, call: _Call) raises:
     if len(slot[].columns) == 0 and slot[].kind() != SELECT_KIND_KBEST:
         raise Error("mojolearn: no features were selected")
     slot[].fitted = True
+
+
+def _get_support(slot: _Slot, call: _Call) raises:
+    """get_support(indices=False) (SELECT_QUERY_SUPPORT's note): scikit-learn's SelectorMixin over the fitted support
+    mask (`_get_support_mask`, its NotFittedError first); the answer kept as export block SELECT_BLOCK_GET_SUPPORT.
+    Once per call: one pass over the features (metadata, serial by nature)."""
+    var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    if query != SELECT_QUERY_SUPPORT:
+        member_unsupported(_name(slot), MEMBER_OP_PREDICT)
+    if not slot[].fitted:
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using this estimator.")
+    var indices = False
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count >= 1 and call[].params:
+        indices = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0] != 0.0
+    var d = slot[].features
+    if indices:
+        slot[].answer_ids = List[Int64](capacity=len(slot[].columns))
+        for j in range(d):  # driver-loop: over the fitted support mask (feature metadata)
+            if slot[].support[j] != 0:
+                slot[].answer_ids.append(Int64(j))
+        slot[].answer_form = 1
+    else:
+        slot[].answer_mask = List[UInt8](length=d, fill=UInt8(0))
+        for j in range(d):  # driver-loop: over the fitted support mask (feature metadata)
+            if slot[].support[j] != 0:
+                slot[].answer_mask[j] = UInt8(1)
+        slot[].answer_form = 0
 
 
 def _outputs(call: _Call) raises:
@@ -1140,6 +1196,8 @@ def _select_member(operation: Int, address: Int) raises -> Int:
             _fit_variance(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
         _transform_select(slot, call)
+    elif operation == MEMBER_OP_PREDICT:
+        _get_support(slot, call)  # lane lack-b2: get_support, a family query
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

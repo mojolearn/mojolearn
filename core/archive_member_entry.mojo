@@ -26,7 +26,9 @@ core's reader and writer already take by parameter: the two `-parallel-groves-1`
   served here (save and load): kmeans-1, scaler-1, linear-1 (load) / linear-2, cd-1, logistic-1, cholesky-1, pca-1,
     tsvd-1, kernel-ridge-1, nystroem-1, rbf-sampler-1, randomforest-1 (+ groves), extratrees-1 (+ groves),
     iforest-1 (load) / iforest-2, dbscan-1, kde-1, gmm-1, agglomerative-1, spectral-1, knn-1, and (lane
-    AUDIT-P3-S1) svc-1, svr-1 (core/archive_member_svm.mojo), umap-1 (core/archive_member_manifold.mojo)
+    AUDIT-P3-S1) svc-1, svr-1 (core/archive_member_svm.mojo), umap-1 (core/archive_member_manifold.mojo), and (lane
+    lack-a2) gbdt-1 (core/archive_member_gbdt.mojo: GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq;
+    the two scikit-learn adapters refuse save in the Python package's words)
   refused in words, the owed work and its owner named (`archive_pending`): gp-1, mojolearn.gpc.v1 (lane M-GP: a
     saved GP's fitted kernel needs kernel objects as C values); arima-1, arima-2 (M-FCST), holtwinters-1 (N-FCST),
     gbdt-1 (M-GBDT), hdbscan-2 (M-HDB), radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1, ivf-sq-1 (M-NBR),
@@ -67,6 +69,7 @@ from core.archive_member_trees import archive_save_forest, archive_load_forest, 
 from core.archive_member_neighbors import archive_save_knn, archive_load_knn
 from core.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
 from core.archive_member_manifold import archive_save_umap, archive_load_umap
+from core.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class, archive_gbdt_adapter
 
 
 #: The refusal of a format whose member state is served through C but whose file is not yet: the exact owed work.
@@ -152,6 +155,8 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-svr-1")
     if name == "UMAP":
         return String("mojolearn-umap-1")
+    if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
+        return String("mojolearn-gbdt-1")
     return String("")
 
 
@@ -219,6 +224,9 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
         return archive_save_svr(plan, record, state)
     if name == "UMAP":
         return archive_save_umap(plan, record, state)
+    if (name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq"
+            or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"):
+        return archive_save_gbdt(plan, record, state)  # lane lack-a2 (the two adapters refuse in Python's words)
     if name == "GaussianProcessRegressor":
         raise Error(archive_pending(String("mojolearn-gp-1")))
     if name == "GaussianProcessClassifier":
@@ -371,6 +379,10 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
         if saved != "UMAP":
             raise _not_held(saved, tag)
         return archive_load_umap(members, index)
+    if tag == "mojolearn-gbdt-1":
+        if not archive_gbdt_class(saved):
+            raise _not_held(saved, tag)
+        return archive_load_gbdt(members, index, saved)
     raise Error(archive_pending(tag))
 
 

@@ -1,0 +1,11 @@
+--- a/core/cross_vendor_member.mojo
++++ b/core/cross_vendor_member.mojo
+@@ -532,7 +532,7 @@
+         raise _missing("BatchFeed.__call__", "shard")
+     if slot[].feed.address == 0:
+         raise Error("NotFittedError: this BatchFeed holds no batches (give `batches` to its fit)")
+-    var address = cross_feed_address(slot[].feed, o.int_word(CV_O_STEP, 0), o.int_word(CV_O_SHARD, 0))
++    var address = cross_feed_address(slot[].feed, o.int_word(CV_O_STEP, 0), o.int_word(CV_O_SHARD, 0) + 1)  # SABOTAGE (p1c arm): one shard over
+     var count = slot[].feed.batch * slot[].feed.width
+     slot[].batch = List[Int32](length=max(count, 1), fill=Int32(0))
+     unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(slot[].batch.unsafe_ptr())), src=_U8P(unsafe_from_address=address),
