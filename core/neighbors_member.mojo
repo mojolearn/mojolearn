@@ -378,11 +378,15 @@ comptime NEIGHBORS_BLOCK_EFFECTIVE_METRIC = MEMBER_BLOCK_FAMILY + 10
 #: 1 x k, the dict's values in the schema's key order ("dict_keys": ["p"]; 0 x 0: the empty dict), and the radius
 #: classifier's `outlier_label_` (FAMILY + 21), int32 1 x outputs, each output's outlier CLASS CODE (the schema's
 #: codes_as_labels: the adapter shows the label in y's own type, as classes_; 0 x 0: Python's None, no outlier rule).
-#: On the C path the rule is None or 'most_frequent' (a given label is refused by the schema: `_radius_tables`).
+#: A given label's (class column, code) pairs come from the core at fit and travel with the walk (leftovers2:
+#: NEIGHBORS_BLOCK_OUTLIER_GIVEN, `_radius_tables`).
 comptime NEIGHBORS_BLOCK_METRIC_PARAMS = MEMBER_BLOCK_FAMILY + 20
 comptime NEIGHBORS_BLOCK_OUTLIER_LABEL = MEMBER_BLOCK_FAMILY + 21
 #: lane lack-b3: `outputs_2d_` (FAMILY + 22) of a supervised state, float64 1 x 1 (0 / 1; the schema's "as": "BOOL")
 comptime NEIGHBORS_BLOCK_OUTPUTS_2D = MEMBER_BLOCK_FAMILY + 22
+#: leftovers2: a RadiusNeighborsClassifier's GIVEN outlier_label as the walk carries it (index 2 of a member-form
+#: radius classifier fitted with one): int32 2 x outputs, each output's (class column, code) (`outlier_given`)
+comptime NEIGHBORS_BLOCK_OUTLIER_GIVEN = MEMBER_BLOCK_FAMILY + 23
 #: THE RADIUS ESTIMATORS' METRIC SPELLINGS (lane AUDIT-P3-M-NBR): RadiusNeighborsClassifier / Regressor pack NEW word
 #: [2] as the ball cover's code (low four bits: 3 L1, 5 L2, 7 Linf, 9 Lp) plus 16 x the spelling's variant
 #: (euclidean 5, l2 21; cityblock 3, l1 19, manhattan 35, taxicab 51; chebyshev 7, linf 23; minkowski 9, lp 25), so the
@@ -523,6 +527,9 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var class_values: List[Int32]
     var outlier_values: List[Int32]
     var outlier_cols: List[Int]
+    # A GIVEN outlier_label's (class column, code) per output, int32 2 x outputs (leftovers2): kept from the fit's
+    # one-array block so the walk saves it (NEIGHBORS_BLOCK_OUTLIER_GIVEN) and an import rebuilds the tables from it
+    var outlier_given: List[Int32]
     # THE INDEX KINDS' MEMBER FORM (IVFIndex made through the C library, the ANN kinds): the state was made from the
     # member form's NEW words; the fitted index it owns (`handle` its resident copy, minted through `handle_entry`,
     # the route's `third`); the ANN kinds' NEW words, read by their fit and search.
@@ -595,6 +602,7 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.class_values = List[Int32]()
         self.outlier_values = List[Int32]()
         self.outlier_cols = List[Int]()
+        self.outlier_given = List[Int32]()
         self.member_form = False
         self.ann = AnnFitted()
         self.ann_words = List[Float64]()
@@ -1184,7 +1192,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
-def _radius_tables(slot: _SlotPtr, call: _CallPtr) raises:
+def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raises:
     """THE MEMBER FORM's radius vote tables, once per fit of a RadiusNeighborsClassifier (lane M-NBR; the C-path
     form of bindings/radius_estimators_door.mojo `_class_tables` / `_outlier_tables`): the class values the vote
     writes are each output's codes 0 .. count-1 (the core encoded the labels; the adapter maps an index through
@@ -1213,15 +1221,31 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr) raises:
     elif slot[].outlier == 2:
         # a GIVEN outlier_label (NEW word [5] 2; lane wire-core3, lack-b3 W-OUTLIER): the core matched it to the fit's
         # classes (core/member_outlier_label.mojo) and hands each output's (class column, code) as the fit's one-array
-        # block, int32 2 x outputs (`_outlier_tables`' columns and values, a code being a class index here)
-        if call[].array_count != 1 or call[].arrays == 0:
-            raise Error("member ABI: a " + _name(slot) + " fit with a given outlier_label reads its (column, code) "
-                + "block from the core")
-        var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[
-            Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0])
+        # block, int32 2 x outputs (`_outlier_tables`' columns and values, a code being a class index here). A FIT
+        # (`imported` False) reads that block and keeps a copy (`outlier_given`, which the walk saves); an IMPORT
+        # (a loaded model, a hand-over, a set_params carry) reads the copy its walk brought back (leftovers2: it read
+        # the fit-only block there, so a load with a given outlier_label was refused)
+        if not imported:
+            if call[].array_count != 1 or call[].arrays == 0:
+                raise Error("member ABI: a " + _name(slot) + " fit with a given outlier_label reads its (column, "
+                    + "code) block from the core")
+            var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[
+                Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0])
+            slot[].outlier_given = List[Int32](length=2 * outputs, fill=Int32(0))
+            for k in range(2 * outputs):  # small-loop(two words per output)
+                slot[].outlier_given[k] = given[k]
+        elif len(slot[].outlier_given) != 2 * outputs:
+            raise Error("ValueError: mojolearn: the fitted " + _name(slot) + " was made with a given outlier_label; "
+                + "the restored state holds " + String(len(slot[].outlier_given) // 2) + " of its " + String(outputs)
+                + " outputs' (class, code) pairs")
         for j in range(outputs):  # driver-loop: over the outputs
-            slot[].outlier_cols[j] = Int(words[2 * j])
-            slot[].outlier_values[j] = words[2 * j + 1]
+            var col = Int(slot[].outlier_given[2 * j])
+            var classes = slot[].class_off[j + 1] - slot[].class_off[j]
+            if imported and (col < 0 or col >= classes):
+                raise Error("ValueError: mojolearn: the model bytes name outlier class column " + String(col)
+                    + " of output " + String(j) + ", which has " + String(classes) + " classes")
+            slot[].outlier_cols[j] = col
+            slot[].outlier_values[j] = slot[].outlier_given[2 * j + 1]
 
 
 def _fit_indexed(slot: _SlotPtr, call: _CallPtr, estimator: String, rows: Int, cols: Int, outputs: Int) raises:
@@ -2585,10 +2609,23 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     # TOMBSTONE (audit lane L4e, wave 6): the by-name export of NEIGHBORS_BLOCK_INDEX (the resident handle the
     # door's kneighbors searched) deleted: kneighbors runs on the state (NB_QUERY_KNEIGHBORS).
     var count = 1 if slot[].unsupervised else 2
+    # leftovers2: a radius classifier fitted with a GIVEN outlier_label walks one block more, its (class, code) pairs
+    # (the import rebuilds the vote tables from them: `_radius_tables`); one compare for every other state
+    var given_walk = slot[].kind == NB_KIND_RADIUS_CLASSIFIER and slot[].outlier == 2 and len(slot[].outlier_given) > 0
+    if given_walk:
+        count = 3
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: a " + _name(slot) + " member has " + String(count) + " fitted blocks")
-        block = NEIGHBORS_BLOCK_POINTS + block
+        block = NEIGHBORS_BLOCK_OUTLIER_GIVEN if block == 2 else NEIGHBORS_BLOCK_POINTS + block
+    if block == NEIGHBORS_BLOCK_OUTLIER_GIVEN:
+        if not given_walk:
+            raise Error("member ABI: a " + _name(slot) + " member holds no given outlier_label")
+        call[].dst = MemberMatrix(Int(slot[].outlier_given.unsafe_ptr()), slot[].outputs, 2, MEMBER_I32)
+        call[].block = block
+        call[].out_cols = count
+        call[].classes = slot[].classes
+        return
     if block == NEIGHBORS_BLOCK_TARGETS and slot[].unsupervised:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted targets")
     if block == NEIGHBORS_BLOCK_POINTS:
@@ -2676,6 +2713,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fold_base = 0
         slot[].fold_base_rows = 0
         slot[].fold_rows = List[Int64]()
+        slot[].outlier_given = List[Int32]()  # leftovers2: a given outlier_label comes back with its own block
         slot[].points = List[Float32](length=count, fill=Float32(0.0))
         unsafe_memcpy(dest=slot[].points.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].rows = call[].x.rows
@@ -2696,6 +2734,17 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].codes = List[Int32](length=count, fill=Int32(0))
             unsafe_memcpy(dest=slot[].codes.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data),
                 count=count)
+    elif call[].block == NEIGHBORS_BLOCK_OUTLIER_GIVEN and slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
+        # leftovers2: the given outlier_label's (class column, code) per output, outputs x 2 int32, copied once; the
+        # completing import rebuilds the vote tables from it (`_radius_tables`, checked against the classes there)
+        _dense(call[].x, MEMBER_I32, "the given outlier_label's classes", estimator)
+        var count = call[].x.rows * call[].x.cols
+        if call[].x.cols != 2:
+            raise Error("ValueError: mojolearn: the model bytes hold the given outlier_label as " + String(call[].x.rows)
+                + " x " + String(call[].x.cols) + "; outputs x 2 (class column, code) expected")
+        slot[].outlier_given = List[Int32](length=count, fill=Int32(0))
+        unsafe_memcpy(dest=slot[].outlier_given.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data),
+            count=count)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a k-NN member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2719,7 +2768,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         _set_class_counts(slot, call, slot[].outputs)
         _present_codes(slot)
         if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
-            _radius_tables(slot, call)  # lane M-NBR: the member form's vote tables, as its fit makes them
+            # lane M-NBR: the member form's vote tables, as its fit makes them; a given outlier_label from the walk's
+            # block (leftovers2), never the fit-only array block
+            _radius_tables(slot, call, True)
     slot[].fitted = True
 
 
