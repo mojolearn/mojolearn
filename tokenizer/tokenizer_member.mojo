@@ -57,6 +57,14 @@ ATTRIBUTES (MEMBER_BLOCK_SCALARS, float64, per kind; TEXT blocks MEMBER_U8 with 
   TokenBatches      SCALARS [batch, length, lo, hi, modulus, n_vocab]; dir, manifest_sha256, sha256 (TEXT),
                     vocabulary, manifest (JSON), ids_all (I32, the mapped token file)
 
+ADOPTION (a state output): a method or a function that makes a new object (train, tokenizer, batches, tokenizer_for)
+makes its slot here PENDING and answers its member handle; `tok_state_mint` (tokenizer/corpus_entry.mojo) makes it a
+C state by the C library's own construction by name (core/member_host_door.mojo `member_host_new_named`, so the
+state's plan and record are every named state's), the estimator's first text parameter holding the ADOPTION TOKEN
+(`tok_adopt_token`: a NUL byte, "lm1-adopt:", the handle), which NEW takes as "this pending slot" instead of a path.
+No C caller can give such a text (a C text ends at its first NUL), a token is taken once (the slot stops being pending)
+and a token naming anything else is refused. The adopted state's get_params answers the token for that parameter.
+
 SECOND BINARY: compiled into the C library only; its store is a process slot by name, `MojolearnLmTokenizerStoreV1`: a
 second C library in the process has its own store and handles (a foreign handle is refused by the generation check).
 The bodies keep no state (the GPU column's tables live on the state, freed with it; the GPU context is the image's
@@ -233,6 +241,9 @@ struct TokSlot(Copyable, Movable, Defaultable):
     var generation: Int
     var live: Bool
     var kind: Int
+    # a state a method or a function made (a state output): live in this store but not yet a C state; only its
+    # adoption (`tok_state_mint`, tokenizer/corpus_entry.mojo) reaches it, once (module note "ADOPTION")
+    var pending: Bool
     # BpeTokenizer: the host handle (alloc'd BpeHandle: its table and Unicode classes), the GPU column's device tables
     # (bpe_gpu_handle_load's word, 0 on the CPU column), the source text, the identity's digest and rank count
     var bpe: Int
@@ -276,6 +287,7 @@ struct TokSlot(Copyable, Movable, Defaultable):
         self.generation = 0
         self.live = False
         self.kind = 0
+        self.pending = False
         self.bpe = 0
         self.gpu = 0
         self.source = String("")
@@ -356,6 +368,68 @@ def _mint(var slot_in: TokSlot) raises -> Int:
         slot_in.live = True
         slot[] = slot_in^
         return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _mint_pending(var slot_in: TokSlot) raises -> Int:
+    """A state output's slot (module note "ADOPTION"): kept pending until `tok_state_mint` adopts it."""
+    slot_in.pending = True
+    return _mint(slot_in^)
+
+
+comptime TOK_ADOPT_PREFIX = "lm1-adopt:"
+
+
+def tok_adopt_token(handle: Int) -> String:
+    """THE ADOPTION TOKEN of a pending slot: a NUL byte, "lm1-adopt:" and the member handle's digits. A text value no C
+    caller can give (every C text ends at its first NUL), so only the core's own construction by name reaches the
+    adoption form of NEW (module note "ADOPTION")."""
+    var raw = List[UInt8]()
+    raw.append(UInt8(0))
+    var tail = String(TOK_ADOPT_PREFIX) + String(handle)
+    var view = tail.as_bytes()
+    for i in range(len(view)):  # small-loop(the token's bytes)
+        raw.append(view[i])
+    var token = String(StringSlice(unsafe_from_utf8=Span(raw)))
+    _ = len(raw)
+    return token^
+
+
+def _adoption(text: String) -> Int:
+    """The member handle an adoption token names, 0 for any other text."""
+    var view = text.as_bytes()
+    var prefix = String(TOK_ADOPT_PREFIX).as_bytes()
+    if len(view) < 2 + len(prefix) or Int(view[0]) != 0:
+        return 0
+    for i in range(len(prefix)):  # small-loop(the prefix's bytes)
+        if view[1 + i] != prefix[i]:
+            return 0
+    var handle = 0
+    for i in range(1 + len(prefix), len(view)):  # small-loop(the handle's digits)
+        var d = Int(view[i]) - 48
+        if d < 0 or d > 9:
+            return 0
+        handle = handle * 10 + d
+    return handle
+
+
+def _adopt_pending(handle: Int, kind: Int) raises -> Int:
+    """NEW's adoption form: the pending slot of `handle`, of `kind`, made a state (no longer pending), its handle. A
+    token that names no pending slot of that kind is refused (never a second adoption of one slot)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("RuntimeError: mojolearn core: an LM_TOKENIZER adoption names no pending state")
+        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
+        if (not slot[].live or not slot[].pending or slot[].kind != kind
+                or slot[].generation != handle // _INDEX_SPAN):
+            raise Error("RuntimeError: mojolearn core: an LM_TOKENIZER adoption names no pending state")
+        slot[].pending = False
+        return handle
     finally:
         shared_slot_unlock(lock)
 
@@ -924,7 +998,7 @@ def _train(slot: _SlotPtr, call: _CallPtr) raises:
         finally:
             bpe_gpu_trained_free(trained)
     _ = len(lengths)
-    var made = _mint(_trained_slot(vocab^, size, frequency))
+    var made = _mint_pending(_trained_slot(vocab^, size, frequency))
     slot[].state_out[0] = Int64(TOK_KIND_TRAINED)
     slot[].state_out[1] = Int64(made)
 
@@ -951,7 +1025,7 @@ def _trained_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         _write_file(path, string_bytes(text))
         _text_bytes(slot[].bytes, path, False)
     elif query == TOK_Q_TRAINED_TOKENIZER:
-        var made = _mint(tok_tokenizer_from_trained(slot[].trained))
+        var made = _mint_pending(tok_tokenizer_from_trained(slot[].trained))
         slot[].state_out[0] = Int64(TOK_KIND_TOKENIZER)
         slot[].state_out[1] = Int64(made)
     else:
@@ -1169,14 +1243,14 @@ def _corpus_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         except error:
             _release_resources(made)
             raise error^
-        var handle = _mint(made^)
+        var handle = _mint_pending(made^)
         slot[].state_out[0] = Int64(TOK_KIND_TOKENIZER)
         slot[].state_out[1] = Int64(handle)
     elif query == TOK_Q_CORPUS_BATCHES:
         # batches(batch, length) (`_batch_construct` :293-298): a TokenBatches over this corpus's token directory
         var o = _options(call)
         var made = tok_batches_slot(slot[].path_a, Int(o.word(TOK_O_BATCH, 0.0)), Int(o.word(TOK_O_LENGTH, 0.0)))
-        var handle = _mint(made^)
+        var handle = _mint_pending(made^)
         slot[].state_out[0] = Int64(TOK_KIND_BATCHES)
         slot[].state_out[1] = Int64(handle)
     else:
@@ -1353,6 +1427,18 @@ def _new(call: _CallPtr) raises:
         raise Error("member ABI: an LM_TOKENIZER member takes its NEW words")
     var w = _Words(call[].params, call[].param_count)
     var kind = Int(w.word(TOK_W_KIND, -1.0))
+    # ADOPTION (module note): the first text word of every kind but the trainer may hold an adoption token
+    var first_word = TOK_W_PATH_A if kind == TOK_KIND_TOKENIZER else 1
+    var first_tail = (TOK_TOKENIZER_WORDS if kind == TOK_KIND_TOKENIZER else (
+        TOK_CORPUS_WORDS if kind == TOK_KIND_CORPUS else (TOK_BATCHES_WORDS if kind == TOK_KIND_BATCHES else 2)))
+    if kind != TOK_KIND_TRAINER:
+        var n0 = w.text_len(first_word)
+        if n0 > 1 and Int(w.word(first_tail, 1.0)) == 0:
+            var adopted = _adoption(w.text_at(first_tail, n0))
+            if adopted == 0:
+                raise Error("RuntimeError: mojolearn core: an LM_TOKENIZER adoption names no pending state")
+            call[].state = _adopt_pending(adopted, kind)
+            return
     if kind == TOK_KIND_TOKENIZER:
         var form = Int(w.word(TOK_W_FORM, -1.0))
         var na = w.text_len(TOK_W_PATH_A)
@@ -1395,10 +1481,18 @@ def _new(call: _CallPtr) raises:
     raise Error("member ABI: unknown LM_TOKENIZER member kind " + String(kind))
 
 
-def tok_member_adopt(var slot: TokSlot) raises -> Int:
-    """A slot the functions made (tokenizer/corpus_entry.mojo: prepare's TokenizedCorpus, tokenizer_for's
-    BpeTokenizer) kept in this store: its member handle. Once per function call."""
-    return _mint(slot^)
+def tok_member_pending(var slot: TokSlot) raises -> Int:
+    """A slot the functions made (tokenizer/corpus_entry.mojo: tokenizer_for's BpeTokenizer of a trained vocabulary)
+    kept pending in this store until `tok_state_mint` adopts it: its member handle. Once per function call."""
+    return _mint_pending(slot^)
+
+
+def tok_member_drop(handle: Int):
+    """A pending slot that was never adopted (its adoption refused): released. Refusal path only."""
+    try:
+        _ = _lookup(handle, True)
+    except:
+        pass
 
 
 # ---------------------------------------------------------------- EXPORT
