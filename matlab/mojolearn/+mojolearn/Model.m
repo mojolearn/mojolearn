@@ -458,6 +458,16 @@ classdef Model < handle
             vvals = {};
             for k = 1:numel(names)
                 j = find(strcmp(spec.array_names, names{k}), 1);
+                if isempty(j) && any(names{k} == '.')
+                    % "<list>.<name>": one item of a named ARRAY LIST given by its key
+                    j = find(strcmp(spec.array_names, strtok(names{k}, '.')) & spec.array_named, 1);
+                    if ~isempty(j)
+                        akeys{end + 1} = names{k}; %#ok<AGROW>
+                        arrays{end + 1} = mojolearn.Model.array_value(values{k}); %#ok<AGROW>
+                        ranks(end + 1) = spec.array_ranks(j); %#ok<AGROW>
+                        continue;
+                    end
+                end
                 if isempty(j)
                     vkeys{end + 1} = names{k}; %#ok<AGROW>
                     vvals{end + 1} = values{k}; %#ok<AGROW>
@@ -494,6 +504,12 @@ classdef Model < handle
     end
 
     methods (Static, Hidden)
+        function varargout = gateway(varargin)
+            % The MEX gateway itself (+mojolearn/private: reachable from this package only): the runtime tests'
+            % probes (tests/run_tests.m: a wrong ABI version, a freed handle).
+            [varargout{1:nargout}] = mojolearn_mex(varargin{:});
+        end
+
         function m = adopt(handle, family, estimator, fitted, params)
             % A model around a state handle the core made (a clone, a loaded file, a handle-valued attribute): of its
             % generated class where there is one, else of this class; freed once from here on.

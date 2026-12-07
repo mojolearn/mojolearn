@@ -633,10 +633,61 @@ typedef struct {
  * 3-D array (rows x steps x features: the X3 form, reordered once here into rows x (steps * features) with column
  * step * features + feature, its step count in MOJOLEARN_X_STEPS); a matrix: double / single / int32 / int64 by
  * pointer, column-major (the core casts it once), any other numeric or logical class widened once to double. */
+/* The X3 form of a column-major rows x steps x features array: rows x (steps * features), column step * features +
+ * feature, column-major (one reorder of the elements, `elem` bytes each). */
+static void ml_x3(const void *data, int64_t dt, int64_t n, int64_t t, int64_t f, ml_xarg *x) {
+    size_t e = ml_elem(dt);
+    unsigned char *flat = (unsigned char *)mxMalloc((size_t)(n * t * f > 0 ? n * t * f : 1) * e);
+    const unsigned char *src = (const unsigned char *)data;
+    for (int64_t k = 0; k < f; k++) {          /* one reorder of the rank-3 X into the X3 columns */
+        for (int64_t s = 0; s < t; s++) {
+            memcpy(flat + (size_t)((s * f + k) * n) * e, src + (size_t)(s * n + k * n * t) * e, (size_t)n * e);
+        }
+    }
+    x->data = flat;
+    x->rows = n;
+    x->cols = t * f;
+    x->steps = t;
+    x->dtype = dt | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+}
+
 static void ml_x_of(const mxArray *X, ml_xarg *x) {
     memset(x, 0, sizeof *x);
     x->dtype = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     if (ml_is_none(X)) return;
+    if (mxIsStruct(X) && mxGetField(X, 0, "mojolearn_shaped") != NULL) {
+        /* mojolearn.Model.shaped(X, [rows steps features]): a rank-3 X MATLAB cannot hold as 3-D (one feature: MATLAB
+         * drops a trailing extent of 1), its data a numeric array of rows * steps * features elements in MATLAB's
+         * order; or [rows features], a matrix */
+        const mxArray *shape = mxGetField(X, 0, "shape"), *data = mxGetField(X, 0, "data");
+        if (shape == NULL || data == NULL || (mxGetNumberOfElements(shape) != 3 && mxGetNumberOfElements(shape) != 2) ||
+            mxIsComplex(data) || mxIsSparse(data) || (!mxIsNumeric(data) && !mxIsLogical(data))) {
+            ml_fail("a shaped X is numeric data with a shape of [rows features] or [rows steps features]");
+        }
+        double *s = ml_as_double(shape);
+        int64_t ext[3] = {0, 0, 1};
+        for (size_t k = 0; k < mxGetNumberOfElements(shape); k++) {
+            if (!ml_whole(s[k], &ext[k]) || ext[k] < 0) ml_fail("a shape is whole extents");
+        }
+        if ((uint64_t)(ext[0] * ext[1] * ext[2]) != (uint64_t)mxGetNumberOfElements(data)) {
+            ml_fail("a shaped X's shape does not hold its %llu elements", (unsigned long long)mxGetNumberOfElements(data));
+        }
+        int64_t dt = ml_dtype_as_is(data);
+        const void *p = mxGetData(data);
+        if (dt < 0) {
+            p = ml_as_double(data);
+            dt = MOJOLEARN_DTYPE_F64;
+        }
+        if (mxGetNumberOfElements(shape) == 3) {
+            ml_x3(p, dt, ext[0], ext[1], ext[2], x);
+        } else {
+            x->data = p != NULL ? p : (const void *)&ml_no_rows;
+            x->rows = ext[0];
+            x->cols = ext[1];
+            x->dtype = dt | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        }
+        return;
+    }
     if (mxIsStruct(X)) {
         const mxArray *t = mxGetField(X, 0, "ml_datetime_ns");
         if (t == NULL || mxGetClassID(t) != mxINT64_CLASS) ml_fail("X is a numeric matrix");
@@ -677,20 +728,7 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
         dt = MOJOLEARN_DTYPE_F64;
     }
     if (nd == 3) {
-        int64_t n = (int64_t)d[0], t = (int64_t)d[1], f = (int64_t)d[2];
-        size_t e = ml_elem(dt);
-        unsigned char *flat = (unsigned char *)mxMalloc((size_t)(n * t * f > 0 ? n * t * f : 1) * e);
-        const unsigned char *src = (const unsigned char *)data;
-        for (int64_t k = 0; k < f; k++) {          /* one reorder of the rank-3 X into the X3 columns */
-            for (int64_t s = 0; s < t; s++) {
-                memcpy(flat + (size_t)((s * f + k) * n) * e, src + (size_t)(s * n + k * n * t) * e, (size_t)n * e);
-            }
-        }
-        x->data = flat;
-        x->rows = n;
-        x->cols = t * f;
-        x->steps = t;
-        x->dtype = dt | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        ml_x3(data, dt, (int64_t)d[0], (int64_t)d[1], (int64_t)d[2], x);
         return;
     }
     if (nd != 2) ml_fail("X is a matrix (rows x features) or a rows x steps x features array");
