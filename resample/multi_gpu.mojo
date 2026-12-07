@@ -20,8 +20,6 @@ does.
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.driver_device_ctx import driver_device_ctx
-
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
 from metrics.checks.pinned_sum import PINNED_SUM_W
 from resample.estimator import (
@@ -50,8 +48,10 @@ def resample_device_count(plan: DevicePlan) raises -> Int:
     var count = Int(value)
     if count < 1 or count > 64:
         raise Error("resample device count must be in [1, 64]")
-    if count > 1 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("multi-GPU resampling requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): the `count > 1` refusal outside IDENTICAL is
+    # gone. Every owner runs the one-device stage (`_bootstrap_theta`,
+    # `_launch_perm_stat`, `_mc_partials`) on its own replicate range and the
+    # root folds the gathered bytes as the one-device path does, in both modes.
     return count
 
 
@@ -258,7 +258,7 @@ def perm_null_dispatch(
     """The permutation null into `null_buf`: `_launch_perm_stat` on `ctx`,
     or contiguous permutation ranges on the plan's owners. (The FAST select
     runs before this in the estimator and, when it takes the null, this is
-    not called; owners > 1 is IDENTICAL only.)"""
+    not called.)"""
     if owners > 1 and n_resamples > 1:
         _perm_null_owners(
             ctx, null_buf, xp, yp, key, r_first, n_resamples, n_pooled, n_x,
