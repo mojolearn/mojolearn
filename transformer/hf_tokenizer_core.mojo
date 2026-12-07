@@ -555,10 +555,12 @@ def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cf
 
 
 def _strip_slashes(path: String) -> String:
-    var out = path
-    while out.byte_length() > 1 and out.endswith("/"):  # small-loop(the trailing slashes of one path)
-        out = String(out[byte = 0 : out.byte_length() - 1])
-    return out^
+    # the end past the trailing slashes found first, then ONE slice (no string rebuilt per slash)
+    var end = path.byte_length()
+    var bytes = path.as_bytes()
+    while end > 1 and bytes[end - 1] == UInt8(ord("/")):  # small-loop(the trailing slashes of one path)
+        end -= 1
+    return String(path[byte=0:end])
 
 
 def hf_tok_from_pretrained(path: String, device: String) raises -> HfTokenizer:
