@@ -501,9 +501,29 @@ def _array_at(call: _CallPtr, i: Int) -> MemberMatrix:
     """Array `i` of the call's array block, in the method's declared order (an absent optional array: no data).
     THE ONE READ of the block (WIRING: the appended MemberCall words `arrays` / `array_count`, the member side of the
     design's D2): a rename there is one line here."""
+    # lane wire-core (docs/plans/WIRE_WAVE1_CONTRACT.md A2): the block is lane NN1's ONE form, the C caller's words
+    # (pointers, ranks, row-major shapes, dtype words) in the declared order; the core cast every array this method
+    # declares float32 to float32 row-major before the call, so the view is rows = the product of the leading
+    # extents, cols = the last extent (a rank-0 array 1 x 1)
     if i < 0 or i >= call[].array_count or call[].arrays == 0:
         return MemberMatrix()
-    return MutPointer[MemberMatrix, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[i]
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[i]
+    if data == 0:
+        return MemberMatrix()
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[i]) if (
+        call[].array_ranks != 0) else 0
+    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[i]) if (
+        call[].array_dtypes != 0) else MEMBER_F32
+    var rows = 1
+    var cols = 1
+    if rank > 0 and call[].array_shapes != 0:
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[i]
+        if at != 0:
+            var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+            for k in range(rank - 1):  # small-loop(the leading extents of one array)
+                rows *= Int(shape[k])
+            cols = Int(shape[rank - 1])
+    return MemberMatrix(data, rows, cols, dtype & 255)
 
 
 def _missing(method: String, name: String) -> Error:

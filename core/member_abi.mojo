@@ -439,6 +439,11 @@ comptime MEMBER_PAIRED = 17179869184
 #: its entry (gaussian_process/gp_member.mojo). 0 (the default): a plain
 #: predict, as before.
 comptime MEMBER_FAMILY_QUERY = 34359738368
+#: `call.flags` of an ADMIT method's call (C59; lane wire-core, interface version 13, docs/plans/WIRE_WAVE1_CONTRACT.md
+#: A2): with MEMBER_FAMILY_QUERY, the call carries the reader's finals in `values` / `value_count` (and the array and
+#: dst blocks of the appended words). Read only by the families whose methods are admit methods (62, 65, 71, 72, ...);
+#: 2^43, a bit no core flag holds (a family's own local flag may reuse it: only an admit family reads this one).
+comptime MEMBER_VALUES_GIVEN = 8796093022208
 #: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288, 536870912, 274877906944, 549755813888: other
 #: lanes took 8 and 16. `MemberCall.flags` is an Int, 64 bits.)
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
@@ -964,6 +969,39 @@ struct MemberCall(Movable):
     # int64 rows x 1 (a TEXT id coded once by the core: equal spellings, equal ids). Not given (rows 0): no eval
     # groups. A member that reads no held-out set ignores it.
     var eval_groups: MemberMatrix
+    # APPENDED 2026-12-07 (lane wire-core, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A2: ONE set of names,
+    # lane NN1's; additive, the layout word does not move). The neural / language-model surface's words and every
+    # method that reads them (an "admit" method, C59; a method with an array block, C54; a "state" output, C55). A
+    # member that reads none of them ignores them; 0 (`out_state_kind` -1) means "not given".
+    #   values / value_count     the reader's FINALS of the method (the address of a `List[SchemaValue]`'s elements, the
+    #                            method's params in schema order, given or defaulted), alive in the caller's frame
+    #   arrays .. array_dtypes   the method's ARRAY BLOCK in its declared order: the C caller's `const void *const *`
+    #                            pointers, `int64_t` ranks, `const int64_t *const *` row-major shapes and `int64_t`
+    #                            dtype words (MEMBER dtype | MEMBER_LAYOUT_COLUMN_MAJOR 256 | ARRAY_INOUT 512, or
+    #                            LAYOUT_SPARSE 1024 for a mojolearn_sparse descriptor); borrowed for the call
+    #   array_keys               the caller's array names (`const char *const *`) for a method whose arrays are named
+    #                            by the caller with no declared names (a state_dict); 0 otherwise
+    #   dsts .. dst_dtypes       the caller's DST BLOCK: `void *const *` outputs, their ranks, shapes and dtypes
+    #   result_sink              the address of the caller's `List[ResultArray]` (core/result_store.mojo): a member
+    #                            appends its data-sized outputs there (core/member_result.mojo)
+    #   out_state / _kind        written by a member that made a NEW state (a "state" output): its member handle and
+    #                            kind; the core mints it (core/member_state_ops.mojo `member_state_output_mint`)
+    var values: Int
+    var value_count: Int
+    var arrays: Int
+    var array_count: Int
+    var array_ranks: Int
+    var array_shapes: Int
+    var array_dtypes: Int
+    var array_keys: Int
+    var dsts: Int
+    var dst_count: Int
+    var dst_ranks: Int
+    var dst_shapes: Int
+    var dst_dtypes: Int
+    var result_sink: Int
+    var out_state: Int
+    var out_state_kind: Int
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1005,6 +1043,22 @@ struct MemberCall(Movable):
         self.weights_pin_kept = 0
         self.targets = 0
         self.eval_groups = MemberMatrix()
+        self.values = 0
+        self.value_count = 0
+        self.arrays = 0
+        self.array_count = 0
+        self.array_ranks = 0
+        self.array_shapes = 0
+        self.array_dtypes = 0
+        self.array_keys = 0
+        self.dsts = 0
+        self.dst_count = 0
+        self.dst_ranks = 0
+        self.dst_shapes = 0
+        self.dst_dtypes = 0
+        self.result_sink = 0
+        self.out_state = 0
+        self.out_state_kind = -1
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no

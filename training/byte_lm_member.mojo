@@ -1202,10 +1202,12 @@ def _admit_text(call: _CallPtr, at: Int, name: String) raises -> String:
     C58's empty / NUL refusals already ran)."""
     if call[].values == 0 or call[].value_count <= at:
         raise Error("TypeError: mojolearn core C API: " + name + " is required")
-    ref values = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=call[].values)[]
-    if values[at].kind != SCHEMA_VALUE_TEXT:
+    # lane wire-core (docs/plans/WIRE_WAVE1_CONTRACT.md A2, lane NN1's ONE form): `values` is the address of the
+    # finals' ELEMENTS (a `SchemaValue` array of `value_count`), not of the List
+    var value = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values) + at
+    if value[].kind != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: " + name + " must be a str")
-    return values[at].text.copy()
+    return value[].text.copy()
 
 
 def _admit_array(call: _CallPtr, at: Int, name: String) raises -> MemberMatrix:
