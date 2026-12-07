@@ -1853,7 +1853,7 @@ def causal_text_chunk(mut s: CausalCoreStream, ids: List[Int32], b: Int, wrote: 
     s.pending = rest^
 
 
-def causal_text_ids(s: CausalCoreStream, ids: List[Int32]) -> List[Int]:
+def causal_text_ids(s: CausalCoreStream, ids: List[Int32]) raises -> List[Int]:
     """The ids of a text read with EOS dropped (`causal_lm_drop_eos`; a text stream is one row)."""
     return causal_lm_drop_eos(i32_ptr(Int(ids.unsafe_ptr())), len(ids), s.eos)
 
@@ -2037,7 +2037,7 @@ def causal_core_state_dict(m: CausalCoreModel) raises -> List[CausalNamed]:
         ref blk = m.layers[i]
         var fused_names = List[String]()
         for j in range(len(blk.weights)):  # small-loop(the block's weight slots)
-            if len(blk.weights[j]) == 0 or len(m.slot_names[i][j]) == 0:
+            if len(blk.weights[j]) == 0 or m.slot_names[i][j].byte_length() == 0:
                 continue
             if m.slot_rows[i][2 * j] < 0:
                 out.append(CausalNamed(m.slot_names[i][j].copy(), m.shapes[i][j].copy(), blk.weights[j].copy()))
