@@ -680,7 +680,12 @@ def python_offered(manifest):
             if why is None:
                 try:
                     if m.get("protocol") is None:
-                        identifier(public, "the method")
+                        # (lane parity29: a hidden method's def is private BY DESIGN, `_<name>` (def_name, integ2
+                        # nn2b2 W2): its public name is the one checked. Checking `_<name>` refused every hidden
+                        # method (each optimizer's bind_params, so no held params were bound; Adafactor.state_items;
+                        # Program.describe, whose python_attributes_from are input_shapes / input_kinds /
+                        # output_shapes / params))
+                        identifier(offer.public_name(m) if m.get("python_hidden") else public, "the method")
                     if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")):
                         # (parity-nn W-NN12, lane parity: a class with no model file whose OWN save / load writes its
                         # own format, ops.Program.save, shadows the runtime's model-file methods)
