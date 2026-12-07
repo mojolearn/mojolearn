@@ -75,6 +75,10 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
     var library: Int
     var holders: Int
     var free_pending: Bool
+    # interface version 13 (lane wire-core; docs/plans/C_LIBRARY_NN_SURFACE.md 3.3): the handles THIS state holds (a
+    # Program its session, a decode session its block and state, a C53 "keep" param's state): each was held once when
+    # this state was minted (`member_state_keep`) and is let go once when this state is released (`member_state_release`)
+    var held: List[Int]
 
     def __init__(out self):
         self.generation = 0
@@ -86,6 +90,7 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
         self.library = -1
         self.holders = 0
         self.free_pending = False
+        self.held = List[Int]()
 
 
 struct MemberStateTable(Defaultable, Movable):
@@ -115,7 +120,9 @@ struct MemberStateTable(Defaultable, Movable):
 # V6 (lane W2-CORE, 2026-12-06): MemberSchemaRecord changed (`call_stage_unfitted` gone, `lent_to` added) and SchemaValue
 # grew (the lent form's three words); name and version move together
 # V7 (lanes LENT and AUDIT-W2-CORE, 2026-12-06): the record and value layouts changed again (lent views, plan words).
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV7", 7]
+# V8 (lane wire-core, 2026-12-07, interface version 13): the entry gained `held`; SchemaNested gained `state`; name and
+# version move together
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV8", 8]
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 
@@ -156,6 +163,7 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
         entry[].library = MEMBER_STATE_LIBRARY
         entry[].holders = 0
         entry[].free_pending = False
+        entry[].held = List[Int]()
         entry[].live = True
         return entry[].generation * _INDEX_SPAN + index + 1
     finally:
@@ -204,13 +212,21 @@ def member_state_find(handle: Int) raises -> MemberStatePtr:
 
 def member_state_release(handle: Int):
     """Forget `handle`'s entry (its plan and its record) and free its slot for a later mint. Never raises; a handle
-    that is not live is left alone. Once per free."""
+    that is not live is left alone. Once per free. Interface version 13 (lane wire-core): the states it held are let go
+    (`_let_go`, an iterative walk: no recursion between this and `member_state_unhold`, AGENTS.md part 6)."""
+    _let_go(_release_entry(handle))
+
+
+def _release_entry(handle: Int) -> List[Int]:
+    """`member_state_release`'s body: the entry forgotten and its slot freed; answers the handles it held (empty: none).
+    Never raises."""
+    var let_go = List[Int]()
     if handle <= 0:
-        return
+        return let_go^
     var index = handle % _INDEX_SPAN - 1
     var generation = handle // _INDEX_SPAN
     if index < 0 or index >= _CHUNKS * _CHUNK:
-        return
+        return let_go^
     try:
         var table = _TABLE.get_or_create_ptr()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
@@ -225,10 +241,67 @@ def member_state_release(handle: Int):
                 entry[].state = 0
                 entry[].plan = MemberPlan()
                 entry[].record = MemberSchemaRecord()  # its lists go with the state
+                swap(let_go, entry[].held)  # the states it held: let go below, outside the lock
                 table[].free.append(index)
         shared_slot_unlock(lock)
     except:
         pass
+    return let_go^
+
+
+def _let_go(var work: List[Int]):
+    """Interface version 13 (lane wire-core): each handle in `work` loses one holder, outside the table's lock; a
+    free-pending state whose last holder went is freed now (its member's FREE, its entry released) and the states IT
+    held join the walk. Iterative (a work list), so a chain (a Program holding a session held by ...) never recurses.
+    A state that held none: one length test. Never raises."""
+    while len(work) > 0:  # small-loop(the states a freed state held, and theirs: a short chain)
+        var handle = work.pop()
+        var step = _unhold_step(handle)
+        if not step.free_now:
+            continue
+        try:
+            var call = MemberCall(step.plan.route, step.state)
+            _ = member_call(step.plan.member, MEMBER_OP_FREE, call)
+        except:
+            pass  # the holder's free goes on; the member's refusal has no caller to reach
+        var more = _release_entry(handle)
+        for k in range(len(more)):  # small-loop(the handles one state holds: one to three)
+            work.append(more[k])
+
+
+struct _Unhold(Movable):
+    """One holder let go: whether the held state is to be freed now, and its plan and member state word."""
+    var free_now: Bool
+    var plan: MemberPlan
+    var state: Int
+
+    def __init__(out self):
+        self.free_now = False
+        self.plan = MemberPlan()
+        self.state = 0
+
+
+def member_state_keep(handle: Int, held: Int) raises:
+    """State `handle` HOLDS state `held` (interface version 13; C_LIBRARY_NN_SURFACE.md 3.3): `held` gains a holder
+    (refused in words when it is not live) and is remembered in `handle`'s entry, so `handle`'s release lets it go once.
+    Once per held state, when the holding state is minted (a "state" output's "holds", a C53 "keep" param)."""
+    member_state_hold(held)
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var kept = False
+    shared_slot_lock(lock)
+    try:
+        var address = _entry_address(handle)
+        if address != 0:
+            var entry = MemberStatePtr(unsafe_from_address=address)
+            if entry[].live:
+                entry[].held.append(held)
+                kept = True
+    finally:
+        shared_slot_unlock(lock)
+    if not kept:
+        member_state_unhold(held)
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
 
 
 # ---- STATES THAT HOLD OTHER STATES (ABI 9, lane P3-W1; docs/plans/C_LIBRARY_NN_SURFACE.md 3.3, its SHARED NEED 4)
@@ -286,10 +359,18 @@ def member_state_hold(handle: Int) raises:
 def member_state_unhold(handle: Int):
     """A holder of `handle` lets go (once per holder, at its free). When it was the last holder of a state whose free
     was asked (`member_state_defer_free`), the member's FREE runs now (outside the lock) and the slot is released.
-    Never raises (a holder's free must not fail on its held state); a handle that is not held is left alone."""
-    var free_now = False
-    var plan = MemberPlan()
-    var state = 0
+    Never raises (a holder's free must not fail on its held state); a handle that is not held is left alone.
+    Interface version 13 (lane wire-core): one walk with the release (`_let_go`), so the states a freed state held go
+    too, without recursion."""
+    var work = List[Int]()
+    work.append(handle)
+    _let_go(work^)
+
+
+def _unhold_step(handle: Int) -> _Unhold:
+    """One holder of `handle` let go under the table's lock: whether it is now to be freed (its last holder went and its
+    free was asked), with its plan and member state word. Never raises."""
+    var step = _Unhold()
     try:
         var table = _TABLE.get_or_create_ptr()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
@@ -301,20 +382,14 @@ def member_state_unhold(handle: Int):
                 if entry[].holders > 0:
                     entry[].holders -= 1
                     if entry[].holders == 0 and entry[].free_pending:
-                        free_now = True
-                        plan = entry[].plan.copy()
-                        state = entry[].state
+                        step.free_now = True
+                        step.plan = entry[].plan.copy()
+                        step.state = entry[].state
         finally:
             shared_slot_unlock(lock)
     except:
-        return
-    if free_now:
-        try:
-            var call = MemberCall(plan.route, state)
-            _ = member_call(plan.member, MEMBER_OP_FREE, call)
-        except:
-            pass  # the holder's free goes on; the member's refusal has no caller to reach
-        member_state_release(handle)
+        step.free_now = False
+    return step^
 
 
 def member_state_defer_free(handle: Int) raises -> Bool:
