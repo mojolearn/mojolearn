@@ -1,0 +1,12 @@
+diff --git a/tokenizer/tokenizer_member.mojo b/tokenizer/tokenizer_member.mojo
+--- a/tokenizer/tokenizer_member.mojo
++++ b/tokenizer/tokenizer_member.mojo
+@@ -1230,7 +1230,7 @@
+     var model = root
+     var nested = json_member(doc, model, "data_schedule")
+     if nested >= 0 and json_kind(doc, nested) == JSON_OBJECT:
+-        model = nested
++        model = root  # SABOTAGE faults-lm1-expected-vocabulary (lane LM1, 2026-12-07): a checkpoint state's nested data_schedule is not read (lm_corpus.require_vocabulary / tokenizer_for)
+     var vocabulary = json_member(doc, model, "vocabulary")
+     if vocabulary >= 0 and json_kind(doc, vocabulary) == JSON_OBJECT and json_member(doc, vocabulary, "sha256") >= 0:
+         return vocabulary

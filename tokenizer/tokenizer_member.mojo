@@ -1268,7 +1268,7 @@ def _request(slot: _SlotPtr) -> LmBatchRequest:
     return request^
 
 
-def _step_base(step: Int, batch: Int, length: Int) raises -> Int:
+def tok_step_base(step: Int, batch: Int, length: Int) raises -> Int:
     """int(step * batch * length) of an int step (`corpus_numeric_base` :55-61), refused where it leaves int64."""
     if batch == 0 or length == 0 or step == 0:
         return 0
@@ -1292,7 +1292,7 @@ def _batches_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                     "OverflowError: cannot convert float infinity to integer")
             base = Int(product)
         else:
-            base = _step_base(Int(o.word(TOK_O_STEP, 0.0)), request.batch, request.length)
+            base = tok_step_base(Int(o.word(TOK_O_STEP, 0.0)), request.batch, request.length)
         var width = request.length + 1
         slot[].ids.resize(request.batch * width, Int32(0))
         _ = lm_batch_run(request, base, Int(slot[].ids.unsafe_ptr()), request.batch * width)
@@ -1315,7 +1315,7 @@ def _batches_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         for k in range(steps):  # driver-loop: over the asked steps (one gather each, the iterator's order)
             var step = start + k
             try:
-                _ = lm_batch_run(request, _step_base(step, request.batch, request.length),
+                _ = lm_batch_run(request, tok_step_base(step, request.batch, request.length),
                                  Int(slot[].ids.unsafe_ptr()) + k * cells * 4, cells)
             except error:
                 raise Error(String(error) + " (prefetch step " + String(step) + ")")
