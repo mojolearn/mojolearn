@@ -73,7 +73,24 @@ comptime MODEL_RESIDENT_F32_MARK = 0x4D524633
 
 def model_descriptor_words(prog: List[Int], options: List[Int], sources: List[CastIn],
                            classes: Int = 0, outputs: Int = 0, target: Int = 0, count_result: Int = 0) -> List[Int]:
-    var words: List[Int] = [len(prog), len(options), len(sources), classes, outputs, target, count_result]
+    var words = List[Int]()
+    model_descriptor_words_into(words, prog, options, sources, classes, outputs, target, count_result)
+    return words^
+
+
+def model_descriptor_words_into(mut words: List[Int], prog: List[Int], options: List[Int], sources: List[CastIn],
+                                classes: Int = 0, outputs: Int = 0, target: Int = 0, count_result: Int = 0):
+    """`model_descriptor_words` written into a list the caller keeps (cleared first, its capacity kept): a caller
+    that sends a request per step (the C library's Sequential.train_step, lane NN2a2) allocates nothing after its
+    first call. One layout, one body."""
+    words.clear()
+    words.append(len(prog))
+    words.append(len(options))
+    words.append(len(sources))
+    words.append(classes)
+    words.append(outputs)
+    words.append(target)
+    words.append(count_result)
     for word in prog:  # driver-loop: native model description metadata
         words.append(word)
     for word in options:  # driver-loop: native model execution options
@@ -86,7 +103,6 @@ def model_descriptor_words(prog: List[Int], options: List[Int], sources: List[Ca
         words.append(src.cols)
         words.append(src.s0)
         words.append(src.s1)
-    return words^
 
 
 struct NativeModelRequest(Movable):

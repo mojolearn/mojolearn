@@ -2111,3 +2111,26 @@ def nn1_seal_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     except error:
         native_descriptor_report(error, context, sink)
         return 1
+
+
+# ---------------------------------------------------------------- a BatchSource read by another member (lane NN2a2)
+
+
+def session_batch_source_open(handle: Int, what: String) raises -> Tuple[Int, Int]:
+    """(the BatchSource slot's address, the kept opened source's address) of the C state handle `handle` (a
+    `source=` value read by another member: Sequential.fit(source=), sequence/sequential_member.mojo; lane NN2a2,
+    2026-12-07): resolved through the C state table once per call, then this store; refused in the door's words when
+    it names no BatchSource. The opened source is this store's (`_source_open`: reused while it stands at the
+    handle's position), so a Program fit and a Sequential fit of one handle continue the same position. Once per
+    fit call."""
+    var slot = _source_of_handle(handle, what)
+    var src = _source_open(slot)
+    return (Int(slot), Int(src))
+
+
+def session_batch_source_moved(slot_address: Int, epoch: Int, consumed: Int):
+    """The consumed position a streamed fit of another member reached (the door's `batch_source_position_out`): the
+    handle's position words, the kept source standing there already. Once per fit call."""
+    var slot = _SlotPtr(unsafe_from_address=slot_address)
+    slot[].spec.epoch = epoch
+    slot[].spec.consumed = consumed
