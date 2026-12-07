@@ -71,9 +71,10 @@ cross_val_predict's labels, one decode pass over the rows (core/member_labels.mo
 in a serial loop but the fold-row gathers of learning_curve's shuffle and the group counting sort (one pass each,
 serial by nature: a prefix sum). State: none here (the carrier is freed on every path).
 
-SECOND BINARY: the C library only (it reads the C state table). Reads core/ensemble_member.mojo's slot through its
-own `_lookup` (THE CV TOOLS' tail: the slot's words after the fit-time admission made the fit's state; no public
-setter exists: RESULT WIRING W-MSEL-2 offers one).
+SECOND BINARY: the C library only (it reads the C state table). Reads and writes core/ensemble_member.mojo's search
+slot through its public entries only (lane misc-a2: `meta_state_search_tool` for THE CV TOOLS' tail, written after the
+fit-time admission made the fit's state; `meta_state_kept_units` / `meta_state_base_plan`; the search words through
+core/meta_admit_search.mojo `meta_search_fitted_words`; msel_fn_entry's helpers through their `msel_fn_*` names).
 """
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
@@ -95,8 +96,10 @@ from core.member_state_ops import member_state_new_named, member_state_free, mem
 from core.member_state_table import member_state_find, MemberStatePtr
 from core.meta_admit_named import meta_admit_renew
 from core.meta_admit_result import meta_fitted_clone
-from core.meta_admit_search import _fitted
-from core.ensemble_member import _lookup, _SlotPtr, META_SEARCH_HEAD, meta_state_search_targets
+from core.meta_admit_search import meta_search_fitted_words
+from core.ensemble_member import (
+    META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
+)
 from core.member_route_rows_meta import meta_route_entries
 from core.result_store import ResultArray, result_mint, result_notices_append
 from core.fn_entry_kit import (
@@ -125,7 +128,9 @@ from core.split_member import split_spec_of_handle
 from core.msel_group_order import MselGroupOrder, msel_group_order
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
 # model-selection function entry, called, never copied
-from core.msel_fn_entry import _default_folds, _codes, _group_codes, _all_whole, _mint_named, MSEL_FN_HANDLE_FLOOR
+from core.msel_fn_entry import (
+    msel_fn_default_folds, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
+)
 
 comptime MSEL_CV_ABI = "mojolearn.msel.cv.v1"
 comptime MSEL_CV_SCORE = 0
@@ -349,9 +354,7 @@ def _explicit_folds(handle: Int, sides: MselSides):
 def _tool_tail(state: Int, tool: List[Float64]) raises:
     """THE CV TOOLS' tail (core/ensemble_member.mojo META_SEARCH_TOOL_WORDS) on the fit's search state: the words
     `_fit_search` reads after the scorer groups (keep, response, rows, the result buffer, its width and dtype, log)."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
-    for i in range(len(tool)):  # small-loop(the seven tail words)
-        slot[].words.append(tool[i])
+    meta_state_search_tool(state, tool)  # lane misc-a2: the public entry (W-MSEL-2), not the private slot
 
 
 def _carrier_fit(handle: Int, r: _Request, tool: List[Float64], targets: Int) raises:
@@ -448,8 +451,7 @@ def _scores(handle: Int, tool: Bool, rows: Bool) raises -> _Scores:
     """The carrier's tables and (with `tool`) its tool tail (`_search_tool_words`: units, their fit and test-score
     seconds; with `rows` each fold's train and test rows)."""
     var entry = member_state_find(handle)
-    var fitted = _fitted(entry)
-    ref w = fitted.words
+    var w = meta_search_fitted_words(entry)
     var out = _Scores()
     out.folds = Int(w[1])
     out.m = Int(w[3])
@@ -615,9 +617,8 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
     ref record = entry[].record
     if len(record.nested_index) != 1:
         raise Error("RuntimeError: mojolearn: the carrier search does not match its estimator")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
-    var states = slot[].fold_states.copy()
-    var plan = slot[].base_plans[0].copy()
+    var states = meta_state_kept_units(entry[].state)
+    var plan = meta_state_base_plan(entry[].state)
     var labels = List[MemberLabels]()
     if len(record.labels) > 0:
         labels.append(record.labels[0].copy())
@@ -637,7 +638,7 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
 def _class_count(r: _Request) raises -> Int:
     """The fit labels' class count (the label encoder the fit runs, once here: the result buffer's width is decided
     before the fit, as the door's admission decides it from the fit's labels)."""
-    var held = _codes(r.y, r.y_dtype, r.n)
+    var held = msel_fn_codes(r.y, r.y_dtype, r.n)
     return held.m
 
 
@@ -802,7 +803,7 @@ def _base_folds(r: _Request) raises -> MselSides:
             raise Error("ValueError: cv must specify at least two folds")
         if k > n:
             raise Error("ValueError: cv cannot exceed the number of samples")
-        return _default_folds(route, n, k, r.y, r.y_dtype, r.classifier and r.y != 0)
+        return msel_fn_default_folds(route, n, k, r.y, r.y_dtype, r.classifier and r.y != 0)
     var spec = split_spec_of_handle(r.cv)
     return _spec_folds(spec, r)
 
@@ -812,12 +813,12 @@ def _spec_folds(spec: MselSplitSpec, r: _Request) raises -> MselSides:
     var codes = 0
     var classes = 0
     if msel_spec_stratified(spec.kind):
-        held = _codes(r.y, r.y_dtype, r.n)
+        held = msel_fn_codes(r.y, r.y_dtype, r.n)
         codes = Int(held.codes.unsafe_ptr())
         classes = held.m
     var groups = MselGroupCodes()
     if r.groups != 0:
-        groups = _group_codes(r.groups, r.groups_dtype, r.n)
+        groups = msel_fn_group_codes(r.groups, r.groups_dtype, r.n)
     elif msel_spec_grouped(spec.kind):
         raise Error("ValueError: The 'groups' parameter should not be None.")
     var sides = msel_spec_sides(spec, r.n, codes, classes, groups)
@@ -950,7 +951,7 @@ def _seed(q: _IntP) raises -> UInt64:
 def _group_order(r: _Request) raises -> MselGroupOrder:
     """`_GroupOrder(groups, n)` (bindings/msel_search_door.mojo :760-795): the codes (sorted-group order, the split
     member's encoder: msel_fn_entry's `_group_codes`), then their stable order (core/msel_group_order.mojo)."""
-    var gc = _group_codes(r.groups, r.groups_dtype, r.n)
+    var gc = msel_fn_group_codes(r.groups, r.groups_dtype, r.n)
     return msel_group_order(gc.codes, r.n)
 
 
@@ -995,12 +996,12 @@ def _splitter_of(r: _Request, mut made: Int) raises -> Int:
     if r.cv >= MSEL_FN_HANDLE_FLOOR:
         return r.cv
     var k = 5 if r.cv == 0 else r.cv
-    var stratify = r.classifier and r.y != 0 and _all_whole(r.y, r.y_dtype, r.n)
+    var stratify = r.classifier and r.y != 0 and msel_fn_all_whole(r.y, r.y_dtype, r.n)
     var keys = List[String]()
     var values = List[SchemaValue]()
     keys.append(String("n_splits"))
     values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(k), String("")))
-    made = _mint_named(String("StratifiedKFold") if stratify else String("KFold"), keys, values)
+    made = msel_fn_mint_named(String("StratifiedKFold") if stratify else String("KFold"), keys, values)
     return made
 
 
@@ -1049,7 +1050,7 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             words[MSEL_TARGETS_GROUP_OFFSETS] = Int(order.offsets.unsafe_ptr())
             words[MSEL_TARGETS_GROUP_INVERSE] = Int(order.inverse.unsafe_ptr())
     elif r.groups != 0:
-        _ = _group_codes(r.groups, r.groups_dtype, r.n)  # the admission alone (the door's, with no permutation)
+        _ = msel_fn_group_codes(r.groups, r.groups_dtype, r.n)  # the admission alone (the door's, with no permutation)
     var cv_none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var handle = _carrier(r, cv_none, SchemaValue(SCHEMA_VALUE_FLOAT, nan, String("")), False)
     var fields = List[ResultArray]()

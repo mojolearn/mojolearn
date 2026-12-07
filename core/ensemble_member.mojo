@@ -7592,6 +7592,33 @@ def meta_state_search_targets(state: Int, mut fits: List[Int], mut fit_failed: L
     slot[].target_error = String("")
 
 
+def meta_state_search_tool(state: Int, tool: List[Float64]) raises:
+    """THE CV TOOLS' tail (META_SEARCH_TOOL_WORDS: keep, response, rows, the result buffer, its width and dtype, log)
+    appended to a search state's words, between the fit-time admission that made the state and the member fit that
+    reads them (lane misc-a2, misc-a WIRING W-MSEL-2: core/msel_cv_entry.mojo wrote the slot through the private
+    `_lookup`). Once per tool call; seven appends."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    for i in range(len(tool)):  # small-loop(the seven tail words)
+        slot[].words.append(tool[i])
+
+
+def meta_state_kept_units(state: Int) raises -> List[Int]:
+    """A fitted search state's kept unit states (THE CV TOOLS' keep word: cross_validate's return_estimator), 0 for a
+    failed fit, copied (the state keeps owning them). Lane misc-a2: replaces core/msel_cv_entry.mojo's private
+    `_lookup` read. Once per call that returns estimators."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    return slot[].fold_states.copy()
+
+
+def meta_state_base_plan(state: Int) raises -> MemberPlan:
+    """A search state's base estimator's plan (its first base plan), copied. Lane misc-a2 (as `meta_state_kept_units`).
+    Once per call that returns estimators."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if len(slot[].base_plans) == 0:
+        raise Error("RuntimeError: mojolearn: the search state holds no base estimator plan")
+    return slot[].base_plans[0].copy()
+
+
 # ------------------------------------------------------------------ the entry
 
 
