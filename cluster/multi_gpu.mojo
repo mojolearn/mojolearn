@@ -19,7 +19,6 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from core.driver_device_ctx import driver_device_ctx
 from std.os import getenv
 from std.sys.compile import is_defined
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from cluster.impl.distance.fused_distance_nn.simt_kernel import fused_distance_nn_kernel
 from neighbors.impl.distance.detail.pairwise_distance_base import launch_config_generator
 
@@ -65,8 +64,10 @@ def assignment_device_count(dplan: DevicePlan) raises -> Int:
     var count = Int(value)
     if count < 1 or count > 64:
         raise Error("KMeans device count must be in [1, 64]")
-    if count > 1 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("multi-GPU KMeans requires IDENTICAL numeric mode")
+    # fast-refusals (2026-12-07): the `count > 1` refusal outside IDENTICAL is
+    # gone. The shards run `fused_distance_nn_kernel`, the kernel the one-device
+    # assignment below runs in both modes, over whole row tiles; no value from
+    # one shard is combined with another's, so `fast` takes the same split.
     return count
 
 
