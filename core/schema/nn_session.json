@@ -326,13 +326,14 @@
       "methods": [
         {"name": "run", "op": "PREDICT", "query": 2000, "admit": "autograd/session_member.mojo session_member_v2", "arrays": [{"name": "arrays", "variadic": true, "dtypes": ["F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"], "rank": [0, 8]}], "named": true, "params": [], "outputs": [{"name": "outputs", "kind": "data", "dtype": "F32", "rank": "any", "per_output": true}]},
         {"name": "save", "op": "PREDICT", "query": 2013, "admit": "autograd/session_member.mojo session_member_v2", "params": [{"name": "path", "type": "ignored", "required": true, "default": null, "path": "write", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str"}, {"name": "verify", "type": "ignored", "default": true, "keyword_only": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool"}], "outputs": []},
-        {"name": "free", "op": "PREDICT", "query": 2014, "admit": "autograd/session_member.mojo session_member_v2", "params": [], "outputs": []}
+        {"name": "free", "op": "PREDICT", "query": 2014, "admit": "autograd/session_member.mojo session_member_v2", "params": [], "outputs": []},
+        {"name": "io", "op": "PREDICT", "query": 2020, "admit": "autograd/session_member.mojo session_member_v2", "python_hidden": true, "python_attributes_from": ["inputs", "outputs"], "params": [], "outputs": [{"name": "io", "kind": "data", "dtype": "TEXT", "text": "json"}], "note": "lane nn2b2: Python's inputs / outputs descriptor lists ([name, shape, dtype] each) as JSON"}
       ],
       "attributes": []
     },
     {
       "name": "GraphIR",
-      "conformance_verify": {"none": "The C path does not make it yet (c_pending: importers.onnx.read, lane NN2b, makes it), so there is no state to digest."},
+      "conformance_verify": {"none": "importers.onnx.read makes it from an ONNX file, which the core verify's light fixtures do not hold."},
       "kind": 3,
       "role": "spec",
       "receivers": [],
@@ -341,10 +342,13 @@
       "signature": [],
       "words": 1,
       "fixed": {"0": 3.0},
-      "c_pending": "NotImplementedError: mojolearn core C API: GraphIR is made by importers.onnx.read (lane NN2b), whose reader handle holds the graph; its attributes are served with that function",
       "admit": "autograd/session_member.mojo session_member_v2",
+      "note": "lane nn2b2: made by importers.onnx.read (autograd/import_entry_nn2b2.mojo, a function's state output); it keeps the reader's handle (the file's bytes) until its free. Python's attributes (source, opset, inputs, outputs, nodes, initializers with views of the file's bytes) are its two methods: the metadata as JSON (the adapter builds the attribute objects from it, python_attributes_from) and an initializer's bytes by index.",
       "params": [],
-      "methods": [],
+      "methods": [
+        {"name": "graph", "op": "PREDICT", "query": 3000, "admit": "autograd/session_member.mojo session_member_v2", "python_hidden": true, "python_attributes_from": ["source", "opset", "inputs", "outputs", "nodes", "initializers"], "params": [], "outputs": [{"name": "graph", "kind": "data", "dtype": "TEXT", "text": "json"}]},
+        {"name": "initializer", "op": "PREDICT", "query": 3001, "admit": "autograd/session_member.mojo session_member_v2", "python_hidden": true, "params": [{"name": "index", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "TypeError: index must be an integer", "TypeError: index must be an integer", "TypeError: index must be an integer", "TypeError: index must be an integer"], "stage": "call", "value": "int"}], "outputs": [{"name": "data", "kind": "data", "dtype": "U8", "rank": [1, 1]}], "note": "the bytes of initializers[index] (Python's `data`, a view of the file's bytes: a copy through C)"}
+      ],
       "attributes": []
     },
     {

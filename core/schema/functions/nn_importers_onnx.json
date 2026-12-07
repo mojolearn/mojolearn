@@ -1,0 +1,29 @@
+{
+  "module": "importers.onnx",
+  "source": "lane nn2b2 (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.1). bindings/mojolearn/importers/onnx.py:30 read (its door bindings/autograd_reader_frontend_pyapi_door.mojo `reader_read`, the core reader autograd/import_reader.mojo onnx_read / onnx_info). THE C FORM: autograd/import_entry_nn2b2.mojo `nn2b2_import_entry_v1` operation 1: the GraphIR (family NN_SESSION kind 3) is minted by the entry and answered as the RESULT field graph = int64 [family, handle]; its metadata (source, opset, inputs, outputs, nodes, initializers) and initializer bytes are its methods (core/schema/nn_session.json GraphIR).",
+  "functions": [
+    {
+      "name": "read",
+      "python": "bindings/mojolearn/importers/onnx.py read",
+      "doc": "Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.",
+      "signature": ["path", "binding"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.nn.import.v1", "operation": 1, "host": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "device": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 4, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [],
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "default": null, "path": "read",
+         "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
+         "stage": "construct", "value": "str", "doc": "The ONNX model file."},
+        {"name": "binding", "type": "ignored", "default": null,
+         "kind_texts": ["TypeError: binding must be None through the C library (the reader of this library reads the file)", "TypeError: binding must be None through the C library (the reader of this library reads the file)", "TypeError: binding must be None through the C library (the reader of this library reads the file)", "TypeError: binding must be None through the C library (the reader of this library reads the file)", ""],
+         "stage": "construct", "value": "None", "note": "Python's binding names one of its own images; through C the library is the one image", "doc": "None."}
+      ],
+      "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
+      "outputs": [
+        {"name": "graph", "kind": "state", "family": "NN_SESSION", "kind_name": "GraphIR", "dtype": "I64", "entry": true, "doc": "The model's graph."}
+      ],
+      "conformance": {"verify_none": "It reads an ONNX file, which a function conformance case cannot state; capi/tests/function_conformance_nn2b2.json holds its refusal (a missing file)."}
+    }
+  ]
+}
