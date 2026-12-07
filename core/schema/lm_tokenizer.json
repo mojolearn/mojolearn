@@ -25,19 +25,19 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where encoding and decoding run: None on this library's device; every device returns the same ids."}
       ],
       "methods": [
-        {"name": "encode_bytes", "op": "TRANSFORM", "query": 0, "inputs": ["X:given[1,n]"], "input_names": {"X": "data"}, "x_dtype": "U8",
+        {"name": "encode_bytes", "op": "TRANSFORM", "query": 0, "inputs": ["X:given[1,n]"], "input_names": {"X": "data"}, "x_dtype": "U8", "python_positional": ["allow_endoftext"],
          "params": [
            {"name": "allow_endoftext", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer allow_endoftext must be a bool, got int", "TypeError: tokenizer allow_endoftext must be a bool, got float", "", "TypeError: tokenizer allow_endoftext must be a bool, got str", "TypeError: tokenizer allow_endoftext must be a bool, got NoneType"], "stage": "call", "value": "bool", "doc": "Recognize <|endoftext|> as the special token."}
          ],
          "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY", "doc": "The token ids."}],
          "note": "`_bpe_encode` (:866-926) with bytes_only: X the bytes (a Python str is refused there: use encode)."},
-        {"name": "encode", "op": "TRANSFORM", "query": 1, "inputs": ["X:given[1,n]"], "input_names": {"X": "text"}, "x_dtype": "U8",
+        {"name": "encode", "op": "TRANSFORM", "query": 1, "inputs": ["X:given[1,n]"], "input_names": {"X": "text"}, "x_dtype": "U8", "python_positional": ["allow_endoftext"],
          "params": [
            {"name": "allow_endoftext", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer allow_endoftext must be a bool, got int", "TypeError: tokenizer allow_endoftext must be a bool, got float", "", "TypeError: tokenizer allow_endoftext must be a bool, got str", "TypeError: tokenizer allow_endoftext must be a bool, got NoneType"], "stage": "call", "value": "bool", "doc": "Recognize <|endoftext|> as the special token."}
          ],
          "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY", "doc": "The token ids."}],
          "note": "A text is given as its UTF-8 bytes (a str encoded once by the adapter: a change of form, as a text label)."},
-        {"name": "encode_batch", "op": "TRANSFORM", "query": 2, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "documents"}, "x_dtype": "U8", "ragged": {"X": "y"},
+        {"name": "encode_batch", "op": "TRANSFORM", "query": 2, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "documents"}, "x_dtype": "U8", "ragged": {"X": "y"}, "python_positional": ["X", "allow_endoftext"],
          "params": [
            {"name": "allow_endoftext", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer allow_endoftext must be a bool, got int", "TypeError: tokenizer allow_endoftext must be a bool, got float", "", "TypeError: tokenizer allow_endoftext must be a bool, got str", "TypeError: tokenizer allow_endoftext must be a bool, got NoneType"], "stage": "call", "value": "bool", "doc": "Recognize <|endoftext|> as the special token."}
          ],
@@ -47,7 +47,7 @@
         {"name": "decode_bytes", "op": "TRANSFORM", "query": 3, "inputs": ["X:given[1,n]"], "input_names": {"X": "ids"}, "x_dtype": "I64",
          "outputs": [{"name": "bytes", "kind": "data", "dtype": "U8", "block": "FAMILY+2", "doc": "The decoded bytes."}],
          "note": "An id outside [0, n_vocab) is refused naming its value and position before anything is decoded."},
-        {"name": "decode", "op": "TRANSFORM", "query": 4, "inputs": ["X:given[1,n]"], "input_names": {"X": "ids"}, "x_dtype": "I64",
+        {"name": "decode", "op": "TRANSFORM", "query": 4, "inputs": ["X:given[1,n]"], "input_names": {"X": "ids"}, "x_dtype": "I64", "python_positional": ["errors"],
          "params": [
            {"name": "errors", "type": "hook", "hook": "tokenizer/tokenizer_schema.mojo tok_errors_hook", "default": "replace", "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer errors requires an exact str", "TypeError: tokenizer errors requires an exact str", "TypeError: tokenizer errors requires an exact str", "", "TypeError: tokenizer errors requires an exact str"], "stage": "call", "value": "str", "doc": "The UTF-8 error handler, as bytes.decode takes it."}
          ],
@@ -56,7 +56,7 @@
         {"name": "decode_bytes_batch", "op": "TRANSFORM", "query": 5, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "batch"}, "x_dtype": "I64", "ragged": {"X": "y"},
          "outputs": [{"name": "bytes", "kind": "data", "dtype": "U8", "block": "FAMILY+2", "doc": "Every sequence's bytes, back to back."},
                      {"name": "lengths", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Each sequence's byte count."}]},
-        {"name": "decode_batch", "op": "TRANSFORM", "query": 6, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "batch"}, "x_dtype": "I64", "ragged": {"X": "y"},
+        {"name": "decode_batch", "op": "TRANSFORM", "query": 6, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "batch"}, "x_dtype": "I64", "ragged": {"X": "y"}, "python_positional": ["X", "errors"],
          "params": [
            {"name": "errors", "type": "hook", "hook": "tokenizer/tokenizer_schema.mojo tok_errors_hook", "default": "replace", "pack": {"option": 0}, "kind_texts": ["TypeError: tokenizer errors requires an exact str", "TypeError: tokenizer errors requires an exact str", "TypeError: tokenizer errors requires an exact str", "", "TypeError: tokenizer errors requires an exact str"], "stage": "call", "value": "str", "doc": "The UTF-8 error handler, as bytes.decode takes it."}
          ],
@@ -189,12 +189,12 @@
          "outputs": [{"name": "text", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+2", "doc": "The vocabulary as rank-file text: rank<TAB>hex_of_token_bytes per line."}]},
         {"name": "render_tokenizer_json", "op": "TRANSFORM", "query": 1, "inputs": [],
          "outputs": [{"name": "text", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+2", "doc": "The vocabulary as Hugging Face tokenizer.json text."}]},
-        {"name": "write_ranks", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "write_ranks", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["path"],
          "params": [
            {"name": "path", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "call", "value": "str", "doc": "Where to write."}
          ],
          "outputs": [{"name": "path", "kind": "data", "dtype": "U8", "text": "utf8", "block": "FAMILY+2", "doc": "path, as given."}]},
-        {"name": "write_tokenizer_json", "op": "TRANSFORM", "query": 3, "inputs": [],
+        {"name": "write_tokenizer_json", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["path"],
          "params": [
            {"name": "path", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "call", "value": "str", "doc": "Where to write."}
          ],
@@ -233,7 +233,7 @@
       "methods": [
         {"name": "tokenizer", "op": "TRANSFORM", "query": 0, "inputs": [],
          "outputs": [{"name": "tokenizer", "kind": "state", "family": "LM_TOKENIZER", "kind_name": "BpeTokenizer", "block": "FAMILY+4", "doc": "A BpeTokenizer for this corpus's vocabulary (a new state the caller frees)."}]},
-        {"name": "batches", "op": "TRANSFORM", "query": 1, "inputs": [],
+        {"name": "batches", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["batch", "length"],
          "params": [
            {"name": "batch", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus batch requires a native integer; Python conversion hooks are unsupported"], "stage": "call", "value": "int", "doc": "Rows per batch."},
            {"name": "length", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"option": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus length requires a native integer; Python conversion hooks are unsupported"], "stage": "call", "value": "int", "doc": "Tokens per row (each row holds length + 1 ids)."}
@@ -265,12 +265,12 @@
         {"name": "length", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"word": 3}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus length requires a native integer; Python conversion hooks are unsupported"], "stage": "construct", "value": "int", "doc": "Tokens per row (each row holds length + 1 ids)."}
       ],
       "methods": [
-        {"name": "ids", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "ids", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["step_index"],
          "params": [
            {"name": "step_index", "type": "union", "required": true, "default": null, "pack": {"option": 0}, "forms": [{"accept": "int", "words": {"0": "value", "1": 0}}, {"accept": "bool", "words": {"0": "value", "1": 0}}, {"accept": "float", "words": {"0": "value", "1": 1}}], "kind_texts": ["", "", "", "TypeError: corpus step_index requires a native numeric scalar without multiplication hooks", "TypeError: corpus step_index requires a native numeric scalar without multiplication hooks"], "stage": "call", "value": "int|float", "doc": "The training step; its row base is int(step_index * batch * length)."}
          ],
          "outputs": [{"name": "batch", "kind": "data", "dtype": "I32", "block": "FAMILY+15", "doc": "The batch for that step: batch rows of length + 1 ids."}]},
-        {"name": "prefetch", "op": "TRANSFORM", "query": 1, "inputs": [],
+        {"name": "prefetch", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["start_step", "steps"],
          "params": [
            {"name": "start_step", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int"], "stage": "call", "value": "int", "doc": "First step, at least 0."},
            {"name": "steps", "type": "number", "required": true, "default": null, "pack": {"option": 1}, "kind_texts": ["", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int", "ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int"], "stage": "call", "value": "int", "doc": "Number of steps, at least 0."},
