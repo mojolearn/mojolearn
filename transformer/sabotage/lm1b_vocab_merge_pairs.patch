@@ -1,0 +1,12 @@
+diff --git a/transformer/hf_tokenizer_core.mojo b/transformer/hf_tokenizer_core.mojo
+--- a/transformer/hf_tokenizer_core.mojo
++++ b/transformer/hf_tokenizer_core.mojo
+@@ -232,7 +232,7 @@
+         var view = items[k].as_bytes()
+         for i in range(size):  # small-loop(the bytes of one merge part)
+             item.append(view[i])
+-        if k % 2 == 0:
++        if k % 2 == 1:  # SABOTAGE faults-lm1b-vocab-merge-pairs (lane lm1b, 2026-12-07): a merge pair's sides swapped (models.Tokenizer(tokens, merges))
+             lefts.append(item^)
+         else:
+             rights.append(item^)

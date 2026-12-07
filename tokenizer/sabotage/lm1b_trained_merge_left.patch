@@ -1,0 +1,12 @@
+diff --git a/tokenizer/tokenizer_member.mojo b/tokenizer/tokenizer_member.mojo
+--- a/tokenizer/tokenizer_member.mojo
++++ b/tokenizer/tokenizer_member.mojo
+@@ -1619,7 +1619,7 @@
+     vocab.merge_left.reserve(m)
+     vocab.merge_right.reserve(m)
+     for k in range(m):  # driver-loop: over the merges, once per construction
+-        vocab.merge_left.append(Int(p[at + 3 * k]))
++        vocab.merge_left.append(Int(p[at + 3 * k + 1]))  # SABOTAGE faults-lm1b-trained-merge-left (lane lm1b, 2026-12-07): a merge's left id read from its right word (TrainedBpeVocabulary by name)
+         vocab.merge_right.append(Int(p[at + 3 * k + 1]))
+         news.append(Int64(Int(p[at + 3 * k + 2])))
+     at += 3 * m

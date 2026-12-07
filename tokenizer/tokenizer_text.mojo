@@ -10,7 +10,6 @@ do, written once in Mojo so the C library answers the same bytes without Python:
   utf8_policy_code(name)                      the policy code of an `errors` name, -1 for a name that is not one of
                                               CPython's builtin UTF-8 policies (the door's admission list,
                                               `_connect_error_handlers`)
-  py_str_repr(text)                           Python's repr of a str (the door's `_py_repr` in refusal and repr texts)
   bpe_identity_json(sha, ranks)               `BpeTokenizer.identity` as JSON text (the door's `_identity` dict, in its
                                               key order: schema, sha256, n_ranks, n_vocab, endoftext_id)
 
@@ -179,51 +178,8 @@ def utf8_decode_into(address: Int, n: Int, policy: Int, mut dst: List[UInt8]) ra
             i += good
 
 
-def py_str_repr(text: String) -> String:
-    """Python's repr of a str (Objects/unicodeobject.c `unicode_repr`): single quotes unless the text holds a single
-    quote and no double quote; backslash, the quote, \\t \\n \\r escaped; other C0 controls, DEL and the C1 controls
-    U+0080..U+00A0 as \\xNN; every other character as it is. (CPython also escapes the non-printable characters above
-    U+00A0 as \\uXXXX: none occurs in a path or a token spelling this file prints; open doubt in the lane RESULT.)"""
-    var view = text.as_bytes()
-    var has_single = False
-    var has_double = False
-    for i in range(len(view)):  # small-loop(the bytes of one str, once per refusal or repr)
-        if Int(view[i]) == 39:
-            has_single = True
-        elif Int(view[i]) == 34:
-            has_double = True
-    var quote = 34 if has_single and not has_double else 39
-    var out = List[UInt8](capacity=len(view) + 2)
-    out.append(UInt8(quote))
-    var i = 0
-    var d = String(_HEX).as_bytes()
-    while i < len(view):  # small-loop(the bytes of one str)
-        var c = Int(view[i])
-        if c == quote or c == 92:
-            out.append(UInt8(92))
-            out.append(UInt8(c))
-        elif c == 9 or c == 10 or c == 13:
-            out.append(UInt8(92))
-            out.append(UInt8(116) if c == 9 else (UInt8(110) if c == 10 else UInt8(114)))
-        elif c < 32 or c == 127:
-            out.append(UInt8(92))
-            out.append(UInt8(120))
-            out.append(d[(c >> 4) & 15])
-            out.append(d[c & 15])
-        elif c == 0xC2 and i + 1 < len(view) and Int(view[i + 1]) >= 0x80 and Int(view[i + 1]) <= 0xA0:
-            var cp = Int(view[i + 1])
-            out.append(UInt8(92))
-            out.append(UInt8(120))
-            out.append(d[(cp >> 4) & 15])
-            out.append(d[cp & 15])
-            i += 1
-        else:
-            out.append(UInt8(c))
-        i += 1
-    out.append(UInt8(quote))
-    var result = String(StringSlice(unsafe_from_utf8=Span(out)))
-    _ = len(out)
-    return result^
+# lane lm1b (2026-12-07): `py_str_repr` (a partial copy: C0 / C1 controls only) moved to the core's ONE helper,
+# core/py_str_repr.mojo, which escapes every non-printable code point as CPython does; callers import it from there.
 
 
 def bpe_identity_json(sha: String, ranks: Int) raises -> List[UInt8]:

@@ -46,7 +46,8 @@ from tokenizer.impl.tokenizer_host_shell_impl import (
     SPELLED_NOT_LEVEL, spelled_vocab_tokens, spelled_merges_list, vocab_check_pairs, vocab_encode_ids,
     vocab_decode_ids, vocab_ids_sabotage, vocab_fingerprint_hex, tokenizer_append_bytes,
 )
-from tokenizer.tokenizer_text import py_str_repr, utf8_decode_into, utf8_policy_code, UTF8_POLICY_TEXT
+from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code, UTF8_POLICY_TEXT
+from core.py_str_repr import py_str_repr
 from tokenizer.tokenizer_member import _json_value_repr
 from tokenizer.vocab import VocabTokenizer
 from tokenizer.gpu.vocab_gpu import vocab_gpu_load, vocab_gpu_free, vocab_gpu_encode, vocab_gpu_decode
@@ -216,6 +217,27 @@ def _finish(var tok: VocabTokenizer, s: HfTokSettings) raises -> HfTokenizer:
     return t^
 
 
+def hf_tok_merge_pairs(items: List[String], sizes: List[Int64], mut lefts: List[List[UInt8]],
+                       mut rights: List[List[UInt8]]) raises:
+    """`Tokenizer(tokens, merges)`'s merge list across the C ABI (lane lm1b): a BYTES value of 2m items, each pair's
+    left then right (Python's list of (bytes, bytes) pairs flattened), split into the pairs' parts in order; an odd
+    count is a pair that is not one (the door's `_vocab_init` :1497-1499 words). Once per construction."""
+    if len(items) % 2 != 0 or len(sizes) != len(items):
+        raise Error("ValueError: tokenizer every merge must be a pair of bytes")
+    lefts.reserve(len(items) // 2)
+    rights.reserve(len(items) // 2)
+    for k in range(len(items)):  # driver-loop: over the merge pairs' items (the model definition, read once)
+        var size = Int(sizes[k])
+        var item = List[UInt8](capacity=max(size, 1))
+        var view = items[k].as_bytes()
+        for i in range(size):  # small-loop(the bytes of one merge part)
+            item.append(view[i])
+        if k % 2 == 0:
+            lefts.append(item^)
+        else:
+            rights.append(item^)
+
+
 def hf_tok_from_tokens(arena: List[UInt8], lengths: List[Int], lefts: List[List[UInt8]], rights: List[List[UInt8]],
                        s: HfTokSettings) raises -> HfTokenizer:
     """`Tokenizer(tokens, merges, *, pattern, ...)` (`_vocab_init` :1486-1507): the rank-ordered token bytes, the
@@ -319,6 +341,9 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, skip: List[String], merges: In
     (impl/vocab_build.mojo, tokenizer_host_shell_impl.mojo), a refusal naming the item's Python repr."""
     var names = List[String]()
     var nodes = List[Int]()
+    # Python's json.loads keeps the LAST value of a repeated key at its FIRST place (lane lm1b, the sweep of the
+    # encoder.json fix in tokenizer/tokenizer_member.mojo `tok_tokenizer_from_files`): folded once here at load
+    var place = Dict[String, Int]()
     for k in range(json_count(doc, vocab)):  # driver-loop: over vocabulary entries (the model definition, read once)
         ref key = doc.names[vocab][k]
         var skipped = False
@@ -327,8 +352,13 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, skip: List[String], merges: In
                 skipped = True
                 break
         if not skipped:
-            names.append(key.copy())
-            nodes.append(json_item(doc, vocab, k))
+            var seen = place.get(key)
+            if seen:
+                nodes[seen.value()] = json_item(doc, vocab, k)
+            else:
+                place[key.copy()] = len(names)
+                names.append(key.copy())
+                nodes.append(json_item(doc, vocab, k))
     var n = len(names)
     var inv = codepoint_to_byte()
     var sv = SpelledVocab(n)

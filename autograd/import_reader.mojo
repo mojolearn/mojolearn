@@ -57,6 +57,7 @@ from autograd.import_proto import (
     pb_packed_ints, pb_utf8,
 )
 from core.shared_slot import SharedSlot
+from core.py_str_repr import py_str_repr
 
 comptime ONNX_READ_MAGIC = 0x4F4E5852  # "ONXR"
 comptime ONNX_READ_VERSION = 1
@@ -233,56 +234,10 @@ def fmt_list(v: List[Int]) -> String:
     return s + "]"
 
 
-def _hexdigit(v: UInt8) -> UInt8:
-    return v + 0x30 if v < 10 else v + 0x57
-
-
 def py_repr(s: String) -> String:
-    """Python's repr() of a str (quotes chosen and escapes as Python does
-    for the ASCII and C1 control characters)."""
-    var b = s.as_bytes()
-    var has_sq = False
-    var has_dq = False
-    for i in range(len(b)):  # cpu-route: model file parsing (the bytes of one name)
-        if b[i] == 0x27:
-            has_sq = True
-        elif b[i] == 0x22:
-            has_dq = True
-    var q = UInt8(0x22) if (has_sq and not has_dq) else UInt8(0x27)
-    var out = List[UInt8]()
-    out.append(q)
-    var i = 0
-    while i < len(b):  # cpu-route: model file parsing (the bytes of one name)
-        var c = b[i]
-        if c == q or c == 0x5C:
-            out.append(0x5C)
-            out.append(c)
-        elif c == 0x0A:
-            out.append(0x5C)
-            out.append(0x6E)
-        elif c == 0x0D:
-            out.append(0x5C)
-            out.append(0x72)
-        elif c == 0x09:
-            out.append(0x5C)
-            out.append(0x74)
-        elif c < 0x20 or c == 0x7F:
-            out.append(0x5C)
-            out.append(0x78)
-            out.append(_hexdigit(c >> 4))
-            out.append(_hexdigit(c & 15))
-        elif c == 0xC2 and i + 1 < len(b) and ((b[i + 1] >= 0x80 and b[i + 1] <= 0xA0) or b[i + 1] == 0xAD):
-            var d = b[i + 1]
-            out.append(0x5C)
-            out.append(0x78)
-            out.append(_hexdigit(d >> 4))
-            out.append(_hexdigit(d & 15))
-            i += 1
-        else:
-            out.append(c)
-        i += 1
-    out.append(q)
-    return String(StringSlice(unsafe_from_utf8=Span(out)))
+    """Python's repr() of a str: the core's ONE helper (core/py_str_repr.mojo; lane lm1b: this was a partial copy that
+    escaped the ASCII and C1 controls only). The name stays for this package's importers; no logic of its own."""
+    return py_str_repr(s)
 
 
 # ------------------------------------------------------------ string table --

@@ -83,6 +83,7 @@ from std.memory import bitcast, unsafe_memcpy
 from std.os import getenv
 from std.collections import Dict
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.py_str_repr import py_str_repr
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
@@ -382,9 +383,8 @@ def _operand_bits(name: String, dtype: Int, shape: List[Int]) raises:
         raise Error("mojolearn.linalg: " + name + " has no elements")
 
 
-def _repr_text(text: String) -> String:
-    """Python's repr of a str holding no quote or backslash (the profile names, the spellings): 'text'."""
-    return "'" + text + "'"
+# lane lm1b (2026-12-07): `_repr_text` (repr(str) for a text without quotes or escapes only) is the core's ONE helper,
+# core/py_str_repr.mojo `py_str_repr`
 
 
 def _text_at(address: Int, length: Int) raises -> String:
@@ -503,9 +503,9 @@ def _profile_check() raises:
         configured == GEMM_NUMERICAL_PROFILE)
     if not known_ok or not expected_ok:
         var expected = String(LINALG_FN_PROFILE) if configured.byte_length() == 0 else configured
-        raise Error("RuntimeError: mojolearn.linalg: binary numerical profile " + _repr_text(String(GEMM_NUMERICAL_PROFILE))
+        raise Error("RuntimeError: mojolearn.linalg: binary numerical profile " + py_str_repr(String(GEMM_NUMERICAL_PROFILE))
             + " (version " + String(version) + ") does not match the supported expected profile "
-            + _repr_text(expected) + ". The version names the arithmetic; unknown or stale "
+            + py_str_repr(expected) + ". The version names the arithmetic; unknown or stale "
             + "profiles cannot be substituted. Experimental arms require their "
             + "exact " + String(_EXPECTED_PROFILE_ENV) + " value and remain unqualified.")
     comptime if version != LINALG_FN_PROFILE_VERSION and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:

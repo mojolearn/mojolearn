@@ -802,7 +802,7 @@ def _sequence(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: Li
         _ = _refuse(validate, schema_format_at(p.kind_texts[SCHEMA_VALUE_TEXT], value, e, finals, at))
         return _Read(False, False, value.copy())
     var chars = SchemaValue(numbers^)
-    chars.text = "'" + value.text + "'"  # {repr} keeps the str the caller gave
+    chars.text = schema_repr_text(value.text)  # {repr} keeps the str the caller gave (Python's repr: lane lm1b)
     return _Read(True, False, chars^)
 
 
@@ -825,7 +825,7 @@ def _numeric_text(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
         # Python's int(v) != v of a str: int('5') != '5' (a str never equals an int)
         _ = _refuse(validate, schema_format_at(p.whole_text, value, e, finals, at))
         return _Read(False, False, value.copy())
-    var shown = "'" + value.text + "'"
+    var shown = schema_repr_text(value.text)  # Python's repr of the str (lane lm1b: was quoted, never escaped)
     if p.text_read == 1:
         return _Read(True, False, SchemaValue(SCHEMA_VALUE_INT, parsed.number, parsed.integer, shown^))
     return _Read(True, False, SchemaValue(SCHEMA_VALUE_FLOAT, parsed.number, shown^))

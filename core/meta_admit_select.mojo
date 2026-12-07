@@ -50,6 +50,7 @@ word appends; nothing per call, fit or row. Serial by nature (one estimator, its
 from std.math import isnan, isinf, inf, nan
 from std.memory import bitcast
 from core.entry_table import EntryRef
+from core.py_str_repr import py_str_repr
 from core.member_abi import (
     MemberPlan, MemberRef, member_kind_capabilities, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_IMPORTANCES, MEMBER_CAN_SAMPLE_WEIGHT,
@@ -183,11 +184,8 @@ def _number(v: SchemaValue, otherwise: Float64) -> Float64:
     return otherwise
 
 
-def _repr_text(text: String) -> String:
-    """Python's repr of a str (single quotes; double quotes when it holds a single quote and no double quote)."""
-    if text.find("'") >= 0 and text.find('"') < 0:
-        return '"' + text + '"'
-    return "'" + text + "'"
+# lane lm1b (2026-12-07): `_repr_text` (a partial copy of repr(str) that escaped nothing) is the core's ONE helper,
+# core/py_str_repr.mojo `py_str_repr`
 
 
 def _py_int(v: SchemaValue) raises -> Int:
@@ -205,7 +203,7 @@ def _py_int(v: SchemaValue) raises -> Int:
         try:
             return Int(atol(String(v.text.strip())))
         except:
-            raise Error("ValueError: invalid literal for int() with base 10: " + _repr_text(v.text))
+            raise Error("ValueError: invalid literal for int() with base 10: " + py_str_repr(v.text))
     raise Error("TypeError: int() argument must be a string, a bytes-like object or a real number, not '"
                 + _type_name(v) + "'")
 
