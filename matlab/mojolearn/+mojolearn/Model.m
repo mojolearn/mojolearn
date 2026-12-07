@@ -399,6 +399,13 @@ classdef Model < handle
             end
         end
 
+        function v = as_float(x)
+            % mojolearn.Model.as_float(x): the number x sent as Python's float whatever its parameter's type (a
+            % whole double is sent as an int where the parameter takes an int: tol = 2 is 2, tol =
+            % mojolearn.Model.as_float(2) is 2.0). An integer class (int64(2)) is always an int.
+            v = struct('ml_float', double(x));
+        end
+
         function a = shaped(data, shape)
             % mojolearn.Model.shaped(data, shape): a function array of a stated shape (its logical extents, Python's
             % shape), where MATLAB's own size does not say it: a vector of rank 1 vs a one-column matrix, a scalar of

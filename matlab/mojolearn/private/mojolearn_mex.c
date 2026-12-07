@@ -957,6 +957,14 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             }
             return;
         }
+        if ((f = mxGetField(v, 0, "ml_float")) != NULL) {
+            /* mojolearn.Model.as_float(x): a FLOAT whatever the parameter's type (a whole double is otherwise an INT
+             * where the type takes an int) */
+            if (mxGetNumberOfElements(f) != 1 || (!mxIsNumeric(f) && !mxIsLogical(f))) ml_fail("%s: as_float takes one number", key);
+            out->kinds[i] = MOJOLEARN_VALUE_FLOAT;
+            out->numbers[i] = ml_as_double(f)[0];
+            return;
+        }
         if ((f = mxGetField(v, 0, "ml_callable")) != NULL) {
             /* the core refuses a callable in the parameter's own words (no callbacks) */
             out->kinds[i] = MOJOLEARN_VALUE_CALLABLE;

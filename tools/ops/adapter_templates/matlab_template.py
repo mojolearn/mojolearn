@@ -61,7 +61,7 @@ RUNTIME_NAMES = {
     "Model", "Estimator", "Params", "IsFitted", "Handle", "Family", "TextClasses", "LabelForm", "OP_FIT", "OP_SCORE",
     "OP_PARTIAL_FIT", "OP_NAMES", "apply", "attribute", "get_params", "set_params", "clone", "save_model",
     "save_state", "fitted_digest", "training_digest", "numeric_mode_used", "vendor_used", "is_live", "disp", "use",
-    "column", "version", "load_model", "model_format", "restore_state", "shaped", "call_function",
+    "column", "version", "load_model", "model_format", "restore_state", "shaped", "as_float", "call_function",
     "call_function_all", "gateway", "adopt", "ready", "consts", "schema_of", "empty_schema", "method_schema",
     "core_method", "core_outputs", "construct", "grid", "make", "types_of", "core_value", "is_model_list", "list_word",
     "nanoseconds", "is_string", "text_of", "pairs", "split_args", "method_args", "labels", "array_value", "warn",
@@ -746,7 +746,7 @@ def stated_m(kind, value, cols=None):
     if kind == "int":
         return m_int64(v), None
     if kind == "float":
-        return m_double(v), None
+        return m_float(v), None
     if kind == "bool":
         return ("true" if v else "false"), None
     if kind == "str":
@@ -776,6 +776,15 @@ def stated_m(kind, value, cols=None):
             return None, "MATLAB cannot pass an array of one element (a scalar)"
         return m_doubles(v), None
     return None, "a value of kind %r, which this adapter's case form does not have" % (kind,)
+
+
+def m_float(v, exact=False):
+    """A stated FLOAT: a whole one as mojolearn.Model.as_float(x) (the gateway sends a whole double as an INT where the
+    parameter takes an int, so the case's float would not reach the core as a float), else its literal (`exact`: its
+    bits through hex2num where a decimal could be off by an ulp)."""
+    if v == v and v not in (float("inf"), float("-inf")) and v == int(v):
+        return "mojolearn.Model.as_float(%s)" % m_double(v)
+    return _exact_double(v) if exact else m_double(v)
 
 
 def pairs_m(items):
@@ -905,7 +914,7 @@ def case_value_m(v):
         f, why = offer.stated_value("float", raw)
         if why:
             return None, "the value %s: %s" % (v.get("key"), why)
-        return _exact_double(f), None
+        return m_float(f, exact=True), None
     shown, why = stated_m(kind, raw)
     if why:
         return None, "the value %s: %s" % (v.get("key"), why)
