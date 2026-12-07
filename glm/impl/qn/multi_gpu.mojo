@@ -39,6 +39,11 @@ from core.multi_gpu import peer_clone, copy_columns_kernel
 from glm.impl.qn.qn_tiled_rule import qntm_ws_floats
 from glm.impl.qn.qn_tiled_multi import qntm_tiled_into
 
+#: The device-range refusal: the IDENTICAL library keeps its old words; `fast` names the range only.
+comptime _GLM_DEVICE_RANGE_TEXT = (
+    "parallel GLM requires IDENTICAL and 1..64 devices" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "parallel GLM requires 1..64 devices"
+)
 
 @fieldwise_init
 struct GradientColumnShard(Movable):
@@ -85,8 +90,11 @@ def gradient_columns(
         return False
     var value = dplan.setting
     var count = Int(value)
-    if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("parallel GLM requires IDENTICAL and 1..64 devices")
+    # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone; the
+    # device-range refusal keeps its IDENTICAL words unchanged. Each owner runs
+    # `qntm_tiled_into` over its own feature columns; no cell combines owners.
+    if count < 1 or count > 64:
+        raise Error(String(_GLM_DEVICE_RANGE_TEXT))
     var active = min(count, columns)
     if active < 1:
         raise Error("parallel GLM needs features")

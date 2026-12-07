@@ -194,6 +194,7 @@ from checks.numerics import (
     identical_sqrt,
 )
 from spectral.checks.device_io import download_f32, upload_f32
+from std.time import perf_counter_ns
 from spectral.checks.symmetric_eig_host import (
     SAB_ROTATE_UNFUSED,
     SAB_SWEEP_CAP,
@@ -2836,6 +2837,21 @@ def _residual(
 # keeps its own spelling in spectral/host/spectral_oracle.mojo.
 
 
+def _lanczos_seed_or_entropy(config: LanczosSolverConfig) raises -> UInt64:
+    """The start vector's seed: the caller's, else (seed=None, the reference's std::random_device) a refusal under
+    IDENTICAL (DEVIATION 772: not reproducible) and, fast-refusals 2026-12-07, a seed drawn from the clock under
+    FAST, which promises no run-to-run bits. Once per solve, before the device loop."""
+    if config.has_seed:
+        return config.seed
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        raise Error(
+            "lanczos: seed=None selects std::random_device, which is not"
+            " reproducible; pass a seed (DEVIATION 772)"
+        )
+    else:
+        return UInt64(perf_counter_ns())
+
+
 def lanczos_compute_eigenpairs(
     ctx: DeviceContext,
     config: LanczosSolverConfig,
@@ -2866,18 +2882,13 @@ def lanczos_compute_eigenpairs(
         )
         _ = no_dev_v0^
         return restarts_v0
-    else:
-        if not config.has_seed:
-            raise Error(
-                "lanczos: seed=None selects std::random_device, which is not"
-                " reproducible; pass a seed (DEVIATION 772)"
-            )
+    var seed = _lanczos_seed_or_entropy(config)
     # the seeded start vector drawn on the device (`lanczos_v0_kernel`, the
     # same hash as the host column's `lanczos_v0`: exact), recorded from
     # there; the solver draws its own copy in place (no host loop over n)
     if trace.enabled:
         var no_start = List[Float32]()
-        var d_v0 = _lanczos_start_vector(ctx, no_start, config.seed, True, A.n, tpb)
+        var d_v0 = _lanczos_start_vector(ctx, no_start, seed, True, A.n, tpb)
         trace.record_device(ctx, "spectral.lanczos.v0", d_v0, A.n)
         _ = d_v0^
     var no_v0 = List[Float32]()
@@ -2893,7 +2904,7 @@ def lanczos_compute_eigenpairs(
         eigenvalues,
         eigenvectors,
         no_v0,
-        config.seed,
+        seed,
         True,
         no_dev,
         False,
@@ -2927,11 +2938,7 @@ def lanczos_compute_eigenpairs_dev(
     the device and the Ritz vectors left there (`IDN_SPECTRAL_VECS_DEVICE`):
     `vecs_dev` receives `n_components x n` floats, row-major. For untraced
     runs (the card records the host lists)."""
-    if not config.has_seed:
-        raise Error(
-            "lanczos: seed=None selects std::random_device, which is not"
-            " reproducible; pass a seed (DEVIATION 772)"
-        )
+    var seed = _lanczos_seed_or_entropy(config)
     var no_v0 = List[Float32]()
     var no_vecs = List[Float32]()
     return lanczos_smallest_dev(
@@ -2945,7 +2952,7 @@ def lanczos_compute_eigenpairs_dev(
         eigenvalues,
         no_vecs,
         no_v0,
-        config.seed,
+        seed,
         True,
         vecs_dev,
         True,

@@ -84,6 +84,11 @@ loaded rather than from the string you passed, and `vendor_used()` the backend (
 Asking a family for a mode it does not ship raises a `ValueError` that names the binding and the
 missing mode. Mojolearn never runs a weaker mode in its place.
 
+Some options are refused only because they would break the same-bits guarantee: an unpinned value, a start
+with no seed, or a split over several GPUs whose arithmetic is not pinned. `identical` refuses them. `fast`
+accepts them wherever it has a kernel. Where `fast` has no kernel for an option yet, the error says so. In
+both modes nothing is silently substituted: a request for several GPUs never runs on one instead.
+
 An unknown mode name raises `ValueError("numeric_mode must be fast, identical or None")`.
 The verifier checks which kernels were loaded and requires identical arithmetic.
 See [Verify on your hardware](verify.md).
