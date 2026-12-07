@@ -597,6 +597,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # Python idiom and no operation (SGD.param_device answers the old training image's device array);
                # manifest only: the Python template offers no def for it and writes no LEFT line
                "python_idiom",
+               # parity-nn W-NN16 (lane parity): Python's ONE state dict = a JSON text field / param + named arrays
+               # ({"text", "arrays"}); manifest only
+               "python_state_dict",
                # parity-nn W-NN13 (lane parity): Python keyword arguments that are arrays appended to the block after
                # its variadic list ([{"name", "list"?, "required"?, "flag"?, "count"?}]); manifest only
                "python_block_keywords",
@@ -2295,6 +2298,18 @@ def check_method(e, m, where):
     # (lane parity: an input's Python alias takes a Python position too: _PLS.transform(X, y=None, Y=None, copy=True))
     if "python_idiom" in m and not (isinstance(m["python_idiom"], str) and m["python_idiom"].strip()):
         problem(w, "python_idiom is one sentence: why the method is a Python idiom of the old image, no operation")
+    if "python_state_dict" in m:
+        sdk = m["python_state_dict"]
+        arr_names = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
+            if isinstance(m.get("arrays"), list) else []
+        out_names = [o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)] \
+            if isinstance(m.get("outputs"), list) else []
+        if not (isinstance(sdk, dict) and set(sdk) == {"text", "arrays"} and isinstance(sdk["text"], str)
+                and isinstance(sdk["arrays"], list) and all(isinstance(x, str) for x in sdk["arrays"])
+                and (all(x in arr_names for x in sdk["arrays"]) or not arr_names)):
+            problem(w, "python_state_dict is {\"text\": <a param or RESULT field>, \"arrays\": [the method's arrays "
+                       "or RESULT fields]}")
+        del out_names
     if "python_block_keywords" in m:
         bk = m["python_block_keywords"]
         param_names = {q.get("name") for q in m.get("params", []) if isinstance(q, dict)}
@@ -5220,6 +5235,8 @@ def manifest_method(m):
         out["python_idiom"] = m["python_idiom"]  # parity-nn W-NN7: an idiom of the old image, no operation
     if "python_block_keywords" in m:
         out["python_block_keywords"] = copy.deepcopy(m["python_block_keywords"])  # parity-nn W-NN13
+    if "python_state_dict" in m:
+        out["python_state_dict"] = copy.deepcopy(m["python_state_dict"])  # parity-nn W-NN16
     if by_position:
         out["python_positional"] = by_position
     if "result_object" in m:
@@ -5325,7 +5342,7 @@ def manifest_admit_method(m, inputs):
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
                 "python_star", "python_positional", "python_dict_keyword", "dict_keywords",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
-                "python_idiom", "python_input_alias", "python_block_keywords"):
+                "python_idiom", "python_input_alias", "python_block_keywords", "python_state_dict"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:

@@ -4884,6 +4884,38 @@ def _item(value, k):
     return items[k] if k < len(items) else None
 
 
+def _field(value, name):
+    """A named field of a method's answer: a dict's key, a record's / named tuple's attribute."""
+    if isinstance(value, dict):
+        return value.get(name)
+    return getattr(value, name, None)
+
+
+def _state_dict_out(value, text, arrays):
+    """parity-nn W-NN16 (lane parity; manifest "python_state_dict": {"text", "arrays"}): Python's ONE state dict from
+    the answer's JSON text field `text` (decoded) with the arrays `arrays` added under their names. A change of form
+    only."""
+    raw = _field(value, text)
+    if isinstance(raw, (bytes, bytearray)):
+        raw = bytes(raw).decode("utf-8")
+    elif raw is not None and not isinstance(raw, (str, dict)) and hasattr(raw, "tobytes"):
+        raw = raw.tobytes().decode("utf-8")
+    out = dict(raw) if isinstance(raw, dict) else (_json.loads(raw) if raw else {})
+    for name in arrays:
+        out[name] = _field(value, name)
+    return out
+
+
+def _state_dict_in(state, arrays):
+    """parity-nn W-NN16: Python's ONE state dict split into (the arrays `arrays` in that order, None when absent; the
+    JSON text of every other key), the inverse of `_state_dict_out`."""
+    if not isinstance(state, dict):
+        raise TypeError("state must be a dict (the one export_state / state_dict returns), got %s"
+                        % type(state).__name__)
+    rest = {k: v for k, v in state.items() if k not in arrays}
+    return tuple(state.get(a) for a in arrays), _json.dumps(rest)
+
+
 def _item_or(value, k, default):
     """Item k of a Python tuple argument whose items are C values (parity-classic W8: optimize.minimize's args), or
     the value's default object when the tuple does not hold it (then nothing is sent). Selection, never computing."""

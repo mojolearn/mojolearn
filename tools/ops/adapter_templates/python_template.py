@@ -1212,6 +1212,10 @@ def method_lines(e, m):
                                              "sample_weight" if takes_w else "None", given, extra)
     if m.get("result_object"):
         call = "self._result_object(%s, %s)" % (slot, call)
+    sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
+    if sd and form == "named":
+        # parity-nn W-NN16 (lane parity): the answer as Python's one state dict (export_state / state_dict)
+        call = "_state_dict_out(%s, %r, %r)" % (call, sd.get("text"), tuple(sd.get("arrays") or ()))
     ragged_out = m.get("python_ragged_output") or {}
     if form == "named" and ragged_out.get("values") and ragged_out.get("counts"):
         # parity-classic W3 (lane parity): Python's list of tuples from the RESULT's flat values cut by its counts
@@ -1398,6 +1402,27 @@ def block_method_lines(e, m):
     public = def_name(m)
     args, values, arrays = block_signature(e, m)
     form = method_form(m)
+    # parity-nn W-NN16 (lane parity; manifest "python_state_dict": {"text": T, "arrays": [names]}): Python's ONE state
+    # dict. On a method whose param T and declared arrays carry it (load_state_dict(state)): the dict is split by
+    # `_state_dict_in` (the named arrays to the block in the declared order, every other key to T's JSON text); on a
+    # method answering it (export_state / state_dict): `_state_dict_out` merges the answer's T and arrays
+    sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
+    sd_in = bool(sd) and sd.get("text") in [p["name"] for p in m.get("params", [])] and not m.get("arrays_named") \
+        and all(a["name"] in (sd.get("arrays") or ()) for a in m.get("arrays") or () if not a.get("held")) \
+        and bool(m.get("arrays"))
+    sd_pre = []
+    if sd_in:
+        text = sd["text"]
+        names = list(sd["arrays"])
+        arrays = ["_sd_arrays[%d]" % names.index(a["name"]) if not a.get("held") else "self.__dict__.get('_held', ())"
+                  for a in m.get("arrays") or ()]
+        # the signature: Python's one positional `T`, then the method's keyword-only values (never the arrays)
+        rest = [x for x in args[1:] if x.split("=", 1)[0].lstrip("*") not in set(names) | {text}]
+        star = [x for x in rest if x == "*"]
+        rest = [x for x in rest if x != "*"]
+        args = ["self", text] + (["*"] + rest if rest else [])
+        del star
+        sd_pre.append("        _sd_arrays, %s = _state_dict_in(%s, %r)" % (text, text, tuple(names)))
     arr = "(%s%s)" % (", ".join(arrays), "," if len(arrays) == 1 else "") if not m.get("arrays_named") else arrays[0]
     if form == "admit":
         # parity-par W-PAR3 (lane parity): an `into` keyword of a method with "dst" outputs is the caller's buffer
@@ -1414,9 +1439,12 @@ def block_method_lines(e, m):
         given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(values), "," if len(values) == 1 else "", slot)
                  if kw else "None")
         call = "self._arrays_call(%s, %s, %s)" % (slot, arr, given)
+    if sd and not sd_in:
+        # parity-nn W-NN16: the answer as Python's one state dict
+        call = "_state_dict_out(%s, %r, %r)" % (call, sd.get("text"), tuple(sd.get("arrays") or ()))
     # lane adapt2 (nn2b2 W2): a list of dicts lifted into the class's objects (python_dict_lift: ParamGroup); a nested
     # dict split into the named array block and a DICT of its numeric leaves (python_dict_flatten: load_state_dict)
-    pre = []
+    pre = list(sd_pre)
     for q in m.get("params", []):
         if q.get("python_dict_lift"):
             pre.append("        %s = _lift_dicts(%s, %r)" % (q["name"], q["name"], q["python_dict_lift"]))
@@ -1886,7 +1914,8 @@ def estimators_py(manifest):
             "                       _DictAttribute, _SentinelAttribute, _PropertySetter,",
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
-            "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute)", "",
+            "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
+            "                       _state_dict_out, _state_dict_in)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
