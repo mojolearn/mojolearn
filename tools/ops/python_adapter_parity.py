@@ -975,6 +975,14 @@ def describe(rows, manifest, source, lanes):
                     # lane lack-a (WIRING W2): a method's Python flags (GaussianProcessRegressor.predict's return_std /
                     # return_cov over predict_std / predict_cov, the manifest's "python_flags") are its arguments too
                     new_args |= {fl["name"] for fl in (m.get("python_flags") or {}).get("flags", ())}
+                    # lane parity (not leniency: python_template.method_lines appends exactly these, positional-or-
+                    # keyword `name=False`, right after the positional order and before any `*`): the flags that are
+                    # not already a keyword of the method take the next positions (GaussianProcessRegressor.predict(X,
+                    # return_std=False, return_cov=False), BayesianRidge.predict(X, return_std=False))
+                    if "positional" in m and python_template.method_form(m) not in ("admit", "arrays", "fit_arrays"):
+                        keyword_names = {p["name"] for p in m.get("params", ())}
+                        new_positional += [fl for fl, _method, _returns in python_template.offer.flag_methods(m)
+                                           if fl not in keyword_names]
                     # lane wire-gen (lack-a W1): the manifest's "unused" names (arguments Python takes and never reads:
                     # Croston's fit X) are rendered `name=None` by the Python template and accepted as Python accepts
                     # them; the C form leaves them out because nothing reads them (no capability lost)

@@ -5106,6 +5106,12 @@ def manifest_method(m):
     # audit-p3-n-mixbayes R2-F / audit-a3-python SN3 (W2-GEN): the keywords Python takes by position follow the inputs
     # in "positional" and are not keyword-only
     by_position = list(m.get("python_positional") or [])
+    if m["op"] == "NAMES" and not by_position:
+        # lane parity: scikit-learn's get_feature_names_out(input_features=None) takes its one keyword by position too
+        # (KernelPCA, PolynomialCountSketch, AdditiveChi2Sampler, SkewedChi2Sampler, KNNImputer defined it so in
+        # bindings/mojolearn: the generated def made it keyword-only); every NAMES method's one keyword is
+        # input_features (checked above), so every class takes it as scikit-learn does
+        by_position = ["input_features"]
     # lack-a W1 (lane wire-gen): python_positional may name inputs and python_unused names; the positional order is
     # the inputs' order less those, then python_positional's (Python's own order: ARIMA.predict(start, end, exog),
     # IPWEstimator.fit(X, treatment, y): causal D3)
