@@ -136,7 +136,7 @@ from core.member_families import MEMBER_FAMILY_LM_CAUSAL  # lane integ2 (lm1b W-
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XNEIGHBORS,
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
-    MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT,
+    MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_XDECOMP,
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, member_family_name,
 )
@@ -2372,6 +2372,9 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var labelled = _labelled(record)
     if not call.y.given():
         raise Error("TypeError: " + est + ".score() missing 1 required positional argument: 'y'")
+    # EllipticEnvelope (XDECOMP kind 14; lane parity-classic2): its door's own row and weight refusals before the
+    # accuracy's (bindings/mcd_native_door.mojo `elliptic_score` :98-108). Two integer compares per composed score
+    var envelope = plan.family == MEMBER_FAMILY_XDECOMP and record.kind == 14
     var xg_held = List[UInt8]()
     # A SPARSE X (lane sparse): the PREDICT method's C60 rule (the score composes it), once (one bit test otherwise)
     var sp_held = MemberSparseHeld()
@@ -2412,6 +2415,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
                 raise Error("ValueError: mojolearn core: " + est + ".score takes a per-step y as dense rows")
             call.y = MemberMatrix(call.y.data, rows * per, 1, call.y.dtype)
     elif call.y.rows != rows:
+        if envelope:
+            raise Error("y and X have different numbers of rows")  # the EllipticEnvelope door's words (:101)
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
             + String(call.y.rows) + "]")
     var weights = 0
@@ -2476,6 +2481,14 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             swap(w_held, stepped)  # the step weights are read from here on; the admitted words leave with `stepped`
             weights = Int(w_held.unsafe_ptr())
         else:
+            if envelope and call.weights.given():
+                # the EllipticEnvelope door's checks of sample_weight after its predict (:104-108), in its words, then
+                # the accuracy's own (`_score_weights`: finite, nonnegative, a positive total). A C vector is n x 1
+                # (or n x 0); more columns are Python's 2-D array
+                if call.weights.cols > 1:
+                    raise Error("mojolearn: sample_weight must be 1-D, got 2-D")
+                if call.weights.rows != rows:
+                    raise Error("sample_weight and X have different numbers of rows")
             weights = _step_weights(call, rows, per, w_held) if (per > 1 and call.weights.given()) else (
                 _score_weights(call, rows, "accuracy_score", w_held))
         if weights != 0:
