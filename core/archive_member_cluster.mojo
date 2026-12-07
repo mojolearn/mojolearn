@@ -17,6 +17,8 @@ from core.native_archive_reader import (
     native_archive_dbscan_plan, native_archive_kde_plan, native_archive_mixture_plan,
     native_archive_agglomerative_plan, native_archive_spectral_plan,
 )
+from core.native_archive_reader import native_archive_hdbscan_plan  # lane lack-a3
+from core.native_archive_writer import native_archive_hdbscan_members  # lane lack-a3
 from core.native_archive_writer import (
     native_archive_kmeans_members, native_archive_dbscan_members, native_archive_kde_members,
     native_archive_gmm_members, native_archive_agglomerative_members, native_archive_spectral_members,
@@ -513,4 +515,123 @@ def archive_load_spectral(members: List[NativeArchiveDecoded], index: Int) raise
     if plan.blocks[5] < 0:
         load.not_held(String("n_features_in_"))
     load.fitted_shape(nf, 1, 0)
+    return load^
+
+
+# ---- HDBSCAN (`mojolearn-hdbscan-2`; bindings/archive_schema_native_door.mojo `_typed_save_hdbscan`, the loader
+# bindings/host_archive_native_door.mojo `host_archive_hdbscan`; lane lack-a3) ----
+#
+# The member (hdbscan/hdbscan_member.mojo, THE C FORM, an owned state fitted with prediction_data): NEW words [1]
+# min_samples (0: None), [2] min_cluster_size, [3] max_cluster_size, [4] allow_single_cluster, [5] method code, [6]
+# metric code, [7] prediction_data, [8] alpha, [9] cluster_selection_epsilon; blocks by name: HDB_BLOCK_SAVED_SCALARS
+# FAMILY+14 [n_clusters_, info[0..4], n_exemplars] (the import's SCALARS form), +9 _raw_data rows x features, +6
+# labels_, +7 core_distances_, FAMILY parents and +2 lambdas (1 x n_edges), +10 deaths, +11 selected_clusters, +12
+# exemplar_label_offsets, +13 index_into_children, +5 exemplar_idx. The file holds no probabilities_ (Python's loaded
+# model has none: refused in its words after a C load). Reads and writes the fitted state only: no fit runs.
+
+comptime _HDB_PARENTS = MEMBER_BLOCK_FAMILY
+comptime _HDB_LAMBDAS = MEMBER_BLOCK_FAMILY + 2
+comptime _HDB_EXEMPLARS = MEMBER_BLOCK_FAMILY + 5
+comptime _HDB_LABELS = MEMBER_BLOCK_FAMILY + 6
+comptime _HDB_CORE = MEMBER_BLOCK_FAMILY + 7
+comptime _HDB_RAW = MEMBER_BLOCK_FAMILY + 9
+comptime _HDB_DEATHS = MEMBER_BLOCK_FAMILY + 10
+comptime _HDB_SELECTED = MEMBER_BLOCK_FAMILY + 11
+comptime _HDB_OFFSETS = MEMBER_BLOCK_FAMILY + 12
+comptime _HDB_INDEX_INTO = MEMBER_BLOCK_FAMILY + 13
+comptime _HDB_SAVED_SCALARS = MEMBER_BLOCK_FAMILY + 14
+
+
+def archive_save_hdbscan(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
+    """HDBSCAN.save's members (the writer's order and words) from a fitted owned state; the Python save's refusals in
+    its words and order: unfitted, then no prediction data (the member's export of the prediction blocks)."""
+    var est = record.name.copy()
+    var labels = MemberMatrix()
+    try:
+        labels = archive_block(plan, state, _HDB_LABELS, est)
+    except:
+        raise Error("ValueError: mojolearn HDBSCAN.save: this HDBSCAN instance is not fitted yet; call fit first")
+    var raw = archive_block(plan, state, _HDB_RAW, est)  # refused in Python's words without prediction data
+    var scalars = archive_block(plan, state, _HDB_SAVED_SCALARS, est)
+    var n = raw.rows
+    var d = raw.cols
+    var parents = archive_block(plan, state, _HDB_PARENTS, est)
+    var lambdas = archive_block(plan, state, _HDB_LAMBDAS, est)
+    var deaths = archive_block(plan, state, _HDB_DEATHS, est)
+    var selected = archive_block(plan, state, _HDB_SELECTED, est)
+    var offsets = archive_block(plan, state, _HDB_OFFSETS, est)
+    var index_into = archive_block(plan, state, _HDB_INDEX_INTO, est)
+    var exemplars = archive_block(plan, state, _HDB_EXEMPLARS, est)
+    var core = archive_block(plan, state, _HDB_CORE, est)
+    var admitted = List[NativeArchiveMember]()  # name order
+    admitted.append(archive_string(String("cluster_selection_method"),
+                                   _given_text(record, String("cluster_selection_method"))))
+    admitted.append(archive_view_member(String("core_distances"), core, [n]))
+    admitted.append(archive_view_member(String("deaths"), deaths, [deaths.rows * deaths.cols]))
+    admitted.append(archive_view_member(String("exemplar_idx"), exemplars, [exemplars.rows * exemplars.cols]))
+    admitted.append(archive_view_member(String("exemplar_label_offsets"), offsets, [offsets.rows * offsets.cols]))
+    admitted.append(archive_view_member(String("index_into_children"), index_into,
+                                        [index_into.rows * index_into.cols]))
+    admitted.append(archive_view_member(String("labels"), labels, [n]))
+    admitted.append(archive_view_member(String("lambdas"), lambdas, [lambdas.rows * lambdas.cols]))
+    admitted.append(archive_string(String("metric"), _given_text(record, String("metric"))))
+    admitted.append(archive_view_member(String("parents"), parents, [parents.rows * parents.cols]))
+    admitted.append(archive_view_member(String("raw_data"), raw, [n, d]))
+    admitted.append(archive_view_member(String("selected_clusters"), selected, [selected.rows * selected.cols]))
+    var samples = archive_named_value(record, String("min_samples"))
+    var ints: List[Int] = [d, Int(archive_f64_at(scalars, 0, est)), Int(archive_f64_at(scalars, 2, est)),
+                           Int(archive_f64_at(scalars, 3, est)), Int(archive_f64_at(scalars, 4, est)),
+                           Int(archive_f64_at(scalars, 5, est)), archive_word_int(record, 2),
+                           -1 if samples.kind == SCHEMA_VALUE_NONE else archive_word_int(record, 1),
+                           archive_word_int(record, 3), 1 if archive_word(record, 4) != 0.0 else 0,
+                           Int(archive_f64_at(scalars, 6, est))]
+    var reals: List[Float64] = [archive_word(record, 8), archive_word(record, 9)]
+    return native_archive_hdbscan_members(admitted^, est, archive_is_fast(plan), ints, reals)
+
+
+def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String) raises -> ArchiveLoad:
+    """HDBSCAN.load through C: the reader's checks in their order, the saved settings by name (min_samples -1: None;
+    prediction_data True, as the loader sets it), then the blocks into an owned state (the scalars first, exemplar_idx
+    last), probabilities_ refused in Python's words (the file holds none)."""
+    var tables = List[List[String]]()
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_hdbscan_plan(members, False, 0, archive_c_ancestry(members))
+    except error:
+        raise Error(archive_c_refusal(String(error), members, tables))
+    var load = ArchiveLoad(saved.copy())
+    var mode = archive_mode_of_plan(plan.flags)
+    load.mode = mode if mode >= 0 else 1
+    ref w = plan.ints
+    var d = w[0]
+    var sel = w[1]
+    var edges = w[5]
+    var condensed = w[4]
+    load.put(String("min_cluster_size"), archive_value_int(w[6]))
+    load.put(String("min_samples"), archive_value_none() if w[7] == -1 else archive_value_int(w[7]))
+    load.put(String("cluster_selection_epsilon"), archive_value_float(plan.reals[1]))
+    load.put(String("max_cluster_size"), archive_value_int(w[8]))
+    load.put(String("metric"), archive_value_text(archive_saved_text(members, String("metric"))))
+    load.put(String("alpha"), archive_value_float(plan.reals[0]))
+    load.put(String("cluster_selection_method"),
+             archive_value_text(archive_saved_text(members, String("cluster_selection_method"))))
+    load.put(String("allow_single_cluster"), archive_value_bool(w[9] != 0))
+    load.put(String("prediction_data"), archive_value_bool(True))
+    ref b = plan.blocks
+    var n = members[b[0]].layout.shape[0]
+    var scalars: List[Float64] = [Float64(sel), Float64(sel), Float64(w[2]), Float64(w[3]), Float64(condensed),
+                                  Float64(edges), Float64(w[10])]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))  # first: the member's import clears the state
+    load.block(archive_block_of(_HDB_RAW, members[b[0]], n, d))
+    load.block(archive_block_of(_HDB_CORE, members[b[1]], 1, n))
+    load.block(archive_block_of(_HDB_LABELS, members[b[2]], 1, n))
+    load.block(archive_block_of(_HDB_PARENTS, members[b[3]], 1, edges))
+    load.block(archive_block_of(_HDB_LAMBDAS, members[b[4]], 1, edges))
+    load.block(archive_block_of(_HDB_DEATHS, members[b[5]], 1, condensed))
+    load.block(archive_block_of(_HDB_SELECTED, members[b[6]], 1, max(sel, 1)))
+    load.block(archive_block_of(_HDB_INDEX_INTO, members[b[7]], 1, edges + 1))
+    load.block(archive_block_of(_HDB_OFFSETS, members[b[9]], 1, sel + 1))
+    load.block(archive_block_of(_HDB_EXEMPLARS, members[b[8]], 1, max(w[10], 1)))  # last: MEMBER_IMPORT_DONE
+    load.not_held(String("probabilities_"))
+    load.fitted_shape(d, 1, 0)
     return load^
