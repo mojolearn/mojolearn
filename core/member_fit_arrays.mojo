@@ -31,7 +31,6 @@ over TEXT ids (a hash of each spelling). A fit given none never calls this.
 """
 from std.collections import Dict
 from std.math import isfinite
-from core.member_labels import member_labels_encode, member_labels_codes, MEMBER_LABELS_TEXT
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
@@ -144,12 +143,12 @@ def _adapter_eval_set(record: MemberSchemaRecord, keys: List[String], views: Lis
     """GradientBoostingClassifier / GradientBoostingRegressor.fit(X, y, sample_weight=None, eval_set=None) (lane
     parity-classic; bindings/trees_public_gbdt_fit_door.mojo `adapter_classifier_fit` / `adapter_regressor_fit` and
     `_adapter_eval`): ONE (X_eval, y_eval) pair (two entries keyed "eval_set"; a one-pair list arrives as its pair).
-    The classifier's y_eval labels are mapped onto the training classes (a label outside them, or labels of another
-    kind, refused in the door's words) and handed as float32 codes, as the door hands its learner; the regressor's
-    y_eval is checked as the door's `_regression_target` checks it (nonempty, one column, finite). Once per fit given
-    eval_set: the classifier encodes the training labels once here to read their classes (the member's fit encodes
-    them again: one extra pass over y per fit GIVEN eval_set only, parity-classic WIRING W4 moves the mapping after
-    the fit's own encode), one binary search per eval label; the regressor one finiteness pass over y_eval."""
+    The classifier's y_eval labels are handed RAW in `call.eval_y`; the fit's label step maps them onto the training
+    classes right after its one encode of y (core/member_host_door.mojo `_eval_label_codes`: a label outside them, or
+    labels of another kind, refused in the door's words; float32 codes, as the door hands its learner). The
+    regressor's y_eval is checked as the door's `_regression_target` checks it (nonempty, one column, finite). Once per
+    fit given eval_set: no pass over the training labels here (lane parity-classic2 W4 removed the extra encode); the
+    regressor one finiteness pass over y_eval."""
     var items = List[Int]()
     for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
         if keys[i] != "eval_set":
@@ -161,22 +160,12 @@ def _adapter_eval_set(record: MemberSchemaRecord, keys: List[String], views: Lis
     if y.given() and y.cols <= 0:
         y.cols = 1
     if record.y_labels:
-        var vocabulary = String("eval_set contains labels outside the training vocabulary")
-        var train_codes = List[Int32]()
-        var labels = member_labels_encode(call.y, record.name, train_codes)
+        # the RAW eval labels, as given: the fit's own label step maps them onto THIS fit's classes right after its one
+        # encode of y (core/member_host_door.mojo `_eval_label_codes`, lane parity-classic2 W4: the training labels
+        # are encoded once per fit, never a second time here)
         if not y.given():
-            raise Error(vocabulary)
-        if labels.is_text() != ((y.dtype & 255) == MEMBER_LABELS_TEXT):
-            raise Error(vocabulary)  # the door's label-kind compare (`_label_kind`), in its words
-        var codes = List[Int32]()
-        member_labels_codes(labels, y, record.name, codes)
-        held.eval_y = List[Float32](unsafe_uninit_length=len(codes))
-        for i in range(len(codes)):  # native input marshaling: the eval labels' codes, once per fit
-            if codes[i] < 0:
-                raise Error(vocabulary)
-            held.eval_y[i] = Float32(codes[i])
-        call.eval_y = MemberMatrix(Int(held.eval_y.unsafe_ptr()), len(held.eval_y), 1, MEMBER_F32)
-        _ = len(train_codes)
+            raise Error("eval_set contains labels outside the training vocabulary")
+        call.eval_y = y
     else:
         if not y.given() or y.rows == 0 or y.cols != 1:
             raise Error("eval_set y must be nonempty one-dimensional targets")
