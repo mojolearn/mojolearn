@@ -448,6 +448,13 @@ struct LmCall(Movable):
         var p = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=self.values + i * size_of[SchemaValue]())
         return p[].copy()
 
+    def borrow(self, i: Int) raises -> MutPointer[SchemaValue, MutUntrackedOrigin]:
+        """The i-th final in place (no copy): for the large values (a vocabulary's tokens, its merges) that `at`
+        would duplicate whole (audit-lm). Valid for the call."""
+        if i < 0 or i >= self.count or self.values == 0:
+            raise Error("member ABI: an LM_CAUSAL method reads value " + String(i) + " of " + String(self.count))
+        return MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=self.values + i * size_of[SchemaValue]())
+
     def given(self, i: Int) -> Bool:
         """The i-th final is not None (and exists)."""
         if i < 0 or i >= self.count or self.values == 0:
@@ -867,23 +874,24 @@ def _tokenizer_from_tokens(v: LmCall) raises -> HfTokenizer:
         raise Error("TypeError: tokenizer metadata requires an exact dictionary")
     s.bos_ids = _ids_of_value(v.at(5), "bos_ids")
     s.eos_ids = _ids_of_value(v.at(6), "eos_ids")
-    var tokens = v.at(0)
-    if tokens.kind != SCHEMA_VALUE_BYTES or len(tokens.exact) != len(tokens.texts):
+    # the vocabulary and its merges read in place (audit-lm: `at` copied both lists whole once more)
+    var tokens = v.borrow(0)
+    if tokens[].kind != SCHEMA_VALUE_BYTES or len(tokens[].exact) != len(tokens[].texts):
         raise Error("TypeError: tokens must be a sequence of bytes; use native containers")
     var arena = List[UInt8]()
-    var lengths = List[Int](capacity=len(tokens.texts))
-    for k in range(len(tokens.texts)):  # driver-loop: over vocabulary entries (the model definition, read once)
-        var view = tokens.texts[k].as_bytes()
-        var size = Int(tokens.exact[k])
+    var lengths = List[Int](capacity=len(tokens[].texts))
+    for k in range(len(tokens[].texts)):  # driver-loop: over vocabulary entries (the model definition, read once)
+        var view = tokens[].texts[k].as_bytes()
+        var size = Int(tokens[].exact[k])
         for i in range(size):  # small-loop(the bytes of one token)
             arena.append(view[i])
         lengths.append(size)
-    var merges = v.at(1)
-    if merges.kind != SCHEMA_VALUE_BYTES or len(merges.exact) != len(merges.texts):
+    var merges = v.borrow(1)
+    if merges[].kind != SCHEMA_VALUE_BYTES or len(merges[].exact) != len(merges[].texts):
         raise Error("TypeError: tokenizer merges requires a list or tuple; materialize Python iterators before the call")
     var lefts = List[List[UInt8]]()
     var rights = List[List[UInt8]]()
-    hf_tok_merge_pairs(merges.texts, merges.exact, lefts, rights)
+    hf_tok_merge_pairs(merges[].texts, merges[].exact, lefts, rights)
     return hf_tok_from_tokens(arena, lengths, lefts, rights, s)
 
 
