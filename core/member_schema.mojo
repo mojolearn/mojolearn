@@ -1787,6 +1787,12 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
         # by name is refused in the spec's words (3.3)
         return _refuse(validate, "TypeError: mojolearn core C API: pass " + p.name + " through mojolearn_estimator_grid")
     if p.reads == SCHEMA_ESTIMATOR:
+        if (value.kind == SCHEMA_VALUE_TEXT and len(p.kind_texts) > SCHEMA_VALUE_TEXT
+                and p.kind_texts[SCHEMA_VALUE_TEXT].byte_length() == 0):
+            # lane LM1 (G7; applied by lane wire-core): an estimator param whose TEXT kind text is "" also takes a
+            # text (a vocabulary's path) or a list of texts (an (encoder.json, vocab.bpe) pair): the function's text
+            # lending carries it (core/function_call.mojo); nothing packed here
+            return False
         if value.kind != SCHEMA_VALUE_ESTIMATOR:
             return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name
                 + " takes an estimator (a state handle of this library) or None, got {repr}"), value, e, finals, at))

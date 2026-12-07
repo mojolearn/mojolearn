@@ -107,7 +107,7 @@ from core.member_schema import (
     SchemaPacked,
 )
 from core.member_schema_types import (
-    SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE,
+    SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE, SCHEMA_ESTIMATOR,
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
 from core.result_store import (
@@ -1907,6 +1907,23 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         var k = given_at[j]
         var text_at = 0
         var text_length = 0
+        if (k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT and len(values[k].texts) == 2
+                and e.params[j].reads == SCHEMA_ESTIMATOR and lay.texts[t].count_slot < 0):
+            # lane LM1 (G7; applied by lane wire-core): an estimator param given a PAIR of texts (an (encoder.json,
+            # vocab.bpe) pair) lends them as two texts: item 0 at the param's slot / length, item 1 at the next slot
+            # and the next length word (the entry's layout reserves them). One compare for every other text
+            var first = values[k].texts[0].as_bytes()
+            var second = values[k].texts[1].as_bytes()
+            if descriptor:
+                addresses[lay.texts[t].slot] = Int(first.unsafe_ptr())
+                addresses[lay.texts[t].slot + 1] = Int(second.unsafe_ptr())
+            else:
+                _put_int(packed.words, lay.texts[t].slot, Int(first.unsafe_ptr()))
+                _put_int(packed.words, lay.texts[t].slot + 1, Int(second.unsafe_ptr()))
+            if lay.texts[t].length_slot >= 0:
+                _put_int(packed.words, lay.texts[t].length_slot, len(first))
+                _put_int(packed.words, lay.texts[t].length_slot + 1, len(second))
+            continue
         if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT:
             var bytes = values[k].text.as_bytes()  # the caller's value: alive for the call
             text_at = Int(bytes.unsafe_ptr())

@@ -72,11 +72,9 @@ comptime RUNTIME_OP_SET_PROFILE = 6
 comptime RUNTIME_OP_PROFILES = 7
 comptime RUNTIME_OP_MEASURED = 8
 comptime RUNTIME_OP_DIGEST = 9
-#: host_model / host_predict / host_predict_proba (bindings/mojolearn/_host_common.py): owed to lane S1's archive load
-#: body (core/schema/functions/host.json `c_pending`); the entry refuses them in the same words if ever reached.
-comptime RUNTIME_OP_HOST_MODEL = 10
-comptime RUNTIME_OP_HOST_PREDICT = 11
-comptime RUNTIME_OP_HOST_PREDICT_PROBA = 12
+#: Ops 10-12 (host_model / host_predict / host_predict_proba) are retired: those functions are core/host_fn_entry.mojo's
+#: table mojolearn.host.functions.v1 (lane misc-a; W-HOST-2, applied by lane wire-core, removed the refusal stubs).
+#: The numbers stay unused (an operation number is never reused).
 # ---- the old package's `check()` through C (decision (s); audit-p3-f9 "LEFT: check", its design's two runtime ops; lane
 # W2-CORE): the activity record (core/launch_log.mojo, the same switch and record `python -m mojolearn verify` reads) and
 # ONE body for the verdict over two sides' outputs (bindings/mojolearn/_check_both.py `compare` / `describe_output`). The
@@ -98,7 +96,6 @@ comptime RUNTIME_OPERATION_COUNT = 17
 comptime RUNTIME_ACTIVITY_FORMAT = "mojolearn-activity-record/1"
 #: _check_both.py HEAD_VALUES: the first values a side's output is described by
 comptime RUNTIME_HEAD_VALUES = 4
-comptime RUNTIME_HOST_PENDING_TEXT = "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
 comptime RUNTIME_ADDRESSES = 6
 comptime RUNTIME_INTS = 8
 comptime RUNTIME_FLOATS = 0
@@ -288,9 +285,6 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
         if q[4] > 0 and not a[3]:
             raise Error("RuntimeError: runtime entry: digest's array is not lent")
         return np_json_text(runtime_digest_array(a[3], q[4], q[5], q[6], q[7]))
-    if (operation == RUNTIME_OP_HOST_MODEL or operation == RUNTIME_OP_HOST_PREDICT
-            or operation == RUNTIME_OP_HOST_PREDICT_PROBA):
-        raise Error(String(RUNTIME_HOST_PENDING_TEXT))
     if operation == RUNTIME_OP_ACTIVITY_BEGIN:
         activity_begin()
         return String("true")
