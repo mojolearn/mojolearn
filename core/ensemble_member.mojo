@@ -7436,6 +7436,16 @@ def meta_state_split(state: Int, spec: MselSplitSpec) raises:
     slot[].split = spec.copy()
 
 
+def meta_state_split_spec(state: Int) raises -> MselSplitSpec:
+    """THE FIT-TIME ADMISSION (lane sfix-meta): the SPLITTER CV a search state holds (its plan entry's spec, copied
+    into the state at NEW: `meta_plan_split`), read by a search's fit when the SPLIT handle it was made with was freed
+    after construction (spec 3.3: the caller may free a nested handle at once), as `meta_vote_renew` keeps the
+    construction's spec for a Stacking / CalibratedClassifierCV. Kind MSEL_SPEC_NONE: the state holds none. Once per
+    fit of such a state; one copy of the spec."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    return slot[].split.copy()
+
+
 def meta_state_base_word(state: Int, at: Int, value: Float64) raises:
     """THE FIT-TIME ADMISSION (lane p3-e0b): word `at` of a unit kind's BASE plan's NEW words for this fit (each
     unit's plan is a copy of it, `_expand`): a CalibratedClassifierCV over LabelPropagation / LabelSpreading gets

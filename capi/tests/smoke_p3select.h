@@ -165,11 +165,17 @@ static void sel_rfe_classifier_case(void) {
     OK(mojolearn_member_fit(family, state, SELC_X, SELCN, SELCD, MOJOLEARN_DTYPE_F32, SELC_Y, SELCN, 1,
                             MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
                             NULL, NULL, NULL, NULL));
-    int32_t pred[SELCN];
+    /* lane sfix-meta: int64 codes, as StackingClassifier's LogisticRegression final estimator is read (smoke_p3vote.h
+     * pv_stack_case): RFE.predict is its estimator's own predict (core/ensemble_member.mojo `_call_rfe` hands the
+     * caller's dst to it), and a LogisticRegression member writes its class codes as int64 (glm/logistic_member.mojo
+     * `_dense(call[].dst, MEMBER_I64, ...)`); the door converts only a wide request (core/member_host_door.mojo
+     * `_out_open`: an int32 dst is the member's own view), so an int32 dst was refused in the member's words */
+    int64_t pred[SELCN];
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, SELC_X, SELCN, SELCD, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                             0, NULL, 0, MOJOLEARN_DTYPE_F32, pred, SELCN, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+                             0, NULL, 0, MOJOLEARN_DTYPE_F32, pred, SELCN, 1, MOJOLEARN_DTYPE_I64, 0, NULL));
     for (int i = 0; i < SELCN; i++)
-        CHECK(pred[i] == SELC_Y[i], "RFE(LogisticRegression) predict row %d: %d, expected %d", i, pred[i], SELC_Y[i]);
+        CHECK(pred[i] == SELC_Y[i], "RFE(LogisticRegression) predict row %d: %lld, expected %d", i, (long long)pred[i],
+              SELC_Y[i]);
     OK(mojolearn_member_free(family, state));
 }
 
@@ -276,7 +282,11 @@ static void sel_iterimp_case(void) {
     CHECK(value == IID, "IterativeImputer n_features_in_ %lld", (long long)value);
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_features_with_missing_", &value,
                                      (int64_t)sizeof value, -1, &rows, &cols, &dtype));
-    CHECK(value == 2, "IterativeImputer n_features_with_missing_ %lld, expected 2", (long long)value);
+    /* lane sfix-meta: scikit-learn sets n_features_with_missing_ = len(self._get_ordered_idx(mask)), and with the default
+     * skip_complete=False that order is every feature (`np.arange(n_features)`), not only the 2 with a NaN: 3 here
+     * (x_prep/iterimp_run.mojo `fitted.n_missing = ln[0]`, the first round's order length, answers it) */
+    CHECK(value == IID, "IterativeImputer n_features_with_missing_ %lld, expected %d (skip_complete=False: every "
+          "feature)", (long long)value, IID);
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_iter_", &value, (int64_t)sizeof value,
                                      -1, &rows, &cols, &dtype));
     CHECK(value >= 1 && value <= 10, "IterativeImputer n_iter_ %lld, expected 1 .. 10", (long long)value);

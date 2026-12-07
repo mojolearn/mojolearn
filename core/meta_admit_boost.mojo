@@ -567,8 +567,14 @@ def _batched_forest(n: MetaNested, classifier: Bool, count: Int, seed: Int, boot
     var values = List[SchemaValue]()
     keys.append(String("n_estimators"))
     values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(count), Int64(count), String("")))
+    # numeric_mode is NOT copied (lane sfix-meta, smoke p3boost:148 / :393): the Python door sets it as a FIELD of
+    # the forest (bindings/member_ensemble_boundary_door.mojo:1932), but the C forest schema has no numeric_mode
+    # keyword (core/schema/forest.json "stages": the decorator appends it in Python only), so naming it here was
+    # refused as "RandomForestClassifier.__init__() got an unexpected keyword argument 'numeric_mode'" and every
+    # batched bag failed construction. In C the forest's mode is this library's route (MEMBER_ROUTE_MODE_DEFAULT in
+    # `_plan_by_name`), and the tree's own numeric_mode is checked at the META's fit by its nested fit-stage checks.
     var copied: List[String] = ["criterion", "max_depth", "min_samples_split", "min_samples_leaf",
-                                "min_impurity_decrease", "numeric_mode", "device"]
+                                "min_impurity_decrease", "device"]
     for i in range(len(copied)):  # small-loop(the tree parameters the forest takes, once per construction)
         keys.append(copied[i])
         values.append(_nested_value(n, copied[i]))

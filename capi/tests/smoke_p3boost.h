@@ -132,8 +132,14 @@ static void bst_score_is_r2(const char *est, int64_t family, int64_t state, cons
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, BST_X, BSTN, BSTD, MOJOLEARN_DTYPE_F32, y, BSTN, 1,
                              MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0, 0, 0, 0, &value));
     double r2 = 1.0 - ss_res / ss_tot;
-    CHECK(fabs(value - r2) <= 1e-9 * (1.0 + fabs(r2)), "%s.score %.17g, the R^2 of its own predict %.17g", est, value,
-          r2);
+    /* lane sfix-meta: the score is the FLOAT32 R^2 program of the prediction (the Python door's `_regressor_score`,
+     * bindings/trees_public_meta_door.mojo:5058 "the float32 R^2 of the prediction"; the C path's
+     * core/member_host_door.mojo `_score_composed` -> core/member_score.mojo `member_score_r2`, a float64 predict
+     * rounded to float32 once), so its value is a float32 word: the AdaBoostRegressor run answered 0.99979865550994873
+     * (= 16773838 / 2^24) beside this double R^2 0.99979864979421074. The check allows four float32 ulps
+     * (FLT_EPSILON = 2^-23 = 1.1920928955078125e-07), not 1e-9 */
+    CHECK(fabs(value - r2) <= 4.0 * 1.1920928955078125e-07 * (1.0 + fabs(r2)),
+          "%s.score %.17g, the R^2 of its own predict %.17g", est, value, r2);
 }
 
 #endif
@@ -224,15 +230,18 @@ static void bst_bag_nested_case(void) {
     OK(mojolearn_estimator_attribute_items(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "estimators_features_", &items));
     CHECK(items == 8, "estimators_features_ has %lld items, expected 8", (long long)items);
     int64_t result = 0, rows = 0, cols = 0, dtype = 0;
-    int64_t members[8], member_families[8];
+    /* zeroed, and walked only over the handles read (lane sfix-meta: a refused result left them uninitialized and the
+     * loop below called and freed made-up handles, "state 3 is not a live unknown state") */
+    int64_t members[8] = {0}, member_families[8] = {0};
     OK(mojolearn_estimator_result(state, "estimators_", &result));
     OK(mojolearn_result_get(result, "estimators_", members, sizeof members, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
     CHECK(rows == 8, "BaggingClassifier estimators_ has %lld handles, expected 8", (long long)rows);
+    int64_t handed = rows >= 0 && rows <= 8 ? rows : 0;
     OK(mojolearn_result_get(result, "family", member_families, sizeof member_families, MOJOLEARN_DTYPE_I64, &rows,
                             &cols, &dtype));
     mojolearn_result_free(result);
     OK(mojolearn_member_free(family, state));
-    for (int u = 0; u < 8; u++) {
+    for (int u = 0; u < handed && members[u] != 0; u++) {
         double p[BSTN * 2];
         OK(mojolearn_member_call(member_families[u], members[u], MOJOLEARN_OP_PREDICT_PROBA, BST_X, BSTN, BSTD,
                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, p, BSTN, 2,
