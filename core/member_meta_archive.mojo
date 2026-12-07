@@ -139,6 +139,10 @@ comptime _MARK_DROP = -1
 comptime _MARK_PASSTHROUGH = -2
 comptime _MARK_NONE = 0
 comptime _MARK_CHILD = 1
+#: (lane misc-b2) the top NAMED's fitted mark of a SETTINGS HAND-OVER (`meta_settings_save`: check(fit_both=True)
+#: rebuilds the estimator in the other column's library from its settings and fits it there): the class and settings
+#: only, made by name unfitted on load, for every class (a fitted mark is 1, a nested estimator's settings 0)
+comptime META_MARK_SETTINGS = 2
 comptime _FORM_RAW = 0
 comptime _FORM_CHILDREN = 1
 comptime _BytePtr = MutPointer[UInt8, MutUntrackedOrigin]
@@ -507,13 +511,41 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     return bytes^
 
 
+def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
+    """THE SETTINGS HAND-OVER (lane misc-b2, 2026-12-07; core/check_entry.mojo `check(fit_both=True)`, Python's
+    `_check_both.rebuilt` / `on_device(fitted=False)`: the same class and parameters built on the other side): the
+    "mojolearn-meta-1" bytes of `record`'s class and settings (its nested estimators' settings as CHILD NAMEDs, its grid
+    and folds) under the top mark META_MARK_SETTINGS, fitted or not, for every class made by name; `meta_archive_load`
+    makes it back by name, UNFITTED, on the device it is given (its `device` parameter set as for any load). Nothing
+    fitted is read or written. Once per check; no loop beyond the settings' own values."""
+    if not record.named():
+        raise Error("TypeError: check: fit_both rebuilds the estimator by name in the other library: make it by name "
+            + "(mojolearn_estimator_new_named)")
+    var w = _Writer()
+    var tag = String(META_ARCHIVE_FORMAT)
+    var span = tag.as_bytes()
+    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
+        w.bytes.append(span[k])
+    w.word(META_ARCHIVE_VERSION)
+    var total_at = len(w.bytes)
+    w.word(0)
+    _save_named(w, record, plan, state, False, 0, True)
+    var total = UInt64(len(w.bytes))
+    for k in range(8):  # small-loop(the 8 bytes of the length word)
+        w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
+    var bytes = List[UInt8]()
+    swap(bytes, w.bytes)  # moved out, not copied; the writer stays destructible
+    return bytes^
+
+
 def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, state: Int, fitted: Bool,
-                depth: Int) raises:
+                depth: Int, settings_mark: Bool = False) raises:
     """NAMED: `record`'s class and settings (its nested estimators' settings as CHILD NAMEDs, recursively), its grid
-    and folds; with `fitted`, its fitted shape, labels and the MEMBER walk of `state` on `plan`."""
+    and folds; with `fitted`, its fitted shape, labels and the MEMBER walk of `state` on `plan`. `settings_mark` (lane
+    misc-b2, the top of a settings hand-over only): the mark META_MARK_SETTINGS, nothing fitted written."""
     _depth(depth)
     w.text(record.name)
-    w.word(1 if fitted else 0)
+    w.word(META_MARK_SETTINGS if settings_mark else (1 if fitted else 0))
     var used = List[Bool](length=len(record.nested_index), fill=False)
     w.word(len(record.keys))
     for k in range(len(record.keys)):  # small-loop(the named values of one estimator)
@@ -748,6 +780,17 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
         raise Error("ValueError: mojolearn: the model bytes hold " + String(length) + " bytes; the file says "
             + String(total) + " (a truncated or damaged file)")
     var s = _read_settings(r, 0)
+    if s.settings:
+        # (lane misc-b2) a SETTINGS HAND-OVER (`meta_settings_save`, check(fit_both=True)): made by name on `device`,
+        # unfitted, for any class; nothing imported
+        if device != ARCHIVE_DEVICE_DEFAULT:
+            if device != ARCHIVE_DEVICE_GPU and device != ARCHIVE_DEVICE_CPU:
+                _free_handles(s.children)
+                raise Error("ValueError: mojolearn core C API: device is MOJOLEARN_DEVICE_GPU, _CPU or _DEFAULT, got "
+                    + String(device))
+            _put_value(s, String("device"), archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU
+                                                               else String("cpu")))
+        return _construct(s)
     if not s.fitted and (schema_estimator_ref(s.index)[].family == MEMBER_FAMILY_ENSEMBLE or _fits(s.index)):
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes hold no fitted state")
@@ -806,6 +849,7 @@ struct _Settings(Movable):
     var index: Int
     var name: String
     var fitted: Bool
+    var settings: Bool  # lane misc-b2: the top of a settings hand-over (META_MARK_SETTINGS)
     var keys: List[String]
     var values: List[SchemaValue]
     var children: List[Int]
@@ -822,6 +866,7 @@ struct _Settings(Movable):
         self.index = index
         self.name = name^
         self.fitted = fitted
+        self.settings = False
         self.keys = List[String]()
         self.values = List[SchemaValue]()
         self.children = List[Int]()
@@ -850,8 +895,9 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
     if refusal.byte_length() > 0:
         raise Error("ValueError: mojolearn: the model bytes name the estimator class '" + name + "', which this "
             + "library does not serve: " + refusal)
-    var fitted = r.word("the fitted mark") != 0
-    var s = _Settings(index, name^, fitted)
+    var mark = r.word("the fitted mark")
+    var s = _Settings(index, name^, mark != 0 and mark != META_MARK_SETTINGS)
+    s.settings = mark == META_MARK_SETTINGS  # lane misc-b2: a settings hand-over's top (one compare per NAMED)
     try:
         var n = r.count("the named values", 8)
         for _ in range(n):  # small-loop(the named values of one estimator)
@@ -931,7 +977,7 @@ def _nested_of(handle: Int) raises -> SchemaNested:
 def _load_template(mut r: _Reader, depth: Int) raises -> Int:
     """A nested estimator's settings made into a minted state (its own nested estimators first); its handle."""
     var s = _read_settings(r, depth)
-    if s.fitted:
+    if s.fitted or s.settings:
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes are malformed: a nested estimator's settings carry a fit")
     var made = _construct(s)

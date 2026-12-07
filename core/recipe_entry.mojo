@@ -8,7 +8,7 @@ WHAT IT WRITES (Python's dict, the same keys): {"format": "mojolearn.recipe.v1",
 generator's object as given, or {"file": "<stem>.data.npz", "sha256": <the file's SHA-256>} when the arrays X / y /
 X_test are given (written beside `path` as an .npz: core/archive_member_common.mojo `archive_zip_bytes`, numpy's own
 format), "outputs": {"digest", "score"[, "parameters"][, "predict": {"method", "on"}]}}, checked as Python's
-`check_recipe` checks it, written to `path` when given (JSON, keys in Python's sorted order at the top two levels),
+`check_recipe` checks it, written to `path` when given (Python's json.dump(indent=1, sort_keys=True): `recipe_json_write`),
 and returned as the answer (one JSON text, U8 "json"). A parameter value a recipe cannot carry (an estimator, a
 callable, a dict of arrays) is refused in Python's words. The Sequential form (a layer table)
 is written as Python writes it (lane NN2a2: {"sequential": {"description", "input_shape", "numeric_mode",
@@ -37,16 +37,17 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_host_params import member_host_param_value
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
+from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.native_archive_write import NativeArchiveMember, archive_owned
 from core.archive_member_common import archive_zip_bytes
 from core.sha256 import sha256_hex
 from sequence.sequential_member import sequential_recipe_into
 from core.native_json_value import (
-    JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_TRUE, JSON_FALSE, json_parse, json_add_null, json_add_bool,
-    json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push, json_put, json_member,
-    json_kind, json_count, json_item, json_truthy, json_write,
+    JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_NUMBER, JSON_TRUE, JSON_FALSE, json_parse, json_add_null,
+    json_add_bool, json_add_number, json_add_string, json_add_array, json_add_object, json_push, json_put,
+    json_member, json_kind, json_count, json_item, json_truthy, json_write, json_escape_into,
 )
 
 comptime RECIPE_ABI = "mojolearn.recipe.v1"
@@ -89,22 +90,49 @@ def _parse_text(mut doc: JsonDoc, address: Int, length: Int, what: String) raise
         raise Error("TypeError: recipe: " + what + " must be plain values (a JSON text from the adapter)")
 
 
+def recipe_float_token(x: Float64) -> String:
+    """Python's json.dumps of a float (lane misc-b2): `float.__repr__` (core/member_schema_text.mojo
+    `schema_float_repr`, exact digits), NaN / Infinity / -Infinity for the non-finite values (json's allow_nan
+    spelling). Was Mojo's own float text (json_add_float), which is not Python's repr."""
+    if x != x:
+        return String("NaN")
+    if x - x != 0.0:
+        return String("Infinity") if x > 0.0 else String("-Infinity")
+    return schema_float_repr(x)
+
+
+def _number_node(mut doc: JsonDoc, v: SchemaValue, i: Int) -> Int:
+    """Element i of a NUMBERS / ARRAY / DICT value: its exact int64 when the value carries its integers (an INTEGERS
+    value: Python's ints), else the float."""
+    if len(v.exact) == len(v.numbers) and i < len(v.exact):
+        return json_add_number(doc, String(Int(v.exact[i])))
+    return json_add_number(doc, recipe_float_token(v.numbers[i]))
+
+
 def _value_node(mut doc: JsonDoc, v: SchemaValue, what: String) raises -> Int:
-    """Python's `_plain` of one parameter value; Refused naming `what` for a value a recipe cannot carry."""
+    """Python's `_plain` of one parameter value; Refused naming `what` for a value a recipe cannot carry. (lane
+    misc-b2) An INT is its exact int64 (was the float view, which rounds above 2**53), a float Python's repr, a list
+    of texts a list of strings, a dict with text keys an object (Python's `_plain` keeps such a dict; numeric keys are
+    refused as Python refuses them)."""
     if v.kind == SCHEMA_VALUE_NONE:
         return json_add_null(doc)
     if v.kind == SCHEMA_VALUE_BOOL:
-        return json_add_bool(doc, v.number != 0.0)
+        return json_add_bool(doc, v.number != 0.0 or v.integer != 0)
     if v.kind == SCHEMA_VALUE_INT:
-        return json_add_int(doc, Int(v.number))
+        return json_add_number(doc, String(Int(v.integer)))
     if v.kind == SCHEMA_VALUE_FLOAT:
-        return json_add_float(doc, v.number)
+        return json_add_number(doc, recipe_float_token(v.number))
     if v.kind == SCHEMA_VALUE_TEXT:
+        if len(v.texts) > 0:
+            var items = json_add_array(doc)
+            for i in range(len(v.texts)):  # small-loop(one parameter's texts)
+                json_push(doc, items, json_add_string(doc, v.texts[i]))
+            return items
         return json_add_string(doc, v.text)
     if v.kind == SCHEMA_VALUE_NUMBERS or (v.kind == SCHEMA_VALUE_ARRAY and v.cols <= 0):
         var node = json_add_array(doc)
         for i in range(len(v.numbers)):  # small-loop(one parameter's numbers)
-            json_push(doc, node, json_add_float(doc, v.numbers[i]))
+            json_push(doc, node, _number_node(doc, v, i))
         return node
     if v.kind == SCHEMA_VALUE_ARRAY:
         var node = json_add_array(doc)
@@ -112,11 +140,104 @@ def _value_node(mut doc: JsonDoc, v: SchemaValue, what: String) raises -> Int:
         for r in range(rows):  # small-loop(one parameter's rows)
             var row = json_add_array(doc)
             for c in range(v.cols):  # small-loop(one row's values)
-                json_push(doc, row, json_add_float(doc, v.numbers[r * v.cols + c]))
+                json_push(doc, row, _number_node(doc, v, r * v.cols + c))
             json_push(doc, node, row)
         return node
-    raise Error("ValueError: Refused: " + what + " holds a value of kind " + String(v.kind)
+    if v.kind == SCHEMA_VALUE_DICT and len(v.keys) > 0 and len(v.keys) == len(v.numbers):
+        var node = json_add_object(doc)
+        var texts = len(v.texts) == len(v.keys)
+        for i in range(len(v.keys)):  # small-loop(one parameter's entries)
+            if texts and v.texts[i].byte_length() > 0 and v.numbers[i] != v.numbers[i]:
+                json_put(doc, node, v.keys[i], json_add_string(doc, v.texts[i]))
+            else:
+                json_put(doc, node, v.keys[i], _number_node(doc, v, i))
+        return node
+    var kind_name = String("dict") if v.kind == SCHEMA_VALUE_DICT else (String("value of kind ") + String(v.kind))
+    raise Error("ValueError: Refused: " + what + " holds a " + kind_name
                 + ", which a recipe cannot carry (plain values only)")
+
+
+def _float_token(token: String) -> Bool:
+    """A JSON number token that denotes a float (it has '.', 'e' / 'E', or is NaN / Infinity), not an int."""
+    var b = token.as_bytes()
+    for i in range(len(b)):  # small-loop(the bytes of one number token)
+        var c = Int(b[i])
+        if c == 46 or c == 101 or c == 69 or c == 78 or c == 73:
+            return True
+    return False
+
+
+def _name_before(a: String, b: String) -> Bool:
+    """`a` sorts before `b` as Python sorts str keys (code point order = UTF-8 byte order)."""
+    var x = a.as_bytes()
+    var y = b.as_bytes()
+    var n = min(len(x), len(y))
+    for i in range(n):  # small-loop(the bytes of two member names)
+        if x[i] != y[i]:
+            return x[i] < y[i]
+    return len(x) < len(y)
+
+
+def recipe_json_write(doc: JsonDoc, node: Int, mut dst: List[UInt8], depth: Int) raises:
+    """Python's `json.dump(value, indent=1, sort_keys=True)` (ensure_ascii, its default) of `node` (lane misc-b2;
+    _verify_recipe.py:513): one space per level, "," at a line's end, ": " after a name, `{}` / `[]` for an empty
+    container, the members of EVERY object in sorted order (was core/native_json_value.mojo `json_write`: two spaces and
+    insertion order, sorted at the top two levels only). Number tokens are written as held (Python's own spelling:
+    `recipe_float_token`, an int's digits, or a parsed adapter token). Once per recipe; the sort is over one object's
+    members."""
+    if depth > 128:
+        raise Error("ValueError: recipe: the recipe nests deeper than 128 levels")
+    var kind = json_kind(doc, node)
+    if kind == JSON_NUMBER:
+        var token = doc.text[node].copy()
+        if _float_token(token):
+            # a float token spelled by Mojo (sequence/sequential_member.mojo `sequential_recipe_into` writes its options
+            # with json_add_float) is written in Python's repr; an adapter's token (Python's own repr) reads back to
+            # the same text. Exact: the shortest round-trip text parsed to its binary64 and printed by
+            # `recipe_float_token`
+            var parsed = schema_parse_float(token)
+            if parsed.ok:
+                token = recipe_float_token(parsed.number)
+        var bytes = token.as_bytes()
+        for i in range(len(bytes)):  # small-loop(the bytes of one number token)
+            dst.append(bytes[i])
+        return
+    if kind != JSON_OBJECT and kind != JSON_ARRAY:
+        json_write(doc, node, dst, depth)  # null, true, false, a string: the same text in both writers
+        return
+    var mapping = kind == JSON_OBJECT
+    var count = len(doc.kids[node])
+    if count == 0:
+        dst.append(UInt8(123) if mapping else UInt8(91))
+        dst.append(UInt8(125) if mapping else UInt8(93))
+        return
+    var order = List[Int](capacity=count)
+    for i in range(count):  # small-loop(one container's members)
+        order.append(i)
+    if mapping:
+        for i in range(1, count):  # small-loop(one object's members: insertion sort by name)
+            var k = i
+            while k > 0 and _name_before(doc.names[node][order[k]], doc.names[node][order[k - 1]]):
+                var held = order[k]
+                order[k] = order[k - 1]
+                order[k - 1] = held
+                k -= 1
+    dst.append(UInt8(123) if mapping else UInt8(91))
+    for i in range(count):  # driver-loop: over the members of one recipe container
+        if i:
+            dst.append(UInt8(44))
+        dst.append(UInt8(10))
+        for _ in range(depth + 1):  # small-loop(the indent: one space per level)
+            dst.append(UInt8(32))
+        if mapping:
+            json_escape_into(dst, doc.names[node][order[i]])
+            dst.append(UInt8(58))
+            dst.append(UInt8(32))
+        recipe_json_write(doc, doc.kids[node][order[i]], dst, depth + 1)
+    dst.append(UInt8(10))
+    for _ in range(depth):  # small-loop(the closing indent)
+        dst.append(UInt8(32))
+    dst.append(UInt8(125) if mapping else UInt8(93))
 
 
 def _dtype_word(dtype: Int) raises -> String:
@@ -321,7 +442,7 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
     json_put(doc, root, "outputs", outputs)
     json_put(doc, root, "seed", seed)
     var text = List[UInt8]()
-    json_write(doc, root, text)
+    recipe_json_write(doc, root, text, 0)  # lane misc-b2: Python's indent=1, every level sorted
     if path_given:
         var file = text.copy()
         file.append(10)

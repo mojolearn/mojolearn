@@ -1,0 +1,12 @@
+diff --git a/core/recipe_entry.mojo b/core/recipe_entry.mojo
+--- a/core/recipe_entry.mojo
++++ b/core/recipe_entry.mojo
+@@ -227,7 +227,7 @@
+         if i:
+             dst.append(UInt8(44))
+         dst.append(UInt8(10))
+-        for _ in range(depth + 1):  # small-loop(the indent: one space per level)
++        for _ in range(2 * depth + 2):  # SABOTAGE faults-misc-b2-recipe-indent (lane misc-b2, 2026-12-07): two spaces per level, both columns (recipe)
+             dst.append(UInt8(32))
+         if mapping:
+             json_escape_into(dst, doc.names[node][order[i]])

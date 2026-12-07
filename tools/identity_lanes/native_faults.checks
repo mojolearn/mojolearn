@@ -554,6 +554,13 @@ checks/native_tests/runtime_misc_b.mojo	core/sabotage/misc_b_digest_rank.patch
 # faults-misc-b-verdict-shape: core/runtime_fn_entry.mojo:432 runtime_outputs_digest leaves the shape out (both columns); check, check_verdict
 # C smoke: smoke_misc_b.h's check compares one shape on both sides, so it does not catch it; the native check does
 checks/native_tests/runtime_misc_b.mojo	core/sabotage/misc_b_verdict_shape.patch
+# ---- misc-b2 (lane misc-b2, 2026-12-07: digest of any value, check fit_both, recipe JSON as Python's)
+# faults-misc-b2-digest-item-count: core/runtime_digest_value.mojo:342 `_array_member` sums an array leaf's extents (both columns); digest of a value holding arrays
+# C smoke: function_conformance_misc_b2.json digest cases succeed either way (no stored digest); the native check's array-leaf test catches it
+checks/native_tests/runtime_misc_b2.mojo	core/sabotage/misc_b2_digest_item_count.patch
+# faults-misc-b2-recipe-indent: core/recipe_entry.mojo:230 `recipe_json_write` indents two spaces per level (both columns); recipe
+# C smoke: smoke_misc_b.h's recipe part reads keys, not the layout; the native check's layout test catches it
+checks/native_tests/runtime_misc_b2.mojo	core/sabotage/misc_b2_recipe_indent.patch
 # ---- p1c cross_vendor (lane P1c, 2026-12-07: the C library's cross_vendor functions and its CROSS_VENDOR members)
 # p1c-fold-skip-last: core/cross_vendor_fn_entry.mojo:170 `_fold` folds every gradient but the last (both columns);
 # ordered_fold, fold_pair. Caught by cross_vendor_c_check cases 0 and 1 (1.75 -> 1.5; 14 -> 11). C smoke:

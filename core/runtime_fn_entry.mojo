@@ -29,7 +29,9 @@ THE OPERATION WORD (RUNTIME_OP_*), THE REQUEST (borrowed until return):
   RUNTIME_OP_SET_PROFILE 6        text a name, int 3 use
   RUNTIME_OP_PROFILES 7           no input
   RUNTIME_OP_MEASURED 8           text a profile, text b vendor (address 0: None)
-  RUNTIME_OP_DIGEST 9             address 3, ints 4-7: one array (Python's `digest(array)`)
+  RUNTIME_OP_DIGEST 9             address 3, ints 4-7: one array (Python's `digest(array)`); or (lane misc-b2) any
+                                  other value: its structure text at address 1 (length int 1) and its arrays in the
+                                  ARRAY LIST at address 4 (core/runtime_digest_value.mojo)
   RUNTIME_OP_SET_NUMERIC_MODE 16  text a the mode (address 1 0: None), its length int 1
 THE RESULT: the result word is the output's byte count. A capacity below it is refused in words (the output's bound
 keeps every answer under it; `runtime_report` and `numeric_profiles` are under 4 KB).
@@ -48,7 +50,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.launch_log import activity_begin, activity_end
 from core.activity_record import ActivityRecord, ACTIVITY_KIND_LAUNCH
 from core.sha256 import sha256_hex, sha256_hex_addr
-from core.member_schema_text import schema_float_repr
+from core.member_schema_text import schema_float_repr, schema_repr_text
 from core.device_route import VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_mode_refusal,
@@ -56,6 +58,7 @@ from core.member_route_rule import (
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_table import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION
 from core.fitted_digest import fitted_digest_hex
+from core.runtime_digest_value import runtime_digest_value
 from core.native_archive_write import NativeArchiveMember
 from core.numeric_profile_table import (
     np_json_text, np_default, np_set_default, np_profiles_json, np_measured_json, NP_USE_INFERENCE, NP_USE_TRAINING,
@@ -248,8 +251,11 @@ def runtime_set_numeric_mode(given: Bool, mode: String) raises -> String:
         return np_json_text(previous)
     var requested = String(mode.strip()).lower()
     if requested != "identical" and requested != "fast":
-        raise Error("ValueError: mojolearn: numeric_mode='" + requested
-            + "'; it must be 'fast', or 'identical' (the default)")
+        # lane misc-b2: the door's repr of the stripped, lower-cased name (so '' reads numeric_mode='', and a name
+        # holding a quote is quoted as Python quotes it); '' given reaches here as an empty text (a lent empty text
+        # has a non-zero address: WIRING W-EMPTY-TEXT of misc-b2-RESULT.md), never as None
+        raise Error("ValueError: mojolearn: numeric_mode=" + schema_repr_text(requested)
+            + "; it must be 'fast', or 'identical' (the default)")
     var refused = member_route_mode_refusal(1 if requested == "identical" else 0)
     if refused.byte_length() > 0:
         raise Error(refused)
@@ -282,6 +288,11 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
         return np_measured_json(_text_at(a[1], q[1]) if a[1] else String(""), given,
                                 _text_at(a[2], q[2]) if given else String(""))
     if operation == RUNTIME_OP_DIGEST:
+        if a[1] != 0:
+            # lane misc-b2: any other value (a scalar, a text, None, a container, a result object, arrays inside it):
+            # its structure text at address 1 (length int 1) and its arrays in the ARRAY LIST at address 4
+            # (core/runtime_digest_value.mojo, Python's walk); a structure text is never empty
+            return np_json_text(runtime_digest_value(a[1], q[1], a[4]))
         if q[4] > 0 and not a[3]:
             raise Error("RuntimeError: runtime entry: digest's array is not lent")
         return np_json_text(runtime_digest_array(a[3], q[4], q[5], q[6], q[7]))
@@ -293,8 +304,9 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
     if operation == RUNTIME_OP_CHECK_VERDICT:
         return runtime_check_verdict(a[4], a[5])
     if operation == RUNTIME_OP_SET_NUMERIC_MODE:
-        # (an empty str lends no storage, as set_numeric_profile's name: address 0 reads as None here; DOUBT in
-        # misc-b-RESULT.md: Python refuses '' and keeps the default for None)
+        # address 0 is None (keep the default); a given text, '' included, is lent at a non-zero address (lane
+        # misc-b2: core/function_call.mojo lends an empty given TEXT at a real address, WIRING W-EMPTY-TEXT), so ''
+        # is refused as Python refuses it
         return runtime_set_numeric_mode(a[1] != 0, _text_at(a[1], q[1]) if a[1] else String(""))
     raise Error("RuntimeError: unknown runtime operation " + String(operation))
 
