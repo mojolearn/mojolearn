@@ -609,6 +609,10 @@ pub const MOJOLEARN_FUNCTION_RANK_2_OR_3: i64 = 14;
 /// mojolearn_function_outputs writes, per visible output, its rank, its dtype and MOJOLEARN_FUNCTION_RANK_MAX extents
 /// (the caller passes dst_ranks / dst_dtypes of n_outputs words and dst_shapes of n_outputs * 8 words).
 pub const MOJOLEARN_FUNCTION_SIZE_WORDS: i64 = 10;
+/// A bit of mojolearn_function_describe's *flags beside MOJOLEARN_GIL_FREE (ABI 11 amended, lane fnfix): the function
+/// reads or writes PROCESS STATE, so two equal calls may answer differently by design (set_numeric_profile returns the
+/// default it replaces; activity_begin / activity_end start and read the activity record). Its schema says so.
+pub const MOJOLEARN_FUNCTION_PROCESS_STATE: i64 = 536870912;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 301;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
@@ -4741,7 +4745,9 @@ extern "C" {
     /// Its parameter, array and VISIBLE output counts, the devices / modes this library serves it on (as
     /// mojolearn_member_capabilities answers them), and *flags (ABI 9 amended, lane P3-W1B) its thread word:
     /// MOJOLEARN_GIL_FREE when calls of it may run on several threads at once ("THREADS"). No function is traced for that
-    /// yet: every function answers 0 today (one call of it at a time per process). Every pointer may be NULL.
+    /// yet: every function answers 0 today (one call of it at a time per process). *flags also carries
+    /// MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix). Every pointer may be
+    /// NULL.
     pub fn mojolearn_function_describe(function: i64, n_params: *mut i64, n_arrays: *mut i64, n_outputs: *mut i64, devices: *mut i64, modes: *mut i64, flags: *mut i64) -> i64;
     /// Parameter `index`: as mojolearn_estimator_param answers an estimator's.
     pub fn mojolearn_function_param(function: i64, index: i64, name_buf: *mut c_char, name_cap: i64, reads: *mut i64, default_kind: *mut i64, default_number: *mut f64, text_buf: *mut c_char, text_cap: i64) -> i64;

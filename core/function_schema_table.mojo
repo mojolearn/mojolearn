@@ -55766,6 +55766,7 @@ def _layout_346() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("name"), 1, 1))
+    lay.process_state = True
     return lay^
 
 
@@ -55905,6 +55906,7 @@ def _layout_350() -> FunctionLayout:
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.process_state = True
     return lay^
 
 
@@ -55930,6 +55932,7 @@ def _layout_351() -> FunctionLayout:
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.process_state = True
     return lay^
 
 
