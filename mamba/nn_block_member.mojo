@@ -23,8 +23,11 @@ named directly here for this library's column (never through a table a Python im
 The descriptor words are the doors' (file:line beside each builder below), so a C call and a Python call of the same
 block, weights and state on the same column run the same body with the same words (bits: nothing here changes a
 kernel). Mamba-1/2 fresh forward: the host image from a zero state (as the Python host route allocates one), the GPU
-image stateless (zero state addresses, `causal_layer_stateless_plan`); Mamba-3 fresh: op 5 on both columns (the
-session-free prefill); Transformer fresh: op 4 on the CPU column, the block session's op 2 on a GPU column.
+image stateless (zero state addresses, `causal_layer_stateless_plan`); Mamba-3 fresh: op 5 on the CPU column, on a GPU
+column the block's prefill session's op 6 (one held call when the image reserves itself) whenever the image keeps
+prefill sessions, as the door (`_prefill_mamba3_reports`), else op 5; Transformer fresh: op 4 on the CPU column, the
+block session's op 2 on a GPU column. Backward on a GPU column: the Transformer's block session op 3 and Mamba-3's
+prefill session op 7, as the door's `_neural_backward_prepared` (lane nn3b; the ephemeral ops 5 / 4 elsewhere).
 
 KINDS (NEW word 0; core/schema/nn_blocks.json "fixed" {"0": kind}):
    0 Mamba1Block   1 Mamba2Block   2 Mamba3Block   3 TransformerBlock
@@ -38,7 +41,15 @@ NEW WORDS (after word 0):
                     [8] rope_dim, [9] given, [10] max_positions, [11] qkv_bias, [12] o_bias, [13] norm (0 rmsnorm,
                     1 layernorm, 2 rmsnorm_offset), [14] norm_eps, [15] norm_bias, [16] mlp (0 swiglu, 1 gelu,
                     2 gelu_tanh, 3 geglu, 4 geglu_tanh), [17] mlp_bias, [18] qk_norm, [19] attn_softcap, [20] given,
-                    [21] numeric_profile (0 None / 'fp32_v1'; 'fixed15_v1' is refused by the schema on the C path)
+                    [21] numeric_profile (0 None, 1 'fixed15_v1', 2 'fp32_v1'), [22] rope_scaling (0 None, 1 'linear',
+                    2 'llama3'), [23] factor, [24] low_freq_factor, [25] high_freq_factor,
+                    [26] original_max_position_embeddings (core/nn_blocks_schema.mojo `nn_rope_scaling_hook`)
+                    fixed15_v1 (lane nn3b): the parts mask once per load (the door's `_model_parts_mask`, on a GPU column
+                    after the device sabotage arms); a GPU column also quantizes the projections' int15 planes once per
+                    load (linalg op 6); every forward / step then takes the door's fixed15 entry (CPU: neural host op
+                    34; GPU: the block session's op 35, the planes after the optional tensors), a fresh forward a zero
+                    state of (B, L) as the door's `_neural_allocate`, a GPU decode session OPEN15; backward refused
+  <Kind>DecodeSession  [1 .. 5] the block, [6 .. 10] the state (each: given, member word split32, C handle split32)
   Mamba1State       [1] profile_id, [2] absolute_position, then matrix_words conv_window at [3], h at [6]
   Mamba2State       [1] buffered_tokens, matrix_words conv_window [2], h [5], buffer_xbc [8], buffer_dtraw [11]
   Mamba3State       [1] buffered_tokens, [2] pending, matrix_words theta [3], h [6], buffer_qrot [9], buffer_krot [12],
@@ -70,8 +81,10 @@ allocate_state [0] batch_size, [1] max_tokens; to [0] device (-1 None, 0 'gpu', 
 
 EXPORT BLOCKS (FAMILY + k; MEMBER_BLOCK_SCALARS float64):
   blocks    0 .. 19 the weights in state_dict order (Transformer: nine base, then the eleven optional tensors of
-            transformer/block_options.mojo, absent ones empty), 32 grad x, 33 .. the weight gradients, 64 h_last_,
-            65 k_last_, 66 v_last_, 67 theta_last_, 80 NNB_MADE (int64 [kind, word]); SCALARS [d_model, d_inner,
+            transformer/block_options.mojo, absent ones empty: the reader leaves them out, "absent_when_empty"),
+            32 grad x, 33 .. the weight gradients, 64 h_last_, 65 k_last_, 66 v_last_, 67 theta_last_, 68 .. 73
+            Mamba3Block.session_info's six counters (int64; empty: None), 80 NNB_MADE (int64 [kind, word]); SCALARS
+            [d_model, d_inner,
             dt_rank, nheads, conv_dim, d_in_proj, n_heads, n_kv_heads, head_dim, intermediate, window]
   sessions  0 the state's C handle (int64), SCALARS [is_open, batch, d_model]
   states    0 .. 9 the pieces (Python's attribute order), 16 keys(), 17 values() (Transformer), SCALARS [batch,
@@ -79,12 +92,22 @@ EXPORT BLOCKS (FAMILY + k; MEMBER_BLOCK_SCALARS float64):
             window, capacity]
 IMPORT: a block's weight blocks 0 .. 19 (one copy each); MEMBER_IMPORT_DONE validates them as load_state_dict does.
 
-SESSIONS (Python: "the session copies the weights and the state when it opens"): a session holds its own copy of the
-block's configuration and weights (one copy per open) and of the state's pieces; while it is open the state is marked
-held and every block forward / step refuses it in the door's words (`_neural_plain`); sync_state copies the pieces
-back, load_state copies them in, close copies back and releases, discard releases without the copy. decode(x) is N
-steps over the session's own buffers, token by token (the Python host arm's form), through one address list built at
-open: per token two row copies (the token's B rows into the step input, the B output rows back) and one entry call.
+SESSIONS (Python: "the session copies the weights and the state when it opens"): while a session is open the state is
+marked held and every block forward / step refuses it in the door's words (`_neural_plain`); sync_state copies the
+pieces back, load_state copies them in, close copies back and releases, discard and the finalizer (FREE) release
+without the copy (the doors' "drop").
+  CPU column (the doors' host arm): the session holds its own copy of the block's configuration and weights and of
+  the state's pieces; decode(x) is N steps over them, token by token (`_run_decode_steps`' form), through one address
+  list built at open: per token two row copies (the token's B rows into the step input, the B output rows back) and
+  one entry call.
+  GPU column (the doors' device arm, lane nn3b): THE SAME RESIDENT SESSION the door holds. Transformer: a registry
+  decode session of the CausalLM session entry (transformer/causal_session_entry.mojo), CREATE + PIN + OPEN once, then
+  ONE pinned call per step, per N-token decode and per L-token forward (no registry lookup, no lock, no List: the
+  door's `_transformer_decode_native_run`), EXPORT / LOAD for sync / load, UNPIN + CLOSE at the release. Mamba: the
+  image's Mamba{1,2,3}DecodeSession (mamba/impl/mamba_shell_impl.mojo), weights and state uploaded once at open, then
+  one `_m*_session_step_run` per step and ONE `_m*_session_decode_run` per N-token decode (x uploaded once, y
+  downloaded once), `_m*_session_export_run` / `_load_run` for sync / load, close at the release. The session keeps no
+  host copy of the weights or the pieces.
 
 SECOND BINARY: compiled into the C library only (it reads the C library's column constant); its state store is a
 process slot by name, `MojolearnNNBlockMemberStoreV1`: a second C library in the process shares it by name with the
@@ -95,14 +118,17 @@ Transformer session registry `MojolearnTransformerBlockSessions*V1`, named per t
 slot is, with the same source and layout; a GPU session this file creates is closed by this file only.
 
 Cost (AGENTS.md "Care"; the design's C10): a call reads its state with NO lock (fixed chunk addresses, one generation
-compare); a block call builds its address and word lists once per call (as the doors do); a session builds them ONCE
-at open and per step only rewrites the input and output words, so a step is two word writes, at most two row copies
-and the entry call: no lookup, lock, allocation or string per token. The kernels are the families' own (parallel
+compare); a block call builds its address and word lists once per call (as the doors do); a CPU column session builds
+them ONCE at open and per step only rewrites the input and output words, so a step is two word writes, at most two
+row copies and the entry call; a GPU column session is one call on the resident session per step and per N-token
+decode, over inline envelopes (Transformer) or the addresses built at open (Mamba-3): no lookup, lock, allocation,
+upload or string per token beyond the door's own call. The kernels are the families' own (parallel
 inside; GPU only on a GPU column, the host loops here are driver loops over tokens of a decode call).
 """
 from std.math import isfinite, inf
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy, alloc
 from std.sys.info import size_of
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
@@ -116,12 +142,26 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
+from core.member_schema_text import schema_float_repr
 from core.neural_block_public_impl import neural_copy_row_prefixes
 from core.neural_entry_table import (
     NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD_FRESH, NEURAL_BLOCK_FORWARD_FRESH,
     NEURAL_BLOCK_BACKWARD, NEURAL_BLOCK_SESSION_FORWARD, NEURAL_BLOCK_SESSION_CLOSE, NEURAL_BLOCK_SESSION_CREATE,
+    NEURAL_BLOCK_SESSION_BACKWARD, NEURAL_BLOCK_SESSION_FORWARD_INT15,
     NEURAL_MAMBA1_BACKWARD, NEURAL_MAMBA2_BACKWARD, NEURAL_MAMBA3_BACKWARD, NEURAL_MAMBA3_FRESH_FORWARD,
+    NEURAL_MAMBA_RESERVE, NEURAL_MAMBA_RELEASE, NEURAL_MAMBA3_SESSION_FORWARD, NEURAL_MAMBA3_SESSION_BACKWARD,
+    NEURAL_MAMBA3_SESSION_CLOSE, NEURAL_MAMBA3_SESSION_CREATE, NEURAL_MAMBA3_SESSION_INFO, NEURAL_MAMBA3_SESSION_CAPS,
+    MAMBA3_CAP_SESSION_PREFILL, MAMBA3_CAP_HELD_FORWARD,
 )
+from core.causal_lm_entry_table import CAUSAL_LIN_QUANTIZE_INT15, CAUSAL_BLOCK_HOST_FORWARD_INT15
+from core.causal_lm_entry_table_sessions import (
+    CAUSAL_SESSION_DECODE_CREATE, CAUSAL_SESSION_DECODE_OPEN, CAUSAL_SESSION_DECODE_OPEN15,
+    CAUSAL_SESSION_DECODE_EXPORT, CAUSAL_SESSION_DECODE_LOAD, CAUSAL_SESSION_DECODE_CLOSE, CAUSAL_SESSION_DECODE_PIN,
+    CAUSAL_SESSION_DECODE_UNPIN, CAUSAL_SESSION_DECODE_PINNED, CAUSAL_DECODE_PINNED_STEP, CAUSAL_DECODE_PINNED_RUN,
+    CAUSAL_DECODE_PINNED_FORWARD,
+)
+from core.numeric_profile_parts import NP_MASK_FIXED15_V1, np_part_on
+from core.numeric_profile_parts_sabotage import np_block_parts, np_parts_sabotage_device
 # the entries this file calls: the CPU column's host images and the GPU column's device images (each named only inside
 # its column's `comptime if` branch below, as core/member_route_rows_p3seqss.mojo names its entries)
 from mamba.host.native_block_dispatch import mamba_host_block_v1, mamba_host_state_v1
@@ -129,6 +169,26 @@ from transformer.host.native_block_dispatch import transformer_host_block_v1
 from mamba.native_block_dispatch import mamba_block_v1
 from mamba.native_state_dispatch import mamba_state_v1
 from transformer.native_block_dispatch import transformer_block_v1
+# the CPU column's fixed15_v1 Transformer layer entry (op 34; the CausalLM block family's host slot, the neural host
+# image the door's `_causal_layer_run_bound` reaches for a fixed15 block) and the GPU column's quantizer (linalg op 6,
+# the door's `_model_quantize15`)
+from training.neural_host_dispatch import neural_host_dispatch
+from gemm.linalg_dispatch import linalg_native_v1
+# the GPU column's RESIDENT decode sessions (item 1 of lane nn3b): the Transformer's registry decode session behind
+# the CausalLM session entry the door's TransformerDecodeSession holds (bindings/transformer_decode_pyapi_door.mojo
+# `transformer_decode_init`: CREATE, PIN, OPEN, then PINNED per call), and the Mamba resident sessions with the bodies
+# the Mamba door's device arm runs (bindings/_mojolearn_mamba.mojo `mamba{1,2,3}_session_*_binding`, the block
+# descriptor's decode ops 20..43: mamba/native_decode_dispatch.mojo)
+from transformer.causal_session_entry import causal_sessions_transformer_v1
+from mamba.impl.mamba_shell_impl import (
+    Mamba1DecodeSession, Mamba2DecodeSession, Mamba3DecodeSession,
+    _m1_require_session_open, _m1_session_open_run, _m1_session_step_run, _m1_session_decode_run,
+    _m1_session_export_run, _m1_session_load_run,
+    _m2_require_session_open, _m2_session_open_run, _m2_session_step_run, _m2_session_decode_run,
+    _m2_session_export_run, _m2_session_load_run,
+    _m3_require_session_open, _m3_session_open_run, _m3_session_step_run, _m3_session_decode_run,
+    _m3_session_export_run, _m3_session_copy_in,
+)
 
 # ---- kinds (NEW word 0)
 comptime NNB_MAMBA1 = 0
@@ -184,6 +244,17 @@ comptime _M_STATE_FORWARD = 0     # + 2 * family; + 1: the decode step
 comptime _T_HOST_FORWARD = 33     # transformer/host/native_block_dispatch.mojo: carried state
 #: A GPU column's Transformer words lead with the block session's handle word (`_transformer_reserved`).
 comptime _TW = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
+#: The NEW words of a TransformerBlock (module note): 22 options, then rope_scaling's five (core/nn_blocks_schema.mojo).
+comptime NNB_TRANSFORMER_WORDS = 27
+#: numeric_profile (NEW word 21): 0 None, 1 'fixed15_v1', 2 'fp32_v1' (core/schema/nn_blocks.json spellings).
+comptime NNB_PROFILE_FIXED15 = 1
+comptime NNB_PROFILE_FP32 = 2
+#: session_info's six counters: export blocks FAMILY + 68 .. 73 (int64 1 x 1; absent: no prefill session).
+comptime NNB_BLOCK_INFO = 68
+#: The GPU Mamba resident sessions, held by address in a session's `resident` word.
+comptime _M1P = UnsafePointer[Mamba1DecodeSession, MutUntrackedOrigin]
+comptime _M2P = UnsafePointer[Mamba2DecodeSession, MutUntrackedOrigin]
+comptime _M3P = UnsafePointer[Mamba3DecodeSession, MutUntrackedOrigin]
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -287,6 +358,13 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     var grads: List[List[Float32]]
     var reports: List[List[Float32]]     # h_last_, k_last_, v_last_, theta_last_
     var device_session: Int              # a GPU column's Transformer block session word (0: none yet)
+    var parts: Int                       # TransformerBlock numeric_profile='fixed15_v1': the block's parts mask (0: fp32)
+    var planes_hi: List[List[Int8]]      # GPU column, fixed15_v1: the seven projections' int15 planes (empty: none)
+    var planes_lo: List[List[Int8]]
+    var planes_ex: List[List[Int32]]
+    var prefill: Int                     # GPU column Mamba3Block: its prefill session's handle word (0: none)
+    var prefill_caps: Int                # that image's capability bits (-2: not read yet)
+    var counters: List[Int64]            # Mamba3Block.session_info's six counters (empty: None)
     # state records and sessions
     var batch: Int
     var pieces: List[List[Float32]]
@@ -303,6 +381,8 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     var state_word: Int
     var state_handle: Int
     var open: Bool
+    var resident: Int                    # GPU column: the resident session (Mamba: its address; Transformer: handle word)
+    var resident_pin: Int                # GPU column TransformerDecodeSession: its pin word (the door's lease)
     var step_addresses: List[Int]
     var step_words: List[Int]
     var step_floats: List[Float64]
@@ -339,6 +419,13 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.grads = List[List[Float32]]()
         self.reports = List[List[Float32]]()
         self.device_session = 0
+        self.parts = 0
+        self.planes_hi = List[List[Int8]]()
+        self.planes_lo = List[List[Int8]]()
+        self.planes_ex = List[List[Int32]]()
+        self.prefill = 0
+        self.prefill_caps = -2
+        self.counters = List[Int64]()
         self.batch = 0
         self.pieces = List[List[Float32]]()
         self.max_tokens = 0
@@ -353,6 +440,8 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.state_word = 0
         self.state_handle = 0
         self.open = False
+        self.resident = 0
+        self.resident_pin = 0
         self.step_addresses = List[Int]()
         self.step_words = List[Int]()
         self.step_floats = List[Float64]()
@@ -580,6 +669,102 @@ def _transformer_reserved(entry: EntryRef, handle: Int, operation: Int, addresse
     return result
 
 
+@always_inline
+def _decode_entry() -> EntryRef:
+    """The GPU column's CausalLM session entry (the Transformer resident decode sessions' registry)."""
+    return EntryRef(causal_sessions_transformer_v1, 0)
+
+
+@always_inline
+def _layer15_entry() -> EntryRef:
+    """The CPU column's fixed15_v1 Transformer layer entry (neural host family 2, op 34)."""
+    return EntryRef(neural_host_dispatch[2], 0)
+
+
+# ---- the GPU column's Mamba-3 prefill session (core/mamba3_prefill_session.mojo's protocol over the Mamba entry the
+# block already names: create, caps, info, close, and the session's forward / backward ops 6 / 7; the door's
+# bindings/neural_prefill_native_door.mojo `_prefill_mamba3_reports` and bindings/neural_block_public_door.mojo
+# `_neural_backward_prepared` choose it exactly when the image's caps carry MAMBA3_CAP_SESSION_PREFILL)
+
+
+def _prefill_caps(blk: _SlotPtr) raises -> Int:
+    """The image's capability bits, read once per block (fixed per build: Mamba3PrefillHandle reads them once at
+    open; the door's forward reads them once before its first session)."""
+    if blk[].prefill_caps == -2:
+        var none: Array[Int, 0] = []
+        var no_floats: Array[Float64, 0] = []
+        blk[].prefill_caps = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_SESSION_CAPS, none, none, no_floats)
+    return blk[].prefill_caps
+
+
+def _prefill_open(blk: _SlotPtr) raises -> Bool:
+    """The block's prefill session (created on first use, as `mamba3_prefill_session_ensure`); False when the
+    image keeps none (its caps lack MAMBA3_CAP_SESSION_PREFILL: the session-free ops 5 / 4 run instead)."""
+    if (_prefill_caps(blk) & MAMBA3_CAP_SESSION_PREFILL) == 0:
+        return False
+    if blk[].prefill == 0:
+        var none: Array[Int, 0] = []
+        var no_floats: Array[Float64, 0] = []
+        var created = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_SESSION_CREATE, none, none, no_floats)
+        if created <= 0:
+            raise Error("native provider: state admission returned a null handle")
+        blk[].prefill = created
+    return True
+
+
+def _prefill_close(slot: _SlotPtr):
+    """Close the block's prefill session (Mamba3PrefillHandle.__deinit__: a refused close keeps nothing)."""
+    if slot[].prefill == 0:
+        return
+    try:
+        var none: Array[Int, 0] = []
+        var words: Array[Int, 1] = [slot[].prefill]
+        var no_floats: Array[Float64, 0] = []
+        _ = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_SESSION_CLOSE, none, words, no_floats)
+    except:
+        pass
+    slot[].prefill = 0
+
+
+def _prefill_run(blk: _SlotPtr, operation: Int, addresses: List[Int], b: Int, l: Int, d: Int) raises:
+    """One prefill-session operation: the forward (op 6) in ONE call when the image reserves it itself
+    (MAMBA3_CAP_HELD_FORWARD, `mamba3_prefill_session_run_held`), else reserve, run, release
+    (`mamba3_prefill_session_run`)."""
+    var entry = _mamba_block_entry()
+    var handle = blk[].prefill
+    var no_floats = List[Float64]()
+    if operation == NEURAL_MAMBA3_SESSION_FORWARD and (blk[].prefill_caps & MAMBA3_CAP_HELD_FORWARD) != 0:
+        var held: List[Int] = [handle, b, l, d, 1]
+        _ = entry_ref_call(entry, operation, addresses, held, no_floats)
+        return
+    var none: Array[Int, 0] = []
+    var slot: Array[Int, 1] = [handle]
+    var nf: Array[Float64, 0] = []
+    var words: List[Int] = [handle, b, l, d]
+    _ = entry_ref_call(entry, NEURAL_MAMBA_RESERVE, none, slot, nf)
+    try:
+        _ = entry_ref_call(entry, operation, addresses, words, no_floats)
+    except problem:
+        _ = entry_ref_call(entry, NEURAL_MAMBA_RELEASE, none, slot, nf)
+        raise problem^
+    _ = entry_ref_call(entry, NEURAL_MAMBA_RELEASE, none, slot, nf)
+
+
+def _session_info(blk: _SlotPtr) raises:
+    """Mamba3Block.session_info() (bindings/mamba_public_native_door.mojo:331 `mamba3_session_info`): the six
+    counters of the block's prefill session [weight_uploads, weight_recopies, weight_reuses, backward_reuses,
+    backward_recomputes, stages_held], one table call; None (no counters) when the block holds no session (every CPU
+    column block, as the CPU images keep none)."""
+    blk[].counters = List[Int64]()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if blk[].prefill != 0:
+            blk[].counters = List[Int64](length=6, fill=Int64(0))
+            var a: Array[Int, 1] = [Int(blk[].counters.unsafe_ptr())]
+            var words: Array[Int, 1] = [blk[].prefill]
+            var no_floats: Array[Float64, 0] = []
+            _ = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_SESSION_INFO, a, words, no_floats)
+
+
 # ---------------------------------------------------------------- shapes and configuration
 
 
@@ -670,6 +855,20 @@ def _transformer_config(mut blk: NNBlockSlot, dm: Int, gate_rows: Int, up_rows: 
     var defaults = _tail_default()
     var tail = defaults.copy()
     tail[0] = _f32_bits(w[7], "rope_theta")
+    # rope_scaling (NEW words 22 .. 26: kind 0 None / 1 'linear' / 2 'llama3', factor, low_freq_factor,
+    # high_freq_factor, original_max_position_embeddings; core/nn_blocks_schema.mojo packs them and refuses an
+    # unknown type in the door's words), bindings/causal_lm_construct_run.mojo:189-201 in its order
+    var scaling = Int(w[22]) if len(w) > 22 else 0
+    if scaling == 1 or scaling == 2:
+        tail[1] = scaling
+        tail[2] = _f32_bits(w[23], "rope_scaling factor")
+        if scaling == 2:
+            tail[3] = _f32_bits(w[24], "low_freq_factor")
+            tail[4] = _f32_bits(w[25], "high_freq_factor")
+            tail[5] = Int(w[26])
+            if w[25] <= w[24] or tail[5] < 1:
+                raise Error("CausalLM: llama3 rope_scaling needs high_freq_factor > low_freq_factor "
+                            + "and a positive original_max_position_embeddings")
     var rd = Int(w[8]) if w[9] != 0.0 else hd
     if rd < 1 or rd > hd or rd % 2 != 0:
         raise Error("CausalLM: rope_dim must be positive even and no larger than head_dim")
@@ -738,6 +937,52 @@ def _take_config(mut dst: NNBlockSlot, src: NNBlockSlot):
     dst.dt_hi = src.dt_hi
     dst.tail = src.tail.copy()
     dst.config = src.config.copy()
+    dst.parts = src.parts
+
+
+def _profile_parts(blk: _SlotPtr) raises:
+    """numeric_profile='fixed15_v1' (bindings/causal_lm_construct_door.mojo:722-745, `_model_parts_mask` :761), once
+    per load: the block's parts mask (on a GPU column after the device sabotage arms, as the door's gpu route), and on
+    a GPU column the int15 planes of each projection whose part is on and whose weight is present, made by the
+    column's quantizer (linalg op 6, the door's `_model_quantize15`: one call per projection, once per load). The CPU
+    column's fixed15 entry (neural host op 34) quantizes inside its own body and takes no planes (the door sends it
+    none either). None / 'fp32_v1': no parts, no planes."""
+    blk[].parts = 0
+    blk[].planes_hi = List[List[Int8]]()
+    blk[].planes_lo = List[List[Int8]]()
+    blk[].planes_ex = List[List[Int32]]()
+    if blk[].kind != NNB_TRANSFORMER or Int(blk[].config[21]) != NNB_PROFILE_FIXED15:
+        return
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        blk[].parts = np_block_parts(NP_MASK_FIXED15_V1)
+    else:
+        blk[].parts = np_block_parts(np_parts_sabotage_device(NP_MASK_FIXED15_V1))
+        if blk[].parts == 0:
+            return
+        var shapes = _weight_shapes(blk[])
+        var linalg = EntryRef(linalg_native_v1, 0)
+        for j in range(7):  # small-loop(the seven projections q, k, v, o, gate, up, down; once per load)
+            var hi = List[Int8]()
+            var lo = List[Int8]()
+            var ex = List[Int32]()
+            if np_part_on(blk[].parts, j) and _w(blk, 2 + j) != 0:
+                var rows = shapes[2 + j][0]
+                var cols = shapes[2 + j][1]
+                hi = List[Int8](length=rows * cols, fill=Int8(0))
+                lo = List[Int8](length=rows * cols, fill=Int8(0))
+                ex = List[Int32](length=rows, fill=Int32(0))
+                var a: List[Int] = [Int(hi.unsafe_ptr()), Int(lo.unsafe_ptr()), Int(ex.unsafe_ptr()), _w(blk, 2 + j)]
+                var words: List[Int] = [rows, cols]
+                _ = entry_ref_call(linalg, CAUSAL_LIN_QUANTIZE_INT15, a, words, List[Float64]())
+            blk[].planes_hi.append(hi^)
+            blk[].planes_lo.append(lo^)
+            blk[].planes_ex.append(ex^)
+
+
+@always_inline
+def _plane(blk: _SlotPtr, j: Int) -> Bool:
+    """Whether projection j (0 q .. 6 down) runs from its int15 planes."""
+    return j < len(blk[].planes_hi) and len(blk[].planes_hi[j]) > 0
 
 
 def _load_weights(blk: _SlotPtr, call: _CallPtr) raises:
@@ -806,6 +1051,14 @@ def _load_from(blk: _SlotPtr, given: List[MemberMatrix]) raises:
     swap(blk[].weights, weights)
     blk[].grads = List[List[Float32]]()
     blk[].loaded = True
+    _profile_parts(blk)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if kind == NNB_MAMBA3:
+            # the door builds the block anew (`_model_block`): a GPU identical block opens a fresh prefill session at
+            # construction (bindings/causal_lm_construct_door.mojo:746-755); a fast one opens it at its first call
+            _prefill_close(blk)
+            comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+                _ = _prefill_open(blk)
 
 
 def _require_loaded(blk: _SlotPtr) raises:
@@ -955,18 +1208,36 @@ def _carried_lists(blk: _SlotPtr, owner: _SlotPtr, st: _SlotPtr, x: Int, y: Int,
     layouts). Built once per block call, once per session open."""
     var kind = _block_kind(blk[].kind)
     var d = blk[].d_model
-    addresses = List[Int](capacity=32)
+    addresses = List[Int](capacity=48)
     addresses.append(x)
     var base = _base_count(kind)
+    # fixed15_v1 (blk.parts != 0): both option tails always, then the parts mask (CPU op 34, GPU op 35); on a GPU
+    # column a projection with planes sends a zero float32 slot and its three planes follow the optional tensors
+    # (bindings/causal_lm_public_door.mojo `_transformer_arg_words` :1000-1025, `_transformer_param_words` :1028)
+    var fixed15 = kind == NNB_TRANSFORMER and blk[].parts != 0
     for i in range(base):  # small-loop(the base weights)
-        addresses.append(_w(blk, i))
+        if fixed15 and i >= 2 and _plane(blk, i - 2):
+            addresses.append(0)
+        else:
+            addresses.append(_w(blk, i))
     if kind == NNB_TRANSFORMER:
         addresses.append(Int(st[].pieces[0].unsafe_ptr()))
         addresses.append(Int(st[].pieces[1].unsafe_ptr()))
         addresses.append(y)
-        if blk[].extended:
+        if blk[].extended or fixed15:
             for i in range(11):  # small-loop(the optional tensors)
                 addresses.append(_w(blk, 9 + i))
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if fixed15:
+                for j in range(7):  # small-loop(the seven projections' plane triples)
+                    if _plane(blk, j):
+                        addresses.append(Int(blk[].planes_hi[j].unsafe_ptr()))
+                        addresses.append(Int(blk[].planes_lo[j].unsafe_ptr()))
+                        addresses.append(Int(blk[].planes_ex[j].unsafe_ptr()))
+                    else:
+                        addresses.append(0)
+                        addresses.append(0)
+                        addresses.append(0)
         words = List[Int](capacity=28)
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             words.append(0)  # the block session's handle word, written by `_transformer_reserved`
@@ -980,9 +1251,11 @@ def _carried_lists(blk: _SlotPtr, owner: _SlotPtr, st: _SlotPtr, x: Int, y: Int,
         words.append(st[].max_tokens)   # capacity
         words.append(st[].cached)       # index 8 + _TW: rewritten by a session's step
         words.append(blk[].window)
-        if blk[].extended:
+        if blk[].extended or fixed15:
             for i in range(17):  # small-loop(the block options tail)
                 words.append(blk[].tail[i])
+        if fixed15:
+            words.append(blk[].parts)
         floats = List[Float64]()
         return
     for i in range(len(st[].pieces)):  # small-loop(the state's pieces)
@@ -1017,11 +1290,16 @@ def _carried_run(blk: _SlotPtr, session_owner: _SlotPtr, st: _SlotPtr, step: Boo
     var kind = _block_kind(blk[].kind)
     var result = 0
     if kind == NNB_TRANSFORMER:
+        var fixed15 = blk[].parts != 0
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            result = entry_ref_call(_transformer_entry(), _T_HOST_FORWARD, addresses, words, floats)
+            if fixed15:
+                result = entry_ref_call(_layer15_entry(), CAUSAL_BLOCK_HOST_FORWARD_INT15, addresses, words, floats)
+            else:
+                result = entry_ref_call(_transformer_entry(), _T_HOST_FORWARD, addresses, words, floats)
         else:
             result = _transformer_reserved(_transformer_entry(), _transformer_session(session_owner),
-                                           NEURAL_BLOCK_SESSION_FORWARD, addresses, words)
+                                           NEURAL_BLOCK_SESSION_FORWARD_INT15 if fixed15
+                                           else NEURAL_BLOCK_SESSION_FORWARD, addresses, words)
         st[].cached = result
         return
     var operation = _M_STATE_FORWARD + 2 * kind + (1 if step else 0)
@@ -1045,6 +1323,18 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
     """A forward with no state (state=None): the door's fresh routes (module note)."""
     var kind = blk[].kind
     var d = blk[].d_model
+    if kind == NNB_TRANSFORMER and blk[].parts != 0:
+        # fixed15_v1 (bindings/neural_block_public_door.mojo `_neural_plain` :1110 takes no fresh route for a block
+        # with planes): a zero state for this call's B and L (`_neural_allocate(b, l)`), then the carried call
+        var zero = _new_state(blk, b, l)
+        var zp = _SlotPtr(unsafe_from_address=Int(UnsafePointer(to=zero)))
+        var addresses = List[Int]()
+        var words = List[Int]()
+        var floats = List[Float64]()
+        _carried_lists(blk, blk, zp, x, y, b, l, False, addresses, words, floats)
+        _carried_run(blk, blk, zp, False, addresses, words, floats, l)
+        _ = len(zero.pieces)  # the pieces are read by address above
+        return
     if kind == NNB_TRANSFORMER:
         var addresses = List[Int](capacity=26)
         addresses.append(x)
@@ -1092,6 +1382,12 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
         addresses.append(_report(blk, 1, b * h * 128))
         addresses.append(_report(blk, 2, b * h * 64))
         addresses.append(_report(blk, 3, b * h * 32))
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            # the door's GPU route: the block's prefill session (op 6) whenever the image keeps one
+            # (bindings/neural_prefill_native_door.mojo:136-206), else the session-free op 5
+            if _prefill_open(blk):
+                _prefill_run(blk, NEURAL_MAMBA3_SESSION_FORWARD, addresses, b, l, d)
+                return
         var words: List[Int] = [b, l, d]
         _ = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_FRESH_FORWARD, addresses, words, List[Float64]())
         return
@@ -1210,9 +1506,8 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     _require_loaded(blk)
     var kind = blk[].kind
     var d = blk[].d_model
-    if kind == NNB_TRANSFORMER and blk[].extended:
-        raise Error("NotImplementedError: TransformerBlock.backward requires default float32 block options (the "
-                    + "default block options only); numeric_profile=None")
+    if kind == NNB_TRANSFORMER and (blk[].extended or Int(blk[].config[21]) == NNB_PROFILE_FIXED15):
+        raise Error(_backward_refusal(blk))
     var x = _sequence(call[].x, d, False)
     var dy = call[].y
     if not dy.given() or dy.dtype != MEMBER_F32 or dy.rows != x.b or dy.cols != x.l * d or dy.stride != dy.cols:
@@ -1235,10 +1530,23 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     for i in range(base + 1):  # small-loop(grad x, then the weight gradients)
         addresses.append(Int(blk[].grads[i].unsafe_ptr()))
     if kind == NNB_TRANSFORMER:
-        var words: List[Int] = [x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim, blk[].intermediate,
-                                blk[].window]
-        _ = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_BACKWARD, addresses, words, List[Float64]())
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var words: List[Int] = [x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
+                                    blk[].intermediate, blk[].window]
+            _ = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_BACKWARD, addresses, words, List[Float64]())
+        else:
+            # the door's GPU route: the block's session backward (op 3; bindings/neural_block_public_door.mojo
+            # :1750-1771, the image publishes one entry for forward and training, so the forward's session serves it)
+            var words: List[Int] = [0, x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
+                                    blk[].intermediate, blk[].window]
+            _ = _transformer_reserved(_transformer_entry(), _transformer_session(blk), NEURAL_BLOCK_SESSION_BACKWARD,
+                                      addresses, words)
         return
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if kind == NNB_MAMBA3 and _prefill_open(blk):
+            # the door's GPU route: the block's prefill session backward (op 7; :1793-1806)
+            _prefill_run(blk, NEURAL_MAMBA3_SESSION_BACKWARD, addresses, x.b, x.l, d)
+            return
     var words: List[Int] = [x.b, x.l, d]
     var floats = List[Float64]()
     var operation = NEURAL_MAMBA1_BACKWARD
@@ -1248,6 +1556,41 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     elif kind == NNB_MAMBA3:
         operation = NEURAL_MAMBA3_BACKWARD
     _ = entry_ref_call(_mamba_block_entry(), operation, addresses, words, floats)
+
+
+def _py_bool(word: Float64) -> String:
+    """Python's repr of a bool option word."""
+    if word != 0.0:
+        return String("True")
+    return String("False")
+
+
+def _backward_refusal(blk: _SlotPtr) -> String:
+    """The door's refusal of a Transformer backward off the default float32 options, in its words
+    (bindings/neural_block_public_door.mojo:1614-1620): numeric_profile, then each named block option's repr."""
+    var w = blk[].config.copy()
+    var profile = Int(w[21])
+    var text = String("NotImplementedError: TransformerBlock.backward requires default float32 block options (the "
+                      + "default block options only); numeric_profile=")
+    var profiles: List[String] = [String("None"), String("fixed15_v1"), String("fp32_v1")]
+    text += profiles[profile if profile >= 0 and profile <= 2 else 0]
+    var norms: List[String] = [String("'rmsnorm'"), String("'layernorm'"), String("'rmsnorm_offset'")]
+    var mlps: List[String] = [String("'swiglu'"), String("'gelu'"), String("'gelu_tanh'"), String("'geglu'"),
+                              String("'geglu_tanh'")]
+    text += ", norm=" + norms[Int(w[13])] + ", mlp=" + mlps[Int(w[16])]
+    text += ", qkv_bias=" + _py_bool(w[11]) + ", o_bias=" + _py_bool(w[12])
+    text += ", norm_bias=" + _py_bool(w[15]) + ", mlp_bias=" + _py_bool(w[17])
+    text += ", qk_norm=" + _py_bool(w[18]) + ", rope_scaling="
+    var scaling = Int(w[22]) if len(w) > 22 else 0
+    if scaling == 0:
+        text += "None"
+    elif scaling == 1:
+        text += "{'type': 'linear', 'factor': " + schema_float_repr(w[23]) + "}"
+    else:
+        text += ("{'type': 'llama3', 'factor': " + schema_float_repr(w[23]) + ", 'low_freq_factor': "
+                 + schema_float_repr(w[24]) + ", 'high_freq_factor': " + schema_float_repr(w[25])
+                 + ", 'original_max_position_embeddings': " + String(Int(w[26])) + "}")
+    return text
 
 
 def _made(slot: _SlotPtr, kind: Int, word: Int):
@@ -1298,26 +1641,38 @@ def _decode_session(blk: _SlotPtr, call: _CallPtr) raises:
 
 
 def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
-    """A session of the block on the state (bindings/mamba_public_native_door.mojo:527-668, the Transformer door's
-    session): its own copy of the block's configuration and weights and of the state's pieces, the step words built
-    once, the state marked held. Its member word. `decode_session(state)` and `<Kind>DecodeSession(block, state)`."""
+    """A session of the block on the state (bindings/mamba_public_native_door.mojo:527-668,
+    bindings/transformer_decode_pyapi_door.mojo:774-883): the state marked held. Its member word.
+    `decode_session(state)` and `<Kind>DecodeSession(block, state)`.
+    CPU column: the door's host arm, the session's own copy of the block's configuration and weights and of the
+    state's pieces, the step words built once.
+    GPU column: the door's device arm, THE SAME RESIDENT SESSION (`_resident_open`): the weights and the state uploaded
+    once here, every step / decode / forward one call on it, nothing uploaded, downloaded, allocated or looked up per
+    token beyond what the door's own per-token call does."""
     _require_loaded(blk)
     var kind = blk[].kind
     if kind >= NNB_SESSION:
         raise Error("TypeError: a decode session takes a Mamba1Block, Mamba2Block, Mamba3Block or TransformerBlock")
     var what = nn_block_kind_name(NNB_SESSION + kind)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if kind == NNB_TRANSFORMER and blk[].parts != 0:
+            # the door's host arm has no fixed15_v1 session (bindings/transformer_decode_pyapi_door.mojo:793)
+            raise Error("NotImplementedError: TransformerDecodeSession fixed15_v1 needs its GPU resident session entry")
     if held.word == 0:
         raise Error(what + ": state is required (allocate_state)")
     var st = _at(held.word)
     _check_state(blk, st)
     if st[].held_by != 0:
+        if kind == NNB_TRANSFORMER:
+            raise Error("TransformerDecodeSession: the state belongs to an open resident session")
         raise Error(what + ": the state is owned by an open resident decode session (its pieces live in the session, "
                     + "on the device or on the host, and the caller's buffers are stale); call sync_state() or close() "
                     + "on the session first")
+    if kind == NNB_TRANSFORMER and st[].batch < 1:
+        raise Error("TransformerDecodeSession: the state holds no rows")
     var session = NNBlockSlot()
     session.kind = NNB_SESSION + kind
     _take_config(session, blk[])
-    session.weights = blk[].weights.copy()  # Python: "the session copies the weights ... when it opens"
     session.loaded = True
     session.batch = st[].batch
     session.max_tokens = st[].max_tokens
@@ -1327,21 +1682,375 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
     session.position = st[].position
     session.profile_id = st[].profile_id
     session.usable = st[].usable
-    session.pieces = st[].pieces.copy()
     session.block_word = block_word
     session.state_word = held.word
     session.state_handle = held.handle
     session.open = True
     var d = blk[].d_model
-    session.scratch_x = List[Float32](length=st[].batch * d, fill=0.0)
-    session.scratch_y = List[Float32](length=st[].batch * d, fill=0.0)
-    var word = _mint(session^)
-    var s = _at(word)
-    # the step words, once: x and y are the session's scratch rows (a step call points them at the caller's)
-    _carried_lists(s, s, s, Int(s[].scratch_x.unsafe_ptr()), Int(s[].scratch_y.unsafe_ptr()), s[].batch, 1, True,
-                   s[].step_addresses, s[].step_words, s[].step_floats)
+    var word = 0
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        session.weights = blk[].weights.copy()  # Python: "the session copies the weights ... when it opens"
+        session.pieces = st[].pieces.copy()
+        session.scratch_x = List[Float32](length=st[].batch * d, fill=0.0)
+        session.scratch_y = List[Float32](length=st[].batch * d, fill=0.0)
+        word = _mint(session^)
+        var s = _at(word)
+        # the step words, once: x and y are the session's scratch rows (a step call points them at the caller's)
+        _carried_lists(s, s, s, Int(s[].scratch_x.unsafe_ptr()), Int(s[].scratch_y.unsafe_ptr()), s[].batch, 1,
+                       True, s[].step_addresses, s[].step_words, s[].step_floats)
+    else:
+        # the reports a Mamba-2 / Mamba-3 step writes (the door makes them per call; here once per session)
+        var b = st[].batch
+        if kind == NNB_MAMBA2:
+            session.reports.append(List[Float32](length=b * blk[].nheads * 64 * 128, fill=0.0))
+        elif kind == NNB_MAMBA3:
+            var h = blk[].nheads
+            session.reports.append(List[Float32](length=b * h * 64 * 128, fill=0.0))
+            session.reports.append(List[Float32](length=b * h * 128, fill=0.0))
+            session.reports.append(List[Float32](length=b * h * 64, fill=0.0))
+            session.reports.append(List[Float32](length=b * h * 32, fill=0.0))
+        _resident_open(session, blk, st)
+        var resident = session.resident
+        var pin = session.resident_pin
+        try:
+            word = _mint(session^)
+        except problem:
+            # a refused mint (too many live states) leaves the resident session to release here
+            _resident_release_words(kind, resident, pin)
+            raise problem^
+        var s = _at(word)
+        if kind == NNB_MAMBA3:
+            # the step's six addresses, once: x and y rewritten per call, the four reports fixed
+            s[].step_addresses = [0, 0, Int(s[].reports[0].unsafe_ptr()), Int(s[].reports[1].unsafe_ptr()),
+                                  Int(s[].reports[2].unsafe_ptr()), Int(s[].reports[3].unsafe_ptr())]
     st[].held_by = word
     return word
+
+
+# ---------------------------------------------------------------- the GPU column's resident sessions
+
+
+def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises:
+    """Open the door's device-arm session on `blk`'s weights and `st`'s pieces (each uploaded once, here), its handle
+    into `session.resident` (and the Transformer's pin into `session.resident_pin`). GPU column only."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var kind = blk[].kind
+        var b = st[].batch
+        var d = blk[].d_model
+        if kind == NNB_TRANSFORMER:
+            # bindings/transformer_decode_pyapi_door.mojo:826-858: CREATE, PIN (the lease every per-call run takes,
+            # resolved once), OPEN (OPEN15 with the int15 planes under fixed15_v1)
+            var entry = _decode_entry()
+            var none: Array[Int, 0] = []
+            var no_floats: Array[Float64, 0] = []
+            var handle = entry_ref_call(entry, CAUSAL_SESSION_DECODE_CREATE, none, none, no_floats)
+            var pin = 0
+            try:
+                var pin_words: Array[Int, 1] = [handle]
+                pin = entry_ref_call(entry, CAUSAL_SESSION_DECODE_PIN, none, pin_words, no_floats)
+                var packed = blk[].parts != 0
+                var a = List[Int](capacity=43)
+                for i in range(9):  # small-loop(the nine base weights; a projection with planes sends zero)
+                    if packed and i >= 2 and _plane(blk, i - 2):
+                        a.append(0)
+                    else:
+                        a.append(_w(blk, i))
+                a.append(Int(st[].pieces[0].unsafe_ptr()))
+                a.append(Int(st[].pieces[1].unsafe_ptr()))
+                for i in range(11):  # small-loop(the optional tensors, zero when absent)
+                    a.append(_w(blk, 9 + i))
+                if packed:
+                    for j in range(7):  # small-loop(the seven projections' plane triples)
+                        if _plane(blk, j):
+                            a.append(Int(blk[].planes_hi[j].unsafe_ptr()))
+                            a.append(Int(blk[].planes_lo[j].unsafe_ptr()))
+                            a.append(Int(blk[].planes_ex[j].unsafe_ptr()))
+                        else:
+                            a.append(0)
+                            a.append(0)
+                            a.append(0)
+                # the door's resident shape words: [h, B, d_model, n_heads, n_kv_heads, head_dim, intermediate,
+                # max_tokens, cached_tokens, window], the 17-word options tail always, the parts mask under fixed15
+                var words = List[Int](capacity=29)
+                words.append(handle)
+                words.append(b)
+                words.append(d)
+                words.append(blk[].n_heads)
+                words.append(blk[].n_kv_heads)
+                words.append(blk[].head_dim)
+                words.append(blk[].intermediate)
+                words.append(st[].max_tokens)
+                words.append(st[].cached)
+                words.append(blk[].window)
+                for i in range(17):  # small-loop(the block options tail)
+                    words.append(blk[].tail[i])
+                if packed:
+                    words.append(blk[].parts)
+                session.cached = entry_ref_call(entry, CAUSAL_SESSION_DECODE_OPEN15 if packed
+                                                else CAUSAL_SESSION_DECODE_OPEN, a, words, List[Float64]())
+            except problem:
+                _resident_release_words(kind, handle, pin)
+                raise problem^
+            session.resident = handle
+            session.resident_pin = pin
+            return
+        # Mamba: the weights then the state's pieces (mamba/native_decode_dispatch.mojo op 3 layouts)
+        var a = List[Int](capacity=24)
+        if kind == NNB_MAMBA1:
+            a.append(0)
+        for i in range(_base_count(kind)):  # small-loop(the block's weights)
+            a.append(_w(blk, i))
+        for i in range(len(st[].pieces)):  # small-loop(the state's pieces)
+            a.append(Int(st[].pieces[i].unsafe_ptr()))
+        if kind == NNB_MAMBA1:
+            if st[].profile_id != 1:
+                raise Error("Mamba1 resident decode requires the binding's supported profile")
+            var box = alloc[Mamba1DecodeSession](1)
+            box.unsafe_write(Mamba1DecodeSession())
+            box[].usable = False
+            try:
+                _m1_session_open_run(box[], a, b, d, 0)
+            except problem:
+                box.unsafe_deinit_pointee()
+                box.free()
+                raise problem^
+            box[].usable = True
+            session.resident = Int(box)
+        elif kind == NNB_MAMBA2:
+            var box = alloc[Mamba2DecodeSession](1)
+            box.unsafe_write(Mamba2DecodeSession())
+            box[].usable = False
+            try:
+                _m2_session_open_run(box[], a, b, d, st[].buffered, Float32(blk[].dt_lo), Float32(blk[].dt_hi))
+            except problem:
+                box.unsafe_deinit_pointee()
+                box.free()
+                raise problem^
+            box[].usable = True
+            session.resident = Int(box)
+        else:
+            var box = alloc[Mamba3DecodeSession](1)
+            box.unsafe_write(Mamba3DecodeSession())
+            box[].usable = False
+            try:
+                _m3_session_open_run(box[], a, b, d, st[].buffered, 1 if st[].pending else 0)
+            except problem:
+                box.unsafe_deinit_pointee()
+                box.free()
+                raise problem^
+            box[].usable = True
+            session.resident = Int(box)
+    else:
+        _ = session.resident
+        _ = blk
+        _ = st
+
+
+def _resident_release_words(kind: Int, resident: Int, pin: Int):
+    """Close and release a resident session (the door's `_session_release` / `transformer_decode_release`: a busy
+    session refuses its close; its handle then goes with the process). GPU column only."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if kind == NNB_TRANSFORMER:
+            var entry = _decode_entry()
+            var none: Array[Int, 0] = []
+            var no_floats: Array[Float64, 0] = []
+            if pin != 0:
+                try:
+                    var pin_words: Array[Int, 1] = [pin]
+                    _ = entry_ref_call(entry, CAUSAL_SESSION_DECODE_UNPIN, none, pin_words, no_floats)
+                except:
+                    pass
+            if resident != 0:
+                try:
+                    var words: Array[Int, 1] = [resident]
+                    _ = entry_ref_call(entry, CAUSAL_SESSION_DECODE_CLOSE, none, words, no_floats)
+                except:
+                    pass
+            return
+        if resident == 0:
+            return
+        if kind == NNB_MAMBA1:
+            var box = _M1P(unsafe_from_address=resident)
+            try:
+                box[].close()
+            except:
+                pass
+            box.unsafe_deinit_pointee()
+            box.free()
+        elif kind == NNB_MAMBA2:
+            var box = _M2P(unsafe_from_address=resident)
+            try:
+                box[].close()
+            except:
+                pass
+            box.unsafe_deinit_pointee()
+            box.free()
+        else:
+            var box = _M3P(unsafe_from_address=resident)
+            try:
+                box[].close()
+            except:
+                pass
+            box.unsafe_deinit_pointee()
+            box.free()
+    else:
+        _ = kind
+        _ = resident
+        _ = pin
+
+
+def _resident_run(s: _SlotPtr, x: Int, y: Int, count: Int, query: Int) raises:
+    """One step (count 1), an N-token decode or (Transformer) an L-token forward on the resident session: ONE call,
+    the door's own (`_transformer_decode_native_run` over the pinned session; the Mamba bindings'
+    `mamba{1,2,3}_session_step` / `_decode`, busy-guarded, a failed run marking the session lost). x and y are the
+    caller's (B, count, d_model) slabs: no row copy, no allocation. GPU column only."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var kind = s[].kind - NNB_SESSION
+        if kind == NNB_TRANSFORMER:
+            var which = CAUSAL_DECODE_PINNED_STEP
+            if query == NNB_S_DECODE:
+                which = CAUSAL_DECODE_PINNED_RUN
+            elif query == NNB_S_FORWARD:
+                which = CAUSAL_DECODE_PINNED_FORWARD
+            var a: Array[Int, 2] = [x, y]
+            var p: Array[Int, 4] = [s[].resident_pin, which, count, s[].cached]
+            var f: Array[Float64, 0] = []
+            s[].cached = entry_ref_call(_decode_entry(), CAUSAL_SESSION_DECODE_PINNED, a, p, f)
+            return
+        if kind == NNB_MAMBA1:
+            var o = _M1P(unsafe_from_address=s[].resident)
+            _m1_require_session_open(o[])
+            o[].busy = True
+            try:
+                if query == NNB_S_STEP:
+                    _m1_session_step_run(o[], x, y)
+                else:
+                    _m1_session_decode_run(o[], x, y, count)
+            except problem:
+                o[].busy = False
+                o[].usable = False
+                raise problem^
+            o[].busy = False
+            s[].position += count
+            return
+        if kind == NNB_MAMBA2:
+            var o = _M2P(unsafe_from_address=s[].resident)
+            var h_last = Int(s[].reports[0].unsafe_ptr())
+            _m2_require_session_open(o[])
+            o[].busy = True
+            var q = 0
+            try:
+                if query == NNB_S_STEP:
+                    q = _m2_session_step_run(o[], x, y, h_last)
+                else:
+                    q = _m2_session_decode_run(o[], x, y, h_last, count)
+            except problem:
+                o[].busy = False
+                o[].usable = False
+                raise problem^
+            o[].busy = False
+            s[].buffered = q
+            return
+        var o = _M3P(unsafe_from_address=s[].resident)
+        s[].step_addresses[0] = x
+        s[].step_addresses[1] = y
+        _m3_require_session_open(o[])
+        o[].busy = True
+        var q = 0
+        try:
+            if query == NNB_S_STEP:
+                q = _m3_session_step_run(o[], s[].step_addresses)
+            else:
+                q = _m3_session_decode_run(o[], s[].step_addresses, count)
+        except problem:
+            o[].busy = False
+            o[].usable = False
+            raise problem^
+        o[].busy = False
+        s[].buffered = q
+        s[].pending = o[].pending
+    else:
+        _ = s
+        _ = x
+        _ = y
+        _ = count
+        _ = query
+
+
+def _resident_sync(s: _SlotPtr, st: _SlotPtr, load: Bool) raises:
+    """sync_state() (`load` False: the resident session's pieces and counters into the state record) and load_state()
+    (`load` True: the record's into the session), as the doors' export / load (one copy each way). GPU column only."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var kind = s[].kind - NNB_SESSION
+        if kind == NNB_TRANSFORMER:
+            var a: Array[Int, 2] = [Int(st[].pieces[0].unsafe_ptr()), Int(st[].pieces[1].unsafe_ptr())]
+            var f: Array[Float64, 0] = []
+            if load:
+                var words: Array[Int, 2] = [s[].resident, st[].cached]
+                s[].cached = entry_ref_call(_decode_entry(), CAUSAL_SESSION_DECODE_LOAD, a, words, f)
+            else:
+                var words: Array[Int, 1] = [s[].resident]
+                s[].cached = entry_ref_call(_decode_entry(), CAUSAL_SESSION_DECODE_EXPORT, a, words, f)
+                st[].cached = s[].cached
+            return
+        var pieces = List[Int](capacity=len(st[].pieces))
+        for i in range(len(st[].pieces)):  # small-loop(a state's pieces)
+            pieces.append(Int(st[].pieces[i].unsafe_ptr()))
+        if kind == NNB_MAMBA1:
+            var o = _M1P(unsafe_from_address=s[].resident)
+            _m1_require_session_open(o[])
+            o[].busy = True
+            try:
+                if load:
+                    _m1_session_load_run(o[], pieces[0], pieces[1])
+                else:
+                    _m1_session_export_run(o[], pieces[0], pieces[1])
+            except problem:
+                o[].busy = False
+                o[].usable = False
+                raise problem^
+            o[].busy = False
+            if load:
+                s[].position = st[].position
+            else:
+                st[].position = s[].position
+        elif kind == NNB_MAMBA2:
+            var o = _M2P(unsafe_from_address=s[].resident)
+            _m2_require_session_open(o[])
+            o[].busy = True
+            try:
+                if load:
+                    _m2_session_load_run(o[], pieces, st[].buffered)
+                    s[].buffered = st[].buffered
+                else:
+                    st[].buffered = _m2_session_export_run(o[], pieces)
+            except problem:
+                o[].busy = False
+                o[].usable = False
+                raise problem^
+            o[].busy = False
+        else:
+            var o = _M3P(unsafe_from_address=s[].resident)
+            _m3_require_session_open(o[])
+            o[].busy = True
+            try:
+                if load:
+                    _m3_session_copy_in(o[], pieces, st[].buffered, 1 if st[].pending else 0)
+                    s[].buffered = st[].buffered
+                    s[].pending = st[].pending
+                else:
+                    st[].buffered = _m3_session_export_run(o[], pieces)
+                    st[].pending = o[].pending
+            except problem:
+                o[].busy = False
+                o[].usable = False
+                raise problem^
+            o[].busy = False
+        _ = len(pieces)
+    else:
+        _ = s
+        _ = st
+        _ = load
 
 
 # ---------------------------------------------------------------- sessions
@@ -1349,12 +2058,26 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
 
 def _session_open(s: _SlotPtr, what: String) raises:
     if not s[].open:
+        if s[].kind == NNB_SESSION + NNB_TRANSFORMER:
+            # the Transformer door names no method (bindings/transformer_decode_pyapi_door.mojo:902, :1002)
+            raise Error("TransformerDecodeSession: the session is closed")
         raise Error(nn_block_kind_name(s[].kind) + what + ": the session is closed")
+
+
+def _session_rows(s: _SlotPtr, rows: Int, what: String) raises:
+    """The batch refusal: the Transformer door's words (`_transformer_decode_run_rows`), the Mamba door's
+    (`mamba_session_step` / `_decode`)."""
+    if rows == s[].batch:
+        return
+    if s[].kind == NNB_SESSION + NNB_TRANSFORMER:
+        raise Error("TransformerDecodeSession: input rows differ from the state")
+    raise Error(nn_block_kind_name(s[].kind) + what + ": the session holds " + String(s[].batch) + " rows, x has B = "
+                + String(rows))
 
 
 def _session_counters(s: _SlotPtr, step: Bool) raises:
     """Refresh the counter words of the session's step list (buffered_tokens, pending, cached_tokens): the only
-    words a step changes besides x and y."""
+    words a step changes besides x and y. CPU column."""
     var kind = s[].kind - NNB_SESSION
     if kind == NNB_MAMBA2:
         s[].step_words[2] = s[].buffered
@@ -1367,49 +2090,52 @@ def _session_counters(s: _SlotPtr, step: Bool) raises:
 
 
 def _session_step_once(s: _SlotPtr, x: Int, y: Int) raises:
-    """One token per row through the session's own step words (no allocation): x and y words rewritten, the
-    counters refreshed, one entry call."""
-    var kind = s[].kind - NNB_SESSION
-    s[].step_addresses[0] = x
-    var y_at = 1 + _base_count(kind) + (2 if kind == NNB_TRANSFORMER else len(s[].pieces))
-    s[].step_addresses[y_at] = y
-    _session_counters(s, True)
-    _carried_run(s, s, s, True, s[].step_addresses, s[].step_words, s[].step_floats, 1)
+    """One token per row (no allocation). CPU column: the session's own step words, x and y words rewritten, the
+    counters refreshed, one entry call. GPU column: one call on the resident session."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var kind = s[].kind - NNB_SESSION
+        s[].step_addresses[0] = x
+        var y_at = 1 + _base_count(kind) + (2 if kind == NNB_TRANSFORMER else len(s[].pieces))
+        s[].step_addresses[y_at] = y
+        _session_counters(s, True)
+        _carried_run(s, s, s, True, s[].step_addresses, s[].step_words, s[].step_floats, 1)
+    else:
+        _resident_run(s, x, y, 1, NNB_S_STEP)
 
 
 def _session_step(s: _SlotPtr, call: _CallPtr) raises:
     """step(x): one token per row, byte for byte the block's step on the same state."""
     _session_open(s, ".step")
     var x = _sequence(call[].x, s[].d_model, True)
-    if x.b != s[].batch:
-        raise Error(nn_block_kind_name(s[].kind) + ".step: the session holds " + String(s[].batch) + " rows, x has B = "
-                    + String(x.b))
+    _session_rows(s, x.b, ".step")
     _session_step_once(s, x.data, _dst(call, x.b, 1, s[].d_model))
 
 
 def _session_decode(s: _SlotPtr, call: _CallPtr) raises:
-    """decode(x): N tokens per row, byte for byte N calls of step (module note: per token the token's B rows into
-    the step input, the step, the B output rows back)."""
+    """decode(x): N tokens per row, byte for byte N calls of step. CPU column (the door's host arm,
+    `_run_decode_steps`): per token the token's B rows into the step input, the step, the B output rows back. GPU
+    column: ONE call, the resident session's N-token decode (x uploaded once, y downloaded once)."""
     _session_open(s, ".decode")
     var d = s[].d_model
     var x = _sequence(call[].x, d, False)
-    if x.b != s[].batch:
-        raise Error(nn_block_kind_name(s[].kind) + ".decode: the session holds " + String(s[].batch)
-                    + " rows, x has B = " + String(x.b))
+    _session_rows(s, x.b, ".decode")
     var y = _dst(call, x.b, x.l, d)
-    var source = _F32P(unsafe_from_address=x.data)
-    var target = _F32P(unsafe_from_address=y)
-    var xs = s[].scratch_x.unsafe_ptr()
-    var ys = s[].scratch_y.unsafe_ptr()
-    for t in range(x.l):  # driver-loop: over the tokens of one decode call (each a step of the recurrence)
-        if x.b == 1:
-            _session_step_once(s, x.data + t * d * 4, y + t * d * 4)
-            continue
-        for r in range(x.b):  # small-loop(the batch rows of one token)
-            unsafe_memcpy(dest=xs + r * d, src=source + (r * x.l + t) * d, count=d)
-        _session_step_once(s, Int(xs), Int(ys))
-        for r in range(x.b):  # small-loop(the batch rows of one token)
-            unsafe_memcpy(dest=target + (r * x.l + t) * d, src=ys + r * d, count=d)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var source = _F32P(unsafe_from_address=x.data)
+        var target = _F32P(unsafe_from_address=y)
+        var xs = s[].scratch_x.unsafe_ptr()
+        var ys = s[].scratch_y.unsafe_ptr()
+        for t in range(x.l):  # driver-loop: over the tokens of one decode call (each a step of the recurrence)
+            if x.b == 1:
+                _session_step_once(s, x.data + t * d * 4, y + t * d * 4)
+                continue
+            for r in range(x.b):  # small-loop(the batch rows of one token)
+                unsafe_memcpy(dest=xs + r * d, src=source + (r * x.l + t) * d, count=d)
+            _session_step_once(s, Int(xs), Int(ys))
+            for r in range(x.b):  # small-loop(the batch rows of one token)
+                unsafe_memcpy(dest=target + (r * x.l + t) * d, src=ys + r * d, count=d)
+    else:
+        _resident_run(s, x.data, y, x.l, NNB_S_DECODE)
 
 
 def _session_forward(s: _SlotPtr, call: _CallPtr) raises:
@@ -1417,19 +2143,20 @@ def _session_forward(s: _SlotPtr, call: _CallPtr) raises:
     _session_open(s, ".forward")
     var d = s[].d_model
     var x = _sequence(call[].x, d, False)
-    if x.b != s[].batch:
-        raise Error(nn_block_kind_name(s[].kind) + ".forward: the session holds " + String(s[].batch)
-                    + " rows, x has B = " + String(x.b))
+    _session_rows(s, x.b, ".forward")
     var y = _dst(call, x.b, x.l, d)
-    var addresses = List[Int]()
-    var words = List[Int]()
-    var floats = List[Float64]()
-    _carried_lists(s, s, s, x.data, y, x.b, x.l, False, addresses, words, floats)
-    _carried_run(s, s, s, False, addresses, words, floats, x.l)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var addresses = List[Int]()
+        var words = List[Int]()
+        var floats = List[Float64]()
+        _carried_lists(s, s, s, x.data, y, x.b, x.l, False, addresses, words, floats)
+        _carried_run(s, s, s, False, addresses, words, floats, x.l)
+    else:
+        _resident_run(s, x.data, y, x.l, NNB_S_FORWARD)
 
 
 def _copy_pieces(src: _SlotPtr, dst: _SlotPtr):
-    """The pieces and counters of `src` into `dst` (same counts: checked at open)."""
+    """The pieces and counters of `src` into `dst` (same counts: checked at open). CPU column."""
     for i in range(len(src[].pieces)):  # small-loop(a state's pieces)
         unsafe_memcpy(dest=dst[].pieces[i].unsafe_ptr(), src=src[].pieces[i].unsafe_ptr(), count=len(src[].pieces[i]))
     dst[].cached = src[].cached
@@ -1439,17 +2166,43 @@ def _copy_pieces(src: _SlotPtr, dst: _SlotPtr):
     dst[].usable = src[].usable
 
 
+def _session_sync(s: _SlotPtr, load: Bool) raises:
+    """sync_state() / load_state() on either column."""
+    var st = _at(s[].state_word)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if load:
+            _copy_pieces(st, s)
+        else:
+            _copy_pieces(s, st)
+    else:
+        _resident_sync(s, st, load)
+
+
 def _session_close(s: _SlotPtr, copy_back: Bool) raises:
-    """close() (copy back, release) and discard() (release only); a closed session does nothing."""
+    """close() (copy back, then release: the door's try / finally) and discard() / the finalizer (release only); a
+    closed session does nothing."""
     if not s[].open:
         return
     var st = _at(s[].state_word)
     if copy_back:
-        _copy_pieces(s, st)
+        try:
+            _session_sync(s, False)
+        except problem:
+            _session_release(s, st)
+            raise problem^
+    _session_release(s, st)
+
+
+def _session_release(s: _SlotPtr, st: _SlotPtr):
+    """The session's release: the state no longer held, the session closed, its buffers and resident session
+    freed."""
     st[].held_by = 0
     s[].open = False
     s[].pieces = List[List[Float32]]()
     s[].weights = List[List[Float32]]()
+    _resident_release_words(s[].kind - NNB_SESSION, s[].resident, s[].resident_pin)
+    s[].resident = 0
+    s[].resident_pin = 0
     _transformer_session_close(s)
 
 
@@ -1463,10 +2216,10 @@ def _session_call(s: _SlotPtr, call: _CallPtr, query: Int) raises:
         _session_forward(s, call)
     elif query == NNB_S_SYNC:
         _session_open(s, ".sync_state")
-        _copy_pieces(s, _at(s[].state_word))
+        _session_sync(s, False)
     elif query == NNB_S_LOAD:
         _session_open(s, ".load_state")
-        _copy_pieces(_at(s[].state_word), s)
+        _session_sync(s, True)
     elif query == NNB_S_CLOSE:
         _session_close(s, True)
     elif query == NNB_S_DISCARD and kind == NNB_TRANSFORMER:
@@ -1630,12 +2383,10 @@ def _new(call: _CallPtr) raises:
     if kind == NNB_TRANSFORMER:
         if count < 22:
             raise Error("member ABI: a TransformerBlock takes 22 NEW words")
-        if w[21] != 0.0:
-            raise Error("NotImplementedError: mojolearn core C API: TransformerBlock numeric_profile='fixed15_v1' is "
-                        + "not served on the C path yet (its quantized planes are built by the Python door)")
-        blk.config = List[Float64](capacity=22)
-        for i in range(22):  # small-loop(the configuration words)
-            blk.config.append(w[i])
+        # words 22 .. 26 (rope_scaling) are packed by its hook; an older pack without them reads as None
+        blk.config = List[Float64](length=NNB_TRANSFORMER_WORDS, fill=0.0)
+        for i in range(min(count, NNB_TRANSFORMER_WORDS)):  # small-loop(the configuration words)
+            blk.config[i] = w[i]
         if Int(w[1]) < 1:
             raise Error("CausalLM: n_heads must be positive")
     call[].state = _mint(blk^)
@@ -1696,6 +2447,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif k >= NNB_BLOCK_REPORTS and k < NNB_BLOCK_REPORTS + len(slot[].reports):
         var r = k - NNB_BLOCK_REPORTS
         call[].dst = MemberMatrix(Int(slot[].reports[r].unsafe_ptr()), 1, len(slot[].reports[r]), MEMBER_F32)
+    elif k >= NNB_BLOCK_INFO and k < NNB_BLOCK_INFO + 6 and slot[].kind == NNB_MAMBA3:
+        # session_info's counters (`_session_info`); none held: an empty block, Python's None (the reader leaves the
+        # field out: "absent_when_empty", WIRING)
+        if len(slot[].counters) == 6:
+            call[].dst = MemberMatrix(Int(slot[].counters.unsafe_ptr()) + (k - NNB_BLOCK_INFO) * 8, 1, 1, MEMBER_I64)
+        else:
+            call[].dst = MemberMatrix()
     else:
         raise Error("member ABI: an NN_BLOCK block has no block " + String(block))
     call[].block = block
@@ -1733,16 +2491,19 @@ def _free(handle: Int) raises:
     var slot = _at(handle)
     var kind = slot[].kind
     if kind >= NNB_SESSION and kind < NNB_STATE:
-        # a session freed open closes first (Python's __del__ closes it: the state gets the session's pieces back
-        # and is no longer held); its state outlives it (the reader's hold rule), so the copy cannot miss it
+        # a session freed open is RELEASED WITHOUT the copy back, as Python's finalizer (`__del__` -> "drop":
+        # bindings/mamba_public_native_door.mojo:1070 `mamba_session_drop`, bindings/transformer_decode_pyapi_door.mojo
+        # :1102 "drop"): the state is no longer held and keeps what it held before the session (sync_state or close
+        # first to keep the session's tokens)
         try:
-            _session_close(slot, True)
+            _session_close(slot, False)
         except:
             slot[].open = False
     elif kind >= NNB_STATE and slot[].held_by != 0:
         raise Error("RuntimeError: mojolearn core: " + nn_block_kind_name(kind) + " is held by an open decode "
                     + "session; close the session first")
     _transformer_session_close(slot)
+    _prefill_close(slot)
     _release(handle)
 
 
@@ -1801,7 +2562,7 @@ def _nn_block_member(operation: Int, address: Int) raises -> Int:
     elif query == NNB_Q_TO:
         _to(slot, call)
     elif query == NNB_Q_SESSION_INFO and kind == NNB_MAMBA3:
-        pass  # no prefill session is held by a C block: Python's None (the RESULT has no counters)
+        _session_info(slot)  # the outputs are export blocks 68 .. 73, empty (None) with no prefill session
     else:
         member_unsupported(nn_block_kind_name(kind), operation)
     return 0
