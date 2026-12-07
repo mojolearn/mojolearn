@@ -205,6 +205,16 @@ def _lane_index(lane: VerifyLane) -> Int:
     return schema_find(lane.name)
 
 
+def _class_index(index: Int) -> Int:
+    """The schema estimator whose methods a lane's state answers (contract B5 14, lane wire-core3): a NAMED
+    CONSTRUCTOR's entry (SchemaEstimator.constructs >= 0: DistributedIVFIndex.from_index) makes the constructed
+    class's state, so its fit, its call and its family are that class's; any other index as given. Once per lane."""
+    if index < 0:
+        return index
+    var made = schema_estimator_ref(index)[].constructs
+    return made if made >= 0 else index
+
+
 def _fit_inputs(index: Int, method: String) raises -> Int:
     """The fit method's SCHEMA_INPUT_* mask of schema estimator `index` (what mojolearn_estimator_method answers in
     *inputs: the C smoke's `case_fit_of` reads the same word). `method`: the lane's FIT method's name ("fit";
@@ -911,7 +921,7 @@ def _free_made(lane: VerifyLane, handle: Int):
     """Free an estimator lane's state made earlier (`made` of `_estimator_digest`) that no digest took; 0: nothing."""
     if handle == 0:
         return
-    var index = _lane_index(lane)
+    var index = _class_index(_lane_index(lane))
     try:
         member_state_free(schema_estimator_ref(index)[].family, handle)
     except:
@@ -923,7 +933,7 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
     lane's state already made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane
     AUDIT-VERIFY, was a second construction per lane; never a lane that makes others first), taken over and freed
     here; 0: made here."""
-    var index = _lane_index(lane)
+    var index = _class_index(_lane_index(lane))
     var family = schema_estimator_ref(index)[].family if index >= 0 else -1
     var held = List[Int]()  # lane VERIFY-COVER: the lane's earlier makes (empty, no allocation, for every other lane)
     var handle = made
@@ -1180,7 +1190,7 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: In
         if lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or lane.builds():
             # lane VERIFY-COVER: a lane that makes other states first (or gives a grid) runs on the calling thread
             return VerifyOutcome()
-        var index = _lane_index(lane)
+        var index = _class_index(_lane_index(lane))
         if index < 0 or schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE:
             return VerifyOutcome()
         var family = schema_estimator_ref(index)[].family
