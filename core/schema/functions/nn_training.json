@@ -194,9 +194,9 @@
     },
     {
       "name": "residual_dropout", "python": "bindings/mojolearn/_residual_dropout_impl.py",
-      "doc": "residual + dropout(values) as one explicit identical-mode layer.",
+      "doc": "residual + dropout(values) as one explicit layer.",
       "signature": ["values", "residual", "*", "p", "seed", "stream", "offset", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 12, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
@@ -217,7 +217,7 @@
       "name": "residual_dropout_backward", "python": "bindings/mojolearn/_residual_dropout_impl.py",
       "doc": "(d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.",
       "signature": ["gradient", "*", "p", "seed", "stream", "offset", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 13, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
