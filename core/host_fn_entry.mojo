@@ -39,6 +39,7 @@ from core.member_schema_types import SchemaValue
 from core.device_route import DEVICE_CPU
 from core.result_store import ResultArray, result_mint
 from core.fn_entry_kit import fn_text
+from core.host_file_read import host_file_bytes
 
 comptime HOST_FN_ABI = "mojolearn.host.functions.v1"
 comptime HOST_FN_MODEL = 0
@@ -53,18 +54,6 @@ comptime HOST_FN_OPERATIONS = "0 host_model -;1 host_predict -;2 host_predict_pr
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
-
-def host_file_bytes(path: String) raises -> List[UInt8]:
-    """The whole file at `path` (one read; the pattern of training/checkpoint.mojo `_read_all_bytes`, without its
-    per-byte copy), refused in Python's open() words when it cannot be opened or read."""
-    var bytes = List[UInt8]()
-    try:
-        var fh = open(path, "r")
-        bytes = fh.read_bytes()
-        fh.close()
-    except:
-        raise Error("FileNotFoundError: [Errno 2] No such file or directory: '" + path + "'")
-    return bytes^
 
 
 def host_model_handle(path: String) raises -> Int:

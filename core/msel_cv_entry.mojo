@@ -120,6 +120,7 @@ from core.msel_split_spec_run import (
     MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD,
 )
 from core.split_member import split_spec_of_handle
+from core.msel_group_order import MselGroupOrder, msel_group_order
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
 # model-selection function entry, called, never copied
 from core.msel_fn_entry import _default_folds, _codes, _group_codes, _all_whole, _mint_named, MSEL_FN_HANDLE_FLOOR
@@ -944,52 +945,11 @@ def _seed(q: _IntP) raises -> UInt64:
 # ---------------------------------------------------------------- 5 permutation_test_score
 
 
-struct _GroupOrder(Movable):
-    """The groups in sorted-group order as THE TARGETS' draws read them (GROUP_KEY .. GROUP_INVERSE): the group codes,
-    the rows grouped by code (stable), the m + 1 offsets, each row's position in that order."""
-    var codes: List[Int32]
-    var order: List[Int32]
-    var offsets: List[Int32]
-    var inverse: List[Int32]
-    var m: Int
-
-    def __init__(out self):
-        self.codes = List[Int32]()
-        self.order = List[Int32]()
-        self.offsets = List[Int32]()
-        self.inverse = List[Int32]()
-        self.m = 0
-
-
-def _group_order(r: _Request) raises -> _GroupOrder:
+def _group_order(r: _Request) raises -> MselGroupOrder:
     """`_GroupOrder(groups, n)` (bindings/msel_search_door.mojo :760-795): the codes (sorted-group order, the split
-    member's encoder), then the door's two `group_sort` stages as one stable counting sort (the rows by code, the
-    offsets) and its inverse. Serial by nature (a prefix sum): one pass over the rows each."""
-    var out = _GroupOrder()
+    member's encoder: msel_fn_entry's `_group_codes`), then their stable order (core/msel_group_order.mojo)."""
     var gc = _group_codes(r.groups, r.groups_dtype, r.n)
-    var n = r.n
-    var m = 0
-    for i in range(n):  # driver-loop: over the rows (the group count)
-        m = max(m, Int(gc.codes[i]) + 1)
-    out.m = m
-    out.codes = gc.codes.copy()
-    out.offsets = List[Int32](length=m + 1, fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (each group's size)
-        out.offsets[Int(gc.codes[i]) + 1] += 1
-    for g in range(m):  # driver-loop: over the groups (the prefix sum)
-        out.offsets[g + 1] += out.offsets[g]
-    var fill = List[Int32](capacity=m)
-    for g in range(m):  # small-loop(the groups' write positions)
-        fill.append(out.offsets[g])
-    out.order = List[Int32](length=max(n, 1), fill=Int32(0))
-    out.inverse = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (stable placement by code)
-        var c = Int(gc.codes[i])
-        out.order[Int(fill[c])] = Int32(i)
-        fill[c] += 1
-    for p in range(n):  # driver-loop: over the order (its inverse)
-        out.inverse[Int(out.order[p])] = Int32(p)
-    return out^
+    return msel_group_order(gc.codes, r.n)
 
 
 def _y_free(spec: MselSplitSpec, seeded: Bool) -> Bool:
@@ -1056,7 +1016,7 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var seeds = List[Int]()
     var spec = MselSplitSpec()
     var route = meta_route_entries().split
-    var order = _GroupOrder()
+    var order = MselGroupOrder()
     var made = 0
     if count > 0:
         var seed = _seed(q)
