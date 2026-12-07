@@ -215,6 +215,12 @@ def cpp_value(p):
 def cpp_text(spec, estimators):
     L = ["// SPDX-License-Identifier: Apache-2.0", "// %s" % HEADER,
          "// Included by tests/xlang_identity/cpp/run_cases.cpp after its xl:: helpers.", "#pragma once", ""]
+    L.append("inline const xl::ArraySpec XL_ARRAYS[] = {")
+    for name, a in spec["arrays"].items():
+        L.append("    {%s, %s, %s, %d, %d, %d}," % (lit(name), lit(a["file"]), lit(a["dtype"]), a["shape"][0],
+                                                    a["shape"][1] if len(a["shape"]) == 2 else 0,
+                                                    a.get("classes", 0)))
+    L += ["};", ""]
     for c in spec["cases"]:
         cid, est, f = c["id"], c["estimator"], c["fit"]
         L.append("inline void xl_case_%s(const xl::Inputs &in, const std::string &out) {" % cid)
