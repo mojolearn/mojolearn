@@ -56,8 +56,9 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32,
-    MEMBER_DTYPE_MASK,
+    MEMBER_DTYPE_MASK, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT,
 )
+from core.member_held_block import MEMBER_BLOCK_HELD
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
@@ -110,6 +111,21 @@ comptime CONF_BLOCK_SCORES = MEMBER_BLOCK_FAMILY        # conformity_scores_ flo
 comptime CONF_BLOCK_FOLDS = MEMBER_BLOCK_FAMILY + 1     # folds_ int32 1 x n
 comptime CONF_BLOCK_ESTIMATOR = MEMBER_BLOCK_FAMILY + 2  # estimator_ int64 [family, C handle]
 comptime CONF_BLOCK_ESTIMATORS = MEMBER_BLOCK_FAMILY + 3  # estimators_ int64 m x [family, C handle]
+#: the model file walk's own blocks (leftovers2; THE WALK below), float64 1 x n each
+comptime CONF_BLOCK_WORDS = MEMBER_BLOCK_FAMILY + 4
+comptime CONF_BLOCK_SORTED = MEMBER_BLOCK_FAMILY + 5
+comptime CONF_BLOCK_SORTED_LOW = MEMBER_BLOCK_FAMILY + 6
+comptime CONF_BLOCK_SORTED_HIGH = MEMBER_BLOCK_FAMILY + 7
+comptime CONF_BLOCK_Q = MEMBER_BLOCK_FAMILY + 8
+comptime CONF_BLOCK_Q_RAND = MEMBER_BLOCK_FAMILY + 9
+comptime CONF_BLOCK_KS = MEMBER_BLOCK_FAMILY + 10
+comptime CONF_BLOCK_KEPT_LEVELS = MEMBER_BLOCK_FAMILY + 11
+#: CONF_BLOCK_WORDS: [estimator_ mode, estimators_ mode, held estimators_ count, conformity_scores_ rows, cols,
+#: conformalized, the class draw's seed (its uint64 bits)]; a mode: 0 none, -1 a state this one owns (in the held
+#: block: estimator_ first, then estimators_), k + 1 the construction's copy k (estimator_), 1 the construction's
+#: copies (estimators_)
+comptime _WALK_WORDS = 7
+comptime _WALK_COUNT = 11
 
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -154,6 +170,7 @@ struct ConfState(Movable):
     var conformalized: Bool
     var folds: List[Int32]
     var pair: List[Int64]     # an estimator export's [family, handle] words (alive until the next export)
+    var walk: List[Float64]   # the model file walk's CONF_BLOCK_WORDS (exported, or imported before the held states)
 
     def __init__(out self, kind: Int):
         self.kind = kind
@@ -187,6 +204,7 @@ struct ConfState(Movable):
         self.conformalized = False
         self.folds = List[Int32]()
         self.pair = List[Int64]()
+        self.walk = List[Float64]()
 
 
 comptime _StatePtr = MutPointer[ConfState, MutUntrackedOrigin]
@@ -1387,11 +1405,196 @@ def _free(state: Int):
     s.free()
 
 
+def _walk_name(i: Int) -> Int:
+    """THE WALK (leftovers2, 2026-12-07: the model file, core/member_meta_archive.mojo): the block names EXPORT by
+    index answers, in the order IMPORT takes them back. The settings and the construction's copies of the estimator
+    (`given`) come back by the construction by name (the file's NAMED node, its estimator values saved as fitted
+    NAMEDs when they hold a fit); the walk carries what fit / conformalize made: the owned estimator_ / estimators_
+    (MEMBER_BLOCK_HELD: whole C states, each a NAMED of its own in the file), the modes and words, the fitted lists."""
+    if i == 0:
+        return CONF_BLOCK_WORDS
+    if i == 1:
+        return MEMBER_BLOCK_HELD
+    if i == 2:
+        return CONF_BLOCK_SCORES
+    if i == 3:
+        return CONF_BLOCK_SORTED
+    if i == 4:
+        return CONF_BLOCK_SORTED_LOW
+    if i == 5:
+        return CONF_BLOCK_SORTED_HIGH
+    if i == 6:
+        return CONF_BLOCK_Q
+    if i == 7:
+        return CONF_BLOCK_Q_RAND
+    if i == 8:
+        return CONF_BLOCK_KS
+    if i == 9:
+        return CONF_BLOCK_KEPT_LEVELS
+    return CONF_BLOCK_FOLDS
+
+
+def _f64_view(values: List[Float64]) -> MemberMatrix:
+    return MemberMatrix(Int(values.unsafe_ptr()), 1, len(values), MEMBER_F64)
+
+
+def _export_walk(s: _StatePtr, call: _CallPtr) raises:
+    """EXPORT by index (THE WALK): block `call.block` of _WALK_COUNT; `out_cols` the count, `block` its name, `dst` a
+    view of the state's own words (the WORDS and the held handles built here, alive until the next export). Once per
+    block per save; nothing per row."""
+    var i = call[].block
+    call[].out_cols = _WALK_COUNT
+    if i < 0 or i >= _WALK_COUNT:
+        raise Error("member ABI: a CONFORMAL member's walk has " + String(_WALK_COUNT) + " blocks, asked block "
+            + String(i))
+    var name = _walk_name(i)
+    call[].block = name
+    if name == CONF_BLOCK_WORDS:
+        var est_mode = 0
+        if s[].est_ != 0:
+            est_mode = -1 if s[].own_est else 0
+            if not s[].own_est:
+                for k in range(len(s[].given)):  # small-loop(the construction's copies: one to three)
+                    if s[].given[k] == s[].est_:
+                        est_mode = k + 1
+        var ests_mode = 0
+        if len(s[].ests_) > 0:
+            ests_mode = -1 if s[].own_ests else 1
+        s[].walk = [Float64(est_mode), Float64(ests_mode), Float64(len(s[].ests_) if s[].own_ests else 0),
+                    Float64(s[].scores_rows), Float64(s[].scores_cols), 1.0 if s[].conformalized else 0.0,
+                    bitcast[DType.float64](s[].class_seed)]
+        call[].dst = _f64_view(s[].walk)
+        return
+    if name == MEMBER_BLOCK_HELD:
+        s[].pair = List[Int64]()
+        if s[].own_est and s[].est_ != 0:
+            s[].pair.append(Int64(s[].est_))
+        if s[].own_ests:
+            for k in range(len(s[].ests_)):  # small-loop(the held models: three, or the folds)
+                s[].pair.append(Int64(s[].ests_[k]))
+        call[].dst = MemberMatrix(Int(s[].pair.unsafe_ptr()), 1, len(s[].pair), MEMBER_I64)
+        return
+    if name == CONF_BLOCK_SCORES:
+        call[].dst = _f64_view(s[].scores)
+    elif name == CONF_BLOCK_SORTED:
+        call[].dst = _f64_view(s[].sorted)
+    elif name == CONF_BLOCK_SORTED_LOW:
+        call[].dst = _f64_view(s[].sorted_low)
+    elif name == CONF_BLOCK_SORTED_HIGH:
+        call[].dst = _f64_view(s[].sorted_high)
+    elif name == CONF_BLOCK_Q:
+        call[].dst = _f64_view(s[].q)
+    elif name == CONF_BLOCK_Q_RAND:
+        call[].dst = _f64_view(s[].q_rand)
+    elif name == CONF_BLOCK_KS:
+        call[].dst = _f64_view(s[].ks)
+    elif name == CONF_BLOCK_KEPT_LEVELS:
+        call[].dst = _f64_view(s[].kept_levels)
+    else:
+        call[].dst = MemberMatrix(Int(s[].folds.unsafe_ptr()), 1, len(s[].folds), MEMBER_I32)
+
+
+def _import_f64(call: _CallPtr, name: String) raises -> List[Float64]:
+    """An imported float64 block's words, copied once."""
+    var x = call[].x
+    var n = (x.rows if x.rows > 0 else 0) * (x.cols if x.cols > 0 else 0)
+    if n > 0 and (x.dtype & MEMBER_DTYPE_MASK) != MEMBER_F64:
+        raise Error("ValueError: mojolearn: the model bytes hold the conformal " + name + " as dtype "
+            + String(x.dtype) + "; float64 expected")
+    var out = List[Float64](length=n, fill=0.0)
+    if n > 0:
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=_F64Words(unsafe_from_address=x.data), count=n)
+    return out^
+
+
+def _import(s: _StatePtr, call: _CallPtr) raises:
+    """IMPORT of THE WALK's blocks by name (`_walk_name`), WORDS before the held states. The held states are taken
+    (owned) only when they are exactly what the words name; on a refusal nothing is taken and the caller frees them.
+    Once per block per load."""
+    var name = call[].block
+    if name == CONF_BLOCK_WORDS:
+        var words = _import_f64(call, "words")
+        if len(words) != _WALK_WORDS:
+            raise Error("ValueError: mojolearn: the model bytes hold " + String(len(words)) + " conformal words; "
+                + String(_WALK_WORDS) + " expected")
+        s[].walk = words^
+        s[].scores_rows = Int(s[].walk[3])
+        s[].scores_cols = Int(s[].walk[4])
+        s[].conformalized = s[].walk[5] != 0.0
+        s[].class_seed = bitcast[DType.uint64](s[].walk[6])
+        return
+    if name == MEMBER_BLOCK_HELD:
+        if len(s[].walk) != _WALK_WORDS:
+            raise Error("ValueError: mojolearn: the model bytes are malformed: the conformal held estimators come "
+                + "before their words")
+        var est_mode = Int(s[].walk[0])
+        var ests_mode = Int(s[].walk[1])
+        var n_ests = Int(s[].walk[2])
+        var x = call[].x
+        var m = (x.rows if x.rows > 0 else 0) * (x.cols if x.cols > 0 else 0)
+        var want = (1 if est_mode == -1 else 0) + (n_ests if ests_mode == -1 else 0)
+        if m != want or (m > 0 and (x.dtype & MEMBER_DTYPE_MASK) != MEMBER_I64) or n_ests < 0:
+            raise Error("ValueError: mojolearn: the model bytes hold " + String(m) + " conformal estimators; the "
+                + "words name " + String(want))
+        if est_mode > len(s[].given) or (ests_mode == 1 and len(s[].given) == 0) or est_mode < -1:
+            raise Error("ValueError: mojolearn: the model bytes name an estimator copy this "
+                + _name(s[].kind) + " was not made with")
+        var held = _I64P(unsafe_from_address=x.data)
+        for k in range(m):  # small-loop(the held models: at most one plus the folds)
+            _ = member_state_find(Int(held[k]))  # every handle a live state before any is taken
+        var at = 0
+        if est_mode == -1:
+            _replace_est(s, Int(held[0]), True)
+            at = 1
+        elif est_mode > 0:
+            _replace_est(s, s[].given[est_mode - 1], False)  # the construction's copy stays owned by `given`
+        else:
+            _replace_est(s, 0, False)
+        if ests_mode == -1:
+            var hs = List[Int](capacity=n_ests)
+            for k in range(n_ests):  # small-loop(the held models: three, or the folds)
+                hs.append(Int(held[at + k]))
+            _replace_ests(s, hs^, True)
+        elif ests_mode == 1:
+            _replace_ests(s, s[].given.copy(), False)  # the construction's copies stay owned by `given`
+        else:
+            _replace_ests(s, List[Int](), False)
+        return
+    if name == CONF_BLOCK_SCORES:
+        s[].scores = _import_f64(call, "conformity_scores_")
+    elif name == CONF_BLOCK_SORTED:
+        s[].sorted = _import_f64(call, "sorted scores")
+    elif name == CONF_BLOCK_SORTED_LOW:
+        s[].sorted_low = _import_f64(call, "sorted low scores")
+    elif name == CONF_BLOCK_SORTED_HIGH:
+        s[].sorted_high = _import_f64(call, "sorted high scores")
+    elif name == CONF_BLOCK_Q:
+        s[].q = _import_f64(call, "quantiles")
+    elif name == CONF_BLOCK_Q_RAND:
+        s[].q_rand = _import_f64(call, "randomized quantiles")
+    elif name == CONF_BLOCK_KS:
+        s[].ks = _import_f64(call, "RAPS k values")
+    elif name == CONF_BLOCK_KEPT_LEVELS:
+        s[].kept_levels = _import_f64(call, "confidence levels")
+    elif name == CONF_BLOCK_FOLDS:
+        var x = call[].x
+        var n = (x.rows if x.rows > 0 else 0) * (x.cols if x.cols > 0 else 0)
+        if n > 0 and (x.dtype & MEMBER_DTYPE_MASK) != MEMBER_I32:
+            raise Error("ValueError: mojolearn: the model bytes hold the conformal folds_ as dtype " + String(x.dtype)
+                + "; int32 expected")
+        var folds = List[Int32](length=n, fill=Int32(0))
+        if n > 0:
+            unsafe_memcpy(dest=folds.unsafe_ptr(), src=I32P(unsafe_from_address=x.data), count=n)
+        s[].folds = folds^
+    else:
+        raise Error("ValueError: mojolearn: the model bytes hold block " + String(name) + ", which a "
+            + _name(s[].kind) + " does not take")
+
+
 def _export(s: _StatePtr, call: _CallPtr) raises:
-    """A fitted attribute by name (module note); the index walk exports none."""
+    """A fitted attribute by name (module note); the index walk is THE WALK (`_export_walk`)."""
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        call[].out_cols = 0
-        call[].dst = MemberMatrix()
+        _export_walk(s, call)
         return
     var name = _name(s[].kind)
     var block = call[].block
@@ -1475,7 +1678,7 @@ def _method(s: _StatePtr, call: _CallPtr) raises:
 def _conformal_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
+        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
     if operation == MEMBER_OP_NEW:
         call[].state = _new(call)
         return 0
@@ -1488,6 +1691,9 @@ def _conformal_member(operation: Int, address: Int) raises -> Int:
     var s = _StatePtr(unsafe_from_address=call[].state)
     if operation == MEMBER_OP_EXPORT:
         _export(s, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT:
+        _import(s, call)  # THE WALK's blocks (the model file's load, leftovers2)
         return 0
     if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         _method(s, call)
