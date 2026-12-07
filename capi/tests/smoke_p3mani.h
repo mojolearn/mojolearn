@@ -21,7 +21,7 @@
  *   precomputed  a dense X is refused in words; a k-NN distance CSR X (MOJOLEARN_LAYOUT_SPARSE with the
  *                mojolearn_sparse descriptor of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1, 4 neighbors a row, as
  *                _umap_impl.py :269-274 asks for n_neighbors=5) fits, its one-based int32 / int64 / float64 form to
- *                the same bits, a bad last offset and a CSC layout are refused, graph_ is read, transform is refused in Python's
+ *                the same bits, a bad last offset is refused (a CSC layout is converted by the core's admission, smoke_sparse), graph_ is read, transform is refused in Python's
  *                words (bindings/mani_umap_native_door.mojo :372-373) and n_features_in_ is n (Python's d = n,
  *                bindings/member_manifold_boundary_door.mojo :886, :972); a CSR X with another metric is refused in
  *                Python's sparse-X words (bindings/admitted_input_unpack.mojo `classical_refuse_sparse`)
@@ -351,11 +351,7 @@ static void p3m_precomputed_case(void) {
                    indptr, MOJOLEARN_DTYPE_I64, 0);
         REFUSED(p3m_fit_sparse(family, state, bad, P3M_N), "a CSR whose last offset is not nnz");
         EXPECT_TEXT("ValueError: UMAP graph offsets must start at 0 and end at the stored entry count");
-        /* a CSC descriptor: refused in words until the core's sparse admission converts it */
-        int64_t csc[12];
-        p3m_sparse(csc, MOJOLEARN_SPARSE_CSC, P3M_N, nnz, data, MOJOLEARN_DTYPE_F32, indices, MOJOLEARN_DTYPE_I32,
-                   indptr, MOJOLEARN_DTYPE_I64, 0);
-        REFUSED(p3m_fit_sparse(family, state, csc, P3M_N), "a CSC graph");
+        /* (lane sparse, W.3: a CSC descriptor is converted by the core's sparse admission now; smoke_sparse covers it) */
         /* the refusals above left the fitted state as it was: the embedding is the first fit's */
         p3m_embedding("UMAP", state, e2, P3M_N);
         CHECK(memcmp(e, e2, sizeof e) == 0, "UMAP precomputed: a refused refit changed the fitted embedding");

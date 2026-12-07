@@ -117,6 +117,17 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var no_x_queries: List[Int]
     var result_ops: List[Int]
     var result_queries: List[Int]
+    # interface version 13 (lane wire-core; grammar C54, C55, C59): the methods of the state that are ADMIT methods
+    # (`admit_all`: every method is, the neural session's), that take an ARRAY BLOCK, that make a new STATE; filled
+    # once at construction from the schema (core/member_host_door.mojo `_made_record`). A state with none pays one
+    # length test per call
+    var admit_all: Bool
+    var admit_ops: List[Int]
+    var admit_queries: List[Int]
+    var array_ops: List[Int]
+    var array_queries: List[Int]
+    var state_ops: List[Int]
+    var state_queries: List[Int]
     var grid_dicts: List[Int]
     var grid_keys: List[String]
     var grid_counts: List[Int]
@@ -210,6 +221,13 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.no_x_queries = List[Int]()
         self.result_ops = List[Int]()
         self.result_queries = List[Int]()
+        self.admit_all = False
+        self.admit_ops = List[Int]()
+        self.admit_queries = List[Int]()
+        self.array_ops = List[Int]()
+        self.array_queries = List[Int]()
+        self.state_ops = List[Int]()
+        self.state_queries = List[Int]()
         self.grid_dicts = List[Int]()
         self.grid_keys = List[String]()
         self.grid_counts = List[Int]()
@@ -317,6 +335,30 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         keywords). A state with no such method pays one length test."""
         for k in range(len(self.no_x_ops)):  # small-loop(the X-less methods of one estimator: none to three)
             if self.no_x_ops[k] == operation and self.no_x_queries[k] == query:
+                return True
+        return False
+
+    def admits(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` is an ADMIT method (C59; interface version 13). One length test for a
+        state with none; `admit_all` (every method: the neural session) one compare."""
+        if self.admit_all:
+            return True
+        for k in range(len(self.admit_ops)):  # small-loop(the admit methods of a mixed estimator: a handful)
+            if self.admit_ops[k] == operation and self.admit_queries[k] == query:
+                return True
+        return False
+
+    def takes_arrays(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` declares an ARRAY BLOCK (C54; interface version 13)."""
+        for k in range(len(self.array_ops)):  # small-loop(the methods with arrays of one estimator)
+            if self.array_ops[k] == operation and self.array_queries[k] == query:
+                return True
+        return False
+
+    def makes_state(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` has a "state" output (C55; interface version 13)."""
+        for k in range(len(self.state_ops)):  # small-loop(the methods with state outputs of one estimator)
+            if self.state_ops[k] == operation and self.state_queries[k] == query:
                 return True
         return False
 

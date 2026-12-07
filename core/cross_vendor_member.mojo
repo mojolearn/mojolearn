@@ -23,10 +23,10 @@ Python image publishes for the door), so a C coordinator and a Python one fold t
 
 NEW WORDS (core/schema/cross_vendor.json "source" gives the same table):
   BatchFeed            [0] 0, [1] start_step. Its data is the constructor's `batches`, given to fit (construct_input)
-                       as the method's ARRAY BLOCK (docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): `call.arrays` the
-                       address of an ARRAY LIST table in the function call's ONE layout (core/function_call.mojo THE
-                       ARRAY LISTs' tables: word 0 the count, per array [address, cols, MEMBER dtype, the address of
-                       its 9-word shape block]); WIRING need of p1c-RESULT.md.
+                       as the method's ARRAY BLOCK (docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): the MemberCall words
+                       `arrays` / `array_count` / `array_ranks` / `array_shapes` / `array_dtypes`, the C caller's
+                       words in the declared order (lane wire-core: ONE form, lane NN1's; docs/plans/
+                       WIRE_WAVE1_CONTRACT.md A2).
   LearningRateTable    [0] 1, [1] start_step, [2] the rate count, then the rates (float64 words, each admitted as the
                        door's float32)
   Coordinator          [0] 2, [1] port, [2] workers, [3] logical_shards, [4] steps, [5] timeout, [6] accept_timeout,
@@ -140,6 +140,7 @@ comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPO
 comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 #: the coordinator's hello header buffer (the door's transport_receive bound of 1 MiB)
@@ -496,19 +497,20 @@ def _range_int(value: Float64, low: Int, high: Int, label: String) raises -> Int
 def _feed_fit(slot: CrossSlotPtr, call: _CallPtr) raises:
     """BatchFeed(batches): the door's `cross_vendor_feed_init` (bindings/cross_vendor_native_door.mojo:797-820): rank 4,
     the four dimensions' ranges, an exact int32 block, copied once into the state."""
-    var table = call[].arrays
-    var n = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
-    if n < 1:
+    # lane wire-core (docs/plans/WIRE_WAVE1_CONTRACT.md A2): the array block is lane NN1's ONE form, the C caller's
+    # words in the method's declared order (pointers, ranks, row-major shapes, dtype words), borrowed for the call
+    var n = call[].array_count if call[].arrays != 0 else 0
+    var address = _IntP(unsafe_from_address=call[].arrays)[0] if n >= 1 else 0
+    if address == 0:
         raise _missing("BatchFeed", "batches")
-    var w = _I64P(unsafe_from_address=table)
-    var address = Int(w[1])
-    var dtype = Int(w[3])
-    var shape = _I64P(unsafe_from_address=Int(w[4]))
-    if Int(shape[0]) != 4:
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[0]) if call[].array_ranks != 0 else 0
+    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[0]) & 255 if call[].array_dtypes != 0 else -1
+    if rank != 4 or call[].array_shapes == 0 or _IntP(unsafe_from_address=call[].array_shapes)[0] == 0:
         raise Error("ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]")
+    var shape = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[0])
     var dims = List[Int]()
     for i in range(4):  # small-loop(four batch-feed dimensions): steps, shards, batch, length + 1
-        dims.append(_range_int(Float64(Int(shape[1 + i])), 0 if i == 0 else 1, 2147483647, "batch feed dimension"))
+        dims.append(_range_int(Float64(Int(shape[i])), 0 if i == 0 else 1, 2147483647, "batch feed dimension"))
     if dtype != MEMBER_I32:
         raise Error("TypeError: parallel input requires exact float32 or int32 buffer dtype")
     var count = dims[0] * dims[1] * dims[2] * dims[3]

@@ -46,6 +46,11 @@ comptime SCHEMA_VALUE_DATETIMES = 13
 #: reader refuses it in the parameter's own words for the kind the value would be in Python (a callable is no number,
 #: text or array: the param's first non-empty kind text of INT / FLOAT / TEXT, or Python's TypeError words naming it).
 comptime SCHEMA_VALUE_CALLABLE = 14
+#: a list of BYTE STRINGS that may hold NUL bytes (lane wire-core, interface version 13: MOJOLEARN_VALUE_BYTES 15; lm1's
+#: token bytes): `texts` the items (each String holds the item's raw bytes, not necessarily UTF-8: read them with
+#: `as_bytes()`), `exact` their lengths, `integer` the count. Read only by a parameter with `takes_bytes`; any other
+#: parameter refuses it in its TEXT kind words.
+comptime SCHEMA_VALUE_BYTES = 15
 #: The handle words of an ESTIMATOR_LIST entry that is no estimator (scikit-learn's 'drop' / 'passthrough').
 comptime SCHEMA_HANDLE_DROP = -1
 comptime SCHEMA_HANDLE_PASSTHROUGH = -2
@@ -79,6 +84,40 @@ comptime SCHEMA_PARAM_GRID = 18            # "type": "param_grid": filled by moj
 comptime SCHEMA_SCORER = 19                # "type": "scorer": a scorer name, names (`scorer_multi`), a make_scorer spec
 comptime SCHEMA_CV = 20                    # "type": "cv": an int, None, a splitter handle, or explicit folds
 comptime SCHEMA_PROGRAM = 21               # "type": "program": a captured ops program (a saved file's path as TEXT)
+# ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4): grammar C52-C59
+#: "type": "tensor" (C52): a session-relative tensor id (an INT) or ids (`tensor_list`: a TENSORS / INTEGERS value,
+#: decoded into NUMBERS whose `exact` holds the ids). Accepted by its kind texts; packs nothing (the value stays in the
+#: method's finals, which the admit member reads); the session checks that an id is live.
+comptime SCHEMA_TENSOR = 22
+#: C53 `est_fitted`: how a receiving state treats a nested state param.
+comptime SCHEMA_FITTED_CLONE = 0
+comptime SCHEMA_FITTED_PREFIT = 1
+comptime SCHEMA_FITTED_BORROW = 2
+comptime SCHEMA_FITTED_KEEP = 3
+#: C58 `path`: a TEXT the core opens.
+comptime SCHEMA_PATH_NONE = 0
+comptime SCHEMA_PATH_READ = 1
+comptime SCHEMA_PATH_WRITE = 2
+comptime SCHEMA_PATH_DIR = 3
+#: C55 output kinds (SchemaMethod.out_kinds; SCHEMA_OUT_DST: today's dst / RESULT output, as `out_blocks` says).
+comptime SCHEMA_OUT_DST = 0
+comptime SCHEMA_OUT_TENSOR = 1
+comptime SCHEMA_OUT_TENSORS = 2
+comptime SCHEMA_OUT_STATE = 3
+comptime SCHEMA_OUT_DATA = 4
+comptime SCHEMA_OUT_SCALAR = 5
+comptime SCHEMA_OUT_INT = 6
+comptime SCHEMA_OUT_SELF = 7
+comptime SCHEMA_OUT_NONE = 8
+#: `out_holds` bits: the new state of a "state" output holds the calling state.
+comptime SCHEMA_HOLDS_SELF = 1
+#: C54 array roles.
+comptime SCHEMA_ARRAY_INPUT = 0
+comptime SCHEMA_ARRAY_OUTPUT = 1
+comptime SCHEMA_ARRAY_INOUT = 2
+#: C54 `SchemaArray.dtypes` bit of a sparse descriptor (MOJOLEARN_LAYOUT_SPARSE entry); every other bit is 1 << the
+#: MEMBER dtype code.
+comptime SCHEMA_ARRAY_SPARSE_BIT = 65536
 
 #: WHEN the Python surface raises a parameter's checks (core/schema/<family>.json "stage"; every adapter follows
 #: the same stages: core/member_schema.mojo `schema_check_stage`). An unknown parameter name is always refused at
@@ -362,9 +401,13 @@ struct SchemaNested(Copyable, Movable):
     # a SPEC state's NEW words (role spec; lane M-GP R1-1): what a parameter packing the specification reads
     # ({"count_tail": k}: the GP kernels' canonical words); empty otherwise
     var words: List[Float64]
+    # lane wire-core (interface version 13): the member's own state word of the nested state (0: not resolved), for a
+    # param packed {"state_words": k} (nn3's decode session: the block reads its state's slot directly)
+    var state: Int
 
     def __init__(out self):
         self.handle = Int64(0)
+        self.state = 0
         self.family = -1
         self.kind = -1
         self.index = -1
@@ -377,6 +420,7 @@ struct SchemaNested(Copyable, Movable):
     def __init__(out self, handle: Int64, family: Int, kind: Int, index: Int, role: Int, mask: Int, fitted: Bool,
                  var name: String):
         self.handle = handle
+        self.state = 0
         self.family = family
         self.kind = kind
         self.index = index
@@ -679,6 +723,13 @@ struct SchemaParam(Copyable, Movable):
     var est_allow_passthrough: Bool  # ... has "passthrough"
     var grid_distributions: Bool  # param_grid "distributions": param_distributions (RandomizedSearchCV)
     var scorer_multi: Bool     # scorer "multi": several scorers (a list of names, a dict name -> scorer)
+    # ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4; grammar C52-C58)
+    var tensor_list: Bool      # C52 "list": true: a tensor param takes several ids (a TENSORS / INTEGERS value)
+    var tensor_scalar_list: Bool  # C52 "scalar_as_list": "all" with "list": one id (an INT) reads as a one-id list
+    var est_fitted: Int        # C53: SCHEMA_FITTED_CLONE 0 (default), _PREFIT 1, _BORROW 2, _KEEP 3
+    var path: Int              # C58: SCHEMA_PATH_NONE 0, _READ 1, _WRITE 2, _DIR 3 (a TEXT the core opens)
+    var takes_bytes: Bool      # the param reads a BYTES value (SCHEMA_VALUE_BYTES: lm1's token bytes)
+    var state_word: Int        # nn3 "pack": {"state_words": k}: words k..k+4 of a nested state (-1 none)
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -822,6 +873,12 @@ struct SchemaParam(Copyable, Movable):
         self.est_allow_passthrough = False
         self.grid_distributions = False
         self.scorer_multi = False
+        self.tensor_list = False
+        self.tensor_scalar_list = False
+        self.est_fitted = SCHEMA_FITTED_CLONE
+        self.path = SCHEMA_PATH_NONE
+        self.takes_bytes = False
+        self.state_word = -1
 
 
 struct SchemaCheck(Copyable, Movable):
@@ -1072,6 +1129,17 @@ struct SchemaMethod(Copyable, Movable):
     # AdditiveChi2Sampler's sample_steps; `names_unfitted`: Python answers before any fit (SparseCoder: stateless)
     var names_word: Int
     var names_unfitted: Bool
+    # ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4; grammar C54, C55,
+    # C59). Empty / False / -1 for every method that has none: today's meaning everywhere.
+    var admit: Bool            # C59: the reader's finals and the array / dst blocks go to the member as they are
+    var arrays: List[SchemaArray]  # C54: the method's array block, in its declared order (a variadic list last)
+    var arrays_named: Bool     # C54 "named": true: the caller names the arrays (state_dict names)
+    var arrays_unknown_text: String  # the refusal of an unknown array name ("" the reader's own words)
+    var out_kinds: List[Int]   # C55: SCHEMA_OUT_* per output (empty: every output SCHEMA_OUT_DST)
+    var out_state_index: List[Int]  # the schema estimator a STATE output makes (-1 otherwise)
+    var out_holds: List[Int]   # SCHEMA_HOLDS_SELF bits of a STATE output
+    var out_hold_params: List[String]  # the estimator params whose states it holds, joined by "," ("" none)
+    var out_when: List[Int]    # a cond index under which the output is written (-1 always)
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1111,6 +1179,61 @@ struct SchemaMethod(Copyable, Movable):
         self.names_block = -1
         self.names_word = -1
         self.names_unfitted = False
+        self.admit = False
+        self.arrays = List[SchemaArray]()
+        self.arrays_named = False
+        self.arrays_unknown_text = String("")
+        self.out_kinds = List[Int]()
+        self.out_state_index = List[Int]()
+        self.out_holds = List[Int]()
+        self.out_hold_params = List[String]()
+        self.out_when = List[Int]()
+
+    def out_kind(self, k: Int) -> Int:
+        """Output k's C55 kind (SCHEMA_OUT_DST when the generator wrote none: today's meaning)."""
+        return self.out_kinds[k] if k < len(self.out_kinds) else SCHEMA_OUT_DST
+
+    def has_state_output(self) -> Bool:
+        """Whether an output of this method is a new state (one compare per output, small)."""
+        for k in range(len(self.out_kinds)):  # small-loop(the outputs of one method)
+            if self.out_kinds[k] == SCHEMA_OUT_STATE:
+                return True
+        return False
+
+
+struct SchemaArray(Copyable, Movable):
+    """One array of a method's ARRAY BLOCK (grammar C54; lane wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md A4): its
+    Python parameter name, role (SCHEMA_ARRAY_INPUT / _OUTPUT / _INOUT), the dtypes it takes (a mask of 1 << MEMBER
+    dtype code, SCHEMA_ARRAY_SPARSE_BIT for a sparse descriptor), its ranks, and whether it may be absent or is the
+    `*args` list. `same_count_as` / `shape_of` index another array (-1 none); `shape_rule` 0 none, 1 rows_of, 2 like."""
+    var name: String
+    var role: Int
+    var dtypes: Int
+    var rank_lo: Int
+    var rank_hi: Int
+    var optional: Bool
+    var variadic: Bool
+    var same_count_as: Int
+    var shape_rule: Int
+    var shape_of: Int
+
+    def __init__(out self, var name: String, role: Int, dtypes: Int, rank_lo: Int, rank_hi: Int, optional: Bool,
+                 variadic: Bool):
+        self.name = name^
+        self.role = role
+        self.dtypes = dtypes
+        self.rank_lo = rank_lo
+        self.rank_hi = rank_hi
+        self.optional = optional
+        self.variadic = variadic
+        self.same_count_as = -1
+        self.shape_rule = 0
+        self.shape_of = -1
+
+    def f32_only(self) -> Bool:
+        """The array is declared float32 only (bit 0): another numeric dtype or a column-major layout is cast once by
+        the core before the member reads it."""
+        return self.dtypes == 1
 
 
 struct SchemaAttribute(Copyable, Movable):
@@ -1257,6 +1380,9 @@ struct SchemaEstimator(Movable):
     # form word is a plain float64, as before. core/function_call.mojo `function_plan_make` sets it to the layout's
     # ints once per plan (lane AUDIT-W2-CORE: no generator line; a table that emits it gets the same value)
     var int_words: Int
+    # ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4)
+    var constructs: Int        # C56: the index of the estimator a named constructor makes (-1 none)
+    var admit: String          # C59: the admit function's text (documentation; the core dispatches by family)
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -1298,3 +1424,5 @@ struct SchemaEstimator(Movable):
         self.aux_lent = False
         self.aux_eval_x = False
         self.int_words = 0
+        self.constructs = -1
+        self.admit = String("")

@@ -95,7 +95,22 @@ comptime MEMBER_FAMILY_FORECAST_X = 58
 comptime MEMBER_FAMILY_GRAPH = 59
 comptime MEMBER_FAMILY_SIGNAL = 60
 comptime MEMBER_FAMILY_FFT = 61
-# 62 .. 72 are the neural / LM surface's (docs/plans/C_LIBRARY_NN_SURFACE.md section 8), reserved and not assigned here.
+# 62 .. 72 are the neural / LM surface's (docs/plans/C_LIBRARY_NN_SURFACE.md section 8). Lane wire-core (2026-12-07,
+# interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A1) assigns them by that table: the wave-1 lanes' families
+# get their constant and route row now; 63, 64, 66 and 69 (lanes NN2a / NN2b2, wave 2) their constant and name only.
+# These families are the C library's alone: their route rows name the member entry directly, so they have no
+# `member_table` slots (no image publishes them).
+comptime MEMBER_FAMILY_NN_SESSION = 62      # lane NN1: ops.Session, BatchSource, ImportedProgram, GraphIR, Program
+comptime MEMBER_FAMILY_NN_SEQUENTIAL = 63   # lane NN2a (reserved)
+comptime MEMBER_FAMILY_NN_LAYER = 64        # lane NN2a (reserved)
+comptime MEMBER_FAMILY_NN_BLOCK = 65        # lane NN3: the Mamba / Transformer blocks, decode sessions, states
+comptime MEMBER_FAMILY_NN_OPTIM = 66        # lane NN2b2 (reserved): the torch-style optimizers, nn.ParamGroup
+comptime MEMBER_FAMILY_NN_SCHEDULE = 67     # lane NN2b: the six learning-rate schedules
+comptime MEMBER_FAMILY_NN_GENERATOR = 68    # lane NN2b: training.Generator
+comptime MEMBER_FAMILY_NN_SCVI = 69         # lane NN2a (reserved)
+comptime MEMBER_FAMILY_LM_TOKENIZER = 70    # lane LM1: BPE tokenizers, vocabularies, corpora
+comptime MEMBER_FAMILY_LM_BYTE = 71         # lane LM2: the byte language model trainer, inference, config
+comptime MEMBER_FAMILY_LM_CAUSAL = 72       # lane LM3: CausalLM and the Hugging Face model records
 # The second wiring pass (lane W2-CAPI, 2026-12-06; w2-common.md FAMILY NUMBERS) takes the next free numbers for the
 # families the new lanes named by constant, in their order: BIOMED (lane new-biomed: CoxTimeVaryingFitter, the ECG
 # detectors, ComBat), SIGNAL_SPATIAL (lane new-csp: CSP, SPoC, Xdawn), COVARIANCE (lane new-finance: the covariance
@@ -103,7 +118,11 @@ comptime MEMBER_FAMILY_FFT = 61
 comptime MEMBER_FAMILY_BIOMED = 73
 comptime MEMBER_FAMILY_SIGNAL_SPATIAL = 74
 comptime MEMBER_FAMILY_COVARIANCE = 75
-comptime MEMBER_FAMILY_COUNT = 76
+# lane wire-core (2026-12-07, docs/plans/WIRE_WAVE1_CONTRACT.md A1): the wave-1 parallel lanes, the C library's alone
+# (their route rows name the entry directly). CAUSAL keeps 54 (its lane's files use that constant).
+comptime MEMBER_FAMILY_PARALLEL = 76        # lane P1b: ParallelForestPredictor, ParallelQueries, the sharded holders
+comptime MEMBER_FAMILY_CROSS_VENDOR = 77    # lane P1c: BatchFeed, LearningRateTable, Coordinator
+comptime MEMBER_FAMILY_COUNT = 78
 
 
 def member_family_name(family: Int) -> String:
@@ -238,6 +257,33 @@ def member_family_name(family: Int) -> String:
         return String("SignalSpatial")
     if family == MEMBER_FAMILY_COVARIANCE:
         return String("Covariance")
+    # lane wire-core (docs/plans/WIRE_WAVE1_CONTRACT.md A1)
+    if family == MEMBER_FAMILY_NN_SESSION:
+        return String("NnSession")
+    if family == MEMBER_FAMILY_NN_SEQUENTIAL:
+        return String("NnSequential")
+    if family == MEMBER_FAMILY_NN_LAYER:
+        return String("NnLayer")
+    if family == MEMBER_FAMILY_NN_BLOCK:
+        return String("NnBlock")
+    if family == MEMBER_FAMILY_NN_OPTIM:
+        return String("NnOptim")
+    if family == MEMBER_FAMILY_NN_SCHEDULE:
+        return String("NnSchedule")
+    if family == MEMBER_FAMILY_NN_GENERATOR:
+        return String("NnGenerator")
+    if family == MEMBER_FAMILY_NN_SCVI:
+        return String("NnScvi")
+    if family == MEMBER_FAMILY_LM_TOKENIZER:
+        return String("LmTokenizer")
+    if family == MEMBER_FAMILY_LM_BYTE:
+        return String("LmByte")
+    if family == MEMBER_FAMILY_LM_CAUSAL:
+        return String("LmCausal")
+    if family == MEMBER_FAMILY_PARALLEL:
+        return String("Parallel")
+    if family == MEMBER_FAMILY_CROSS_VENDOR:
+        return String("CrossVendor")
     return String("unknown")
 
 

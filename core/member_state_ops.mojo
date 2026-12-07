@@ -29,12 +29,19 @@ Serial by nature: one state per call; the member's own RUN is parallel inside as
 from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT
 from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
-from core.member_schema_types import SchemaValue, SchemaNested
+from core.member_schema_types import (
+    SchemaValue, SchemaNested, SchemaParam, SCHEMA_FITTED_KEEP, SCHEMA_VALUE_ESTIMATOR,
+)
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_defer_free,
-    member_state_find, MEMBER_STATE_LIBRARY,
+    member_state_find, MEMBER_STATE_LIBRARY, member_state_keep,
 )
-from core.member_host_door import member_host_nested
+from core.member_host_door import member_host_nested, member_host_adopt
+from core.member_abi import MemberPlan
+from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
+from core.parallel_member import parallel_member_attach
+from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
+from tokenizer.corpus_entry import tok_state_mint
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
 from core.member_schema_cache import schema_estimator_ref
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
@@ -111,6 +118,19 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
     ref e = schema_estimator_ref(index)[]
     var made = member_host_named_state(index, keys, values)
     var handle = member_state_mint_made(made^)
+    if e.family == MEMBER_FAMILY_PARALLEL:
+        # lane P1b (W4; applied by lane wire-core): a PARALLEL holder reads its wrapped estimator's handle from the named
+        # values once (core/parallel_member.mojo `parallel_member_attach`); a refusal frees the new state. One compare
+        # for every other family
+        try:
+            var minted = member_state_at(e.family, handle)
+            parallel_member_attach(minted[].state, minted[].record, keys, values)
+        except error:
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass
+            raise error^
     if e.family != MEMBER_FAMILY_ENSEMBLE:
         try:
             var minted = member_state_at(e.family, handle)
@@ -122,7 +142,86 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
                 pass  # the specification's refusal is the one reported
             raise error^
     member_host_lend_specs(values, e.name)
+    # interface version 13 (lane wire-core; C53 "keep"): a state made by name holds the states its "keep" params name
+    # (a decode session its block and state), let go at its free; one compare per param for every other estimator
+    var kept = member_state_kept_handles(e.params, keys, values, String(""))
+    try:
+        for k in range(len(kept)):  # small-loop(the held states: one or two)
+            member_state_keep(handle, kept[k])
+    except error:
+        try:
+            member_state_free(e.family, handle)
+        except:
+            pass
+        raise error^
     return handle
+
+
+def member_state_schema_of(family: Int, kind: Int) -> Int:
+    """The schema estimator of `family` and `kind` that is not a named constructor (C56), -1 none: what a function's
+    "state" output makes when the generator gave no index. A scan of the schema table, once per such state output."""
+    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per function state output)
+        ref e = schema_estimator_ref(i)[]
+        if e.family == family and e.kind == kind and e.constructs < 0:
+            return i
+    return -1
+
+
+def member_state_output_mint(family: Int, kind: Int, member_handle: Int, index: Int, plan: MemberPlan,
+                             holds: List[Int]) raises -> Int:
+    """THE ONE MINT OF A "STATE" OUTPUT (C55; interface version 13, lane wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md
+    A3.5): a state a member made (`member_handle` of `kind`, answered in `call.out_state` / `_kind` or in a state
+    output's export block) becomes a C state of this library. LM_TOKENIZER's members adopt through their own
+    construction by name (tokenizer/corpus_entry.mojo `tok_state_mint`: the pending slot's token); every other family's
+    state is adopted as it is (core/member_host_door.mojo `member_host_adopt`: the record a construction by name with
+    no values builds, `plan` the calling state's plan or the family's route, its kind set). `index` the schema
+    estimator it is (-1: found by family and kind). Then the new state HOLDS each handle of `holds` (the calling state,
+    a C53 "keep" param's state), let go at its own free. A refusal frees what was made. Once per state output."""
+    var handle: Int
+    if family == MEMBER_FAMILY_LM_TOKENIZER:
+        handle = tok_state_mint(kind, member_handle)
+    else:
+        var at = index if index >= 0 else member_state_schema_of(family, kind)
+        if at < 0:
+            var free = MemberCall(plan.route, member_handle)
+            try:
+                _ = member_call(plan.member, MEMBER_OP_FREE, free)
+            except:
+                pass
+            raise Error("RuntimeError: mojolearn core: a state output of family " + String(family) + " and kind "
+                + String(kind) + " names no estimator of this library's schema")
+        var made = member_host_adopt(at, plan.copy(), member_handle)
+        handle = member_state_mint_made(made^)
+    try:
+        for k in range(len(holds)):  # small-loop(the states one new state holds: one to three)
+            if holds[k] > 0:
+                member_state_keep(handle, holds[k])
+    except error:
+        try:
+            member_state_free(family, handle)
+        except:
+            pass
+        raise error^
+    return handle
+
+
+def member_state_kept_handles(params: List[SchemaParam], keys: List[String], values: List[SchemaValue],
+                               only: String) -> List[Int]:
+    """The state handles of the C53 "keep" params among `keys` / `values` (a decode session made by name holds its
+    block and state), or, with `only` non-empty, of the params named in `only` (a state output's "holds": names joined
+    by ","). Interface version 13 (lane wire-core). One compare per param for an estimator with none; once per
+    construction or state output."""
+    var handles = List[Int]()
+    var listed = "," + only + ","
+    for j in range(len(params)):  # small-loop(the estimator's or method's parameters)
+        var wanted = (params[j].est_fitted == SCHEMA_FITTED_KEEP if only.byte_length() == 0
+                      else listed.find("," + params[j].name + ",") >= 0)
+        if not wanted:
+            continue
+        for k in range(len(keys)):  # small-loop(the given values)
+            if keys[k] == params[j].name and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
+                handles.append(Int(values[k].handles[0]))
+    return handles^
 
 
 def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows: Int, cols: Int,

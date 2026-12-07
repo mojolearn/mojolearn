@@ -1980,6 +1980,21 @@ static void restore_case(void) {
 #include "smoke_w2c.h"
 /* lane CORE-VERIFY (ABI 12): the verify inside the core (every lane, the tamper run, the refusals, the coverage) */
 #include "smoke_verify.h"
+/* wave 1 of everything behind the C interface (lane wire-core, 2026-12-07; ABI 13): one part per lane, each lane's
+   RESULT "WIRING" */
+#include "smoke_p3nn1.h"     /* lane NN1: ops.Session, Program, BatchSource (family 62) */
+#include "smoke_p3nn3.h"     /* lane NN3: the Mamba / Transformer blocks (family 65) */
+#include "smoke_p3nn2b.h"    /* lane NN2b: the schedules, training.Generator (67, 68) */
+#include "smoke_p3lm1.h"     /* lane LM1: the BPE tokenizers and corpora (70) */
+#include "smoke_p3lm2.h"     /* lane LM2: the byte language model (71) */
+#include "smoke_p3lm3.h"     /* lane LM3: the Hugging Face model records (72) */
+#include "smoke_p1b.h"       /* lane P1b: the parallel drivers and holders (76) */
+#include "smoke_p1c.h"       /* lane P1c: cross_vendor (77) */
+#include "smoke_misc_b.h"    /* lane misc-b: check, recipe */
+#include "smoke_sparse.h"    /* lane sparse: the core's sparse admission */
+#include "smoke_lacka.h"     /* lane lack-a: names rules, weighted scores, fit loop */
+#include "smoke_lack_b.h"    /* lane LACK-B: names rules, NearestCentroid.predict_log_proba, a tree's weighted score */
+#include "smoke_causal.h"    /* lane causal: the seven causal classes (54) */
 
 /* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
  *
@@ -2113,7 +2128,10 @@ int main(int argc, char **argv) {
         "p3gbdt", "p3split", "p3trees", "p3nbr", "p3xcl", "digest", "abi10",
         "p3hdb", "p3vote", "p3boost", "p3search", "p3select", "p3surv", "p3sv_audit", "p3seqss", "p3mixbayes",
         "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec", "new_finance",
-        "new_csp", "biomed", "abi11", "metasave", "lent", "verify"};
+        "new_csp", "biomed", "abi11", "metasave", "lent", "verify",
+        /* wave 1 (lane wire-core) */
+        "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1b", "p1c", "misc_b", "sparse", "lacka", "lack_b",
+        "causal"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
@@ -2223,6 +2241,20 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "biomed")) smoke_biomed();
     if (!part || !strcmp(part, "abi11")) smoke_abi11();
     if (!part || !strcmp(part, "verify")) smoke_verify(); /* lane CORE-VERIFY: the verify inside the core */
+    /* wave 1 of everything behind the C interface (lane wire-core) */
+    if (!part || !strcmp(part, "p3nn1")) smoke_p3nn1();
+    if (!part || !strcmp(part, "p3nn3")) smoke_p3nn3();
+    if (!part || !strcmp(part, "p3nn2b")) smoke_p3nn2b();
+    if (!part || !strcmp(part, "p3lm1")) smoke_p3lm1();
+    if (!part || !strcmp(part, "p3lm2")) smoke_p3lm2();
+    if (!part || !strcmp(part, "p3lm3")) smoke_p3lm3();
+    if (!part || !strcmp(part, "p1b")) smoke_p1b();
+    if (!part || !strcmp(part, "p1c")) smoke_p1c();
+    if (!part || !strcmp(part, "misc_b")) smoke_misc_b();
+    if (!part || !strcmp(part, "sparse")) smoke_sparse();
+    if (!part || !strcmp(part, "lacka")) smoke_lacka();
+    if (!part || !strcmp(part, "lack_b")) smoke_lack_b();
+    if (!part || !strcmp(part, "causal")) smoke_causal();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;
