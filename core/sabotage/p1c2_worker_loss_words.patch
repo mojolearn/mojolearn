@@ -1,0 +1,11 @@
+--- a/core/cross_vendor_trainer_member.mojo
++++ b/core/cross_vendor_trainer_member.mojo
+@@ -1093,7 +1093,7 @@
+                     if word.byte_length() != 8:
+                         raise Error("ValueError: cross_vendor: expected loss words must have eight hexadecimal characters")
+                     if q != 0:
+-                        value += ","
++                        value += ";"  # SABOTAGE (p1c2 arm): the expected loss words joined by the wrong separator
+                     value += word
+             elif key == "lr_f32_hex":
+                 if json_kind(doc, node) != JSON_STRING:

@@ -156,6 +156,41 @@
       "methods": [], "attributes": []
     },
     {
+      "name": "ParallelCausalLM", "kind": 9, "role": "spec", "python": "bindings/mojolearn/models/parallel_causal_lm.py",
+      "doc": "Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).",
+      "signature": ["plan", "weights", "*", "layer_devices", "weight_format", "max_positions", "numeric_profile"],
+      "words": 2, "fixed": {"0": 9.0, "1": 0.0},
+      "construct_with": "load_state_dict",
+      "methods_of": "CausalLM",
+      "conformance_verify": {"none": "As CausalLM's: a model needs its weights; capi/tests/smoke_p1c2.h loads the tiny checkpoint of smoke_p3lm3.h as ParallelCausalLM.load(path, layer_devices=[0, 0]) and checks its forward, generate and digest_ equal the plain CausalLM's (the class's own contract: agreement with the plain path)."},
+      "note": "lane P1c2 (transformer/causal_member.mojo kind 9, `_parallel_place`): the state is a CausalLM of the same core model (every CausalLM method and attribute serves it: GEN's `methods_of`, WIRING of p1c2-RESULT.md), with each layer's block session opened on its owner device (one process, one context per device: spec Q5's recommendation, taken; the Python worker processes are gone). The door's admissions: layer_devices one nonnegative index per layer (core/parallel_causal_native_run.mojo `causal_layer_map_admit`), the vendor rule (`causal_route_plan`: Metal all zero), weight_format float32 / bfloat16 / int8 (`causal_weight_format_admit`). A GPU library places Transformer layers; a Mamba model's owners must all be device 0 there (its block entries carry no device word).",
+      "params": [
+        {"name": "plan", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "family": "LM_CAUSAL", "kinds": ["ModelPlan"], "required": true, "default": null, "kind_texts": ["TypeError: plan must be a ModelPlan", "TypeError: plan must be a ModelPlan", "TypeError: plan must be a ModelPlan", "TypeError: plan must be a ModelPlan", "TypeError: plan must be a ModelPlan", "TypeError: plan must be a ModelPlan", "TypeError: plan must be a ModelPlan", "TypeError: plan must be a ModelPlan", ""], "stage": "construct", "value": "estimator", "doc": "What the model assembles from."},
+        {"name": "weights", "type": "named_arrays", "required": true, "default": null, "delivered_by": "load_state_dict", "stage": "construct", "value": "dict", "doc": "The weights by checkpoint name, as CausalLM's."},
+        {"name": "layer_devices", "type": "ignored", "required": true, "default": null, "keyword_only": true, "kind_texts": ["layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer", "", "layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer"], "stage": "construct", "value": "list", "doc": "One device index per checkpoint layer."},
+        {"name": "weight_format", "type": "ignored", "default": "float32", "keyword_only": true, "kind_texts": ["TypeError: CausalLM weight format and device require ordinary strings", "TypeError: CausalLM weight format and device require ordinary strings", "TypeError: CausalLM weight format and device require ordinary strings", "", "TypeError: CausalLM weight format and device require ordinary strings"], "stage": "construct", "value": "str", "doc": "'float32', 'bfloat16' or 'int8'."},
+        {"name": "max_positions", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "", "TypeError: CausalLM maximum positions require a native scalar", "TypeError: CausalLM maximum positions require a native scalar", ""], "stage": "construct", "value": "int|None", "doc": "As CausalLM's."},
+        {"name": "numeric_profile", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["TypeError: numeric_profile must be a profile name", "TypeError: numeric_profile must be a profile name", "TypeError: numeric_profile must be a profile name", "", ""], "stage": "construct", "value": "str|None", "doc": "As CausalLM's (a profile name)."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "ParallelCausalLM.load", "kind": 9, "role": "spec", "python": "bindings/mojolearn/models/parallel_causal_lm.py",
+      "doc": "Load a checkpoint directory with one device index per layer.",
+      "signature": ["path", "*", "layer_devices", "weight_format", "max_positions", "numeric_profile"],
+      "constructs": "ParallelCausalLM",
+      "words": 2, "fixed": {"0": 9.0, "1": 1.0},
+      "conformance_verify": {"none": "A loader of a checkpoint directory on disk: capi/tests/smoke_p1c2.h loads smoke_p3lm3.h's tiny one."},
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "path": "dir", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The checkpoint directory."},
+        {"name": "layer_devices", "type": "ignored", "required": true, "default": null, "keyword_only": true, "kind_texts": ["layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer", "", "layer_devices requires one nonnegative device index per layer", "layer_devices requires one nonnegative device index per layer"], "stage": "construct", "value": "list", "doc": "One device index per layer."},
+        {"name": "weight_format", "type": "ignored", "default": "float32", "keyword_only": true, "kind_texts": ["TypeError: CausalLM weight format and device require ordinary strings", "TypeError: CausalLM weight format and device require ordinary strings", "TypeError: CausalLM weight format and device require ordinary strings", "", "TypeError: CausalLM weight format and device require ordinary strings"], "stage": "construct", "value": "str"},
+        {"name": "max_positions", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "", "TypeError: CausalLM maximum positions require a native scalar", "TypeError: CausalLM maximum positions require a native scalar", ""], "stage": "construct", "value": "int|None"},
+        {"name": "numeric_profile", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["TypeError: numeric_profile must be a profile name", "TypeError: numeric_profile must be a profile name", "TypeError: numeric_profile must be a profile name", "", ""], "stage": "construct", "value": "str|None"}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
       "name": "CausalLMState", "kind": 1, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
       "doc": "The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.",
       "signature": ["batch_size", "max_tokens", "layers", "*", "owner"],

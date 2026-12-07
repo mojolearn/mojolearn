@@ -75,6 +75,8 @@ from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.member_state_table import member_state_at
 from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.parallel_causal_native_run import causal_route_plan, causal_layer_map_admit, causal_weight_format_admit
+from mamba.nn_block_member import NNB_TRANSFORMER
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -253,6 +255,9 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     var view_bytes: List[UInt8]
     var view_ints: List[Int64]
     var view_floats: List[Float64]
+    # lane P1c2: a ParallelCausalLM (NEW kind 9, served as kind 0): one owner device per layer
+    var layer_devices: List[Int]
+    var parallel: Bool
 
     def __init__(out self):
         self.live = False
@@ -280,6 +285,8 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
         self.view_bytes = List[UInt8]()
         self.view_ints = List[Int64]()
         self.view_floats = List[Float64]()
+        self.layer_devices = List[Int]()
+        self.parallel = False
 
 
 struct LmCausalStore(Defaultable, Movable):
@@ -701,6 +708,56 @@ def _model_options(v: LmCall, first: Int, mut slot: LmCausalSlot) raises:
         slot.pending_profile = prof.text
 
 
+def _layer_devices(v: SchemaValue) raises -> List[Int]:
+    """`layer_devices`: one exact device index per layer (the door's tuple copy; the count is admitted against the
+    model's layers once it is built)."""
+    var out = List[Int]()
+    if v.kind != SCHEMA_VALUE_NUMBERS:
+        raise Error("layer_devices requires one nonnegative device index per layer")
+    var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
+    for i in range(n):  # small-loop(one index per layer, once per construction)
+        var value = Float64(v.exact[i]) if len(v.exact) > 0 else v.numbers[i]
+        if Float64(Int(value)) != value or value < 0:
+            raise Error("layer_devices requires one nonnegative device index per layer")
+        out.append(Int(value))
+    causal_layer_map_admit(out, -1)
+    return out^
+
+
+def _vendor_text() -> String:
+    """This library's vendor word (core/parallel_causal_native_run.mojo `causal_route_plan` reads it)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return String("cpu")
+    else:
+        comptime v = MEMBER_ROUTE_VENDOR
+        if v == 1:
+            return String("metal")
+        if v == 2:
+            return String("cuda")
+        return String("hip")
+
+
+def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
+    """ParallelCausalLM's layer owners (lane P1c2): the map admitted against the built model, then each layer's block
+    session opens on its owner device (a GPU library: mamba/nn_block_member.mojo `NNBlockSlot.device`, read once at
+    the session's open; every session keeps its device's context for its life). The embedding runs on the first
+    owner's process context and the norm and head with it, as the door's primitives on the first / last owner; the
+    hidden activations cross owners through the host buffers the core forward already uses between layers. On the
+    CPU library the indices partition the layers only (the door's CPU route: agreement with the plain path, one
+    process)."""
+    causal_layer_map_admit(devices, m.n_layers)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if m.kind != NNB_TRANSFORMER:
+            for i in range(len(devices)):  # small-loop(one owner per layer, once per construction)
+                if devices[i] != 0:
+                    raise Error("NotImplementedError: ParallelCausalLM on a GPU library places Transformer layers on "
+                                + "their owners; a " + m.kind_name + " layer's entries run on the process device, "
+                                + "so its owners must all be device 0")
+        else:
+            for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
+                m.layers[i].device = devices[i]
+
+
 def _heap_model(var m: CausalCoreModel) -> Int:
     var p = alloc[CausalCoreModel](1)
     p.init_pointee_move(m^)
@@ -886,6 +943,45 @@ def _new(call: _CallPtr) raises:
             var plan_slot = v.state_of(0, LM_CAUSAL_KIND_PLAN, String("plan"))
             slot.config_text = plan_slot[].config_text
             _model_options(v, 1, slot)
+    elif kind == LM_CAUSAL_KIND_PARALLEL:
+        # lane P1c2: ParallelCausalLM.load(path, *, layer_devices, weight_format, max_positions, numeric_profile) and
+        # ParallelCausalLM(plan, weights, *, layer_devices, **kwargs): a CausalLM (the same core model and every
+        # method of kind 0: canonical arithmetic) whose layers are owned by devices (`_parallel_place`); the Python
+        # worker processes become one process with one context per device (spec Q5, the recommendation taken)
+        slot.layer_devices = _layer_devices(v.at(1))
+        var format = v.at(2)
+        if format.kind != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: CausalLM weight format and device require ordinary strings")
+        causal_weight_format_admit(format.text)
+        slot.pending_format = format.text
+        slot.pending_positions_given = v.given(3)
+        if slot.pending_positions_given:
+            slot.pending_positions = v.int(3, "CausalLM maximum positions require a native scalar")
+        var prof = v.at(4)
+        slot.pending_profile_given = prof.kind != SCHEMA_VALUE_NONE
+        if slot.pending_profile_given:
+            if prof.kind != SCHEMA_VALUE_TEXT:
+                raise Error("TypeError: numeric_profile must be a profile name")
+            slot.pending_profile = prof.text
+        _ = causal_route_plan(_vendor_text(), slot.layer_devices)
+        slot.kind = LM_CAUSAL_KIND_CAUSAL_LM  # every CausalLM method serves it (module note of lane P1c2's kind 9)
+        slot.parallel = True
+        if named == 1:
+            var path = v.text(0, "path")
+            if path.byte_length() == 0 or not isdir(path):
+                raise Error("FileNotFoundError: CausalLM.load requires a checkpoint directory")
+            var config_path = _strip(path) + "/config.json"
+            if not isfile(config_path):
+                raise Error("FileNotFoundError: config.json does not exist")
+            var plan_text = _plan_text_of_config(_read_text(config_path))
+            var m = causal_core_load(path, slot.pending_format, slot.pending_positions_given, slot.pending_positions,
+                                     slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text)
+            _parallel_place(m, slot.layer_devices)
+            slot.config_text = plan_text
+            slot.heap = _heap_model(m^)
+        else:
+            var plan_slot = v.state_of(0, LM_CAUSAL_KIND_PLAN, String("plan"))
+            slot.config_text = plan_slot[].config_text
     elif kind == LM_CAUSAL_KIND_TOKENIZER:
         if named == 1:
             # Tokenizer.from_pretrained(path, *, device)
@@ -925,7 +1021,7 @@ def _new(call: _CallPtr) raises:
         raise Error("NotImplementedError: mojolearn core C API: models." + lm_causal_kind_name(kind)
                     + " is not served by the C library yet (core/schema/lm_causal.json c_pending)")
     call[].state = _mint(slot^)
-    if kind == LM_CAUSAL_KIND_CAUSAL_LM:
+    if kind == LM_CAUSAL_KIND_CAUSAL_LM or kind == LM_CAUSAL_KIND_PARALLEL:
         var made = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
         if made[].heap != 0:
             _ModelPtr(unsafe_from_address=made[].heap)[].model_id = call[].state
@@ -1322,11 +1418,15 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
                               unused^, slot[].config_text, profile_mask)
     if slot[].heap != 0:
         m.model_id = kept_id
+        if slot[].parallel:
+            _parallel_place(m, slot[].layer_devices)
         var old = _ModelPtr(unsafe_from_address=slot[].heap)
         causal_core_close(old[])
         old.destroy_pointee()
         old.init_pointee_move(m^)
     else:
+        if slot[].parallel:
+            _parallel_place(m, slot[].layer_devices)  # lane P1c2: ParallelCausalLM(plan, weights, layer_devices=...)
         slot[].heap = _heap_model(m^)
 
 

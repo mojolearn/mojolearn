@@ -578,6 +578,25 @@ checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_rate_step.patch
 # Caught by cross_vendor_c_check case 6 ([9, 10, 11] for shard 0; shard 1 refused). C smoke: smoke_p1c.h p1c_feed
 # catches it.
 checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_feed_shard.patch
+# ---- p1c2 cross_vendor trainer kinds (lane P1c2, 2026-12-07: Worker, ParallelByteLanguageModelTrainer, and the
+# distributed / partitioned Program states and ParallelCausalLM of lane P1c2)
+# p1c2-trainer-lr-double: core/cross_vendor_trainer_member.mojo:445 `_validate_state` keeps each admitted optimizer
+# scalar doubled; ParallelByteLanguageModelTrainer (every step's update reads lr). Caught by
+# cross_vendor_trainer_c_check case 0 (lr 0.002 for float32(0.001)). C smoke: smoke_p1c2.h (GPU part) catches it in the
+# step's losses after the first update; the CPU part reads the admitted lr through state_dict's config (GPU only).
+checks/native_tests/cross_vendor_trainer_c_check.mojo	core/sabotage/p1c2_trainer_lr_double.patch
+# p1c2-worker-loss-words: core/cross_vendor_trainer_member.mojo:1096 `cross_worker_expected` joins the expected loss
+# words with ";"; Worker(expected_commits=...). Caught by cross_vendor_trainer_c_check case 2. C smoke: none (a
+# Worker's run needs a Coordinator peer).
+checks/native_tests/cross_vendor_trainer_c_check.mojo	core/sabotage/p1c2_worker_loss_words.patch
+# p1c2-layer-device-shift: transformer/causal_member.mojo:675 `_layer_devices` keeps each owner one device over;
+# models.ParallelCausalLM (its layers' sessions open on the wrong devices; on Metal the map is refused). Caught by
+# cross_vendor_trainer_c_check case 4. C smoke: smoke_p1c2.h's load with layer_devices=[0, 0] is refused on Metal.
+checks/native_tests/cross_vendor_trainer_c_check.mojo	transformer/sabotage/p1c2_layer_device_shift.patch
+# p1c2-residency-pair: autograd/owned_program_member.mojo:355 `_distributed_residency` writes a range's width where its
+# first belongs; DistributedProgram.residency(). Caught by cross_vendor_trainer_c_check case 5. C smoke:
+# smoke_p1c2.h reads residency's devices only (not caught there).
+checks/native_tests/cross_vendor_trainer_c_check.mojo	autograd/sabotage/p1c2_residency_pair.patch
 # ---- sparse (lane sparse, 2026-12-07: the core's one sparse admission, core/sparse_admit.mojo; every sparse X of the
 # C library's members and functions passes it)
 # faults-sparse-index-shift: core/sparse_admit.mojo:212 `_index32_of` adds the one-based shift instead of taking it

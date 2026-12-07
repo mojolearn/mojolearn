@@ -52,6 +52,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import neural_ctx
+from core.process_device_ctx import process_device_ctx
 # One process-lifetime DeviceContext per binding and tier (core/neural_context.mojo).
 comptime _NEURAL_CTX = "MojolearnNeuralTransformerContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTransformerContextFastV3"
 from checks.vendor import COMPILED_VENDOR
@@ -309,6 +310,9 @@ struct TransformerSession(Movable, Writable):
     block, made once at its construction and never exposed or written, so
     unlike a caller's float32 array their address is their version."""
     var ctx: Optional[DeviceContext]
+    # lane P1c2: the physical device the context opens on (-1: the process's device, `neural_ctx`); a ParallelCausalLM
+    # layer's owner, set once at create (transformer/native_block_dispatch.mojo), the context kept for the session's life
+    var device: Int
     var arm15: Optional[AttnStepArm]
     """Lane x45c: the fixed15_v1 block forward on the attention step op (an
     adopted entry over the profile's weights), keyed by `key15`: the shape,
@@ -332,6 +336,7 @@ struct TransformerSession(Movable, Writable):
 
     def __init__(out self):
         self.ctx = Optional[DeviceContext]()
+        self.device = -1
         self.arm15 = Optional[AttnStepArm]()
         self.key15 = WeightKey()
         self.arm = Optional[AttnStepArm]()
@@ -390,6 +395,22 @@ struct _TransformerSessionEnv(Defaultable, Movable):
 
 # Process-wide (one environment per process); bump the name with the layout.
 comptime _TRANSFORMER_SESSION_ENV = SharedSlot[_TransformerSessionEnv, "MojolearnTransformerSessionEnvV3"]
+
+
+#: lane P1c2: the slot of the layer-owner contexts (one process-lifetime context per physical device, shared by every
+#: ParallelCausalLM of the process: core/process_device_ctx.mojo)
+comptime _LAYER_OWNER_CTX = (
+    "MojolearnParallelCausalLayerContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnParallelCausalLayerContextFastV1")
+
+
+def transformer_session_ctx(device: Int) raises -> DeviceContext:
+    """The context a block session opens on, once per session: its owner device's process-lifetime context (lane
+    P1c2, ParallelCausalLM's layer owners), else the process's device as before (`neural_ctx`). Same kernels, same
+    launches: no bit moves."""
+    if device >= 0:
+        return process_device_ctx[_LAYER_OWNER_CTX](device)
+    return neural_ctx[_NEURAL_CTX]()
 
 
 def _session_retain_cap_bytes() raises -> Int:
@@ -452,7 +473,7 @@ def _session_arm(
     same arm when the weight layout is the same (its shape words and the
     caller's bytes are reconciled by the call itself), a new one otherwise."""
     if not session.ctx:
-        session.ctx = neural_ctx[_NEURAL_CTX]()
+        session.ctx = transformer_session_ctx(session.device)
         session.contexts += 1
     if session.arm and attn_step_same_layout(session.arm.value().ints, ints):
         return
@@ -602,7 +623,7 @@ def _transformer_run_session_int15(
     var pbase = 13 + BLOCK_OPTION_ADDRS
     var parts = _int15_entry_parts(a, pbase, parts_word, opts.gated(), String("transformer_session_forward_int15"))
     if not session.ctx:
-        session.ctx = neural_ctx[_NEURAL_CTX]()
+        session.ctx = transformer_session_ctx(session.device)
         session.contexts += 1
     ref ctx = session.ctx.value()
     var t = _tail_of(a, 13)

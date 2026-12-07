@@ -126,6 +126,11 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_CUSTOM_OP, _SOP_CUSTOM, _SOP_EMBEDDING, _SOP_TAKE, _SOP_GRADCHECK, _SOP_LOAD_CONTROL, _SOP_LOAD_WEIGHTS,
 )
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, session_eager, session_h
+# lane P1c2: DistributedProgram (kind 5) / PartitionedProgram (kind 6); that file imports nothing of this one
+from autograd.owned_program_member import (
+    OWNED_KIND_DISTRIBUTED, OWNED_KIND_PARTITIONED, OWNED_Q_DISTRIBUTE, OWNED_Q_PARTITION, OWNED_Q_LOAD_DISTRIBUTED,
+    OWNED_Q_LOAD_PARTITIONED, OWNED_Q_CLOSE, owned_class_name, owned_open, owned_load, owned_close, owned_method,
+)
 
 #: The family number (core/member_families.mojo MEMBER_FAMILY_NN_SESSION, written by the wiring lane; the same value).
 comptime SESSION_FAMILY = 62
@@ -343,7 +348,37 @@ def _class_name(kind: Int) -> String:
         return "ImportedProgram"
     if kind == SESSION_KIND_GRAPH:
         return "GraphIR"
+    if kind == OWNED_KIND_DISTRIBUTED or kind == OWNED_KIND_PARTITIONED:
+        return owned_class_name(kind)
     return "Program"
+
+
+def _owned_make(slot: _SlotPtr, state: Int, query: Int, a: SessionArgs, mut sink: SessionSink) raises:
+    """lane P1c2: Program.distribute / Program.partition (a Program slot) and Session.load_distributed /
+    Session.load_partitioned (a Session slot): the driver's id (autograd/owned_program_member.mojo) minted as a
+    DistributedProgram (kind 5) / PartitionedProgram (kind 6) state output (C55; the source program stays an
+    independent snapshot, so the new state holds nothing)."""
+    var kind = OWNED_KIND_DISTRIBUTED if (query == OWNED_Q_DISTRIBUTE or query == OWNED_Q_LOAD_DISTRIBUTED) else OWNED_KIND_PARTITIONED
+    var id = 0
+    if query == OWNED_Q_DISTRIBUTE or query == OWNED_Q_PARTITION:
+        if slot[].kind != SESSION_KIND_PROGRAM:
+            raise Error("TypeError: only a Program captured by a Session distributes or partitions")
+        var owner = _owner_slot(slot)
+        id = owned_open(kind, owner[].sid, slot[].pid, a)
+    else:
+        if slot[].kind != SESSION_KIND_SESSION or slot[].addr == 0:
+            raise Error("ValueError: this session is closed")
+        id = owned_load(kind, a)
+    var made = SessionSlot()
+    made.kind = kind
+    made.owner = state
+    made.pid = id
+    try:
+        sink.out_state = _mint(made^)
+    except error:
+        owned_close(kind, id)
+        raise error^
+    sink.out_state_kind = kind
 
 
 # ---------------------------------------------------------------- helpers
@@ -1978,6 +2013,10 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         if kind == SESSION_KIND_BATCH_SOURCE:
             call[].state = _mint(_source_new(call[].params, call[].param_count))
             return 0
+        if kind == OWNED_KIND_DISTRIBUTED or kind == OWNED_KIND_PARTITIONED:
+            raise Error("TypeError: " + _class_name(kind) + " is not made by its constructor: Program."
+                + ("distribute or Session.load_distributed" if kind == OWNED_KIND_DISTRIBUTED else
+                   "partition or Session.load_partitioned") + " makes one")
         raise Error("TypeError: " + _class_name(kind) + " is not made by its constructor: "
             + ("Session.capture or Session.load_program makes a Program" if kind == SESSION_KIND_PROGRAM else (
                "mojolearn.import_model makes an ImportedProgram" if kind == SESSION_KIND_IMPORTED else
@@ -2009,6 +2048,12 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
                 onnx_close(reader)
             except:
                 pass  # a handle that is not open is a no-op (onnx_close)
+        elif (slot[].kind == OWNED_KIND_DISTRIBUTED or slot[].kind == OWNED_KIND_PARTITIONED) and slot[].pid != 0:
+            try:
+                owned_close(slot[].kind, slot[].pid)
+            except:
+                pass  # closed by its close() already (the door's close_quiet)
+            slot[].pid = 0
         _ = _lookup(call[].state, True)
         call[].state = 0
         return 0
@@ -2034,7 +2079,17 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         # 2934, 3456-3510): the schema gives it 10000 + the door's code so its view keeps its own names; the
         # operation is the one of that code
         query -= 10000
-    if slot[].kind == SESSION_KIND_SESSION:
+    if (slot[].kind == SESSION_KIND_PROGRAM and (query == OWNED_Q_DISTRIBUTE or query == OWNED_Q_PARTITION)) or (
+            slot[].kind == SESSION_KIND_SESSION and (query == OWNED_Q_LOAD_DISTRIBUTED or query == OWNED_Q_LOAD_PARTITIONED)):
+        # lane P1c2: the makes of DistributedProgram / PartitionedProgram
+        _owned_make(slot, call[].state, query, a, sink)
+    elif slot[].kind == OWNED_KIND_DISTRIBUTED or slot[].kind == OWNED_KIND_PARTITIONED:
+        if slot[].pid == 0:
+            raise Error("ValueError: this " + owned_class_name(slot[].kind) + " is closed")
+        owned_method(slot[].kind, slot[].pid, query, a, arrays, sink)
+        if query == OWNED_Q_CLOSE:
+            slot[].pid = 0
+    elif slot[].kind == SESSION_KIND_SESSION:
         _session_method[E, KIND](slot, call[].state, query, a, arrays, sink)
     elif slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED:
         _program_method[E, KIND](slot, query, a, arrays, sink)
