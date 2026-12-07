@@ -387,7 +387,8 @@ def st_checkpoint_index(mut ck: StCheckpoint) raises:
     if ck.indexed:
         return
     for p in range(len(ck.paths)):  # driver-loop: load and index each shard once
-        var fi = _st_checkpoint_file(ck, ck.paths[p])
+        var path = ck.paths[p].copy()  # one path per shard, once per checkpoint: the call mutates ck
+        var fi = _st_checkpoint_file(ck, path)
         for i in range(len(ck.files[fi].infos)):  # driver-loop: merge one shard's records
             var name = ck.files[fi].infos[i].name.copy()
             if name in ck.by_name:
