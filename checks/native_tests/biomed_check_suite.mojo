@@ -460,7 +460,7 @@ def check_combat_partial_confounding() raises:
 
 
 def check_ecg_compare_and_hrv() raises:
-    var ref: List[Int32] = [100, 200, 300]
+    var annot: List[Int32] = [100, 200, 300]  # the reference annotation (`ref` is a reserved word in Mojo)
     var test: List[Int32] = [102, 205, 400]
     var matching = List[Int32](length=3, fill=Int32(-1))
     var stats = List[List[Float64]]()
@@ -469,7 +469,7 @@ def check_ecg_compare_and_hrv() raises:
         stats.append(List[Float64](length=1, fill=0.0))
     for j in range(CMP_WORDS):  # small-loop(their addresses)
         addresses.append(Int(stats[j].unsafe_ptr()))
-    compare_host(1, Int(ref.unsafe_ptr()), 3, Int(test.unsafe_ptr()), 3, 10, Int(matching.unsafe_ptr()), addresses)
+    compare_host(1, Int(annot.unsafe_ptr()), 3, Int(test.unsafe_ptr()), 3, 10, Int(matching.unsafe_ptr()), addresses)
     require(stats[0][0] == 2.0 and stats[1][0] == 1.0 and stats[2][0] == 1.0, "tp 2, fp 1, fn 1")
     require(_near(stats[3][0], 2.0 / 3.0, 1e-15) and _near(stats[4][0], 2.0 / 3.0, 1e-15), "sensitivity and +P 2/3")
     require(stats[6][0] == 3.5 and stats[7][0] == -3.5, "timing error: mean |e| 3.5, mean e -3.5")
@@ -530,16 +530,16 @@ def check_ecg_detect_and_correct() raises:
     require(Int(fixed[0]) == truth[3] and fixed[1] == -1, "correct_peaks moved the guess onto the peak")
 
 
-def _cmp_one(ref: List[Int32], test: List[Int32], window: Int) -> Tuple[List[Int32], List[Float64]]:
-    """compare_host on one line: the matching row and the CMP_WORDS statistics."""
-    var matching = List[Int32](length=max(len(ref), 1), fill=Int32(-1))
+def _cmp_one(annot: List[Int32], test: List[Int32], window: Int) -> Tuple[List[Int32], List[Float64]]:
+    """compare_host on one line (`annot` the reference annotation): the matching row and the CMP_WORDS statistics."""
+    var matching = List[Int32](length=max(len(annot), 1), fill=Int32(-1))
     var stats = List[List[Float64]]()
     var addresses = List[Int]()
     for j in range(CMP_WORDS):  # small-loop(the statistics' buffers)
         stats.append(List[Float64](length=1, fill=0.0))
     for j in range(CMP_WORDS):  # small-loop(their addresses)
         addresses.append(Int(stats[j].unsafe_ptr()))
-    compare_host(1, Int(ref.unsafe_ptr()), len(ref), Int(test.unsafe_ptr()), len(test), window,
+    compare_host(1, Int(annot.unsafe_ptr()), len(annot), Int(test.unsafe_ptr()), len(test), window,
                  Int(matching.unsafe_ptr()), addresses)
     var flat = List[Float64]()
     for j in range(CMP_WORDS):  # small-loop(the statistics)
@@ -817,6 +817,14 @@ def check_cox_path() raises:
     require(path2.coef[0] != 0.0 and path2.coef[1] == 0.0 and path2.coef[2] == 0.0,
             "at alpha_max only the unpenalized covariate is in the model")
     _ = len(ones)
+
+
+def check_cox_path_default_tol() raises:
+    """THE PATH AT ITS DEFAULT TOLERANCE, and the refusal of l1_ratio 0 (scikit-survival's words: an l1_ratio of 0
+    has no alpha grid). Six alphas on the same fixed rows as `check_cox_path`; every coefficient is near 0 at
+    alpha_max, the deviance ratio grows and the grid descends. (Lane faults, 2026-12-07: this body sat inside
+    `check_cox_path` after the exact-L1 rewrite (7ec02504ec), redeclaring its locals, a compile error; it is its own
+    check now, its last `cox_path_host` call given `plain` as the rewrite's signature asks.)"""
     var n = 40
     var p = 3
     var x = List[Float64](length=n * p, fill=0.0)
@@ -837,7 +845,7 @@ def check_cox_path() raises:
     spec.n_alphas = 6
     spec.ties = COX_BRESLOW
     var path = cox_path_host(_p(x), _p(t), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
-                             _p(entry), False, n, p, factor, List[Float64](), spec)
+                             _p(entry), False, n, p, factor, List[Float64](), spec, True)
     require(path.r == 6, "six alphas")
     for k in range(p):  # small-loop(p)
         require(abs(path.coef[k]) < 2e-2, "at alpha_max every coefficient is near 0, got " + String(path.coef[k]))
@@ -879,3 +887,4 @@ def run_checks() raises:
     check_ecg_pt_decisions()
     check_ecg_detect_fs_scaling()
     check_cox_path()
+    check_cox_path_default_tol()
