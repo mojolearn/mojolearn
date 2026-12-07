@@ -9,7 +9,7 @@
  *   GCNConv    two forwards on the same edge arrays (the cached graph) give the same bytes; backward(ones) gives
  *              grad_bias_ = the rows' sum of grad_out (n); a different graph changes the output; an edge index
  *              out of range is refused in the door's words (x_cnn/graph_run.mojo:189).
- *   SAGEConv   backward(ones) gives lin_l_grad_bias_ = n; a (3, E) edge index is refused (graph_run.mojo:52).
+ *   SAGEConv   backward(ones) gives lin_l.grad_bias_ = n (Python's dotted sub-layer name, lane nn-graph2); a (3, E) edge index is refused (graph_run.mojo:52).
  *   MoEBlock   forward on the conformance X: every selected expert is in [0, E), the kept routing weights of a
  *              token sum to one (norm_topk_prob); hidden_act='gelu' refused (sequence_moe_native_door.mojo:280).
  *   Embedding  forward gathers the table's rows exactly; backward(ones) gives row i = the count of i in ids and the
@@ -113,9 +113,9 @@ static void nngraph_sage_case(void) {
     nng_backward_ones(f, s, dx);
     float gb[NNG_F];
     int64_t r = 0, c = 0, t = -1;
-    OK(mojolearn_estimator_attribute("SAGEConv", s, "lin_l_grad_bias_", gb, (int64_t)sizeof gb, MOJOLEARN_DTYPE_F32,
+    OK(mojolearn_estimator_attribute("SAGEConv", s, "lin_l.grad_bias_", gb, (int64_t)sizeof gb, MOJOLEARN_DTYPE_F32,
                                      &r, &c, &t));
-    for (int j = 0; j < NNG_F; j++) CHECK(gb[j] == (float)NNG_N, "SAGEConv lin_l_grad_bias_[%d] = %g", j, gb[j]);
+    for (int j = 0; j < NNG_F; j++) CHECK(gb[j] == (float)NNG_N, "SAGEConv lin_l.grad_bias_[%d] = %g", j, gb[j]);
     int64_t three[3 * NNG_E] = {0};
     REFUSED(nng_forward(f, s, three, 3, y), "SAGEConv.forward(edge_index (3, E))");
     EXPECT_TEXT("edge_index must be (2, E)");
