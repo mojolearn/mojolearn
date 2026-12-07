@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "Session",
+      "conformance_verify": {"none": "A Session's results come from a sequence of calls (uploads, operations, a read-back), which the one-call verify lane cannot state (the multi-call form of the NN1 RESULT WIRING gives it one)."},
       "kind": 0,
       "role": "spec",
       "receivers": [],
@@ -272,6 +273,7 @@
     },
     {
       "name": "Program",
+      "conformance_verify": {"none": "A Program is made by a Session's capture of earlier operations, a sequence of calls the one-call verify lane cannot state (the multi-call form of the NN1 RESULT WIRING gives it one)."},
       "kind": 4,
       "role": "spec",
       "receivers": ["Session.run.program", "Session.scan.cell", "Session.checkpoint.segment", "Session.custom_op.forward", "Session.custom_op.backward", "gradcheck.forward", "gradcheck.backward", "gradcheck.expected"],
@@ -309,6 +311,7 @@
     },
     {
       "name": "ImportedProgram",
+      "conformance_verify": {"none": "An ImportedProgram is made by import_model from a model file (lane NN2b), which the core verify fixtures do not hold."},
       "kind": 2,
       "role": "spec",
       "receivers": ["Session.run.program", "Session.scan.cell", "Session.checkpoint.segment"],
@@ -329,6 +332,7 @@
     },
     {
       "name": "GraphIR",
+      "conformance_verify": {"none": "The C path does not make it yet (c_pending: importers.onnx.read, lane NN2b, makes it), so there is no state to digest."},
       "kind": 3,
       "role": "spec",
       "receivers": [],
@@ -345,6 +349,7 @@
     },
     {
       "name": "BatchSource",
+      "conformance_verify": {"none": "A BatchSource opens a directory of batch shards on disk, which the core verify fixtures do not hold."},
       "kind": 1,
       "role": "spec",
       "receivers": ["Program.fit.source", "Program.save_training.source", "Session.load_training.source"],

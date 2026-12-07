@@ -10,6 +10,7 @@
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.nn.gradcheck.v1", "operation": 0, "host": "autograd/session_member.mojo nn1_gradcheck_entry_v1", "device": "autograd/session_member.mojo nn1_gradcheck_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 3},
+      "conformance": {"verify_none": "Its forward and backward are Program states a Session captured, which a function conformance case cannot make (a lane needs the multi-call verify form of the NN1 RESULT WIRING)."},
       "arrays": [
         {"name": "inputs", "role": "input", "dtypes": ["F32", "F64", "F16", "I32", "I64", "U8"], "shape": "[...]", "list": true, "any_rank": true, "pack": {"address": 0}, "doc": "One array per input of the forward program, of its captured rank (an integer array for an input made with Session.ids, which takes no gradient and is not checked)."}
       ],
@@ -62,6 +63,7 @@
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.nn.batch_source_seal.v1", "operation": 0, "host": "autograd/session_member.mojo nn1_seal_entry_v1", "device": "autograd/session_member.mojo nn1_seal_entry_v1", "layout": "descriptor", "addresses": 1, "ints": 1, "floats": 0},
+      "conformance": {"verify_none": "Its one input is a directory of batch shards on disk, which a function conformance case cannot state."},
       "arrays": [],
       "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
       "params": [
