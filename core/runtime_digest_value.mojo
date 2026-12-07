@@ -20,6 +20,8 @@ the adapter from its language's value (the template's one encoder; WIRING W-DIGE
                  key is "__class__" (its class name) then its public fields (Python's `_digest_result_fields`)
   a<k>;          item k of the array list `items` (runtime address 4: core/function_call.mojo's ARRAY LIST, any rank,
                  rank 0 a numpy scalar), described by its dtype, shape and C-order bytes, never copied
+  B<k>;          item k as a BOOL array: lent as uint8 bytes 0 / 1 (the C ABI has no bool dtype), described "|b1"
+                 as numpy's bool dtype.str (leftovers 2026-12-07)
   o<hex>;        any other value (a complex, an object with no fields): its class name's UTF-8 hex; refused by the
                  walk in Python's words when it is reached
 THE WALK is Python's, step for step: a stack of (name, node, level) popped from its end; None inside a container is the
@@ -173,6 +175,9 @@ def _parse(mut nodes: DigestNodes, mut cur: _Cursor, depth: Int) raises -> Int:
                          raw^, 0)
     if c == 97:  # a
         return nodes.add(DIGEST_NODE_ARRAY, List[UInt8](), UInt64(_count(cur)))
+    if c == 66:  # B: a BOOL array (the adapter lends it as U8 bytes 0 / 1), described "|b1" as numpy's dtype.str
+        var marker: List[UInt8] = [1]
+        return nodes.add(DIGEST_NODE_ARRAY, marker^, UInt64(_count(cur)))
     if c == 108 or c == 100:  # l / d
         var n = _count(cur)
         var node = nodes.add(DIGEST_NODE_LIST if c == 108 else DIGEST_NODE_DICT, List[UInt8](), 0)
@@ -311,16 +316,24 @@ struct DigestItems(Movable):
             self.shape.append(dims^)
 
 
-def _array_member(name: String, items: DigestItems, k: Int) raises -> NativeArchiveMember:
+def _array_member(name: String, items: DigestItems, k: Int, boolean: Bool = False) raises -> NativeArchiveMember:
     """An array leaf: numpy's dtype.str, its shape (rank 0: a numpy scalar), its C-order bytes in place (the caller's
-    view, row-major as lent: the call body copied a column-major array once)."""
+    view, row-major as lent: the call body copied a column-major array once). `boolean` (node `B<k>;`): a bool array
+    lent as U8 bytes, described "|b1" as numpy's bool dtype.str (leftovers 2026-12-07, misc-b2 / audit-misc 10: it
+    hashed "|u1" where Python hashes "|b1"); its bytes must be U8 0 / 1."""
     if k < 0 or k >= len(items.address):
         raise Error("ValueError: digest(): the value's structure names array " + String(k) + " of "
             + String(len(items.address)))
     var code = items.dtype[k]
     var word = String("")
     var width = 0
-    if code == MEMBER_F32:
+    if boolean:
+        if code != MEMBER_U8:
+            raise Error("TypeError: digest(): a bool array (node B) is lent as uint8 bytes; array " + String(k)
+                + " has dtype code " + String(code))
+        word = String("|b1")
+        width = 1
+    elif code == MEMBER_F32:
         word = String("<f4")
         width = 4
     elif code == MEMBER_F64:
@@ -441,7 +454,7 @@ def _leaf_member(name: String, nodes: DigestNodes, node: Int, items: DigestItems
     """`_npz_value(name, value, c_order=True)` of one leaf."""
     var k = nodes.kind[node]
     if k == DIGEST_NODE_ARRAY:
-        return _array_member(name, items, Int(nodes.bits[node]))
+        return _array_member(name, items, Int(nodes.bits[node]), len(nodes.text[node]) > 0)
     if k == DIGEST_NODE_BOOL:
         var bytes = List[UInt8](length=1, fill=UInt8(nodes.bits[node]))
         return _one(name, "|b1", 1, bytes^)
