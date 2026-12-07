@@ -274,7 +274,7 @@
       "kind": 2,
       "role": "regressor",
       "python": "bindings/mojolearn/mixedmodels.py",
-      "result_class": {"name": "MixedGLMResults"},
+      "result_class": {"name": "MixedGLMResults", "absent": ["scale", "method", "reml"]},
       "doc": "Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.",
       "signature": ["endog", "exog", "groups", "exog_re", "family", "missing", "*", "device"],
       "words": 29,
