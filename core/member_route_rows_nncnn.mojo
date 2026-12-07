@@ -39,6 +39,13 @@ def nncnn_route_serves(family: Int) -> Bool:
     return family == MEMBER_FAMILY_NN_LAYER
 
 
+@always_inline
+def nncnn_kind_served(kind: Int) -> Bool:
+    """The NN_LAYER kinds these rows route (lane wire-core2: family 64 is asked BY KIND in core/member_route_resolve.mojo
+    `_nn_layer_rows`): Conv2d .. BasicBlock, kinds 0-11. Two compares, once per construction."""
+    return kind >= 0 and kind <= 11
+
+
 def nncnn_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
     if family < 0 or family >= MEMBER_FAMILY_COUNT:
         return "ValueError: mojolearn core: unknown member family " + String(family)

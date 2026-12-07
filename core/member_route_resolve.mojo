@@ -73,7 +73,7 @@ from core.member_abi import MemberPlan, MemberRef
 from core.device_work_lock import device_work_at
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_COUNT,
-    MEMBER_FAMILY_CROSS_VENDOR, member_family_name,
+    MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_LAYER, member_family_name,
 )
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
@@ -187,13 +187,19 @@ from core.member_route_rows_explain import explain_route_serves, explain_route
 from core.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
 # lane P1c: CrossVendor (77)
 from core.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
+# wave 2 (lane wire-core2): NnSequential (63) and NnLayer (64) by kind (nn-cnn 0-11, nn-graph 12, 13, 15, 16, nn2a
+# 14 and 17-21), NnScvi (69)
+from core.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
+from core.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
+from core.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
+from core.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
 #: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).
 #: Gbdt (16) is routed on both columns (core/member_route_rows_p3gbdt.mojo, lane M-GBDT; HostGBDT on the CPU only).
 #: The literal spells P3GBDT_ROUTE_FAMILIES ("Gbdt (16)") and SPLIT_ROUTE_FAMILIES ("Split (57)") out, as the
 #: generator reads this one line; so the second batch's (W2-CAPI: each rows file's *_ROUTE_FAMILIES, numbered).
-comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), Parallel (76), CrossVendor (77)"
+comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), Parallel (76), CrossVendor (77), NnSequential (63), NnLayer (64), NnScvi (69)"
 
 #: `member_route`'s kind when none is named (refused for a kind-dependent family) and when the question names no
 #: estimator (the route check, the family's union capabilities: the kind rule is skipped). The words of
@@ -272,7 +278,44 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return parallel_route_refusal(family, device, mode, vendor)
     if p1c_route_serves(family):
         return p1c_route_refusal(family, device, mode, vendor)
+    # wave 2 (lane wire-core2)
+    if family == MEMBER_FAMILY_NN_LAYER:
+        return _nn_layer_refusal(kind, device, mode, vendor)  # the kind rule: three rows files by kind
+    if nn2a_route_serves(family):
+        return nn2a_route_refusal(family, device, mode, vendor)
+    if nnscvi_route_serves(family):
+        return nnscvi_route_refusal(family, device, mode, vendor)
     return String("")
+
+
+def _nn_layer_rows(kind: Int) -> Int:
+    """THE NN_LAYER KIND SPLIT (lane wire-core2; family 64 is asked BY KIND, one place): 0 lane nn-cnn's rows (kinds
+    0-11), 1 lane nn-graph's (12, 13, 15, 16), 2 lane nn2a's (14, 17-21 and MEMBER_ROUTE_KIND_ANY), -1 none (an unknown
+    kind or MEMBER_ROUTE_KIND_NONE). A few compares, once per construction or route question."""
+    if nncnn_kind_served(kind):
+        return 0
+    if nngraph_route_serves(MEMBER_FAMILY_NN_LAYER, kind):
+        return 1
+    if nn2a_layer_kind_served(kind):
+        return 2
+    return -1
+
+
+def _nn_layer_refusal(kind: Int, device: Int, mode: Int, vendor: Int) -> String:
+    """`member_route_refusal` of family NN_LAYER: the refusal of the kind's rows file, a missing kind in the words of
+    the other kind-dependent families (core/member_route_rows_fam2d.mojo), an unknown kind named."""
+    var rows = _nn_layer_rows(kind)
+    if rows == 0:
+        return nncnn_route_refusal(MEMBER_FAMILY_NN_LAYER, device, mode, vendor)
+    if rows == 1:
+        return nngraph_route_refusal(MEMBER_FAMILY_NN_LAYER, kind, device, mode, vendor)
+    if rows == 2:
+        return nn2a_route_refusal(MEMBER_FAMILY_NN_LAYER, device, mode, vendor)
+    if kind == MEMBER_ROUTE_KIND_NONE:
+        return ("ValueError: mojolearn core: the " + member_family_name(MEMBER_FAMILY_NN_LAYER) + " member family's "
+            + "route depends on the estimator's kind (NEW word 0), and none was given")
+    return ("ValueError: mojolearn core: the " + member_family_name(MEMBER_FAMILY_NN_LAYER) + " member family has no "
+        + "kind " + String(kind))
 
 
 def member_route_serves(family: Int) -> Bool:
@@ -282,7 +325,7 @@ def member_route_serves(family: Int) -> Bool:
             or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
             or fam2f_route_serves(family) or fam2g_route_serves(family) or meta_route_serves(family)
             or p3gbdt_route_serves(family) or split_route_serves(family) or _second_batch_serves(family)
-            or _wave1_serves(family))
+            or _wave1_serves(family) or nn2a_route_serves(family) or nnscvi_route_serves(family))
 
 
 def _wave1_serves(family: Int) -> Bool:
@@ -309,7 +352,8 @@ def member_route_new_kind(family: Int, params: Int, count: Int) -> Int:
     One load, once per construction."""
     if fam2d_route_serves(family):
         return fam2d_new_kind(family, params, count)
-    if fam2e_route_needs_kind(family) and params != 0 and count >= 1:
+    if (fam2e_route_needs_kind(family) or family == MEMBER_FAMILY_NN_LAYER) and params != 0 and count >= 1:
+        # NN_LAYER (lane nn-graph W2, applied by lane wire-core2): NEW word 0 is the layer kind, which picks its rows
         return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)[])
     return MEMBER_ROUTE_KIND_NONE
 
@@ -424,6 +468,20 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(parallel_route(family, device, mode, vendor), kind)
     if p1c_route_serves(family):
         return _with_kind(p1c_route(family, device, mode, vendor), kind)
+    # wave 2 (lane wire-core2): NN_LAYER by kind (`_nn_layer_rows`), then NN_SEQUENTIAL, NN_SCVI
+    if family == MEMBER_FAMILY_NN_LAYER:
+        var rows = _nn_layer_rows(kind)
+        if rows == 0:
+            return _with_kind(nncnn_route(family, device, mode, vendor), kind)
+        if rows == 1:
+            return nngraph_route(family, kind, device, mode, vendor)  # sets plan.kind itself
+        if rows == 2:
+            return _with_kind(nn2a_route(family, device, mode, vendor), kind)
+        raise Error(_nn_layer_refusal(kind, device, mode, vendor))
+    if nn2a_route_serves(family):
+        return _with_kind(nn2a_route(family, device, mode, vendor), kind)
+    if nnscvi_route_serves(family):
+        return _with_kind(nnscvi_route(family, device, mode, vendor), kind)
     return _with_kind(_own_route(family, device, mode, vendor), kind)
 
 

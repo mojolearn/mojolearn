@@ -18,7 +18,7 @@ Cost: a metadata operation, once per state's construction. Serial by nature.
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MemberRef
-from core.member_families import MEMBER_FAMILY_COUNT
+from core.member_families import MEMBER_FAMILY_COUNT, MEMBER_FAMILY_NN_SCVI
 from core.member_route_rule import (
     MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal, member_route_mode_refusal,
     member_route_vendor_refusal,
@@ -26,9 +26,8 @@ from core.member_route_rule import (
 from core.member_route_rows import member_route_row_device
 from autograd.scvi_member import scvi_member_v2
 
-#: NN_SCVI (docs/plans/WIRE_WAVE1_CONTRACT.md A1: reserved 69). The wiring lane adds `MEMBER_FAMILY_NN_SCVI = 69` to
-#: core/member_families.mojo; this row then imports it in place of this constant (WIRING 1).
-comptime NNSCVI_FAMILY = 69
+#: NN_SCVI (docs/plans/WIRE_WAVE1_CONTRACT.md A1: 69), core/member_families.mojo's constant (WIRING 1, lane wire-core2)
+comptime NNSCVI_FAMILY = MEMBER_FAMILY_NN_SCVI
 comptime NNSCVI_ROUTE_FAMILIES = "NnScvi (69)"
 
 

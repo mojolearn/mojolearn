@@ -48,6 +48,15 @@ def nn2a_route_serves(family: Int) -> Bool:
     return family == MEMBER_FAMILY_NN_SEQUENTIAL or family == MEMBER_FAMILY_NN_LAYER
 
 
+@always_inline
+def nn2a_layer_kind_served(kind: Int) -> Bool:
+    """The NN_LAYER kinds these rows route (lane wire-core2: family 64 is asked BY KIND in core/member_route_resolve.mojo
+    `_nn_layer_rows`; nn-cnn's rows own kinds 0-11, nn-graph's 12, 13, 15, 16): LayerNorm (14) and the layer
+    specifications Conv3d .. AFNO2D (17-21), and a question naming no kind (MEMBER_ROUTE_KIND_ANY: the family's union
+    capabilities and refusals). Two compares, once per construction."""
+    return kind == 14 or (kind >= 17 and kind <= 21) or kind == -2
+
+
 def nn2a_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
     """The refusal text of a request these rows cannot route, or "" when they can, in the resolver's order
     (family, device, vendor, mode) and words."""
