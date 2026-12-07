@@ -129,6 +129,8 @@ def diffmap_fit(call: _Call, k: Int, seed: Int, mut embedding: List[Float32],
     the state unfitted before and fitted after (a refusal here leaves it unfitted)."""
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a DiffusionMap member reads X whole: no row or column index")
+    if (call[].flags & MEMBER_X_COO) != 0:
+        return _diffmap_fit_triples(call, k, seed, embedding, eigenvalues)
     if call[].x.home == MEMBER_HOME_DEVICE or not call[].x.dense_host(MEMBER_F32):
         raise Error("TypeError: a DiffusionMap member reads X as a dense host float32 n x n view (or the Python door's"
             + " COO triples, MEMBER_X_COO)")
@@ -161,6 +163,39 @@ def diffmap_fit(call: _Call, k: Int, seed: Int, mut embedding: List[Float32],
     _diffmap_embed(call, Int(room.rows.unsafe_ptr()), Int(room.columns.unsafe_ptr()), Int(room.values.unsafe_ptr()),
                    nnz, n, k, seed, Int(embedding.unsafe_ptr()), Int(eigenvalues.unsafe_ptr()))
     _ = len(room.values)  # the triples are read by the EMBED above: keep them alive past it
+    if fit_output and n * k > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=embedding.unsafe_ptr(), count=n * k)
+    return n
+
+
+#: The C library's sparse layout bit (core/sparse_admit.mojo SPARSE_LAYOUT_BIT), kept in X's dtype word by the host door
+#: with MEMBER_X_COO: the C form of FIT over the caller's stored triples (`_diffmap_fit_triples`), not the Python
+#: door's nothing-kept form.
+comptime DIFFMAP_SPARSE_LAYOUT_BIT = 1024
+
+
+def _diffmap_fit_triples(call: _Call, k: Int, seed: Int, mut embedding: List[Float32],
+                         mut eigenvalues: List[Float32]) raises -> Int:
+    """`diffmap_fit` of a SPARSE connectivity matrix (lane sparse): the C library's descriptor as the stored COO
+    triples (MEMBER_X_COO's four words, in the caller's stored order, as the Python door's `_coo_triples` reads an
+    exact SciPy container; core/member_host_sparse.mojo), so no n x n matrix is made. The square refusal, the door's
+    value refusals (`_diffmap_refuse`) and the same EMBED as the dense form; the state keeps the embedding and the
+    eigenvalues. Once per fit."""
+    var n = call[].x.rows
+    if call[].x.cols != n:
+        raise Error("mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy"
+                    + " sparse matrix, got shape (" + String(n) + ", " + String(call[].x.cols) + ")")
+    var triples = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+    var nnz = triples[3]
+    _diffmap_refuse(triples[2], nnz, n, k)
+    var fit_output = call[].fit_output == MEMBER_OP_TRANSFORM
+    if fit_output and (not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != n or call[].dst.cols != k):
+        raise Error("TypeError: DiffusionMap.fit_transform writes a dense host float32 " + String(n) + " x "
+            + String(k) + " embedding")
+    embedding = List[Float32](unsafe_uninit_length=n * k)
+    eigenvalues = List[Float32](unsafe_uninit_length=k)
+    _diffmap_embed(call, triples[0], triples[1], triples[2], nnz, n, k, seed, Int(embedding.unsafe_ptr()),
+                   Int(eigenvalues.unsafe_ptr()))
     if fit_output and n * k > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=embedding.unsafe_ptr(), count=n * k)
     return n

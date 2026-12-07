@@ -4746,6 +4746,11 @@ def _sc_scale_words(slot: _Slot, call: _Call) -> MutPointer[Float64, MutUntracke
     return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
 
 
+#: The count-data door's refusal of a centred transform of a sparse X, word for word
+#: (bindings/prep_scprep_native_door.mojo:419-420, :436-437).
+comptime _SC_SCALE_SPARSE_CENTER: StaticString = "ValueError: zero_center=True makes a sparse X dense (every zero becomes -mean / std); pass zero_center=False to keep it sparse, or a dense X"
+
+
 def _fit_sc_scale(slot: _Slot, call: _Call) raises:
     """The door's `_scale_fit` program (with `fit_output` TRANSFORM the chained apply: in the caller's arena under
     MEMBER_DST_ARENA, `call.value` the output's word; an output in the image's output region in the caller's
@@ -4759,6 +4764,10 @@ def _fit_sc_scale(slot: _Slot, call: _Call) raises:
     var sx = _ScX(call, d, estimator)
     var w = _sc_scale_words(slot, call)
     var chain = call[].fit_output == MEMBER_OP_TRANSFORM
+    if chain and sx.csr and w[1] != 0.0:
+        # the door's fit_transform refusal (bindings/prep_scprep_native_door.mojo:417-420), before the one program;
+        # lane sparse moved it into core for the C library's CSR X
+        raise Error(_SC_SCALE_SPARSE_CENTER)
     var prog = EncProgram(w[4] != 0.0)
     var plan = _sc_scale_fit_stage(prog, sx.x, chain, w[1] != 0.0, w[2] != 0.0, w[3],
                                    (call[].route.flags & PREP_ROUTE_OUT) != 0)
@@ -4809,6 +4818,8 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
                     + " was fitted with " + String(d))
     var w = _sc_scale_words(slot, call)
     var sx = _ScX(call, d, estimator)
+    if sx.csr and w[1] != 0.0:
+        raise Error(_SC_SCALE_SPARSE_CENTER)  # the door's `_scale_transform` refusal (lane sparse: moved into core)
     var given = (call[].flags & MEMBER_DST_ARENA) != 0
     if not given and call[].dst.rows * call[].dst.cols != sx.count:
         raise Error("ValueError: the output buffer holds " + String(sx.count) + " values")
@@ -6387,7 +6398,22 @@ def _fit_scrublet(slot: _Slot, call: _Call) raises:
         member_unsupported(est, call[].fit_output)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
         raise Error("member ABI: a Scrublet fit reads its whole X (no index, no weights)")
-    _dense(call[].x, "X", est)
+    # A CSR X (MEMBER_X_CSR, lane sparse: the C library's sparse X admitted by core/sparse_admit.mojo, the block's int32
+    # offsets / columns and float32 values): the RUN's CSR form (x_prep/scrublet.mojo `db_total_csr` / `db_row_csr`, the
+    # Python door's `_scrublet_fit` on a CSR); else the dense rows as before
+    var csr = (call[].flags & MEMBER_X_CSR) != 0
+    var x_at = call[].x.data
+    var ptr_at = 0
+    var idx_at = 0
+    var nnz = 0
+    if csr:
+        var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+        ptr_at = block[0]
+        idx_at = block[1]
+        x_at = block[2]
+        nnz = block[3]
+    else:
+        _dense(call[].x, "X", est)
     var n = call[].x.rows
     var genes_all = call[].x.cols
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -6431,7 +6457,7 @@ def _fit_scrublet(slot: _Slot, call: _Call) raises:
     var predicted = List[UInt8](length=n, fill=UInt8(0))
     var thr_word = List[Float32](length=1, fill=Float32(w[8]))
     var above = List[Int32](length=2, fill=Int32(0))
-    var request = ScrubletRequest(call[].x.data, 0, 0, Int(genes.unsafe_ptr()), n, genes_all, 0, False, g, m, seed,
+    var request = ScrubletRequest(x_at, ptr_at, idx_at, Int(genes.unsafe_ptr()), n, genes_all, nnz, csr, g, m, seed,
                                   log_transform, comps, k, k_adj, rho, se_rho, automatic)
     var outputs = ScrubletOutputs(Int(scores.unsafe_ptr()), Int(errors.unsafe_ptr()), Int(zvals.unsafe_ptr()),
                                   Int(pairs.unsafe_ptr()), Int(thr_word.unsafe_ptr()), Int(above.unsafe_ptr()),

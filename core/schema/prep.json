@@ -919,6 +919,7 @@
     },
     {
       "name": "Log1pTransformer",
+      "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 13,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",
@@ -956,6 +957,7 @@
     },
     {
       "name": "ArcsinhTransformer",
+      "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 13,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",
@@ -994,6 +996,7 @@
     },
     {
       "name": "TotalCountNormalizer",
+      "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 14,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",
@@ -1057,6 +1060,7 @@
     },
     {
       "name": "ClippedStandardScaler",
+      "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 15,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",
@@ -1104,6 +1108,7 @@
     },
     {
       "name": "RegressOut",
+      "sparse": {"rule": "kernel", "form": "block"},
       "kind": 16,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",
@@ -1137,6 +1142,7 @@
     },
     {
       "name": "HighlyVariableGenes",
+      "sparse": {"rule": "densify"},
       "kind": 17,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",
@@ -1217,7 +1223,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "self", "sparse": {"rule": "kernel", "form": "block"}},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F32[n,k]"}
       ],
@@ -1363,6 +1369,7 @@
     },
     {
       "name": "Scrublet",
+      "sparse": {"rule": "kernel", "form": "block"},
       "kind": 19,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",

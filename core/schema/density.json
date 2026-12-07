@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "KernelDensity",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/density.py",
