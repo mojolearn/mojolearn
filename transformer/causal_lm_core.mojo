@@ -1207,10 +1207,12 @@ struct CausalScratch(Movable):
     var x_b: List[Float32]
     var hn: List[Float32]
 
-    def __init__(out self, n: Int):
+    def __init__(out self, n: Int, normalize: Bool):
+        # CARE (audit-lm): the normed activations are only written when the model has a final norm; without one the
+        # head reads x directly, so hn is one word (the old core zero-filled n words per call for nothing).
         self.x_a = List[Float32](length=max(n, 1), fill=Float32(0))
         self.x_b = List[Float32](length=max(n, 1), fill=Float32(0))
-        self.hn = List[Float32](length=max(n, 1), fill=Float32(0))
+        self.hn = List[Float32](length=max(n, 1) if normalize else 1, fill=Float32(0))
 
 
 def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: List[Int32], b: Int, l: Int,
@@ -1221,7 +1223,7 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
     var n = b * l
     var d = m.d
     var v = m.v
-    var scratch = CausalScratch(n * d)
+    var scratch = CausalScratch(n * d, m.has_norm)
     var prim = _prim_entry()
     try:
         var no_floats = List[Float64]()
