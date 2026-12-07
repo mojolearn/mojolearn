@@ -644,7 +644,8 @@ def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:
     var code = _hp(word & MEMBER_DTYPE_MASK)
     if code < 0:
         raise Error("TypeError: " + name + ": X must hold numbers")
-    var out = List[Float32](length=max(n * d, 1), fill=Float32(0))
+    # every word is written by the cast (audit-misc: no zero fill first; an empty X keeps one zero word)
+    var out = List[Float32](unsafe_uninit_length=n * d) if n * d > 0 else List[Float32](length=1, fill=Float32(0))
     if n * d > 0:
         _ = admitted_cast_elements(_IntP(unsafe_from_address=call[].arrays)[0], code, Int(out.unsafe_ptr()), HP_F32,
                                    n * d)
@@ -693,7 +694,11 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
     var d = s[].d
     var k = s[].k
     var count = n * d * (d if interactions else 1) * k
-    var phi = List[Float32](length=max(count, 1), fill=Float32(0))
+    # the values are written straight into the RESULT field's bytes (zeroed: the glue adds into them); audit-misc:
+    # they were written into a float32 list, then copied once more into a second buffer per call (n d d k words for
+    # the interactions)
+    var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
+    var phi = _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
     if n > 0:
         if s[].handle > 0:
             var op: Int
@@ -701,17 +706,14 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
                 op = XT_IMPORT_SHAP_INTERACTIONS if interactions else XT_IMPORT_SHAP_VALUES
             else:
                 op = XT_TREE_SHAP_CACHE_INTERACTIONS if interactions else XT_TREE_SHAP_CACHE_VALUES
-            _ = xt_shap_handle_values(s[].glue, op, s[].handle, Int(x.unsafe_ptr()), Int(phi.unsafe_ptr()), n,
+            _ = xt_shap_handle_values(s[].glue, op, s[].handle, Int(x.unsafe_ptr()), Int(phi), n,
                                       s[].slots, s[].width)
         else:
             var words: List[Int] = [n, d, s[].nt, k, s[].nn, s[].slots, s[].width]
             _ = xt_tree_shap_values(s[].glue, s[].forest_words(), Int(s[].scales.unsafe_ptr()),
-                                    Int(s[].cover.unsafe_ptr()), Int(x.unsafe_ptr()), Int(phi.unsafe_ptr()), words,
+                                    Int(s[].cover.unsafe_ptr()), Int(x.unsafe_ptr()), Int(phi), words,
                                     interactions)
     _ = len(x)
-    var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
-    if count > 0:
-        unsafe_memcpy(dest=bytes.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(phi.unsafe_ptr())), count=count * 4)
     var shape: List[Int] = [n, d]
     if interactions:
         shape.append(d)
@@ -762,13 +764,16 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
     var x = _rows(s, call, n)
     var d = s[].d
     var k = s[].k
-    var phi = List[Float64](length=max(n * d * k, 1), fill=0.0)
+    var count = n * d * k
+    # written straight into the RESULT field's bytes (zeroed as before); audit-misc: no second copy per call
+    var bytes = List[UInt8](length=max(count, 1) * 8, fill=UInt8(0))
+    var phi = _F64Words(unsafe_from_address=Int(bytes.unsafe_ptr()))
     if n > 0:
         if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
             raise Error(_NONFINITE)
         var entry = member_state_find(s[].model)
         var plan = entry[].plan.copy()
-        var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi.unsafe_ptr()), n, s[].nb, d, k,
+        var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, xt_fast_switches(s[].glue), MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
         var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s[].operation,
                                Int(x.unsafe_ptr()), n, d, k, s[].parallel, s[].wide, MEMBER_ROUTE_COLUMN_HOST,
@@ -782,10 +787,6 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
         _ = req^
         _ = plan.family  # read by address through the RUN above
     _ = len(x)
-    var count = n * d * k
-    var bytes = List[UInt8](length=max(count, 1) * 8, fill=UInt8(0))
-    if count > 0:
-        unsafe_memcpy(dest=bytes.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(phi.unsafe_ptr())), count=count * 8)
     var shape: List[Int] = [n, d]
     if k > 1:
         shape.append(k)

@@ -334,19 +334,37 @@ def _free(handle: Int):
 def _explicit_folds(handle: Int, sides: MselSides):
     """The carrier's folds given as explicit index lists (the record fields mojolearn_estimator_folds writes, read by
     core/meta_admit.mojo `meta_admit_folds` at the fit): every fold's rows end to end and each fold's end."""
+    _explicit_units(handle, sides.train, sides.test)
+
+
+def _explicit_units(handle: Int, train: List[List[Int64]], test: List[List[Int64]]):
+    """`_explicit_folds` over unit u = (train[u], test[u % len(test)]) for u < len(train): learning_curve's size-major
+    units read each fold's test rows in place (audit-misc: they were copied once per size into the units, then again
+    here), and every list is sized once before its words are written (no growth per row)."""
     try:
         var entry = member_state_find(handle)
         ref record = entry[].record
-        record.fold_train = List[Int64]()
-        record.fold_train_ends = List[Int]()
-        record.fold_test = List[Int64]()
-        record.fold_test_ends = List[Int]()
-        for f in range(len(sides.test)):  # driver-loop: over the folds (their rows, once per call)
-            for i in range(len(sides.train[f])):  # driver-loop: over one fold's train rows
-                record.fold_train.append(sides.train[f][i])
+        var units = len(train)
+        var nf = len(test)
+        var n_train = 0
+        var n_test = 0
+        for u in range(units):  # small-loop(the units: sizes x folds)
+            n_train += len(train[u])
+            n_test += len(test[u % nf]) if nf > 0 else 0
+        record.fold_train = List[Int64](capacity=n_train)
+        record.fold_train_ends = List[Int](capacity=units)
+        record.fold_test = List[Int64](capacity=n_test)
+        record.fold_test_ends = List[Int](capacity=units)
+        if nf == 0:
+            return
+        for u in range(units):  # driver-loop: over the units (their rows, once per call)
+            ref tr = train[u]
+            for i in range(len(tr)):  # driver-loop: over one unit's train rows
+                record.fold_train.append(tr[i])
             record.fold_train_ends.append(len(record.fold_train))
-            for i in range(len(sides.test[f])):  # driver-loop: over one fold's test rows
-                record.fold_test.append(sides.test[f][i])
+            ref te = test[u % nf]
+            for i in range(len(te)):  # driver-loop: over one unit's test rows
+                record.fold_test.append(te[i])
             record.fold_test_ends.append(len(record.fold_test))
     except:
         pass  # a carrier this call just made is live
@@ -359,11 +377,23 @@ def _tool_tail(state: Int, tool: List[Float64]) raises:
 
 
 def _carrier_fit(handle: Int, r: _Request, tool: List[Float64], targets: Int) raises:
+    """`_carrier_fit_sized` with the tool tail as given (no buffer sized by the fit's classes)."""
+    var words = tool.copy()  # the tail's seven words, once per call
+    var unused = List[UInt8]()
+    _carrier_fit_sized(handle, r, words, targets, False, False, unused)
+
+
+def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], targets: Int, sized: Bool, proba: Bool,
+                       mut buffer: List[UInt8]) raises:
     """The carrier's fit through the C fit's core steps (core/member_state_ops.mojo `member_state_fit`: the fit-time
     admission, the member fit, what the fit changed kept in the record), with THE CV TOOLS' tail written on the fit's
     state between the admission (which makes that state) and the member fit (which reads it), and THE TARGETS
     descriptor (`targets`, 0 none) on the call. y is handed as given: a classifier's labels with
-    MEMBER_CLASSES_LABELS (the admission encodes them once), a regressor's targets in their dtype (the fit casts)."""
+    MEMBER_CLASSES_LABELS (the admission encodes them once), a regressor's targets in their dtype (the fit casts).
+    `sized` (cross_val_predict's classifier response other than predict): the RESULT BUFFER's width is the class
+    count THE ADMISSION'S ONE ENCODE found (the door's rule: k for predict_proba or k > 2, else 1), `buffer` made here
+    and the tail's dst / width words (3, 4) set before the tail is written (audit-misc: the entry encoded y a second
+    time, `msel_fn_codes`, only to count its classes before the fit)."""
     var entry = member_state_find(handle)
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -374,6 +404,12 @@ def _carrier_fit(handle: Int, r: _Request, tool: List[Float64], targets: Int) ra
     var y_view = MemberMatrix(r.y, r.n, 1, r.y_dtype) if r.y != 0 else MemberMatrix()
     var classes = MEMBER_CLASSES_LABELS if r.classifier and r.y != 0 else 0
     var meta_fit = meta_admit_renew(entry, y_view, classes, r.n, r.d, keys, values)
+    if sized:
+        var k = meta_fit.classes() if meta_fit.encoded() else 0
+        var width = k if (proba or k > 2) else 1
+        buffer = List[UInt8](length=max(8 * r.n * width, 8), fill=UInt8(0))
+        tool[3] = Float64(Int(buffer.unsafe_ptr()) if r.n > 0 else 0)
+        tool[4] = Float64(width)
     if len(tool) > 0:
         _tool_tail(entry[].state, tool)
     var call = MemberCall(entry[].plan.route, entry[].state)
@@ -636,13 +672,6 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
 # ---------------------------------------------------------------- 2 cross_val_predict
 
 
-def _class_count(r: _Request) raises -> Int:
-    """The fit labels' class count (the label encoder the fit runs, once here: the result buffer's width is decided
-    before the fit, as the door's admission decides it from the fit's labels)."""
-    var held = msel_fn_codes(r.y, r.y_dtype, r.n)
-    return held.m
-
-
 def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`msel_cross_val_predict`: the carrier with a response (its RESULT BUFFER made here), then a classifier's
     predict decoded into its labels."""
@@ -662,25 +691,28 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var width = 1
     var two_d = False
     var integral = False
-    var k = 0
-    if r.classifier and r.y != 0:
-        k = _class_count(r)
+    # a classifier's response other than predict: its width is the class count, which the carrier's fit-time
+    # admission counts in its one encode of y (`_carrier_fit_sized`; audit-misc: no second encode here)
+    var sized = r.classifier and respond != MEMBER_OP_PREDICT
     if respond == MEMBER_OP_PREDICT:
         integral = r.classifier
     elif not r.classifier:
         width = max(member_outputs(member_state_find(r.estimator)[].plan, respond, 1, 1), 1)
         two_d = width > 1 or respond == MEMBER_OP_PREDICT_PROBA
-    else:
-        width = k if (respond == MEMBER_OP_PREDICT_PROBA or k > 2) else 1
-        two_d = width > 1 or respond == MEMBER_OP_PREDICT_PROBA
     var dtype = MEMBER_I64 if integral else MEMBER_F64
-    var buffer = List[UInt8](length=max(8 * n * width, 8), fill=UInt8(0))
-    var dst = Int(buffer.unsafe_ptr()) if n > 0 else 0
+    var buffer = List[UInt8]()
+    if not sized:
+        buffer = List[UInt8](length=max(8 * n * width, 8), fill=UInt8(0))
+    var dst = Int(buffer.unsafe_ptr()) if n > 0 and not sized else 0
+    var tool = _tool(False, respond, False, dst, width, dtype, log)
     # cv None / int with no error_score (cross_val_predict raises every failure, as scikit-learn's)
     var handle = _carrier(r, _cv_value(r.cv), SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raise")), False)
     var fields = List[ResultArray]()
     try:
-        _carrier_fit(handle, r, _tool(False, respond, False, dst, width, dtype, log), 0)
+        _carrier_fit_sized(handle, r, tool, 0, sized, respond == MEMBER_OP_PREDICT_PROBA, buffer)
+        if sized:
+            width = Int(tool[4])
+            two_d = width > 1 or respond == MEMBER_OP_PREDICT_PROBA
         if integral:
             var entry = member_state_find(handle)
             ref labels = entry[].record.labels
@@ -887,19 +919,15 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 order.append(folds.train[fo][Int(perm[i])])
             orders.append(order^)
         _ = arena.base()  # the draws are read through its address above
-    else:
-        for fo in range(nf):  # small-loop(the folds)
-            orders.append(folds.train[fo].copy())
-    var units = MselSides()
-    units.train = msel_size_major(sizes, orders)  # lane misc-a2: the pure step (core/msel_cv_units.mojo)
-    for si in range(len(sizes)):  # driver-loop: over the train sizes
-        for fo in range(nf):  # driver-loop: over the folds (each unit's test rows)
-            units.test.append(folds.test[fo].copy())
+    # lane misc-a2: the pure step (core/msel_cv_units.mojo); unshuffled, the folds' own train rows are the orders,
+    # read in place (audit-misc: they were copied into `orders` first)
+    var unit_train = msel_size_major(sizes, orders) if shuffle else msel_size_major(sizes, folds.train)
     var cv_none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var handle = _carrier(r, cv_none, _error_score(q, f), True)
     var fields = List[ResultArray]()
     try:
-        _explicit_folds(handle, units)
+        # unit si * nf + fo tests on fold fo's rows, read in place (audit-misc: no copy per size)
+        _explicit_units(handle, unit_train, folds.test)
         _carrier_fit(handle, r, _tool(False, -1, False, 0, 1, MEMBER_F64, False), 0)
         var s = _scores(handle, True, False)
         var size_words = List[Int64](capacity=len(sizes))

@@ -48,11 +48,13 @@ def _value(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], na
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
-def _numbers(v: SchemaValue) -> List[Float64]:
-    """An array or a tuple of numbers as its float64 words; anything else: none."""
+def _numbers(var v: SchemaValue) -> List[Float64]:
+    """An array or a tuple of numbers as its float64 words, taken out of `v` by swap (audit-misc: `_value` already
+    copied the value; this was a second copy of every model array); anything else: none."""
+    var out = List[Float64]()
     if v.kind == SCHEMA_VALUE_ARRAY or v.kind == SCHEMA_VALUE_NUMBERS:
-        return v.numbers.copy()
-    return List[Float64]()
+        swap(out, v.numbers)
+    return out^
 
 
 def _is_array(v: SchemaValue) -> Bool:
@@ -96,7 +98,7 @@ def host_forest_new_named(index: Int, e: SchemaEstimator, keys: List[String],
         var v = _value(e, keys, values, array_names[i])
         if not _is_array(v):
             raise Error("TypeError: " + array_names[i] + " must be a native buffer array")
-        arrays.append(_numbers(v))
+        arrays.append(_numbers(v^))
     var features = _positive_int(_value(e, keys, values, "n_features"))
     var trees = _positive_int(_value(e, keys, values, "n_trees"))
     var outputs = _positive_int(_value(e, keys, values, "num_outputs"))
@@ -119,7 +121,7 @@ def host_forest_new_named(index: Int, e: SchemaEstimator, keys: List[String],
             raise Error("TypeError: class labels require a native sequence or array")
         if classes.kind == SCHEMA_VALUE_ARRAY and classes.cols > 0:
             raise Error("forest class labels must be a native vector")
-        labels = _numbers(classes)
+        labels = _numbers(classes^)
         if len(labels) != outputs:
             raise Error("a classifier archive must carry num_outputs classes")
     elif outputs != 1:

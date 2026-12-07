@@ -194,13 +194,17 @@ struct CausalBlock(Copyable, Movable, Defaultable):
     def __init__(out self, address: Int, dtype: Int, rows: Int, cols: Int):
         """A copy of rows x cols elements of `dtype` at `address` (nothing when empty)."""
         var bytes = rows * cols * member_dtype_bytes(dtype)
-        self.data = List[UInt8](length=bytes, fill=UInt8(0))
+        self.data = List[UInt8](unsafe_uninit_length=bytes)  # every byte copied below (audit-misc: no zero fill)
         if bytes > 0:
             unsafe_memcpy(dest=self.data.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](
                 unsafe_from_address=address), count=bytes)
         self.dtype = dtype
         self.rows = rows if bytes > 0 else 0
         self.cols = cols if bytes > 0 else 0
+
+    def address(self) -> Int:
+        """Its bytes' address (a call writes its answer here: `_f64_out`)."""
+        return Int(self.data.unsafe_ptr())
 
     def view(self) -> MemberMatrix:
         if self.rows == 0:
@@ -210,6 +214,18 @@ struct CausalBlock(Copyable, Movable, Defaultable):
 
 def _f64_block(values: List[Float64]) -> CausalBlock:
     return CausalBlock(Int(values.unsafe_ptr()), MEMBER_F64, 1, len(values))
+
+
+def _f64_out(n: Int) -> CausalBlock:
+    """A 1 x n float64 block, zeroed, for a call to write its per-row answer into directly (audit-misc: the answers
+    were written into a list, then copied into the block once more per call); empty for n 0, as `_f64_block`'s."""
+    var out = CausalBlock()
+    out.dtype = MEMBER_F64
+    if n > 0:
+        out.data = List[UInt8](length=n * 8, fill=UInt8(0))
+        out.rows = 1
+        out.cols = n
+    return out^
 
 
 struct CausalSlot(Copyable, Movable, Defaultable):
@@ -557,16 +573,15 @@ def _propensity_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var hi = slot[].params[CAUSAL_W_P_CLIP + 1]
     var fit = propensity_fit(F32P(unsafe_from_address=xp), t.ptr(), n, d, slot[].nested.logit)
     var want = call[].fit_output != 0
-    var p = List[Float64](length=n if want else 0, fill=0.0)
+    var p = _f64_out(n if want else 0)  # the scores written in the RESULT block itself (audit-misc: no copy)
     if want:
-        _scores(call, xp, Int(fit.coef.unsafe_ptr()), n, d, slot[].nested.logit.intercept, lo, hi,
-                Int(p.unsafe_ptr()))
+        _scores(call, xp, Int(fit.coef.unsafe_ptr()), n, d, slot[].nested.logit.intercept, lo, hi, p.address())
     _ = len(held_x)  # read through xp above
     _ = len(held_y)
     _propensity_keep_fit(slot, fit.coef, fit.iterations, d)
     slot[].result = List[CausalBlock]()
     if want:
-        slot[].result.append(_f64_block(p))
+        slot[].result.append(p^)
 
 
 def _propensity_keep_fit(slot: _SlotPtr, coef: List[Float32], iterations: Int, d: Int):
@@ -596,13 +611,13 @@ def _propensity_predict(slot: _SlotPtr, call: _CallPtr) raises:
     var held_x = List[Float32]()
     var xp = _x32(x, held_x)
     var n = x.rows
-    var p = List[Float64](length=n, fill=0.0)
+    var p = _f64_out(n)  # the scores written in the RESULT block itself (audit-misc: no copy per predict)
     _scores(call, xp, Int(coef.unsafe_ptr()), n, d, intercept, slot[].params[CAUSAL_W_P_CLIP],
-            slot[].params[CAUSAL_W_P_CLIP + 1], Int(p.unsafe_ptr()))
+            slot[].params[CAUSAL_W_P_CLIP + 1], p.address())
     _ = len(coef)
     _ = len(held_x)
     slot[].result = List[CausalBlock]()
-    slot[].result.append(_f64_block(p))
+    slot[].result.append(p^)
 
 
 def causal_propensity_spec(state: Int) raises -> Tuple[LogitSpec, Float64, Float64]:
@@ -905,17 +920,20 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _effect_rows_call(call: _CallPtr, ef_kind: Int, xp: Int, d: Int, n: Int, coef: Int, want_mean: Bool,
-                      mut eff: List[Float64], dr: Bool, meta_kind: Int) raises -> Float64:
-    """The effect of each row (and their mean): the host bodies (DRLearner `effect_rows`, the learners'
-    `meta_effect`) or DOP_EFFECT (EF_LINEAR 3 for DRLearner; the meta kinds' own codes)."""
+                      eff: Int, dr: Bool, meta_kind: Int) raises -> Float64:
+    """The effect of each row (and their mean) into the n float64 words at `eff` (the RESULT block's own bytes:
+    audit-misc, was a list then copied into the block per call): the host bodies (DRLearner `effect_rows`, the
+    learners' `meta_effect`) or DOP_EFFECT (EF_LINEAR 3 for DRLearner; the meta kinds' own codes)."""
     var mean = Float64(0.0)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if dr:
-            effect_rows(F32P(unsafe_from_address=xp), F32P(unsafe_from_address=coef), n, d, ptr64(eff))
+            effect_rows(F32P(unsafe_from_address=xp), F32P(unsafe_from_address=coef), n, d,
+                        F64P(unsafe_from_address=eff))
         else:
-            meta_effect(meta_kind, F32P(unsafe_from_address=coef), F32P(unsafe_from_address=xp), d, n, ptr64(eff))
+            meta_effect(meta_kind, F32P(unsafe_from_address=coef), F32P(unsafe_from_address=xp), d, n,
+                        F64P(unsafe_from_address=eff))
         if want_mean:
-            mean = mean_of(ptr64(eff), n)
+            mean = mean_of(F64P(unsafe_from_address=eff), n)
     else:
         var mw = List[Float64](length=1, fill=0.0)
         var rq = Words(DOP_EFFECT)
@@ -925,7 +943,7 @@ def _effect_rows_call(call: _CallPtr, ef_kind: Int, xp: Int, d: Int, n: Int, coe
         rq.put(n)
         rq.put(coef)
         rq.put(1 if want_mean else 0)
-        rq.put(Int(eff.unsafe_ptr()))
+        rq.put(eff)
         rq.put(Int(mw.unsafe_ptr()))
         _run(call, rq)
         mean = mw[0]
@@ -976,8 +994,8 @@ def _dr_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var held_x = List[Float32]()
     var xp = _x32(call[].x, held_x)
     var n = call[].x.rows
-    var eff = List[Float64](length=n, fill=0.0)
-    var mean = _effect_rows_call(call, 3, xp, d, n, Int(coef.unsafe_ptr()), want_mean, eff, True, 0)
+    var eff = _f64_out(n)  # the effects written in the RESULT block itself (audit-misc: no copy per call)
+    var mean = _effect_rows_call(call, 3, xp, d, n, Int(coef.unsafe_ptr()), want_mean, eff.address(), True, 0)
     _ = len(coef)
     _ = len(held_x)
     if want_mean:
@@ -985,7 +1003,7 @@ def _dr_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         _result_scalars(slot, m)
         return
     slot[].result = List[CausalBlock]()
-    slot[].result.append(_f64_block(eff))
+    slot[].result.append(eff^)
 
 
 # ---------------------------------------------------------------- NearestNeighborMatch
@@ -1200,16 +1218,16 @@ def _meta_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var held_x = List[Float32]()
     var xp = _x32(call[].x, held_x)
     var n = call[].x.rows
-    var eff = List[Float64](length=n, fill=0.0)
+    var eff = _f64_out(n)  # the effects written in the RESULT block itself (audit-misc: no copy per call)
     var cp = Int(slot[].blocks[CAUSAL_B_META_COEF].data.unsafe_ptr())
-    var mean = _effect_rows_call(call, mk, xp, d, n, cp, want_mean, eff, False, mk)
+    var mean = _effect_rows_call(call, mk, xp, d, n, cp, want_mean, eff.address(), False, mk)
     _ = len(held_x)
     if want_mean:
         var m: List[Float64] = [mean]
         _result_scalars(slot, m)
         return
     slot[].result = List[CausalBlock]()
-    slot[].result.append(_f64_block(eff))
+    slot[].result.append(eff^)
 
 
 # ---------------------------------------------------------------- EXPORT / IMPORT

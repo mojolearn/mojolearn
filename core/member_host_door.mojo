@@ -1759,6 +1759,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     var grid = len(record.grid_counts) > 0 and plan.family == MEMBER_FAMILY_SPLIT
     if len(keys) == 0 and not second.given() and not wants_result and not defaults and not grid:
         _apply(plan, record, operation, call, record.call_words, second, -1, False)
+        call.result_sink = 0  # audit-misc (sparse2 D): the caller's `result` is not this call's past its return
         return
     # a pending or unavailable method is refused before its keywords are read, as Python's attribute lookup fails
     # before the call's arguments are bound (lane P3-R1-AUDIT: the keywords were checked first); `_apply` skips it
@@ -1811,6 +1812,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         second_in_weights = method.second_in_weights
         second_dtype = method.out_dtypes[1]
     _apply(plan, record, operation, call, options, second, second_dtype, True, second_in_weights)
+    call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     if wants_result:
         _result_exports(plan, call.state, e.methods[m], result)
