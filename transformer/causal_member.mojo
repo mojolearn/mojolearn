@@ -797,21 +797,17 @@ def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
     causal_layer_map_admit(devices, m.n_layers)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if m.kind != NNB_TRANSFORMER:
-            # leftovers (2026-12-07, FOLLOWUPS p1c2): a Mamba layer is placed on its owner as Python's class places it:
-            # its owner's one-device plan, built once here, is bound around each of the layer's calls (the forward and
-            # the typed decode loop; causal_lm_core.mojo `_owner_enter`), so every context its Mamba entries take is
-            # the owner's (core/neural_context.mojo `process_ctx`). Owner 0 binds nothing (the process device).
+            # leftovers (2026-12-07, FOLLOWUPS p1c2): a Mamba layer is placed on its owner as Python's class places it.
+            # The owners are kept once here; a forward or a decode run holds one plan and points it at each layer's
+            # owner with a word compare (leftovers2: causal_lm_core.mojo, core/device_plan.mojo `device_plan_hold`),
+            # so every context its Mamba entries take is the owner's (core/neural_context.mojo `process_ctx`). All
+            # owners 0: nothing kept, nothing held (the process device).
             var off_root = False
             for i in range(len(devices)):  # small-loop(one owner per layer, once per construction)
                 off_root = off_root or devices[i] != 0
-            m.owners = List[List[Int]]()
+            m.owners = List[Int]()
             if off_root:
-                for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
-                    if devices[i] != 0:
-                        var one: List[Int] = [devices[i]]
-                        m.owners.append(one^)
-                    else:
-                        m.owners.append(List[Int]())
+                m.owners = devices.copy()
         else:
             for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
                 m.layers[i].device = devices[i]

@@ -45,7 +45,12 @@ callers not yet moved.
 from std.atomic import Atomic, Ordering
 
 from core.shared_slot import SharedSlot
-from core.device_work_lock import device_work_plan_bind, device_work_plan_unbind
+from core.device_work_lock import (
+    device_work_plan_bind,
+    device_work_plan_unbind,
+    device_work_plan_slot,
+    device_work_plan_root_set,
+)
 from std.ffi import external_call
 from std.os import getenv
 
@@ -315,6 +320,11 @@ def device_plan_enter(devices: List[Int], families: Int = DEVICE_PLAN_WORKER) ra
     """Bind `devices` (rank r runs on physical device `devices[r]`) to the
     calling thread until `device_plan_exit`, for the owner families in
     `families` (DEVICE_PLAN_* bits)."""
+    _plan_bind(devices, families, True)
+
+
+def _plan_bind(devices: List[Int], families: Int, log: Bool) raises:
+    """`device_plan_enter`; `log`: append the plan to the placement log (a held plan does not: it is no driver)."""
     var count = len(devices)
     if count < 1 or count > DEVICE_PLAN_MAX_DEVICES:
         raise Error("ValueError: a device plan names 1.." + String(DEVICE_PLAN_MAX_DEVICES) + " devices, got " + String(count))
@@ -365,7 +375,64 @@ def device_plan_enter(devices: List[Int], families: Int = DEVICE_PLAN_WORKER) ra
     # thread's device work takes its plan root's lock, not device 0's (once per
     # driver call; nothing for a thread with no plan)
     device_work_plan_bind(devices[0])
-    _log_plan(devices)
+    if log:
+        _log_plan(devices)
+
+
+struct DevicePlanHold(Copyable, Movable):
+    """A one-device plan held by the calling thread for a whole run (a generation, a forward) and pointed at one
+    device after another with plain stores (leftovers2, 2026-12-07: ParallelCausalLM's Mamba layers, each on its
+    owner device). Before, each placed layer call entered and left a plan: a slot compare-exchange, a device-work
+    slot compare-exchange, a placement-log append under its spin lock and two slot scans, per layer per token.
+    Python's class ran each layer in its owner's worker process, which bound nothing per call. Now the slot, the
+    table and the device-work root word are resolved once (`device_plan_hold`); `device_plan_retarget` compares one
+    word and, on a change, stores two; nothing is logged (no multi-device driver runs). `slot` -1: nothing held."""
+
+    var slot: Int
+    var table: Int
+    var root_word: Int
+    var device: Int
+
+    def __init__(out self):
+        self.slot = -1
+        self.table = 0
+        self.root_word = 0
+        self.device = -1
+
+
+def device_plan_hold(device: Int) raises -> DevicePlanHold:
+    """Hold a one-device plan on `device` on the calling thread until `device_plan_release`. A thread that already
+    holds a plan is refused (a held plan is retargeted, so it must not be another driver's)."""
+    var hold = DevicePlanHold()
+    if _own_slot() >= 0:
+        raise Error("RuntimeError: a device plan is already bound to this thread; multi-GPU drivers do not nest")
+    var one: List[Int] = [device]
+    _plan_bind(one, DEVICE_PLAN_WORKER, False)
+    hold.slot = _own_slot()
+    hold.table = Int(_plan_table())
+    hold.root_word = device_work_plan_slot()
+    hold.device = device
+    return hold^
+
+
+@always_inline
+def device_plan_retarget(mut hold: DevicePlanHold, device: Int):
+    """Point the held plan at `device` (one compare when it already names it). Only the owning thread reads its
+    slot's ids and its device-work root, between its device calls, so plain stores suffice."""
+    if hold.slot < 0 or hold.device == device:
+        return
+    var table = UnsafePointer[_DevicePlanTable, MutAnyOrigin](unsafe_from_address=hold.table)
+    _words(table[].ids)[hold.slot * DEVICE_PLAN_MAX_DEVICES] = Int64(device)
+    device_work_plan_root_set(hold.root_word, device)
+    hold.device = device
+
+
+def device_plan_release(mut hold: DevicePlanHold) raises:
+    """Release a held plan (nothing when none is held)."""
+    if hold.slot < 0:
+        return
+    hold.slot = -1
+    device_plan_exit()
 
 
 def device_plan_exit() raises:
