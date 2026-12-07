@@ -92,7 +92,7 @@ from transformer.hf_config_plan import hf_plan_for, causal_layer_weights
 from core.py_str_repr import py_str_repr
 from transformer.safetensors_core import (
     StInfo, StFile, StTensor, StCheckpoint, st_file_open, st_file_read, st_read_info, st_checkpoint_open,
-    st_checkpoint_index, st_checkpoint_info, st_checkpoint_read, st_checkpoint_close,
+    st_checkpoint_direct, st_checkpoint_index, st_checkpoint_info, st_checkpoint_read, st_checkpoint_close,
 )
 from transformer.causal_lm_core import (
     CausalCoreModel, CausalCoreState, CausalCoreStream, CausalOptions, CausalTensor, CausalNamed, CausalPlanView,
@@ -928,9 +928,16 @@ def _new(call: _CallPtr) raises:
         slot.path = v.text(0, "path")
         slot.file = st_file_open(slot.path)
     elif kind == LM_CAUSAL_KIND_CHECKPOINT:
-        # Checkpoint.open(path) (C56); the direct Checkpoint(files, weight_map, root) is c_pending in the schema
-        slot.path = v.text(0, "path")
-        slot.checkpoint = st_checkpoint_open(slot.path)
+        if named == 2:
+            # lane parity-nn: the direct Checkpoint(files, weight_map, root): finals [files JSON, weight_map JSON,
+            # root] (NEW word 1 = 2)
+            slot.path = v.text(2, "root")
+            slot.checkpoint = st_checkpoint_direct(_bytes(v.text(0, "files")), _bytes(v.text(1, "weight_map")),
+                                                   slot.path)
+        else:
+            # Checkpoint.open(path) (C56)
+            slot.path = v.text(0, "path")
+            slot.checkpoint = st_checkpoint_open(slot.path)
     elif kind == LM_CAUSAL_KIND_HFCONFIG:
         # HFConfig(data, path=None): finals [data, path]; HFConfig.from_json(path): finals [path] with NEW word 1 = 1
         if named == 1:

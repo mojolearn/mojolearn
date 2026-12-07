@@ -21,7 +21,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the draws run: None on this library's device; every device returns the same values."}
       ],
       "methods": [
-        {"name": "uniform", "op": "TRANSFORM", "query": 0, "inputs": [],
+        {"name": "uniform", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["shape", "low", "high"],
          "params": [
            {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 2}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape; every dimension positive."},
            {"name": "low", "type": "number", "default": 0.0, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Lower bound."},
@@ -31,7 +31,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws in [low, high), row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
          ]},
-        {"name": "normal", "op": "TRANSFORM", "query": 1, "inputs": [],
+        {"name": "normal", "op": "TRANSFORM", "query": 1, "inputs": [], "python_positional": ["shape", "mean", "std"],
          "params": [
            {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 2}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape."},
            {"name": "mean", "type": "number", "default": 0.0, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Mean."},
@@ -41,7 +41,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws (Box-Muller), row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
          ]},
-        {"name": "kaiming_uniform", "op": "TRANSFORM", "query": 2, "inputs": [],
+        {"name": "kaiming_uniform", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["shape", "fan_in", "a"],
          "params": [
            {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 3}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape."},
            {"name": "fan_in", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-in of the layer."},
@@ -51,7 +51,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
          ]},
-        {"name": "xavier_uniform", "op": "TRANSFORM", "query": 3, "inputs": [],
+        {"name": "xavier_uniform", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["shape", "fan_in", "fan_out", "gain"],
          "params": [
            {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 3}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape."},
            {"name": "fan_in", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-in."},
@@ -62,7 +62,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
          ]},
-        {"name": "kaiming_normal", "op": "TRANSFORM", "query": 4, "inputs": [],
+        {"name": "kaiming_normal", "op": "TRANSFORM", "query": 4, "inputs": [], "python_positional": ["shape", "fan_in", "gain"],
          "params": [
            {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 3}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape."},
            {"name": "fan_in", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-in."},
@@ -72,7 +72,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
          ]},
-        {"name": "xavier_normal", "op": "TRANSFORM", "query": 5, "inputs": [],
+        {"name": "xavier_normal", "op": "TRANSFORM", "query": 5, "inputs": [], "python_positional": ["shape", "fan_in", "fan_out", "gain"],
          "params": [
            {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 3}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape."},
            {"name": "fan_in", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-in."},
@@ -83,7 +83,7 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
          ]},
-        {"name": "dropout", "op": "TRANSFORM", "query": 6, "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"},
+        {"name": "dropout", "op": "TRANSFORM", "query": 6, "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "python_positional": ["p", "offset", "stream"],
          "params": [
            {"name": "p", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Drop probability in [0, 1)."},
            {"name": "offset", "type": "number", "default": 0, "truncate": true, "text_read": "int", "pack": {"option": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Element index of x[0] within the stream."},
@@ -99,7 +99,7 @@
            {"name": "scale", "kind": "data", "dtype": "F64", "block": "FAMILY+6", "doc": "key['scale']."}
          ],
          "note": "Python returns (y, key): the C form is the RESULT of y and the key's five fields; dropout_backward takes the key back as a dict."},
-        {"name": "dropout_backward", "op": "TRANSFORM", "query": 7, "inputs": ["X:F32[n,d]"], "input_names": {"X": "dy"},
+        {"name": "dropout_backward", "op": "TRANSFORM", "query": 7, "inputs": ["X:F32[n,d]"], "input_names": {"X": "dy"}, "python_positional": ["key"],
          "params": [
            {"name": "key", "type": "hook", "hook": "training/generator_schema.mojo gen_key_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "TypeError: Generator.dropout_backward: key must be the dict dropout returned", "", "TypeError: Generator.dropout_backward: key must be the dict dropout returned"], "stage": "call", "value": "dict", "doc": "The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}."}
          ],
@@ -113,7 +113,7 @@
            {"name": "counter", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "The next-stream counter."}
          ],
          "note": "Python returns {'seed', 'counter'}: the C form is a RESULT of the same two fields; load_state_dict takes them back."},
-        {"name": "load_state_dict", "op": "TRANSFORM", "query": 9, "inputs": [],
+        {"name": "load_state_dict", "op": "TRANSFORM", "query": 9, "inputs": [], "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "hook", "hook": "training/generator_schema.mojo gen_state_hook", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: Generator.load_state_dict: state must be a dict with 'seed' and 'counter' (as state_dict returns it)", "TypeError: Generator.load_state_dict: state must be a dict with 'seed' and 'counter' (as state_dict returns it)", "TypeError: Generator.load_state_dict: state must be a dict with 'seed' and 'counter' (as state_dict returns it)", "TypeError: Generator.load_state_dict: state must be a dict with 'seed' and 'counter' (as state_dict returns it)", "TypeError: Generator.load_state_dict: state must be a dict with 'seed' and 'counter' (as state_dict returns it)", "", "TypeError: Generator.load_state_dict: state must be a dict with 'seed' and 'counter' (as state_dict returns it)"], "stage": "call", "value": "dict|tuple", "doc": "A state from state_dict: a dict {'seed', 'counter'}, or its two int64 words [seed, counter] (exact for every seed)."}
          ],

@@ -172,6 +172,9 @@ comptime SESSION_Q_PROGRAM_SAVE_CONTROL = 2011
 comptime SESSION_Q_PROGRAM_SAVE_TRAINING = 2012
 comptime SESSION_Q_PROGRAM_SAVE = 2013
 comptime SESSION_Q_PROGRAM_FREE = 2014
+# lane parity-nn: Program.input_shapes / input_kinds / output_shapes / params (the door's program_initialize_owner
+# fields, bindings/autograd_program_owner_pyapi_door.mojo:90-129) as one JSON document (python_attributes_from)
+comptime SESSION_Q_PROGRAM_DESCRIBE = 2021
 comptime SESSION_Q_SOURCE_STATE_DICT = 2100
 comptime SESSION_Q_SOURCE_LOAD_STATE_DICT = 2101
 comptime SESSION_Q_SOURCE_NEXT_RECORDS = 2102
@@ -187,6 +190,11 @@ comptime SESSION_BLOCK_GRAPH_TEXT_FIRST = MEMBER_BLOCK_FAMILY + 1  # + 0 inputs 
 comptime SESSION_BLOCK_GRAPH_TEXT_LAST = MEMBER_BLOCK_FAMILY + 5
 comptime SESSION_BLOCK_SOURCE_N_RECORDS = MEMBER_BLOCK_FAMILY + 10
 comptime SESSION_BLOCK_SOURCE_N_BATCHES = MEMBER_BLOCK_FAMILY + 11
+# lane parity-nn: BatchSource's n_features, max_length, target_width, sealed (Python's attributes, ops.py:4462-4467)
+comptime SESSION_BLOCK_SOURCE_N_FEATURES = MEMBER_BLOCK_FAMILY + 12
+comptime SESSION_BLOCK_SOURCE_MAX_LENGTH = MEMBER_BLOCK_FAMILY + 13
+comptime SESSION_BLOCK_SOURCE_TARGET_WIDTH = MEMBER_BLOCK_FAMILY + 14
+comptime SESSION_BLOCK_SOURCE_SEALED = MEMBER_BLOCK_FAMILY + 15
 comptime SESSION_BLOCK_PROGRAM_LOSS_CURVE = MEMBER_BLOCK_FAMILY + 20
 comptime SESSION_BLOCK_PROGRAM_N_ITER = MEMBER_BLOCK_FAMILY + 21
 
@@ -1698,6 +1706,23 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         # run_dynamic(*arrays, optimize=False, profile=False): dynamic_shapes 2 (compatibility checked at each node)
         _program_execute[E, KIND](s, sid, pid, arrays, 0, arrays.count, True, a.truthy(0), a.truthy(1), True, sink)
         return
+    if query == SESSION_Q_PROGRAM_DESCRIBE:
+        # lane parity-nn: the four descriptor attributes of Python's Program, read in place (no program copy)
+        ref d = s[].programs[s[]._program_index(pid)]
+        var doc = JsonDoc()
+        var root = json_add_object(doc)
+        json_put(doc, root, "input_shapes", _json_shapes(doc, d.in_shapes))
+        json_put(doc, root, "output_shapes", _json_shapes(doc, d.out_shapes))
+        var kinds = json_add_array(doc)
+        for k in range(len(d.in_kinds)):  # driver-loop: over the program's inputs (descriptors, once per read)
+            json_push(doc, kinds, json_add_int(doc, d.in_kinds[k]))
+        json_put(doc, root, "input_kinds", kinds)
+        var handles = json_add_array(doc)
+        for k in range(len(d.params)):  # driver-loop: over the program's parameter handles (once per read)
+            json_push(doc, handles, json_add_int(doc, d.params[k]))
+        json_put(doc, root, "params", handles)
+        sink.put_text("info", _json_text(doc, root))
+        return
     if query == SESSION_Q_PROGRAM_INSPECT:
         # inspect(*, optimize=False) (bindings/autograd_program_pyapi_door.mojo:434), as JSON
         var p = s[].program(pid)
@@ -2266,6 +2291,20 @@ def _session_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].export_words.clear()
         slot[].export_words.append(Int64(slot[].n_records if block == SESSION_BLOCK_SOURCE_N_RECORDS
                                          else slot[].n_batches))
+        call[].dst = MemberMatrix(Int(slot[].export_words.unsafe_ptr()), 1, 1, MEMBER_I64)
+        return
+    if kind == SESSION_KIND_BATCH_SOURCE and block >= SESSION_BLOCK_SOURCE_N_FEATURES and (
+            block <= SESSION_BLOCK_SOURCE_SEALED):
+        # lane parity-nn: n_features (F), max_length, target_width (W), sealed: the words the opening kept
+        var word = slot[].n_features
+        if block == SESSION_BLOCK_SOURCE_MAX_LENGTH:
+            word = slot[].max_length
+        elif block == SESSION_BLOCK_SOURCE_TARGET_WIDTH:
+            word = slot[].target_width
+        elif block == SESSION_BLOCK_SOURCE_SEALED:
+            word = 1 if slot[].spec.sealed else 0
+        slot[].export_words.clear()
+        slot[].export_words.append(Int64(word))
         call[].dst = MemberMatrix(Int(slot[].export_words.unsafe_ptr()), 1, 1, MEMBER_I64)
         return
     if (kind == SESSION_KIND_PROGRAM or kind == SESSION_KIND_IMPORTED) and (

@@ -103,6 +103,8 @@
     {
       "name": "LanguageModelConfig",
       "alias_of": "ByteLanguageModelConfig",
+      "public_alias": true,
+      "modules": ["language_model"],
       "python": "bindings/mojolearn/language_model.py",
       "doc": "Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).",
       "fixed_params": {},
@@ -163,7 +165,7 @@
          "stage": "construct", "value": "str|None", "doc": "Where the trainer runs: None this library's column; another column is refused naming the library that serves it."}
       ],
       "methods": [
-        {"name": "train_step", "op": "TRANSFORM", "query": 1, "inputs": ["X:given[b,l]"],
+        {"name": "train_step", "op": "TRANSFORM", "query": 1, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "outputs": [
            {"name": "loss", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The step's mean cross-entropy (float32, as a float)."},
            {"name": "step", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Completed steps after this one."},
@@ -173,7 +175,7 @@
            {"name": "flat_gradients", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The pre-update gradient, flat (full); empty with 'lean'."}
          ],
          "note": "X: int32 ids (batch, length + 1). One native call (training/byte_lm_trainer_core.mojo `byte_core_step` / `byte_core_stateless_step`). Python's `gradients` dict is flat_gradients split by parameter_registry's offsets."},
-        {"name": "train_steps", "op": "TRANSFORM", "query": 2, "inputs": ["X:given[s,b,l]"],
+        {"name": "train_steps", "op": "TRANSFORM", "query": 2, "inputs": ["X:given[s,b,l]"], "input_names": {"X": "ids"},
          "outputs": [
            {"name": "losses", "kind": "data", "dtype": "F32", "block": "FAMILY+6", "doc": "One loss per step."},
            {"name": "loss", "kind": "data", "dtype": "F64", "block": "FAMILY", "doc": "The last step's loss."},
@@ -184,24 +186,24 @@
            {"name": "flat_gradients", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The last step's gradient (full)."}
          ],
          "note": "X: int32 ids (n_steps, batch, length + 1), rank 3 (x.steps = batch). One native call on a resident trainer (operation 1 with the step count)."},
-        {"name": "evaluate", "op": "SCORE", "query": 3, "inputs": ["X:given[b,l]"], "output": "F64",
+        {"name": "evaluate", "op": "SCORE", "query": 3, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"}, "output": "F64",
          "note": "Mean loss on the ids without changing any state."},
-        {"name": "logits", "op": "TRANSFORM", "query": 4, "inputs": ["X:given[b,l]"],
+        {"name": "logits", "op": "TRANSFORM", "query": 4, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [{"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
            "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"],
            "stage": "call", "value": "list|None", "doc": "Ragged row lengths: row i is real at positions [0, lengths[i]); padding positions get +0.0."}],
          "outputs": [{"name": "logits", "kind": "data", "dtype": "F32", "block": "FAMILY+7", "shape": "member", "doc": "Float32 logits (batch, length, vocab_size)."}],
          "note": "X: integer ids (batch, length), batch in [1, 1024], length in [1, shape.length]. The resident forward (operation 2) or the stateless one (7); no state changes."},
-        {"name": "next_bytes", "op": "TRANSFORM", "query": 5, "inputs": ["X:given[b,l]"],
+        {"name": "next_bytes", "op": "TRANSFORM", "query": 5, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [{"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
            "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"],
            "stage": "call", "value": "list|None", "doc": "Ragged row lengths, as for logits."}],
          "outputs": [{"name": "next", "kind": "data", "dtype": "I64", "block": "FAMILY+8", "doc": "One token id per row (the greedy pick, ties to the lowest id)."}]},
-        {"name": "export_gradients", "op": "TRANSFORM", "query": 6, "inputs": [],
+        {"name": "export_gradients", "op": "TRANSFORM", "query": 6, "inputs": [], "python_positional": ["named"],
          "params": [{"name": "named", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets)."}],
          "outputs": [{"name": "flat_gradients", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The pre-update gradient of the last completed step."}],
          "note": "X is not read."},
-        {"name": "export_state", "op": "TRANSFORM", "query": 7, "inputs": [],
+        {"name": "export_state", "op": "TRANSFORM", "query": 7, "inputs": [], "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
          "outputs": [
            {"name": "state", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+9", "doc": "The state's metadata as canonical JSON (schema, profile, numeric_mode, registry, completed_steps, next_batch_index, config, data_schedule, model_shape)."},
            {"name": "parameters", "kind": "data", "dtype": "F32", "block": "FAMILY+10", "doc": "The flat parameters."},
@@ -210,7 +212,7 @@
            {"name": "flags", "kind": "data", "dtype": "I32", "block": "FAMILY+13", "doc": "Per-tensor flags."}
          ],
          "note": "Python's dict as its metadata text and its four arrays (load_state_dict takes the same). X is not read."},
-        {"name": "state_dict", "op": "TRANSFORM", "query": 7, "inputs": [],
+        {"name": "state_dict", "op": "TRANSFORM", "query": 7, "inputs": [], "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
          "outputs": [
            {"name": "state", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+9", "doc": "The state's metadata as canonical JSON."},
            {"name": "parameters", "kind": "data", "dtype": "F32", "block": "FAMILY+10", "doc": "The flat parameters."},
@@ -231,7 +233,7 @@
          "params": [],
          "outputs": [{"name": "self", "kind": "self"}],
          "note": "lane lm2b: the C form of SmallByteLanguageModelTrainer(parameters={name: tensor}) (Python takes the dict at construction): the state made with parameters=None takes the dict here, once, as the named array block (each tensor under its registry name, float32, its registry shape), before any other call. The door's checks in its order and words (bindings/byte_lm_trainer_native_door.mojo:748-760; training/byte_lm_member.mojo `byte_lm_trainer_load_parameters`). The static parameter_registry(shape) is the function SmallByteLanguageModelTrainer.parameter_registry (core/schema/functions/lm_byte.json)."},
-        {"name": "load_state_dict", "op": "PREDICT", "query": 11, "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+        {"name": "load_state_dict", "op": "PREDICT", "query": 11, "admit": "training/byte_lm_member.mojo byte_lm_member_v2", "python_state_dict": {"text": "state", "arrays": ["parameters", "m", "v", "flags"]},
          "params": [{"name": "state", "type": "ignored", "required": true, "default": null,
            "kind_texts": ["ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields", "ValueError: Byte-LM state has missing or unknown fields"],
            "stage": "call", "value": "str", "doc": "The state's metadata (export_state's `state` text: every field but the four arrays)."}],
@@ -271,6 +273,8 @@
     {
       "name": "LanguageModelTrainer",
       "alias_of": "SmallByteLanguageModelTrainer",
+      "public_alias": true,
+      "modules": ["language_model"],
       "python": "bindings/mojolearn/language_model.py",
       "doc": "FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).",
       "fixed_params": {},
@@ -390,26 +394,26 @@
          "stage": "construct", "value": "int|None", "doc": "Thread count; None means one per physical core."}
       ],
       "methods": [
-        {"name": "logits", "op": "TRANSFORM", "query": 20, "inputs": ["X:given[b,l]"],
+        {"name": "logits", "op": "TRANSFORM", "query": 20, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"], "stage": "call", "value": "list|None", "doc": "Ragged row lengths: padding positions get +0.0."},
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},
            {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ],
          "outputs": [{"name": "logits", "kind": "data", "dtype": "F32", "block": "FAMILY+7", "shape": "member", "doc": "Float32 logits (batch, length, vocab_size)."}]},
-        {"name": "loss_bits", "op": "TRANSFORM", "query": 21, "inputs": ["X:given[b,l]"],
+        {"name": "loss_bits", "op": "TRANSFORM", "query": 21, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},
            {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ],
          "outputs": [{"name": "bits", "kind": "data", "dtype": "I64", "block": "FAMILY+17", "doc": "The float32 loss's IEEE-754 bits."}],
          "note": "X: (shape.batch, shape.length + 1); the last column is only a target and -100 there is ignored."},
-        {"name": "loss", "op": "SCORE", "query": 22, "inputs": ["X:given[b,l]"], "output": "F64",
+        {"name": "loss", "op": "SCORE", "query": 22, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"}, "output": "F64",
          "params": [
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},
            {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ]},
-        {"name": "next_bytes", "op": "TRANSFORM", "query": 23, "inputs": ["X:given[b,l]"],
+        {"name": "next_bytes", "op": "TRANSFORM", "query": 23, "inputs": ["X:given[b,l]"], "input_names": {"X": "ids"},
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"], "stage": "call", "value": "list|None", "doc": "Ragged row lengths, as for logits."},
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},

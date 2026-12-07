@@ -346,6 +346,29 @@ def st_checkpoint_open(path: String) raises -> StCheckpoint:
     return ck^
 
 
+def st_checkpoint_direct(files_raw: List[UInt8], map_raw: List[UInt8], root: String) raises -> StCheckpoint:
+    """Python's direct `Checkpoint(files, weight_map, root)` (bindings/causal_checkpoint_door.mojo
+    `checkpoint_init_binding` :480-496; lane parity-nn): the shard paths as given, the weight map (tensor name ->
+    shard path) as given, the root; nothing is opened here (a shard opens on first use, as for `st_checkpoint_open`).
+    The list and the dict cross the C library as their JSON texts (HFConfig's data rule), parsed once here."""
+    var ck = StCheckpoint()
+    ck.root = root
+    var fdoc = JsonDoc()
+    var files = json_parse(fdoc, files_raw)
+    if fdoc.kind[files] != JSON_ARRAY:
+        raise Error("TypeError: model metadata requires an exact list")
+    for k in range(json_count(fdoc, files)):  # driver-loop: over the shard paths (construction, once)
+        ck.paths.append(_st_string(fdoc, json_item(fdoc, files, k)))
+    var mdoc = JsonDoc()
+    var wm = json_parse(mdoc, map_raw)
+    if mdoc.kind[wm] != JSON_OBJECT:
+        raise Error("TypeError: model metadata requires an exact dictionary")
+    for k in range(json_count(mdoc, wm)):  # driver-loop: over the weight names (construction, once)
+        ck.map_names.append(mdoc.names[wm][k].copy())
+        ck.map_files.append(_st_string(mdoc, json_item(mdoc, wm, k)))
+    return ck^
+
+
 def _st_checkpoint_file(mut ck: StCheckpoint, path: String) raises -> Int:
     """The shard at `path`, opened once and kept (the door's `_checkpoint_file`)."""
     var at = ck.file_of.get(path)

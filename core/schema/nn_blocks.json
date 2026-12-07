@@ -21,18 +21,18 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the block runs: None on this library's device."}
       ],
       "methods": [
-        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]",
+        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: Mamba1Block.forward: state must be a Mamba1State or None", "TypeError: Mamba1Block.forward: state must be a Mamba1State or None", "TypeError: Mamba1Block.forward: state must be a Mamba1State or None", "TypeError: Mamba1Block.forward: state must be a Mamba1State or None", "", "TypeError: Mamba1Block.forward: state must be a Mamba1State or None", "TypeError: Mamba1Block.forward: state must be a Mamba1State or None", "TypeError: Mamba1Block.forward: state must be a Mamba1State or None", ""], "stage": "call", "value": "estimator|None", "doc": "None runs a self-contained prefill from a zero state; a Mamba1State is read and updated in place."},
            {"name": "lengths", "type": "int_list", "default": null, "pack": {"count_tail": 6}, "none_flag_word": 5, "kind_texts": ["neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "", "", "", ""], "element_text": "TypeError: neural block lengths entries must be integers, not bool or float", "stage": "call", "value": "list|tuple|None", "doc": "B lengths in [1, L] for a ragged, right-padded batch; padding outputs are exactly +0.0. Not with state."}
          ],
          "note": "bindings/neural_block_public_door.mojo:1270-1312; Mamba3's door bindings/mamba_public_native_door.mojo:266-298."},
-        {"name": "step", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]",
+        {"name": "step", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: Mamba1Block.step: state must be a Mamba1State", "TypeError: Mamba1Block.step: state must be a Mamba1State", "TypeError: Mamba1Block.step: state must be a Mamba1State", "TypeError: Mamba1Block.step: state must be a Mamba1State", "neural block: state is required for step (a decode step continues a sequence; allocate_state(B) makes the fresh one)", "TypeError: Mamba1Block.step: state must be a Mamba1State", "TypeError: Mamba1Block.step: state must be a Mamba1State", "TypeError: Mamba1Block.step: state must be a Mamba1State", ""], "stage": "call", "value": "estimator", "doc": "The state, updated in place."}
          ],
          "note": "One token per row: x (B, 1, d_model) or (B, d_model)."},
-        {"name": "backward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]", "y:F32[n,t,f]"],
+        {"name": "backward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]", "y:F32[n,t,f]"], "input_names": {"X": "x", "y": "grad_output"},
          "outputs": [
            {"name": "x", "kind": "data", "dtype": "F32", "block": "FAMILY+32", "doc": "Gradient with respect to x."},
            {"name": "norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY+33", "doc": "Gradient."},
@@ -64,7 +64,7 @@
          "outputs": [{"name": "norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
         {"name": "named_parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "The (name, array) pairs of state_dict in its order (the RESULT's field names and values).",
          "outputs": [{"name": "norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
-        {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self",
+        {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "python_positional": ["strict"],
          "arrays": [
            {"name": "norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "extents": ["d_model"], "note": "shape [d_model]"},
            {"name": "in_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "extents": ["2*d_inner", "d_model"], "note": "shape [2*d_inner, d_model]"},
@@ -83,12 +83,12 @@
            {"name": "strict", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Must be True: the block is rebuilt from one complete set of weights."}
          ],
          "note": "bindings/neural_block_public_door.mojo:734-748; shapes and names bindings/causal_lm_construct_door.mojo:690-721. dt_rank = ceil(d_model / 16), d_inner = 2 * d_model."},
-        {"name": "allocate_state", "op": "TRANSFORM", "query": 5, "inputs": [],
+        {"name": "allocate_state", "op": "TRANSFORM", "query": 5, "inputs": [], "python_positional": ["batch_size"],
          "params": [
            {"name": "batch_size", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers"], "stage": "call", "value": "int", "doc": "Number of sequences B."}
          ],
          "outputs": [{"name": "state", "kind": "state", "family": "NN_BLOCK", "kind_name": "Mamba1State", "block": "FAMILY+80", "doc": "A zero Mamba1State."}]},
-        {"name": "decode_session", "op": "TRANSFORM", "query": 6, "inputs": [],
+        {"name": "decode_session", "op": "TRANSFORM", "query": 6, "inputs": [], "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "Mamba1DecodeSession: state is required (allocate_state)", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", ""], "stage": "call", "value": "estimator", "doc": "The state to decode from; held by the session until it closes."}
          ],
@@ -125,16 +125,16 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the block runs: None on this library's device."}
       ],
       "methods": [
-        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]",
+        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: Mamba2Block.forward: state must be a Mamba2State or None", "TypeError: Mamba2Block.forward: state must be a Mamba2State or None", "TypeError: Mamba2Block.forward: state must be a Mamba2State or None", "TypeError: Mamba2Block.forward: state must be a Mamba2State or None", "", "TypeError: Mamba2Block.forward: state must be a Mamba2State or None", "TypeError: Mamba2Block.forward: state must be a Mamba2State or None", "TypeError: Mamba2Block.forward: state must be a Mamba2State or None", ""], "stage": "call", "value": "estimator|None", "doc": "None: a self-contained prefill; a Mamba2State is read and updated in place."},
            {"name": "lengths", "type": "int_list", "default": null, "pack": {"count_tail": 6}, "none_flag_word": 5, "kind_texts": ["neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "", "", "", ""], "element_text": "TypeError: neural block lengths entries must be integers, not bool or float", "stage": "call", "value": "list|tuple|None", "doc": "B lengths in [1, L] for a ragged batch. Not with state."}
          ]},
-        {"name": "step", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]",
+        {"name": "step", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: Mamba2Block.step: state must be a Mamba2State", "TypeError: Mamba2Block.step: state must be a Mamba2State", "TypeError: Mamba2Block.step: state must be a Mamba2State", "TypeError: Mamba2Block.step: state must be a Mamba2State", "neural block: state is required for step (a decode step continues a sequence; allocate_state(B) makes the fresh one)", "TypeError: Mamba2Block.step: state must be a Mamba2State", "TypeError: Mamba2Block.step: state must be a Mamba2State", "TypeError: Mamba2Block.step: state must be a Mamba2State", ""], "stage": "call", "value": "estimator", "doc": "The state, updated in place."}
          ]},
-        {"name": "backward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]", "y:F32[n,t,f]"],
+        {"name": "backward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]", "y:F32[n,t,f]"], "input_names": {"X": "x", "y": "grad_output"},
          "outputs": [
            {"name": "x", "kind": "data", "dtype": "F32", "block": "FAMILY+32", "doc": "Gradient with respect to x."},
            {"name": "block_norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY+33", "doc": "Gradient."},
@@ -161,7 +161,7 @@
          ]},
         {"name": "parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "state_dict's arrays in order.", "outputs": [{"name": "block_norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
         {"name": "named_parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "state_dict's (name, array) pairs in order.", "outputs": [{"name": "block_norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
-        {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self",
+        {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "python_positional": ["strict"],
          "arrays": [
            {"name": "block_norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "extents": ["d_model"], "note": "shape [d_model]"},
            {"name": "in_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "extents": ["2*d_inner+256+nheads", "d_model"], "note": "shape [2*d_inner+256+nheads, d_model]"},
@@ -178,12 +178,12 @@
          "params": [
            {"name": "strict", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Must be True."}
          ]},
-        {"name": "allocate_state", "op": "TRANSFORM", "query": 5, "inputs": [],
+        {"name": "allocate_state", "op": "TRANSFORM", "query": 5, "inputs": [], "python_positional": ["batch_size"],
          "params": [
            {"name": "batch_size", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers"], "stage": "call", "value": "int", "doc": "Number of sequences B."}
          ],
          "outputs": [{"name": "state", "kind": "state", "family": "NN_BLOCK", "kind_name": "Mamba2State", "block": "FAMILY+80", "doc": "A zero Mamba2State."}]},
-        {"name": "decode_session", "op": "TRANSFORM", "query": 6, "inputs": [],
+        {"name": "decode_session", "op": "TRANSFORM", "query": 6, "inputs": [], "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "Mamba2DecodeSession: state is required (allocate_state)", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", ""], "stage": "call", "value": "estimator", "doc": "The state to decode from."}
          ],
@@ -217,16 +217,16 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the block runs: None on this library's device."}
       ],
       "methods": [
-        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]",
+        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: Mamba3Block.forward: state must be a Mamba3State or None", "TypeError: Mamba3Block.forward: state must be a Mamba3State or None", "TypeError: Mamba3Block.forward: state must be a Mamba3State or None", "TypeError: Mamba3Block.forward: state must be a Mamba3State or None", "", "TypeError: Mamba3Block.forward: state must be a Mamba3State or None", "TypeError: Mamba3Block.forward: state must be a Mamba3State or None", "TypeError: Mamba3Block.forward: state must be a Mamba3State or None", ""], "stage": "call", "value": "estimator|None", "doc": "None: a self-contained prefill; a Mamba3State is read and updated in place."},
            {"name": "lengths", "type": "int_list", "default": null, "pack": {"count_tail": 6}, "none_flag_word": 5, "kind_texts": ["neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "", "", "", ""], "element_text": "TypeError: neural block lengths entries must be integers, not bool or float", "stage": "call", "value": "list|tuple|None", "doc": "B lengths in [1, L] for a ragged batch. Not with state."}
          ]},
-        {"name": "step", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]",
+        {"name": "step", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: Mamba3Block.step: state must be a Mamba3State", "TypeError: Mamba3Block.step: state must be a Mamba3State", "TypeError: Mamba3Block.step: state must be a Mamba3State", "TypeError: Mamba3Block.step: state must be a Mamba3State", "Mamba3Block.step: state is required (a decode step continues a sequence; allocate_state(B) makes the fresh one)", "TypeError: Mamba3Block.step: state must be a Mamba3State", "TypeError: Mamba3Block.step: state must be a Mamba3State", "TypeError: Mamba3Block.step: state must be a Mamba3State", ""], "stage": "call", "value": "estimator", "doc": "The state, updated in place."}
          ]},
-        {"name": "backward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]", "y:F32[n,t,f]"],
+        {"name": "backward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]", "y:F32[n,t,f]"], "input_names": {"X": "x", "y": "grad_output"},
          "outputs": [
            {"name": "x", "kind": "data", "dtype": "F32", "block": "FAMILY+32", "doc": "Gradient with respect to x."},
            {"name": "block_norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY+33", "doc": "Gradient."},
@@ -253,7 +253,7 @@
          ]},
         {"name": "parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "state_dict's arrays in order.", "outputs": [{"name": "block_norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
         {"name": "named_parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "state_dict's (name, array) pairs in order.", "outputs": [{"name": "block_norm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
-        {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self",
+        {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "python_positional": ["strict"],
          "arrays": [
            {"name": "block_norm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "extents": ["d_model"], "note": "shape [d_model]"},
            {"name": "in_proj.weight", "role": "input", "dtypes": ["F32"], "rank": [2, 2], "extents": ["d_in_proj", "d_model"], "note": "shape [d_in_proj, d_model]"},
@@ -270,12 +270,12 @@
          "params": [
            {"name": "strict", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Must be True."}
          ]},
-        {"name": "allocate_state", "op": "TRANSFORM", "query": 5, "inputs": [],
+        {"name": "allocate_state", "op": "TRANSFORM", "query": 5, "inputs": [], "python_positional": ["batch_size"],
          "params": [
            {"name": "batch_size", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers"], "stage": "call", "value": "int", "doc": "Number of sequences B."}
          ],
          "outputs": [{"name": "state", "kind": "state", "family": "NN_BLOCK", "kind_name": "Mamba3State", "block": "FAMILY+80", "doc": "A zero Mamba3State."}]},
-        {"name": "decode_session", "op": "TRANSFORM", "query": 6, "inputs": [],
+        {"name": "decode_session", "op": "TRANSFORM", "query": 6, "inputs": [], "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "Mamba3DecodeSession: state is required (allocate_state)", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", ""], "stage": "call", "value": "estimator", "doc": "The state to decode from."}
          ],
@@ -340,16 +340,16 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the block runs: None on this library's device."}
       ],
       "methods": [
-        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]",
+        {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: TransformerBlock.forward: state must be a TransformerState or None", "TypeError: TransformerBlock.forward: state must be a TransformerState or None", "TypeError: TransformerBlock.forward: state must be a TransformerState or None", "TypeError: TransformerBlock.forward: state must be a TransformerState or None", "", "TypeError: TransformerBlock.forward: state must be a TransformerState or None", "TypeError: TransformerBlock.forward: state must be a TransformerState or None", "TypeError: TransformerBlock.forward: state must be a TransformerState or None", ""], "stage": "call", "value": "estimator|None", "doc": "None: a fresh prefill; a TransformerState's cache is read and updated."},
            {"name": "lengths", "type": "int_list", "default": null, "pack": {"count_tail": 6}, "none_flag_word": 5, "kind_texts": ["neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "neural block: lengths must be one-dimensional", "", "", "", ""], "element_text": "TypeError: neural block lengths entries must be integers, not bool or float", "stage": "call", "value": "list|tuple|None", "doc": "B lengths in [1, L] for a ragged batch. Not with state."}
          ]},
-        {"name": "step", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]",
+        {"name": "step", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "borrow", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: TransformerBlock.step: state must be a TransformerState", "TypeError: TransformerBlock.step: state must be a TransformerState", "TypeError: TransformerBlock.step: state must be a TransformerState", "TypeError: TransformerBlock.step: state must be a TransformerState", "neural block: state is required for step (a decode step continues a sequence; allocate_state(B) makes the fresh one)", "TypeError: TransformerBlock.step: state must be a TransformerState", "TypeError: TransformerBlock.step: state must be a TransformerState", "TypeError: TransformerBlock.step: state must be a TransformerState", ""], "stage": "call", "value": "estimator", "doc": "The state, updated in place."}
          ]},
-        {"name": "backward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]", "y:F32[n,t,f]"],
+        {"name": "backward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]", "y:F32[n,t,f]"], "input_names": {"X": "x", "y": "grad_output"},
          "outputs": [
            {"name": "x", "kind": "data", "dtype": "F32", "block": "FAMILY+32", "doc": "Gradient with respect to x."},
            {"name": "input_layernorm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY+33", "doc": "Gradient."},
@@ -388,7 +388,7 @@
          ]},
         {"name": "parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "state_dict's arrays in order (absent optional tensors left out).", "outputs": [{"name": "input_layernorm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
         {"name": "named_parameters", "op": "TRANSFORM", "query": 3, "inputs": [], "note": "state_dict's (name, array) pairs in order.", "outputs": [{"name": "input_layernorm.weight", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "As state_dict."}]},
-        {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self",
+        {"name": "load_state_dict", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "python_positional": ["strict"],
          "arrays": [
            {"name": "input_layernorm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "extents": ["d_model"], "note": "shape [d_model]"},
            {"name": "post_attention_layernorm.weight", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "extents": ["d_model"], "note": "shape [d_model]"},
@@ -417,13 +417,13 @@
            {"name": "strict", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Must be True."}
          ],
          "note": "The presence of each optional tensor must match its option (the member refuses in the door's words, bindings/causal_lm_construct_door.mojo:536-539)."},
-        {"name": "allocate_state", "op": "TRANSFORM", "query": 5, "inputs": [],
+        {"name": "allocate_state", "op": "TRANSFORM", "query": 5, "inputs": [], "python_positional": ["batch_size", "max_tokens"],
          "params": [
            {"name": "batch_size", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers"], "stage": "call", "value": "int", "doc": "Number of sequences."},
            {"name": "max_tokens", "type": "number", "required": true, "default": null, "pack": {"option": 1}, "kind_texts": ["", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers", "TypeError: neural block: batch_size and max_tokens require native integers"], "stage": "call", "value": "int", "doc": "Maximum total positions per sequence."}
          ],
          "outputs": [{"name": "state", "kind": "state", "family": "NN_BLOCK", "kind_name": "TransformerState", "block": "FAMILY+80", "doc": "A zero TransformerState."}]},
-        {"name": "decode_session", "op": "TRANSFORM", "query": 6, "inputs": [],
+        {"name": "decode_session", "op": "TRANSFORM", "query": 6, "inputs": [], "python_positional": ["state"],
          "params": [
            {"name": "state", "type": "estimator", "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 0}, "kind_texts": ["TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TransformerDecodeSession: state is required (allocate_state)", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", ""], "stage": "call", "value": "estimator", "doc": "The state to decode."}
          ],
@@ -456,8 +456,8 @@
         {"name": "state", "type": "estimator", "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 6}, "kind_texts": ["TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "Mamba1DecodeSession: state is required (allocate_state)", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", "TypeError: Mamba1DecodeSession: state must be a Mamba1State", ""], "stage": "construct", "value": "estimator", "doc": "The state to decode from (held by the session)."}
       ],
       "methods": [
-        {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "note": "One token per row: (B, 1, d_model) or (B, d_model); B the session's."},
-        {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "note": "N tokens per row in one call, byte for byte N steps."},
+        {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "One token per row: (B, 1, d_model) or (B, d_model); B the session's."},
+        {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "N tokens per row in one call, byte for byte N steps."},
         {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "note": "Copies the session's state into the state's arrays (Python returns the state)."},
         {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "note": "Reloads the session from the state's arrays (Python returns the state)."},
         {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "note": "Copies the state back and releases the session; closing twice does nothing."}
@@ -477,8 +477,8 @@
         {"name": "state", "type": "estimator", "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 6}, "kind_texts": ["TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "Mamba2DecodeSession: state is required (allocate_state)", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", "TypeError: Mamba2DecodeSession: state must be a Mamba2State", ""], "stage": "construct", "value": "estimator", "doc": "The state to decode from (held by the session)."}
       ],
       "methods": [
-        {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "note": "One token per row."},
-        {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "note": "N tokens per row, byte for byte N steps."},
+        {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "One token per row."},
+        {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "N tokens per row, byte for byte N steps."},
         {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "note": "Copies the session's state into the state's arrays."},
         {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "note": "Reloads the session from the state's arrays."},
         {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "note": "Copies the state back and releases the session."}
@@ -498,8 +498,8 @@
         {"name": "state", "type": "estimator", "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 6}, "kind_texts": ["TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "Mamba3DecodeSession: state is required (allocate_state)", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", "TypeError: Mamba3DecodeSession: state must be a Mamba3State", ""], "stage": "construct", "value": "estimator", "doc": "The state to decode from (held by the session)."}
       ],
       "methods": [
-        {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "note": "One token per row."},
-        {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "note": "N tokens per row, byte for byte N steps."},
+        {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "One token per row."},
+        {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "N tokens per row, byte for byte N steps."},
         {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "note": "Copies the session's state into the state's arrays."},
         {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "note": "Reloads the session from the state's arrays."},
         {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "note": "Copies the state back and releases the session."}
@@ -519,9 +519,9 @@
         {"name": "state", "type": "estimator", "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 6}, "kind_texts": ["TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TransformerDecodeSession: state is required (allocate_state)", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", "TypeError: TransformerDecodeSession: state must be a TransformerState", ""], "stage": "construct", "value": "estimator", "doc": "The state (held by the session)."}
       ],
       "methods": [
-        {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "note": "One token per row; advances cached_tokens."},
-        {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "note": "N tokens per row, byte for byte N steps."},
-        {"name": "forward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "note": "L tokens per row on the session's cache (a prefill or a chunk)."},
+        {"name": "step", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "One token per row; advances cached_tokens."},
+        {"name": "decode", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "N tokens per row, byte for byte N steps."},
+        {"name": "forward", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,t,f]"], "output": "F32[n,t,f]", "input_names": {"X": "x"}, "note": "L tokens per row on the session's cache (a prefill or a chunk)."},
         {"name": "sync_state", "op": "TRANSFORM", "query": 3, "inputs": [], "output": "self", "note": "Copies the session's cache into the state's buffers; the session stays open."},
         {"name": "load_state", "op": "TRANSFORM", "query": 4, "inputs": [], "output": "self", "note": "Reloads the session's cache from the state."},
         {"name": "close", "op": "TRANSFORM", "query": 5, "inputs": [], "output": "self", "note": "Copies the cache back and releases the session; closing twice does nothing."},

@@ -390,7 +390,9 @@
         {"name": "transform", "op": "PREDICT", "query": 2, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [2, 4]}], "params": [], "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "rank": [2, 2]}]},
         {"name": "fit", "op": "PREDICT", "query": 3, "admit": "x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2", "arrays": [{"name": "X", "dtypes": ["F32"], "rank": [0, 8]}, {"name": "y", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [0, 8], "optional": true}], "params": [], "outputs": [{"name": "self", "kind": "self"}]}
       ],
-      "attributes": []
+      "attributes": [
+        {"name": "indices_", "none": true, "shape": "scalar", "dtype": "I32", "doc": "None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices)."}
+      ]
     },
     {
       "name": "AdaptiveMaxPool2d",
