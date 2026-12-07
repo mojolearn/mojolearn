@@ -265,6 +265,10 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return sigspec_route_refusal(family, device, mode, vendor)
     if biomed_route_serves(family):
         return biomed_route_refusal(family, device, mode, vendor)
+    if _own_serves(family):
+        # lane audit-wire: this file's four families have no rule of their own; they answered "" here before the
+        # waves' rows were added below, and still do without walking them
+        return String("")
     # wave 1 (lane wire-core): the rows files that state their own request rule
     if nn2b_route_serves(family):
         return nn2b_route_refusal(family, device, mode, vendor)
@@ -451,6 +455,10 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(signal_spatial_route(family, device, mode, vendor), kind)
     if finance_route_serves(family):
         return _with_kind(finance_route(family, device, mode, vendor), kind)
+    if _own_serves(family):
+        # lane audit-wire: Scaler / KMeans / Linear / Forest took this row after the pass3-b2 rows; the waves' rows
+        # below are not walked for them (four compares instead of sixteen calls per construction)
+        return _with_kind(_own_route(family, device, mode, vendor), kind)
     # wave 1 (lane wire-core; each lane's WIRING lines)
     if nn1_route_serves(family):
         return _with_kind(nn1_route(family, device, mode, vendor), kind)
