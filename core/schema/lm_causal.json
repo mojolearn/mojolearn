@@ -94,7 +94,7 @@
          ],
          "outputs": [{"name": "stream", "kind": "state", "family": "LM_CAUSAL", "kind_name": "GenerationStream", "holds": ["self"], "doc": "A text continuation: read(n) consumes at most n tokens and answers the complete UTF-8 text so far (a new state the caller frees; it holds its model, and its tokenizer through the param's \"keep\")."}]},
         {"name": "resume_generation", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 8, "inputs": [],
-         "arrays": [{"name": "checkpoint", "dtypes": ["U8", "I32", "I64", "F32"], "rank": [0, 4], "variadic": true}], "named": true,
+         "arrays": [{"name": "checkpoint", "dtypes": ["U8", "I32", "I64", "F32"], "rank": [0, 4], "variadic": true}], "named": true, "python_dict_keyword": "checkpoint",
          "params": [{"name": "tokenizer", "type": "estimator", "fitted": "keep", "roles": ["spec"], "family": "LM_CAUSAL", "kinds": ["Tokenizer"], "default": null, "kind_texts": ["TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", "", "TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", "TypeError: tokenizer must be a Tokenizer or None", ""], "stage": "call", "value": "estimator|None", "doc": "The tokenizer of a text checkpoint."}],
          "outputs": [{"name": "stream", "kind": "state", "family": "LM_CAUSAL", "kind_name": "GenerationStream", "holds": ["self"], "doc": "The resumed continuation (a new state the caller frees; it holds its model, and a text checkpoint's tokenizer)."}],
          "note": "lane lm3c: the checkpoint in the PYTHON FORM, its keys a named array block (GenerationStream.state_dict()'s fields: schema, sampling_policy (v2), model, maximum, produced, positions, prompt, current, lengths, finished, text, tokenizer, pending_bytes, options (JSON text), layers.<i>.<attribute>, checksum): a checkpoint made by the Python door resumes here and the reverse (one checksum body: transformer/causal_checkpoint_hash.mojo)."},
@@ -117,7 +117,7 @@
          "arrays": [{"name": "ids", "dtypes": ["I32", "I64"], "rank": 2}],
          "params": [{"name": "method", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "The method to check."}],
          "outputs": [{"name": "none", "kind": "none", "doc": "Refused through the C library, naming the alternative: each column is its own library (load the model in the CPU and the GPU library and compare digest_ and outputs)."}]},
-        {"name": "blocks", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 16, "inputs": [], "python_property_item": true,
+        {"name": "blocks", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 16, "inputs": [], "python_property_item": true, "python_tuple_property": {"count": "n_layers"},
          "params": [{"name": "index", "type": "ignored", "required": true, "kind_texts": ["", "TypeError: tuple indices must be integers or slices, not float", "TypeError: tuple indices must be integers or slices, not bool", "TypeError: tuple indices must be integers or slices, not str", "TypeError: tuple indices must be integers or slices, not NoneType", "TypeError: tuple indices must be integers or slices, not tuple", "TypeError: tuple indices must be integers or slices, not ndarray", "TypeError: tuple indices must be integers or slices, not dict"], "stage": "call", "value": "int", "doc": "The layer (a negative index counts from the end); n_layers gives the count."}],
          "outputs": [{"name": "block", "kind": "state", "family": "NN_BLOCK", "kinds": ["Mamba1Block", "Mamba2Block", "TransformerBlock"], "holds": ["self"], "doc": "The layer's block (an NN_BLOCK state of its kind: forward, step, allocate_state, state_dict, digest_ as the Python block's); made from the layer as the model holds it: a load_state_dict on it does not change the model (CausalLM.load_state_dict does)."}],
          "note": "The property `CausalLM.blocks` (bindings/mojolearn/models/causal_lm.py:185, the door's `causal_lm_blocks` :542-760) item by item: the adapter's `blocks` is the tuple of blocks(i) for i in range(n_layers) (lane lm3c)."}
@@ -241,23 +241,12 @@
       "doc": "A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().",
       "signature": ["files", "weight_map", "root"],
       "conformance_verify": {"none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
-      "words": 1, "fixed": {"0": 3.0}, "methods": [], "attributes": [],
+      "words": 2, "fixed": {"0": 3.0, "1": 2.0},
+      "note": "lane parity-nn: the direct constructor is served (transformer/causal_member.mojo `_new` NEW word 1 = 2, transformer/safetensors_core.mojo `st_checkpoint_direct`: the door's checkpoint_init_binding :480-496, paths and map as given, nothing opened); the list and the dict cross as their JSON texts (HFConfig's data rule: Python's adapter passes json.dumps of them, a change of form). The methods are the class's (Checkpoint.open makes the same state).",
       "params": [
-        {"name": "files", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "list|tuple", "doc": "The shard paths, already resolved."},
-        {"name": "weight_map", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "dict", "doc": "Each tensor name's shard."},
-        {"name": "root", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str", "doc": "The checkpoint directory."}
-      ],
-      "c_pending": "NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)"
-    },
-    {
-      "name": "Checkpoint.open", "kind": 3, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
-      "doc": "Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards.",
-      "signature": ["path"],
-      "constructs": "Checkpoint",
-      "conformance_verify": {"none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
-      "words": 1, "fixed": {"0": 3.0},
-      "params": [
-        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The checkpoint file or directory.", "note": "bindings/causal_checkpoint_door.mojo `checkpoint_open_binding` :499 (`native_path`: os.fspath's words)."}
+        {"name": "files", "type": "ignored", "required": true, "default": null, "json_text": true, "kind_texts": ["TypeError: model metadata requires an exact list", "TypeError: model metadata requires an exact list", "TypeError: model metadata requires an exact list", "", "TypeError: model metadata requires an exact list", "TypeError: model metadata requires an exact list", "TypeError: model metadata requires an exact list", "TypeError: model metadata requires an exact list"], "stage": "construct", "value": "str", "doc": "The shard paths, already resolved: the JSON text of the list (Python's list)."},
+        {"name": "weight_map", "type": "ignored", "required": true, "default": null, "json_text": true, "kind_texts": ["TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary"], "stage": "construct", "value": "str", "doc": "Each tensor name's shard path: the JSON text of the dict (Python's dict)."},
+        {"name": "root", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The checkpoint directory."}
       ],
       "methods": [
         {"name": "names", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [], "params": [],
@@ -280,6 +269,18 @@
       "attributes": [
         {"name": "root", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The directory the checkpoint's files are in."}
       ]
+    },
+    {
+      "name": "Checkpoint.open", "kind": 3, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
+      "doc": "Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards.",
+      "signature": ["path"],
+      "constructs": "Checkpoint",
+      "conformance_verify": {"none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
+      "words": 1, "fixed": {"0": 3.0},
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The checkpoint file or directory.", "note": "bindings/causal_checkpoint_door.mojo `checkpoint_open_binding` :499 (`native_path`: os.fspath's words)."}
+      ],
+      "methods": [], "attributes": []
     },
     {
       "name": "SafetensorsFile", "kind": 4, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
@@ -331,7 +332,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where encoding and decoding run: None on this library's column; every device returns the same ids."}
       ],
       "methods": [
-        {"name": "encode", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [],
+        {"name": "encode", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [], "python_positional": ["text"],
          "arrays": [{"name": "data", "dtypes": ["U8"], "rank": 1, "optional": true, "form_of": "text"}],
          "params": [
            {"name": "text", "type": "ignored", "default": null, "kind_texts": ["TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "", "", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes"], "stage": "call", "value": "str", "doc": "The text (NFC-normalized when the file says so, then UTF-8); a bytes-like text is the `data` array instead (no normalization)."},
