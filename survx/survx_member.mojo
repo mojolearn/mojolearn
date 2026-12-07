@@ -1206,20 +1206,20 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                              Int(risk.unsafe_ptr())]
         var pw: List[Int] = [n, d, n_trees, slots, nodes, outputs]
         _ = entry_ref_call(table, RSF_OP_PREDICT, pa, pw, List[Float64]())
+    # the asked output's buffer becomes the RESULT by swap (lane care-survival: it was copied, n x T words); each
+    # buffer is exactly its output's size whenever that size is positive
+    forest.result = List[Float32]()
     if which == RSF_PREDICT_CHF:
-        forest.result = List[Float32](unsafe_uninit_length=n * t_count)
         if n * t_count > 0:
-            unsafe_memcpy(dest=forest.result.unsafe_ptr(), src=chf.unsafe_ptr(), count=n * t_count)
+            swap(forest.result, chf)
         forest.result_cols = t_count
     elif which == RSF_PREDICT_SURVIVAL:
-        forest.result = List[Float32](unsafe_uninit_length=n * t_count)
         if n * t_count > 0:
-            unsafe_memcpy(dest=forest.result.unsafe_ptr(), src=surv.unsafe_ptr(), count=n * t_count)
+            swap(forest.result, surv)
         forest.result_cols = t_count
     else:
-        forest.result = List[Float32](unsafe_uninit_length=n)
         if n > 0:
-            unsafe_memcpy(dest=forest.result.unsafe_ptr(), src=risk.unsafe_ptr(), count=n)
+            swap(forest.result, risk)
         forest.result_cols = 0
     _ = len(chf)
     _ = len(surv)
