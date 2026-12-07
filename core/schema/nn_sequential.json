@@ -6,7 +6,14 @@
   "estimators": [
     {
       "name": "Sequential",
-      "conformance_verify": {"none": "A Sequential model is built by its layer methods and compile before it can fit, a chain the core verify's one-call lane form cannot describe (lane NN2a WIRING asks for a calls chain); smoke part p3nn2a fits and digests one."},
+      "conformance_skip": "own_smoke",
+      "conformance_verify": {"calls_first": true,
+        "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+                  {"method": "relu"},
+                  {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+                  {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
+        "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0},
+        "note": "lane NN2a W8 (wired by wire-gen2): the layer methods and compile build the model before the fit (calls_first; VerifyLane.calls_first, wire-core), the digest is the fitted state's; the generic conformance case cannot run (conformance_skip own_smoke: smoke part p3nn2a)"},
       "kind": 0,
       "role": "regressor",
       "python": "bindings/mojolearn/_x_sequence_model.py",

@@ -414,7 +414,10 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   # named constructor (SchemaEstimator.constructs), nn3's construction through a method's named array
                   # block (manifest), a class with no fit (misc-a W-PREDICT-ONLY; manifest), Python's results class of
                   # the fitted estimator (misc-b W3, one spelling: G0), C60 the default sparse rule of its X methods
-                  "admit", "receivers", "constructs", "construct_with", "predict_only", "result_class", "sparse"}
+                  "admit", "receivers", "constructs", "construct_with", "predict_only", "result_class", "sparse",
+                  # lane wire-gen2 (nn2a W8): the generic conformance case cannot run (a Sequential model needs its
+                  # layer methods and compile before a fit): "own_smoke", its lane's smoke part covers it
+                  "conformance_skip"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -455,7 +458,13 @@ PARAM_KEYS = {
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md A4, G1): C58 a path text; a method keyword Python takes keyword-only
     # (manifest only; nn1 W7); a BYTES value (lm1: byte strings with NUL, SchemaParam.takes_bytes); a function's text
     # param an adapter json-encodes from a dict / list / bool (misc-b W4; manifest only)
-    "path", "keyword_only", "bytes", "json_text"} | {
+    "path", "keyword_only", "bytes", "json_text",
+    # lane wire-gen2 (lack-a2 W10; manifest only): a FIT keyword whose value travels in the call's ARRAY BLOCK (A3.1b:
+    # GradientBoosting's eval_set / group_id / pairs / pairs_weight / subgroup_id), never as a keyword value; a tuple
+    # value's item count (eval_set's (X, y[, weight]) items under the repeated key)
+    "array_block", "tuple_items",
+    # lane wire-gen2 (nn2a W8, lack-a2 W14 / nn3b (2) are outputs' and attributes' keys: see their key sets)
+    } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}
 # spec 1.99 last rows: allowed ONLY on the params of an estimator with "c_pending" whose "note" names pass 2 (the
@@ -1614,6 +1623,11 @@ def check_wave1_param(e, p, t, where, ctx):
         problem(where, "bytes takes true, on a param taking a list of byte strings (MOJOLEARN_VALUE_BYTES, A3.3)")
     if "json_text" in p and (p["json_text"] is not True or t != "ignored"):
         problem(where, "json_text takes true, on an ignored param (the adapter json-encodes the value once)")
+    # lane wire-gen2 (lack-a2 W10): a fit keyword sent in the array block (A3.1b); tuple_items with it only
+    if "array_block" in p and (p["array_block"] is not True or p.get("stage") != "fit" or not ctx["method"]):
+        problem(where, "array_block takes true, on a fit-stage method keyword (its value travels in the array block)")
+    if "tuple_items" in p and (not p.get("array_block") or not _is_int(p["tuple_items"]) or p["tuple_items"] < 1):
+        problem(where, "tuple_items is the item count of an array_block keyword's tuple value (an int >= 1)")
 
 
 #: every pass-3 reading key (READING_KEYS), each refused on another reading
@@ -4562,6 +4576,12 @@ def manifest_param(p, keyword_only):
         entry["bytes"] = True
     if p.get("json_text"):
         entry["json_text"] = True
+    # lane wire-gen2 (lack-a2 W10): the adapters route this keyword's value into the array block (a tuple's items, or
+    # a list of tuples' items, under the repeated key), never as a keyword value
+    if p.get("array_block"):
+        entry["array_block"] = True
+        if "tuple_items" in p:
+            entry["tuple_items"] = p["tuple_items"]
     return entry
 
 
@@ -5373,6 +5393,11 @@ def skip_reason(e):
         return "c_pending"
     if not e["_routed"]:
         return "unrouted"
+    if "conformance_skip" in e:
+        # lane wire-gen2 (nn2a W8): stated by the schema (only "own_smoke": a lane smoke part covers the class)
+        if e["conformance_skip"] != "own_smoke":
+            raise SchemaError("%s: conformance_skip is \"own_smoke\"" % e.get("name"))
+        return "own_smoke"
     given = set(e.get("conformance_construct") or {})
     missing = any(p.get("required") and p.get("name") not in given for p in e.get("params", []))
     if e.get("role") in NO_FIT_ROLES:
@@ -5557,7 +5582,11 @@ def fit_form_of(e, fit):
 VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit", "fit_keywords", "call", "none", "note",
                # lane wire-gen (nn3 WIRING 5, nn1 W9; WIRE_WAVE1_CONTRACT.md A6 / G4): the lane's own state's C54
                # arrays filled by a rule, a param given the state output of a call on a make, the multi-call form
-               "arrays", "refs_call", "calls"}
+               "arrays", "refs_call", "calls",
+               # lane wire-gen2: p1b2 W-VERIFY (a lane that runs on a GPU column only: IVFIndex's fit builds on a GPU),
+               # nn2a W8 (the "calls" run BEFORE the fit: Sequential's layer methods and compile build the model the
+               # fit trains; the digest is then the fitted state's)
+               "gpu_only", "calls_first"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -5595,10 +5624,11 @@ def _verify_call_make(by_name, cm, n_made, where):
     return copy.deepcopy(cm)
 
 
-def _verify_calls(t, calls, n_made, where):
+def _verify_calls(t, calls, n_made, where, first=False):
     """nn1 W9's multi-call form: [{"on": -1 (the lane's state) or a make, "method": a served method of the state's
     class, "values": [function-case values, or {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case
-    arrays or {"key", "from": "x" | "y" | "codes"}], "as": "$name", "digest": true}], exactly one call digested."""
+    arrays or {"key", "from": "x" | "y" | "codes"}], "as": "$name", "digest": true}], exactly one call digested;
+    `first` (nn2a W8 "calls_first"): the calls build the state before its fit, none is digested."""
     if not isinstance(calls, list) or not calls:
         problem(where, "calls is a nonempty list of {on, method, values, arrays, as, digest}")
         return None
@@ -5623,7 +5653,9 @@ def _verify_calls(t, calls, n_made, where):
             seen.add(c["as"])
         if c.get("digest"):
             digests += 1
-    if digests != 1:
+    if first and digests:
+        problem(where, "calls run before the fit (calls_first) digest nothing: the fitted state is digested")
+    elif not first and digests != 1:
         problem(where, "exactly one call of calls has \"digest\": true")
     return copy.deepcopy(calls)
 #: what a lane's call reads of its fixture (core/verify_types.mojo VERIFY_INPUT_*)
@@ -5849,7 +5881,7 @@ def check_conformance_verify(estimators):
                             call["then_digest"] = c["then_digest"]
         calls = None
         if "calls" in cv:
-            calls = _verify_calls(t, cv["calls"], len(makes), where + " calls")
+            calls = _verify_calls(t, cv["calls"], len(makes), where + " calls", first=cv.get("calls_first") is True)
             if "call" in cv:
                 problem(where, "calls replaces call (nn1 W9: the digested call is the one with \"digest\")")
         if not fit and call is None and calls is None:
@@ -5870,6 +5902,14 @@ def check_conformance_verify(estimators):
                                       for p, v in rc.items()}
         if calls is not None:
             extra["calls"] = calls
+        if "gpu_only" in cv and cv["gpu_only"] is not True:
+            problem(where, "gpu_only takes true (the lane runs on a GPU column only)")
+        if "calls_first" in cv:
+            # nn2a W8: the calls build the state before its fit (no call is digested: the fitted state is)
+            if cv["calls_first"] is not True or calls is None or not fit:
+                problem(where, "calls_first takes true, with \"calls\" and a fit (the calls run before the fit)")
+            else:
+                extra["calls_first"] = True
         fixture = cv.get("fixture", t.get("fixture", "shared") if name != e["name"] else e.get("fixture", "shared"))
         if fixture not in FIXTURES:
             problem(where, "fixture %r (%s)" % (fixture, " | ".join(FIXTURES)))
@@ -5877,7 +5917,7 @@ def check_conformance_verify(estimators):
         e["_verify"] = {
             "estimator": name, "fixture": fixture, "fit_method": fm["name"] if fit else "",
             "fit_form": fit_form_of(t, fm) if fit else "xy", "before_fit": bool(fit and "conformance_before_fit" in t),
-            "gpu_only": "cpu" not in t.get("_devices", ["cpu"]),
+            "gpu_only": cv.get("gpu_only") is True or "cpu" not in t.get("_devices", ["cpu"]),
             "construct": _verify_values(name, construct, where + " construct", t["params"]),
             "refs": _verify_refs(t, cv.get("refs", {}), len(makes), where + " refs"),
             "makes": makes, "grid": grid, "fit_keywords": fit_keywords, "call": call}

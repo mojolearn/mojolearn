@@ -260,9 +260,16 @@ def verify_lane_lines(v, name):
         # nn1 W9 (lane wire-gen): the multi-call form, after the lane's state is made (and fitted when it fits)
         call_lines, digest, _named = calls_lines(v["calls"], v["fixture"], name, len(makes))
         lines += call_lines
-        if digest < 0:
-            raise TableError("%s: a multi-call lane digests one call (\"digest\": true)" % name)
-        lines.append("    lane.digest_call = %d" % digest)
+        if v.get("calls_first"):
+            # lane wire-gen2 (nn2a W8): the calls build the state (Sequential's layer methods, compile) BEFORE its
+            # fit; the lane's digest is the fitted state's (core/verify_types.mojo VerifyLane.calls_first, wire-core)
+            if digest >= 0:
+                raise TableError("%s: calls run before the fit digest nothing" % name)
+            lines.append("    lane.calls_first = True")
+        else:
+            if digest < 0:
+                raise TableError("%s: a multi-call lane digests one call (\"digest\": true)" % name)
+            lines.append("    lane.digest_call = %d" % digest)
     return lines
 
 
