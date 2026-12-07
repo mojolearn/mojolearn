@@ -143,8 +143,10 @@ def _class(t: NfcTables, cp: Int) -> Int:
     return 0
 
 
-def _decompose_into(t: NfcTables, cp: Int, mut dst: List[Int]):
-    """The full canonical decomposition of one code point (recursive; Hangul by arithmetic)."""
+def _decompose_into(t: NfcTables, cp: Int, mut dst: List[Int]) raises:
+    """The full canonical decomposition of one code point (recursive; Hangul by arithmetic). The table's parts are
+    read in place (audit-lm: `Dict.get` returned an Optional COPY of the parts list and the old code copied it once
+    more: two list allocations per decomposable code point of the text)."""
     if cp >= _S_BASE and cp < _S_BASE + _S_COUNT:
         var s = cp - _S_BASE
         dst.append(_L_BASE + s // _N_COUNT)
@@ -156,11 +158,10 @@ def _decompose_into(t: NfcTables, cp: Int, mut dst: List[Int]):
     if cp < 0xC0:
         dst.append(cp)
         return
-    var found = t.decomposition.get(cp)
-    if not found:
+    if cp not in t.decomposition:
         dst.append(cp)
         return
-    var parts = found.value().copy()
+    ref parts = t.decomposition[cp]
     for i in range(len(parts)):  # small-loop(one code point's decomposition: at most a few)
         _decompose_into(t, parts[i], dst)
 

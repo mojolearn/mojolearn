@@ -1207,10 +1207,12 @@ struct CausalScratch(Movable):
     var x_b: List[Float32]
     var hn: List[Float32]
 
-    def __init__(out self, n: Int):
+    def __init__(out self, n: Int, normalize: Bool):
+        # CARE (audit-lm): the normed activations are only written when the model has a final norm; without one the
+        # head reads x directly, so hn is one word (the old core zero-filled n words per call for nothing).
         self.x_a = List[Float32](length=max(n, 1), fill=Float32(0))
         self.x_b = List[Float32](length=max(n, 1), fill=Float32(0))
-        self.hn = List[Float32](length=max(n, 1), fill=Float32(0))
+        self.hn = List[Float32](length=max(n, 1) if normalize else 1, fill=Float32(0))
 
 
 def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: List[Int32], b: Int, l: Int,
@@ -1221,7 +1223,7 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
     var n = b * l
     var d = m.d
     var v = m.v
-    var scratch = CausalScratch(n * d)
+    var scratch = CausalScratch(n * d, m.has_norm)
     var prim = _prim_entry()
     try:
         var no_floats = List[Float64]()
@@ -1957,10 +1959,19 @@ def causal_core_digest(m: CausalCoreModel) raises -> String:
                 _plane_members(members, held_hi, held_lo, held_ex, at + "int15_" + String(j) + "_", rows, cols,
                                hi^, lo^, ex^)
     if m.head_packed:
-        var hi = m.head_hi.copy()
-        var lo = m.head_lo.copy()
-        var ex = m.head_ex.copy()
-        _plane_members(members, held_hi, held_lo, held_ex, String("head_int15_"), m.v, m.d, hi^, lo^, ex^)
+        # the model's own head planes hashed in place (audit-lm: the old code copied all three, V*D words twice and
+        # V words, per digest read; `m` outlives the hash)
+        var rc: List[Int] = [m.v, m.d]
+        var r: List[Int] = [m.v]
+        members.append(NativeArchiveMember(String("head_int15_0"), String("b"), rc.copy(),
+                                           archive_contiguous_strides(rc, 1, False), Int(m.head_hi.unsafe_ptr()),
+                                           m.v * m.d, 1, List[UInt8]()))
+        members.append(NativeArchiveMember(String("head_int15_1"), String("b"), rc.copy(),
+                                           archive_contiguous_strides(rc, 1, False), Int(m.head_lo.unsafe_ptr()),
+                                           m.v * m.d, 1, List[UInt8]()))
+        members.append(NativeArchiveMember(String("head_int15_2"), String("i"), r.copy(),
+                                           archive_contiguous_strides(r, 4, False), Int(m.head_ex.unsafe_ptr()),
+                                           m.v * 4, 4, List[UInt8]()))
     var text = fitted_digest_hex(String("CausalLM"), members)
     _ = len(held_hi)
     _ = len(held_lo)

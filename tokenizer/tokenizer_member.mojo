@@ -889,8 +889,8 @@ def _decode(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var seqs = len(slot[].lengths)
     var nv = slot[].n_ranks + 1
     slot[].bytes.clear()
-    var ids = List[Int]()
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var ids = List[Int]()
         var handle = _bpe(slot)
         var at = 0
         var raw = List[UInt8]()
@@ -917,15 +917,25 @@ def _decode(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     else:
         # the GPU route (`_bpe_decode_gpu`): every sequence's ids in ONE int64 buffer, one device call (the gather, the
         # scan and the copy on the device), the bytes read back once; a bad id answered by its global position
+        # CARE (audit-lm): X's ids widened ONCE straight into the one int64 buffer (the old code converted each
+        # sequence into an Int list and then copied it again into this buffer)
         var all_ids = List[Int64](capacity=n)
+        if n > 0:
+            var dtype = x.dtype & 255
+            if dtype == MEMBER_I64:
+                var p = _I64P(unsafe_from_address=_view_address(x, 8))
+                for k in range(n):  # the door's UNPACK copy into the one int64 buffer
+                    all_ids.append(p[k])
+            elif dtype == MEMBER_I32:
+                var p = _I32P(unsafe_from_address=_view_address(x, 4))
+                for k in range(n):  # the door's UNPACK copy into the one int64 buffer
+                    all_ids.append(Int64(p[k]))
+            else:
+                raise Error("TypeError: tokenizer ids require a native integer buffer")
         var offs = List[Int64](length=seqs + 1, fill=Int64(0))
         var at = 0
-        for s in range(seqs):  # driver-loop: over the caller's sequences (admission into one buffer)
-            var m = Int(slot[].lengths[s])
-            _ids_of(x, at, m, ids)
-            for k in range(m):  # the door's UNPACK copy into the one int64 buffer
-                all_ids.append(Int64(ids[k]))
-            at += m
+        for s in range(seqs):  # driver-loop: over the caller's sequences (their offsets in the one buffer)
+            at += Int(slot[].lengths[s])
             offs[s + 1] = Int64(at)
         var handle = _bpe(slot)
         var cap = n * max(handle[].max_token_bytes, String(GPT2_ENDOFTEXT).byte_length())
@@ -950,8 +960,11 @@ def _decode(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 utf8_decode_into(Int(out.unsafe_ptr()) + done, m, policy, slot[].bytes)
                 slot[].lengths[s] = Int64(len(slot[].bytes) - before)
             else:
-                for k in range(m):  # the publication copy of one sequence's bytes
-                    slot[].bytes.append(out[done + k])
+                # one block copy of the sequence's bytes (the old code appended byte by byte)
+                var before = len(slot[].bytes)
+                slot[].bytes.resize(before + m, UInt8(0))
+                if m > 0:
+                    unsafe_memcpy(dest=slot[].bytes.unsafe_ptr() + before, src=out.unsafe_ptr() + done, count=m)
                 slot[].lengths[s] = Int64(m)
             done += m
         _ = len(all_ids)
