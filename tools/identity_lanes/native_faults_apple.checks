@@ -1,0 +1,18 @@
+# The Apple-GPU-only native fault arms (lane faults, 2026-12-07): faults in code only the Apple GPU column runs, so a
+# run on NVIDIA or AMD could never catch them. Same row format and runner as native_faults.checks, run on the laptop's
+# Apple GPU only, one job at a time:
+#   bash tools/compile_slot.sh python3 tools/algos_lane_check.py --native-faults tools/identity_lanes/native_faults_apple.checks --column gpu --jobs 1
+# No fragment owns this file (lane_select credits it nothing).
+
+# faults-linalg-matmul-int8-flat-gpu: gemm/checks/gemm_lowbit.mojo:503 (the flat int8 plan's dequant exponent + 1);
+# names: linalg.matmul_int8. INT8_MMA_ENABLED (gemm_lowbit.mojo:111) is False only on the Apple GPU
+# (checks/kernel_matrix.mojo), so only there does identical_gemm_int8_into take the flat plan; the existing case of
+# linalg_device_arrays_gpu.mojo (m 5, n 4, k 19: matmul_int8 device == host column) then moves.
+# C smoke: function_conformance matmul_int8 row (GPU library on Apple).
+checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_int8_flat_gpu.patch	# column: gpu
+
+# faults-linalg_fast-bf16-operand-ulp: gemm/afn_apple_fast.mojo:203 _afn_widen uint16 branch (each bf16 operand one bf16
+# ulp up); names: linalg_fast.matmul_bf16; the Apple fast GPU build only (AFN_GEMM_BF16_MMA). RUN OWED: the row needs
+# the build `fast` defines in place of the identical ones (NC_DEFINES; native_flags in algos_lane_check.py).
+# C smoke: function_conformance_f3a.json FC124 is the CPU-column refusal only; does not catch.
+checks/native_tests/bf16_linalg.mojo	gemm/sabotage/lfast_bf16_operand_ulp_gpu.patch	# column: gpu

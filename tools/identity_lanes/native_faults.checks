@@ -186,17 +186,17 @@ checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/ls_device_
 # C smoke: function_conformance.json / function_conformance_f3b.json (not caught)
 checks/native_tests/oracle_fft.mojo	x_fft/sabotage/twiddle_inverse.patch
 # faults-fft-herm-scatter-device: x_fft/device/fft_device.mojo:315 fft_herm_scatter_kernel scaled == 0; irfft, hfft where scaled (GPU column)
-checks/native_tests/x_fft_check.mojo	x_fft/sabotage/herm_scatter_device_scale.patch
+checks/native_tests/x_fft_check.mojo	x_fft/sabotage/herm_scatter_device_scale.patch	# column: gpu
 # faults-fft-freq: x_fft/fft_body.mojo:425 fft_freq_point k+1; fftfreq, rfftfreq (both columns)
 # C smoke: function_conformance.json (not caught)
 checks/native_tests/oracle_fft.mojo	x_fft/sabotage/freq_k_shift.patch
 # faults-fft-freq-device: x_fft/device/fft_device.mojo:222 fft_freq_kernel positive-1; fftfreq, rfftfreq (GPU column; x_fft_check on the GPU build)
-checks/native_tests/x_fft_check.mojo	x_fft/sabotage/freq_device_positive.patch
+checks/native_tests/x_fft_check.mojo	x_fft/sabotage/freq_device_positive.patch	# column: gpu
 # faults-fft-sht-inverse: x_fft/fft_body.mojo:502 sht_inverse_point reads conj(a_lm); InverseRealSHT (both columns)
 # C smoke: smoke_p3sigspec.h spherical harmonic transforms part (fixture compare: also caught)
 checks/native_tests/oracle_sht.mojo	x_fft/sabotage/sht_inverse_conj.patch
 # faults-fft-sht-inverse-device: x_fft/device/fft_device.mojo:356 sht_inverse_kernel lmax-1; InverseRealSHT (GPU column; x_fft_check on the GPU build)
-checks/native_tests/x_fft_check.mojo	x_fft/sabotage/sht_inverse_device_lmax.patch
+checks/native_tests/x_fft_check.mojo	x_fft/sabotage/sht_inverse_device_lmax.patch	# column: gpu
 
 # ---- g4-forecast-state (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g4-forecast-state.md)
 # faults-tsa-stl-ma-window: sequence/stl.mojo:146 stl_ma drops x[m + 1] for x[m]; covers STL (both columns, shared op_stl)
@@ -219,7 +219,7 @@ checks/native_tests/bayes_check.mojo	bayes/sabotage/hmc_num_steps.patch
 checks/native_tests/bayes_check.mojo	bayes/sabotage/nuts_momentum_scale.patch
 # faults-bayes-diag-chains: bayes/diag_device.mojo:32 m - 1 chains; rhat, ess, mcse, summary (GPU column only)
 # C smoke: function_conformance_f6b.json exact values (would catch on a GPU library)
-checks/native_tests/bayes_check.mojo	bayes/sabotage/diag_device_chains.patch
+checks/native_tests/bayes_check.mojo	bayes/sabotage/diag_device_chains.patch	# column: gpu
 # faults-randstreams-halton-digit: randstreams/qmc.mojo:270 digit (x + 1) % b; Halton; both columns
 # C smoke: smoke_p3rand.h p3r_streams Halton.oracle d3 (exact, would catch)
 checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/halton_radical_shift.patch
@@ -227,10 +227,10 @@ checks/native_tests/oracle_randstreams.mojo	randstreams/sabotage/halton_radical_
 # NO DEVICE DRIVER: randstreams device column (existing fill_device_first, qmc_device_first): both randstreams drivers are native-check cpu
 # faults-x_neighbors-cc-count-host: x_neighbors/iter_host.mojo:144 count + 2; connected_components (CPU column)
 # C smoke: function_conformance_graph.json connected_components n_components (would catch)
-x_neighbors/checks/graph_check.mojo	x_neighbors/sabotage/cc_count_host.patch
+x_neighbors/checks/graph_check.mojo	x_neighbors/sabotage/cc_count_host.patch	# column: cpu
 # faults-x_neighbors-cc-root-rank-device: x_neighbors/iter_device.mojo:550 inclusive root rank; connected_components (GPU column)
 # C smoke: function_conformance_graph.json connected_components labels (would catch)
-x_neighbors/checks/graph_check.mojo	x_neighbors/sabotage/cc_root_rank_device.patch
+x_neighbors/checks/graph_check.mojo	x_neighbors/sabotage/cc_root_rank_device.patch	# column: gpu
 # faults-x_neighbors-cooccur-score: x_neighbors/spatial_nhood.mojo:459 divides by p(a) twice; co_occurrence (both columns)
 # C smoke: function_conformance_graph.json co_occurrence (one cluster, would NOT catch)
 checks/native_tests/x_neighbors_spatial_stats_check.mojo	x_neighbors/sabotage/cooccur_score_pb.patch
@@ -249,7 +249,7 @@ checks/native_tests/image_resample.mojo	image/sabotage/gather_weight.patch
 checks/native_tests/oracle_image.mojo	image/sabotage/prefilter_forward.patch
 # faults-medimg-demons-coords-gpu: medimg/reg_device.mojo:388 medimg_demons_device maps voxels with d1 / d2 swapped (device column only)
 # covers demons_registration (device column gap); GPU build of the driver: test_demons_self device-vs-host words and the zero field; C smoke: no (demons case is a refusal)
-checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_coords_gpu.patch
+checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_coords_gpu.patch	# column: gpu
 
 # ---- g5-metrics-stats (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g5-metrics-stats.md)
 # g5-metrics-stats (sub-lane of lane faults, 2026-12-06). Every row: a native driver with `def main`, TAB, the patch.
@@ -304,23 +304,23 @@ checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/rank_curve_a
 # faults-metrics-ct-cell-count: x_metrics/contingency.mojo:125; contingency_matrix, pair_confusion_matrix, normalized_mutual_info_score, adjusted_mutual_info_score (the driver compares NMI / AMI); C smoke: replay_case contingency_matrix / pair_confusion_matrix / NMI / AMI
 checks/native_tests/metrics_scorer_builders.mojo	x_metrics/sabotage/ct_cell_count.patch
 # faults-metrics-prf-device-tp: metrics/impl/classification.mojo:126 (GPU column only); precision_score, recall_score, f1_score default (average='binary') on the cluster table; C smoke: replay_case of the three on a GPU build
-metrics/checks/classification_metrics_check.mojo	metrics/sabotage/prf_device_tp.patch
+metrics/checks/classification_metrics_check.mojo	metrics/sabotage/prf_device_tp.patch	# column: gpu
 # faults-metrics-confusion-device-count: metrics/impl/classification.mojo:58 (GPU column only); confusion_matrix unweighted, normalize None; C smoke: replay_case confusion_matrix on a GPU build
-metrics/checks/classification_metrics_check.mojo	metrics/sabotage/confusion_device_count.patch
-checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/confusion_device_count.patch
+metrics/checks/classification_metrics_check.mojo	metrics/sabotage/confusion_device_count.patch	# column: gpu
+checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/confusion_device_count.patch	# column: gpu
 # faults-metrics-prf-host-tp: metrics/host/classification_oracle.mojo:485 (CPU column only); precision_score, recall_score, f1_score default; caught on a GPU box only (the driver is native-check: gpu, the host oracle is its reference); C smoke: replay_case of the three on the CPU column
 checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/prf_host_tp.patch
 # faults-metrics-ranking-host-auc: metrics/host/classification_oracle.mojo:598 (CPU column only); roc_auc_score default binary; C smoke: replay_case roc_auc_score (binary case)
-checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_host_auc.patch
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_host_auc.patch	# column: cpu
 # faults-metrics-ranking-host-pr-precision: metrics/host/classification_oracle.mojo:579 (CPU column only); precision_recall_curve default; C smoke: replay_case precision_recall_curve
-checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_host_pr_precision.patch
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_host_pr_precision.patch	# column: cpu
 # faults-metrics-ranking-device-auc: metrics/impl/binary_ranking.mojo:187 (GPU column only); roc_auc_score default binary
-checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_device_auc.patch
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_device_auc.patch	# column: gpu
 # faults-metrics-ranking-device-pr-precision: metrics/impl/binary_ranking.mojo:98 (GPU column only); precision_recall_curve default
-checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_device_pr_precision.patch
+checks/native_tests/metrics_selection_host_p2.mojo	metrics/sabotage/ranking_device_pr_precision.patch	# column: gpu
 # faults-metrics-trust-device-rank: metrics/impl/stats/detail/trustworthiness_score.mojo:178 (GPU column only); trustworthiness; C smoke: replay_case trustworthiness on a GPU build
-checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/trust_device_rank.patch
-metrics/checks/trustworthiness_check.mojo	metrics/sabotage/trust_device_rank.patch
+checks/native_tests/metric_label_pairs_resident.mojo	metrics/sabotage/trust_device_rank.patch	# column: gpu
+metrics/checks/trustworthiness_check.mojo	metrics/sabotage/trust_device_rank.patch	# column: gpu
 # faults-ensemble-vote-soft-weight: xtrees/trees_meta_vote_run.mojo:296 (both columns: the RUN serves either glue image); VotingClassifier (soft predict / predict_proba); C smoke: capi/tests/smoke_*.h Voting case if any (see .md)
 checks/native_tests/trees_meta_vote.mojo	ensemble/sabotage/vote_soft_weight.patch
 # faults-ensemble-vote-regress-weight: xtrees/trees_meta_vote_run.mojo:343 (both columns); VotingRegressor predict
@@ -361,7 +361,7 @@ checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_quantize_
 checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_dequantize_int15_gpu.patch
 # faults-linalg_fast-bf16-operand-ulp: gemm/afn_apple_fast.mojo:203 _afn_widen uint16 branch (each bf16 operand one bf16 ulp up); names: linalg_fast.matmul_bf16; device column, Apple fast GPU build only (AFN_GEMM_BF16_MMA)
 # C smoke: function_conformance_f3a.json FC124 is the CPU-column refusal only; does not catch
-checks/native_tests/bf16_linalg.mojo	gemm/sabotage/lfast_bf16_operand_ulp_gpu.patch
+# (row moved to tools/identity_lanes/native_faults_apple.checks: the Apple fast GPU build only)
 # faults-pde-sw-y-momentum: pde/pde_body.mojo:523 pde_sw_point, the hv flux difference along y adds the bottom face (both columns, shared body)
 # names: pde.shallow_water; C smoke capi/tests/function_conformance_pde.json:40 (lake at rest, hv 0) also catches it
 checks/native_tests/pde_check.mojo	pde/sabotage/f6b_sw_y_momentum.patch
@@ -412,13 +412,13 @@ checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_brier_square.
 checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_trapezoid_first.patch
 # faults-survival-pair-tol-gpu: survival/survival_device.mojo:1090 k_pair_row launched with tol + 0.05 (device only); concordance_index, concordance_index_censored, concordance_index_ipcw
 # C smoke: none
-checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_pair_tol_gpu.patch
+checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_pair_tol_gpu.patch	# column: gpu
 # faults-survival-ipcw-flag-gpu: survival/survival_device.mojo:1744 _dev_ipcw squared flag inverted (device only); concordance_index_ipcw, cumulative_dynamic_auc
 # C smoke: none
-checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_ipcw_flag_gpu.patch
+checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_ipcw_flag_gpu.patch	# column: gpu
 # faults-survival-brier-mean-gpu: survival/survival_device.mojo:1704 k_mean over n + 1 (device only); brier_score, integrated_brier_score
 # C smoke: none
-checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_brier_mean_gpu.patch
+checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_brier_mean_gpu.patch	# column: gpu
 
 # ---- g6b2 (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g6b-numerics.md, Part 2)
 # g6b-numerics part 2, top-level names (lane faults, 2026-12-06). Format: comment lines, then <driver>TAB<patch>.

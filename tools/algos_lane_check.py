@@ -54,8 +54,10 @@ second-batch C names, whose catching checks are native Mojo checks, not identity
 with its column's native-check defines and PASSES on the clean tree; with the patch applied it builds, runs and FAILS
 on its own (a build failure or a signal is a BROKEN ARM, not a catch); with the patch reversed the tree is byte for
 byte the clean tree (`git diff --quiet`), so the clean PASS stands for the restored run (the same driver, the same
-tree, already built and run by this worker). The column of a row is its driver's `# native-check: gpu` line (else
-cpu); `--column` picks which rows this box runs (default cpu). Prints one `NATIVE-FAULT <verdict> <driver> <patch>`
+tree, already built and run by this worker). The columns of a row are its driver's `# native-check: <cpu|gpu|cpu
+gpu>` words (else cpu), or the row's own trailing `# column: cpu|gpu` (a fault in one column's own body);
+`--column` picks which rows this box runs (default cpu). A listing for one device only (the Apple GPU's
+native_faults_apple.checks) is passed as FILE and run on that device. Prints one `NATIVE-FAULT <verdict> <driver> <patch>`
 line per row and `RESULT: PASS|FAIL (<caught> of <rows> caught)`; exit 0 only when every selected row is CAUGHT.
 PARALLEL PLAN: the rows are independent units. Each worker owns a scratch git worktree at HEAD (its own patched
 tree: patches never meet), prepared once (generated sources, fixture packs), and takes rows from one queue; a worker
@@ -635,12 +637,38 @@ def patch_paths(patch):
 NATIVE_FAULTS = ROOT / "tools" / "identity_lanes" / "native_faults.checks"
 
 
-def native_column(driver, root=ROOT):
-    """`gpu` when the driver declares `# native-check: gpu` in its first lines (the native-checks workflow's own
-    marker), else `cpu`."""
+def native_columns(driver, root=ROOT):
+    """The columns a driver runs on: the words of its `# native-check: <cpu|gpu|cpu gpu>` line in its first lines
+    (the native-checks workflow's own marker), else `("cpu",)`."""
     with open(Path(root) / driver, errors="replace") as fh:
         head = [next(fh, "") for _ in range(3)]
-    return "gpu" if any(line.strip() == "# native-check: gpu" for line in head) else "cpu"
+    for line in head:
+        if line.strip().startswith("# native-check:"):
+            words = tuple(w for w in line.split(":", 1)[1].split() if w in ("cpu", "gpu"))
+            if words:
+                return words
+    return ("cpu",)
+
+
+def native_rows(listing):
+    """[(driver, patch, line number, columns)] of a lane-less .checks file. A row's columns are the driver's
+    (`native_columns`) unless the row ends with a `# column: cpu` or `# column: gpu` comment: a fault in one column's
+    own body (a device kernel, a host-only run) is a catch only on that column, even when its driver runs on both."""
+    rows = []
+    for n, line in enumerate(Path(listing).read_text().splitlines(), 1):
+        body, _, note = line.partition("#")
+        parts = [x.strip() for x in body.split("\t") if x.strip()]
+        if len(parts) != 2:
+            if parts:
+                raise Fail(f"{Path(listing).name}:{n}: a row is `<driver>\\t<patch>`, not {body.strip()!r}")
+            continue
+        for x in parts:
+            if not (ROOT / x).is_file():
+                raise Fail(f"{Path(listing).name}:{n} lists {x}, which does not exist")
+        tag = note.strip()
+        cols = (tag.split(":", 1)[1].strip(),) if tag.startswith("column:") else native_columns(parts[0])
+        rows.append((parts[0], parts[1], n, cols))
+    return rows
 
 
 def native_flags(column):
@@ -744,8 +772,8 @@ def native_faults(listing, column, rows_filter, jobs, out):
     """Run every row of `listing` whose driver's column is `column` (see the docstring); 0 when all are CAUGHT."""
     from concurrent.futures import ThreadPoolExecutor
     import queue
-    rows = [(d, p, n) for d, p, n in read_checks(listing) if p is not None
-            and native_column(d) == column and (not rows_filter or rows_filter in d or rows_filter in p)]
+    rows = [(d, p, n) for d, p, n, cols in native_rows(listing)
+            if column in cols and (not rows_filter or rows_filter in d or rows_filter in p)]
     if not rows:
         raise Fail(f"{listing}: no {column} row selected")
     rows.sort(key=lambda r: r[0])   # one driver's rows together, so a worker reuses its clean build

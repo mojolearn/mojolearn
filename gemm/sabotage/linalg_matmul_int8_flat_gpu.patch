@@ -1,0 +1,12 @@
+diff --git a/gemm/checks/gemm_lowbit.mojo b/gemm/checks/gemm_lowbit.mojo
+--- a/gemm/checks/gemm_lowbit.mojo
++++ b/gemm/checks/gemm_lowbit.mojo
+@@ -500,7 +500,7 @@
+     var b_row = j * k
+     for p in range(k):
+         acc += Int32(qa.unsafe_load(a_row + p)) * Int32(qb.unsafe_load(b_row + p))
+-    var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
++    var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)) + 1)  # SABOTAGE faults-linalg-matmul-int8-flat-gpu (lane faults, 2026-12-06): the flat plan's dequantization seam one exponent high, every matmul_int8 cell doubled, GPU column without the int8 matrix-unit plan (Apple, INT8_FORCE_FLAT builds)
+     comptime if LOWBIT_SABOTAGE:
+         out = gemm_oracle_sabotage_value_flip(out)
+     c.unsafe_store(cell, out)
