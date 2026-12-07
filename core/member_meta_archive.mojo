@@ -99,7 +99,7 @@ memcpy.
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_dtype_bytes,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_HOME_HOST, MEMBER_F64, MEMBER_I64, MEMBER_SERIES_MAJOR,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST
@@ -457,6 +457,19 @@ def _depth(depth: Int) raises:
 # ------------------------------------------------------------------ THE SAVE
 
 
+def _fits(index: Int) -> Bool:
+    """(lane lack-a2) Schema estimator `index` has a fit method (a FIT op); False for the classes Python counts
+    fitted from construction. One pass over its methods, once per hand-over."""
+    try:
+        ref e = schema_estimator_ref(index)[]
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods)
+            if e.methods[i].op == MEMBER_OP_FIT:
+                return True
+    except:
+        return True
+    return False
+
+
 def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
     """The "mojolearn-meta-1" bytes of the fitted META `state` made by name (module note). Refused in words: an
     unfitted state (scikit-learn's NotFittedError words), an IterativeImputer (not served), anything the walk cannot
@@ -468,9 +481,15 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
             + "owner (core/meta_iterimp_owner.mojo) keeps its fit (initial imputer, kept columns, the ridge's run words, "
             + "the step estimators) outside the member ABI's EXPORT by index and IMPORT, which the model file walks "
             + "(lane META-SAVE RESULT: the owed walk)")
+    var fitted = True
     if not record.fitted:
-        raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with appropriate "
-            + "arguments before using this estimator.")
+        if plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
+            # (lane lack-a2) a class with no fit (the copulas, the GP kernel specifications: fitted from construction,
+            # as in Python): the hand-over is its settings alone, which the other library makes by name
+            fitted = False
+        else:
+            raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with "
+                + "appropriate arguments before using this estimator.")
     var w = _Writer()
     var tag = String(META_ARCHIVE_FORMAT)
     var span = tag.as_bytes()
@@ -479,7 +498,7 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     w.word(META_ARCHIVE_VERSION)
     var total_at = len(w.bytes)
     w.word(0)
-    _save_named(w, record, plan, state, True, 0)
+    _save_named(w, record, plan, state, fitted, 0)
     var total = UInt64(len(w.bytes))
     for k in range(8):  # small-loop(the 8 bytes of the length word)
         w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
@@ -729,9 +748,20 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
         raise Error("ValueError: mojolearn: the model bytes hold " + String(length) + " bytes; the file says "
             + String(total) + " (a truncated or damaged file)")
     var s = _read_settings(r, 0)
-    if not s.fitted:
+    if not s.fitted and (schema_estimator_ref(s.index)[].family == MEMBER_FAMILY_ENSEMBLE or _fits(s.index)):
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes hold no fitted state")
+    if not s.fitted:
+        # (lane lack-a2) the settings-only hand-over of a class with no fit (`meta_archive_save`): made by name on
+        # `device`, nothing imported
+        if device != ARCHIVE_DEVICE_DEFAULT:
+            if device != ARCHIVE_DEVICE_GPU and device != ARCHIVE_DEVICE_CPU:
+                _free_handles(s.children)
+                raise Error("ValueError: mojolearn core C API: device is MOJOLEARN_DEVICE_GPU, _CPU or _DEFAULT, got "
+                    + String(device))
+            _put_value(s, String("device"), archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU
+                                                               else String("cpu")))
+        return _construct(s)
     # (lane lack-a2) a non-META class is the check driver's state hand-over (`meta_handover_save_into`): made by name
     # from its settings and its walk imported, as a META's nested state is (`_load_member`); only a class whose own
     # model file the core writes is refused here (its file is the plain format, never this one)
