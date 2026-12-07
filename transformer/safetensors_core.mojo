@@ -215,7 +215,8 @@ def st_read_info(info: StInfo, data_start: Int, data_size: Int, bf16: String) ra
     _ = checkpoint_row_major(info.shape, itemsize, len(raw) // itemsize)
     if plan.widen:
         t.dtype = ST_F32
-        t.data = List[UInt8](length=info.count * 4, fill=UInt8(0))
+        # every word is written by the widening below: no zero fill first (audit-lm)
+        t.data = List[UInt8](unsafe_uninit_length=info.count * 4)
         if info.count != 0:
             var source = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=Int(raw.unsafe_ptr()))
             var dest = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(t.data.unsafe_ptr()))
