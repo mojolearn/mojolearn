@@ -30,8 +30,11 @@ from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_P
 from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
-    SchemaValue, SchemaNested, SchemaParam, SCHEMA_FITTED_KEEP, SCHEMA_VALUE_ESTIMATOR,
+    SchemaValue, SchemaNested, SchemaParam, SchemaMethod, SCHEMA_FITTED_KEEP, SCHEMA_VALUE_ESTIMATOR, SCHEMA_OUT_STATE,
+    SCHEMA_HOLDS_SELF,
 )
+from core.member_abi import MEMBER_OP_EXPORT, MEMBER_I64
+from core.result_store import ResultArray
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_defer_free,
     member_state_find, MEMBER_STATE_LIBRARY, member_state_keep,
@@ -203,6 +206,67 @@ def member_state_output_mint(family: Int, kind: Int, member_handle: Int, index: 
             pass
         raise error^
     return handle
+
+
+def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMethod, call: MemberCall,
+                         keys: List[String], values: List[SchemaValue], n_dst: Int, dsts: Int,
+                         mut kept: List[ResultArray]) raises -> List[Int]:
+    """THE STATE OUTPUTS of a call of `method` on the state `handle` (whose `entry` it is): each state the member made
+    minted through the ONE mint (`member_state_output_mint`), its holds taken ("self": `handle`; named params: their
+    states), and written as two int64 words (family, handle) into its dst, or kept as a RESULT field of its name (int64
+    [2]). The (kind, member handle) pair comes from the member's `call.out_state` words (an admit method) or from the
+    output's export block [kind, member handle]. Answers the minted handles in output order. Interface version 13
+    (lane wire-core; contract A3.5); the C library and the core verify run this one body. Once per call of a method
+    that makes a state."""
+    ref plan = entry[].plan
+    var minted = List[Int]()
+    var taken_words = False
+    for k in range(len(method.out_kinds)):  # small-loop(the outputs of one method)
+        if method.out_kinds[k] != SCHEMA_OUT_STATE:
+            continue
+        var kind = -1
+        var member_handle = 0
+        if call.out_state != 0 and not taken_words:
+            kind = call.out_state_kind
+            member_handle = call.out_state
+            taken_words = True
+        elif k < len(method.out_blocks) and method.out_blocks[k] >= 0:
+            var export = MemberCall(plan.route, entry[].state)
+            export.block = method.out_blocks[k]
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
+            if export.block >= 0 and export.dst.given():
+                var pair = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=export.dst.data)
+                kind = Int(pair[0])
+                member_handle = Int(pair[1])
+        if member_handle == 0:
+            continue  # an output its cond did not write (`out_when`) or the member made none this call
+        var holds = List[Int]()
+        var hold_bits = method.out_holds[k] if k < len(method.out_holds) else 0
+        if (hold_bits & SCHEMA_HOLDS_SELF) != 0:
+            holds.append(handle)
+        var named = method.out_hold_params[k].copy() if k < len(method.out_hold_params) else String("")
+        if named.byte_length() > 0:
+            var more = member_state_kept_handles(method.params, keys, values, named)
+            for h in range(len(more)):  # small-loop(the held params: one or two)
+                holds.append(more[h])
+        var index = method.out_state_index[k] if k < len(method.out_state_index) else -1
+        var new_plan = plan.copy()
+        new_plan.kind = kind
+        var made = member_state_output_mint(plan.family, kind, member_handle, index, new_plan, holds)
+        minted.append(made)
+        var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k] if k < n_dst and dsts != 0 else 0
+        if dst != 0:
+            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+            words[0] = Int64(plan.family)
+            words[1] = Int64(made)
+        else:
+            var bytes = List[UInt8](length=16, fill=UInt8(0))
+            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+            words[0] = Int64(plan.family)
+            words[1] = Int64(made)
+            var name = method.out_names[k].copy() if k < len(method.out_names) else String("state")
+            kept.append(ResultArray(name^, MEMBER_I64, 1, 2, 0, bytes^))
+    return minted^
 
 
 def member_state_kept_handles(params: List[SchemaParam], keys: List[String], values: List[SchemaValue],
