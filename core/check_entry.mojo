@@ -181,7 +181,7 @@ def _check(a: _IntP, q: _IntP) raises -> String:
     if entry[].library != MEMBER_STATE_LIBRARY:
         raise Error("ValueError: check: the estimator was made by another Mojolearn library in this process; check it"
                     + " through the library that made it")
-    var name = entry[].record.name
+    var name = entry[].record.name.copy()
     if entry[].record.index < 0:
         raise Error("TypeError: check: the estimator must be a Mojolearn estimator made by name (a state of"
                     + " mojolearn_estimator_new_named, a loaded model or a clone)")
