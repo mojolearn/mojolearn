@@ -21,6 +21,7 @@ from std.ffi import c_int, external_call
 from std.math import isfinite
 from std.memory import unsafe_memcpy, bitcast
 from core.parallel_entry_table import ParallelEntryKey, parallel_ref, parallel_ordered_fold_f32, PARALLEL_TABLE_BASE
+from core.entry_table import EntryRef
 from core.sha256 import Sha256, sha256_hex_addr, sha256_sliced8_hex, _hex32
 from core.transport_header import (
     TransportHeader, transport_header_find, transport_header_has, transport_header_int,
@@ -147,6 +148,14 @@ def cross_fold_into(mode: Int, vendor: Int, total_address: Int, first_address: I
     was one pair fold per part, each moving total to the device and back on
     a GPU base image). Same per-element recurrence, same bits."""
     var entry = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(mode, vendor))
+    cross_fold_into_with(entry, total_address, first_address, parts_address, first_part, parts, n)
+
+
+def cross_fold_into_with(entry: EntryRef, total_address: Int, first_address: Int, parts_address: Int,
+                         first_part: Int, parts: Int, n: Int) raises:
+    """`cross_fold_into` through an entry the caller resolved: the door's forms resolve the base image's published
+    table by its key (above); the C library's members (core/cross_vendor_member.mojo, lane P1c) pass the base entry
+    compiled into the library for its column, since no image publishes a table there. ONE body for both."""
     if n > 0 and first_address != total_address:
         unsafe_memcpy(dest=_CrossBytes(unsafe_from_address=total_address),
                       src=_CrossBytes(unsafe_from_address=first_address), count=n * 4)
@@ -416,7 +425,15 @@ def _cross_timing(mut c: CrossCoordinatorState, key: String, seconds: Float64):
 
 
 def cross_coordinator_step(mut c: CrossCoordinatorState, step: Int) raises:
-    """Drive one lockstep step and leave its row in `c`."""
+    """Drive one lockstep step and leave its row in `c` (the door's form: the gathered fold through the base image's
+    published table, resolved by `c.fold_mode` / `c.fold_vendor` as before)."""
+    cross_coordinator_step_with(c, step, Optional[EntryRef](None))
+
+
+def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: Optional[EntryRef]) raises:
+    """`cross_coordinator_step` with the gathered fold's entry given (lane P1c: the C library's Coordinator passes
+    the base entry compiled into the library for its column; None resolves the published table as the door always
+    did). ONE body; the entry is read once per step, where the old code resolved it."""
     var started = transport_clock()
     var count = len(c.fds)
     var n = c.n_total
@@ -495,7 +512,11 @@ def cross_coordinator_step(mut c: CrossCoordinatorState, step: Int) raises:
             _cross_timing(c, "fold_" + c.names[p], transport_clock() - folded_at)
     else:
         # The ordered fold reads every shard's received span in place.
-        var entry = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(c.fold_mode, c.fold_vendor))
+        var entry: EntryRef
+        if fold:
+            entry = fold.value()
+        else:
+            entry = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(c.fold_mode, c.fold_vendor))
         if n > 0:
             unsafe_memcpy(dest=_CrossBytes(unsafe_from_address=total),
                           src=_CrossBytes(unsafe_from_address=gather + span[0] * total_bytes), count=total_bytes)
@@ -777,6 +798,16 @@ def cross_worker_host_fold(mut w: CrossWorkerState) raises:
     var held = Int(w.held.unsafe_ptr())
     cross_fold_into(w.fold_mode, w.fold_vendor, Int(w.total.unsafe_ptr()), prefix if prefix != 0 else held,
                     held, 0 if prefix != 0 else 1, w.held_count, w.n)
+    _cross_fold_reply(w)
+
+
+def cross_worker_host_fold_with(mut w: CrossWorkerState, entry: EntryRef) raises:
+    """`cross_worker_host_fold` through an entry the caller resolved (lane P1c: the C library's Worker passes the base
+    entry compiled into the library for its column). ONE body with the door's form above."""
+    var prefix = _cross_prefix(w)
+    var held = Int(w.held.unsafe_ptr())
+    cross_fold_into_with(entry, Int(w.total.unsafe_ptr()), prefix if prefix != 0 else held,
+                         held, 0 if prefix != 0 else 1, w.held_count, w.n)
     _cross_fold_reply(w)
 
 
