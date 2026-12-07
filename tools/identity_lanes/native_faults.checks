@@ -532,3 +532,13 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_rev
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
+# ---- sparse (lane sparse, 2026-12-07: the core's one sparse admission, core/sparse_admit.mojo; every sparse X of the
+# C library's members and functions passes it)
+# faults-sparse-index-shift: core/sparse_admit.mojo:212 `_index32_of` adds the one-based shift instead of taking it
+# off (both columns: host admission); caught by core/tests/sparse_admit_suite.mojo forms_case (the one-based int64
+# CSR's words). C smoke: smoke_sparse.h gives no one-based X (not caught there)
+core/tests/core_member_smoke.mojo	core/sabotage/sparse_index_shift.patch
+# faults-sparse-densify-overwrite: core/sparse_admit.mojo:560 `_scatter` stores a repeated entry over the previous one
+# instead of adding it (both columns: host densify); caught by sparse_admit_suite densify_case (5 summed) and by
+# smoke_sparse.h's PCA(whiten=True) COO case (components_ of a matrix whose (5, 3) is 3, not 5)
+core/tests/core_member_smoke.mojo	core/sabotage/sparse_densify_overwrite.patch
