@@ -65,7 +65,9 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    "partial_fit", "training_digest", "numeric_mode_used", "vendor_used", "get_params", "set_params",
                    "save_model", "load_model", "model_format",
                    # ABI 11 (lane W2-GEN): the manifest's package version
-                   "mojolearn_version"]
+                   "mojolearn_version",
+                   # lane adapt2: an optimizer's held arrays as its steps left them; a list of tuples' texts
+                   "held_params", "tuple_texts"]
 S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_transform", "mojolearn_model"),
       ("predict", "mojolearn_model"), ("transform", "mojolearn_model"), ("inverse_transform", "mojolearn_model"),
       ("predict_proba", "mojolearn_model"), ("score", "mojolearn_model"), ("partial_fit", "mojolearn_model"),
@@ -259,7 +261,24 @@ def constructor(e):
     if estimator_dots(e):
         extra = ", .ml_extra(%s, %dL, ...)" % (json.dumps(name),
                                                sum(1 for p in e["params"] if not p.get("keyword_only")))
-    made = ".ml_model(%s, c(list(%s)%s))" % (json.dumps(e["name"]), forward(e["params"]), extra)
+    held = offer.held_arrays(e)
+    held_names = {p["name"] for p, _ in held}
+    sent = []
+    for p in e["params"]:
+        if p["name"] in held_names:
+            continue  # lane adapt2 (offer.held_arrays): kept by the model, never a construction value
+        if any(p is q for q, _ in offer.dict_delivered(e)):
+            # lane adapt2 (offer.dict_delivered): a named list of arrays is NULL at the construction, then delivered
+            sent.append("%s = if (is.list(%s) && !is.null(names(%s))) NULL else %s" % (
+                r_sym(p["name"]), r_sym(p["name"]), r_sym(p["name"]), r_sym(p["name"])))
+        else:
+            sent.append("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])))
+    made = ".ml_model(%s, c(list(%s)%s))" % (json.dumps(e["name"]), ", ".join(sent), extra)
+    for p, hm in held:
+        variadic = next((a["name"] for a in hm.get("arrays") or [] if a.get("variadic")), p["name"])
+        made = ".ml_bind_held(%s, %s, %s, %s)" % (made, json.dumps(hm["name"]), json.dumps(variadic), r_sym(p["name"]))
+    for p, dm in offer.dict_delivered(e):
+        made = ".ml_deliver_named(%s, %s, %s)" % (made, json.dumps(dm["name"]), r_sym(p["name"]))
     if data:
         # lane W2-GEN (feature 16, construct_input "data"): the C form takes the data as fit's X (a 1-D signal is X
         # of one row), so the constructor fits at once (R/model.R `.ml_construct_data`)
@@ -379,7 +398,12 @@ def rich_order(m):
     "positional" (the inputs, then Python's positional keywords; "unused" names skipped), then its arrays."""
     arrays = [a["name"] for a in m.get("arrays") or [] if not a.get("variadic")]
     if m.get("call") == "admit":
-        return arrays + [q["name"] for q in m.get("params") or [] if not q.get("keyword_only")]
+        # (lane adapt2: Python's order, block_signature's: the declared arrays that are not held, a variadic one only
+        # when Python takes it as ONE positional list (python_positional: step(grads)), then the values not keyword-only)
+        listed = set(m.get("python_positional") or ())
+        positional = [a["name"] for a in m.get("arrays") or [] if not offer.held_array(a)
+                      and (not a.get("variadic") or a["name"] in listed)]
+        return positional + [q["name"] for q in m.get("params") or [] if not q.get("keyword_only")]
     unused = set(offer.unused_names(m))
     return [n for n in (m.get("positional") or []) if n not in unused] + [a for a in arrays
                                                                           if a not in (m.get("positional") or [])]
@@ -399,6 +423,10 @@ def rich_data(m):
         parts.append("arrays = list(%s)" % ", ".join(arrays))
     if m.get("arrays_named"):
         parts.append("arrays_named = TRUE")
+    held = [a["name"] for a in m.get("arrays") or [] if offer.held_array(a)]
+    if held:
+        # lane adapt2 (nn2b2 W1): the model's held arrays (R/model.R `.ml_call_rich`), no argument of the caller's
+        parts.append("held = c(%s)" % ", ".join(json.dumps(n) for n in held))
     readings = [(q["name"], "tensor_list" if q.get("list") else "tensor") for q in m.get("params") or []
                 if q.get("reading") == "tensor"]
     if readings:
@@ -608,6 +636,8 @@ def extra_methods(estimators):
     for e in estimators:
         for m in e["offered_methods"]:
             name = offer.public_name(m)
+            if offer.hidden(m):
+                continue  # lane adapt2 (nn2b2 W2): the adapter's own call, no generic (R/model.R `.ml_bind_held`)
             if name not in RUNTIME_METHODS and name not in found and m.get("protocol") not in R_PROTOCOL:
                 found[name] = m
     return found
@@ -749,6 +779,32 @@ def attribute_forms(e):
     pub = public_names(e) if "offered_methods" in e else {}
     if pub:
         out += ",\n    public = c(%s)" % ", ".join("%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in pub.items())
+    # lane adapt2: the "lent" construction params (any size: R/model.R `.ml_lend`) and the attributes answered without
+    # a plain read (offer.attribute_answer; R/model.R `attribute`)
+    lent = offer.lent_params(e)
+    if lent:
+        out += ",\n    lent = c(%s)" % ", ".join(json.dumps(n) for n in lent)
+    answers = []
+    for a in e["attributes"]:
+        form = offer.attribute_answer(a)
+        if form == "class_value":
+            answers.append("%s = list(form = \"class_value\", value = %s)" % (json.dumps(a["name"]),
+                                                                            json.dumps(str(a["class_value"]))))
+        elif form == "param":
+            answers.append("%s = list(form = \"param\")" % json.dumps(a["name"]))
+        elif form == "dict_keys":
+            answers.append("%s = list(form = \"dict_keys\", keys = c(%s))" % (
+                json.dumps(a["name"]), ", ".join(json.dumps(k) for k in a["dict_keys"])))
+        elif form == "none_sentinel":
+            answers.append("%s = list(form = \"none_sentinel\", sentinel = %d)" % (json.dumps(a["name"]),
+                                                                                  int(a["none_sentinel"])))
+    for m in e.get("offered_methods") or []:
+        outs = m.get("outputs") or []
+        if offer.hidden(m) and len(outs) == 1 and outs[0].get("text") == "json":
+            for attr in m.get("python_attributes_from") or []:
+                answers.append("%s = list(form = \"json_of\", method = %s)" % (json.dumps(attr), json.dumps(m["name"])))
+    if answers:
+        out += ",\n    answers = list(%s)" % ", ".join(answers)
     return out
 
 
@@ -856,6 +912,22 @@ def signature_arrays(f):
 
 
 def function_text(f):
+    filled = offer.filled_from(f)
+    if filled and len(filled[1]) == 1 and len(filled[2]) == 1:
+        # lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): ONE public argument of any R value, filled by the one
+        # encoder (R/model.R `.ml_digest_parts`): a numeric array goes as itself, any other value as its structure text
+        # and the arrays inside it
+        src, farrays, fparams = filled
+        target = ("%s$%s" % (module_env(f["module"]), r_sym(f["name"]))) if f["module"] else r_sym(f["name"])
+        path = json.dumps(f["path"])
+        return ["# %s" % doc_line(f["doc"]),
+                "%s <- function(%s, ...) {" % (target, r_sym(src)),
+                "  parts_ <- .ml_digest_parts(%s)" % r_sym(src),
+                "  if (!is.null(parts_$whole)) return(.ml_function_call(%s, list(%s = parts_$whole), list(), "
+                "list(...)))" % (path, r_sym(src)),
+                "  .ml_function_call(%s, list(%s = parts_$items), list(%s = parts_$structure), list(...))" % (
+                    path, r_sym(farrays[0]), r_sym(fparams[0])),
+                "}", ""]
     arrays = ", ".join("%s = %s" % (r_sym(a["name"]), r_sym(a["name"])) for a in signature_arrays(f))
     values = ", ".join("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])) for p in f["params"])
     call = ".ml_function_call(%s, list(%s), list(%s), list(...))" % (json.dumps(f["path"]), arrays, values)
@@ -1506,6 +1578,17 @@ RUNTIME_DOCS = [
      "predict: a vector (labels as a factor whose levels are the sorted classes when the fit took text or factor "
      "labels, TRUE / FALSE for logical labels, numbers for numeric labels) or a matrix; "
      "transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly."),
+    # lane adapt2: the held arrays of an optimizer, a list of tuples' texts (R/model.R)
+    ("held_params", "The arrays an optimizer keeps",
+     "An optimizer (SGD, Adam, ...) keeps its own copies of the arrays it was made with and steps them in place: "
+     "this reads them as its steps left them.",
+     [("held_params", None, "model")], [("model", "a model made with held arrays.")],
+     "a list of numeric vectors (or matrices), one per array given at construction; NULL for any other model."),
+    ("tuple_texts", "A list of tuples as texts",
+     "A keyword whose Python value is a list of tuples takes one text per tuple: its fields joined by the unit "
+     "separator.",
+     [("tuple_texts", None, "tuples")], [("tuples", "a list of vectors or lists, each one tuple's fields.")],
+     "a character vector, one text per tuple."),
 ]
 
 

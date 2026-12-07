@@ -787,6 +787,11 @@ typedef struct {
     int64_t *ranks;
     const int64_t **shapes;
     int64_t *dtypes;
+    /* lane adapt2 (an INOUT float32 array the model holds, R/model.R form "f32io": an optimizer's params): the R double
+     * vectors and their float32 copies, written back once after a successful call (R has no float32 vector) */
+    int64_t n_back;
+    SEXP *back_data;
+    float **back_vals;
 } ml_arrays;
 
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab);
@@ -819,6 +824,9 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     int64_t *aranks = (int64_t *)ml_alloc(na, sizeof(int64_t));
     const int64_t **ashapes = (const int64_t **)ml_alloc(na, sizeof(int64_t *));
     int64_t *adtypes = (int64_t *)ml_alloc(na, sizeof(int64_t));
+    ab->n_back = 0;
+    ab->back_data = (SEXP *)ml_alloc(na > 0 ? na : 1, sizeof(SEXP));
+    ab->back_vals = (float **)ml_alloc(na > 0 ? na : 1, sizeof(float *));
     for (int64_t i = 0; i < na; i++) {
         SEXP a = VECTOR_ELT(arrays, (R_xlen_t)i);
         if (TYPEOF(a) != VECSXP || (XLENGTH(a) != 3 && XLENGTH(a) != 4)) {
@@ -873,7 +881,8 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                 }
                 adata[i] = pairs;
                 adtypes[i] = MOJOLEARN_DTYPE_C64 | layout;
-            } else if (!strcmp(form, "f32") && (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
+            } else if ((!strcmp(form, "f32") || !strcmp(form, "f32io")) &&
+                       (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP)) {
                 /* lane wire-gen (C54): an array whose dtypes take float32 and not float64: one narrowing */
                 float *vals = (float *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(float));
                 const double *rv = TYPEOF(data) == REALSXP ? REAL(data) : NULL;
@@ -883,6 +892,13 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                 }
                 adata[i] = vals;
                 adtypes[i] = MOJOLEARN_DTYPE_F32 | layout;
+                if (!strcmp(form, "f32io") && rv != NULL) {
+                    /* lane adapt2: a held INOUT array (a double vector the model's environment holds, never the
+                     * caller's): written back after the call */
+                    ab->back_data[ab->n_back] = data;
+                    ab->back_vals[ab->n_back] = vals;
+                    ab->n_back++;
+                }
             } else if (!strcmp(form, "u8") && TYPEOF(data) == RAWSXP) {
                 adata[i] = (const void *)RAW(data);    /* R's raw bytes are uint8: no copy */
                 adtypes[i] = MOJOLEARN_DTYPE_U8 | layout;
@@ -1569,6 +1585,13 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         ab.n > 0 ? ab.shapes : NULL, ab.n > 0 ? ab.dtypes : NULL, any_dst ? n_dst : 0,
         any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
         any_dst ? ddtypes : NULL, flags, &value, want ? &result : NULL));
+    /* lane adapt2: the held INOUT arrays the core wrote, back into their double vectors (one widening each) */
+    for (int64_t b = 0; b < ab.n_back; b++) {  /* driver-loop: over the held arrays (a model's params) */
+        double *dst = REAL(ab.back_data[b]);
+        const float *src = ab.back_vals[b];
+        R_xlen_t m = XLENGTH(ab.back_data[b]);
+        for (R_xlen_t k = 0; k < m; k++) dst[k] = (double)src[k];
+    }
     static const char *names[] = {"dsts", "value", "fields"};
     SEXP out = PROTECT(ml_named_list(3, names));
     SEXP outs = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n_dst));

@@ -422,21 +422,21 @@ centers <- function(model, ...) UseMethod("centers")
 # Only a value whose R vector IS the elements the core reads is lent (audit-w2-gen): an ARRAY's R double vector. An
 # INTEGERS value of R integers is widened by the glue into memory that lives for the .Call only (src/mojolearn_glue.c
 # `ml_named_of`), and the core copies any INTEGERS value anyway, so INTEGERS travel unflagged.
-.ml_lend <- function(v) {
+.ml_lend <- function(v, always = character(0)) {
   flag <- .ml_value_flags[["lent"]]
   if (identical(flag, 0L) || length(v$kinds) == 0L) return(v)
   # lane LENT's rule (wiring-contracts.md "## LENT"): the core makes a view only of an ARRAY of at least 64 float64
   # elements, contiguous row-major; `.ml_values` hands exactly that (a vector as.double, a matrix as.double(t(v)): the
   # row-major copy the glue then keeps in the pointer's protected slot). INTEGERS (flag = a copy) and small arrays
-  # travel unflagged.
-  lend <- v$kinds == .ml_value_kinds[["array"]] & v$integers >= 64
+  # travel unflagged. (lane adapt2, wire-gen2 A10.4: a param in `always`, the manifest's "lent", at ANY size)
+  lend <- v$kinds == .ml_value_kinds[["array"]] & (v$integers >= 64 | (v$keys %in% always & v$integers > 0))
   if (any(lend)) v$kinds[lend] <- bitwOr(as.integer(v$kinds[lend]), flag)
   v
 }
 
 # A new native state of the model's estimator from its named values (the core's NEW by name).
 .ml_state_new <- function(model) {
-  v <- .ml_lend(.ml_values(model$estimator, model$params))
+  v <- .ml_lend(.ml_values(model$estimator, model$params), .ml_estimators[[model$estimator]]$lent)
   # ABI 9: `v$handles` holds the nested models' states (kept alive by `v` until the call returns: the core clones
   # them); a search's grid entries go to the new state before any fit
   state <- .ml_classed(.Call(C_ml_new_named, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
@@ -558,6 +558,103 @@ print.mojolearn_tensor <- function(x, ...) {
   model
 }
 
+# ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/offer.py names each) -------------
+
+# HELD ARRAYS (nn2b2 W1, offer.held_arrays: an optimizer's params): R has no float32 vector and no in-place update of a
+# caller's vector, so the model keeps its OWN double copies in an environment (`model$held$params`, shared by every
+# copy of the model), handed once to the hidden delivering method `method` (its other positions NULL, the arrays under
+# its variadic `array_name`) and passed as every "held" array of a later call in the form "f32io": narrowed to float32
+# for the call and written back into those vectors by the glue after it. `held_params(model)` reads them.
+.ml_bind_held <- function(model, method, array_name, params) {
+  items <- if (is.list(params) && !is.data.frame(params)) params else list(params)
+  env <- new.env(parent = emptyenv())
+  env$params <- lapply(items, function(p) p * 1)   # (the model's own vectors, never the caller's: written in place)
+  model$held <- env
+  tryCatch(.ml_call_rich(model, method, list(), held_names = array_name), error = function(e) {
+    .Call(C_ml_free, model$state)
+    stop(conditionMessage(e), call. = FALSE)
+  })
+  model
+}
+
+#' The arrays a model keeps (an optimizer's params), as its steps left them
+#'
+#' @param model a model made with held arrays (SGD, Adam, ...).
+#' @return a list of numeric vectors (or matrices), one per array given at construction.
+held_params <- function(model) if (is.null(model$held)) NULL else model$held$params
+
+# One held array of a call: the model's own double vector itself (never a copy: the glue writes it back), row-major
+# extents (a matrix's dims reversed: R holds it column by column).
+.ml_held_array <- function(v) {
+  d <- dim(v)
+  list(v, as.integer(if (is.null(d)) length(v) else rev(d)), FALSE, "f32io")
+}
+
+# A construction value whose DICT form (a named list of arrays) goes to the delivering method's named array block
+# (lm2b GEN 3, offer.dict_delivered): NULL at the construction, then handed once; any other value was sent as it is.
+.ml_deliver_named <- function(model, method, value) {
+  if (!(is.list(value) && !is.null(names(value)))) return(model)
+  .ml_construct_with(model, method, value)
+}
+
+#' A list of tuples as one text each (a keyword whose Python value is a list of tuples)
+#'
+#' @param tuples a list of vectors (or lists), each one tuple's fields.
+#' @return a character vector: each tuple's fields joined by the unit separator "\\x1f".
+tuple_texts <- function(tuples) {
+  vapply(tuples, function(t) paste(vapply(t, function(f) if (is.numeric(f) && f == round(f)) format(f, scientific = FALSE)
+                                                         else as.character(f), character(1)), collapse = "\x1f"),
+         character(1))
+}
+
+# digest(value)'s ONE ENCODER (offer.DIGEST_STRUCTURE, core/runtime_digest_value.mojo): a numeric vector / matrix /
+# array of doubles or integers is the value itself (whole); any other value its structure text and the arrays inside it
+# (a list(whole, structure, items)). R's NULL is None, a length-one logical / integer / double / character a scalar, a
+# raw vector bytes, an unnamed list a list, a named list a dict, a numeric vector of several values an array.
+.ml_digest_parts <- function(value) {
+  if ((is.double(value) || is.integer(value)) && (length(value) != 1L || !is.null(dim(value)))) {
+    return(list(whole = value, structure = NULL, items = list()))
+  }
+  items <- list()
+  out <- character(0)
+  hexs <- function(raw) paste0(paste(format(as.hexmode(as.integer(raw)), width = 2), collapse = ""), ";")
+  node <- function(v) {
+    if (is.null(v)) {
+      out <<- c(out, "N")
+    } else if (is.logical(v) && length(v) == 1L && is.null(dim(v))) {
+      out <<- c(out, if (isTRUE(v)) "T" else "F")
+    } else if (is.integer(v) && length(v) == 1L && is.null(dim(v))) {
+      out <<- c(out, sprintf("i%d;", v))
+    } else if (is.double(v) && length(v) == 1L && is.null(dim(v))) {
+      out <<- c(out, paste0("f", paste(rev(as.character(writeBin(v, raw(), size = 8, endian = "little"))),
+                                       collapse = "")))
+    } else if (is.character(v) && length(v) == 1L) {
+      out <<- c(out, paste0("s", hexs(charToRaw(enc2utf8(v)))))
+    } else if (is.raw(v)) {
+      out <<- c(out, paste0("b", hexs(v)))
+    } else if (is.numeric(v) || is.logical(v)) {
+      out <<- c(out, sprintf("a%d;", length(items)))
+      items[[length(items) + 1L]] <<- v
+    } else if (is.list(v) && !is.null(names(v))) {
+      out <<- c(out, sprintf("d%d;", length(v)))
+      for (k in seq_along(v)) {
+        node(names(v)[[k]])
+        node(v[[k]])
+      }
+    } else if (is.list(v)) {
+      out <<- c(out, sprintf("l%d;", length(v)))
+      for (x in v) node(x)
+    } else if (is.character(v)) {
+      out <<- c(out, sprintf("l%d;", length(v)))
+      for (x in v) node(x)
+    } else {
+      out <<- c(out, paste0("o", hexs(charToRaw(class(v)[[1L]]))))
+    }
+  }
+  node(value)
+  list(whole = NULL, structure = paste(out, collapse = ""), items = items)
+}
+
 # The array of a C54 block as the glue takes it: R's doubles narrowed once to float32 ("f32") when the method's dtypes
 # take float32 and not float64 (the core refuses a dtype outside its list), every other form as `.ml_function_array`.
 .ml_rich_array <- function(a, dtypes) {
@@ -576,7 +673,7 @@ print.mojolearn_tensor <- function(x, ...) {
 # THE RICH CALL (C54 arrays, C55 outputs, C59 admit): `args` the R call's arguments (unnamed ones fill the method's
 # Python positions in order: its arrays, then its values; more go to a *args array list). Returns one output as itself,
 # several as a named list in Python's order, the model for "self", invisible NULL for "none".
-.ml_call_rich <- function(model, method, args, rich = NULL) {
+.ml_call_rich <- function(model, method, args, rich = NULL, held_names = character(0)) {
   meth <- .ml_estimators[[model$estimator]]$methods[[method]]
   # (lane wire-gen2, lack-a2 W10: `rich` a fit's keyword-array form, `rich_kw`, used when those keywords are given)
   if (is.null(rich)) rich <- meth$rich
@@ -630,6 +727,12 @@ print.mojolearn_tensor <- function(x, ...) {
   keys <- character(0)
   arrays <- list()
   for (a in rich$arrays) {
+    if (a$name %in% c(rich$held, held_names) && !is.null(model$held)) {
+      # lane adapt2 (nn2b2 W1): the model's held arrays, in the declared place, written back after the call
+      keys <- c(keys, rep(a$name, length(model$held$params)))
+      arrays <- c(arrays, lapply(model$held$params, .ml_held_array))
+      next
+    }
     gv <- given[[a$name]]
     v <- if (isTRUE(a$variadic)) c(if (is.null(gv)) list() else if (is.list(gv)) gv else list(gv), extra) else gv
     given[[a$name]] <- NULL
@@ -1274,6 +1377,24 @@ attribute <- function(model, name) {
   info <- .ml_estimators[[model$estimator]]
   # lane W2-GEN (feature 11): an attribute that is always Python's None ("none": true) is NULL, read from nowhere
   if (name %in% info$nones) return(NULL)
+  # lane adapt2 (offer.attribute_answer): the class's constant (no read), the construction value (the record), the
+  # hidden method's JSON document behind an attribute Python builds from it, a named vector over the manifest's keys of
+  # the float64 values read, an int read whose sentinel entries are NA (Python's None; an empty read NULL)
+  answer <- info$answers[[name]]
+  if (!is.null(answer)) {
+    if (answer$form == "class_value") return(answer$value)
+    if (answer$form == "param") return(.ml_param_value(.Call(C_ml_get_param, .ml_used_state(model), name), name,
+                                                        model$params))
+    if (answer$form == "json_of") return(.ml_call_rich(model, answer$method, list()))
+    values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute, .state(model), name, FALSE)))
+    if (answer$form == "dict_keys") {
+      n <- min(length(values), length(answer$keys))
+      return(stats::setNames(as.double(values)[seq_len(n)], answer$keys[seq_len(n)]))
+    }
+    if (length(values) == 0L) return(NULL)
+    values[values == answer$sentinel] <- NA
+    return(values)
+  }
   # lane wire-gen (ABI 13): an attribute that is the model itself (the manifest's "self": UnobservedComponents' model);
   # a byte attribute holding a text ("text": "utf8" / "json") or a list of byte strings ("ragged_lengths")
   if (name %in% info$selves) return(model)
