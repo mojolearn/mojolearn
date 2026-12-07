@@ -34,7 +34,7 @@
         {"name": "seed", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for lifelines compatibility and fixed: nothing is drawn."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed", "event_of_interest", "timeline", "entry", "label", "alpha", "ci_labels", "weights"],
          "note": "y is `durations` (read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0},
@@ -70,7 +70,7 @@
             "kind_texts": ["ValueError: AalenJohansenFitter: weights must be one-dimensional", "ValueError: AalenJohansenFitter: weights must be one-dimensional", "ValueError: AalenJohansenFitter: weights must be one-dimensional", "TypeError: mojolearn core C API: AalenJohansenFitter weights is a list of positive numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: AalenJohansenFitter weights is a list of positive numbers, got {repr}"],
             "stage": "fit", "value": "array|None", "doc": "Positive weight of each subject."}
          ]},
-        {"name": "cumulative_density_at_times", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,1]"],
+        {"name": "cumulative_density_at_times", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
          "params": [{"name": "label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "No effect on the returned array."}],
          "outputs": [{"name": "cumulative_density", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Cumulative incidence at each time (X, one column): a step function, 0 before the first time."}]}
       ],
@@ -127,7 +127,7 @@
          "stage": "fit", "value": "float|array", "doc": "Elastic-net penalty on the standardized coefficients, as in CoxPHFitter."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed", "event_of_interest"],
          "note": "y is `durations` (positive; read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0},
@@ -147,7 +147,7 @@
             "kind_texts": ["TypeError: FineGrayFitter: fit_options must be a dict", "TypeError: FineGrayFitter: fit_options must be a dict", "TypeError: FineGrayFitter: fit_options must be a dict", "TypeError: FineGrayFitter: fit_options must be a dict", "", "TypeError: FineGrayFitter: fit_options must be a dict", "TypeError: FineGrayFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "step_size, precision, r_precision and max_steps of the iterations, as in CoxPHFitter."}
          ]},
-        {"name": "predict_cumulative_incidence", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_cumulative_incidence", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [
            {"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 2, "1": "value"}}, {"accept": "array", "words": {"2": 1}}],
@@ -225,7 +225,7 @@
          "stage": "fit", "value": "float|array", "doc": "Elastic-net penalty on the standardized coefficients of every model."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "y is `durations` (read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "required": true, "default": null, "pack": {"count_tail": 0},
@@ -245,7 +245,7 @@
             "kind_texts": ["TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", "TypeError: CauseSpecificCoxFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "As in CoxPHFitter.fit."}
          ]},
-        {"name": "predict_cumulative_incidence", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_cumulative_incidence", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [
            {"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "number", "words": {"4": 2, "1": "value"}}, {"accept": "array", "words": {"4": 1}}],
@@ -305,7 +305,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "X may be left out (Python's X=None: the intercept-only model); y is `durations` (positive; read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -409,7 +409,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -513,7 +513,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -617,7 +617,7 @@
          "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,1]"], "output": "self", "none_positional": ["X"], "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "As WeibullAFTFitter.fit.",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
