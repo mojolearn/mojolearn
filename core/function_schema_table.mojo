@@ -50,7 +50,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 513
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 116200805988381570
+comptime FUNCTION_SCHEMA_HASH = 771482051692638260
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -57249,7 +57249,7 @@ def _params_357() -> SchemaEstimator:
     var e = SchemaEstimator("fit_exponential_smoothing", -1, 0, 17)
     e.function = String("")
     e.devices = 3
-    e.modes = 2
+    e.modes = 3
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -57311,7 +57311,7 @@ def _layout_357() -> FunctionLayout:
     """parallel_classical.fit_exponential_smoothing: its call layout (core/schema/functions/parallel_classical.json)."""
     var lay = FunctionLayout(String("fit_exponential_smoothing"), String("parallel_classical.fit_exponential_smoothing"), String("mojolearn.parallel.classical.v1"), 1, 0, 4, 16, 1)
     lay.devices = 3
-    lay.modes = 2
+    lay.modes = 3
     lay.takes_estimator = True
     lay.aux_count_index.append(3)
     lay.aux_count_slot.append(8)
@@ -57407,7 +57407,7 @@ def _params_359() -> SchemaEstimator:
     var e = SchemaEstimator("fit_arima", -1, 0, 17)
     e.function = String("")
     e.devices = 3
-    e.modes = 2
+    e.modes = 3
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -57489,7 +57489,7 @@ def _layout_359() -> FunctionLayout:
     a0.rank_slot = 5
     lay.arrays.append(a0^)
     lay.devices = 3
-    lay.modes = 2
+    lay.modes = 3
     lay.takes_estimator = True
     lay.aux_count_index.append(3)
     lay.aux_count_slot.append(8)
@@ -57501,7 +57501,7 @@ def _params_360() -> SchemaEstimator:
     var e = SchemaEstimator("fit_kmeans", -1, 0, 17)
     e.function = String("")
     e.devices = 1
-    e.modes = 2
+    e.modes = 3
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -57561,7 +57561,7 @@ def _layout_360() -> FunctionLayout:
     a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
     lay.arrays.append(a1^)
     lay.devices = 1
-    lay.modes = 2
+    lay.modes = 3
     lay.takes_estimator = True
     lay.aux_count_index.append(3)
     lay.aux_count_slot.append(8)
@@ -58206,7 +58206,7 @@ def _params_369() -> SchemaEstimator:
     var e = SchemaEstimator("bootstrap", -1, 0, 33)
     e.function = String("")
     e.devices = 1
-    e.modes = 2
+    e.modes = 3
     e.fixed_index.append(24)
     e.fixed_value.append(bitcast[DType.float64](Int64(2)))
     # devices
@@ -58397,6 +58397,8 @@ def _params_369() -> SchemaEstimator:
     p9.index = 30
     p9.spellings.append("identical")
     p9.codes.append(1.0)
+    p9.spellings.append("fast")
+    p9.codes.append(2.0)
     p9.enum_text = String(SCHEMA_TEXT_FNPARALLELCLASSICALBOOTSTRAP_NUMERIC_MODE_ENUM)
     p9.stage = SCHEMA_STAGE_FIT_DATA
     p9.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58467,7 +58469,7 @@ def _layout_369() -> FunctionLayout:
     lay.outputs.append(o6^)
     lay.result_object = True
     lay.devices = 1
-    lay.modes = 2
+    lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("statistic"), 12, 28))
     lay.aux_count_index.append(13)
     lay.aux_count_slot.append(29)
@@ -58479,7 +58481,7 @@ def _params_370() -> SchemaEstimator:
     var e = SchemaEstimator("permutation_test", -1, 0, 33)
     e.function = String("")
     e.devices = 1
-    e.modes = 2
+    e.modes = 3
     # devices
     var p0 = SchemaParam("devices", SCHEMA_INT_LIST)
     var p0_default: List[Float64] = [0.0]
@@ -58614,6 +58616,8 @@ def _params_370() -> SchemaEstimator:
     p6.index = 30
     p6.spellings.append("identical")
     p6.codes.append(1.0)
+    p6.spellings.append("fast")
+    p6.codes.append(2.0)
     p6.enum_text = String(SCHEMA_TEXT_FNPARALLELCLASSICALPERMUTATIONTEST_NUMERIC_MODE_ENUM)
     p6.stage = SCHEMA_STAGE_FIT_DATA
     p6.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58691,7 +58695,7 @@ def _layout_370() -> FunctionLayout:
     lay.outputs.append(o4^)
     lay.result_object = True
     lay.devices = 1
-    lay.modes = 2
+    lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("statistic"), 12, 28))
     lay.aux_count_index.append(13)
     lay.aux_count_slot.append(29)
@@ -58703,7 +58707,7 @@ def _params_371() -> SchemaEstimator:
     var e = SchemaEstimator("monte_carlo_integrate", -1, 0, 33)
     e.function = String("")
     e.devices = 1
-    e.modes = 2
+    e.modes = 3
     # integrand
     var p0 = SchemaParam("integrand", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -58841,6 +58845,8 @@ def _params_371() -> SchemaEstimator:
     p7.index = 30
     p7.spellings.append("identical")
     p7.codes.append(1.0)
+    p7.spellings.append("fast")
+    p7.codes.append(2.0)
     p7.enum_text = String(SCHEMA_TEXT_FNPARALLELCLASSICALMONTECARLOINTEGRATE_NUMERIC_MODE_ENUM)
     p7.stage = SCHEMA_STAGE_FIT_DATA
     p7.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -58865,7 +58871,7 @@ def _layout_371() -> FunctionLayout:
     lay.outputs.append(o3^)
     lay.result_object = True
     lay.devices = 1
-    lay.modes = 2
+    lay.modes = 3
     lay.aux_count_index.append(2)
     lay.aux_count_slot.append(12)
     lay.aux_count_index.append(3)
@@ -59221,7 +59227,7 @@ def _params_377() -> SchemaEstimator:
     var e = SchemaEstimator("transform_rbf_sampler", -1, 0, 17)
     e.function = String("")
     e.devices = 3
-    e.modes = 2
+    e.modes = 3
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -59296,7 +59302,7 @@ def _layout_377() -> FunctionLayout:
     o0.by_entry = True
     lay.outputs.append(o0^)
     lay.devices = 3
-    lay.modes = 2
+    lay.modes = 3
     lay.takes_estimator = True
     lay.aux_count_index.append(3)
     lay.aux_count_slot.append(8)

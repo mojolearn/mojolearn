@@ -144,7 +144,6 @@
 #   ExponentialSmoothing.get_level: Julia: its positional order ['index'] puts index where the Julia rule has a keyword
 #   ExponentialSmoothing.get_trend: Julia: its positional order ['index'] puts index where the Julia rule has a keyword
 #   ExponentialSmoothing.get_season: Julia: its positional order ['index'] puts index where the Julia rule has a keyword
-#   HostGBDT.feature_importances_: C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
 #   SimpleKriging.execute: Julia: its positional order ['style', 'xpoints', 'ypoints', 'mask', 'backend', 'n_closest_points'] puts style where the Julia rule has a keyword
 #   OrdinaryKriging.execute: Julia: its positional order ['style', 'xpoints', 'ypoints', 'mask', 'backend', 'n_closest_points'] puts style where the Julia rule has a keyword
 #   UniversalKriging.execute: Julia: its positional order ['style', 'xpoints', 'ypoints', 'mask', 'backend', 'specified_drift_arrays'] puts style where the Julia rule has a keyword
@@ -293,110 +292,110 @@
 #   WarmupCosineLR.lr_at: Julia: its positional order ['t'] puts t where the Julia rule has a keyword
 #   WarmupCosineLR.lr_values: Julia: its positional order ['n'] puts n where the Julia rule has a keyword
 #   WarmupCosineLR.bits_at: Julia: its positional order ['t'] puts t where the Julia rule has a keyword
-#   Sequential.linear: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.linear: Julia: its positional order ['units', 'bias'] puts units where the Julia rule has a keyword
 #   Sequential.relu: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   Sequential.sigmoid: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   Sequential.tanh: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   Sequential.softmax: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.log_softmax: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.layer_norm: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.dropout: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.residual: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.reshape: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.permute: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.log_softmax: Julia: its positional order ['dim'] puts dim where the Julia rule has a keyword
+#   Sequential.layer_norm: Julia: its positional order ['eps'] puts eps where the Julia rule has a keyword
+#   Sequential.dropout: Julia: its positional order ['p'] puts p where the Julia rule has a keyword
+#   Sequential.residual: Julia: its positional order ['source'] puts source where the Julia rule has a keyword
+#   Sequential.reshape: Julia: its positional order ['shape'] puts shape where the Julia rule has a keyword
+#   Sequential.permute: Julia: its positional order ['axes'] puts axes where the Julia rule has a keyword
 #   Sequential.flatten: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.conv2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.max_pool2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.avg_pool2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.conv1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.max_pool1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.avg_pool1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.adaptive_avg_pool1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.conv3d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.max_pool3d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.avg_pool3d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.adaptive_avg_pool3d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.conv_transpose3d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.upsample3d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.batch_norm3d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.instance_norm3d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.branch: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.concat: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.conv2d: Julia: its positional order ['out_channels', 'kernel_size', 'stride', 'padding', 'bias', 'groups'] puts out_channels where the Julia rule has a keyword
+#   Sequential.max_pool2d: Julia: its positional order ['kernel_size', 'stride'] puts kernel_size where the Julia rule has a keyword
+#   Sequential.avg_pool2d: Julia: its positional order ['kernel_size', 'stride'] puts kernel_size where the Julia rule has a keyword
+#   Sequential.conv1d: Julia: its positional order ['out_channels', 'kernel_size', 'stride', 'padding', 'bias', 'groups'] puts out_channels where the Julia rule has a keyword
+#   Sequential.max_pool1d: Julia: its positional order ['kernel_size', 'stride', 'padding'] puts kernel_size where the Julia rule has a keyword
+#   Sequential.avg_pool1d: Julia: its positional order ['kernel_size', 'stride', 'padding'] puts kernel_size where the Julia rule has a keyword
+#   Sequential.adaptive_avg_pool1d: Julia: its positional order ['output_size'] puts output_size where the Julia rule has a keyword
+#   Sequential.conv3d: Julia: its positional order ['out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias'] puts out_channels where the Julia rule has a keyword
+#   Sequential.max_pool3d: Julia: its positional order ['kernel_size', 'stride', 'padding', 'dilation', 'return_indices', 'ceil_mode'] puts kernel_size where the Julia rule has a keyword
+#   Sequential.avg_pool3d: Julia: its positional order ['kernel_size', 'stride', 'padding', 'ceil_mode', 'count_include_pad', 'divisor_override'] puts kernel_size where the Julia rule has a keyword
+#   Sequential.adaptive_avg_pool3d: Julia: its positional order ['output_size'] puts output_size where the Julia rule has a keyword
+#   Sequential.conv_transpose3d: Julia: its positional order ['out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation'] puts out_channels where the Julia rule has a keyword
+#   Sequential.upsample3d: Julia: its positional order ['size', 'scale_factor', 'mode', 'align_corners'] puts size where the Julia rule has a keyword
+#   Sequential.batch_norm3d: Julia: its positional order ['num_features', 'eps', 'momentum', 'affine', 'track_running_stats'] puts num_features where the Julia rule has a keyword
+#   Sequential.instance_norm3d: Julia: its positional order ['num_features', 'eps', 'momentum', 'affine', 'track_running_stats'] puts num_features where the Julia rule has a keyword
+#   Sequential.branch: Julia: its positional order ['source'] puts source where the Julia rule has a keyword
+#   Sequential.concat: Julia: its positional order ['sources', 'axis'] puts sources where the Julia rule has a keyword
 #   Sequential.silu: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.gelu: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.gelu: Julia: its positional order ['approximate'] puts approximate where the Julia rule has a keyword
 #   Sequential.softplus: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   Sequential.identity: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.leaky_relu: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.elu: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.prelu: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.leaky_relu: Julia: its positional order ['negative_slope'] puts negative_slope where the Julia rule has a keyword
+#   Sequential.elu: Julia: its positional order ['alpha'] puts alpha where the Julia rule has a keyword
+#   Sequential.prelu: Julia: its positional order ['num_parameters', 'init'] puts num_parameters where the Julia rule has a keyword
 #   Sequential.mish: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   Sequential.hardswish: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   Sequential.hardsigmoid: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   Sequential.relu6: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.hardtanh: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.hardtanh: Julia: its positional order ['min_val', 'max_val'] puts min_val where the Julia rule has a keyword
 #   Sequential.selu: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.celu: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.celu: Julia: its positional order ['alpha'] puts alpha where the Julia rule has a keyword
 #   Sequential.softsign: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   Sequential.tanhshrink: Julia: returns the model from an operation that is not a fit: the runtime has no such call
 #   Sequential.logsigmoid: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.hardshrink: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.softshrink: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.threshold: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.softmin: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.glu: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.rms_norm: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.rotary: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.multiply: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.narrow: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.embedding: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.attention: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.lstm: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.gru: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.rnn: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.batch_norm1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.batch_norm2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.group_norm: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.instance_norm1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.instance_norm2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.flip: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.afno2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.selective_scan: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.ssd_scan: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.trapezoid_scan: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.lm_head: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.hardshrink: Julia: its positional order ['lambd'] puts lambd where the Julia rule has a keyword
+#   Sequential.softshrink: Julia: its positional order ['lambd'] puts lambd where the Julia rule has a keyword
+#   Sequential.threshold: Julia: its positional order ['threshold', 'value'] puts threshold where the Julia rule has a keyword
+#   Sequential.softmin: Julia: its positional order ['dim'] puts dim where the Julia rule has a keyword
+#   Sequential.glu: Julia: its positional order ['dim'] puts dim where the Julia rule has a keyword
+#   Sequential.rms_norm: Julia: its positional order ['eps'] puts eps where the Julia rule has a keyword
+#   Sequential.rotary: Julia: its positional order ['head_dim', 'theta'] puts head_dim where the Julia rule has a keyword
+#   Sequential.multiply: Julia: its positional order ['source'] puts source where the Julia rule has a keyword
+#   Sequential.narrow: Julia: its positional order ['axis', 'start', 'length'] puts axis where the Julia rule has a keyword
+#   Sequential.embedding: Julia: its positional order ['num_embeddings', 'embedding_dim'] puts num_embeddings where the Julia rule has a keyword
+#   Sequential.attention: Julia: its positional order ['heads', 'kv_heads', 'rotary', 'theta', 'window', 'causal'] puts heads where the Julia rule has a keyword
+#   Sequential.lstm: Julia: its positional order ['hidden_size', 'num_layers'] puts hidden_size where the Julia rule has a keyword
+#   Sequential.gru: Julia: its positional order ['hidden_size', 'num_layers'] puts hidden_size where the Julia rule has a keyword
+#   Sequential.rnn: Julia: its positional order ['hidden_size', 'num_layers'] puts hidden_size where the Julia rule has a keyword
+#   Sequential.batch_norm1d: Julia: its positional order ['num_features', 'eps', 'momentum', 'affine', 'track_running_stats'] puts num_features where the Julia rule has a keyword
+#   Sequential.batch_norm2d: Julia: its positional order ['num_features', 'eps', 'momentum', 'affine', 'track_running_stats'] puts num_features where the Julia rule has a keyword
+#   Sequential.group_norm: Julia: its positional order ['num_groups', 'num_channels', 'eps', 'affine'] puts num_groups where the Julia rule has a keyword
+#   Sequential.instance_norm1d: Julia: its positional order ['num_features', 'eps', 'momentum', 'affine', 'track_running_stats'] puts num_features where the Julia rule has a keyword
+#   Sequential.instance_norm2d: Julia: its positional order ['num_features', 'eps', 'momentum', 'affine', 'track_running_stats'] puts num_features where the Julia rule has a keyword
+#   Sequential.flip: Julia: its positional order ['dims'] puts dims where the Julia rule has a keyword
+#   Sequential.afno2d: Julia: its positional order ['hidden_size', 'num_blocks', 'sparsity_threshold', 'hard_thresholding_fraction', 'hidden_size_factor'] puts hidden_size where the Julia rule has a keyword
+#   Sequential.selective_scan: Julia: its positional order ['d_state'] puts d_state where the Julia rule has a keyword
+#   Sequential.ssd_scan: Julia: its positional order ['heads'] puts heads where the Julia rule has a keyword
+#   Sequential.trapezoid_scan: Julia: its positional order ['heads', 'd_state'] puts heads where the Julia rule has a keyword
+#   Sequential.lm_head: Julia: its positional order ['vocab', 'tie'] puts vocab where the Julia rule has a keyword
 #   Sequential.mamba1_block: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.mamba2_block: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.mamba2_block: Julia: its positional order ['dt_limit'] puts dt_limit where the Julia rule has a keyword
 #   Sequential.mamba3_block: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.transformer_block: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.moe: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.gcn_conv: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.sage_conv: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.gat_conv: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.gin_conv: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.spectral_conv1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.multihead_attention: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.positional_encoding: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.transformer_encoder_layer: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.transformer_decoder_layer: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.conv_transpose1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.conv_transpose2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.adaptive_avg_pool2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.adaptive_max_pool2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.adaptive_max_pool1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.transformer_block: Julia: its positional order ['n_heads', 'intermediate_size', 'n_kv_heads', 'window', 'rope_theta', 'rope_dim', 'rope_scaling', 'qkv_bias', 'o_bias', 'norm', 'norm_eps', 'norm_bias', 'mlp', 'mlp_bias', 'qk_norm', 'attn_softcap'] puts n_heads where the Julia rule has a keyword
+#   Sequential.moe: Julia: its positional order ['intermediate_size', 'num_experts', 'top_k', 'norm_topk_prob', 'hidden_act'] puts intermediate_size where the Julia rule has a keyword
+#   Sequential.gcn_conv: Julia: its positional order ['out_channels'] puts out_channels where the Julia rule has a keyword
+#   Sequential.sage_conv: Julia: its positional order ['out_channels'] puts out_channels where the Julia rule has a keyword
+#   Sequential.gat_conv: Julia: its positional order ['out_channels'] puts out_channels where the Julia rule has a keyword
+#   Sequential.gin_conv: Julia: its positional order ['hidden_channels', 'out_channels'] puts hidden_channels where the Julia rule has a keyword
+#   Sequential.spectral_conv1d: Julia: its positional order ['out_channels', 'modes'] puts out_channels where the Julia rule has a keyword
+#   Sequential.multihead_attention: Julia: its positional order ['embed_dim', 'num_heads', 'dropout', 'bias', 'add_bias_kv', 'add_zero_attn', 'kdim', 'vdim', 'batch_first'] puts embed_dim where the Julia rule has a keyword
+#   Sequential.positional_encoding: Julia: its positional order ['d_model', 'dropout', 'max_len'] puts d_model where the Julia rule has a keyword
+#   Sequential.transformer_encoder_layer: Julia: its positional order ['d_model', 'nhead', 'dim_feedforward', 'dropout', 'activation', 'layer_norm_eps', 'batch_first', 'norm_first', 'bias'] puts d_model where the Julia rule has a keyword
+#   Sequential.transformer_decoder_layer: Julia: its positional order ['d_model', 'nhead', 'dim_feedforward', 'dropout', 'activation', 'layer_norm_eps', 'batch_first', 'norm_first', 'bias'] puts d_model where the Julia rule has a keyword
+#   Sequential.conv_transpose1d: Julia: its positional order ['out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation'] puts out_channels where the Julia rule has a keyword
+#   Sequential.conv_transpose2d: Julia: its positional order ['out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation'] puts out_channels where the Julia rule has a keyword
+#   Sequential.adaptive_avg_pool2d: Julia: its positional order ['output_size'] puts output_size where the Julia rule has a keyword
+#   Sequential.adaptive_max_pool2d: Julia: its positional order ['output_size'] puts output_size where the Julia rule has a keyword
+#   Sequential.adaptive_max_pool1d: Julia: its positional order ['output_size'] puts output_size where the Julia rule has a keyword
 #   Sequential.global_max_pool: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.zero_pad1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.zero_pad2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.constant_pad1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.constant_pad2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.reflection_pad1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.reflection_pad2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.replication_pad1d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.replication_pad2d: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.upsample: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.pixel_shuffle: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.pixel_unshuffle: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.compile: Julia: returns the model from an operation that is not a fit: the runtime has no such call
-#   Sequential.add: Julia: returns the model from an operation that is not a fit: the runtime has no such call
+#   Sequential.zero_pad1d: Julia: its positional order ['padding'] puts padding where the Julia rule has a keyword
+#   Sequential.zero_pad2d: Julia: its positional order ['padding'] puts padding where the Julia rule has a keyword
+#   Sequential.constant_pad1d: Julia: its positional order ['padding', 'value'] puts padding where the Julia rule has a keyword
+#   Sequential.constant_pad2d: Julia: its positional order ['padding', 'value'] puts padding where the Julia rule has a keyword
+#   Sequential.reflection_pad1d: Julia: its positional order ['padding'] puts padding where the Julia rule has a keyword
+#   Sequential.reflection_pad2d: Julia: its positional order ['padding'] puts padding where the Julia rule has a keyword
+#   Sequential.replication_pad1d: Julia: its positional order ['padding'] puts padding where the Julia rule has a keyword
+#   Sequential.replication_pad2d: Julia: its positional order ['padding'] puts padding where the Julia rule has a keyword
+#   Sequential.upsample: Julia: its positional order ['size', 'scale_factor', 'mode', 'align_corners'] puts size where the Julia rule has a keyword
+#   Sequential.pixel_shuffle: Julia: its positional order ['upscale_factor'] puts upscale_factor where the Julia rule has a keyword
+#   Sequential.pixel_unshuffle: Julia: its positional order ['downscale_factor'] puts downscale_factor where the Julia rule has a keyword
+#   Sequential.compile: Julia: its positional order ['loss', 'optimizer', 'lr'] puts loss where the Julia rule has a keyword
+#   Sequential.add: Julia: its positional order ['kind'] puts kind where the Julia rule has a keyword
 #   Sequential.export: Julia: the method export is a reserved word
 #   Session.close: Julia: Base.close is the runtime's for every model
 #   Session.where: Julia: the method where is a reserved word
@@ -565,6 +564,7 @@
 #   SkewedChi2Sampler.get_feature_names_out: Julia: its positional order ['input_features'] puts input_features where the Julia rule has a keyword
 #   KNNImputer.get_feature_names_out: Julia: its positional order ['input_features'] puts input_features where the Julia rule has a keyword
 # LEFT: ParallelByteLanguageModelTrainer.state_dict: a JSON output is returned as its JSON String (the package depends on no JSON reader)
+# LEFT: ParallelByteLanguageModelTrainer.checkpoint: a JSON output is returned as its JSON String (the package depends on no JSON reader)
 # LEFT: SmallByteLanguageModelTrainer.export_state: a JSON output is returned as its JSON String (the package depends on no JSON reader)
 # LEFT: SmallByteLanguageModelTrainer.state_dict: a JSON output is returned as its JSON String (the package depends on no JSON reader)
 # LEFT: SmallByteLanguageModelTrainer.attention_stage_report: a JSON output is returned as its JSON String (the package depends on no JSON reader)
@@ -4101,7 +4101,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SplitConformalRegressor = Estimator{:SplitConformalRegressor}
 (::Type{Estimator{:SplitConformalRegressor}})(; estimator = _UNSET, confidence_level = _UNSET, conformity_score = _UNSET, prefit = _UNSET, n_jobs = _UNSET, verbose = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SplitConformalRegressor}, (estimator = estimator, confidence_level = confidence_level, conformity_score = conformity_score, prefit = prefit, n_jobs = n_jobs, verbose = verbose, random_state = random_state, device = device), kwargs)
-_model_file(::Type{Estimator{:SplitConformalRegressor}}) = false
 _param_types(::Type{Estimator{:SplitConformalRegressor}}) = _T_SplitConformalRegressor
 _readings(::Type{Estimator{:SplitConformalRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:SplitConformalRegressor}}) = ("estimator", "confidence_level", "conformity_score", "prefit", "n_jobs", "verbose", "random_state", "device")
@@ -4147,7 +4146,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SplitConformalClassifier = Estimator{:SplitConformalClassifier}
 (::Type{Estimator{:SplitConformalClassifier}})(; estimator = _UNSET, confidence_level = _UNSET, conformity_score = _UNSET, prefit = _UNSET, n_jobs = _UNSET, verbose = _UNSET, random_state = _UNSET, k_reg = _UNSET, lambda_reg = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SplitConformalClassifier}, (estimator = estimator, confidence_level = confidence_level, conformity_score = conformity_score, prefit = prefit, n_jobs = n_jobs, verbose = verbose, random_state = random_state, k_reg = k_reg, lambda_reg = lambda_reg, device = device), kwargs)
-_model_file(::Type{Estimator{:SplitConformalClassifier}}) = false
 _param_types(::Type{Estimator{:SplitConformalClassifier}}) = _T_SplitConformalClassifier
 _readings(::Type{Estimator{:SplitConformalClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:SplitConformalClassifier}}) = ("estimator", "confidence_level", "conformity_score", "prefit", "n_jobs", "verbose", "random_state", "k_reg", "lambda_reg", "device")
@@ -4193,7 +4191,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const CrossConformalRegressor = Estimator{:CrossConformalRegressor}
 (::Type{Estimator{:CrossConformalRegressor}})(; estimator = _UNSET, confidence_level = _UNSET, conformity_score = _UNSET, method = _UNSET, cv = _UNSET, n_jobs = _UNSET, verbose = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CrossConformalRegressor}, (estimator = estimator, confidence_level = confidence_level, conformity_score = conformity_score, method = method, cv = cv, n_jobs = n_jobs, verbose = verbose, random_state = random_state, device = device), kwargs)
-_model_file(::Type{Estimator{:CrossConformalRegressor}}) = false
 _param_types(::Type{Estimator{:CrossConformalRegressor}}) = _T_CrossConformalRegressor
 _readings(::Type{Estimator{:CrossConformalRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:CrossConformalRegressor}}) = ("estimator", "confidence_level", "conformity_score", "method", "cv", "n_jobs", "verbose", "random_state", "device")
@@ -4231,7 +4228,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ConformalizedQuantileRegressor = Estimator{:ConformalizedQuantileRegressor}
 (::Type{Estimator{:ConformalizedQuantileRegressor}})(; estimator = _UNSET, confidence_level = _UNSET, prefit = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ConformalizedQuantileRegressor}, (estimator = estimator, confidence_level = confidence_level, prefit = prefit, device = device), kwargs)
-_model_file(::Type{Estimator{:ConformalizedQuantileRegressor}}) = false
 _param_types(::Type{Estimator{:ConformalizedQuantileRegressor}}) = _T_ConformalizedQuantileRegressor
 _readings(::Type{Estimator{:ConformalizedQuantileRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:ConformalizedQuantileRegressor}}) = ("estimator", "confidence_level", "prefit", "device")
@@ -4744,7 +4740,7 @@ const _M_ParallelByteLanguageModelTrainer_optimizer_ownership = _Method("Paralle
 optimizer_ownership(model::ParallelByteLanguageModelTrainer, args...; kwargs...) = _call_rich(model, _M_ParallelByteLanguageModelTrainer_optimizer_ownership, args, kwargs)
 const _M_ParallelByteLanguageModelTrainer_model_ownership = _Method("ParallelByteLanguageModelTrainer", "model_ownership", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("ownership", :data, "", "", false), ("fields", :data, "", "", false)], :core, false, Dict{String,String}()))
 model_ownership(model::ParallelByteLanguageModelTrainer, args...; kwargs...) = _call_rich(model, _M_ParallelByteLanguageModelTrainer_model_ownership, args, kwargs)
-const _M_ParallelByteLanguageModelTrainer_checkpoint = _Method("ParallelByteLanguageModelTrainer", "checkpoint", :none, _NO_TYPES; rich = _Rich(String["path"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("result", :none, "", "", false)], :core, false, Dict{String,String}()))
+const _M_ParallelByteLanguageModelTrainer_checkpoint = _Method("ParallelByteLanguageModelTrainer", "checkpoint", :none, _NO_TYPES; rich = _Rich(String["path"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("checkpoint", :data, "", "json", false)], :core, false, Dict{String,String}()))
 checkpoint(model::ParallelByteLanguageModelTrainer, args...; kwargs...) = _call_rich(model, _M_ParallelByteLanguageModelTrainer_checkpoint, args, kwargs)
 export ParallelByteLanguageModelTrainer
 
@@ -6147,7 +6143,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const TreeExplainer = Estimator{:TreeExplainer}
 (::Type{Estimator{:TreeExplainer}})(; model, data = _UNSET, model_output = _UNSET, feature_perturbation = _UNSET, feature_names = _UNSET, approximate = _UNSET, link = _UNSET, linearize_link = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TreeExplainer}, (model = model, data = data, model_output = model_output, feature_perturbation = feature_perturbation, feature_names = feature_names, approximate = approximate, link = link, linearize_link = linearize_link, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:TreeExplainer}}) = false
 _param_types(::Type{Estimator{:TreeExplainer}}) = _T_TreeExplainer
 _readings(::Type{Estimator{:TreeExplainer}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:TreeExplainer}}) = ("model", "data", "model_output", "feature_perturbation", "feature_names", "approximate", "link", "linearize_link", "numeric_mode", "device")
@@ -6187,7 +6182,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const KernelExplainer = Estimator{:KernelExplainer}
 (::Type{Estimator{:KernelExplainer}})(; model, data, link = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KernelExplainer}, (model = model, data = data, link = link, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:KernelExplainer}}) = false
 _param_types(::Type{Estimator{:KernelExplainer}}) = _T_KernelExplainer
 _readings(::Type{Estimator{:KernelExplainer}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:KernelExplainer}}) = ("model", "data", "link", "random_state", "numeric_mode", "device")
@@ -6224,7 +6218,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const PermutationExplainer = Estimator{:PermutationExplainer}
 (::Type{Estimator{:PermutationExplainer}})(; model, data, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PermutationExplainer}, (model = model, data = data, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
-_model_file(::Type{Estimator{:PermutationExplainer}}) = false
 _param_types(::Type{Estimator{:PermutationExplainer}}) = _T_PermutationExplainer
 _readings(::Type{Estimator{:PermutationExplainer}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:PermutationExplainer}}) = ("model", "data", "random_state", "numeric_mode", "device")
@@ -6933,6 +6926,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_classes_` (scalar): Number of classes (0: None, a regression model).
 - `bias_` (scalar): The starting constant.
 - `model_` (scalar): The model text.
+- `feature_importances_` ([d]): The impurity-based feature importances of the saved model.
 - `n_trees` (scalar): Number of trees in the model.
 - `model_sha256` (scalar): The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words.
 - `inference_engine` (scalar): Name of the prediction engine, 'sequential'.
@@ -6942,15 +6936,30 @@ const HostGBDT = Estimator{:HostGBDT}
 _model_file(::Type{Estimator{:HostGBDT}}) = false
 _param_types(::Type{Estimator{:HostGBDT}}) = _T_HostGBDT
 _param_names(::Type{Estimator{:HostGBDT}}) = ("loss", "text", "n_features_in", "approx_dim", "n_classes", "numeric_mode", "bias", "estimator", "category_map")
-const _A_HostGBDT = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "approx_dim_" => (0, -1), "n_classes_" => (0, -1), "bias_" => (0, -1), "model_" => (0, -1), "n_trees" => (0, -1), "model_sha256" => (0, -1), "inference_engine" => (0, -1))
+const _A_HostGBDT = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "approx_dim_" => (0, -1), "n_classes_" => (0, -1), "bias_" => (0, -1), "model_" => (0, -1), "feature_importances_" => (1, -1), "n_trees" => (0, -1), "model_sha256" => (0, -1), "inference_engine" => (0, -1))
 _attributes(::Type{Estimator{:HostGBDT}}) = _A_HostGBDT
-_attribute_names(::Type{Estimator{:HostGBDT}}) = (Symbol("n_features_in_"), Symbol("approx_dim_"), Symbol("n_classes_"), Symbol("bias_"), Symbol("model_"), Symbol("n_trees"), Symbol("model_sha256"), Symbol("inference_engine"))
+_attribute_names(::Type{Estimator{:HostGBDT}}) = (Symbol("n_features_in_"), Symbol("approx_dim_"), Symbol("n_classes_"), Symbol("bias_"), Symbol("model_"), Symbol("feature_importances_"), Symbol("n_trees"), Symbol("model_sha256"), Symbol("inference_engine"))
 _methods(::Type{Estimator{:HostGBDT}}) = ("predict", "predict_proba")
 const _M_HostGBDT_predict = _Method("HostGBDT", "predict", :k, _NO_TYPES)
 predict(model::HostGBDT, X; kwargs...) = _apply(model, _M_HostGBDT_predict, X, nothing, nothing, kwargs)
 const _M_HostGBDT_predict_proba = _Method("HostGBDT", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::HostGBDT, X; kwargs...) = _apply(model, _M_HostGBDT_predict_proba, X, nothing, nothing, kwargs)
 export HostGBDT
+
+"""
+    from_file(::Type{<:AbstractEstimator}; kwargs...)
+
+A named constructor of a Mojolearn class (Python's classmethod `<Class>.from_file`).
+"""
+function from_file end
+export from_file
+
+"""
+    from_file(HostGBDT; path)
+
+Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError.
+"""
+from_file(::Type{Estimator{:HostGBDT}}; path, kwargs...) = _construct(Estimator{:HostGBDT}, (path = path,), kwargs; entry = "HostGBDT.from_file", entry_types = Dict{String,String}())
 
 """
     VariogramModel(; model, psill, range, nugget, nu, weight, loss, device)
@@ -7316,6 +7325,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `X_train_` ([n,d]): The training inputs.
 - `log_marginal_likelihood_value_` (scalar): The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.
 - `n_iter_` ([m]): Newton iterations run: one per binary fit.
+- `nb_` (scalar): The Cholesky panel width of a binary Laplace fit (an estimators_ item).
 - `n_features_in_` (scalar): Number of features seen during fit.
 - `y_train_` ([n]): The binary model's training targets (0 / 1), two classes only.
 - `L_` ([n,n]): The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only.
@@ -7329,9 +7339,9 @@ const GaussianProcessClassifier = Estimator{:GaussianProcessClassifier}
 (::Type{Estimator{:GaussianProcessClassifier}})(; kernel = _UNSET, optimizer = _UNSET, n_restarts_optimizer = _UNSET, max_iter_predict = _UNSET, warm_start = _UNSET, copy_X_train = _UNSET, random_state = _UNSET, multi_class = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianProcessClassifier}, (kernel = kernel, optimizer = optimizer, n_restarts_optimizer = n_restarts_optimizer, max_iter_predict = max_iter_predict, warm_start = warm_start, copy_X_train = copy_X_train, random_state = random_state, multi_class = multi_class, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:GaussianProcessClassifier}}) = Dict{String,String}("kernel" => "estimator")
 _param_names(::Type{Estimator{:GaussianProcessClassifier}}) = ("kernel", "optimizer", "n_restarts_optimizer", "max_iter_predict", "warm_start", "copy_X_train", "random_state", "multi_class", "n_jobs", "numeric_mode", "device")
-const _A_GaussianProcessClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "X_train_" => (2, -1), "log_marginal_likelihood_value_" => (0, -1), "n_iter_" => (1, 3), "n_features_in_" => (0, -1), "y_train_" => (1, -1), "L_" => (2, -1), "pi_" => (1, -1), "W_sr_" => (1, -1), "kernel_" => (-3, -1), "estimators_" => (-3, -1), "input_copied_" => (0, -1))
+const _A_GaussianProcessClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "X_train_" => (2, -1), "log_marginal_likelihood_value_" => (0, -1), "n_iter_" => (1, 3), "nb_" => (0, 3), "n_features_in_" => (0, -1), "y_train_" => (1, -1), "L_" => (2, -1), "pi_" => (1, -1), "W_sr_" => (1, -1), "kernel_" => (-3, -1), "estimators_" => (-3, -1), "input_copied_" => (0, -1))
 _attributes(::Type{Estimator{:GaussianProcessClassifier}}) = _A_GaussianProcessClassifier
-_attribute_names(::Type{Estimator{:GaussianProcessClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("X_train_"), Symbol("log_marginal_likelihood_value_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("y_train_"), Symbol("L_"), Symbol("pi_"), Symbol("W_sr_"), Symbol("kernel_"), Symbol("estimators_"), Symbol("input_copied_"))
+_attribute_names(::Type{Estimator{:GaussianProcessClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("X_train_"), Symbol("log_marginal_likelihood_value_"), Symbol("n_iter_"), Symbol("nb_"), Symbol("n_features_in_"), Symbol("y_train_"), Symbol("L_"), Symbol("pi_"), Symbol("W_sr_"), Symbol("kernel_"), Symbol("estimators_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:GaussianProcessClassifier}}) = ("fit", "predict", "predict_proba", "latent_mean_and_variance", "score")
 const _M_GaussianProcessClassifier_fit = _Method("GaussianProcessClassifier", "fit", :none, _NO_TYPES)
 fit!(model::GaussianProcessClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianProcessClassifier_fit, X, y, nothing, kwargs)
@@ -8811,7 +8821,7 @@ const _M_CausalLM_parameters = _Method("CausalLM", "parameters", :none, _NO_TYPE
 parameters(model::CausalLM, args...; kwargs...) = _call_rich(model, _M_CausalLM_parameters, args, kwargs)
 const _M_CausalLM_named_parameters = _Method("CausalLM", "named_parameters", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("names", :data, "", "", false)], :core, false, Dict{String,String}()))
 named_parameters(model::CausalLM, args...; kwargs...) = _call_rich(model, _M_CausalLM_named_parameters, args, kwargs)
-const _M_CausalLM_load_state_dict = _Method("CausalLM", "load_state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("state_dict", String["F32"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("none", :none, "", "", false)], :core, false, Dict{String,String}()))
+const _M_CausalLM_load_state_dict = _Method("CausalLM", "load_state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], true, Tuple{String,Symbol,String,String,Bool}[("none", :none, "", "", false)], :core, false, Dict{String,String}()))
 load_state_dict(model::CausalLM, args...; kwargs...) = _call_rich(model, _M_CausalLM_load_state_dict, args, kwargs)
 const _M_CausalLM_check = _Method("CausalLM", "check", :none, _NO_TYPES; rich = _Rich(String["ids", "method"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I32", "I64"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("none", :none, "", "", false)], :core, false, Dict{String,String}()))
 check(model::CausalLM, args...; kwargs...) = _call_rich(model, _M_CausalLM_check, args, kwargs)
@@ -8901,7 +8911,7 @@ const _M_ParallelCausalLM_parameters = _Method("ParallelCausalLM", "parameters",
 parameters(model::ParallelCausalLM, args...; kwargs...) = _call_rich(model, _M_ParallelCausalLM_parameters, args, kwargs)
 const _M_ParallelCausalLM_named_parameters = _Method("ParallelCausalLM", "named_parameters", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("names", :data, "", "", false)], :core, false, Dict{String,String}()))
 named_parameters(model::ParallelCausalLM, args...; kwargs...) = _call_rich(model, _M_ParallelCausalLM_named_parameters, args, kwargs)
-const _M_ParallelCausalLM_load_state_dict = _Method("ParallelCausalLM", "load_state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("state_dict", String["F32"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("none", :none, "", "", false)], :core, false, Dict{String,String}()))
+const _M_ParallelCausalLM_load_state_dict = _Method("ParallelCausalLM", "load_state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], true, Tuple{String,Symbol,String,String,Bool}[("none", :none, "", "", false)], :core, false, Dict{String,String}()))
 load_state_dict(model::ParallelCausalLM, args...; kwargs...) = _call_rich(model, _M_ParallelCausalLM_load_state_dict, args, kwargs)
 const _M_ParallelCausalLM_check = _Method("ParallelCausalLM", "check", :none, _NO_TYPES; rich = _Rich(String["ids", "method"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I32", "I64"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("none", :none, "", "", false)], :core, false, Dict{String,String}()))
 check(model::ParallelCausalLM, args...; kwargs...) = _call_rich(model, _M_ParallelCausalLM_check, args, kwargs)
@@ -13373,9 +13383,9 @@ const _A_SCVI = Dict{String,Tuple{Int64,Int64}}("params_" => (1, -1), "n_genes_"
 _attributes(::Type{Estimator{:SCVI}}) = _A_SCVI
 _attribute_names(::Type{Estimator{:SCVI}}) = (Symbol("params_"), Symbol("n_genes_"), Symbol("n_batch_"), Symbol("n_labels_"), Symbol("n_epochs_"), Symbol("n_features_in_"), Symbol("loss_curve_"), Symbol("validation_curve_"))
 _methods(::Type{Estimator{:SCVI}}) = ("fit", "fit_transform", "get_latent_representation", "get_normalized_expression", "posterior_predictive_sample", "get_elbo", "get_reconstruction_error", "get_marginal_ll", "get_state", "set_state", "save")
-const _M_SCVI_fit = _Method("SCVI", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_SCVI_fit = _Method("SCVI", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::SCVI, args...; kwargs...) = _call_rich(model, _M_SCVI_fit, args, kwargs)
-const _M_SCVI_fit_transform = _Method("SCVI", "fit_transform", :k, _NO_TYPES; rich = _Rich(String["X", "y", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit_transform", :array, "", "", false)], :core, false, Dict{String,String}()))
+const _M_SCVI_fit_transform = _Method("SCVI", "fit_transform", :k, _NO_TYPES; rich = _Rich(String["X", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit_transform", :array, "", "", false)], :core, false, Dict{String,String}()))
 fit_transform!(model::SCVI, args...; kwargs...) = _call_rich(model, _M_SCVI_fit_transform, args, kwargs)
 const _M_SCVI_get_latent_representation = _Method("SCVI", "get_latent_representation", :none, Dict{String,String}("indices" => "int|float|bool|str|None|tuple|list|array|dict", "give_mean" => "int|float|bool|str|None|tuple|list|array|dict", "mc_samples" => "int|float|bool|str|None|tuple|list|array|dict", "batch_size" => "int|float|bool|str|None|tuple|list|array|dict", "return_dist" => "int|float|bool|str|None|tuple|list|array|dict", "dataloader" => "int|float|bool|str|None|tuple|list|array|dict"); rich = _Rich(String["X", "batch", "indices", "give_mean", "mc_samples", "batch_size", "return_dist", "dataloader"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], false, false), ("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("latent", :data, "", "", true), ("mean", :data, "", "", true), ("variance", :data, "", "", true)], :core, false, Dict{String,String}()))
 get_latent_representation(model::SCVI, args...; kwargs...) = _call_rich(model, _M_SCVI_get_latent_representation, args, kwargs)
@@ -13457,9 +13467,9 @@ const _M_Sequential_layers = _Method("Sequential", "layers", :none, _NO_TYPES; c
 layers(model::Sequential; kwargs...) = _apply(model, _M_Sequential_layers, nothing, nothing, nothing, kwargs)
 const _M_Sequential_fit = _Method("Sequential", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "target_lengths", "graph", "graph_weight"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("target_lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::Sequential, args...; kwargs...) = _call_rich(model, _M_Sequential_fit, args, kwargs)
-const _M_Sequential_predict = _Method("Sequential", "predict", :k, _NO_TYPES; rich = _Rich(String["X", "lengths", "graph", "graph_weight"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("predict", :array, "", "", false)], :core, false, Dict{String,String}()))
+const _M_Sequential_predict = _Method("Sequential", "predict", :k, _NO_TYPES; rich = _Rich(String["X", "lengths", "dtype", "graph", "graph_weight"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("predict", :array, "", "", false)], :core, false, Dict{String,String}()))
 predict(model::Sequential, args...; kwargs...) = _call_rich(model, _M_Sequential_predict, args, kwargs)
-const _M_Sequential_predict_proba = _Method("Sequential", "predict_proba", :k, _NO_TYPES; rich = _Rich(String["X", "lengths", "graph", "graph_weight"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("predict_proba", :array, "", "", false)], :core, false, Dict{String,String}()))
+const _M_Sequential_predict_proba = _Method("Sequential", "predict_proba", :k, _NO_TYPES; rich = _Rich(String["X", "lengths", "dtype", "graph", "graph_weight"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("predict_proba", :array, "", "", false)], :core, false, Dict{String,String}()))
 predict_proba(model::Sequential, args...; kwargs...) = _call_rich(model, _M_Sequential_predict_proba, args, kwargs)
 const _M_Sequential_train_step = _Method("Sequential", "train_step", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "target_lengths"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], false, false), ("y", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], false, false), ("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("target_lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("loss", :scalar, "", "", false)], :core, false, Dict{String,String}()))
 train_step(model::Sequential, args...; kwargs...) = _call_rich(model, _M_Sequential_train_step, args, kwargs)
@@ -13732,11 +13742,11 @@ const _M_Session_rms_norm = _Method("Session", "rms_norm", :none, _NO_TYPES; ric
 rms_norm(model::Session, args...; kwargs...) = _call_rich(model, _M_Session_rms_norm, args, kwargs)
 const _M_Session_rotary = _Method("Session", "rotary", :none, _NO_TYPES; rich = _Rich(String["x", "head_dim"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("result", :tensor, "", "", false)], :core, false, Dict{String,String}()))
 rotary(model::Session, args...; kwargs...) = _call_rich(model, _M_Session_rotary, args, kwargs)
-const _M_Session_mamba_block = _Method("Session", "mamba_block", :none, Dict{String,String}("dt_limit" => "tuple"); rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("weights", String["F32", "F64", "F16", "BF16"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("block", :data, "", "", false)], :core, false, Dict{String,String}()))
+const _M_Session_mamba_block = _Method("Session", "mamba_block", :none, Dict{String,String}("dt_limit" => "tuple"); rich = _Rich(String["weights"], Tuple{String,Vector{String},Bool,Bool}[("weights", String["F32", "F64", "F16", "BF16"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("block", :data, "", "", false)], :core, false, Dict{String,String}()))
 mamba_block(model::Session, args...; kwargs...) = _call_rich(model, _M_Session_mamba_block, args, kwargs)
 const _M_Session_mamba_step = _Method("Session", "mamba_step", :none, Dict{String,String}("block" => "list"); rich = _Rich(String["x", "block"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("result", :tensor, "", "", false)], :core, false, Dict{String,String}()))
 mamba_step(model::Session, args...; kwargs...) = _call_rich(model, _M_Session_mamba_step, args, kwargs)
-const _M_Session_attention_block = _Method("Session", "attention_block", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("weights", String["F32", "F64", "F16", "BF16"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("block", :data, "", "", false)], :core, false, Dict{String,String}()))
+const _M_Session_attention_block = _Method("Session", "attention_block", :none, _NO_TYPES; rich = _Rich(String["weights"], Tuple{String,Vector{String},Bool,Bool}[("weights", String["F32", "F64", "F16", "BF16"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("block", :data, "", "", false)], :core, false, Dict{String,String}()))
 attention_block(model::Session, args...; kwargs...) = _call_rich(model, _M_Session_attention_block, args, kwargs)
 const _M_Session_attention_step = _Method("Session", "attention_step", :none, Dict{String,String}("block" => "list"); rich = _Rich(String["x", "block"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("result", :tensor, "", "", false)], :core, false, Dict{String,String}()))
 attention_step(model::Session, args...; kwargs...) = _call_rich(model, _M_Session_attention_step, args, kwargs)
@@ -17803,14 +17813,6 @@ predict(model::HostForest, X; kwargs...) = _apply(model, _M_HostForest_predict, 
 const _M_HostForest_predict_proba = _Method("HostForest", "predict_proba", :k, _NO_TYPES)
 predict_proba(model::HostForest, X; kwargs...) = _apply(model, _M_HostForest_predict_proba, X, nothing, nothing, kwargs)
 export HostForest
-
-"""
-    from_file(::Type{<:AbstractEstimator}; kwargs...)
-
-A named constructor of a Mojolearn class (Python's classmethod `<Class>.from_file`).
-"""
-function from_file end
-export from_file
 
 """
     from_file(HostForest; path)

@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 432
+#define MOJOLEARN_ESTIMATOR_COUNT 433
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 116200805988381570LL
+#define MOJOLEARN_SCHEMA_HASH 771482051692638260LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1114,7 +1114,7 @@
  *   fold_export        MOJOLEARN_OP_PREDICT query 51 admit (, *, into=null) -> (total F32)
  *   optimizer_ownership MOJOLEARN_OP_PREDICT query 52 admit () -> (ownership I64, fields TEXT)
  *   model_ownership    MOJOLEARN_OP_PREDICT query 53 admit () -> (ownership I64, fields TEXT)
- *   checkpoint         MOJOLEARN_OP_PREDICT query 54 admit (, *, path=null) -> (result none)
+ *   checkpoint         MOJOLEARN_OP_PREDICT query 54 admit (, *, path=null) -> (checkpoint TEXT)
  *   close              MOJOLEARN_OP_PREDICT query 55 admit () -> (result none)
  * ParallelByteLanguageModelTrainer attributes:
  *   step_                  MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -3166,10 +3166,22 @@
  *   n_classes_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   bias_                  MOJOLEARN_BLOCK_SCALARS scalar F64
  *   model_                 MOJOLEARN_BLOCK_FAMILY+8 scalar text
- *   feature_importances_   not served yet [d] F32
+ *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32
  *   n_trees                MOJOLEARN_BLOCK_FAMILY+4 scalar I64
  *   model_sha256           MOJOLEARN_BLOCK_FAMILY+9 scalar text
  *   inference_engine       a constant scalar text
+ */
+
+#define MOJOLEARN_EST_HOSTGBDTFROMFILE "HostGBDT.from_file"
+#define MOJOLEARN_EST_HOSTGBDTFROMFILE_FAMILY MOJOLEARN_FAMILY_GBDT
+#define MOJOLEARN_EST_HOSTGBDTFROMFILE_KIND 6
+#define MOJOLEARN_EST_HOSTGBDTFROMFILE_PARAMS 1
+#define MOJOLEARN_EST_HOSTGBDTFROMFILE_DEVICES 2
+#define MOJOLEARN_EST_HOSTGBDTFROMFILE_MODES 3
+/* HostGBDT.from_file parameters:
+ *   path                       ignored                construct default null
+ * HostGBDT.from_file methods:
+ * HostGBDT.from_file attributes:
  */
 
 #define MOJOLEARN_EST_VARIOGRAMMODEL "VariogramModel"
@@ -3446,6 +3458,7 @@
  *   X_train_               MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   log_marginal_likelihood_value_ MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+11 [m] F64
+ *   nb_                    MOJOLEARN_BLOCK_FAMILY+23 scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   y_train_               MOJOLEARN_BLOCK_FAMILY+16 [n] F32
  *   L_                     MOJOLEARN_BLOCK_FAMILY+17 [n,n] F32
@@ -4372,7 +4385,7 @@
  *   state_dict         MOJOLEARN_OP_PREDICT query 9 admit () -> (names TEXT)
  *   parameters         MOJOLEARN_OP_PREDICT query 10 admit () -> (names TEXT)
  *   named_parameters   MOJOLEARN_OP_PREDICT query 11 admit () -> (names TEXT)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 12 admit (state_dict[]) -> (none none)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 12 admit () -> (none none)
  *   vendor_used        MOJOLEARN_OP_PREDICT query 13 admit () -> (value U8)
  *   numeric_mode_used  MOJOLEARN_OP_PREDICT query 14 admit () -> (value U8)
  *   check              MOJOLEARN_OP_PREDICT query 15 admit (ids[], *, method=null) -> (none none)
@@ -4436,7 +4449,7 @@
  *   state_dict         MOJOLEARN_OP_PREDICT query 9 admit () -> (names TEXT)
  *   parameters         MOJOLEARN_OP_PREDICT query 10 admit () -> (names TEXT)
  *   named_parameters   MOJOLEARN_OP_PREDICT query 11 admit () -> (names TEXT)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 12 admit (state_dict[]) -> (none none)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 12 admit () -> (none none)
  *   vendor_used        MOJOLEARN_OP_PREDICT query 13 admit () -> (value U8)
  *   numeric_mode_used  MOJOLEARN_OP_PREDICT query 14 admit () -> (value U8)
  *   check              MOJOLEARN_OP_PREDICT query 15 admit (ids[], *, method=null) -> (none none)

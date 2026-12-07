@@ -7,7 +7,7 @@
 parallel_byte_language_model_trainer_from_checkpoint(checkpoint, ..., devices = c(0.0), pool_optimizer = NULL, schedule = "replica")
 }
 \arguments{
-\item{checkpoint}{The checkpoint file holding Python's checkpoint dict as JSON (Python's from_checkpoint takes the dict itself; a C caller names its file) (required).}
+\item{checkpoint}{The dict checkpoint() returned (an adapter sends it as its JSON text: json_text), that JSON text, or the file checkpoint(path) wrote; a text that begins with '\{' is the checkpoint itself, any other a file's path (required).}
 \item{devices}{As the constructor's (default c(0.0)).}
 \item{pool_optimizer}{As the constructor's (default NULL).}
 \item{schedule}{As the constructor's (default "replica").}

@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(116200805988381570LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(771482051692638260LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -13083,7 +13083,7 @@ struct fit_kmeans_params {
     }
 };
 
-/// Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.
+/// Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
 /// Python: fit_kmeans(estimator, X, *, devices=(0,), sample_weight=None). Returns nothing.
 inline void fit_kmeans(const Input &X, const Input &sample_weight = Input(), const fit_kmeans_params &params = fit_kmeans_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("parallel_classical.fit_kmeans");  // found once per process
@@ -13392,7 +13392,7 @@ struct bootstrap_params {
     std::optional<Value> q_or_prop;
     /// int, default 0: Index of the first replicate.
     std::optional<Value> r_first;
-    /// str or None, default None: None or 'identical' (the parallel resampling runs identical only). Kernels exist for: identical; the linked core library runs one of them (mojolearn::column()).
+    /// str or None, default None: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> numeric_mode;
     /// bool, default True: False with two arrays in data runs the unpaired bootstrap.
     std::optional<Value> paired;
@@ -13455,7 +13455,7 @@ struct permutation_test_params {
     std::optional<Value> random_state;
     /// int, default 0: Index of the first permutation.
     std::optional<Value> r_first;
-    /// str or None, default None: None or 'identical' (the parallel resampling runs identical only). Kernels exist for: identical; the linked core library runs one of them (mojolearn::column()).
+    /// str or None, default None: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> numeric_mode;
     /// str, default 'independent': 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name).
     std::optional<Value> permutation_type;
@@ -13508,7 +13508,7 @@ struct monte_carlo_integrate_params {
     std::optional<Value> random_state;
     /// int, default 0: Index of the first draw.
     std::optional<Value> i_first;
-    /// str or None, default None: None or 'identical' (the parallel resampling runs identical only). Kernels exist for: identical; the linked core library runs one of them (mojolearn::column()).
+    /// str or None, default None: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> numeric_mode;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).

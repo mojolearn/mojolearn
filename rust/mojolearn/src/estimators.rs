@@ -51,9 +51,10 @@
 //!   RealSHT.__call__: Rust: an output of dtype C64 has no Rust form here
 //!   RealVectorSHT.__call__: Rust: an output of dtype C64 has no Rust form here
 //!   ProphetForecaster: fit takes X of shape [o]: the header passes a matrix or a rank-3 batch
-//!   HostGBDT.feature_importances_: C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
 //!   SmallByteLanguageModelTrainer.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   LanguageModelTrainer.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
+//!   CausalLM.check: Rust: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
+//!   ParallelCausalLM.check: Rust: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //!   TrainedBpeVocabulary.tokens: a list of byte strings split by a lengths block the manifest names no reader of: read its bytes through as_estimator()
 //!   Mamba1Block.load_state_dict: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Mamba1Block.to: Rust: returns the estimator from operation TRANSFORM: the header has no such call
@@ -205,7 +206,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 116200805988381570;
+pub const SCHEMA_HASH: i64 = 771482051692638260;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -6386,10 +6387,31 @@ impl SplitConformalRegressor {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `SplitConformalRegressor` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(SplitConformalRegressor { inner: Estimator::load_static(c"SplitConformalRegressor", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(SplitConformalRegressor { inner: Estimator::load_from_static(c"SplitConformalRegressor", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `SplitConformalRegressor` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -6617,10 +6639,31 @@ impl SplitConformalClassifier {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `SplitConformalClassifier` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(SplitConformalClassifier { inner: Estimator::load_static(c"SplitConformalClassifier", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(SplitConformalClassifier { inner: Estimator::load_from_static(c"SplitConformalClassifier", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `SplitConformalClassifier` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -6837,10 +6880,31 @@ impl CrossConformalRegressor {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `CrossConformalRegressor` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(CrossConformalRegressor { inner: Estimator::load_static(c"CrossConformalRegressor", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(CrossConformalRegressor { inner: Estimator::load_from_static(c"CrossConformalRegressor", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `CrossConformalRegressor` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -7032,10 +7096,31 @@ impl ConformalizedQuantileRegressor {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `ConformalizedQuantileRegressor` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(ConformalizedQuantileRegressor { inner: Estimator::load_static(c"ConformalizedQuantileRegressor", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(ConformalizedQuantileRegressor { inner: Estimator::load_from_static(c"ConformalizedQuantileRegressor", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `ConformalizedQuantileRegressor` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -9989,10 +10074,9 @@ impl ParallelByteLanguageModelTrainer {
     /// `checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn checkpoint(&self, options: &Options<'_>) -> Result<()> {
+    pub fn checkpoint(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_PARALLELBYTELANGUAGEMODELTRAINER__CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
+        Ok(self.inner.call_admit(M_PARALLELBYTELANGUAGEMODELTRAINER__CHECKPOINT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     // LEFT: ParallelByteLanguageModelTrainer.close: ParallelByteLanguageModelTrainer: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
@@ -18053,10 +18137,31 @@ impl TreeExplainer {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `TreeExplainer` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(TreeExplainer { inner: Estimator::load_static(c"TreeExplainer", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(TreeExplainer { inner: Estimator::load_from_static(c"TreeExplainer", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `TreeExplainer` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -18241,10 +18346,31 @@ impl KernelExplainer {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `KernelExplainer` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(KernelExplainer { inner: Estimator::load_static(c"KernelExplainer", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(KernelExplainer { inner: Estimator::load_from_static(c"KernelExplainer", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `KernelExplainer` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -18423,10 +18549,31 @@ impl PermutationExplainer {
     }
 
     /// Does the core serve this class's MODEL FILE (save / load)?
-    pub const HAS_MODEL_FILE: bool = false;
+    pub const HAS_MODEL_FILE: bool = true;
 
     /// The format tag of its model file (None: no model file).
-    pub const MODEL_FORMAT: Option<&'static str> = None;
+    pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+
+    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.inner.save()
+    }
+
+    /// The model file written to `path` ([`Estimator::save_to`]).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        self.inner.save_to(path)
+    }
+
+    /// A fitted `PermutationExplainer` from a model file's bytes (a file Python saved included; one of another class is
+    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).
+    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+        Ok(PermutationExplainer { inner: Estimator::load_static(c"PermutationExplainer", bytes, device)? })
+    }
+
+    /// [`Self::load`] from a file.
+    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+        Ok(PermutationExplainer { inner: Estimator::load_from_static(c"PermutationExplainer", path.as_ref(), device)? })
+    }
 
     /// scikit-learn's `clone`: a new unfitted `PermutationExplainer` with these parameters ([`Estimator::clone_unfitted`]).
     pub fn clone_unfitted(&self) -> Result<Self> {
@@ -27481,6 +27628,11 @@ impl HostGBDT {
         self.inner.attribute_text(c"model_")
     }
 
+    /// The impurity-based feature importances of the saved model (`[d]`, F32).
+    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"feature_importances_")
+    }
+
     /// Number of trees in the model (`scalar`, I64).
     pub fn n_trees(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_trees")
@@ -29658,6 +29810,11 @@ impl GaussianProcessClassifier {
     /// Newton iterations run: one per binary fit (`[m]`, I64).
     pub fn n_iter_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"n_iter_")
+    }
+
+    /// The Cholesky panel width of a binary Laplace fit (an estimators_ item) (`scalar`, I64).
+    pub fn nb_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"nb_")
     }
 
     /// Number of features seen during fit (`scalar`, I64).
@@ -37295,7 +37452,6 @@ static M_CAUSALLM__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"CausalLM", c
 static M_CAUSALLM__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"CausalLM", c"load_state_dict");
 static M_CAUSALLM__VENDOR_USED: MethodCell = MethodCell::new(c"CausalLM", c"vendor_used");
 static M_CAUSALLM__NUMERIC_MODE_USED: MethodCell = MethodCell::new(c"CausalLM", c"numeric_mode_used");
-static M_CAUSALLM__CHECK: MethodCell = MethodCell::new(c"CausalLM", c"check");
 static M_CAUSALLM__BLOCKS: MethodCell = MethodCell::new(c"CausalLM", c"blocks");
 
 impl CausalLM {
@@ -37405,9 +37561,8 @@ impl CausalLM {
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn load_state_dict(&self, state_dict: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(state_dict.iter().map(|a| Some(*a)));
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_CAUSALLM__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
@@ -37415,15 +37570,6 @@ impl CausalLM {
     // LEFT: CausalLM.vendor_used: CausalLM: method vendor_used gives the Rust name vendor_used, which is taken (the naming rule refuses a collision)
 
     // LEFT: CausalLM.numeric_mode_used: CausalLM: method numeric_mode_used gives the Rust name numeric_mode_used, which is taken (the naming rule refuses a collision)
-
-    /// `check` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn check(&self, ids: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(ids)];
-        self.inner.call_admit(M_CAUSALLM__CHECK.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
 
     /// `blocks` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -37665,7 +37811,6 @@ static M_PARALLELCAUSALLM__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Para
 static M_PARALLELCAUSALLM__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ParallelCausalLM", c"load_state_dict");
 static M_PARALLELCAUSALLM__VENDOR_USED: MethodCell = MethodCell::new(c"ParallelCausalLM", c"vendor_used");
 static M_PARALLELCAUSALLM__NUMERIC_MODE_USED: MethodCell = MethodCell::new(c"ParallelCausalLM", c"numeric_mode_used");
-static M_PARALLELCAUSALLM__CHECK: MethodCell = MethodCell::new(c"ParallelCausalLM", c"check");
 static M_PARALLELCAUSALLM__BLOCKS: MethodCell = MethodCell::new(c"ParallelCausalLM", c"blocks");
 
 impl ParallelCausalLM {
@@ -37775,9 +37920,8 @@ impl ParallelCausalLM {
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn load_state_dict(&self, state_dict: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
-        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(state_dict.iter().map(|a| Some(*a)));
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_PARALLELCAUSALLM__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
@@ -37785,15 +37929,6 @@ impl ParallelCausalLM {
     // LEFT: ParallelCausalLM.vendor_used: ParallelCausalLM: method vendor_used gives the Rust name vendor_used, which is taken (the naming rule refuses a collision)
 
     // LEFT: ParallelCausalLM.numeric_mode_used: ParallelCausalLM: method numeric_mode_used gives the Rust name numeric_mode_used, which is taken (the naming rule refuses a collision)
-
-    /// `check` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn check(&self, ids: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(ids)];
-        self.inner.call_admit(M_PARALLELCAUSALLM__CHECK.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
 
     /// `blocks` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -62065,14 +62200,28 @@ impl SCVI {
         SCVIBuilder::default()
     }
 
-    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place. `batch`, `labels` by name in [`Options`].
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_SCVI__FIT.get()?, x.into(), None, None)
     }
 
-    /// `fit_transform` of the Python class: `X` -> `F32[n,k]`.
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place. `batch`, `labels` by name in [`Options`].
+    ///
+    /// With [`Options`]: `batch` by name, `labels` by name.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_SCVI__FIT.get()?, x.into(), None, Some(options))
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,k]`. `batch`, `labels` by name in [`Options`].
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_SCVI__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,k]`. `batch`, `labels` by name in [`Options`].
+    ///
+    /// With [`Options`]: `batch` by name, `labels` by name.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_SCVI__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
     /// `get_latent_representation` of the Python class: a typed core admission (its values checked by the core, in Python's
@@ -62424,14 +62573,14 @@ impl Sequential {
         self.inner.fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`.
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`].
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SEQUENTIAL__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`.
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `dtype` (str, default `'float32'`): 'float16' runs the forward with float16 weights and activations (the output stays float32).
@@ -62439,7 +62588,7 @@ impl Sequential {
         self.inner.call_rows(M_SEQUENTIAL__PREDICT.get()?, x.into(), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,o]`.
+    /// `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -62447,14 +62596,14 @@ impl Sequential {
         self.inner.call_into(M_SEQUENTIAL__PREDICT.get()?, x.into(), dst, None)
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`].
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), None)
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords.
+    /// With [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name.
     ///
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `dtype` (str, default `'float32'`): 'float16' runs the forward with float16 weights and activations.
@@ -62462,7 +62611,7 @@ impl Sequential {
         self.inner.call_rows(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), Some(options))
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`].
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -106073,6 +106222,14 @@ impl ParallelByteLanguageModelTrainer {
     /// Python's `ParallelByteLanguageModelTrainer.from_checkpoint(...)`: Restore from a checkpoint file written by checkpoint() onto devices with schedule; any schedule replays any checkpoint. Its parameters (by their Python names, the core checks them): `checkpoint`, `devices`, `pool_optimizer`, `schedule`.
     pub fn from_checkpoint(params: Params) -> Result<ParallelByteLanguageModelTrainer> {
         Ok(ParallelByteLanguageModelTrainer { inner: Estimator::make_static(c"ParallelByteLanguageModelTrainer.from_checkpoint", params)? })
+    }
+
+}
+
+impl HostGBDT {
+    /// Python's `HostGBDT.from_file(...)`: Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one, raises ValueError. Its parameters (by their Python names, the core checks them): `path`.
+    pub fn from_file(params: Params) -> Result<HostGBDT> {
+        Ok(HostGBDT { inner: Estimator::make_static(c"HostGBDT.from_file", params)? })
     }
 
 }

@@ -7490,7 +7490,7 @@ fit_arima(y; estimator, devices = Mojolearn._UNSET, series_per_shard = Mojolearn
 """
     fit_kmeans(X; estimator, devices, sample_weight, kwargs...)
 
-Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.
+Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
 
 - `X`: an array (F32).
 - `sample_weight`: an array (F32), optional.
@@ -7628,7 +7628,7 @@ resample.bootstrap with the replicates spread across GPUs: equal to resample.boo
 - `random_state` (default `0`): Seed of the replicate stream.
 - `q_or_prop` (default `0.5`): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise.
 - `r_first` (default `0`): Index of the first replicate.
-- `numeric_mode` (default `nothing`): None or 'identical' (the parallel resampling runs identical only).
+- `numeric_mode` (default `nothing`): None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
 - `paired` (default `true`): False with two arrays in data runs the unpaired bootstrap.
 
 Returns its output, or a NamedTuple of its outputs by name (point_estimate, distribution, sorted_distribution, standard_error, confidence_interval, order_low, order_high).
@@ -7648,7 +7648,7 @@ resample.permutation_test with the permutations spread across GPUs: equal to res
 - `alternative` (default `"two-sided"`): The alternative hypothesis.
 - `random_state` (default `0`): Seed of the permutation stream.
 - `r_first` (default `0`): Index of the first permutation.
-- `numeric_mode` (default `nothing`): None or 'identical' (the parallel resampling runs identical only).
+- `numeric_mode` (default `nothing`): None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
 - `permutation_type` (default `"independent"`): 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name).
 
 Returns its output, or a NamedTuple of its outputs by name (statistic, null_distribution, pvalue, count_less, count_greater).
@@ -7667,7 +7667,7 @@ resample.monte_carlo_integrate with the samples spread across GPUs: equal to the
 - `devices` (default `[0]`): Distinct GPU indices, the first the root.
 - `random_state` (default `0`): Seed of the draw stream.
 - `i_first` (default `0`): Index of the first draw.
-- `numeric_mode` (default `nothing`): None or 'identical' (the parallel resampling runs identical only).
+- `numeric_mode` (default `nothing`): None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library.
 
 Returns its output, or a NamedTuple of its outputs by name (integral, mean, volume, closed_form).
 """

@@ -13,7 +13,6 @@
 #   TreeExplainer.close: Python: the method close is the runtime's
 #   STL.seasonal: Python: the attribute seasonal has the name of a parameter or a method; offered as fit().seasonal (its DecomposeResult)
 #   STL.trend: Python: the attribute trend has the name of a parameter or a method; offered as fit().trend (its DecomposeResult)
-#   HostGBDT.feature_importances_: C path: AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)
 #   SmallByteLanguageModelTrainer.close: Python: the method close is the runtime's
 #   CausalLM.vendor_used: Python: the method vendor_used is the runtime's
 #   CausalLM.numeric_mode_used: Python: the method numeric_mode_used is the runtime's
@@ -2866,11 +2865,8 @@ class SplitConformalRegressor(_Estimator):
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('conformity_scores_', 'estimator_')
     _FIT = _M_SplitConformalRegressor_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for SplitConformalRegressor')
-    load = _Unavailable('the core writes no model file for SplitConformalRegressor')
-    save_bytes = _Unavailable('the core writes no model file for SplitConformalRegressor')
-    load_bytes = _Unavailable('the core writes no model file for SplitConformalRegressor')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='absolute', prefit=True, n_jobs=None, verbose=0, random_state=None, *, device=None):
         self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, device))
@@ -2993,11 +2989,8 @@ class SplitConformalClassifier(_Estimator):
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('conformity_scores_', 'estimator_')
     _FIT = _M_SplitConformalClassifier_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for SplitConformalClassifier')
-    load = _Unavailable('the core writes no model file for SplitConformalClassifier')
-    save_bytes = _Unavailable('the core writes no model file for SplitConformalClassifier')
-    load_bytes = _Unavailable('the core writes no model file for SplitConformalClassifier')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='lac', prefit=True, n_jobs=None, verbose=0, random_state=None, *, k_reg=None, lambda_reg=0.01, device=None):
         self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, k_reg, lambda_reg, device))
@@ -3111,11 +3104,8 @@ class CrossConformalRegressor(_Estimator):
     _VALUE_TYPES = {'confidence_level': 'float|list'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('conformity_scores_', 'folds_', 'estimator_', 'estimators_')
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for CrossConformalRegressor')
-    load = _Unavailable('the core writes no model file for CrossConformalRegressor')
-    save_bytes = _Unavailable('the core writes no model file for CrossConformalRegressor')
-    load_bytes = _Unavailable('the core writes no model file for CrossConformalRegressor')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='absolute', method='plus', cv=5, n_jobs=None, verbose=0, random_state=None, *, device=None):
         self._construct((estimator, confidence_level, conformity_score, method, cv, n_jobs, verbose, random_state, device))
@@ -3221,11 +3211,8 @@ class ConformalizedQuantileRegressor(_Estimator):
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('conformity_scores_', 'estimators_')
     _FIT = _M_ConformalizedQuantileRegressor_fit
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for ConformalizedQuantileRegressor')
-    load = _Unavailable('the core writes no model file for ConformalizedQuantileRegressor')
-    save_bytes = _Unavailable('the core writes no model file for ConformalizedQuantileRegressor')
-    load_bytes = _Unavailable('the core writes no model file for ConformalizedQuantileRegressor')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, confidence_level=0.9, prefit=False, *, device=None):
         self._construct((estimator, confidence_level, prefit, device))
@@ -4731,12 +4718,12 @@ _M_ParallelByteLanguageModelTrainer_model_ownership = _Method('ParallelByteLangu
 _D_M_ParallelByteLanguageModelTrainer_model_ownership = ()
 _K_M_ParallelByteLanguageModelTrainer_model_ownership = ()
 _S_M_ParallelByteLanguageModelTrainer_model_ownership = ()
-_M_ParallelByteLanguageModelTrainer_checkpoint = _Method('ParallelByteLanguageModelTrainer', 'checkpoint', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),))
-_D_M_ParallelByteLanguageModelTrainer_checkpoint = (_REQUIRED,)
+_M_ParallelByteLanguageModelTrainer_checkpoint = _Method('ParallelByteLanguageModelTrainer', 'checkpoint', 0, outputs=('checkpoint',), admit=True, out_specs=(('checkpoint', 'data', 'json', None, False, False, None, False),))
+_D_M_ParallelByteLanguageModelTrainer_checkpoint = (None,)
 _K_M_ParallelByteLanguageModelTrainer_checkpoint = ((b'path', ''),)
 _S_M_ParallelByteLanguageModelTrainer_checkpoint = ((b'path', '', 'path'),)
 _C_ParallelByteLanguageModelTrainer_from_checkpointD = (_REQUIRED, [0], None, 'replica')
-_C_ParallelByteLanguageModelTrainer_from_checkpointS = ((b'checkpoint', '', 'path'), (b'devices', 'list', None), (b'pool_optimizer', '', None), (b'schedule', '', None))
+_C_ParallelByteLanguageModelTrainer_from_checkpointS = ((b'checkpoint', '', 'json_text'), (b'devices', 'list', None), (b'pool_optimizer', '', None), (b'schedule', '', None))
 
 
 class ParallelByteLanguageModelTrainer(_Estimator):
@@ -4927,13 +4914,14 @@ class ParallelByteLanguageModelTrainer(_Estimator):
         """
         return self._admit(_M_ParallelByteLanguageModelTrainer_model_ownership, (), _D_M_ParallelByteLanguageModelTrainer_model_ownership, _S_M_ParallelByteLanguageModelTrainer_model_ownership, ())
 
-    def checkpoint(self, path):
+    def checkpoint(self, path=_D_M_ParallelByteLanguageModelTrainer_checkpoint[0]):
         """The fitted estimator's `checkpoint`: the core runs it and returns its output.
 
         Parameters
         ----------
-        path : str
-            The file the checkpoint is written to (atomically).
+        path : str or None, default=None
+            The file the checkpoint is written to (atomically); None (Python's form): the checkpoint is returned
+            instead.
         """
         return self._admit(_M_ParallelByteLanguageModelTrainer_checkpoint, (path,), _D_M_ParallelByteLanguageModelTrainer_checkpoint, _S_M_ParallelByteLanguageModelTrainer_checkpoint, ())
 
@@ -9339,11 +9327,8 @@ class TreeExplainer(_Estimator):
     _PARAMS = ('model', 'data', 'model_output', 'feature_perturbation', 'feature_names', 'approximate', 'link', 'linearize_link', 'numeric_mode', 'device')
     _VALUE_TYPES = {'data': 'array|None', 'feature_names': 'list|None'}
     _ATTRIBUTE_NAMES = ('expected_value', 'n_outputs_', 'n_features_in_')
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for TreeExplainer')
-    load = _Unavailable('the core writes no model file for TreeExplainer')
-    save_bytes = _Unavailable('the core writes no model file for TreeExplainer')
-    load_bytes = _Unavailable('the core writes no model file for TreeExplainer')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, model, data=None, model_output='raw', feature_perturbation='tree_path_dependent', feature_names=None, approximate=False, link=None, linearize_link=None, *, numeric_mode=None, device=None):
         self._construct((model, data, model_output, feature_perturbation, feature_names, approximate, link, linearize_link, numeric_mode, device))
@@ -9426,11 +9411,8 @@ class KernelExplainer(_Estimator):
     _PARAMS = ('model', 'data', 'link', 'random_state', 'numeric_mode', 'device')
     _VALUE_TYPES = {'data': 'array'}
     _ATTRIBUTE_NAMES = ('expected_value', 'n_outputs_', 'n_features_in_')
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for KernelExplainer')
-    load = _Unavailable('the core writes no model file for KernelExplainer')
-    save_bytes = _Unavailable('the core writes no model file for KernelExplainer')
-    load_bytes = _Unavailable('the core writes no model file for KernelExplainer')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, model, data, *, link='identity', random_state=None, numeric_mode=None, device=None):
         self._construct((model, data, link, random_state, numeric_mode, device))
@@ -9495,11 +9477,8 @@ class PermutationExplainer(_Estimator):
     _PARAMS = ('model', 'data', 'random_state', 'numeric_mode', 'device')
     _VALUE_TYPES = {'data': 'array'}
     _ATTRIBUTE_NAMES = ('expected_value', 'n_outputs_', 'n_features_in_')
-    _MODEL_FILE = False
-    save = _Unavailable('the core writes no model file for PermutationExplainer')
-    load = _Unavailable('the core writes no model file for PermutationExplainer')
-    save_bytes = _Unavailable('the core writes no model file for PermutationExplainer')
-    load_bytes = _Unavailable('the core writes no model file for PermutationExplainer')
+    _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, model, data, *, random_state=None, numeric_mode=None, device=None):
         self._construct((model, data, random_state, numeric_mode, device))
@@ -14121,6 +14100,8 @@ class ExperimentalTwoLevelFeatureFreq(_Estimator):
 
 _M_HostGBDT_predict = _Method('HostGBDT', 'predict', 2)
 _M_HostGBDT_predict_proba = _Method('HostGBDT', 'predict_proba', 2)
+_C_HostGBDT_from_fileD = (_REQUIRED,)
+_C_HostGBDT_from_fileS = ((b'path', '', None),)
 
 
 class HostGBDT(_Estimator):
@@ -14160,6 +14141,8 @@ class HostGBDT(_Estimator):
         The starting constant.
     model_ : scalar
         The model text.
+    feature_importances_ : array of shape [d]
+        The impurity-based feature importances of the saved model.
     n_trees : scalar
         Number of trees in the model.
     model_sha256 : scalar
@@ -14173,7 +14156,7 @@ class HostGBDT(_Estimator):
     _PARAMS = ('loss', 'text', 'n_features_in', 'approx_dim', 'n_classes', 'numeric_mode', 'bias', 'estimator', 'category_map')
     _VALUE_TYPES = {'category_map': 'array|tuple|None'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'approx_dim_', 'n_classes_', 'bias_', 'model_', 'n_trees', 'model_sha256', 'inference_engine')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'approx_dim_', 'n_classes_', 'bias_', 'model_', 'feature_importances_', 'n_trees', 'model_sha256', 'inference_engine')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for HostGBDT')
     load = _Unavailable('the core writes no model file for HostGBDT')
@@ -14182,6 +14165,15 @@ class HostGBDT(_Estimator):
 
     def __init__(self, *, loss, text, n_features_in, approx_dim, n_classes=None, numeric_mode=None, bias=None, estimator='GradientBoosting', category_map=None):
         self._construct((loss, text, n_features_in, approx_dim, n_classes, numeric_mode, bias, estimator, category_map))
+
+    @classmethod
+    def from_file(cls, path):
+        """Load a model from a file written by GradientBoosting.save; a file saved by another class, or a corrupt one,
+        raises ValueError.
+
+        Returns a HostGBDT.
+        """
+        return cls._construct_named(b'HostGBDT.from_file', (path,), _C_HostGBDT_from_fileD, _C_HostGBDT_from_fileS)
 
     def predict(self, X):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
@@ -14217,6 +14209,7 @@ class HostGBDT(_Estimator):
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes (0: None, a regression model).')
     bias_ = _Attribute('bias_', 0, -1, 'The starting constant.')
     model_ = _Attribute('model_', 0, -1, 'The model text.')
+    feature_importances_ = _Attribute('feature_importances_', 1, -1, 'The impurity-based feature importances of the saved model.')
     n_trees = _Attribute('n_trees', 0, -1, 'Number of trees in the model.')
     model_sha256 = _MethodAttribute('model_sha256', 0, -1, "The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words.")
     inference_engine = _Attribute('inference_engine', 0, -1, "Name of the prediction engine, 'sequential'.")
@@ -15242,6 +15235,8 @@ class GaussianProcessClassifier(_Estimator):
         The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.
     n_iter_ : array of shape [m]
         Newton iterations run: one per binary fit.
+    nb_ : scalar
+        The Cholesky panel width of a binary Laplace fit (an estimators_ item).
     n_features_in_ : scalar
         Number of features seen during fit.
     y_train_ : array of shape [n]
@@ -15263,7 +15258,7 @@ class GaussianProcessClassifier(_Estimator):
     _NAME = 'GaussianProcessClassifier'
     _PARAMS = ('kernel', 'optimizer', 'n_restarts_optimizer', 'max_iter_predict', 'warm_start', 'copy_X_train', 'random_state', 'multi_class', 'n_jobs', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'X_train_', 'log_marginal_likelihood_value_', 'n_iter_', 'n_features_in_', 'y_train_', 'L_', 'pi_', 'W_sr_', 'kernel_', 'estimators_', 'input_copied_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'X_train_', 'log_marginal_likelihood_value_', 'n_iter_', 'nb_', 'n_features_in_', 'y_train_', 'L_', 'pi_', 'W_sr_', 'kernel_', 'estimators_', 'input_copied_')
     _FIT = _M_GaussianProcessClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn.gpc.v1'
@@ -15373,6 +15368,7 @@ class GaussianProcessClassifier(_Estimator):
     X_train_ = _Attribute('X_train_', 2, -1, 'The training inputs.')
     log_marginal_likelihood_value_ = _Attribute('log_marginal_likelihood_value_', 0, -1, "The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.")
     n_iter_ = _Attribute('n_iter_', 1, 3, 'Newton iterations run: one per binary fit.')
+    nb_ = _Attribute('nb_', 0, 3, 'The Cholesky panel width of a binary Laplace fit (an estimators_ item).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
     y_train_ = _Attribute('y_train_', 1, -1, "The binary model's training targets (0 / 1), two classes only.")
     L_ = _Attribute('L_', 2, -1, "The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only.")
@@ -18766,7 +18762,7 @@ _M_CausalLM_named_parameters = _Method('CausalLM', 'named_parameters', 0, output
 _D_M_CausalLM_named_parameters = ()
 _K_M_CausalLM_named_parameters = ()
 _S_M_CausalLM_named_parameters = ()
-_M_CausalLM_load_state_dict = _Method('CausalLM', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('state_dict', 0, ('F32',), False, True),))
+_M_CausalLM_load_state_dict = _Method('CausalLM', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_CausalLM_load_state_dict = ()
 _K_M_CausalLM_load_state_dict = ()
 _S_M_CausalLM_load_state_dict = ()
@@ -19043,14 +19039,10 @@ class CausalLM(_Estimator):
         """
         return self._admit(_M_CausalLM_named_parameters, (), _D_M_CausalLM_named_parameters, _S_M_CausalLM_named_parameters, ())
 
-    def load_state_dict(self, *state_dict):
+    def load_state_dict(self, state_dict):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
-
-        Parameters
-        ----------
-        *state_dict : array (F32)
         """
-        return self._admit(_M_CausalLM_load_state_dict, (), _D_M_CausalLM_load_state_dict, _S_M_CausalLM_load_state_dict, (state_dict,))
+        return self._admit(_M_CausalLM_load_state_dict, (), _D_M_CausalLM_load_state_dict, _S_M_CausalLM_load_state_dict, state_dict)
 
     def _blocks_at(self, index):
         """The fitted estimator's `_blocks_at`: the core runs it and returns its output.
@@ -19135,7 +19127,7 @@ _M_ParallelCausalLM_named_parameters = _Method('ParallelCausalLM', 'named_parame
 _D_M_ParallelCausalLM_named_parameters = ()
 _K_M_ParallelCausalLM_named_parameters = ()
 _S_M_ParallelCausalLM_named_parameters = ()
-_M_ParallelCausalLM_load_state_dict = _Method('ParallelCausalLM', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('state_dict', 0, ('F32',), False, True),))
+_M_ParallelCausalLM_load_state_dict = _Method('ParallelCausalLM', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_ParallelCausalLM_load_state_dict = ()
 _K_M_ParallelCausalLM_load_state_dict = ()
 _S_M_ParallelCausalLM_load_state_dict = ()
@@ -19396,14 +19388,10 @@ class ParallelCausalLM(_Estimator):
         """
         return self._admit(_M_ParallelCausalLM_named_parameters, (), _D_M_ParallelCausalLM_named_parameters, _S_M_ParallelCausalLM_named_parameters, ())
 
-    def load_state_dict(self, *state_dict):
+    def load_state_dict(self, state_dict):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
-
-        Parameters
-        ----------
-        *state_dict : array (F32)
         """
-        return self._admit(_M_ParallelCausalLM_load_state_dict, (), _D_M_ParallelCausalLM_load_state_dict, _S_M_ParallelCausalLM_load_state_dict, (state_dict,))
+        return self._admit(_M_ParallelCausalLM_load_state_dict, (), _D_M_ParallelCausalLM_load_state_dict, _S_M_ParallelCausalLM_load_state_dict, state_dict)
 
     def _blocks_at(self, index):
         """The fitted estimator's `_blocks_at`: the core runs it and returns its output.
@@ -19756,7 +19744,7 @@ class SafetensorsFile(_Estimator):
 # ---- Tokenizer
 
 _M_Tokenizer_encode = _Method('Tokenizer', 'encode', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None, False),), arrays=(('data', 0, ('U8',), True, False),))
-_D_M_Tokenizer_encode = (None, True, False)
+_D_M_Tokenizer_encode = (_REQUIRED, True, False)
 _K_M_Tokenizer_encode = ((b'text', ''), (b'add_special_tokens', ''), (b'allow_special', ''))
 _S_M_Tokenizer_encode = ((b'text', '', None), (b'add_special_tokens', '', None), (b'allow_special', '', None))
 _M_Tokenizer_encode_bytes = _Method('Tokenizer', 'encode_bytes', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None, False),), arrays=(('data', 0, ('U8',), True, False),))
@@ -19858,7 +19846,7 @@ class Tokenizer(_Estimator):
         """
         return cls._construct_named(b'Tokenizer.from_pretrained', (path, device), _C_Tokenizer_from_pretrainedD, _C_Tokenizer_from_pretrainedS)
 
-    def encode(self, text=_D_M_Tokenizer_encode[0], add_special_tokens=_D_M_Tokenizer_encode[1], allow_special=_D_M_Tokenizer_encode[2]):
+    def encode(self, text, add_special_tokens=_D_M_Tokenizer_encode[1], allow_special=_D_M_Tokenizer_encode[2]):
         """The fitted estimator's `encode`: the core runs it and returns its output.
 
         Parameters
@@ -30026,7 +30014,7 @@ class SGD(_Estimator):
         """
         return self._admit(_M_SGD_bind_params, (groups,), _D_M_SGD_bind_params, _S_M_SGD_bind_params, (params,))
 
-    def step(self, grads, *, max_norm=_D_M_SGD_step[0]):
+    def step(self, grads, max_norm=_D_M_SGD_step[0]):
         """The fitted estimator's `step`: the core runs it and returns its output.
 
         Parameters
@@ -30037,7 +30025,7 @@ class SGD(_Estimator):
         """
         return self._admit(_M_SGD_step, (max_norm,), _D_M_SGD_step, _S_M_SGD_step, (self.__dict__.get('_held', ()), grads))
 
-    def step_accumulated(self, microbatch_grads, tokens, *, max_norm=_D_M_SGD_step_accumulated[1]):
+    def step_accumulated(self, microbatch_grads, tokens, max_norm=_D_M_SGD_step_accumulated[1]):
         """The fitted estimator's `step_accumulated`: the core runs it and returns its output.
 
         Parameters
@@ -30116,7 +30104,7 @@ class SGD(_Estimator):
         """
         return self._admit(_M_SGD_grads_to_host, (), _D_M_SGD_grads_to_host, _S_M_SGD_grads_to_host, (grads,))
 
-    def step_device(self, grads=None, *, max_norm=_D_M_SGD_step_device[0]):
+    def step_device(self, grads=None, max_norm=_D_M_SGD_step_device[0]):
         """The fitted estimator's `step_device`: the core runs it and returns its output.
 
         Parameters
@@ -30374,7 +30362,7 @@ class Adam(_Estimator):
         """
         return self._admit(_M_Adam_bind_params, (groups,), _D_M_Adam_bind_params, _S_M_Adam_bind_params, (params,))
 
-    def step(self, grads, *, max_norm=_D_M_Adam_step[0]):
+    def step(self, grads, max_norm=_D_M_Adam_step[0]):
         """The fitted estimator's `step`: the core runs it and returns its output.
 
         Parameters
@@ -30385,7 +30373,7 @@ class Adam(_Estimator):
         """
         return self._admit(_M_Adam_step, (max_norm,), _D_M_Adam_step, _S_M_Adam_step, (self.__dict__.get('_held', ()), grads))
 
-    def step_accumulated(self, microbatch_grads, tokens, *, max_norm=_D_M_Adam_step_accumulated[1]):
+    def step_accumulated(self, microbatch_grads, tokens, max_norm=_D_M_Adam_step_accumulated[1]):
         """The fitted estimator's `step_accumulated`: the core runs it and returns its output.
 
         Parameters
@@ -30464,7 +30452,7 @@ class Adam(_Estimator):
         """
         return self._admit(_M_Adam_grads_to_host, (), _D_M_Adam_grads_to_host, _S_M_Adam_grads_to_host, (grads,))
 
-    def step_device(self, grads=None, *, max_norm=_D_M_Adam_step_device[0]):
+    def step_device(self, grads=None, max_norm=_D_M_Adam_step_device[0]):
         """The fitted estimator's `step_device`: the core runs it and returns its output.
 
         Parameters
@@ -30721,7 +30709,7 @@ class AdamW(_Estimator):
         """
         return self._admit(_M_AdamW_bind_params, (groups,), _D_M_AdamW_bind_params, _S_M_AdamW_bind_params, (params,))
 
-    def step(self, grads, *, max_norm=_D_M_AdamW_step[0]):
+    def step(self, grads, max_norm=_D_M_AdamW_step[0]):
         """The fitted estimator's `step`: the core runs it and returns its output.
 
         Parameters
@@ -30732,7 +30720,7 @@ class AdamW(_Estimator):
         """
         return self._admit(_M_AdamW_step, (max_norm,), _D_M_AdamW_step, _S_M_AdamW_step, (self.__dict__.get('_held', ()), grads))
 
-    def step_accumulated(self, microbatch_grads, tokens, *, max_norm=_D_M_AdamW_step_accumulated[1]):
+    def step_accumulated(self, microbatch_grads, tokens, max_norm=_D_M_AdamW_step_accumulated[1]):
         """The fitted estimator's `step_accumulated`: the core runs it and returns its output.
 
         Parameters
@@ -30811,7 +30799,7 @@ class AdamW(_Estimator):
         """
         return self._admit(_M_AdamW_grads_to_host, (), _D_M_AdamW_grads_to_host, _S_M_AdamW_grads_to_host, (grads,))
 
-    def step_device(self, grads=None, *, max_norm=_D_M_AdamW_step_device[0]):
+    def step_device(self, grads=None, max_norm=_D_M_AdamW_step_device[0]):
         """The fitted estimator's `step_device`: the core runs it and returns its output.
 
         Parameters
@@ -33165,7 +33153,7 @@ class SCVI(_Estimator):
         """
         return cls._construct_named(b'SCVI.load', (dir_path, adata, prefix, device), _C_SCVI_loadD, _C_SCVI_loadS)
 
-    def fit(self, X, y=None, *, batch=None, labels=None):
+    def fit(self, X, batch=None, labels=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
@@ -33173,8 +33161,8 @@ class SCVI(_Estimator):
         ----------
         X : array-like of shape (n_samples, n_features)
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-        y : None
-            Ignored; present for scikit-learn compatibility.
+        batch : array-like
+        labels : array-like
 
         Returns
         -------
@@ -33183,15 +33171,15 @@ class SCVI(_Estimator):
         """
         return self._fit(_M_SCVI_fit, X, None, None, _with_arrays(None, (('batch', batch), ('labels', labels),)))
 
-    def fit_transform(self, X, y=None, *, batch=None, labels=None):
+    def fit_transform(self, X, batch=None, labels=None):
         """Fit the estimator as `fit` does and return the transformed training rows from the same call.
 
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-        y : None
-            Ignored; present for scikit-learn compatibility.
+        batch : array-like
+        labels : array-like
 
         Returns
         -------
@@ -33221,7 +33209,7 @@ class SCVI(_Estimator):
         """
         return self._admit(_M_SCVI_get_latent_representation, (indices, give_mean, mc_samples, batch_size, return_dist, dataloader), _D_M_SCVI_get_latent_representation, _S_M_SCVI_get_latent_representation, (X, batch))
 
-    def get_normalized_expression(self, X, batch=None, labels=None, gene_list=None, indices=_D_M_SCVI_get_normalized_expression[0], transform_batch=_D_M_SCVI_get_normalized_expression[1], library_size=_D_M_SCVI_get_normalized_expression[2], n_samples=_D_M_SCVI_get_normalized_expression[3], n_samples_overall=_D_M_SCVI_get_normalized_expression[4], weights=_D_M_SCVI_get_normalized_expression[5], batch_size=_D_M_SCVI_get_normalized_expression[6], return_mean=_D_M_SCVI_get_normalized_expression[7], return_numpy=_D_M_SCVI_get_normalized_expression[8], silent=_D_M_SCVI_get_normalized_expression[9], dataloader=_D_M_SCVI_get_normalized_expression[10]):
+    def get_normalized_expression(self, X, batch=None, labels=None, indices=_D_M_SCVI_get_normalized_expression[0], transform_batch=_D_M_SCVI_get_normalized_expression[1], gene_list=None, library_size=_D_M_SCVI_get_normalized_expression[2], n_samples=_D_M_SCVI_get_normalized_expression[3], n_samples_overall=_D_M_SCVI_get_normalized_expression[4], weights=_D_M_SCVI_get_normalized_expression[5], batch_size=_D_M_SCVI_get_normalized_expression[6], return_mean=_D_M_SCVI_get_normalized_expression[7], return_numpy=_D_M_SCVI_get_normalized_expression[8], silent=_D_M_SCVI_get_normalized_expression[9], dataloader=_D_M_SCVI_get_normalized_expression[10]):
         """The fitted estimator's `get_normalized_expression`: the core runs it and returns its output.
 
         Parameters
@@ -33255,7 +33243,7 @@ class SCVI(_Estimator):
         """
         return self._admit(_M_SCVI_get_normalized_expression, (indices, transform_batch, library_size, n_samples, n_samples_overall, weights, batch_size, return_mean, return_numpy, silent, dataloader), _D_M_SCVI_get_normalized_expression, _S_M_SCVI_get_normalized_expression, (X, batch, labels, gene_list))
 
-    def posterior_predictive_sample(self, X, batch=None, labels=None, gene_list=None, indices=_D_M_SCVI_posterior_predictive_sample[0], n_samples=_D_M_SCVI_posterior_predictive_sample[1], batch_size=_D_M_SCVI_posterior_predictive_sample[2], dataloader=_D_M_SCVI_posterior_predictive_sample[3]):
+    def posterior_predictive_sample(self, X, batch=None, labels=None, indices=_D_M_SCVI_posterior_predictive_sample[0], n_samples=_D_M_SCVI_posterior_predictive_sample[1], gene_list=None, batch_size=_D_M_SCVI_posterior_predictive_sample[2], dataloader=_D_M_SCVI_posterior_predictive_sample[3]):
         """The fitted estimator's `posterior_predictive_sample`: the core runs it and returns its output.
 
         Parameters
@@ -33358,6 +33346,7 @@ class SCVI(_Estimator):
         n_epochs : int or float or bool or str or None or tuple or list or array or dict
             Epochs the fit ran.
         """
+        self._restore_settings(_dict_entry(state, 'init_params', None))
         return self._admit(_M_SCVI_set_state, (_dict_entry(state, 'n_genes', _D_M_SCVI_set_state[0]), _dict_entry(state, 'n_batch', _D_M_SCVI_set_state[1]), _dict_entry(state, 'n_labels', _D_M_SCVI_set_state[2]), _dict_entry(state, 'n_epochs', _D_M_SCVI_set_state[3])), _D_M_SCVI_set_state, _S_M_SCVI_set_state, (_dict_entry(state, 'params', None), _dict_entry(state, 'loss_curve', None), _dict_entry(state, 'validation_curve', None)))
 
     def save(self, dir_path, prefix=_D_M_SCVI_save[1], overwrite=_D_M_SCVI_save[2], save_anndata=_D_M_SCVI_save[3]):
@@ -33825,7 +33814,7 @@ class Sequential(_Estimator):
         """
         return cls._construct_named(b'Sequential.from_checkpoint', (path, numeric_mode, device), _C_Sequential_from_checkpointD, _C_Sequential_from_checkpointS)
 
-    def linear(self, *, units, bias=_D_M_Sequential_linear[1]):
+    def linear(self, units, bias=_D_M_Sequential_linear[1]):
         """The fitted estimator's `linear`: the core runs it and returns its output.
 
         Parameters
@@ -33899,7 +33888,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_softmax, None, None, None, None)
         return self
 
-    def log_softmax(self, *, dim=_D_M_Sequential_log_softmax[0]):
+    def log_softmax(self, dim=_D_M_Sequential_log_softmax[0]):
         """The fitted estimator's `log_softmax`: the core runs it and returns its output.
 
         Parameters
@@ -33915,7 +33904,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_log_softmax, None, None, None, _given(_D_M_Sequential_log_softmax, (dim,), _K_M_Sequential_log_softmax))
         return self
 
-    def layer_norm(self, *, eps=_D_M_Sequential_layer_norm[0]):
+    def layer_norm(self, eps=_D_M_Sequential_layer_norm[0]):
         """The fitted estimator's `layer_norm`: the core runs it and returns its output.
 
         Parameters
@@ -33931,7 +33920,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_layer_norm, None, None, None, _given(_D_M_Sequential_layer_norm, (eps,), _K_M_Sequential_layer_norm))
         return self
 
-    def dropout(self, *, p):
+    def dropout(self, p):
         """The fitted estimator's `dropout`: the core runs it and returns its output.
 
         Parameters
@@ -33947,7 +33936,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_dropout, None, None, None, _given(_D_M_Sequential_dropout, (p,), _K_M_Sequential_dropout))
         return self
 
-    def residual(self, *, source=_D_M_Sequential_residual[0]):
+    def residual(self, source=_D_M_Sequential_residual[0]):
         """The fitted estimator's `residual`: the core runs it and returns its output.
 
         Parameters
@@ -33963,7 +33952,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_residual, None, None, None, _given(_D_M_Sequential_residual, (source,), _K_M_Sequential_residual))
         return self
 
-    def reshape(self, *, shape):
+    def reshape(self, shape):
         """The fitted estimator's `reshape`: the core runs it and returns its output.
 
         Parameters
@@ -33979,7 +33968,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_reshape, None, None, None, _given(_D_M_Sequential_reshape, (shape,), _K_M_Sequential_reshape))
         return self
 
-    def permute(self, *, axes):
+    def permute(self, axes):
         """The fitted estimator's `permute`: the core runs it and returns its output.
 
         Parameters
@@ -34009,7 +33998,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_flatten, None, None, None, None)
         return self
 
-    def conv2d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv2d[2], padding=_D_M_Sequential_conv2d[3], bias=_D_M_Sequential_conv2d[4], groups=_D_M_Sequential_conv2d[5]):
+    def conv2d(self, out_channels, kernel_size, stride=_D_M_Sequential_conv2d[2], padding=_D_M_Sequential_conv2d[3], bias=_D_M_Sequential_conv2d[4], groups=_D_M_Sequential_conv2d[5]):
         """The fitted estimator's `conv2d`: the core runs it and returns its output.
 
         Parameters
@@ -34035,7 +34024,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_conv2d, None, None, None, _given(_D_M_Sequential_conv2d, (out_channels, kernel_size, stride, padding, bias, groups), _K_M_Sequential_conv2d))
         return self
 
-    def max_pool2d(self, *, kernel_size, stride=_D_M_Sequential_max_pool2d[1]):
+    def max_pool2d(self, kernel_size, stride=_D_M_Sequential_max_pool2d[1]):
         """The fitted estimator's `max_pool2d`: the core runs it and returns its output.
 
         Parameters
@@ -34053,7 +34042,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_max_pool2d, None, None, None, _given(_D_M_Sequential_max_pool2d, (kernel_size, stride), _K_M_Sequential_max_pool2d))
         return self
 
-    def avg_pool2d(self, *, kernel_size, stride=_D_M_Sequential_avg_pool2d[1]):
+    def avg_pool2d(self, kernel_size, stride=_D_M_Sequential_avg_pool2d[1]):
         """The fitted estimator's `avg_pool2d`: the core runs it and returns its output.
 
         Parameters
@@ -34071,7 +34060,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_avg_pool2d, None, None, None, _given(_D_M_Sequential_avg_pool2d, (kernel_size, stride), _K_M_Sequential_avg_pool2d))
         return self
 
-    def conv1d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv1d[2], padding=_D_M_Sequential_conv1d[3], bias=_D_M_Sequential_conv1d[4], groups=_D_M_Sequential_conv1d[5]):
+    def conv1d(self, out_channels, kernel_size, stride=_D_M_Sequential_conv1d[2], padding=_D_M_Sequential_conv1d[3], bias=_D_M_Sequential_conv1d[4], groups=_D_M_Sequential_conv1d[5]):
         """The fitted estimator's `conv1d`: the core runs it and returns its output.
 
         Parameters
@@ -34097,7 +34086,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_conv1d, None, None, None, _given(_D_M_Sequential_conv1d, (out_channels, kernel_size, stride, padding, bias, groups), _K_M_Sequential_conv1d))
         return self
 
-    def max_pool1d(self, *, kernel_size, stride=_D_M_Sequential_max_pool1d[1], padding=_D_M_Sequential_max_pool1d[2]):
+    def max_pool1d(self, kernel_size, stride=_D_M_Sequential_max_pool1d[1], padding=_D_M_Sequential_max_pool1d[2]):
         """The fitted estimator's `max_pool1d`: the core runs it and returns its output.
 
         Parameters
@@ -34117,7 +34106,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_max_pool1d, None, None, None, _given(_D_M_Sequential_max_pool1d, (kernel_size, stride, padding), _K_M_Sequential_max_pool1d))
         return self
 
-    def avg_pool1d(self, *, kernel_size, stride=_D_M_Sequential_avg_pool1d[1], padding=_D_M_Sequential_avg_pool1d[2]):
+    def avg_pool1d(self, kernel_size, stride=_D_M_Sequential_avg_pool1d[1], padding=_D_M_Sequential_avg_pool1d[2]):
         """The fitted estimator's `avg_pool1d`: the core runs it and returns its output.
 
         Parameters
@@ -34137,7 +34126,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_avg_pool1d, None, None, None, _given(_D_M_Sequential_avg_pool1d, (kernel_size, stride, padding), _K_M_Sequential_avg_pool1d))
         return self
 
-    def adaptive_avg_pool1d(self, *, output_size=_D_M_Sequential_adaptive_avg_pool1d[0]):
+    def adaptive_avg_pool1d(self, output_size=_D_M_Sequential_adaptive_avg_pool1d[0]):
         """The fitted estimator's `adaptive_avg_pool1d`: the core runs it and returns its output.
 
         Parameters
@@ -34153,7 +34142,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_adaptive_avg_pool1d, None, None, None, _given(_D_M_Sequential_adaptive_avg_pool1d, (output_size,), _K_M_Sequential_adaptive_avg_pool1d))
         return self
 
-    def conv3d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv3d[2], padding=_D_M_Sequential_conv3d[3], dilation=_D_M_Sequential_conv3d[4], groups=_D_M_Sequential_conv3d[5], bias=_D_M_Sequential_conv3d[6]):
+    def conv3d(self, out_channels, kernel_size, stride=_D_M_Sequential_conv3d[2], padding=_D_M_Sequential_conv3d[3], dilation=_D_M_Sequential_conv3d[4], groups=_D_M_Sequential_conv3d[5], bias=_D_M_Sequential_conv3d[6]):
         """The fitted estimator's `conv3d`: the core runs it and returns its output.
 
         Parameters
@@ -34181,7 +34170,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_conv3d, None, None, None, _given(_D_M_Sequential_conv3d, (out_channels, kernel_size, stride, padding, dilation, groups, bias), _K_M_Sequential_conv3d))
         return self
 
-    def max_pool3d(self, *, kernel_size, stride=_D_M_Sequential_max_pool3d[1], padding=_D_M_Sequential_max_pool3d[2], dilation=_D_M_Sequential_max_pool3d[3], return_indices=_D_M_Sequential_max_pool3d[4], ceil_mode=_D_M_Sequential_max_pool3d[5]):
+    def max_pool3d(self, kernel_size, stride=_D_M_Sequential_max_pool3d[1], padding=_D_M_Sequential_max_pool3d[2], dilation=_D_M_Sequential_max_pool3d[3], return_indices=_D_M_Sequential_max_pool3d[4], ceil_mode=_D_M_Sequential_max_pool3d[5]):
         """The fitted estimator's `max_pool3d`: the core runs it and returns its output.
 
         Parameters
@@ -34207,7 +34196,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_max_pool3d, None, None, None, _given(_D_M_Sequential_max_pool3d, (kernel_size, stride, padding, dilation, return_indices, ceil_mode), _K_M_Sequential_max_pool3d))
         return self
 
-    def avg_pool3d(self, *, kernel_size, stride=_D_M_Sequential_avg_pool3d[1], padding=_D_M_Sequential_avg_pool3d[2], ceil_mode=_D_M_Sequential_avg_pool3d[3], count_include_pad=_D_M_Sequential_avg_pool3d[4], divisor_override=_D_M_Sequential_avg_pool3d[5]):
+    def avg_pool3d(self, kernel_size, stride=_D_M_Sequential_avg_pool3d[1], padding=_D_M_Sequential_avg_pool3d[2], ceil_mode=_D_M_Sequential_avg_pool3d[3], count_include_pad=_D_M_Sequential_avg_pool3d[4], divisor_override=_D_M_Sequential_avg_pool3d[5]):
         """The fitted estimator's `avg_pool3d`: the core runs it and returns its output.
 
         Parameters
@@ -34233,7 +34222,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_avg_pool3d, None, None, None, _given(_D_M_Sequential_avg_pool3d, (kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override), _K_M_Sequential_avg_pool3d))
         return self
 
-    def adaptive_avg_pool3d(self, *, output_size):
+    def adaptive_avg_pool3d(self, output_size):
         """The fitted estimator's `adaptive_avg_pool3d`: the core runs it and returns its output.
 
         Parameters
@@ -34249,7 +34238,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_adaptive_avg_pool3d, None, None, None, _given(_D_M_Sequential_adaptive_avg_pool3d, (output_size,), _K_M_Sequential_adaptive_avg_pool3d))
         return self
 
-    def conv_transpose3d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv_transpose3d[2], padding=_D_M_Sequential_conv_transpose3d[3], output_padding=_D_M_Sequential_conv_transpose3d[4], groups=_D_M_Sequential_conv_transpose3d[5], bias=_D_M_Sequential_conv_transpose3d[6], dilation=_D_M_Sequential_conv_transpose3d[7]):
+    def conv_transpose3d(self, out_channels, kernel_size, stride=_D_M_Sequential_conv_transpose3d[2], padding=_D_M_Sequential_conv_transpose3d[3], output_padding=_D_M_Sequential_conv_transpose3d[4], groups=_D_M_Sequential_conv_transpose3d[5], bias=_D_M_Sequential_conv_transpose3d[6], dilation=_D_M_Sequential_conv_transpose3d[7]):
         """The fitted estimator's `conv_transpose3d`: the core runs it and returns its output.
 
         Parameters
@@ -34279,7 +34268,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_conv_transpose3d, None, None, None, _given(_D_M_Sequential_conv_transpose3d, (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation), _K_M_Sequential_conv_transpose3d))
         return self
 
-    def upsample3d(self, *, size=_D_M_Sequential_upsample3d[0], scale_factor=_D_M_Sequential_upsample3d[1], mode=_D_M_Sequential_upsample3d[2], align_corners=_D_M_Sequential_upsample3d[3]):
+    def upsample3d(self, size=_D_M_Sequential_upsample3d[0], scale_factor=_D_M_Sequential_upsample3d[1], mode=_D_M_Sequential_upsample3d[2], align_corners=_D_M_Sequential_upsample3d[3]):
         """The fitted estimator's `upsample3d`: the core runs it and returns its output.
 
         Parameters
@@ -34301,7 +34290,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_upsample3d, None, None, None, _given(_D_M_Sequential_upsample3d, (size, scale_factor, mode, align_corners), _K_M_Sequential_upsample3d))
         return self
 
-    def batch_norm3d(self, *, num_features, eps=_D_M_Sequential_batch_norm3d[1], momentum=_D_M_Sequential_batch_norm3d[2], affine=_D_M_Sequential_batch_norm3d[3], track_running_stats=_D_M_Sequential_batch_norm3d[4]):
+    def batch_norm3d(self, num_features, eps=_D_M_Sequential_batch_norm3d[1], momentum=_D_M_Sequential_batch_norm3d[2], affine=_D_M_Sequential_batch_norm3d[3], track_running_stats=_D_M_Sequential_batch_norm3d[4]):
         """The fitted estimator's `batch_norm3d`: the core runs it and returns its output.
 
         Parameters
@@ -34325,7 +34314,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_batch_norm3d, None, None, None, _given(_D_M_Sequential_batch_norm3d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_batch_norm3d))
         return self
 
-    def instance_norm3d(self, *, num_features, eps=_D_M_Sequential_instance_norm3d[1], momentum=_D_M_Sequential_instance_norm3d[2], affine=_D_M_Sequential_instance_norm3d[3], track_running_stats=_D_M_Sequential_instance_norm3d[4]):
+    def instance_norm3d(self, num_features, eps=_D_M_Sequential_instance_norm3d[1], momentum=_D_M_Sequential_instance_norm3d[2], affine=_D_M_Sequential_instance_norm3d[3], track_running_stats=_D_M_Sequential_instance_norm3d[4]):
         """The fitted estimator's `instance_norm3d`: the core runs it and returns its output.
 
         Parameters
@@ -34349,7 +34338,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_instance_norm3d, None, None, None, _given(_D_M_Sequential_instance_norm3d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_instance_norm3d))
         return self
 
-    def branch(self, *, source=_D_M_Sequential_branch[0]):
+    def branch(self, source=_D_M_Sequential_branch[0]):
         """The fitted estimator's `branch`: the core runs it and returns its output.
 
         Parameters
@@ -34365,7 +34354,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_branch, None, None, None, _given(_D_M_Sequential_branch, (source,), _K_M_Sequential_branch))
         return self
 
-    def concat(self, *, sources, axis=_D_M_Sequential_concat[1]):
+    def concat(self, sources, axis=_D_M_Sequential_concat[1]):
         """The fitted estimator's `concat`: the core runs it and returns its output.
 
         Parameters
@@ -34419,7 +34408,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_silu, None, None, None, None)
         return self
 
-    def gelu(self, *, approximate=_D_M_Sequential_gelu[0]):
+    def gelu(self, approximate=_D_M_Sequential_gelu[0]):
         """The fitted estimator's `gelu`: the core runs it and returns its output.
 
         Parameters
@@ -34463,7 +34452,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_identity, None, None, None, None)
         return self
 
-    def leaky_relu(self, *, negative_slope=_D_M_Sequential_leaky_relu[0]):
+    def leaky_relu(self, negative_slope=_D_M_Sequential_leaky_relu[0]):
         """The fitted estimator's `leaky_relu`: the core runs it and returns its output.
 
         Parameters
@@ -34479,7 +34468,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_leaky_relu, None, None, None, _given(_D_M_Sequential_leaky_relu, (negative_slope,), _K_M_Sequential_leaky_relu))
         return self
 
-    def elu(self, *, alpha=_D_M_Sequential_elu[0]):
+    def elu(self, alpha=_D_M_Sequential_elu[0]):
         """The fitted estimator's `elu`: the core runs it and returns its output.
 
         Parameters
@@ -34495,7 +34484,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_elu, None, None, None, _given(_D_M_Sequential_elu, (alpha,), _K_M_Sequential_elu))
         return self
 
-    def prelu(self, *, num_parameters=_D_M_Sequential_prelu[0], init=_D_M_Sequential_prelu[1]):
+    def prelu(self, num_parameters=_D_M_Sequential_prelu[0], init=_D_M_Sequential_prelu[1]):
         """The fitted estimator's `prelu`: the core runs it and returns its output.
 
         Parameters
@@ -34569,7 +34558,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_relu6, None, None, None, None)
         return self
 
-    def hardtanh(self, *, min_val=_D_M_Sequential_hardtanh[0], max_val=_D_M_Sequential_hardtanh[1]):
+    def hardtanh(self, min_val=_D_M_Sequential_hardtanh[0], max_val=_D_M_Sequential_hardtanh[1]):
         """The fitted estimator's `hardtanh`: the core runs it and returns its output.
 
         Parameters
@@ -34601,7 +34590,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_selu, None, None, None, None)
         return self
 
-    def celu(self, *, alpha=_D_M_Sequential_celu[0]):
+    def celu(self, alpha=_D_M_Sequential_celu[0]):
         """The fitted estimator's `celu`: the core runs it and returns its output.
 
         Parameters
@@ -34659,7 +34648,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_logsigmoid, None, None, None, None)
         return self
 
-    def hardshrink(self, *, lambd=_D_M_Sequential_hardshrink[0]):
+    def hardshrink(self, lambd=_D_M_Sequential_hardshrink[0]):
         """The fitted estimator's `hardshrink`: the core runs it and returns its output.
 
         Parameters
@@ -34675,7 +34664,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_hardshrink, None, None, None, _given(_D_M_Sequential_hardshrink, (lambd,), _K_M_Sequential_hardshrink))
         return self
 
-    def softshrink(self, *, lambd=_D_M_Sequential_softshrink[0]):
+    def softshrink(self, lambd=_D_M_Sequential_softshrink[0]):
         """The fitted estimator's `softshrink`: the core runs it and returns its output.
 
         Parameters
@@ -34691,7 +34680,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_softshrink, None, None, None, _given(_D_M_Sequential_softshrink, (lambd,), _K_M_Sequential_softshrink))
         return self
 
-    def threshold(self, *, threshold, value):
+    def threshold(self, threshold, value):
         """The fitted estimator's `threshold`: the core runs it and returns its output.
 
         Parameters
@@ -34709,7 +34698,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_threshold, None, None, None, _given(_D_M_Sequential_threshold, (threshold, value), _K_M_Sequential_threshold))
         return self
 
-    def softmin(self, *, dim=_D_M_Sequential_softmin[0]):
+    def softmin(self, dim=_D_M_Sequential_softmin[0]):
         """The fitted estimator's `softmin`: the core runs it and returns its output.
 
         Parameters
@@ -34725,7 +34714,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_softmin, None, None, None, _given(_D_M_Sequential_softmin, (dim,), _K_M_Sequential_softmin))
         return self
 
-    def glu(self, *, dim=_D_M_Sequential_glu[0]):
+    def glu(self, dim=_D_M_Sequential_glu[0]):
         """The fitted estimator's `glu`: the core runs it and returns its output.
 
         Parameters
@@ -34741,7 +34730,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_glu, None, None, None, _given(_D_M_Sequential_glu, (dim,), _K_M_Sequential_glu))
         return self
 
-    def rms_norm(self, *, eps=_D_M_Sequential_rms_norm[0]):
+    def rms_norm(self, eps=_D_M_Sequential_rms_norm[0]):
         """The fitted estimator's `rms_norm`: the core runs it and returns its output.
 
         Parameters
@@ -34757,7 +34746,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_rms_norm, None, None, None, _given(_D_M_Sequential_rms_norm, (eps,), _K_M_Sequential_rms_norm))
         return self
 
-    def rotary(self, *, head_dim, theta=_D_M_Sequential_rotary[1]):
+    def rotary(self, head_dim, theta=_D_M_Sequential_rotary[1]):
         """The fitted estimator's `rotary`: the core runs it and returns its output.
 
         Parameters
@@ -34775,7 +34764,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_rotary, None, None, None, _given(_D_M_Sequential_rotary, (head_dim, theta), _K_M_Sequential_rotary))
         return self
 
-    def multiply(self, *, source=_D_M_Sequential_multiply[0]):
+    def multiply(self, source=_D_M_Sequential_multiply[0]):
         """The fitted estimator's `multiply`: the core runs it and returns its output.
 
         Parameters
@@ -34791,7 +34780,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_multiply, None, None, None, _given(_D_M_Sequential_multiply, (source,), _K_M_Sequential_multiply))
         return self
 
-    def narrow(self, *, axis, start, length):
+    def narrow(self, axis, start, length):
         """The fitted estimator's `narrow`: the core runs it and returns its output.
 
         Parameters
@@ -34811,7 +34800,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_narrow, None, None, None, _given(_D_M_Sequential_narrow, (axis, start, length), _K_M_Sequential_narrow))
         return self
 
-    def embedding(self, *, num_embeddings, embedding_dim):
+    def embedding(self, num_embeddings, embedding_dim):
         """The fitted estimator's `embedding`: the core runs it and returns its output.
 
         Parameters
@@ -34829,7 +34818,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_embedding, None, None, None, _given(_D_M_Sequential_embedding, (num_embeddings, embedding_dim), _K_M_Sequential_embedding))
         return self
 
-    def attention(self, *, heads, kv_heads=_D_M_Sequential_attention[1], rotary=_D_M_Sequential_attention[2], theta=_D_M_Sequential_attention[3], window=_D_M_Sequential_attention[4], causal=_D_M_Sequential_attention[5]):
+    def attention(self, heads, kv_heads=_D_M_Sequential_attention[1], rotary=_D_M_Sequential_attention[2], theta=_D_M_Sequential_attention[3], window=_D_M_Sequential_attention[4], causal=_D_M_Sequential_attention[5]):
         """The fitted estimator's `attention`: the core runs it and returns its output.
 
         Parameters
@@ -34855,7 +34844,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_attention, None, None, None, _given(_D_M_Sequential_attention, (heads, kv_heads, rotary, theta, window, causal), _K_M_Sequential_attention))
         return self
 
-    def lstm(self, *, hidden_size, num_layers=_D_M_Sequential_lstm[1], bidirectional=_D_M_Sequential_lstm[2], dropout=_D_M_Sequential_lstm[3], output=_D_M_Sequential_lstm[4], proj_size=_D_M_Sequential_lstm[5]):
+    def lstm(self, hidden_size, num_layers=_D_M_Sequential_lstm[1], *, bidirectional=_D_M_Sequential_lstm[2], dropout=_D_M_Sequential_lstm[3], output=_D_M_Sequential_lstm[4], proj_size=_D_M_Sequential_lstm[5]):
         """The fitted estimator's `lstm`: the core runs it and returns its output.
 
         Parameters
@@ -34881,7 +34870,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_lstm, None, None, None, _given(_D_M_Sequential_lstm, (hidden_size, num_layers, bidirectional, dropout, output, proj_size), _K_M_Sequential_lstm))
         return self
 
-    def gru(self, *, hidden_size, num_layers=_D_M_Sequential_gru[1], bidirectional=_D_M_Sequential_gru[2], dropout=_D_M_Sequential_gru[3], output=_D_M_Sequential_gru[4]):
+    def gru(self, hidden_size, num_layers=_D_M_Sequential_gru[1], *, bidirectional=_D_M_Sequential_gru[2], dropout=_D_M_Sequential_gru[3], output=_D_M_Sequential_gru[4]):
         """The fitted estimator's `gru`: the core runs it and returns its output.
 
         Parameters
@@ -34905,7 +34894,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_gru, None, None, None, _given(_D_M_Sequential_gru, (hidden_size, num_layers, bidirectional, dropout, output), _K_M_Sequential_gru))
         return self
 
-    def rnn(self, *, hidden_size, num_layers=_D_M_Sequential_rnn[1], bidirectional=_D_M_Sequential_rnn[2], dropout=_D_M_Sequential_rnn[3], output=_D_M_Sequential_rnn[4]):
+    def rnn(self, hidden_size, num_layers=_D_M_Sequential_rnn[1], *, bidirectional=_D_M_Sequential_rnn[2], dropout=_D_M_Sequential_rnn[3], output=_D_M_Sequential_rnn[4]):
         """The fitted estimator's `rnn`: the core runs it and returns its output.
 
         Parameters
@@ -34929,7 +34918,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_rnn, None, None, None, _given(_D_M_Sequential_rnn, (hidden_size, num_layers, bidirectional, dropout, output), _K_M_Sequential_rnn))
         return self
 
-    def batch_norm1d(self, *, num_features, eps=_D_M_Sequential_batch_norm1d[1], momentum=_D_M_Sequential_batch_norm1d[2], affine=_D_M_Sequential_batch_norm1d[3], track_running_stats=_D_M_Sequential_batch_norm1d[4]):
+    def batch_norm1d(self, num_features, eps=_D_M_Sequential_batch_norm1d[1], momentum=_D_M_Sequential_batch_norm1d[2], affine=_D_M_Sequential_batch_norm1d[3], track_running_stats=_D_M_Sequential_batch_norm1d[4]):
         """The fitted estimator's `batch_norm1d`: the core runs it and returns its output.
 
         Parameters
@@ -34953,7 +34942,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_batch_norm1d, None, None, None, _given(_D_M_Sequential_batch_norm1d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_batch_norm1d))
         return self
 
-    def batch_norm2d(self, *, num_features, eps=_D_M_Sequential_batch_norm2d[1], momentum=_D_M_Sequential_batch_norm2d[2], affine=_D_M_Sequential_batch_norm2d[3], track_running_stats=_D_M_Sequential_batch_norm2d[4]):
+    def batch_norm2d(self, num_features, eps=_D_M_Sequential_batch_norm2d[1], momentum=_D_M_Sequential_batch_norm2d[2], affine=_D_M_Sequential_batch_norm2d[3], track_running_stats=_D_M_Sequential_batch_norm2d[4]):
         """The fitted estimator's `batch_norm2d`: the core runs it and returns its output.
 
         Parameters
@@ -34977,7 +34966,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_batch_norm2d, None, None, None, _given(_D_M_Sequential_batch_norm2d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_batch_norm2d))
         return self
 
-    def group_norm(self, *, num_groups, num_channels, eps=_D_M_Sequential_group_norm[2], affine=_D_M_Sequential_group_norm[3]):
+    def group_norm(self, num_groups, num_channels, eps=_D_M_Sequential_group_norm[2], affine=_D_M_Sequential_group_norm[3]):
         """The fitted estimator's `group_norm`: the core runs it and returns its output.
 
         Parameters
@@ -34999,7 +34988,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_group_norm, None, None, None, _given(_D_M_Sequential_group_norm, (num_groups, num_channels, eps, affine), _K_M_Sequential_group_norm))
         return self
 
-    def instance_norm1d(self, *, num_features, eps=_D_M_Sequential_instance_norm1d[1], momentum=_D_M_Sequential_instance_norm1d[2], affine=_D_M_Sequential_instance_norm1d[3], track_running_stats=_D_M_Sequential_instance_norm1d[4]):
+    def instance_norm1d(self, num_features, eps=_D_M_Sequential_instance_norm1d[1], momentum=_D_M_Sequential_instance_norm1d[2], affine=_D_M_Sequential_instance_norm1d[3], track_running_stats=_D_M_Sequential_instance_norm1d[4]):
         """The fitted estimator's `instance_norm1d`: the core runs it and returns its output.
 
         Parameters
@@ -35023,7 +35012,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_instance_norm1d, None, None, None, _given(_D_M_Sequential_instance_norm1d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_instance_norm1d))
         return self
 
-    def instance_norm2d(self, *, num_features, eps=_D_M_Sequential_instance_norm2d[1], momentum=_D_M_Sequential_instance_norm2d[2], affine=_D_M_Sequential_instance_norm2d[3], track_running_stats=_D_M_Sequential_instance_norm2d[4]):
+    def instance_norm2d(self, num_features, eps=_D_M_Sequential_instance_norm2d[1], momentum=_D_M_Sequential_instance_norm2d[2], affine=_D_M_Sequential_instance_norm2d[3], track_running_stats=_D_M_Sequential_instance_norm2d[4]):
         """The fitted estimator's `instance_norm2d`: the core runs it and returns its output.
 
         Parameters
@@ -35047,7 +35036,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_instance_norm2d, None, None, None, _given(_D_M_Sequential_instance_norm2d, (num_features, eps, momentum, affine, track_running_stats), _K_M_Sequential_instance_norm2d))
         return self
 
-    def flip(self, *, dims):
+    def flip(self, dims):
         """The fitted estimator's `flip`: the core runs it and returns its output.
 
         Parameters
@@ -35063,7 +35052,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_flip, None, None, None, _given(_D_M_Sequential_flip, (dims,), _K_M_Sequential_flip))
         return self
 
-    def afno2d(self, *, hidden_size, num_blocks=_D_M_Sequential_afno2d[1], sparsity_threshold=_D_M_Sequential_afno2d[2], hard_thresholding_fraction=_D_M_Sequential_afno2d[3], hidden_size_factor=_D_M_Sequential_afno2d[4]):
+    def afno2d(self, hidden_size, num_blocks=_D_M_Sequential_afno2d[1], sparsity_threshold=_D_M_Sequential_afno2d[2], hard_thresholding_fraction=_D_M_Sequential_afno2d[3], hidden_size_factor=_D_M_Sequential_afno2d[4]):
         """The fitted estimator's `afno2d`: the core runs it and returns its output.
 
         Parameters
@@ -35087,7 +35076,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_afno2d, None, None, None, _given(_D_M_Sequential_afno2d, (hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor), _K_M_Sequential_afno2d))
         return self
 
-    def selective_scan(self, *, d_state=_D_M_Sequential_selective_scan[0]):
+    def selective_scan(self, d_state=_D_M_Sequential_selective_scan[0]):
         """The fitted estimator's `selective_scan`: the core runs it and returns its output.
 
         Parameters
@@ -35103,7 +35092,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_selective_scan, None, None, None, _given(_D_M_Sequential_selective_scan, (d_state,), _K_M_Sequential_selective_scan))
         return self
 
-    def ssd_scan(self, *, heads):
+    def ssd_scan(self, heads):
         """The fitted estimator's `ssd_scan`: the core runs it and returns its output.
 
         Parameters
@@ -35119,7 +35108,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_ssd_scan, None, None, None, _given(_D_M_Sequential_ssd_scan, (heads,), _K_M_Sequential_ssd_scan))
         return self
 
-    def trapezoid_scan(self, *, heads, d_state):
+    def trapezoid_scan(self, heads, d_state):
         """The fitted estimator's `trapezoid_scan`: the core runs it and returns its output.
 
         Parameters
@@ -35137,7 +35126,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_trapezoid_scan, None, None, None, _given(_D_M_Sequential_trapezoid_scan, (heads, d_state), _K_M_Sequential_trapezoid_scan))
         return self
 
-    def lm_head(self, *, vocab=_D_M_Sequential_lm_head[0], tie=_D_M_Sequential_lm_head[1]):
+    def lm_head(self, vocab=_D_M_Sequential_lm_head[0], tie=_D_M_Sequential_lm_head[1]):
         """The fitted estimator's `lm_head`: the core runs it and returns its output.
 
         Parameters
@@ -35169,7 +35158,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_mamba1_block, None, None, None, None)
         return self
 
-    def mamba2_block(self, *, dt_limit=_D_M_Sequential_mamba2_block[0]):
+    def mamba2_block(self, dt_limit=_D_M_Sequential_mamba2_block[0]):
         """The fitted estimator's `mamba2_block`: the core runs it and returns its output.
 
         Parameters
@@ -35199,7 +35188,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_mamba3_block, None, None, None, None)
         return self
 
-    def transformer_block(self, *, n_heads, intermediate_size, n_kv_heads=_D_M_Sequential_transformer_block[2], window=_D_M_Sequential_transformer_block[3], rope_theta=_D_M_Sequential_transformer_block[4], rope_dim=_D_M_Sequential_transformer_block[5], rope_scaling=_D_M_Sequential_transformer_block[6], qkv_bias=_D_M_Sequential_transformer_block[7], o_bias=_D_M_Sequential_transformer_block[8], norm=_D_M_Sequential_transformer_block[9], norm_eps=_D_M_Sequential_transformer_block[10], norm_bias=_D_M_Sequential_transformer_block[11], mlp=_D_M_Sequential_transformer_block[12], mlp_bias=_D_M_Sequential_transformer_block[13], qk_norm=_D_M_Sequential_transformer_block[14], attn_softcap=_D_M_Sequential_transformer_block[15]):
+    def transformer_block(self, n_heads, intermediate_size, n_kv_heads=_D_M_Sequential_transformer_block[2], window=_D_M_Sequential_transformer_block[3], rope_theta=_D_M_Sequential_transformer_block[4], rope_dim=_D_M_Sequential_transformer_block[5], rope_scaling=_D_M_Sequential_transformer_block[6], qkv_bias=_D_M_Sequential_transformer_block[7], o_bias=_D_M_Sequential_transformer_block[8], norm=_D_M_Sequential_transformer_block[9], norm_eps=_D_M_Sequential_transformer_block[10], norm_bias=_D_M_Sequential_transformer_block[11], mlp=_D_M_Sequential_transformer_block[12], mlp_bias=_D_M_Sequential_transformer_block[13], qk_norm=_D_M_Sequential_transformer_block[14], attn_softcap=_D_M_Sequential_transformer_block[15]):
         """The fitted estimator's `transformer_block`: the core runs it and returns its output.
 
         Parameters
@@ -35245,7 +35234,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_transformer_block, None, None, None, _given(_D_M_Sequential_transformer_block, (n_heads, intermediate_size, n_kv_heads, window, rope_theta, rope_dim, rope_scaling, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm, attn_softcap), _K_M_Sequential_transformer_block))
         return self
 
-    def moe(self, *, intermediate_size, num_experts=_D_M_Sequential_moe[1], top_k=_D_M_Sequential_moe[2], norm_topk_prob=_D_M_Sequential_moe[3], hidden_act=_D_M_Sequential_moe[4]):
+    def moe(self, intermediate_size, num_experts=_D_M_Sequential_moe[1], top_k=_D_M_Sequential_moe[2], norm_topk_prob=_D_M_Sequential_moe[3], hidden_act=_D_M_Sequential_moe[4]):
         """The fitted estimator's `moe`: the core runs it and returns its output.
 
         Parameters
@@ -35269,7 +35258,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_moe, None, None, None, _given(_D_M_Sequential_moe, (intermediate_size, num_experts, top_k, norm_topk_prob, hidden_act), _K_M_Sequential_moe))
         return self
 
-    def gcn_conv(self, *, out_channels, improved=_D_M_Sequential_gcn_conv[1], add_self_loops=_D_M_Sequential_gcn_conv[2], normalize=_D_M_Sequential_gcn_conv[3], bias=_D_M_Sequential_gcn_conv[4]):
+    def gcn_conv(self, out_channels, *, improved=_D_M_Sequential_gcn_conv[1], add_self_loops=_D_M_Sequential_gcn_conv[2], normalize=_D_M_Sequential_gcn_conv[3], bias=_D_M_Sequential_gcn_conv[4]):
         """The fitted estimator's `gcn_conv`: the core runs it and returns its output.
 
         Parameters
@@ -35293,7 +35282,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_gcn_conv, None, None, None, _given(_D_M_Sequential_gcn_conv, (out_channels, improved, add_self_loops, normalize, bias), _K_M_Sequential_gcn_conv))
         return self
 
-    def sage_conv(self, *, out_channels, bias=_D_M_Sequential_sage_conv[1]):
+    def sage_conv(self, out_channels, *, bias=_D_M_Sequential_sage_conv[1]):
         """The fitted estimator's `sage_conv`: the core runs it and returns its output.
 
         Parameters
@@ -35311,7 +35300,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_sage_conv, None, None, None, _given(_D_M_Sequential_sage_conv, (out_channels, bias), _K_M_Sequential_sage_conv))
         return self
 
-    def gat_conv(self, *, out_channels, heads=_D_M_Sequential_gat_conv[1], concat=_D_M_Sequential_gat_conv[2], negative_slope=_D_M_Sequential_gat_conv[3], add_self_loops=_D_M_Sequential_gat_conv[4], bias=_D_M_Sequential_gat_conv[5]):
+    def gat_conv(self, out_channels, *, heads=_D_M_Sequential_gat_conv[1], concat=_D_M_Sequential_gat_conv[2], negative_slope=_D_M_Sequential_gat_conv[3], add_self_loops=_D_M_Sequential_gat_conv[4], bias=_D_M_Sequential_gat_conv[5]):
         """The fitted estimator's `gat_conv`: the core runs it and returns its output.
 
         Parameters
@@ -35337,7 +35326,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_gat_conv, None, None, None, _given(_D_M_Sequential_gat_conv, (out_channels, heads, concat, negative_slope, add_self_loops, bias), _K_M_Sequential_gat_conv))
         return self
 
-    def gin_conv(self, *, hidden_channels, out_channels, eps=_D_M_Sequential_gin_conv[2]):
+    def gin_conv(self, hidden_channels, out_channels, *, eps=_D_M_Sequential_gin_conv[2]):
         """The fitted estimator's `gin_conv`: the core runs it and returns its output.
 
         Parameters
@@ -35357,7 +35346,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_gin_conv, None, None, None, _given(_D_M_Sequential_gin_conv, (hidden_channels, out_channels, eps), _K_M_Sequential_gin_conv))
         return self
 
-    def spectral_conv1d(self, *, out_channels, modes):
+    def spectral_conv1d(self, out_channels, modes):
         """The fitted estimator's `spectral_conv1d`: the core runs it and returns its output.
 
         Parameters
@@ -35387,7 +35376,7 @@ class Sequential(_Estimator):
         """
         return self._admit(_M_Sequential_gated, (gate, up), _D_M_Sequential_gated, _S_M_Sequential_gated, ())
 
-    def multihead_attention(self, *, embed_dim, num_heads, dropout=_D_M_Sequential_multihead_attention[2], bias=_D_M_Sequential_multihead_attention[3], add_bias_kv=_D_M_Sequential_multihead_attention[4], add_zero_attn=_D_M_Sequential_multihead_attention[5], kdim=_D_M_Sequential_multihead_attention[6], vdim=_D_M_Sequential_multihead_attention[7], batch_first=_D_M_Sequential_multihead_attention[8], source=_D_M_Sequential_multihead_attention[9], is_causal=_D_M_Sequential_multihead_attention[10], attn_mask=_D_M_Sequential_multihead_attention[11], key_padding_mask=_D_M_Sequential_multihead_attention[12]):
+    def multihead_attention(self, embed_dim, num_heads, dropout=_D_M_Sequential_multihead_attention[2], bias=_D_M_Sequential_multihead_attention[3], add_bias_kv=_D_M_Sequential_multihead_attention[4], add_zero_attn=_D_M_Sequential_multihead_attention[5], kdim=_D_M_Sequential_multihead_attention[6], vdim=_D_M_Sequential_multihead_attention[7], batch_first=_D_M_Sequential_multihead_attention[8], *, source=_D_M_Sequential_multihead_attention[9], is_causal=_D_M_Sequential_multihead_attention[10], attn_mask=_D_M_Sequential_multihead_attention[11], key_padding_mask=_D_M_Sequential_multihead_attention[12]):
         """The fitted estimator's `multihead_attention`: the core runs it and returns its output.
 
         Parameters
@@ -35427,7 +35416,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_multihead_attention, None, None, None, _given(_D_M_Sequential_multihead_attention, (embed_dim, num_heads, dropout, bias, add_bias_kv, add_zero_attn, kdim, vdim, batch_first, source, is_causal, attn_mask, key_padding_mask), _K_M_Sequential_multihead_attention))
         return self
 
-    def positional_encoding(self, *, d_model, dropout=_D_M_Sequential_positional_encoding[1], max_len=_D_M_Sequential_positional_encoding[2]):
+    def positional_encoding(self, d_model, dropout=_D_M_Sequential_positional_encoding[1], max_len=_D_M_Sequential_positional_encoding[2]):
         """The fitted estimator's `positional_encoding`: the core runs it and returns its output.
 
         Parameters
@@ -35447,7 +35436,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_positional_encoding, None, None, None, _given(_D_M_Sequential_positional_encoding, (d_model, dropout, max_len), _K_M_Sequential_positional_encoding))
         return self
 
-    def transformer_encoder_layer(self, *, d_model, nhead, dim_feedforward=_D_M_Sequential_transformer_encoder_layer[2], dropout=_D_M_Sequential_transformer_encoder_layer[3], activation=_D_M_Sequential_transformer_encoder_layer[4], layer_norm_eps=_D_M_Sequential_transformer_encoder_layer[5], batch_first=_D_M_Sequential_transformer_encoder_layer[6], norm_first=_D_M_Sequential_transformer_encoder_layer[7], bias=_D_M_Sequential_transformer_encoder_layer[8], is_causal=_D_M_Sequential_transformer_encoder_layer[9], key_padding_mask=_D_M_Sequential_transformer_encoder_layer[10]):
+    def transformer_encoder_layer(self, d_model, nhead, dim_feedforward=_D_M_Sequential_transformer_encoder_layer[2], dropout=_D_M_Sequential_transformer_encoder_layer[3], activation=_D_M_Sequential_transformer_encoder_layer[4], layer_norm_eps=_D_M_Sequential_transformer_encoder_layer[5], batch_first=_D_M_Sequential_transformer_encoder_layer[6], norm_first=_D_M_Sequential_transformer_encoder_layer[7], bias=_D_M_Sequential_transformer_encoder_layer[8], *, is_causal=_D_M_Sequential_transformer_encoder_layer[9], key_padding_mask=_D_M_Sequential_transformer_encoder_layer[10]):
         """The fitted estimator's `transformer_encoder_layer`: the core runs it and returns its output.
 
         Parameters
@@ -35483,7 +35472,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_transformer_encoder_layer, None, None, None, _given(_D_M_Sequential_transformer_encoder_layer, (d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, is_causal, key_padding_mask), _K_M_Sequential_transformer_encoder_layer))
         return self
 
-    def transformer_decoder_layer(self, *, d_model, nhead, dim_feedforward=_D_M_Sequential_transformer_decoder_layer[2], dropout=_D_M_Sequential_transformer_decoder_layer[3], activation=_D_M_Sequential_transformer_decoder_layer[4], layer_norm_eps=_D_M_Sequential_transformer_decoder_layer[5], batch_first=_D_M_Sequential_transformer_decoder_layer[6], norm_first=_D_M_Sequential_transformer_decoder_layer[7], bias=_D_M_Sequential_transformer_decoder_layer[8], memory=_D_M_Sequential_transformer_decoder_layer[9], tgt_is_causal=_D_M_Sequential_transformer_decoder_layer[10], tgt_key_padding_mask=_D_M_Sequential_transformer_decoder_layer[11], memory_key_padding_mask=_D_M_Sequential_transformer_decoder_layer[12]):
+    def transformer_decoder_layer(self, d_model, nhead, dim_feedforward=_D_M_Sequential_transformer_decoder_layer[2], dropout=_D_M_Sequential_transformer_decoder_layer[3], activation=_D_M_Sequential_transformer_decoder_layer[4], layer_norm_eps=_D_M_Sequential_transformer_decoder_layer[5], batch_first=_D_M_Sequential_transformer_decoder_layer[6], norm_first=_D_M_Sequential_transformer_decoder_layer[7], bias=_D_M_Sequential_transformer_decoder_layer[8], *, memory=_D_M_Sequential_transformer_decoder_layer[9], tgt_is_causal=_D_M_Sequential_transformer_decoder_layer[10], tgt_key_padding_mask=_D_M_Sequential_transformer_decoder_layer[11], memory_key_padding_mask=_D_M_Sequential_transformer_decoder_layer[12]):
         """The fitted estimator's `transformer_decoder_layer`: the core runs it and returns its output.
 
         Parameters
@@ -35553,7 +35542,7 @@ class Sequential(_Estimator):
         """
         return self._admit(_M_Sequential_transformer_decoder, (decoder_layer, num_layers, memory, norm), _D_M_Sequential_transformer_decoder, _S_M_Sequential_transformer_decoder, ())
 
-    def conv_transpose1d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv_transpose1d[2], padding=_D_M_Sequential_conv_transpose1d[3], output_padding=_D_M_Sequential_conv_transpose1d[4], groups=_D_M_Sequential_conv_transpose1d[5], bias=_D_M_Sequential_conv_transpose1d[6], dilation=_D_M_Sequential_conv_transpose1d[7]):
+    def conv_transpose1d(self, out_channels, kernel_size, stride=_D_M_Sequential_conv_transpose1d[2], padding=_D_M_Sequential_conv_transpose1d[3], output_padding=_D_M_Sequential_conv_transpose1d[4], groups=_D_M_Sequential_conv_transpose1d[5], bias=_D_M_Sequential_conv_transpose1d[6], dilation=_D_M_Sequential_conv_transpose1d[7]):
         """The fitted estimator's `conv_transpose1d`: the core runs it and returns its output.
 
         Parameters
@@ -35583,7 +35572,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_conv_transpose1d, None, None, None, _given(_D_M_Sequential_conv_transpose1d, (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation), _K_M_Sequential_conv_transpose1d))
         return self
 
-    def conv_transpose2d(self, *, out_channels, kernel_size, stride=_D_M_Sequential_conv_transpose2d[2], padding=_D_M_Sequential_conv_transpose2d[3], output_padding=_D_M_Sequential_conv_transpose2d[4], groups=_D_M_Sequential_conv_transpose2d[5], bias=_D_M_Sequential_conv_transpose2d[6], dilation=_D_M_Sequential_conv_transpose2d[7]):
+    def conv_transpose2d(self, out_channels, kernel_size, stride=_D_M_Sequential_conv_transpose2d[2], padding=_D_M_Sequential_conv_transpose2d[3], output_padding=_D_M_Sequential_conv_transpose2d[4], groups=_D_M_Sequential_conv_transpose2d[5], bias=_D_M_Sequential_conv_transpose2d[6], dilation=_D_M_Sequential_conv_transpose2d[7]):
         """The fitted estimator's `conv_transpose2d`: the core runs it and returns its output.
 
         Parameters
@@ -35613,7 +35602,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_conv_transpose2d, None, None, None, _given(_D_M_Sequential_conv_transpose2d, (out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation), _K_M_Sequential_conv_transpose2d))
         return self
 
-    def adaptive_avg_pool2d(self, *, output_size):
+    def adaptive_avg_pool2d(self, output_size):
         """The fitted estimator's `adaptive_avg_pool2d`: the core runs it and returns its output.
 
         Parameters
@@ -35629,7 +35618,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_adaptive_avg_pool2d, None, None, None, _given(_D_M_Sequential_adaptive_avg_pool2d, (output_size,), _K_M_Sequential_adaptive_avg_pool2d))
         return self
 
-    def adaptive_max_pool2d(self, *, output_size):
+    def adaptive_max_pool2d(self, output_size):
         """The fitted estimator's `adaptive_max_pool2d`: the core runs it and returns its output.
 
         Parameters
@@ -35645,7 +35634,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_adaptive_max_pool2d, None, None, None, _given(_D_M_Sequential_adaptive_max_pool2d, (output_size,), _K_M_Sequential_adaptive_max_pool2d))
         return self
 
-    def adaptive_max_pool1d(self, *, output_size):
+    def adaptive_max_pool1d(self, output_size):
         """The fitted estimator's `adaptive_max_pool1d`: the core runs it and returns its output.
 
         Parameters
@@ -35675,7 +35664,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_global_max_pool, None, None, None, None)
         return self
 
-    def zero_pad1d(self, *, padding):
+    def zero_pad1d(self, padding):
         """The fitted estimator's `zero_pad1d`: the core runs it and returns its output.
 
         Parameters
@@ -35691,7 +35680,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_zero_pad1d, None, None, None, _given(_D_M_Sequential_zero_pad1d, (padding,), _K_M_Sequential_zero_pad1d))
         return self
 
-    def zero_pad2d(self, *, padding):
+    def zero_pad2d(self, padding):
         """The fitted estimator's `zero_pad2d`: the core runs it and returns its output.
 
         Parameters
@@ -35707,7 +35696,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_zero_pad2d, None, None, None, _given(_D_M_Sequential_zero_pad2d, (padding,), _K_M_Sequential_zero_pad2d))
         return self
 
-    def constant_pad1d(self, *, padding, value):
+    def constant_pad1d(self, padding, value):
         """The fitted estimator's `constant_pad1d`: the core runs it and returns its output.
 
         Parameters
@@ -35725,7 +35714,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_constant_pad1d, None, None, None, _given(_D_M_Sequential_constant_pad1d, (padding, value), _K_M_Sequential_constant_pad1d))
         return self
 
-    def constant_pad2d(self, *, padding, value):
+    def constant_pad2d(self, padding, value):
         """The fitted estimator's `constant_pad2d`: the core runs it and returns its output.
 
         Parameters
@@ -35743,7 +35732,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_constant_pad2d, None, None, None, _given(_D_M_Sequential_constant_pad2d, (padding, value), _K_M_Sequential_constant_pad2d))
         return self
 
-    def reflection_pad1d(self, *, padding):
+    def reflection_pad1d(self, padding):
         """The fitted estimator's `reflection_pad1d`: the core runs it and returns its output.
 
         Parameters
@@ -35759,7 +35748,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_reflection_pad1d, None, None, None, _given(_D_M_Sequential_reflection_pad1d, (padding,), _K_M_Sequential_reflection_pad1d))
         return self
 
-    def reflection_pad2d(self, *, padding):
+    def reflection_pad2d(self, padding):
         """The fitted estimator's `reflection_pad2d`: the core runs it and returns its output.
 
         Parameters
@@ -35775,7 +35764,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_reflection_pad2d, None, None, None, _given(_D_M_Sequential_reflection_pad2d, (padding,), _K_M_Sequential_reflection_pad2d))
         return self
 
-    def replication_pad1d(self, *, padding):
+    def replication_pad1d(self, padding):
         """The fitted estimator's `replication_pad1d`: the core runs it and returns its output.
 
         Parameters
@@ -35791,7 +35780,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_replication_pad1d, None, None, None, _given(_D_M_Sequential_replication_pad1d, (padding,), _K_M_Sequential_replication_pad1d))
         return self
 
-    def replication_pad2d(self, *, padding):
+    def replication_pad2d(self, padding):
         """The fitted estimator's `replication_pad2d`: the core runs it and returns its output.
 
         Parameters
@@ -35807,7 +35796,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_replication_pad2d, None, None, None, _given(_D_M_Sequential_replication_pad2d, (padding,), _K_M_Sequential_replication_pad2d))
         return self
 
-    def upsample(self, *, size=_D_M_Sequential_upsample[0], scale_factor=_D_M_Sequential_upsample[1], mode=_D_M_Sequential_upsample[2], align_corners=_D_M_Sequential_upsample[3]):
+    def upsample(self, size=_D_M_Sequential_upsample[0], scale_factor=_D_M_Sequential_upsample[1], mode=_D_M_Sequential_upsample[2], align_corners=_D_M_Sequential_upsample[3]):
         """The fitted estimator's `upsample`: the core runs it and returns its output.
 
         Parameters
@@ -35829,7 +35818,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_upsample, None, None, None, _given(_D_M_Sequential_upsample, (size, scale_factor, mode, align_corners), _K_M_Sequential_upsample))
         return self
 
-    def pixel_shuffle(self, *, upscale_factor):
+    def pixel_shuffle(self, upscale_factor):
         """The fitted estimator's `pixel_shuffle`: the core runs it and returns its output.
 
         Parameters
@@ -35845,7 +35834,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_pixel_shuffle, None, None, None, _given(_D_M_Sequential_pixel_shuffle, (upscale_factor,), _K_M_Sequential_pixel_shuffle))
         return self
 
-    def pixel_unshuffle(self, *, downscale_factor):
+    def pixel_unshuffle(self, downscale_factor):
         """The fitted estimator's `pixel_unshuffle`: the core runs it and returns its output.
 
         Parameters
@@ -35873,7 +35862,7 @@ class Sequential(_Estimator):
         """
         return self._named(_M_Sequential_layers, None, None, None, None)
 
-    def compile(self, *, loss=_D_M_Sequential_compile[0], optimizer=_D_M_Sequential_compile[1], lr=_D_M_Sequential_compile[2], momentum=_D_M_Sequential_compile[3], nesterov=_D_M_Sequential_compile[4], beta1=_D_M_Sequential_compile[5], beta2=_D_M_Sequential_compile[6], eps=_D_M_Sequential_compile[7], weight_decay=_D_M_Sequential_compile[8], schedule=_D_M_Sequential_compile[9], step_size=_D_M_Sequential_compile[10], gamma=_D_M_Sequential_compile[11], huber_delta=_D_M_Sequential_compile[12], tol=_D_M_Sequential_compile[13], n_iter_no_change=_D_M_Sequential_compile[14], reduction=_D_M_Sequential_compile[15], pos_weight=_D_M_Sequential_compile[16], beta=_D_M_Sequential_compile[17], blank=_D_M_Sequential_compile[18], zero_infinity=_D_M_Sequential_compile[19], alpha=_D_M_Sequential_compile[20], centered=_D_M_Sequential_compile[21], lr_decay=_D_M_Sequential_compile[22], initial_accumulator_value=_D_M_Sequential_compile[23], max_grad_norm=_D_M_Sequential_compile[24], trust_clip=_D_M_Sequential_compile[25], always_adapt=_D_M_Sequential_compile[26], milestones=_D_M_Sequential_compile[27], T_max=_D_M_Sequential_compile[28], eta_min=_D_M_Sequential_compile[29], T_0=_D_M_Sequential_compile[30], T_mult=_D_M_Sequential_compile[31], warmup_steps=_D_M_Sequential_compile[32], total_steps=_D_M_Sequential_compile[33], pct_start=_D_M_Sequential_compile[34], anneal_strategy=_D_M_Sequential_compile[35], div_factor=_D_M_Sequential_compile[36], final_div_factor=_D_M_Sequential_compile[37], three_phase=_D_M_Sequential_compile[38], factor=_D_M_Sequential_compile[39], patience=_D_M_Sequential_compile[40], threshold=_D_M_Sequential_compile[41], cooldown=_D_M_Sequential_compile[42], min_lr=_D_M_Sequential_compile[43], cycle_momentum=_D_M_Sequential_compile[44], param_groups=_D_M_Sequential_compile[45], no_decay=_D_M_Sequential_compile[46], start_factor=_D_M_Sequential_compile[47], end_factor=_D_M_Sequential_compile[48], total_iters=_D_M_Sequential_compile[49], power=_D_M_Sequential_compile[50], base_lr=_D_M_Sequential_compile[51], max_lr=_D_M_Sequential_compile[52], step_size_up=_D_M_Sequential_compile[53], step_size_down=_D_M_Sequential_compile[54], mode=_D_M_Sequential_compile[55], scale_fn=_D_M_Sequential_compile[56], scale_mode=_D_M_Sequential_compile[57], momentum_decay=_D_M_Sequential_compile[58], decoupled_weight_decay=_D_M_Sequential_compile[59], rho=_D_M_Sequential_compile[60], clip_grad_value=_D_M_Sequential_compile[61], accumulation_steps=_D_M_Sequential_compile[62], log_input=_D_M_Sequential_compile[63], full=_D_M_Sequential_compile[64], margin=_D_M_Sequential_compile[65], ignore_index=_D_M_Sequential_compile[66], p=_D_M_Sequential_compile[67]):
+    def compile(self, loss=_D_M_Sequential_compile[0], optimizer=_D_M_Sequential_compile[1], lr=_D_M_Sequential_compile[2], *, momentum=_D_M_Sequential_compile[3], nesterov=_D_M_Sequential_compile[4], beta1=_D_M_Sequential_compile[5], beta2=_D_M_Sequential_compile[6], eps=_D_M_Sequential_compile[7], weight_decay=_D_M_Sequential_compile[8], schedule=_D_M_Sequential_compile[9], step_size=_D_M_Sequential_compile[10], gamma=_D_M_Sequential_compile[11], huber_delta=_D_M_Sequential_compile[12], tol=_D_M_Sequential_compile[13], n_iter_no_change=_D_M_Sequential_compile[14], reduction=_D_M_Sequential_compile[15], pos_weight=_D_M_Sequential_compile[16], beta=_D_M_Sequential_compile[17], blank=_D_M_Sequential_compile[18], zero_infinity=_D_M_Sequential_compile[19], alpha=_D_M_Sequential_compile[20], centered=_D_M_Sequential_compile[21], lr_decay=_D_M_Sequential_compile[22], initial_accumulator_value=_D_M_Sequential_compile[23], max_grad_norm=_D_M_Sequential_compile[24], trust_clip=_D_M_Sequential_compile[25], always_adapt=_D_M_Sequential_compile[26], milestones=_D_M_Sequential_compile[27], T_max=_D_M_Sequential_compile[28], eta_min=_D_M_Sequential_compile[29], T_0=_D_M_Sequential_compile[30], T_mult=_D_M_Sequential_compile[31], warmup_steps=_D_M_Sequential_compile[32], total_steps=_D_M_Sequential_compile[33], pct_start=_D_M_Sequential_compile[34], anneal_strategy=_D_M_Sequential_compile[35], div_factor=_D_M_Sequential_compile[36], final_div_factor=_D_M_Sequential_compile[37], three_phase=_D_M_Sequential_compile[38], factor=_D_M_Sequential_compile[39], patience=_D_M_Sequential_compile[40], threshold=_D_M_Sequential_compile[41], cooldown=_D_M_Sequential_compile[42], min_lr=_D_M_Sequential_compile[43], cycle_momentum=_D_M_Sequential_compile[44], param_groups=_D_M_Sequential_compile[45], no_decay=_D_M_Sequential_compile[46], start_factor=_D_M_Sequential_compile[47], end_factor=_D_M_Sequential_compile[48], total_iters=_D_M_Sequential_compile[49], power=_D_M_Sequential_compile[50], base_lr=_D_M_Sequential_compile[51], max_lr=_D_M_Sequential_compile[52], step_size_up=_D_M_Sequential_compile[53], step_size_down=_D_M_Sequential_compile[54], mode=_D_M_Sequential_compile[55], scale_fn=_D_M_Sequential_compile[56], scale_mode=_D_M_Sequential_compile[57], momentum_decay=_D_M_Sequential_compile[58], decoupled_weight_decay=_D_M_Sequential_compile[59], rho=_D_M_Sequential_compile[60], clip_grad_value=_D_M_Sequential_compile[61], accumulation_steps=_D_M_Sequential_compile[62], log_input=_D_M_Sequential_compile[63], full=_D_M_Sequential_compile[64], margin=_D_M_Sequential_compile[65], ignore_index=_D_M_Sequential_compile[66], p=_D_M_Sequential_compile[67]):
         """The fitted estimator's `compile`: the core runs it and returns its output.
 
         Parameters
@@ -36063,7 +36052,7 @@ class Sequential(_Estimator):
         graph, graph_weight = _tuple_items(graph, (None, None,))
         return self._fit(_M_Sequential_fit, X, y, None, _with_arrays(_given(_D_M_Sequential_fit, (epochs, batch_size, shuffle, seed, resume, restore_best_weights, source, steps), _K_M_Sequential_fit), (('lengths', lengths), ('target_lengths', target_lengths), ('graph', graph), ('graph_weight', graph_weight), ('validation_data', validation_data),)))
 
-    def predict(self, X, *, lengths=None, dtype=_D_M_Sequential_predict[0]):
+    def predict(self, X, lengths=None, dtype=_D_M_Sequential_predict[0], graph=None):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
         cluster numbers from 0.
 
@@ -36071,6 +36060,9 @@ class Sequential(_Estimator):
         ----------
         X : array-like of shape (n_samples, n_features)
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array-like of int, default=None
+            The length of each sequence the rows of X hold, in order (passed to the core as its named value `lengths`).
+        graph : array-like
         dtype : str, default='float32'
             'float16' runs the forward with float16 weights and activations (the output stays float32).
 
@@ -36081,13 +36073,16 @@ class Sequential(_Estimator):
         graph, graph_weight = _tuple_items(graph, (None, None,))
         return self._apply(_M_Sequential_predict, X, None, None, _with_arrays(_given(_D_M_Sequential_predict, (dtype,), _K_M_Sequential_predict), (('lengths', lengths), ('graph', graph), ('graph_weight', graph_weight),)))
 
-    def predict_proba(self, X, *, lengths=None, dtype=_D_M_Sequential_predict_proba[0]):
+    def predict_proba(self, X, lengths=None, dtype=_D_M_Sequential_predict_proba[0], graph=None):
         """The probability of each class (columns in the order of `classes_`) for each row of `X`.
 
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        lengths : array-like of int, default=None
+            The length of each sequence the rows of X hold, in order (passed to the core as its named value `lengths`).
+        graph : array-like
         dtype : str, default='float32'
             'float16' runs the forward with float16 weights and activations.
 
@@ -36098,7 +36093,7 @@ class Sequential(_Estimator):
         graph, graph_weight = _tuple_items(graph, (None, None,))
         return self._apply(_M_Sequential_predict_proba, X, None, None, _with_arrays(_given(_D_M_Sequential_predict_proba, (dtype,), _K_M_Sequential_predict_proba), (('lengths', lengths), ('graph', graph), ('graph_weight', graph_weight),)))
 
-    def add(self, *, kind):
+    def add(self, kind):
         """The fitted estimator's `add`: the core runs it and returns its output.
 
         Parameters
@@ -38445,7 +38440,7 @@ class Session(_Estimator):
         """
         return self._admit(_M_Session_rotary, (x, head_dim, offset, theta), _D_M_Session_rotary, _S_M_Session_rotary, ())
 
-    def mamba_block(self, *weights, version=_D_M_Session_mamba_block[0], batch_size=_D_M_Session_mamba_block[1], dt_limit=_D_M_Session_mamba_block[2], requires_grad=_D_M_Session_mamba_block[3]):
+    def mamba_block(self, weights, *, version=_D_M_Session_mamba_block[0], batch_size=_D_M_Session_mamba_block[1], dt_limit=_D_M_Session_mamba_block[2], requires_grad=_D_M_Session_mamba_block[3]):
         """The fitted estimator's `mamba_block`: the core runs it and returns its output.
 
         Parameters
@@ -38475,7 +38470,7 @@ class Session(_Estimator):
         """
         return self._admit(_M_Session_mamba_step, (x, block), _D_M_Session_mamba_step, _S_M_Session_mamba_step, ())
 
-    def attention_block(self, *weights, n_heads, max_positions, batch_size=_D_M_Session_attention_block[2], n_kv_heads=_D_M_Session_attention_block[3], window=_D_M_Session_attention_block[4], requires_grad=_D_M_Session_attention_block[5], rope_theta=_D_M_Session_attention_block[6], rope_scaling=_D_M_Session_attention_block[7], rope_dim=_D_M_Session_attention_block[8], qkv_bias=_D_M_Session_attention_block[9], o_bias=_D_M_Session_attention_block[10], norm=_D_M_Session_attention_block[11], norm_eps=_D_M_Session_attention_block[12], norm_bias=_D_M_Session_attention_block[13], mlp=_D_M_Session_attention_block[14], mlp_bias=_D_M_Session_attention_block[15], qk_norm=_D_M_Session_attention_block[16], attn_softcap=_D_M_Session_attention_block[17]):
+    def attention_block(self, weights, *, n_heads, max_positions, batch_size=_D_M_Session_attention_block[2], n_kv_heads=_D_M_Session_attention_block[3], window=_D_M_Session_attention_block[4], requires_grad=_D_M_Session_attention_block[5], rope_theta=_D_M_Session_attention_block[6], rope_scaling=_D_M_Session_attention_block[7], rope_dim=_D_M_Session_attention_block[8], qkv_bias=_D_M_Session_attention_block[9], o_bias=_D_M_Session_attention_block[10], norm=_D_M_Session_attention_block[11], norm_eps=_D_M_Session_attention_block[12], norm_bias=_D_M_Session_attention_block[13], mlp=_D_M_Session_attention_block[14], mlp_bias=_D_M_Session_attention_block[15], qk_norm=_D_M_Session_attention_block[16], attn_softcap=_D_M_Session_attention_block[17]):
         """The fitted estimator's `attention_block`: the core runs it and returns its output.
 
         Parameters
@@ -39240,12 +39235,12 @@ class Session(_Estimator):
         """
         return self._admit(_M_Session_load_state, (path, optimizer, requires_grad), _D_M_Session_load_state, _S_M_Session_load_state, ())
 
-    def load_weights(self, state_dict, path, names, *, source=_D_M_Session_load_weights[2]):
+    def load_weights(self, path, names, *, source=_D_M_Session_load_weights[2]):
         """The fitted estimator's `load_weights`: the core runs it and returns its output.
 
         Parameters
         ----------
-        state_dict : dict of arrays
+        path : dict of arrays
             The arrays by name ().
         path : str or None
             A .safetensors file or a checkpoint directory; None with source='torch' and the named arrays.
@@ -39254,7 +39249,7 @@ class Session(_Estimator):
         source : str or None, default=None
             'torch', 'safetensors' or None (a path's safetensors, a mapping's torch).
         """
-        return self._admit(_M_Session_load_weights, (path, names, source), _D_M_Session_load_weights, _S_M_Session_load_weights, state_dict)
+        return self._admit(_M_Session_load_weights, ((None if _is_mapping(path) else path), names, source), _D_M_Session_load_weights, _S_M_Session_load_weights, (path if _is_mapping(path) else {}))
 
     def zero_grad(self):
         """The fitted estimator's `zero_grad`: the core runs it and returns its output.
@@ -64198,6 +64193,7 @@ MODULES = {
     'semi_supervised': ('LabelPropagation', 'LabelSpreading'),
     'seqmc': ('BearingsOnly', 'CategoricalHMM', 'ConvergenceMonitor', 'GaussianHMM', 'LinearGauss', 'MVLinearGauss', 'ParticleFilter', 'StochVol', 'UserStateSpace'),
     'shared_neighbors_graph': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
+    'signal': ('Pelt', 'WaveletPacket'),
     'spatial_autocorr': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'spatial_neighbors': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'statespace': ('ExtendedKalmanFilter', 'KalmanFilter', 'UnobservedComponents', 'UnobservedComponentsResults', 'UnscentedKalmanFilter'),

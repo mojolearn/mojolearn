@@ -1,5 +1,5 @@
 function varargout = fit_kmeans(varargin)
-%FIT_KMEANS  Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor, identical mode); the state is fitted in place, equal to a one-GPU fit.
+%FIT_KMEANS  Fit KMeans with the cluster assignment of row blocks spread across GPUs (metric 'euclidean', the default oversampling factor); the state is fitted in place. In identical mode it equals a one-GPU fit.
 %   [] = mojolearn.parallel_classical.fit_kmeans(estimator, X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).

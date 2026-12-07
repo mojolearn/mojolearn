@@ -17,7 +17,7 @@ def _ints(values):
     return _np.asarray(values, dtype=_np.int64) if _np is not None else tuple(values)
 
 
-CONFORMANCE_SCHEMA_HASH = 116200805988381570
+CONFORMANCE_SCHEMA_HASH = 771482051692638260
 
 # fixture name -> rows, cols, x (row-major), y (targets), y_codes (class numbers), and any other column
 FIXTURES = {
@@ -92,6 +92,7 @@ SKIPPED = [
     ('RealVectorSHT', 'own_smoke'),
     ('InverseRealVectorSHT', 'own_smoke'),
     ('HostGBDT', 'own_smoke'),
+    ('HostGBDT.from_file', 'own_smoke'),
     ('ConstantKernel', 'spec'),
     ('WhiteKernel', 'spec'),
     ('RBF', 'spec'),

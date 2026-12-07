@@ -74,6 +74,7 @@ function c = ml_generated()
 %   HostForest: no fit method
 %   Embedding.from_pretrained: MATLAB: its class Embedding is not offered; make it with mojolearn.Model.construct_named('Embedding.from_pretrained', ...)
 %   HostForest.from_file: MATLAB: its class HostForest is not offered; make it with mojolearn.Model.construct_named('HostForest.from_file', ...)
+%   HostGBDT.from_file: MATLAB: its class HostGBDT is not offered; make it with mojolearn.Model.construct_named('HostGBDT.from_file', ...)
 %   LanguageModelInference.from_checkpoint: MATLAB: its class LanguageModelInference is not offered; make it with mojolearn.Model.construct_named('LanguageModelInference.from_checkpoint', ...)
 %   SmallByteLanguageModelTrainer.from_checkpoint: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint', ...)
 %   SmallByteLanguageModelTrainer.from_checkpoint_binary: MATLAB: its class SmallByteLanguageModelTrainer is not offered; make it with mojolearn.Model.construct_named('SmallByteLanguageModelTrainer.from_checkpoint_binary', ...)
@@ -139,7 +140,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '116200805988381570';
+c.schema_hash = '771482051692638260';
 c.abi_version = 13;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192);

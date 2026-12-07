@@ -12,13 +12,13 @@ s.param_names = {'kernel', 'optimizer', 'n_restarts_optimizer', 'max_iter_predic
     'random_state', 'multi_class', 'n_jobs', 'numeric_mode', 'device'};
 s.param_types = {'estimator|None', 'None', 'int', 'int', 'bool', 'bool', 'int|None', 'str', 'int|None', 'str|None', 'str|None'};
 s.readings = {'estimator', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'classes_', 'n_classes_', 'X_train_', 'log_marginal_likelihood_value_', 'n_iter_', 'n_features_in_', ...
+s.attributes = {'classes_', 'n_classes_', 'X_train_', 'log_marginal_likelihood_value_', 'n_iter_', 'nb_', 'n_features_in_', ...
     'y_train_', 'L_', 'pi_', 'W_sr_', 'kernel_', 'estimators_', 'input_copied_'};
 s.lists = {'estimators_'};
 s.states = {'kernel_', 'estimators_'};
 s.nones = cell(1, 0);
-s.as_names = {'n_iter_'};
-s.as_dtypes = [3];
+s.as_names = {'n_iter_', 'nb_'};
+s.as_dtypes = [3, 3];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);
