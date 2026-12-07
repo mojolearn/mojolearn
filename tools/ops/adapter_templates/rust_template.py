@@ -1135,8 +1135,10 @@ def estimator_rs(e):
             continue
         ty, expr = typed
         try:
-            ident = setters.take(rust_ident(p["name"], "%s(%s)" % (name, p["name"])), "parameter %s" % p["name"],
-                                 p["name"])
+            stem = rust_ident(p["name"], "%s(%s)" % (name, p["name"]))
+            while stem in BUILDER_RESERVED:
+                stem += "_"  # the argument rule (function_rs; lane adapter-fix): `set_`, `build_`, as a keyword's
+            ident = setters.take(stem, "parameter %s" % p["name"], p["name"])
         except TemplateError as why:
             # lane FIX-TEMPLATES: no setter of its own (the builder's `set(name, value)` still takes it by name)
             out += ["    // LEFT: %s(%s): its setter: %s" % (name, p["name"], " ".join(str(why).split()))]
@@ -1429,6 +1431,11 @@ def function_rs(f, ind, names):
         stem = rust_ident(n, "%s(%s)" % (f["path"], n))
         if n != n.lower() and n.lower() in sig_names:
             stem += "_upper"
+        # lane adapter-fix (2026-12-06; Go's train_test_split `arrays` met its wrapper's local): THE ARGUMENT RULE. An
+        # argument named as the call builder's own methods or the wrapper's local (`call`, `keyword`: CALL_RESERVED)
+        # takes a trailing `_`, as a keyword does, where it was refused (the function then LEFT)
+        while stem in CALL_RESERVED:
+            stem += "_"
         arg = call_names.take(stem, "argument %s" % n)
         if s["array"]:
             a = arrays[n]

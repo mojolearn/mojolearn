@@ -242,11 +242,11 @@ func (e *IVFPQIndex) base() *Model {
 
 // NewIVFPQIndex makes a IVFPQIndex from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIVFPQIndex(nLists int64, nProbes int64, opts ...Option) (*IVFPQIndex, error) {
-	m, err := newModel("IVFPQIndex", append([]Option{IVFPQIndexNLists(nLists), IVFPQIndexNProbes(nProbes)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("IVFPQIndex", append([]Option{IVFPQIndexNLists(nLists), IVFPQIndexNProbes(nProbes)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &IVFPQIndex{m}, nil
+	return &IVFPQIndex{m_}, nil
 }
 
 // RestoreIVFPQIndex makes a IVFPQIndex again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -430,11 +430,11 @@ func (e *IVFSQIndex) base() *Model {
 
 // NewIVFSQIndex makes a IVFSQIndex from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIVFSQIndex(nLists int64, nProbes int64, opts ...Option) (*IVFSQIndex, error) {
-	m, err := newModel("IVFSQIndex", append([]Option{IVFSQIndexNLists(nLists), IVFSQIndexNProbes(nProbes)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("IVFSQIndex", append([]Option{IVFSQIndexNLists(nLists), IVFSQIndexNProbes(nProbes)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &IVFSQIndex{m}, nil
+	return &IVFSQIndex{m_}, nil
 }
 
 // RestoreIVFSQIndex makes a IVFSQIndex again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -603,11 +603,11 @@ func (e *IVFRaBitQIndex) base() *Model {
 
 // NewIVFRaBitQIndex makes a IVFRaBitQIndex from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIVFRaBitQIndex(nLists int64, nProbes int64, opts ...Option) (*IVFRaBitQIndex, error) {
-	m, err := newModel("IVFRaBitQIndex", append([]Option{IVFRaBitQIndexNLists(nLists), IVFRaBitQIndexNProbes(nProbes)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("IVFRaBitQIndex", append([]Option{IVFRaBitQIndexNLists(nLists), IVFRaBitQIndexNProbes(nProbes)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &IVFRaBitQIndex{m}, nil
+	return &IVFRaBitQIndex{m_}, nil
 }
 
 // RestoreIVFRaBitQIndex makes a IVFRaBitQIndex again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -771,11 +771,11 @@ func (e *CagraIndex) base() *Model {
 
 // NewCagraIndex makes a CagraIndex from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCagraIndex(opts ...Option) (*CagraIndex, error) {
-	m, err := newModel("CagraIndex", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CagraIndex", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CagraIndex{m}, nil
+	return &CagraIndex{m_}, nil
 }
 
 // RestoreCagraIndex makes a CagraIndex again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -929,11 +929,11 @@ func (e *MCMC) base() *Model {
 
 // NewMCMC makes a MCMC from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMCMC(sampler Estimator, numWarmup int64, numSamples int64, opts ...Option) (*MCMC, error) {
-	m, err := newModel("MCMC", append([]Option{MCMCSampler(sampler), MCMCNumWarmup(numWarmup), MCMCNumSamples(numSamples)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MCMC", append([]Option{MCMCSampler(sampler), MCMCNumWarmup(numWarmup), MCMCNumSamples(numSamples)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MCMC{m}, nil
+	return &MCMC{m_}, nil
 }
 
 // RestoreMCMC makes a MCMC again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -1096,11 +1096,11 @@ func (e *MultivariateNormalModel) base() *Model {
 
 // NewMultivariateNormalModel makes a MultivariateNormalModel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultivariateNormalModel(loc Value, covarianceMatrix Value, opts ...Option) (*MultivariateNormalModel, error) {
-	m, err := newModel("MultivariateNormalModel", append([]Option{MultivariateNormalModelLoc(loc), MultivariateNormalModelCovarianceMatrix(covarianceMatrix)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MultivariateNormalModel", append([]Option{MultivariateNormalModelLoc(loc), MultivariateNormalModelCovarianceMatrix(covarianceMatrix)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MultivariateNormalModel{m}, nil
+	return &MultivariateNormalModel{m_}, nil
 }
 
 // RestoreMultivariateNormalModel makes a MultivariateNormalModel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -1149,11 +1149,11 @@ func (e *LinearRegressionModel) base() *Model {
 
 // NewLinearRegressionModel makes a LinearRegressionModel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearRegressionModel(x Value, y Value, opts ...Option) (*LinearRegressionModel, error) {
-	m, err := newModel("LinearRegressionModel", append([]Option{LinearRegressionModelX(x), LinearRegressionModelY(y)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LinearRegressionModel", append([]Option{LinearRegressionModelX(x), LinearRegressionModelY(y)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LinearRegressionModel{m}, nil
+	return &LinearRegressionModel{m_}, nil
 }
 
 // RestoreLinearRegressionModel makes a LinearRegressionModel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -1222,11 +1222,11 @@ func (e *LogisticRegressionModel) base() *Model {
 
 // NewLogisticRegressionModel makes a LogisticRegressionModel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLogisticRegressionModel(x Value, y Value, opts ...Option) (*LogisticRegressionModel, error) {
-	m, err := newModel("LogisticRegressionModel", append([]Option{LogisticRegressionModelX(x), LogisticRegressionModelY(y)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LogisticRegressionModel", append([]Option{LogisticRegressionModelX(x), LogisticRegressionModelY(y)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LogisticRegressionModel{m}, nil
+	return &LogisticRegressionModel{m_}, nil
 }
 
 // RestoreLogisticRegressionModel makes a LogisticRegressionModel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -1290,11 +1290,11 @@ func (e *HierarchicalNormalModel) base() *Model {
 
 // NewHierarchicalNormalModel makes a HierarchicalNormalModel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHierarchicalNormalModel(y Value, sigma Value, opts ...Option) (*HierarchicalNormalModel, error) {
-	m, err := newModel("HierarchicalNormalModel", append([]Option{HierarchicalNormalModelY(y), HierarchicalNormalModelSigma(sigma)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("HierarchicalNormalModel", append([]Option{HierarchicalNormalModelY(y), HierarchicalNormalModelSigma(sigma)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &HierarchicalNormalModel{m}, nil
+	return &HierarchicalNormalModel{m_}, nil
 }
 
 // RestoreHierarchicalNormalModel makes a HierarchicalNormalModel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -1353,11 +1353,11 @@ func (e *UserModel) base() *Model {
 
 // NewUserModel makes a UserModel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUserModel(program Value, opts ...Option) (*UserModel, error) {
-	m, err := newModel("UserModel", append([]Option{UserModelProgram(program)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("UserModel", append([]Option{UserModelProgram(program)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &UserModel{m}, nil
+	return &UserModel{m_}, nil
 }
 
 // RestoreUserModel makes a UserModel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -1406,11 +1406,11 @@ func (e *RandomWalkMetropolis) base() *Model {
 
 // NewRandomWalkMetropolis makes a RandomWalkMetropolis from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomWalkMetropolis(model Estimator, opts ...Option) (*RandomWalkMetropolis, error) {
-	m, err := newModel("RandomWalkMetropolis", append([]Option{RandomWalkMetropolisModel(model)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RandomWalkMetropolis", append([]Option{RandomWalkMetropolisModel(model)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RandomWalkMetropolis{m}, nil
+	return &RandomWalkMetropolis{m_}, nil
 }
 
 // RestoreRandomWalkMetropolis makes a RandomWalkMetropolis again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -1464,11 +1464,11 @@ func (e *HMC) base() *Model {
 
 // NewHMC makes a HMC from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHMC(model Estimator, opts ...Option) (*HMC, error) {
-	m, err := newModel("HMC", append([]Option{HMCModel(model)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("HMC", append([]Option{HMCModel(model)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &HMC{m}, nil
+	return &HMC{m_}, nil
 }
 
 // RestoreHMC makes a HMC again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -1557,11 +1557,11 @@ func (e *NUTS) base() *Model {
 
 // NewNUTS makes a NUTS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNUTS(model Estimator, opts ...Option) (*NUTS, error) {
-	m, err := newModel("NUTS", append([]Option{NUTSModel(model)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("NUTS", append([]Option{NUTSModel(model)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &NUTS{m}, nil
+	return &NUTS{m_}, nil
 }
 
 // RestoreNUTS makes a NUTS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -1640,11 +1640,11 @@ func (e *CoxTimeVaryingFitter) base() *Model {
 
 // NewCoxTimeVaryingFitter makes a CoxTimeVaryingFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCoxTimeVaryingFitter(opts ...Option) (*CoxTimeVaryingFitter, error) {
-	m, err := newModel("CoxTimeVaryingFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CoxTimeVaryingFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CoxTimeVaryingFitter{m}, nil
+	return &CoxTimeVaryingFitter{m_}, nil
 }
 
 // RestoreCoxTimeVaryingFitter makes a CoxTimeVaryingFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -2013,11 +2013,11 @@ func (e *ComBat) base() *Model {
 
 // NewComBat makes a ComBat from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewComBat(batchCol int64, opts ...Option) (*ComBat, error) {
-	m, err := newModel("ComBat", append([]Option{ComBatBatchCol(batchCol)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ComBat", append([]Option{ComBatBatchCol(batchCol)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ComBat{m}, nil
+	return &ComBat{m_}, nil
 }
 
 // RestoreComBat makes a ComBat again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -2236,11 +2236,11 @@ func (e *ElasticNet) base() *Model {
 
 // NewElasticNet makes a ElasticNet from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewElasticNet(opts ...Option) (*ElasticNet, error) {
-	m, err := newModel("ElasticNet", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ElasticNet", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ElasticNet{m}, nil
+	return &ElasticNet{m_}, nil
 }
 
 // RestoreElasticNet makes a ElasticNet again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -2426,11 +2426,11 @@ func (e *Lasso) base() *Model {
 
 // NewLasso makes a Lasso from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLasso(opts ...Option) (*Lasso, error) {
-	m, err := newModel("Lasso", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Lasso", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Lasso{m}, nil
+	return &Lasso{m_}, nil
 }
 
 // RestoreLasso makes a Lasso again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -2611,11 +2611,11 @@ func (e *Cholesky) base() *Model {
 
 // NewCholesky makes a Cholesky from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCholesky(opts ...Option) (*Cholesky, error) {
-	m, err := newModel("Cholesky", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Cholesky", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Cholesky{m}, nil
+	return &Cholesky{m_}, nil
 }
 
 // RestoreCholesky makes a Cholesky again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -2749,11 +2749,11 @@ func (e *CNNClassifier) base() *Model {
 
 // NewCNNClassifier makes a CNNClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCNNClassifier(inputShape []float64, opts ...Option) (*CNNClassifier, error) {
-	m, err := newModel("CNNClassifier", append([]Option{CNNClassifierInputShape(inputShape...)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CNNClassifier", append([]Option{CNNClassifierInputShape(inputShape...)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CNNClassifier{m}, nil
+	return &CNNClassifier{m_}, nil
 }
 
 // RestoreCNNClassifier makes a CNNClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -2953,11 +2953,11 @@ func (e *GaussianCopula) base() *Model {
 
 // NewGaussianCopula makes a GaussianCopula from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianCopula(opts ...Option) (*GaussianCopula, error) {
-	m, err := newModel("GaussianCopula", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GaussianCopula", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GaussianCopula{m}, nil
+	return &GaussianCopula{m_}, nil
 }
 
 // RestoreGaussianCopula makes a GaussianCopula again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -3112,11 +3112,11 @@ func (e *StudentTCopula) base() *Model {
 
 // NewStudentTCopula makes a StudentTCopula from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStudentTCopula(opts ...Option) (*StudentTCopula, error) {
-	m, err := newModel("StudentTCopula", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("StudentTCopula", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &StudentTCopula{m}, nil
+	return &StudentTCopula{m_}, nil
 }
 
 // RestoreStudentTCopula makes a StudentTCopula again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -3276,11 +3276,11 @@ func (e *ClaytonCopula) base() *Model {
 
 // NewClaytonCopula makes a ClaytonCopula from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewClaytonCopula(opts ...Option) (*ClaytonCopula, error) {
-	m, err := newModel("ClaytonCopula", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ClaytonCopula", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ClaytonCopula{m}, nil
+	return &ClaytonCopula{m_}, nil
 }
 
 // RestoreClaytonCopula makes a ClaytonCopula again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -3461,11 +3461,11 @@ func (e *GumbelCopula) base() *Model {
 
 // NewGumbelCopula makes a GumbelCopula from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGumbelCopula(opts ...Option) (*GumbelCopula, error) {
-	m, err := newModel("GumbelCopula", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GumbelCopula", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GumbelCopula{m}, nil
+	return &GumbelCopula{m_}, nil
 }
 
 // RestoreGumbelCopula makes a GumbelCopula again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -3646,11 +3646,11 @@ func (e *FrankCopula) base() *Model {
 
 // NewFrankCopula makes a FrankCopula from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFrankCopula(opts ...Option) (*FrankCopula, error) {
-	m, err := newModel("FrankCopula", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("FrankCopula", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &FrankCopula{m}, nil
+	return &FrankCopula{m_}, nil
 }
 
 // RestoreFrankCopula makes a FrankCopula again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -3831,11 +3831,11 @@ func (e *EmpiricalCovariance) base() *Model {
 
 // NewEmpiricalCovariance makes a EmpiricalCovariance from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewEmpiricalCovariance(opts ...Option) (*EmpiricalCovariance, error) {
-	m, err := newModel("EmpiricalCovariance", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("EmpiricalCovariance", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &EmpiricalCovariance{m}, nil
+	return &EmpiricalCovariance{m_}, nil
 }
 
 // RestoreEmpiricalCovariance makes a EmpiricalCovariance again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -3979,11 +3979,11 @@ func (e *ShrunkCovariance) base() *Model {
 
 // NewShrunkCovariance makes a ShrunkCovariance from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewShrunkCovariance(opts ...Option) (*ShrunkCovariance, error) {
-	m, err := newModel("ShrunkCovariance", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ShrunkCovariance", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ShrunkCovariance{m}, nil
+	return &ShrunkCovariance{m_}, nil
 }
 
 // RestoreShrunkCovariance makes a ShrunkCovariance again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -4132,11 +4132,11 @@ func (e *LedoitWolf) base() *Model {
 
 // NewLedoitWolf makes a LedoitWolf from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLedoitWolf(opts ...Option) (*LedoitWolf, error) {
-	m, err := newModel("LedoitWolf", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LedoitWolf", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LedoitWolf{m}, nil
+	return &LedoitWolf{m_}, nil
 }
 
 // RestoreLedoitWolf makes a LedoitWolf again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -4290,11 +4290,11 @@ func (e *OAS) base() *Model {
 
 // NewOAS makes a OAS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOAS(opts ...Option) (*OAS, error) {
-	m, err := newModel("OAS", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OAS", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OAS{m}, nil
+	return &OAS{m_}, nil
 }
 
 // RestoreOAS makes a OAS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -4443,11 +4443,11 @@ func (e *CSP) base() *Model {
 
 // NewCSP makes a CSP from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCSP(opts ...Option) (*CSP, error) {
-	m, err := newModel("CSP", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CSP", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CSP{m}, nil
+	return &CSP{m_}, nil
 }
 
 // RestoreCSP makes a CSP again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -4632,11 +4632,11 @@ func (e *SPoC) base() *Model {
 
 // NewSPoC makes a SPoC from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSPoC(opts ...Option) (*SPoC, error) {
-	m, err := newModel("SPoC", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SPoC", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SPoC{m}, nil
+	return &SPoC{m_}, nil
 }
 
 // RestoreSPoC makes a SPoC again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -4796,11 +4796,11 @@ func (e *Xdawn) base() *Model {
 
 // NewXdawn makes a Xdawn from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewXdawn(opts ...Option) (*Xdawn, error) {
-	m, err := newModel("Xdawn", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Xdawn", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Xdawn{m}, nil
+	return &Xdawn{m_}, nil
 }
 
 // RestoreXdawn makes a Xdawn again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -4939,11 +4939,11 @@ func (e *DARTRegressor) base() *Model {
 
 // NewDARTRegressor makes a DARTRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDARTRegressor(opts ...Option) (*DARTRegressor, error) {
-	m, err := newModel("DARTRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DARTRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DARTRegressor{m}, nil
+	return &DARTRegressor{m_}, nil
 }
 
 // RestoreDARTRegressor makes a DARTRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -5173,11 +5173,11 @@ func (e *DARTClassifier) base() *Model {
 
 // NewDARTClassifier makes a DARTClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDARTClassifier(opts ...Option) (*DARTClassifier, error) {
-	m, err := newModel("DARTClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DARTClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DARTClassifier{m}, nil
+	return &DARTClassifier{m_}, nil
 }
 
 // RestoreDARTClassifier makes a DARTClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -5435,11 +5435,11 @@ func (e *PCA) base() *Model {
 
 // NewPCA makes a PCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPCA(opts ...Option) (*PCA, error) {
-	m, err := newModel("PCA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PCA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PCA{m}, nil
+	return &PCA{m_}, nil
 }
 
 // RestorePCA makes a PCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -5672,11 +5672,11 @@ func (e *TruncatedSVD) base() *Model {
 
 // NewTruncatedSVD makes a TruncatedSVD from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTruncatedSVD(opts ...Option) (*TruncatedSVD, error) {
-	m, err := newModel("TruncatedSVD", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("TruncatedSVD", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &TruncatedSVD{m}, nil
+	return &TruncatedSVD{m_}, nil
 }
 
 // RestoreTruncatedSVD makes a TruncatedSVD again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -5889,11 +5889,11 @@ func (e *KernelDensity) base() *Model {
 
 // NewKernelDensity makes a KernelDensity from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKernelDensity(opts ...Option) (*KernelDensity, error) {
-	m, err := newModel("KernelDensity", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KernelDensity", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KernelDensity{m}, nil
+	return &KernelDensity{m_}, nil
 }
 
 // RestoreKernelDensity makes a KernelDensity again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -6076,11 +6076,11 @@ func (e *DBSCAN) base() *Model {
 
 // NewDBSCAN makes a DBSCAN from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDBSCAN(opts ...Option) (*DBSCAN, error) {
-	m, err := newModel("DBSCAN", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DBSCAN", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DBSCAN{m}, nil
+	return &DBSCAN{m_}, nil
 }
 
 // RestoreDBSCAN makes a DBSCAN again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -6260,11 +6260,11 @@ func (e *LinearDiscriminantAnalysis) base() *Model {
 
 // NewLinearDiscriminantAnalysis makes a LinearDiscriminantAnalysis from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearDiscriminantAnalysis(opts ...Option) (*LinearDiscriminantAnalysis, error) {
-	m, err := newModel("LinearDiscriminantAnalysis", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LinearDiscriminantAnalysis", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LinearDiscriminantAnalysis{m}, nil
+	return &LinearDiscriminantAnalysis{m_}, nil
 }
 
 // RestoreLinearDiscriminantAnalysis makes a LinearDiscriminantAnalysis again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -6496,11 +6496,11 @@ func (e *QuadraticDiscriminantAnalysis) base() *Model {
 
 // NewQuadraticDiscriminantAnalysis makes a QuadraticDiscriminantAnalysis from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewQuadraticDiscriminantAnalysis(opts ...Option) (*QuadraticDiscriminantAnalysis, error) {
-	m, err := newModel("QuadraticDiscriminantAnalysis", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("QuadraticDiscriminantAnalysis", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &QuadraticDiscriminantAnalysis{m}, nil
+	return &QuadraticDiscriminantAnalysis{m_}, nil
 }
 
 // RestoreQuadraticDiscriminantAnalysis makes a QuadraticDiscriminantAnalysis again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -6690,11 +6690,11 @@ func (e *BaggingClassifier) base() *Model {
 
 // NewBaggingClassifier makes a BaggingClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBaggingClassifier(opts ...Option) (*BaggingClassifier, error) {
-	m, err := newModel("BaggingClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("BaggingClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &BaggingClassifier{m}, nil
+	return &BaggingClassifier{m_}, nil
 }
 
 // RestoreBaggingClassifier makes a BaggingClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -6907,11 +6907,11 @@ func (e *BaggingRegressor) base() *Model {
 
 // NewBaggingRegressor makes a BaggingRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBaggingRegressor(opts ...Option) (*BaggingRegressor, error) {
-	m, err := newModel("BaggingRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("BaggingRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &BaggingRegressor{m}, nil
+	return &BaggingRegressor{m_}, nil
 }
 
 // RestoreBaggingRegressor makes a BaggingRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -7107,11 +7107,11 @@ func (e *AdaBoostClassifier) base() *Model {
 
 // NewAdaBoostClassifier makes a AdaBoostClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdaBoostClassifier(opts ...Option) (*AdaBoostClassifier, error) {
-	m, err := newModel("AdaBoostClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("AdaBoostClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &AdaBoostClassifier{m}, nil
+	return &AdaBoostClassifier{m_}, nil
 }
 
 // RestoreAdaBoostClassifier makes a AdaBoostClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -7295,11 +7295,11 @@ func (e *AdaBoostRegressor) base() *Model {
 
 // NewAdaBoostRegressor makes a AdaBoostRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdaBoostRegressor(opts ...Option) (*AdaBoostRegressor, error) {
-	m, err := newModel("AdaBoostRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("AdaBoostRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &AdaBoostRegressor{m}, nil
+	return &AdaBoostRegressor{m_}, nil
 }
 
 // RestoreAdaBoostRegressor makes a AdaBoostRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -7455,11 +7455,11 @@ func (e *GridSearchCV) base() *Model {
 
 // NewGridSearchCV makes a GridSearchCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGridSearchCV(estimator Estimator, opts ...Option) (*GridSearchCV, error) {
-	m, err := newModel("GridSearchCV", append([]Option{GridSearchCVEstimator(estimator)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GridSearchCV", append([]Option{GridSearchCVEstimator(estimator)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GridSearchCV{m}, nil
+	return &GridSearchCV{m_}, nil
 }
 
 // RestoreGridSearchCV makes a GridSearchCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -7653,11 +7653,11 @@ func (e *RandomizedSearchCV) base() *Model {
 
 // NewRandomizedSearchCV makes a RandomizedSearchCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomizedSearchCV(estimator Estimator, opts ...Option) (*RandomizedSearchCV, error) {
-	m, err := newModel("RandomizedSearchCV", append([]Option{RandomizedSearchCVEstimator(estimator)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RandomizedSearchCV", append([]Option{RandomizedSearchCVEstimator(estimator)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RandomizedSearchCV{m}, nil
+	return &RandomizedSearchCV{m_}, nil
 }
 
 // RestoreRandomizedSearchCV makes a RandomizedSearchCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -7866,11 +7866,11 @@ func (e *RFE) base() *Model {
 
 // NewRFE makes a RFE from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRFE(estimator Estimator, opts ...Option) (*RFE, error) {
-	m, err := newModel("RFE", append([]Option{RFEEstimator(estimator)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RFE", append([]Option{RFEEstimator(estimator)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RFE{m}, nil
+	return &RFE{m_}, nil
 }
 
 // RestoreRFE makes a RFE again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -8050,11 +8050,11 @@ func (e *IterativeImputer) base() *Model {
 
 // NewIterativeImputer makes a IterativeImputer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIterativeImputer(opts ...Option) (*IterativeImputer, error) {
-	m, err := newModel("IterativeImputer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("IterativeImputer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &IterativeImputer{m}, nil
+	return &IterativeImputer{m_}, nil
 }
 
 // RestoreIterativeImputer makes a IterativeImputer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -8253,11 +8253,11 @@ func (e *VotingClassifier) base() *Model {
 
 // NewVotingClassifier makes a VotingClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewVotingClassifier(estimators []ListItem, opts ...Option) (*VotingClassifier, error) {
-	m, err := newModel("VotingClassifier", append([]Option{VotingClassifierEstimators(estimators...)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("VotingClassifier", append([]Option{VotingClassifierEstimators(estimators...)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &VotingClassifier{m}, nil
+	return &VotingClassifier{m_}, nil
 }
 
 // RestoreVotingClassifier makes a VotingClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -8442,11 +8442,11 @@ func (e *VotingRegressor) base() *Model {
 
 // NewVotingRegressor makes a VotingRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewVotingRegressor(estimators []ListItem, opts ...Option) (*VotingRegressor, error) {
-	m, err := newModel("VotingRegressor", append([]Option{VotingRegressorEstimators(estimators...)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("VotingRegressor", append([]Option{VotingRegressorEstimators(estimators...)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &VotingRegressor{m}, nil
+	return &VotingRegressor{m_}, nil
 }
 
 // RestoreVotingRegressor makes a VotingRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -8604,11 +8604,11 @@ func (e *StackingClassifier) base() *Model {
 
 // NewStackingClassifier makes a StackingClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStackingClassifier(estimators []ListItem, opts ...Option) (*StackingClassifier, error) {
-	m, err := newModel("StackingClassifier", append([]Option{StackingClassifierEstimators(estimators...)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("StackingClassifier", append([]Option{StackingClassifierEstimators(estimators...)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &StackingClassifier{m}, nil
+	return &StackingClassifier{m_}, nil
 }
 
 // RestoreStackingClassifier makes a StackingClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -8793,11 +8793,11 @@ func (e *StackingRegressor) base() *Model {
 
 // NewStackingRegressor makes a StackingRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStackingRegressor(estimators []ListItem, opts ...Option) (*StackingRegressor, error) {
-	m, err := newModel("StackingRegressor", append([]Option{StackingRegressorEstimators(estimators...)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("StackingRegressor", append([]Option{StackingRegressorEstimators(estimators...)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &StackingRegressor{m}, nil
+	return &StackingRegressor{m_}, nil
 }
 
 // RestoreStackingRegressor makes a StackingRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -8965,11 +8965,11 @@ func (e *OneVsRestClassifier) base() *Model {
 
 // NewOneVsRestClassifier makes a OneVsRestClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOneVsRestClassifier(estimator Estimator, opts ...Option) (*OneVsRestClassifier, error) {
-	m, err := newModel("OneVsRestClassifier", append([]Option{OneVsRestClassifierEstimator(estimator)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OneVsRestClassifier", append([]Option{OneVsRestClassifierEstimator(estimator)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OneVsRestClassifier{m}, nil
+	return &OneVsRestClassifier{m_}, nil
 }
 
 // RestoreOneVsRestClassifier makes a OneVsRestClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -9107,11 +9107,11 @@ func (e *CalibratedClassifierCV) base() *Model {
 
 // NewCalibratedClassifierCV makes a CalibratedClassifierCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCalibratedClassifierCV(opts ...Option) (*CalibratedClassifierCV, error) {
-	m, err := newModel("CalibratedClassifierCV", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CalibratedClassifierCV", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CalibratedClassifierCV{m}, nil
+	return &CalibratedClassifierCV{m_}, nil
 }
 
 // RestoreCalibratedClassifierCV makes a CalibratedClassifierCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -9264,11 +9264,11 @@ func (e *MultiOutputRegressor) base() *Model {
 
 // NewMultiOutputRegressor makes a MultiOutputRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultiOutputRegressor(estimator Estimator, opts ...Option) (*MultiOutputRegressor, error) {
-	m, err := newModel("MultiOutputRegressor", append([]Option{MultiOutputRegressorEstimator(estimator)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MultiOutputRegressor", append([]Option{MultiOutputRegressorEstimator(estimator)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MultiOutputRegressor{m}, nil
+	return &MultiOutputRegressor{m_}, nil
 }
 
 // RestoreMultiOutputRegressor makes a MultiOutputRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -9389,11 +9389,11 @@ func (e *MultiOutputClassifier) base() *Model {
 
 // NewMultiOutputClassifier makes a MultiOutputClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultiOutputClassifier(estimator Estimator, opts ...Option) (*MultiOutputClassifier, error) {
-	m, err := newModel("MultiOutputClassifier", append([]Option{MultiOutputClassifierEstimator(estimator)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MultiOutputClassifier", append([]Option{MultiOutputClassifierEstimator(estimator)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MultiOutputClassifier{m}, nil
+	return &MultiOutputClassifier{m_}, nil
 }
 
 // RestoreMultiOutputClassifier makes a MultiOutputClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -9525,11 +9525,11 @@ func (e *ExtraTreesClassifier) base() *Model {
 
 // NewExtraTreesClassifier makes a ExtraTreesClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExtraTreesClassifier(opts ...Option) (*ExtraTreesClassifier, error) {
-	m, err := newModel("ExtraTreesClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ExtraTreesClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ExtraTreesClassifier{m}, nil
+	return &ExtraTreesClassifier{m_}, nil
 }
 
 // RestoreExtraTreesClassifier makes a ExtraTreesClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -9811,11 +9811,11 @@ func (e *ExtraTreesRegressor) base() *Model {
 
 // NewExtraTreesRegressor makes a ExtraTreesRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExtraTreesRegressor(opts ...Option) (*ExtraTreesRegressor, error) {
-	m, err := newModel("ExtraTreesRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ExtraTreesRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ExtraTreesRegressor{m}, nil
+	return &ExtraTreesRegressor{m_}, nil
 }
 
 // RestoreExtraTreesRegressor makes a ExtraTreesRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -10075,11 +10075,11 @@ func (e *RealSHT) base() *Model {
 
 // NewRealSHT makes a RealSHT from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRealSHT(nlat int64, nlon int64, opts ...Option) (*RealSHT, error) {
-	m, err := newModel("RealSHT", append([]Option{RealSHTNlat(nlat), RealSHTNlon(nlon)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RealSHT", append([]Option{RealSHTNlat(nlat), RealSHTNlon(nlon)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RealSHT{m}, nil
+	return &RealSHT{m_}, nil
 }
 
 // RestoreRealSHT makes a RealSHT again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -10209,11 +10209,11 @@ func (e *InverseRealSHT) base() *Model {
 
 // NewInverseRealSHT makes a InverseRealSHT from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewInverseRealSHT(nlat int64, nlon int64, opts ...Option) (*InverseRealSHT, error) {
-	m, err := newModel("InverseRealSHT", append([]Option{InverseRealSHTNlat(nlat), InverseRealSHTNlon(nlon)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("InverseRealSHT", append([]Option{InverseRealSHTNlat(nlat), InverseRealSHTNlon(nlon)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &InverseRealSHT{m}, nil
+	return &InverseRealSHT{m_}, nil
 }
 
 // RestoreInverseRealSHT makes a InverseRealSHT again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -10343,11 +10343,11 @@ func (e *RealVectorSHT) base() *Model {
 
 // NewRealVectorSHT makes a RealVectorSHT from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRealVectorSHT(nlat int64, nlon int64, opts ...Option) (*RealVectorSHT, error) {
-	m, err := newModel("RealVectorSHT", append([]Option{RealVectorSHTNlat(nlat), RealVectorSHTNlon(nlon)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RealVectorSHT", append([]Option{RealVectorSHTNlat(nlat), RealVectorSHTNlon(nlon)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RealVectorSHT{m}, nil
+	return &RealVectorSHT{m_}, nil
 }
 
 // RestoreRealVectorSHT makes a RealVectorSHT again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -10477,11 +10477,11 @@ func (e *InverseRealVectorSHT) base() *Model {
 
 // NewInverseRealVectorSHT makes a InverseRealVectorSHT from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewInverseRealVectorSHT(nlat int64, nlon int64, opts ...Option) (*InverseRealVectorSHT, error) {
-	m, err := newModel("InverseRealVectorSHT", append([]Option{InverseRealVectorSHTNlat(nlat), InverseRealVectorSHTNlon(nlon)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("InverseRealVectorSHT", append([]Option{InverseRealVectorSHTNlat(nlat), InverseRealVectorSHTNlon(nlon)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &InverseRealVectorSHT{m}, nil
+	return &InverseRealVectorSHT{m_}, nil
 }
 
 // RestoreInverseRealVectorSHT makes a InverseRealVectorSHT again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -10611,11 +10611,11 @@ func (e *ARIMA) base() *Model {
 
 // NewARIMA makes a ARIMA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewARIMA(opts ...Option) (*ARIMA, error) {
-	m, err := newModel("ARIMA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ARIMA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ARIMA{m}, nil
+	return &ARIMA{m_}, nil
 }
 
 // RestoreARIMA makes a ARIMA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -10876,11 +10876,11 @@ func (e *AutoTheta) base() *Model {
 
 // NewAutoTheta makes a AutoTheta from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAutoTheta(opts ...Option) (*AutoTheta, error) {
-	m, err := newModel("AutoTheta", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("AutoTheta", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &AutoTheta{m}, nil
+	return &AutoTheta{m_}, nil
 }
 
 // RestoreAutoTheta makes a AutoTheta again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -11041,11 +11041,11 @@ func (e *Theta) base() *Model {
 
 // NewTheta makes a Theta from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTheta(opts ...Option) (*Theta, error) {
-	m, err := newModel("Theta", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Theta", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Theta{m}, nil
+	return &Theta{m_}, nil
 }
 
 // RestoreTheta makes a Theta again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -11206,11 +11206,11 @@ func (e *OptimizedTheta) base() *Model {
 
 // NewOptimizedTheta makes a OptimizedTheta from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOptimizedTheta(opts ...Option) (*OptimizedTheta, error) {
-	m, err := newModel("OptimizedTheta", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OptimizedTheta", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OptimizedTheta{m}, nil
+	return &OptimizedTheta{m_}, nil
 }
 
 // RestoreOptimizedTheta makes a OptimizedTheta again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -11371,11 +11371,11 @@ func (e *DynamicTheta) base() *Model {
 
 // NewDynamicTheta makes a DynamicTheta from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDynamicTheta(opts ...Option) (*DynamicTheta, error) {
-	m, err := newModel("DynamicTheta", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DynamicTheta", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DynamicTheta{m}, nil
+	return &DynamicTheta{m_}, nil
 }
 
 // RestoreDynamicTheta makes a DynamicTheta again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -11536,11 +11536,11 @@ func (e *DynamicOptimizedTheta) base() *Model {
 
 // NewDynamicOptimizedTheta makes a DynamicOptimizedTheta from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDynamicOptimizedTheta(opts ...Option) (*DynamicOptimizedTheta, error) {
-	m, err := newModel("DynamicOptimizedTheta", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DynamicOptimizedTheta", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DynamicOptimizedTheta{m}, nil
+	return &DynamicOptimizedTheta{m_}, nil
 }
 
 // RestoreDynamicOptimizedTheta makes a DynamicOptimizedTheta again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -11701,11 +11701,11 @@ func (e *ETS) base() *Model {
 
 // NewETS makes a ETS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewETS(opts ...Option) (*ETS, error) {
-	m, err := newModel("ETS", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ETS", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ETS{m}, nil
+	return &ETS{m_}, nil
 }
 
 // RestoreETS makes a ETS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -11876,11 +11876,11 @@ func (e *DampedETS) base() *Model {
 
 // NewDampedETS makes a DampedETS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDampedETS(opts ...Option) (*DampedETS, error) {
-	m, err := newModel("DampedETS", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DampedETS", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DampedETS{m}, nil
+	return &DampedETS{m_}, nil
 }
 
 // RestoreDampedETS makes a DampedETS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -12031,11 +12031,11 @@ func (e *CrostonClassic) base() *Model {
 
 // NewCrostonClassic makes a CrostonClassic from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCrostonClassic(opts ...Option) (*CrostonClassic, error) {
-	m, err := newModel("CrostonClassic", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CrostonClassic", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CrostonClassic{m}, nil
+	return &CrostonClassic{m_}, nil
 }
 
 // RestoreCrostonClassic makes a CrostonClassic again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -12146,11 +12146,11 @@ func (e *CrostonOptimized) base() *Model {
 
 // NewCrostonOptimized makes a CrostonOptimized from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCrostonOptimized(opts ...Option) (*CrostonOptimized, error) {
-	m, err := newModel("CrostonOptimized", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CrostonOptimized", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CrostonOptimized{m}, nil
+	return &CrostonOptimized{m_}, nil
 }
 
 // RestoreCrostonOptimized makes a CrostonOptimized again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -12261,11 +12261,11 @@ func (e *CrostonSBA) base() *Model {
 
 // NewCrostonSBA makes a CrostonSBA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCrostonSBA(opts ...Option) (*CrostonSBA, error) {
-	m, err := newModel("CrostonSBA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CrostonSBA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CrostonSBA{m}, nil
+	return &CrostonSBA{m_}, nil
 }
 
 // RestoreCrostonSBA makes a CrostonSBA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -12376,11 +12376,11 @@ func (e *GARCH) base() *Model {
 
 // NewGARCH makes a GARCH from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGARCH(opts ...Option) (*GARCH, error) {
-	m, err := newModel("GARCH", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GARCH", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GARCH{m}, nil
+	return &GARCH{m_}, nil
 }
 
 // RestoreGARCH makes a GARCH again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -12566,11 +12566,11 @@ func (e *VAR) base() *Model {
 
 // NewVAR makes a VAR from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewVAR(endog *Matrix[float64], opts ...Option) (*VAR, error) {
-	m, err := newModel("VAR", append([]Option{VAREndog(endog)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("VAR", append([]Option{VAREndog(endog)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &VAR{m}, nil
+	return &VAR{m_}, nil
 }
 
 // RestoreVAR makes a VAR again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -12738,11 +12738,11 @@ func (e *STL) base() *Model {
 
 // NewSTL makes a STL from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSTL(endog *Matrix[float64], opts ...Option) (*STL, error) {
-	m, err := newModel("STL", append([]Option{STLEndog(endog)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("STL", append([]Option{STLEndog(endog)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &STL{m}, nil
+	return &STL{m_}, nil
 }
 
 // RestoreSTL makes a STL again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -12967,11 +12967,11 @@ func (e *ExponentialSmoothing) base() *Model {
 
 // NewExponentialSmoothing makes a ExponentialSmoothing from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExponentialSmoothing(endog *Matrix[float64], opts ...Option) (*ExponentialSmoothing, error) {
-	m, err := newModel("ExponentialSmoothing", append([]Option{ExponentialSmoothingEndog(endog)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ExponentialSmoothing", append([]Option{ExponentialSmoothingEndog(endog)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ExponentialSmoothing{m}, nil
+	return &ExponentialSmoothing{m_}, nil
 }
 
 // RestoreExponentialSmoothing makes a ExponentialSmoothing again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -13230,11 +13230,11 @@ func (e *AutoARIMA) base() *Model {
 
 // NewAutoARIMA makes a AutoARIMA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAutoARIMA(endog *Matrix[float64], opts ...Option) (*AutoARIMA, error) {
-	m, err := newModel("AutoARIMA", append([]Option{AutoARIMAEndog(endog)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("AutoARIMA", append([]Option{AutoARIMAEndog(endog)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &AutoARIMA{m}, nil
+	return &AutoARIMA{m_}, nil
 }
 
 // RestoreAutoARIMA makes a AutoARIMA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -13468,11 +13468,11 @@ func (e *ProphetForecaster) base() *Model {
 
 // NewProphetForecaster makes a ProphetForecaster from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewProphetForecaster(opts ...Option) (*ProphetForecaster, error) {
-	m, err := newModel("ProphetForecaster", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ProphetForecaster", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ProphetForecaster{m}, nil
+	return &ProphetForecaster{m_}, nil
 }
 
 // RestoreProphetForecaster makes a ProphetForecaster again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -13665,11 +13665,11 @@ func (e *RandomForestClassifier) base() *Model {
 
 // NewRandomForestClassifier makes a RandomForestClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomForestClassifier(opts ...Option) (*RandomForestClassifier, error) {
-	m, err := newModel("RandomForestClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RandomForestClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RandomForestClassifier{m}, nil
+	return &RandomForestClassifier{m_}, nil
 }
 
 // RestoreRandomForestClassifier makes a RandomForestClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -13981,11 +13981,11 @@ func (e *RandomForestRegressor) base() *Model {
 
 // NewRandomForestRegressor makes a RandomForestRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomForestRegressor(opts ...Option) (*RandomForestRegressor, error) {
-	m, err := newModel("RandomForestRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RandomForestRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RandomForestRegressor{m}, nil
+	return &RandomForestRegressor{m_}, nil
 }
 
 // RestoreRandomForestRegressor makes a RandomForestRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -14275,11 +14275,11 @@ func (e *GradientBoosting) base() *Model {
 
 // NewGradientBoosting makes a GradientBoosting from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with With.
 func NewGradientBoosting(opts ...Option) (*GradientBoosting, error) {
-	m, err := newModel("GradientBoosting", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GradientBoosting", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GradientBoosting{m}, nil
+	return &GradientBoosting{m_}, nil
 }
 
 // RestoreGradientBoosting makes a GradientBoosting again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -14853,11 +14853,11 @@ func (e *GradientBoostingClassifier) base() *Model {
 
 // NewGradientBoostingClassifier makes a GradientBoostingClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGradientBoostingClassifier(opts ...Option) (*GradientBoostingClassifier, error) {
-	m, err := newModel("GradientBoostingClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GradientBoostingClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GradientBoostingClassifier{m}, nil
+	return &GradientBoostingClassifier{m_}, nil
 }
 
 // RestoreGradientBoostingClassifier makes a GradientBoostingClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -15330,11 +15330,11 @@ func (e *GradientBoostingRegressor) base() *Model {
 
 // NewGradientBoostingRegressor makes a GradientBoostingRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGradientBoostingRegressor(opts ...Option) (*GradientBoostingRegressor, error) {
-	m, err := newModel("GradientBoostingRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GradientBoostingRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GradientBoostingRegressor{m}, nil
+	return &GradientBoostingRegressor{m_}, nil
 }
 
 // RestoreGradientBoostingRegressor makes a GradientBoostingRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -15779,11 +15779,11 @@ func (e *OrderedRMSE) base() *Model {
 
 // NewOrderedRMSE makes a OrderedRMSE from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOrderedRMSE(opts ...Option) (*OrderedRMSE, error) {
-	m, err := newModel("OrderedRMSE", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OrderedRMSE", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OrderedRMSE{m}, nil
+	return &OrderedRMSE{m_}, nil
 }
 
 // RestoreOrderedRMSE makes a OrderedRMSE again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -15947,11 +15947,11 @@ func (e *ExperimentalTwoLevelFeatureFreq) base() *Model {
 
 // NewExperimentalTwoLevelFeatureFreq makes a ExperimentalTwoLevelFeatureFreq from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExperimentalTwoLevelFeatureFreq(sources Value, opts ...Option) (*ExperimentalTwoLevelFeatureFreq, error) {
-	m, err := newModel("ExperimentalTwoLevelFeatureFreq", append([]Option{ExperimentalTwoLevelFeatureFreqSources(sources)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ExperimentalTwoLevelFeatureFreq", append([]Option{ExperimentalTwoLevelFeatureFreqSources(sources)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ExperimentalTwoLevelFeatureFreq{m}, nil
+	return &ExperimentalTwoLevelFeatureFreq{m_}, nil
 }
 
 // RestoreExperimentalTwoLevelFeatureFreq makes a ExperimentalTwoLevelFeatureFreq again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -16110,11 +16110,11 @@ func (e *VariogramModel) base() *Model {
 
 // NewVariogramModel makes a VariogramModel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewVariogramModel(opts ...Option) (*VariogramModel, error) {
-	m, err := newModel("VariogramModel", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("VariogramModel", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &VariogramModel{m}, nil
+	return &VariogramModel{m_}, nil
 }
 
 // RestoreVariogramModel makes a VariogramModel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -16258,11 +16258,11 @@ func (e *SimpleKriging) base() *Model {
 
 // NewSimpleKriging makes a SimpleKriging from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSimpleKriging(x Value, y Value, z Value, opts ...Option) (*SimpleKriging, error) {
-	m, err := newModel("SimpleKriging", append([]Option{SimpleKrigingX(x), SimpleKrigingY(y), SimpleKrigingZ(z)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SimpleKriging", append([]Option{SimpleKrigingX(x), SimpleKrigingY(y), SimpleKrigingZ(z)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SimpleKriging{m}, nil
+	return &SimpleKriging{m_}, nil
 }
 
 // RestoreSimpleKriging makes a SimpleKriging again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -16501,11 +16501,11 @@ func (e *OrdinaryKriging) base() *Model {
 
 // NewOrdinaryKriging makes a OrdinaryKriging from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOrdinaryKriging(x Value, y Value, z Value, opts ...Option) (*OrdinaryKriging, error) {
-	m, err := newModel("OrdinaryKriging", append([]Option{OrdinaryKrigingX(x), OrdinaryKrigingY(y), OrdinaryKrigingZ(z)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OrdinaryKriging", append([]Option{OrdinaryKrigingX(x), OrdinaryKrigingY(y), OrdinaryKrigingZ(z)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OrdinaryKriging{m}, nil
+	return &OrdinaryKriging{m_}, nil
 }
 
 // RestoreOrdinaryKriging makes a OrdinaryKriging again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -16739,11 +16739,11 @@ func (e *UniversalKriging) base() *Model {
 
 // NewUniversalKriging makes a UniversalKriging from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUniversalKriging(x Value, y Value, z Value, opts ...Option) (*UniversalKriging, error) {
-	m, err := newModel("UniversalKriging", append([]Option{UniversalKrigingX(x), UniversalKrigingY(y), UniversalKrigingZ(z)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("UniversalKriging", append([]Option{UniversalKrigingX(x), UniversalKrigingY(y), UniversalKrigingZ(z)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &UniversalKriging{m}, nil
+	return &UniversalKriging{m_}, nil
 }
 
 // RestoreUniversalKriging makes a UniversalKriging again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -17022,11 +17022,11 @@ func (e *OrdinaryKriging3D) base() *Model {
 
 // NewOrdinaryKriging3D makes a OrdinaryKriging3D from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOrdinaryKriging3D(x Value, y Value, z Value, val Value, opts ...Option) (*OrdinaryKriging3D, error) {
-	m, err := newModel("OrdinaryKriging3D", append([]Option{OrdinaryKriging3DX(x), OrdinaryKriging3DY(y), OrdinaryKriging3DZ(z), OrdinaryKriging3DVal(val)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OrdinaryKriging3D", append([]Option{OrdinaryKriging3DX(x), OrdinaryKriging3DY(y), OrdinaryKriging3DZ(z), OrdinaryKriging3DVal(val)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OrdinaryKriging3D{m}, nil
+	return &OrdinaryKriging3D{m_}, nil
 }
 
 // RestoreOrdinaryKriging3D makes a OrdinaryKriging3D again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -17280,11 +17280,11 @@ func (e *GaussianProcessRegressor) base() *Model {
 
 // NewGaussianProcessRegressor makes a GaussianProcessRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianProcessRegressor(opts ...Option) (*GaussianProcessRegressor, error) {
-	m, err := newModel("GaussianProcessRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GaussianProcessRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GaussianProcessRegressor{m}, nil
+	return &GaussianProcessRegressor{m_}, nil
 }
 
 // RestoreGaussianProcessRegressor makes a GaussianProcessRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -17555,11 +17555,11 @@ func (e *GaussianProcessClassifier) base() *Model {
 
 // NewGaussianProcessClassifier makes a GaussianProcessClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianProcessClassifier(opts ...Option) (*GaussianProcessClassifier, error) {
-	m, err := newModel("GaussianProcessClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GaussianProcessClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GaussianProcessClassifier{m}, nil
+	return &GaussianProcessClassifier{m_}, nil
 }
 
 // RestoreGaussianProcessClassifier makes a GaussianProcessClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -17810,11 +17810,11 @@ func (e *ConstantKernel) base() *Model {
 
 // NewConstantKernel makes a ConstantKernel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewConstantKernel(opts ...Option) (*ConstantKernel, error) {
-	m, err := newModel("ConstantKernel", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ConstantKernel", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ConstantKernel{m}, nil
+	return &ConstantKernel{m_}, nil
 }
 
 // RestoreConstantKernel makes a ConstantKernel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -17878,11 +17878,11 @@ func (e *WhiteKernel) base() *Model {
 
 // NewWhiteKernel makes a WhiteKernel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewWhiteKernel(opts ...Option) (*WhiteKernel, error) {
-	m, err := newModel("WhiteKernel", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("WhiteKernel", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &WhiteKernel{m}, nil
+	return &WhiteKernel{m_}, nil
 }
 
 // RestoreWhiteKernel makes a WhiteKernel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -17946,11 +17946,11 @@ func (e *RBF) base() *Model {
 
 // NewRBF makes a RBF from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRBF(opts ...Option) (*RBF, error) {
-	m, err := newModel("RBF", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RBF", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RBF{m}, nil
+	return &RBF{m_}, nil
 }
 
 // RestoreRBF makes a RBF again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18014,11 +18014,11 @@ func (e *Matern) base() *Model {
 
 // NewMatern makes a Matern from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMatern(opts ...Option) (*Matern, error) {
-	m, err := newModel("Matern", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Matern", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Matern{m}, nil
+	return &Matern{m_}, nil
 }
 
 // RestoreMatern makes a Matern again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18087,11 +18087,11 @@ func (e *TanimotoKernel) base() *Model {
 
 // NewTanimotoKernel makes a TanimotoKernel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTanimotoKernel(opts ...Option) (*TanimotoKernel, error) {
-	m, err := newModel("TanimotoKernel", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("TanimotoKernel", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &TanimotoKernel{m}, nil
+	return &TanimotoKernel{m_}, nil
 }
 
 // RestoreTanimotoKernel makes a TanimotoKernel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18155,11 +18155,11 @@ func (e *MinMaxKernel) base() *Model {
 
 // NewMinMaxKernel makes a MinMaxKernel from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMinMaxKernel(opts ...Option) (*MinMaxKernel, error) {
-	m, err := newModel("MinMaxKernel", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MinMaxKernel", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MinMaxKernel{m}, nil
+	return &MinMaxKernel{m_}, nil
 }
 
 // RestoreMinMaxKernel makes a MinMaxKernel again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18223,11 +18223,11 @@ func (e *Sum) base() *Model {
 
 // NewSum makes a Sum from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSum(k1 Estimator, k2 Estimator, opts ...Option) (*Sum, error) {
-	m, err := newModel("Sum", append([]Option{SumK1(k1), SumK2(k2)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Sum", append([]Option{SumK1(k1), SumK2(k2)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Sum{m}, nil
+	return &Sum{m_}, nil
 }
 
 // RestoreSum makes a Sum again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18291,11 +18291,11 @@ func (e *Product) base() *Model {
 
 // NewProduct makes a Product from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewProduct(k1 Estimator, k2 Estimator, opts ...Option) (*Product, error) {
-	m, err := newModel("Product", append([]Option{ProductK1(k1), ProductK2(k2)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Product", append([]Option{ProductK1(k1), ProductK2(k2)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Product{m}, nil
+	return &Product{m_}, nil
 }
 
 // RestoreProduct makes a Product again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18359,11 +18359,11 @@ func (e *PageRank) base() *Model {
 
 // NewPageRank makes a PageRank from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPageRank(opts ...Option) (*PageRank, error) {
-	m, err := newModel("PageRank", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PageRank", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PageRank{m}, nil
+	return &PageRank{m_}, nil
 }
 
 // RestorePageRank makes a PageRank again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18480,11 +18480,11 @@ func (e *Louvain) base() *Model {
 
 // NewLouvain makes a Louvain from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLouvain(opts ...Option) (*Louvain, error) {
-	m, err := newModel("Louvain", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Louvain", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Louvain{m}, nil
+	return &Louvain{m_}, nil
 }
 
 // RestoreLouvain makes a Louvain again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18617,11 +18617,11 @@ func (e *Leiden) base() *Model {
 
 // NewLeiden makes a Leiden from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLeiden(opts ...Option) (*Leiden, error) {
-	m, err := newModel("Leiden", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Leiden", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Leiden{m}, nil
+	return &Leiden{m_}, nil
 }
 
 // RestoreLeiden makes a Leiden again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18769,11 +18769,11 @@ func (e *PAGA) base() *Model {
 
 // NewPAGA makes a PAGA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPAGA(opts ...Option) (*PAGA, error) {
-	m, err := newModel("PAGA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PAGA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PAGA{m}, nil
+	return &PAGA{m_}, nil
 }
 
 // RestorePAGA makes a PAGA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -18865,11 +18865,11 @@ func (e *PhenoGraph) base() *Model {
 
 // NewPhenoGraph makes a PhenoGraph from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPhenoGraph(opts ...Option) (*PhenoGraph, error) {
-	m, err := newModel("PhenoGraph", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PhenoGraph", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PhenoGraph{m}, nil
+	return &PhenoGraph{m_}, nil
 }
 
 // RestorePhenoGraph makes a PhenoGraph again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -19067,11 +19067,11 @@ func (e *HDBSCAN) base() *Model {
 
 // NewHDBSCAN makes a HDBSCAN from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHDBSCAN(opts ...Option) (*HDBSCAN, error) {
-	m, err := newModel("HDBSCAN", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("HDBSCAN", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &HDBSCAN{m}, nil
+	return &HDBSCAN{m_}, nil
 }
 
 // RestoreHDBSCAN makes a HDBSCAN again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -19314,11 +19314,11 @@ func (e *AgglomerativeClustering) base() *Model {
 
 // NewAgglomerativeClustering makes a AgglomerativeClustering from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAgglomerativeClustering(opts ...Option) (*AgglomerativeClustering, error) {
-	m, err := newModel("AgglomerativeClustering", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("AgglomerativeClustering", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &AgglomerativeClustering{m}, nil
+	return &AgglomerativeClustering{m_}, nil
 }
 
 // RestoreAgglomerativeClustering makes a AgglomerativeClustering again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -19508,11 +19508,11 @@ func (e *IsolationForest) base() *Model {
 
 // NewIsolationForest makes a IsolationForest from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIsolationForest(opts ...Option) (*IsolationForest, error) {
-	m, err := newModel("IsolationForest", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("IsolationForest", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &IsolationForest{m}, nil
+	return &IsolationForest{m_}, nil
 }
 
 // RestoreIsolationForest makes a IsolationForest again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -19724,11 +19724,11 @@ func (e *Nystroem) base() *Model {
 
 // NewNystroem makes a Nystroem from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNystroem(opts ...Option) (*Nystroem, error) {
-	m, err := newModel("Nystroem", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Nystroem", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Nystroem{m}, nil
+	return &Nystroem{m_}, nil
 }
 
 // RestoreNystroem makes a Nystroem again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -19920,11 +19920,11 @@ func (e *RBFSampler) base() *Model {
 
 // NewRBFSampler makes a RBFSampler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRBFSampler(opts ...Option) (*RBFSampler, error) {
-	m, err := newModel("RBFSampler", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RBFSampler", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RBFSampler{m}, nil
+	return &RBFSampler{m_}, nil
 }
 
 // RestoreRBFSampler makes a RBFSampler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -20076,11 +20076,11 @@ func (e *KernelRidge) base() *Model {
 
 // NewKernelRidge makes a KernelRidge from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKernelRidge(opts ...Option) (*KernelRidge, error) {
-	m, err := newModel("KernelRidge", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KernelRidge", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KernelRidge{m}, nil
+	return &KernelRidge{m_}, nil
 }
 
 // RestoreKernelRidge makes a KernelRidge again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -20226,11 +20226,11 @@ func (e *SVC) base() *Model {
 
 // NewSVC makes a SVC from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSVC(opts ...Option) (*SVC, error) {
-	m, err := newModel("SVC", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SVC", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SVC{m}, nil
+	return &SVC{m_}, nil
 }
 
 // RestoreSVC makes a SVC again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -20490,11 +20490,11 @@ func (e *SVR) base() *Model {
 
 // NewSVR makes a SVR from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSVR(opts ...Option) (*SVR, error) {
-	m, err := newModel("SVR", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SVR", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SVR{m}, nil
+	return &SVR{m_}, nil
 }
 
 // RestoreSVR makes a SVR again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -20685,11 +20685,11 @@ func (e *KMeans) base() *Model {
 
 // NewKMeans makes a KMeans from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKMeans(opts ...Option) (*KMeans, error) {
-	m, err := newModel("KMeans", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KMeans", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KMeans{m}, nil
+	return &KMeans{m_}, nil
 }
 
 // RestoreKMeans makes a KMeans again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -20940,11 +20940,11 @@ func (e *LinearRegression) base() *Model {
 
 // NewLinearRegression makes a LinearRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearRegression(opts ...Option) (*LinearRegression, error) {
-	m, err := newModel("LinearRegression", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LinearRegression", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LinearRegression{m}, nil
+	return &LinearRegression{m_}, nil
 }
 
 // RestoreLinearRegression makes a LinearRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -21070,11 +21070,11 @@ func (e *Ridge) base() *Model {
 
 // NewRidge makes a Ridge from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRidge(opts ...Option) (*Ridge, error) {
-	m, err := newModel("Ridge", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Ridge", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Ridge{m}, nil
+	return &Ridge{m_}, nil
 }
 
 // RestoreRidge makes a Ridge again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -21215,11 +21215,11 @@ func (e *LinearSVC) base() *Model {
 
 // NewLinearSVC makes a LinearSVC from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearSVC(opts ...Option) (*LinearSVC, error) {
-	m, err := newModel("LinearSVC", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LinearSVC", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LinearSVC{m}, nil
+	return &LinearSVC{m_}, nil
 }
 
 // RestoreLinearSVC makes a LinearSVC again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -21401,11 +21401,11 @@ func (e *LinearSVR) base() *Model {
 
 // NewLinearSVR makes a LinearSVR from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearSVR(opts ...Option) (*LinearSVR, error) {
-	m, err := newModel("LinearSVR", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LinearSVR", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LinearSVR{m}, nil
+	return &LinearSVR{m_}, nil
 }
 
 // RestoreLinearSVR makes a LinearSVR again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -21570,11 +21570,11 @@ func (e *LogisticRegression) base() *Model {
 
 // NewLogisticRegression makes a LogisticRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLogisticRegression(opts ...Option) (*LogisticRegression, error) {
-	m, err := newModel("LogisticRegression", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LogisticRegression", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LogisticRegression{m}, nil
+	return &LogisticRegression{m_}, nil
 }
 
 // RestoreLogisticRegression makes a LogisticRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -21799,11 +21799,11 @@ func (e *QNRegressor) base() *Model {
 
 // NewQNRegressor makes a QNRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewQNRegressor(opts ...Option) (*QNRegressor, error) {
-	m, err := newModel("QNRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("QNRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &QNRegressor{m}, nil
+	return &QNRegressor{m_}, nil
 }
 
 // RestoreQNRegressor makes a QNRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -21983,11 +21983,11 @@ func (e *UMAP) base() *Model {
 
 // NewUMAP makes a UMAP from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUMAP(opts ...Option) (*UMAP, error) {
-	m, err := newModel("UMAP", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("UMAP", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &UMAP{m}, nil
+	return &UMAP{m_}, nil
 }
 
 // RestoreUMAP makes a UMAP again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -22262,11 +22262,11 @@ func (e *GEE) base() *Model {
 
 // NewGEE makes a GEE from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGEE(endog Value, exog Value, groups Value, opts ...Option) (*GEE, error) {
-	m, err := newModel("GEE", append([]Option{GEEEndog(endog), GEEExog(exog), GEEGroups(groups)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GEE", append([]Option{GEEEndog(endog), GEEExog(exog), GEEGroups(groups)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GEE{m}, nil
+	return &GEE{m_}, nil
 }
 
 // RestoreGEE makes a GEE again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -22564,11 +22564,11 @@ func (e *MixedLM) base() *Model {
 
 // NewMixedLM makes a MixedLM from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMixedLM(endog Value, exog Value, groups Value, opts ...Option) (*MixedLM, error) {
-	m, err := newModel("MixedLM", append([]Option{MixedLMEndog(endog), MixedLMExog(exog), MixedLMGroups(groups)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MixedLM", append([]Option{MixedLMEndog(endog), MixedLMExog(exog), MixedLMGroups(groups)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MixedLM{m}, nil
+	return &MixedLM{m_}, nil
 }
 
 // RestoreMixedLM makes a MixedLM again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -22886,11 +22886,11 @@ func (e *MixedGLM) base() *Model {
 
 // NewMixedGLM makes a MixedGLM from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMixedGLM(endog Value, exog Value, groups Value, opts ...Option) (*MixedGLM, error) {
-	m, err := newModel("MixedGLM", append([]Option{MixedGLMEndog(endog), MixedGLMExog(exog), MixedGLMGroups(groups)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MixedGLM", append([]Option{MixedGLMEndog(endog), MixedGLMExog(exog), MixedGLMGroups(groups)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MixedGLM{m}, nil
+	return &MixedGLM{m_}, nil
 }
 
 // RestoreMixedGLM makes a MixedGLM again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -23163,11 +23163,11 @@ func (e *Gaussian) base() *Model {
 
 // NewGaussian makes a Gaussian from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussian(opts ...Option) (*Gaussian, error) {
-	m, err := newModel("Gaussian", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Gaussian", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Gaussian{m}, nil
+	return &Gaussian{m_}, nil
 }
 
 // RestoreGaussian makes a Gaussian again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -23211,11 +23211,11 @@ func (e *Binomial) base() *Model {
 
 // NewBinomial makes a Binomial from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBinomial(opts ...Option) (*Binomial, error) {
-	m, err := newModel("Binomial", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Binomial", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Binomial{m}, nil
+	return &Binomial{m_}, nil
 }
 
 // RestoreBinomial makes a Binomial again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -23259,11 +23259,11 @@ func (e *Poisson) base() *Model {
 
 // NewPoisson makes a Poisson from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPoisson(opts ...Option) (*Poisson, error) {
-	m, err := newModel("Poisson", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Poisson", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Poisson{m}, nil
+	return &Poisson{m_}, nil
 }
 
 // RestorePoisson makes a Poisson again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -23307,11 +23307,11 @@ func (e *Independence) base() *Model {
 
 // NewIndependence makes a Independence from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIndependence(opts ...Option) (*Independence, error) {
-	m, err := newModel("Independence", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Independence", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Independence{m}, nil
+	return &Independence{m_}, nil
 }
 
 // RestoreIndependence makes a Independence again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -23350,11 +23350,11 @@ func (e *Exchangeable) base() *Model {
 
 // NewExchangeable makes a Exchangeable from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExchangeable(opts ...Option) (*Exchangeable, error) {
-	m, err := newModel("Exchangeable", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Exchangeable", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Exchangeable{m}, nil
+	return &Exchangeable{m_}, nil
 }
 
 // RestoreExchangeable makes a Exchangeable again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -23393,11 +23393,11 @@ func (e *Autoregressive) base() *Model {
 
 // NewAutoregressive makes a Autoregressive from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAutoregressive(opts ...Option) (*Autoregressive, error) {
-	m, err := newModel("Autoregressive", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Autoregressive", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Autoregressive{m}, nil
+	return &Autoregressive{m_}, nil
 }
 
 // RestoreAutoregressive makes a Autoregressive again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -23441,11 +23441,11 @@ func (e *GaussianMixture) base() *Model {
 
 // NewGaussianMixture makes a GaussianMixture from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianMixture(opts ...Option) (*GaussianMixture, error) {
-	m, err := newModel("GaussianMixture", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GaussianMixture", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GaussianMixture{m}, nil
+	return &GaussianMixture{m_}, nil
 }
 
 // RestoreGaussianMixture makes a GaussianMixture again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -23730,11 +23730,11 @@ func (e *MLPRegressor) base() *Model {
 
 // NewMLPRegressor makes a MLPRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMLPRegressor(opts ...Option) (*MLPRegressor, error) {
-	m, err := newModel("MLPRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MLPRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MLPRegressor{m}, nil
+	return &MLPRegressor{m_}, nil
 }
 
 // RestoreMLPRegressor makes a MLPRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -24002,11 +24002,11 @@ func (e *MLPClassifier) base() *Model {
 
 // NewMLPClassifier makes a MLPClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMLPClassifier(opts ...Option) (*MLPClassifier, error) {
-	m, err := newModel("MLPClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MLPClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MLPClassifier{m}, nil
+	return &MLPClassifier{m_}, nil
 }
 
 // RestoreMLPClassifier makes a MLPClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -24286,11 +24286,11 @@ func (e *GaussianNB) base() *Model {
 
 // NewGaussianNB makes a GaussianNB from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianNB(opts ...Option) (*GaussianNB, error) {
-	m, err := newModel("GaussianNB", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GaussianNB", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GaussianNB{m}, nil
+	return &GaussianNB{m_}, nil
 }
 
 // RestoreGaussianNB makes a GaussianNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -24462,11 +24462,11 @@ func (e *MultinomialNB) base() *Model {
 
 // NewMultinomialNB makes a MultinomialNB from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultinomialNB(opts ...Option) (*MultinomialNB, error) {
-	m, err := newModel("MultinomialNB", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MultinomialNB", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MultinomialNB{m}, nil
+	return &MultinomialNB{m_}, nil
 }
 
 // RestoreMultinomialNB makes a MultinomialNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -24633,11 +24633,11 @@ func (e *BernoulliNB) base() *Model {
 
 // NewBernoulliNB makes a BernoulliNB from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBernoulliNB(opts ...Option) (*BernoulliNB, error) {
-	m, err := newModel("BernoulliNB", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("BernoulliNB", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &BernoulliNB{m}, nil
+	return &BernoulliNB{m_}, nil
 }
 
 // RestoreBernoulliNB makes a BernoulliNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -24814,11 +24814,11 @@ func (e *ComplementNB) base() *Model {
 
 // NewComplementNB makes a ComplementNB from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewComplementNB(opts ...Option) (*ComplementNB, error) {
-	m, err := newModel("ComplementNB", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ComplementNB", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ComplementNB{m}, nil
+	return &ComplementNB{m_}, nil
 }
 
 // RestoreComplementNB makes a ComplementNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -24990,11 +24990,11 @@ func (e *CategoricalNB) base() *Model {
 
 // NewCategoricalNB makes a CategoricalNB from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCategoricalNB(opts ...Option) (*CategoricalNB, error) {
-	m, err := newModel("CategoricalNB", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CategoricalNB", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CategoricalNB{m}, nil
+	return &CategoricalNB{m_}, nil
 }
 
 // RestoreCategoricalNB makes a CategoricalNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -25171,11 +25171,11 @@ func (e *NearestNeighbors) base() *Model {
 
 // NewNearestNeighbors makes a NearestNeighbors from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNearestNeighbors(opts ...Option) (*NearestNeighbors, error) {
-	m, err := newModel("NearestNeighbors", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("NearestNeighbors", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &NearestNeighbors{m}, nil
+	return &NearestNeighbors{m_}, nil
 }
 
 // RestoreNearestNeighbors makes a NearestNeighbors again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -25399,11 +25399,11 @@ func (e *KNeighborsClassifier) base() *Model {
 
 // NewKNeighborsClassifier makes a KNeighborsClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKNeighborsClassifier(opts ...Option) (*KNeighborsClassifier, error) {
-	m, err := newModel("KNeighborsClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KNeighborsClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KNeighborsClassifier{m}, nil
+	return &KNeighborsClassifier{m_}, nil
 }
 
 // RestoreKNeighborsClassifier makes a KNeighborsClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -25662,11 +25662,11 @@ func (e *KNeighborsRegressor) base() *Model {
 
 // NewKNeighborsRegressor makes a KNeighborsRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKNeighborsRegressor(opts ...Option) (*KNeighborsRegressor, error) {
-	m, err := newModel("KNeighborsRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KNeighborsRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KNeighborsRegressor{m}, nil
+	return &KNeighborsRegressor{m_}, nil
 }
 
 // RestoreKNeighborsRegressor makes a KNeighborsRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -25913,11 +25913,11 @@ func (e *RadiusNeighbors) base() *Model {
 
 // NewRadiusNeighbors makes a RadiusNeighbors from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRadiusNeighbors(opts ...Option) (*RadiusNeighbors, error) {
-	m, err := newModel("RadiusNeighbors", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RadiusNeighbors", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RadiusNeighbors{m}, nil
+	return &RadiusNeighbors{m_}, nil
 }
 
 // RestoreRadiusNeighbors makes a RadiusNeighbors again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -26031,11 +26031,11 @@ func (e *RadiusNeighborsClassifier) base() *Model {
 
 // NewRadiusNeighborsClassifier makes a RadiusNeighborsClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRadiusNeighborsClassifier(opts ...Option) (*RadiusNeighborsClassifier, error) {
-	m, err := newModel("RadiusNeighborsClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RadiusNeighborsClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RadiusNeighborsClassifier{m}, nil
+	return &RadiusNeighborsClassifier{m_}, nil
 }
 
 // RestoreRadiusNeighborsClassifier makes a RadiusNeighborsClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -26241,11 +26241,11 @@ func (e *RadiusNeighborsRegressor) base() *Model {
 
 // NewRadiusNeighborsRegressor makes a RadiusNeighborsRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRadiusNeighborsRegressor(opts ...Option) (*RadiusNeighborsRegressor, error) {
-	m, err := newModel("RadiusNeighborsRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RadiusNeighborsRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RadiusNeighborsRegressor{m}, nil
+	return &RadiusNeighborsRegressor{m_}, nil
 }
 
 // RestoreRadiusNeighborsRegressor makes a RadiusNeighborsRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -26434,11 +26434,11 @@ func (e *IVFIndex) base() *Model {
 
 // NewIVFIndex makes a IVFIndex from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIVFIndex(nLists int64, nProbes int64, opts ...Option) (*IVFIndex, error) {
-	m, err := newModel("IVFIndex", append([]Option{IVFIndexNLists(nLists), IVFIndexNProbes(nProbes)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("IVFIndex", append([]Option{IVFIndexNLists(nLists), IVFIndexNProbes(nProbes)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &IVFIndex{m}, nil
+	return &IVFIndex{m_}, nil
 }
 
 // RestoreIVFIndex makes a IVFIndex again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -26615,11 +26615,11 @@ func (e *NonlinearMixedEffects) base() *Model {
 
 // NewNonlinearMixedEffects makes a NonlinearMixedEffects from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNonlinearMixedEffects(opts ...Option) (*NonlinearMixedEffects, error) {
-	m, err := newModel("NonlinearMixedEffects", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("NonlinearMixedEffects", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &NonlinearMixedEffects{m}, nil
+	return &NonlinearMixedEffects{m_}, nil
 }
 
 // RestoreNonlinearMixedEffects makes a NonlinearMixedEffects again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -27438,11 +27438,11 @@ func (e *PLSRegression) base() *Model {
 
 // NewPLSRegression makes a PLSRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPLSRegression(opts ...Option) (*PLSRegression, error) {
-	m, err := newModel("PLSRegression", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PLSRegression", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PLSRegression{m}, nil
+	return &PLSRegression{m_}, nil
 }
 
 // RestorePLSRegression makes a PLSRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -27673,11 +27673,11 @@ func (e *PLSCanonical) base() *Model {
 
 // NewPLSCanonical makes a PLSCanonical from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPLSCanonical(opts ...Option) (*PLSCanonical, error) {
-	m, err := newModel("PLSCanonical", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PLSCanonical", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PLSCanonical{m}, nil
+	return &PLSCanonical{m_}, nil
 }
 
 // RestorePLSCanonical makes a PLSCanonical again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -27903,11 +27903,11 @@ func (e *CCA) base() *Model {
 
 // NewCCA makes a CCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCCA(opts ...Option) (*CCA, error) {
-	m, err := newModel("CCA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CCA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CCA{m}, nil
+	return &CCA{m_}, nil
 }
 
 // RestoreCCA makes a CCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -28128,11 +28128,11 @@ func (e *RobustScaler) base() *Model {
 
 // NewRobustScaler makes a RobustScaler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRobustScaler(opts ...Option) (*RobustScaler, error) {
-	m, err := newModel("RobustScaler", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RobustScaler", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RobustScaler{m}, nil
+	return &RobustScaler{m_}, nil
 }
 
 // RestoreRobustScaler makes a RobustScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -28261,11 +28261,11 @@ func (e *MaxAbsScaler) base() *Model {
 
 // NewMaxAbsScaler makes a MaxAbsScaler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMaxAbsScaler(opts ...Option) (*MaxAbsScaler, error) {
-	m, err := newModel("MaxAbsScaler", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MaxAbsScaler", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MaxAbsScaler{m}, nil
+	return &MaxAbsScaler{m_}, nil
 }
 
 // RestoreMaxAbsScaler makes a MaxAbsScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -28379,11 +28379,11 @@ func (e *Binarizer) base() *Model {
 
 // NewBinarizer makes a Binarizer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBinarizer(opts ...Option) (*Binarizer, error) {
-	m, err := newModel("Binarizer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Binarizer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Binarizer{m}, nil
+	return &Binarizer{m_}, nil
 }
 
 // RestoreBinarizer makes a Binarizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -28487,11 +28487,11 @@ func (e *Normalizer) base() *Model {
 
 // NewNormalizer makes a Normalizer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNormalizer(opts ...Option) (*Normalizer, error) {
-	m, err := newModel("Normalizer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Normalizer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Normalizer{m}, nil
+	return &Normalizer{m_}, nil
 }
 
 // RestoreNormalizer makes a Normalizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -28595,11 +28595,11 @@ func (e *PolynomialFeatures) base() *Model {
 
 // NewPolynomialFeatures makes a PolynomialFeatures from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPolynomialFeatures(opts ...Option) (*PolynomialFeatures, error) {
-	m, err := newModel("PolynomialFeatures", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PolynomialFeatures", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PolynomialFeatures{m}, nil
+	return &PolynomialFeatures{m_}, nil
 }
 
 // RestorePolynomialFeatures makes a PolynomialFeatures again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -28708,11 +28708,11 @@ func (e *QuantileTransformer) base() *Model {
 
 // NewQuantileTransformer makes a QuantileTransformer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewQuantileTransformer(opts ...Option) (*QuantileTransformer, error) {
-	m, err := newModel("QuantileTransformer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("QuantileTransformer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &QuantileTransformer{m}, nil
+	return &QuantileTransformer{m_}, nil
 }
 
 // RestoreQuantileTransformer makes a QuantileTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -28862,11 +28862,11 @@ func (e *PowerTransformer) base() *Model {
 
 // NewPowerTransformer makes a PowerTransformer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPowerTransformer(opts ...Option) (*PowerTransformer, error) {
-	m, err := newModel("PowerTransformer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PowerTransformer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PowerTransformer{m}, nil
+	return &PowerTransformer{m_}, nil
 }
 
 // RestorePowerTransformer makes a PowerTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -28981,11 +28981,11 @@ func (e *SimpleImputer) base() *Model {
 
 // NewSimpleImputer makes a SimpleImputer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSimpleImputer(opts ...Option) (*SimpleImputer, error) {
-	m, err := newModel("SimpleImputer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SimpleImputer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SimpleImputer{m}, nil
+	return &SimpleImputer{m_}, nil
 }
 
 // RestoreSimpleImputer makes a SimpleImputer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -29114,11 +29114,11 @@ func (e *KBinsDiscretizer) base() *Model {
 
 // NewKBinsDiscretizer makes a KBinsDiscretizer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKBinsDiscretizer(opts ...Option) (*KBinsDiscretizer, error) {
-	m, err := newModel("KBinsDiscretizer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KBinsDiscretizer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KBinsDiscretizer{m}, nil
+	return &KBinsDiscretizer{m_}, nil
 }
 
 // RestoreKBinsDiscretizer makes a KBinsDiscretizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -29263,11 +29263,11 @@ func (e *SplineTransformer) base() *Model {
 
 // NewSplineTransformer makes a SplineTransformer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSplineTransformer(opts ...Option) (*SplineTransformer, error) {
-	m, err := newModel("SplineTransformer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SplineTransformer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SplineTransformer{m}, nil
+	return &SplineTransformer{m_}, nil
 }
 
 // RestoreSplineTransformer makes a SplineTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -29396,11 +29396,11 @@ func (e *OrdinalEncoder) base() *Model {
 
 // NewOrdinalEncoder makes a OrdinalEncoder from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOrdinalEncoder(opts ...Option) (*OrdinalEncoder, error) {
-	m, err := newModel("OrdinalEncoder", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OrdinalEncoder", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OrdinalEncoder{m}, nil
+	return &OrdinalEncoder{m_}, nil
 }
 
 // RestoreOrdinalEncoder makes a OrdinalEncoder again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -29545,11 +29545,11 @@ func (e *OneHotEncoder) base() *Model {
 
 // NewOneHotEncoder makes a OneHotEncoder from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOneHotEncoder(opts ...Option) (*OneHotEncoder, error) {
-	m, err := newModel("OneHotEncoder", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OneHotEncoder", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OneHotEncoder{m}, nil
+	return &OneHotEncoder{m_}, nil
 }
 
 // RestoreOneHotEncoder makes a OneHotEncoder again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -29694,11 +29694,11 @@ func (e *TargetEncoder) base() *Model {
 
 // NewTargetEncoder makes a TargetEncoder from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTargetEncoder(opts ...Option) (*TargetEncoder, error) {
-	m, err := newModel("TargetEncoder", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("TargetEncoder", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &TargetEncoder{m}, nil
+	return &TargetEncoder{m_}, nil
 }
 
 // RestoreTargetEncoder makes a TargetEncoder again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -29837,11 +29837,11 @@ func (e *Log1pTransformer) base() *Model {
 
 // NewLog1pTransformer makes a Log1pTransformer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLog1pTransformer(opts ...Option) (*Log1pTransformer, error) {
-	m, err := newModel("Log1pTransformer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Log1pTransformer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Log1pTransformer{m}, nil
+	return &Log1pTransformer{m_}, nil
 }
 
 // RestoreLog1pTransformer makes a Log1pTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -29935,11 +29935,11 @@ func (e *ArcsinhTransformer) base() *Model {
 
 // NewArcsinhTransformer makes a ArcsinhTransformer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewArcsinhTransformer(opts ...Option) (*ArcsinhTransformer, error) {
-	m, err := newModel("ArcsinhTransformer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ArcsinhTransformer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ArcsinhTransformer{m}, nil
+	return &ArcsinhTransformer{m_}, nil
 }
 
 // RestoreArcsinhTransformer makes a ArcsinhTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -30039,11 +30039,11 @@ func (e *TotalCountNormalizer) base() *Model {
 
 // NewTotalCountNormalizer makes a TotalCountNormalizer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTotalCountNormalizer(opts ...Option) (*TotalCountNormalizer, error) {
-	m, err := newModel("TotalCountNormalizer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("TotalCountNormalizer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &TotalCountNormalizer{m}, nil
+	return &TotalCountNormalizer{m_}, nil
 }
 
 // RestoreTotalCountNormalizer makes a TotalCountNormalizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -30167,11 +30167,11 @@ func (e *ClippedStandardScaler) base() *Model {
 
 // NewClippedStandardScaler makes a ClippedStandardScaler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewClippedStandardScaler(opts ...Option) (*ClippedStandardScaler, error) {
-	m, err := newModel("ClippedStandardScaler", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ClippedStandardScaler", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ClippedStandardScaler{m}, nil
+	return &ClippedStandardScaler{m_}, nil
 }
 
 // RestoreClippedStandardScaler makes a ClippedStandardScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -30295,11 +30295,11 @@ func (e *RegressOut) base() *Model {
 
 // NewRegressOut makes a RegressOut from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRegressOut(opts ...Option) (*RegressOut, error) {
-	m, err := newModel("RegressOut", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RegressOut", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RegressOut{m}, nil
+	return &RegressOut{m_}, nil
 }
 
 // RestoreRegressOut makes a RegressOut again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -30408,11 +30408,11 @@ func (e *HighlyVariableGenes) base() *Model {
 
 // NewHighlyVariableGenes makes a HighlyVariableGenes from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHighlyVariableGenes(opts ...Option) (*HighlyVariableGenes, error) {
-	m, err := newModel("HighlyVariableGenes", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("HighlyVariableGenes", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &HighlyVariableGenes{m}, nil
+	return &HighlyVariableGenes{m_}, nil
 }
 
 // RestoreHighlyVariableGenes makes a HighlyVariableGenes again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -30586,11 +30586,11 @@ func (e *LabelEncoder) base() *Model {
 
 // NewLabelEncoder makes a LabelEncoder from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLabelEncoder(opts ...Option) (*LabelEncoder, error) {
-	m, err := newModel("LabelEncoder", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LabelEncoder", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LabelEncoder{m}, nil
+	return &LabelEncoder{m_}, nil
 }
 
 // RestoreLabelEncoder makes a LabelEncoder again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -30673,11 +30673,11 @@ func (e *LabelBinarizer) base() *Model {
 
 // NewLabelBinarizer makes a LabelBinarizer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLabelBinarizer(opts ...Option) (*LabelBinarizer, error) {
-	m, err := newModel("LabelBinarizer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LabelBinarizer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LabelBinarizer{m}, nil
+	return &LabelBinarizer{m_}, nil
 }
 
 // RestoreLabelBinarizer makes a LabelBinarizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -30785,11 +30785,11 @@ func (e *MultiLabelBinarizer) base() *Model {
 
 // NewMultiLabelBinarizer makes a MultiLabelBinarizer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMultiLabelBinarizer(opts ...Option) (*MultiLabelBinarizer, error) {
-	m, err := newModel("MultiLabelBinarizer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MultiLabelBinarizer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MultiLabelBinarizer{m}, nil
+	return &MultiLabelBinarizer{m_}, nil
 }
 
 // RestoreMultiLabelBinarizer makes a MultiLabelBinarizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -30888,11 +30888,11 @@ func (e *Scrublet) base() *Model {
 
 // NewScrublet makes a Scrublet from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewScrublet(opts ...Option) (*Scrublet, error) {
-	m, err := newModel("Scrublet", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Scrublet", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Scrublet{m}, nil
+	return &Scrublet{m_}, nil
 }
 
 // RestoreScrublet makes a Scrublet again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -31085,11 +31085,11 @@ func (e *RandomStream) base() *Model {
 
 // NewRandomStream makes a RandomStream from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomStream(opts ...Option) (*RandomStream, error) {
-	m, err := newModel("RandomStream", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RandomStream", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RandomStream{m}, nil
+	return &RandomStream{m_}, nil
 }
 
 // RestoreRandomStream makes a RandomStream again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -31357,11 +31357,11 @@ func (e *Sobol) base() *Model {
 
 // NewSobol makes a Sobol from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSobol(d int64, opts ...Option) (*Sobol, error) {
-	m, err := newModel("Sobol", append([]Option{SobolD(d)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Sobol", append([]Option{SobolD(d)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Sobol{m}, nil
+	return &Sobol{m_}, nil
 }
 
 // RestoreSobol makes a Sobol again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -31493,11 +31493,11 @@ func (e *Halton) base() *Model {
 
 // NewHalton makes a Halton from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHalton(d int64, opts ...Option) (*Halton, error) {
-	m, err := newModel("Halton", append([]Option{HaltonD(d)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Halton", append([]Option{HaltonD(d)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Halton{m}, nil
+	return &Halton{m_}, nil
 }
 
 // RestoreHalton makes a Halton again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -31607,11 +31607,11 @@ func (e *StandardScaler) base() *Model {
 
 // NewStandardScaler makes a StandardScaler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStandardScaler(opts ...Option) (*StandardScaler, error) {
-	m, err := newModel("StandardScaler", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("StandardScaler", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &StandardScaler{m}, nil
+	return &StandardScaler{m_}, nil
 }
 
 // RestoreStandardScaler makes a StandardScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -31795,11 +31795,11 @@ func (e *MinMaxScaler) base() *Model {
 
 // NewMinMaxScaler makes a MinMaxScaler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMinMaxScaler(opts ...Option) (*MinMaxScaler, error) {
-	m, err := newModel("MinMaxScaler", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MinMaxScaler", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MinMaxScaler{m}, nil
+	return &MinMaxScaler{m_}, nil
 }
 
 // RestoreMinMaxScaler makes a MinMaxScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -31980,11 +31980,11 @@ func (e *VarianceThreshold) base() *Model {
 
 // NewVarianceThreshold makes a VarianceThreshold from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewVarianceThreshold(opts ...Option) (*VarianceThreshold, error) {
-	m, err := newModel("VarianceThreshold", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("VarianceThreshold", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &VarianceThreshold{m}, nil
+	return &VarianceThreshold{m_}, nil
 }
 
 // RestoreVarianceThreshold makes a VarianceThreshold again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -32078,11 +32078,11 @@ func (e *SelectKBest) base() *Model {
 
 // NewSelectKBest makes a SelectKBest from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSelectKBest(opts ...Option) (*SelectKBest, error) {
-	m, err := newModel("SelectKBest", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SelectKBest", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SelectKBest{m}, nil
+	return &SelectKBest{m_}, nil
 }
 
 // RestoreSelectKBest makes a SelectKBest again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -32186,11 +32186,11 @@ func (e *CategoricalHMM) base() *Model {
 
 // NewCategoricalHMM makes a CategoricalHMM from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCategoricalHMM(opts ...Option) (*CategoricalHMM, error) {
-	m, err := newModel("CategoricalHMM", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CategoricalHMM", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CategoricalHMM{m}, nil
+	return &CategoricalHMM{m_}, nil
 }
 
 // RestoreCategoricalHMM makes a CategoricalHMM again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -32476,11 +32476,11 @@ func (e *GaussianHMM) base() *Model {
 
 // NewGaussianHMM makes a GaussianHMM from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianHMM(opts ...Option) (*GaussianHMM, error) {
-	m, err := newModel("GaussianHMM", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GaussianHMM", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GaussianHMM{m}, nil
+	return &GaussianHMM{m_}, nil
 }
 
 // RestoreGaussianHMM makes a GaussianHMM again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -32791,11 +32791,11 @@ func (e *ParticleFilter) base() *Model {
 
 // NewParticleFilter makes a ParticleFilter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewParticleFilter(opts ...Option) (*ParticleFilter, error) {
-	m, err := newModel("ParticleFilter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ParticleFilter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ParticleFilter{m}, nil
+	return &ParticleFilter{m_}, nil
 }
 
 // RestoreParticleFilter makes a ParticleFilter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -32952,11 +32952,11 @@ func (e *LinearGauss) base() *Model {
 
 // NewLinearGauss makes a LinearGauss from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearGauss(opts ...Option) (*LinearGauss, error) {
-	m, err := newModel("LinearGauss", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LinearGauss", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LinearGauss{m}, nil
+	return &LinearGauss{m_}, nil
 }
 
 // RestoreLinearGauss makes a LinearGauss again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -33020,11 +33020,11 @@ func (e *MVLinearGauss) base() *Model {
 
 // NewMVLinearGauss makes a MVLinearGauss from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMVLinearGauss(opts ...Option) (*MVLinearGauss, error) {
-	m, err := newModel("MVLinearGauss", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MVLinearGauss", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MVLinearGauss{m}, nil
+	return &MVLinearGauss{m_}, nil
 }
 
 // RestoreMVLinearGauss makes a MVLinearGauss again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -33123,11 +33123,11 @@ func (e *StochVol) base() *Model {
 
 // NewStochVol makes a StochVol from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStochVol(opts ...Option) (*StochVol, error) {
-	m, err := newModel("StochVol", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("StochVol", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &StochVol{m}, nil
+	return &StochVol{m_}, nil
 }
 
 // RestoreStochVol makes a StochVol again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -33181,11 +33181,11 @@ func (e *BearingsOnly) base() *Model {
 
 // NewBearingsOnly makes a BearingsOnly from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBearingsOnly(opts ...Option) (*BearingsOnly, error) {
-	m, err := newModel("BearingsOnly", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("BearingsOnly", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &BearingsOnly{m}, nil
+	return &BearingsOnly{m_}, nil
 }
 
 // RestoreBearingsOnly makes a BearingsOnly again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -33254,11 +33254,11 @@ func (e *UserStateSpace) base() *Model {
 
 // NewUserStateSpace makes a UserStateSpace from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUserStateSpace(opts ...Option) (*UserStateSpace, error) {
-	m, err := newModel("UserStateSpace", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("UserStateSpace", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &UserStateSpace{m}, nil
+	return &UserStateSpace{m_}, nil
 }
 
 // RestoreUserStateSpace makes a UserStateSpace again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -33337,11 +33337,11 @@ func (e *LSTMRegressor) base() *Model {
 
 // NewLSTMRegressor makes a LSTMRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLSTMRegressor(opts ...Option) (*LSTMRegressor, error) {
-	m, err := newModel("LSTMRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LSTMRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LSTMRegressor{m}, nil
+	return &LSTMRegressor{m_}, nil
 }
 
 // RestoreLSTMRegressor makes a LSTMRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -33749,11 +33749,11 @@ func (e *LSTMClassifier) base() *Model {
 
 // NewLSTMClassifier makes a LSTMClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLSTMClassifier(opts ...Option) (*LSTMClassifier, error) {
-	m, err := newModel("LSTMClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LSTMClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LSTMClassifier{m}, nil
+	return &LSTMClassifier{m_}, nil
 }
 
 // RestoreLSTMClassifier makes a LSTMClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -34203,11 +34203,11 @@ func (e *GRURegressor) base() *Model {
 
 // NewGRURegressor makes a GRURegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGRURegressor(opts ...Option) (*GRURegressor, error) {
-	m, err := newModel("GRURegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GRURegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GRURegressor{m}, nil
+	return &GRURegressor{m_}, nil
 }
 
 // RestoreGRURegressor makes a GRURegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -34615,11 +34615,11 @@ func (e *GRUClassifier) base() *Model {
 
 // NewGRUClassifier makes a GRUClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGRUClassifier(opts ...Option) (*GRUClassifier, error) {
-	m, err := newModel("GRUClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GRUClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GRUClassifier{m}, nil
+	return &GRUClassifier{m_}, nil
 }
 
 // RestoreGRUClassifier makes a GRUClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -35069,11 +35069,11 @@ func (e *RNNRegressor) base() *Model {
 
 // NewRNNRegressor makes a RNNRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRNNRegressor(opts ...Option) (*RNNRegressor, error) {
-	m, err := newModel("RNNRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RNNRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RNNRegressor{m}, nil
+	return &RNNRegressor{m_}, nil
 }
 
 // RestoreRNNRegressor makes a RNNRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -35481,11 +35481,11 @@ func (e *RNNClassifier) base() *Model {
 
 // NewRNNClassifier makes a RNNClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRNNClassifier(opts ...Option) (*RNNClassifier, error) {
-	m, err := newModel("RNNClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RNNClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RNNClassifier{m}, nil
+	return &RNNClassifier{m_}, nil
 }
 
 // RestoreRNNClassifier makes a RNNClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -35935,11 +35935,11 @@ func (e *SGDClassifier) base() *Model {
 
 // NewSGDClassifier makes a SGDClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSGDClassifier(opts ...Option) (*SGDClassifier, error) {
-	m, err := newModel("SGDClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SGDClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SGDClassifier{m}, nil
+	return &SGDClassifier{m_}, nil
 }
 
 // RestoreSGDClassifier makes a SGDClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -36202,11 +36202,11 @@ func (e *SGDRegressor) base() *Model {
 
 // NewSGDRegressor makes a SGDRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSGDRegressor(opts ...Option) (*SGDRegressor, error) {
-	m, err := newModel("SGDRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SGDRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SGDRegressor{m}, nil
+	return &SGDRegressor{m_}, nil
 }
 
 // RestoreSGDRegressor makes a SGDRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -36431,11 +36431,11 @@ func (e *Perceptron) base() *Model {
 
 // NewPerceptron makes a Perceptron from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPerceptron(opts ...Option) (*Perceptron, error) {
-	m, err := newModel("Perceptron", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Perceptron", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Perceptron{m}, nil
+	return &Perceptron{m_}, nil
 }
 
 // RestorePerceptron makes a Perceptron again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -36667,11 +36667,11 @@ func (e *PassiveAggressiveClassifier) base() *Model {
 
 // NewPassiveAggressiveClassifier makes a PassiveAggressiveClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPassiveAggressiveClassifier(opts ...Option) (*PassiveAggressiveClassifier, error) {
-	m, err := newModel("PassiveAggressiveClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PassiveAggressiveClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PassiveAggressiveClassifier{m}, nil
+	return &PassiveAggressiveClassifier{m_}, nil
 }
 
 // RestorePassiveAggressiveClassifier makes a PassiveAggressiveClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -36893,11 +36893,11 @@ func (e *PassiveAggressiveRegressor) base() *Model {
 
 // NewPassiveAggressiveRegressor makes a PassiveAggressiveRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPassiveAggressiveRegressor(opts ...Option) (*PassiveAggressiveRegressor, error) {
-	m, err := newModel("PassiveAggressiveRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PassiveAggressiveRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PassiveAggressiveRegressor{m}, nil
+	return &PassiveAggressiveRegressor{m_}, nil
 }
 
 // RestorePassiveAggressiveRegressor makes a PassiveAggressiveRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -37097,11 +37097,11 @@ func (e *SGDOneClassSVM) base() *Model {
 
 // NewSGDOneClassSVM makes a SGDOneClassSVM from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSGDOneClassSVM(opts ...Option) (*SGDOneClassSVM, error) {
-	m, err := newModel("SGDOneClassSVM", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SGDOneClassSVM", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SGDOneClassSVM{m}, nil
+	return &SGDOneClassSVM{m_}, nil
 }
 
 // RestoreSGDOneClassSVM makes a SGDOneClassSVM again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -37296,11 +37296,11 @@ func (e *Pelt) base() *Model {
 
 // NewPelt makes a Pelt from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPelt(opts ...Option) (*Pelt, error) {
-	m, err := newModel("Pelt", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Pelt", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Pelt{m}, nil
+	return &Pelt{m_}, nil
 }
 
 // RestorePelt makes a Pelt again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -37411,15 +37411,15 @@ func (e *WaveletPacket) base() *Model {
 
 // NewWaveletPacket makes a WaveletPacket of data and fits it, as the Python constructor does, from the options given (the core's checks and words, an *Error).
 func NewWaveletPacket(data Array, wavelet string, opts ...Option) (*WaveletPacket, error) {
-	m, err := newModel("WaveletPacket", append([]Option{WaveletPacketWavelet(wavelet)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("WaveletPacket", append([]Option{WaveletPacketWavelet(wavelet)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	if _, err := m.fit(waveletPacketConstructFitMethod, data, nil, nil); err != nil {
-		_ = m.Close()
-		return nil, err
+	if _, err_ := m_.fit(waveletPacketConstructFitMethod, data, nil, nil); err_ != nil {
+		_ = m_.Close()
+		return nil, err_
 	}
-	return &WaveletPacket{m}, nil
+	return &WaveletPacket{m_}, nil
 }
 
 var waveletPacketConstructFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false, noX: false, result: false}
@@ -37551,11 +37551,11 @@ func (e *SpectralClustering) base() *Model {
 
 // NewSpectralClustering makes a SpectralClustering from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSpectralClustering(opts ...Option) (*SpectralClustering, error) {
-	m, err := newModel("SpectralClustering", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SpectralClustering", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SpectralClustering{m}, nil
+	return &SpectralClustering{m_}, nil
 }
 
 // RestoreSpectralClustering makes a SpectralClustering again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -37785,11 +37785,11 @@ func (e *SpectralEmbedding) base() *Model {
 
 // NewSpectralEmbedding makes a SpectralEmbedding from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSpectralEmbedding(opts ...Option) (*SpectralEmbedding, error) {
-	m, err := newModel("SpectralEmbedding", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SpectralEmbedding", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SpectralEmbedding{m}, nil
+	return &SpectralEmbedding{m_}, nil
 }
 
 // RestoreSpectralEmbedding makes a SpectralEmbedding again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -37942,11 +37942,11 @@ func (e *DiffusionMap) base() *Model {
 
 // NewDiffusionMap makes a DiffusionMap from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDiffusionMap(opts ...Option) (*DiffusionMap, error) {
-	m, err := newModel("DiffusionMap", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DiffusionMap", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DiffusionMap{m}, nil
+	return &DiffusionMap{m_}, nil
 }
 
 // RestoreDiffusionMap makes a DiffusionMap again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38061,11 +38061,11 @@ func (e *KFold) base() *Model {
 
 // NewKFold makes a KFold from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKFold(opts ...Option) (*KFold, error) {
-	m, err := newModel("KFold", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KFold", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KFold{m}, nil
+	return &KFold{m_}, nil
 }
 
 // RestoreKFold makes a KFold again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38158,11 +38158,11 @@ func (e *StratifiedKFold) base() *Model {
 
 // NewStratifiedKFold makes a StratifiedKFold from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStratifiedKFold(opts ...Option) (*StratifiedKFold, error) {
-	m, err := newModel("StratifiedKFold", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("StratifiedKFold", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &StratifiedKFold{m}, nil
+	return &StratifiedKFold{m_}, nil
 }
 
 // RestoreStratifiedKFold makes a StratifiedKFold again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38255,11 +38255,11 @@ func (e *GroupKFold) base() *Model {
 
 // NewGroupKFold makes a GroupKFold from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGroupKFold(opts ...Option) (*GroupKFold, error) {
-	m, err := newModel("GroupKFold", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GroupKFold", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GroupKFold{m}, nil
+	return &GroupKFold{m_}, nil
 }
 
 // RestoreGroupKFold makes a GroupKFold again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38352,11 +38352,11 @@ func (e *StratifiedGroupKFold) base() *Model {
 
 // NewStratifiedGroupKFold makes a StratifiedGroupKFold from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStratifiedGroupKFold(opts ...Option) (*StratifiedGroupKFold, error) {
-	m, err := newModel("StratifiedGroupKFold", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("StratifiedGroupKFold", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &StratifiedGroupKFold{m}, nil
+	return &StratifiedGroupKFold{m_}, nil
 }
 
 // RestoreStratifiedGroupKFold makes a StratifiedGroupKFold again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38449,11 +38449,11 @@ func (e *TimeSeriesSplit) base() *Model {
 
 // NewTimeSeriesSplit makes a TimeSeriesSplit from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTimeSeriesSplit(opts ...Option) (*TimeSeriesSplit, error) {
-	m, err := newModel("TimeSeriesSplit", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("TimeSeriesSplit", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &TimeSeriesSplit{m}, nil
+	return &TimeSeriesSplit{m_}, nil
 }
 
 // RestoreTimeSeriesSplit makes a TimeSeriesSplit again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38556,11 +38556,11 @@ func (e *LeaveOneOut) base() *Model {
 
 // NewLeaveOneOut makes a LeaveOneOut from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLeaveOneOut(opts ...Option) (*LeaveOneOut, error) {
-	m, err := newModel("LeaveOneOut", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LeaveOneOut", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LeaveOneOut{m}, nil
+	return &LeaveOneOut{m_}, nil
 }
 
 // RestoreLeaveOneOut makes a LeaveOneOut again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38633,11 +38633,11 @@ func (e *LeavePOut) base() *Model {
 
 // NewLeavePOut makes a LeavePOut from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLeavePOut(p int64, opts ...Option) (*LeavePOut, error) {
-	m, err := newModel("LeavePOut", append([]Option{LeavePOutP(p)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LeavePOut", append([]Option{LeavePOutP(p)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LeavePOut{m}, nil
+	return &LeavePOut{m_}, nil
 }
 
 // RestoreLeavePOut makes a LeavePOut again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38715,11 +38715,11 @@ func (e *LeaveOneGroupOut) base() *Model {
 
 // NewLeaveOneGroupOut makes a LeaveOneGroupOut from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLeaveOneGroupOut(opts ...Option) (*LeaveOneGroupOut, error) {
-	m, err := newModel("LeaveOneGroupOut", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LeaveOneGroupOut", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LeaveOneGroupOut{m}, nil
+	return &LeaveOneGroupOut{m_}, nil
 }
 
 // RestoreLeaveOneGroupOut makes a LeaveOneGroupOut again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38792,11 +38792,11 @@ func (e *LeavePGroupsOut) base() *Model {
 
 // NewLeavePGroupsOut makes a LeavePGroupsOut from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLeavePGroupsOut(nGroups int64, opts ...Option) (*LeavePGroupsOut, error) {
-	m, err := newModel("LeavePGroupsOut", append([]Option{LeavePGroupsOutNGroups(nGroups)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LeavePGroupsOut", append([]Option{LeavePGroupsOutNGroups(nGroups)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LeavePGroupsOut{m}, nil
+	return &LeavePGroupsOut{m_}, nil
 }
 
 // RestoreLeavePGroupsOut makes a LeavePGroupsOut again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38874,11 +38874,11 @@ func (e *PredefinedSplit) base() *Model {
 
 // NewPredefinedSplit makes a PredefinedSplit from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPredefinedSplit(testFold Value, opts ...Option) (*PredefinedSplit, error) {
-	m, err := newModel("PredefinedSplit", append([]Option{PredefinedSplitTestFold(testFold)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PredefinedSplit", append([]Option{PredefinedSplitTestFold(testFold)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PredefinedSplit{m}, nil
+	return &PredefinedSplit{m_}, nil
 }
 
 // RestorePredefinedSplit makes a PredefinedSplit again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -38956,11 +38956,11 @@ func (e *ShuffleSplit) base() *Model {
 
 // NewShuffleSplit makes a ShuffleSplit from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewShuffleSplit(opts ...Option) (*ShuffleSplit, error) {
-	m, err := newModel("ShuffleSplit", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ShuffleSplit", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ShuffleSplit{m}, nil
+	return &ShuffleSplit{m_}, nil
 }
 
 // RestoreShuffleSplit makes a ShuffleSplit again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39058,11 +39058,11 @@ func (e *GroupShuffleSplit) base() *Model {
 
 // NewGroupShuffleSplit makes a GroupShuffleSplit from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGroupShuffleSplit(opts ...Option) (*GroupShuffleSplit, error) {
-	m, err := newModel("GroupShuffleSplit", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GroupShuffleSplit", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GroupShuffleSplit{m}, nil
+	return &GroupShuffleSplit{m_}, nil
 }
 
 // RestoreGroupShuffleSplit makes a GroupShuffleSplit again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39160,11 +39160,11 @@ func (e *StratifiedShuffleSplit) base() *Model {
 
 // NewStratifiedShuffleSplit makes a StratifiedShuffleSplit from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStratifiedShuffleSplit(opts ...Option) (*StratifiedShuffleSplit, error) {
-	m, err := newModel("StratifiedShuffleSplit", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("StratifiedShuffleSplit", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &StratifiedShuffleSplit{m}, nil
+	return &StratifiedShuffleSplit{m_}, nil
 }
 
 // RestoreStratifiedShuffleSplit makes a StratifiedShuffleSplit again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39262,11 +39262,11 @@ func (e *RepeatedKFold) base() *Model {
 
 // NewRepeatedKFold makes a RepeatedKFold from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRepeatedKFold(opts ...Option) (*RepeatedKFold, error) {
-	m, err := newModel("RepeatedKFold", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RepeatedKFold", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RepeatedKFold{m}, nil
+	return &RepeatedKFold{m_}, nil
 }
 
 // RestoreRepeatedKFold makes a RepeatedKFold again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39359,11 +39359,11 @@ func (e *RepeatedStratifiedKFold) base() *Model {
 
 // NewRepeatedStratifiedKFold makes a RepeatedStratifiedKFold from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRepeatedStratifiedKFold(opts ...Option) (*RepeatedStratifiedKFold, error) {
-	m, err := newModel("RepeatedStratifiedKFold", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RepeatedStratifiedKFold", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RepeatedStratifiedKFold{m}, nil
+	return &RepeatedStratifiedKFold{m_}, nil
 }
 
 // RestoreRepeatedStratifiedKFold makes a RepeatedStratifiedKFold again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39456,11 +39456,11 @@ func (e *ParameterGrid) base() *Model {
 
 // NewParameterGrid makes a ParameterGrid from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewParameterGrid(opts ...Option) (*ParameterGrid, error) {
-	m, err := newModel("ParameterGrid", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ParameterGrid", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ParameterGrid{m}, nil
+	return &ParameterGrid{m_}, nil
 }
 
 // RestoreParameterGrid makes a ParameterGrid again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39531,11 +39531,11 @@ func (e *ParameterSampler) base() *Model {
 
 // NewParameterSampler makes a ParameterSampler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewParameterSampler(nIter int64, opts ...Option) (*ParameterSampler, error) {
-	m, err := newModel("ParameterSampler", append([]Option{ParameterSamplerNIter(nIter)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ParameterSampler", append([]Option{ParameterSamplerNIter(nIter)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ParameterSampler{m}, nil
+	return &ParameterSampler{m_}, nil
 }
 
 // RestoreParameterSampler makes a ParameterSampler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39609,11 +39609,11 @@ func (e *PermutationMethod) base() *Model {
 
 // NewPermutationMethod makes a PermutationMethod from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPermutationMethod(opts ...Option) (*PermutationMethod, error) {
-	m, err := newModel("PermutationMethod", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PermutationMethod", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PermutationMethod{m}, nil
+	return &PermutationMethod{m_}, nil
 }
 
 // RestorePermutationMethod makes a PermutationMethod again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39687,11 +39687,11 @@ func (e *MonteCarloMethod) base() *Model {
 
 // NewMonteCarloMethod makes a MonteCarloMethod from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMonteCarloMethod(opts ...Option) (*MonteCarloMethod, error) {
-	m, err := newModel("MonteCarloMethod", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MonteCarloMethod", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MonteCarloMethod{m}, nil
+	return &MonteCarloMethod{m_}, nil
 }
 
 // RestoreMonteCarloMethod makes a MonteCarloMethod again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39760,11 +39760,11 @@ func (e *KalmanFilter) base() *Model {
 
 // NewKalmanFilter makes a KalmanFilter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKalmanFilter(opts ...Option) (*KalmanFilter, error) {
-	m, err := newModel("KalmanFilter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KalmanFilter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KalmanFilter{m}, nil
+	return &KalmanFilter{m_}, nil
 }
 
 // RestoreKalmanFilter makes a KalmanFilter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -39976,11 +39976,11 @@ func (e *ExtendedKalmanFilter) base() *Model {
 
 // NewExtendedKalmanFilter makes a ExtendedKalmanFilter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExtendedKalmanFilter(opts ...Option) (*ExtendedKalmanFilter, error) {
-	m, err := newModel("ExtendedKalmanFilter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ExtendedKalmanFilter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ExtendedKalmanFilter{m}, nil
+	return &ExtendedKalmanFilter{m_}, nil
 }
 
 // RestoreExtendedKalmanFilter makes a ExtendedKalmanFilter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -40113,11 +40113,11 @@ func (e *UnscentedKalmanFilter) base() *Model {
 
 // NewUnscentedKalmanFilter makes a UnscentedKalmanFilter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUnscentedKalmanFilter(opts ...Option) (*UnscentedKalmanFilter, error) {
-	m, err := newModel("UnscentedKalmanFilter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("UnscentedKalmanFilter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &UnscentedKalmanFilter{m}, nil
+	return &UnscentedKalmanFilter{m_}, nil
 }
 
 // RestoreUnscentedKalmanFilter makes a UnscentedKalmanFilter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -40275,11 +40275,11 @@ func (e *UnobservedComponents) base() *Model {
 
 // NewUnobservedComponents makes a UnobservedComponents from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUnobservedComponents(endog *Matrix[float64], opts ...Option) (*UnobservedComponents, error) {
-	m, err := newModel("UnobservedComponents", append([]Option{UnobservedComponentsEndog(endog)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("UnobservedComponents", append([]Option{UnobservedComponentsEndog(endog)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &UnobservedComponents{m}, nil
+	return &UnobservedComponents{m_}, nil
 }
 
 // RestoreUnobservedComponents makes a UnobservedComponents again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -40531,11 +40531,11 @@ func (e *KaplanMeierFitter) base() *Model {
 
 // NewKaplanMeierFitter makes a KaplanMeierFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKaplanMeierFitter(opts ...Option) (*KaplanMeierFitter, error) {
-	m, err := newModel("KaplanMeierFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KaplanMeierFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KaplanMeierFitter{m}, nil
+	return &KaplanMeierFitter{m_}, nil
 }
 
 // RestoreKaplanMeierFitter makes a KaplanMeierFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -40820,11 +40820,11 @@ func (e *CoxPHFitter) base() *Model {
 
 // NewCoxPHFitter makes a CoxPHFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCoxPHFitter(opts ...Option) (*CoxPHFitter, error) {
-	m, err := newModel("CoxPHFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CoxPHFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CoxPHFitter{m}, nil
+	return &CoxPHFitter{m_}, nil
 }
 
 // RestoreCoxPHFitter makes a CoxPHFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -41302,11 +41302,11 @@ func (e *AalenJohansenFitter) base() *Model {
 
 // NewAalenJohansenFitter makes a AalenJohansenFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAalenJohansenFitter(opts ...Option) (*AalenJohansenFitter, error) {
-	m, err := newModel("AalenJohansenFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("AalenJohansenFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &AalenJohansenFitter{m}, nil
+	return &AalenJohansenFitter{m_}, nil
 }
 
 // RestoreAalenJohansenFitter makes a AalenJohansenFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -41515,11 +41515,11 @@ func (e *FineGrayFitter) base() *Model {
 
 // NewFineGrayFitter makes a FineGrayFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFineGrayFitter(opts ...Option) (*FineGrayFitter, error) {
-	m, err := newModel("FineGrayFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("FineGrayFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &FineGrayFitter{m}, nil
+	return &FineGrayFitter{m_}, nil
 }
 
 // RestoreFineGrayFitter makes a FineGrayFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -41773,11 +41773,11 @@ func (e *CauseSpecificCoxFitter) base() *Model {
 
 // NewCauseSpecificCoxFitter makes a CauseSpecificCoxFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCauseSpecificCoxFitter(opts ...Option) (*CauseSpecificCoxFitter, error) {
-	m, err := newModel("CauseSpecificCoxFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("CauseSpecificCoxFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &CauseSpecificCoxFitter{m}, nil
+	return &CauseSpecificCoxFitter{m_}, nil
 }
 
 // RestoreCauseSpecificCoxFitter makes a CauseSpecificCoxFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -41941,11 +41941,11 @@ func (e *WeibullAFTFitter) base() *Model {
 
 // NewWeibullAFTFitter makes a WeibullAFTFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewWeibullAFTFitter(opts ...Option) (*WeibullAFTFitter, error) {
-	m, err := newModel("WeibullAFTFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("WeibullAFTFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &WeibullAFTFitter{m}, nil
+	return &WeibullAFTFitter{m_}, nil
 }
 
 // RestoreWeibullAFTFitter makes a WeibullAFTFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -42202,11 +42202,11 @@ func (e *ExponentialAFTFitter) base() *Model {
 
 // NewExponentialAFTFitter makes a ExponentialAFTFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExponentialAFTFitter(opts ...Option) (*ExponentialAFTFitter, error) {
-	m, err := newModel("ExponentialAFTFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ExponentialAFTFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ExponentialAFTFitter{m}, nil
+	return &ExponentialAFTFitter{m_}, nil
 }
 
 // RestoreExponentialAFTFitter makes a ExponentialAFTFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -42463,11 +42463,11 @@ func (e *LogNormalAFTFitter) base() *Model {
 
 // NewLogNormalAFTFitter makes a LogNormalAFTFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLogNormalAFTFitter(opts ...Option) (*LogNormalAFTFitter, error) {
-	m, err := newModel("LogNormalAFTFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LogNormalAFTFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LogNormalAFTFitter{m}, nil
+	return &LogNormalAFTFitter{m_}, nil
 }
 
 // RestoreLogNormalAFTFitter makes a LogNormalAFTFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -42724,11 +42724,11 @@ func (e *LogLogisticAFTFitter) base() *Model {
 
 // NewLogLogisticAFTFitter makes a LogLogisticAFTFitter from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLogLogisticAFTFitter(opts ...Option) (*LogLogisticAFTFitter, error) {
-	m, err := newModel("LogLogisticAFTFitter", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LogLogisticAFTFitter", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LogLogisticAFTFitter{m}, nil
+	return &LogLogisticAFTFitter{m_}, nil
 }
 
 // RestoreLogLogisticAFTFitter makes a LogLogisticAFTFitter again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -42985,11 +42985,11 @@ func (e *RandomSurvivalForest) base() *Model {
 
 // NewRandomSurvivalForest makes a RandomSurvivalForest from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomSurvivalForest(opts ...Option) (*RandomSurvivalForest, error) {
-	m, err := newModel("RandomSurvivalForest", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RandomSurvivalForest", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RandomSurvivalForest{m}, nil
+	return &RandomSurvivalForest{m_}, nil
 }
 
 // RestoreRandomSurvivalForest makes a RandomSurvivalForest again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -43197,11 +43197,11 @@ func (e *DecisionTreeClassifier) base() *Model {
 
 // NewDecisionTreeClassifier makes a DecisionTreeClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDecisionTreeClassifier(opts ...Option) (*DecisionTreeClassifier, error) {
-	m, err := newModel("DecisionTreeClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DecisionTreeClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DecisionTreeClassifier{m}, nil
+	return &DecisionTreeClassifier{m_}, nil
 }
 
 // RestoreDecisionTreeClassifier makes a DecisionTreeClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -43473,11 +43473,11 @@ func (e *DecisionTreeRegressor) base() *Model {
 
 // NewDecisionTreeRegressor makes a DecisionTreeRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDecisionTreeRegressor(opts ...Option) (*DecisionTreeRegressor, error) {
-	m, err := newModel("DecisionTreeRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DecisionTreeRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DecisionTreeRegressor{m}, nil
+	return &DecisionTreeRegressor{m_}, nil
 }
 
 // RestoreDecisionTreeRegressor makes a DecisionTreeRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -43732,11 +43732,11 @@ func (e *RandomTreesEmbedding) base() *Model {
 
 // NewRandomTreesEmbedding makes a RandomTreesEmbedding from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomTreesEmbedding(opts ...Option) (*RandomTreesEmbedding, error) {
-	m, err := newModel("RandomTreesEmbedding", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RandomTreesEmbedding", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RandomTreesEmbedding{m}, nil
+	return &RandomTreesEmbedding{m_}, nil
 }
 
 // RestoreRandomTreesEmbedding makes a RandomTreesEmbedding again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -43922,11 +43922,11 @@ func (e *TSNE) base() *Model {
 
 // NewTSNE makes a TSNE from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTSNE(opts ...Option) (*TSNE, error) {
-	m, err := newModel("TSNE", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("TSNE", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &TSNE{m}, nil
+	return &TSNE{m_}, nil
 }
 
 // RestoreTSNE makes a TSNE again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -44089,11 +44089,11 @@ func (e *MiniBatchKMeans) base() *Model {
 
 // NewMiniBatchKMeans makes a MiniBatchKMeans from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMiniBatchKMeans(opts ...Option) (*MiniBatchKMeans, error) {
-	m, err := newModel("MiniBatchKMeans", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MiniBatchKMeans", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MiniBatchKMeans{m}, nil
+	return &MiniBatchKMeans{m_}, nil
 }
 
 // RestoreMiniBatchKMeans makes a MiniBatchKMeans again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -44351,11 +44351,11 @@ func (e *BisectingKMeans) base() *Model {
 
 // NewBisectingKMeans makes a BisectingKMeans from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBisectingKMeans(opts ...Option) (*BisectingKMeans, error) {
-	m, err := newModel("BisectingKMeans", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("BisectingKMeans", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &BisectingKMeans{m}, nil
+	return &BisectingKMeans{m_}, nil
 }
 
 // RestoreBisectingKMeans makes a BisectingKMeans again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -44570,11 +44570,11 @@ func (e *MeanShift) base() *Model {
 
 // NewMeanShift makes a MeanShift from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMeanShift(opts ...Option) (*MeanShift, error) {
-	m, err := newModel("MeanShift", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MeanShift", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MeanShift{m}, nil
+	return &MeanShift{m_}, nil
 }
 
 // RestoreMeanShift makes a MeanShift again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -44738,11 +44738,11 @@ func (e *OPTICS) base() *Model {
 
 // NewOPTICS makes a OPTICS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOPTICS(opts ...Option) (*OPTICS, error) {
-	m, err := newModel("OPTICS", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OPTICS", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OPTICS{m}, nil
+	return &OPTICS{m_}, nil
 }
 
 // RestoreOPTICS makes a OPTICS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -44945,11 +44945,11 @@ func (e *AffinityPropagation) base() *Model {
 
 // NewAffinityPropagation makes a AffinityPropagation from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAffinityPropagation(opts ...Option) (*AffinityPropagation, error) {
-	m, err := newModel("AffinityPropagation", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("AffinityPropagation", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &AffinityPropagation{m}, nil
+	return &AffinityPropagation{m_}, nil
 }
 
 // RestoreAffinityPropagation makes a AffinityPropagation again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -45118,11 +45118,11 @@ func (e *BayesianGaussianMixture) base() *Model {
 
 // NewBayesianGaussianMixture makes a BayesianGaussianMixture from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBayesianGaussianMixture(opts ...Option) (*BayesianGaussianMixture, error) {
-	m, err := newModel("BayesianGaussianMixture", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("BayesianGaussianMixture", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &BayesianGaussianMixture{m}, nil
+	return &BayesianGaussianMixture{m_}, nil
 }
 
 // RestoreBayesianGaussianMixture makes a BayesianGaussianMixture again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -45430,11 +45430,11 @@ func (e *Harmony) base() *Model {
 
 // NewHarmony makes a Harmony from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHarmony(opts ...Option) (*Harmony, error) {
-	m, err := newModel("Harmony", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Harmony", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Harmony{m}, nil
+	return &Harmony{m_}, nil
 }
 
 // RestoreHarmony makes a Harmony again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -45622,11 +45622,11 @@ func (e *SelfOrganizingMap) base() *Model {
 
 // NewSelfOrganizingMap makes a SelfOrganizingMap from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSelfOrganizingMap(opts ...Option) (*SelfOrganizingMap, error) {
-	m, err := newModel("SelfOrganizingMap", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SelfOrganizingMap", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SelfOrganizingMap{m}, nil
+	return &SelfOrganizingMap{m_}, nil
 }
 
 // RestoreSelfOrganizingMap makes a SelfOrganizingMap again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -45850,11 +45850,11 @@ func (e *FlowSOM) base() *Model {
 
 // NewFlowSOM makes a FlowSOM from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFlowSOM(opts ...Option) (*FlowSOM, error) {
-	m, err := newModel("FlowSOM", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("FlowSOM", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &FlowSOM{m}, nil
+	return &FlowSOM{m_}, nil
 }
 
 // RestoreFlowSOM makes a FlowSOM again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -46133,11 +46133,11 @@ func (e *IncrementalPCA) base() *Model {
 
 // NewIncrementalPCA makes a IncrementalPCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIncrementalPCA(opts ...Option) (*IncrementalPCA, error) {
-	m, err := newModel("IncrementalPCA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("IncrementalPCA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &IncrementalPCA{m}, nil
+	return &IncrementalPCA{m_}, nil
 }
 
 // RestoreIncrementalPCA makes a IncrementalPCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -46347,11 +46347,11 @@ func (e *NMF) base() *Model {
 
 // NewNMF makes a NMF from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNMF(opts ...Option) (*NMF, error) {
-	m, err := newModel("NMF", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("NMF", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &NMF{m}, nil
+	return &NMF{m_}, nil
 }
 
 // RestoreNMF makes a NMF again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -46608,11 +46608,11 @@ func (e *GaussianRandomProjection) base() *Model {
 
 // NewGaussianRandomProjection makes a GaussianRandomProjection from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianRandomProjection(opts ...Option) (*GaussianRandomProjection, error) {
-	m, err := newModel("GaussianRandomProjection", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GaussianRandomProjection", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GaussianRandomProjection{m}, nil
+	return &GaussianRandomProjection{m_}, nil
 }
 
 // RestoreGaussianRandomProjection makes a GaussianRandomProjection again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -46774,11 +46774,11 @@ func (e *SparseRandomProjection) base() *Model {
 
 // NewSparseRandomProjection makes a SparseRandomProjection from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSparseRandomProjection(opts ...Option) (*SparseRandomProjection, error) {
-	m, err := newModel("SparseRandomProjection", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SparseRandomProjection", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SparseRandomProjection{m}, nil
+	return &SparseRandomProjection{m_}, nil
 }
 
 // RestoreSparseRandomProjection makes a SparseRandomProjection again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -46955,11 +46955,11 @@ func (e *FastICA) base() *Model {
 
 // NewFastICA makes a FastICA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFastICA(opts ...Option) (*FastICA, error) {
-	m, err := newModel("FastICA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("FastICA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &FastICA{m}, nil
+	return &FastICA{m_}, nil
 }
 
 // RestoreFastICA makes a FastICA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -47186,11 +47186,11 @@ func (e *FactorAnalysis) base() *Model {
 
 // NewFactorAnalysis makes a FactorAnalysis from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFactorAnalysis(opts ...Option) (*FactorAnalysis, error) {
-	m, err := newModel("FactorAnalysis", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("FactorAnalysis", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &FactorAnalysis{m}, nil
+	return &FactorAnalysis{m_}, nil
 }
 
 // RestoreFactorAnalysis makes a FactorAnalysis again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -47428,11 +47428,11 @@ func (e *DictionaryLearning) base() *Model {
 
 // NewDictionaryLearning makes a DictionaryLearning from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDictionaryLearning(opts ...Option) (*DictionaryLearning, error) {
-	m, err := newModel("DictionaryLearning", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("DictionaryLearning", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &DictionaryLearning{m}, nil
+	return &DictionaryLearning{m_}, nil
 }
 
 // RestoreDictionaryLearning makes a DictionaryLearning again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -47694,11 +47694,11 @@ func (e *MiniBatchDictionaryLearning) base() *Model {
 
 // NewMiniBatchDictionaryLearning makes a MiniBatchDictionaryLearning from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMiniBatchDictionaryLearning(opts ...Option) (*MiniBatchDictionaryLearning, error) {
-	m, err := newModel("MiniBatchDictionaryLearning", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MiniBatchDictionaryLearning", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MiniBatchDictionaryLearning{m}, nil
+	return &MiniBatchDictionaryLearning{m_}, nil
 }
 
 // RestoreMiniBatchDictionaryLearning makes a MiniBatchDictionaryLearning again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -47970,11 +47970,11 @@ func (e *SparseCoder) base() *Model {
 
 // NewSparseCoder makes a SparseCoder from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSparseCoder(dictionary *Matrix[float64], opts ...Option) (*SparseCoder, error) {
-	m, err := newModel("SparseCoder", append([]Option{SparseCoderDictionary(dictionary)}, opts...))
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SparseCoder", append([]Option{SparseCoderDictionary(dictionary)}, opts...))
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SparseCoder{m}, nil
+	return &SparseCoder{m_}, nil
 }
 
 // RestoreSparseCoder makes a SparseCoder again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -48144,11 +48144,11 @@ func (e *SparsePCA) base() *Model {
 
 // NewSparsePCA makes a SparsePCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSparsePCA(opts ...Option) (*SparsePCA, error) {
-	m, err := newModel("SparsePCA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SparsePCA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SparsePCA{m}, nil
+	return &SparsePCA{m_}, nil
 }
 
 // RestoreSparsePCA makes a SparsePCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -48375,11 +48375,11 @@ func (e *MiniBatchSparsePCA) base() *Model {
 
 // NewMiniBatchSparsePCA makes a MiniBatchSparsePCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMiniBatchSparsePCA(opts ...Option) (*MiniBatchSparsePCA, error) {
-	m, err := newModel("MiniBatchSparsePCA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MiniBatchSparsePCA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MiniBatchSparsePCA{m}, nil
+	return &MiniBatchSparsePCA{m_}, nil
 }
 
 // RestoreMiniBatchSparsePCA makes a MiniBatchSparsePCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -48606,11 +48606,11 @@ func (e *MinCovDet) base() *Model {
 
 // NewMinCovDet makes a MinCovDet from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMinCovDet(opts ...Option) (*MinCovDet, error) {
-	m, err := newModel("MinCovDet", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MinCovDet", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MinCovDet{m}, nil
+	return &MinCovDet{m_}, nil
 }
 
 // RestoreMinCovDet makes a MinCovDet again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -48767,11 +48767,11 @@ func (e *EllipticEnvelope) base() *Model {
 
 // NewEllipticEnvelope makes a EllipticEnvelope from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewEllipticEnvelope(opts ...Option) (*EllipticEnvelope, error) {
-	m, err := newModel("EllipticEnvelope", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("EllipticEnvelope", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &EllipticEnvelope{m}, nil
+	return &EllipticEnvelope{m_}, nil
 }
 
 // RestoreEllipticEnvelope makes a EllipticEnvelope again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -48982,11 +48982,11 @@ func (e *LatentDirichletAllocation) base() *Model {
 
 // NewLatentDirichletAllocation makes a LatentDirichletAllocation from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLatentDirichletAllocation(opts ...Option) (*LatentDirichletAllocation, error) {
-	m, err := newModel("LatentDirichletAllocation", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LatentDirichletAllocation", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LatentDirichletAllocation{m}, nil
+	return &LatentDirichletAllocation{m_}, nil
 }
 
 // RestoreLatentDirichletAllocation makes a LatentDirichletAllocation again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -49269,11 +49269,11 @@ func (e *Isomap) base() *Model {
 
 // NewIsomap makes a Isomap from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIsomap(opts ...Option) (*Isomap, error) {
-	m, err := newModel("Isomap", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Isomap", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Isomap{m}, nil
+	return &Isomap{m_}, nil
 }
 
 // RestoreIsomap makes a Isomap again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -49486,11 +49486,11 @@ func (e *LocallyLinearEmbedding) base() *Model {
 
 // NewLocallyLinearEmbedding makes a LocallyLinearEmbedding from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLocallyLinearEmbedding(opts ...Option) (*LocallyLinearEmbedding, error) {
-	m, err := newModel("LocallyLinearEmbedding", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LocallyLinearEmbedding", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LocallyLinearEmbedding{m}, nil
+	return &LocallyLinearEmbedding{m_}, nil
 }
 
 // RestoreLocallyLinearEmbedding makes a LocallyLinearEmbedding again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -49681,11 +49681,11 @@ func (e *MDS) base() *Model {
 
 // NewMDS makes a MDS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMDS(opts ...Option) (*MDS, error) {
-	m, err := newModel("MDS", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("MDS", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &MDS{m}, nil
+	return &MDS{m_}, nil
 }
 
 // RestoreMDS makes a MDS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -49878,11 +49878,11 @@ func (e *ClassicalMDS) base() *Model {
 
 // NewClassicalMDS makes a ClassicalMDS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewClassicalMDS(opts ...Option) (*ClassicalMDS, error) {
-	m, err := newModel("ClassicalMDS", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ClassicalMDS", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ClassicalMDS{m}, nil
+	return &ClassicalMDS{m_}, nil
 }
 
 // RestoreClassicalMDS makes a ClassicalMDS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -49995,11 +49995,11 @@ func (e *AlternatingLeastSquares) base() *Model {
 
 // NewAlternatingLeastSquares makes a AlternatingLeastSquares from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAlternatingLeastSquares(opts ...Option) (*AlternatingLeastSquares, error) {
-	m, err := newModel("AlternatingLeastSquares", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("AlternatingLeastSquares", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &AlternatingLeastSquares{m}, nil
+	return &AlternatingLeastSquares{m_}, nil
 }
 
 // RestoreAlternatingLeastSquares makes a AlternatingLeastSquares again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -50185,11 +50185,11 @@ func (e *PoissonRegressor) base() *Model {
 
 // NewPoissonRegressor makes a PoissonRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPoissonRegressor(opts ...Option) (*PoissonRegressor, error) {
-	m, err := newModel("PoissonRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PoissonRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PoissonRegressor{m}, nil
+	return &PoissonRegressor{m_}, nil
 }
 
 // RestorePoissonRegressor makes a PoissonRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -50329,11 +50329,11 @@ func (e *GammaRegressor) base() *Model {
 
 // NewGammaRegressor makes a GammaRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGammaRegressor(opts ...Option) (*GammaRegressor, error) {
-	m, err := newModel("GammaRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("GammaRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &GammaRegressor{m}, nil
+	return &GammaRegressor{m_}, nil
 }
 
 // RestoreGammaRegressor makes a GammaRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -50473,11 +50473,11 @@ func (e *TweedieRegressor) base() *Model {
 
 // NewTweedieRegressor makes a TweedieRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTweedieRegressor(opts ...Option) (*TweedieRegressor, error) {
-	m, err := newModel("TweedieRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("TweedieRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &TweedieRegressor{m}, nil
+	return &TweedieRegressor{m_}, nil
 }
 
 // RestoreTweedieRegressor makes a TweedieRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -50627,11 +50627,11 @@ func (e *HuberRegressor) base() *Model {
 
 // NewHuberRegressor makes a HuberRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHuberRegressor(opts ...Option) (*HuberRegressor, error) {
-	m, err := newModel("HuberRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("HuberRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &HuberRegressor{m}, nil
+	return &HuberRegressor{m_}, nil
 }
 
 // RestoreHuberRegressor makes a HuberRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -50776,11 +50776,11 @@ func (e *BayesianRidge) base() *Model {
 
 // NewBayesianRidge makes a BayesianRidge from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBayesianRidge(opts ...Option) (*BayesianRidge, error) {
-	m, err := newModel("BayesianRidge", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("BayesianRidge", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &BayesianRidge{m}, nil
+	return &BayesianRidge{m_}, nil
 }
 
 // RestoreBayesianRidge makes a BayesianRidge again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -50970,11 +50970,11 @@ func (e *ARDRegression) base() *Model {
 
 // NewARDRegression makes a ARDRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewARDRegression(opts ...Option) (*ARDRegression, error) {
-	m, err := newModel("ARDRegression", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ARDRegression", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ARDRegression{m}, nil
+	return &ARDRegression{m_}, nil
 }
 
 // RestoreARDRegression makes a ARDRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -51154,11 +51154,11 @@ func (e *Lars) base() *Model {
 
 // NewLars makes a Lars from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLars(opts ...Option) (*Lars, error) {
-	m, err := newModel("Lars", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("Lars", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &Lars{m}, nil
+	return &Lars{m_}, nil
 }
 
 // RestoreLars makes a Lars again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -51328,11 +51328,11 @@ func (e *LassoLars) base() *Model {
 
 // NewLassoLars makes a LassoLars from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLassoLars(opts ...Option) (*LassoLars, error) {
-	m, err := newModel("LassoLars", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LassoLars", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LassoLars{m}, nil
+	return &LassoLars{m_}, nil
 }
 
 // RestoreLassoLars makes a LassoLars again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -51512,11 +51512,11 @@ func (e *QuantileRegressor) base() *Model {
 
 // NewQuantileRegressor makes a QuantileRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewQuantileRegressor(opts ...Option) (*QuantileRegressor, error) {
-	m, err := newModel("QuantileRegressor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("QuantileRegressor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &QuantileRegressor{m}, nil
+	return &QuantileRegressor{m_}, nil
 }
 
 // RestoreQuantileRegressor makes a QuantileRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -51656,11 +51656,11 @@ func (e *RidgeClassifier) base() *Model {
 
 // NewRidgeClassifier makes a RidgeClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRidgeClassifier(opts ...Option) (*RidgeClassifier, error) {
-	m, err := newModel("RidgeClassifier", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RidgeClassifier", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RidgeClassifier{m}, nil
+	return &RidgeClassifier{m_}, nil
 }
 
 // RestoreRidgeClassifier makes a RidgeClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -51827,11 +51827,11 @@ func (e *RidgeCV) base() *Model {
 
 // NewRidgeCV makes a RidgeCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRidgeCV(opts ...Option) (*RidgeCV, error) {
-	m, err := newModel("RidgeCV", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("RidgeCV", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &RidgeCV{m}, nil
+	return &RidgeCV{m_}, nil
 }
 
 // RestoreRidgeCV makes a RidgeCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -51996,11 +51996,11 @@ func (e *LassoCV) base() *Model {
 
 // NewLassoCV makes a LassoCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLassoCV(opts ...Option) (*LassoCV, error) {
-	m, err := newModel("LassoCV", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LassoCV", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LassoCV{m}, nil
+	return &LassoCV{m_}, nil
 }
 
 // RestoreLassoCV makes a LassoCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -52205,11 +52205,11 @@ func (e *ElasticNetCV) base() *Model {
 
 // NewElasticNetCV makes a ElasticNetCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewElasticNetCV(opts ...Option) (*ElasticNetCV, error) {
-	m, err := newModel("ElasticNetCV", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("ElasticNetCV", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &ElasticNetCV{m}, nil
+	return &ElasticNetCV{m_}, nil
 }
 
 // RestoreElasticNetCV makes a ElasticNetCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -52424,11 +52424,11 @@ func (e *LogisticRegressionCV) base() *Model {
 
 // NewLogisticRegressionCV makes a LogisticRegressionCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLogisticRegressionCV(opts ...Option) (*LogisticRegressionCV, error) {
-	m, err := newModel("LogisticRegressionCV", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LogisticRegressionCV", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LogisticRegressionCV{m}, nil
+	return &LogisticRegressionCV{m_}, nil
 }
 
 // RestoreLogisticRegressionCV makes a LogisticRegressionCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -52676,11 +52676,11 @@ func (e *IsotonicRegression) base() *Model {
 
 // NewIsotonicRegression makes a IsotonicRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIsotonicRegression(opts ...Option) (*IsotonicRegression, error) {
-	m, err := newModel("IsotonicRegression", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("IsotonicRegression", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &IsotonicRegression{m}, nil
+	return &IsotonicRegression{m_}, nil
 }
 
 // RestoreIsotonicRegression makes a IsotonicRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -52837,11 +52837,11 @@ func (e *NearestCentroid) base() *Model {
 
 // NewNearestCentroid makes a NearestCentroid from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNearestCentroid(opts ...Option) (*NearestCentroid, error) {
-	m, err := newModel("NearestCentroid", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("NearestCentroid", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &NearestCentroid{m}, nil
+	return &NearestCentroid{m_}, nil
 }
 
 // RestoreNearestCentroid makes a NearestCentroid again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -52984,11 +52984,11 @@ func (e *LocalOutlierFactor) base() *Model {
 
 // NewLocalOutlierFactor makes a LocalOutlierFactor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLocalOutlierFactor(opts ...Option) (*LocalOutlierFactor, error) {
-	m, err := newModel("LocalOutlierFactor", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LocalOutlierFactor", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LocalOutlierFactor{m}, nil
+	return &LocalOutlierFactor{m_}, nil
 }
 
 // RestoreLocalOutlierFactor makes a LocalOutlierFactor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -53164,11 +53164,11 @@ func (e *OneClassSVM) base() *Model {
 
 // NewOneClassSVM makes a OneClassSVM from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOneClassSVM(opts ...Option) (*OneClassSVM, error) {
-	m, err := newModel("OneClassSVM", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("OneClassSVM", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &OneClassSVM{m}, nil
+	return &OneClassSVM{m_}, nil
 }
 
 // RestoreOneClassSVM makes a OneClassSVM again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -53359,11 +53359,11 @@ func (e *KernelPCA) base() *Model {
 
 // NewKernelPCA makes a KernelPCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKernelPCA(opts ...Option) (*KernelPCA, error) {
-	m, err := newModel("KernelPCA", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KernelPCA", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KernelPCA{m}, nil
+	return &KernelPCA{m_}, nil
 }
 
 // RestoreKernelPCA makes a KernelPCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -53562,11 +53562,11 @@ func (e *PolynomialCountSketch) base() *Model {
 
 // NewPolynomialCountSketch makes a PolynomialCountSketch from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPolynomialCountSketch(opts ...Option) (*PolynomialCountSketch, error) {
-	m, err := newModel("PolynomialCountSketch", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("PolynomialCountSketch", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &PolynomialCountSketch{m}, nil
+	return &PolynomialCountSketch{m_}, nil
 }
 
 // RestorePolynomialCountSketch makes a PolynomialCountSketch again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -53680,11 +53680,11 @@ func (e *AdditiveChi2Sampler) base() *Model {
 
 // NewAdditiveChi2Sampler makes a AdditiveChi2Sampler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdditiveChi2Sampler(opts ...Option) (*AdditiveChi2Sampler, error) {
-	m, err := newModel("AdditiveChi2Sampler", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("AdditiveChi2Sampler", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &AdditiveChi2Sampler{m}, nil
+	return &AdditiveChi2Sampler{m_}, nil
 }
 
 // RestoreAdditiveChi2Sampler makes a AdditiveChi2Sampler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -53793,11 +53793,11 @@ func (e *SkewedChi2Sampler) base() *Model {
 
 // NewSkewedChi2Sampler makes a SkewedChi2Sampler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSkewedChi2Sampler(opts ...Option) (*SkewedChi2Sampler, error) {
-	m, err := newModel("SkewedChi2Sampler", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SkewedChi2Sampler", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SkewedChi2Sampler{m}, nil
+	return &SkewedChi2Sampler{m_}, nil
 }
 
 // RestoreSkewedChi2Sampler makes a SkewedChi2Sampler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -53921,11 +53921,11 @@ func (e *LabelPropagation) base() *Model {
 
 // NewLabelPropagation makes a LabelPropagation from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLabelPropagation(opts ...Option) (*LabelPropagation, error) {
-	m, err := newModel("LabelPropagation", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LabelPropagation", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LabelPropagation{m}, nil
+	return &LabelPropagation{m_}, nil
 }
 
 // RestoreLabelPropagation makes a LabelPropagation again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -54087,11 +54087,11 @@ func (e *LabelSpreading) base() *Model {
 
 // NewLabelSpreading makes a LabelSpreading from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLabelSpreading(opts ...Option) (*LabelSpreading, error) {
-	m, err := newModel("LabelSpreading", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("LabelSpreading", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &LabelSpreading{m}, nil
+	return &LabelSpreading{m_}, nil
 }
 
 // RestoreLabelSpreading makes a LabelSpreading again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -54258,11 +54258,11 @@ func (e *KNNImputer) base() *Model {
 
 // NewKNNImputer makes a KNNImputer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKNNImputer(opts ...Option) (*KNNImputer, error) {
-	m, err := newModel("KNNImputer", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("KNNImputer", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &KNNImputer{m}, nil
+	return &KNNImputer{m_}, nil
 }
 
 // RestoreKNNImputer makes a KNNImputer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
@@ -54381,11 +54381,11 @@ func (e *SVGP) base() *Model {
 
 // NewSVGP makes a SVGP from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSVGP(opts ...Option) (*SVGP, error) {
-	m, err := newModel("SVGP", opts)
-	if err != nil {
-		return nil, err
+	m_, err_ := newModel("SVGP", opts)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &SVGP{m}, nil
+	return &SVGP{m_}, nil
 }
 
 // RestoreSVGP makes a SVGP again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.

@@ -5841,9 +5841,9 @@ var fnLowbitPack = &function{path: "lowbit.pack", lists: true}
 // Its options: LowbitPackFmt, LowbitPackDevice.
 // It returns the function's outputs by name: weights (data). A list output's items are Items(name).
 func LowbitPack(weights []NamedArray, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 1)
-	arrays = appendNamed(arrays, "weights", weights, rankAsGiven)
-	return fnLowbitPack.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendNamed(arrays_, "weights", weights, rankAsGiven)
+	return fnLowbitPack.call(arrays_, opts)
 }
 
 // LowbitPackFmt sets fmt: The target format. One of 'float32', 'bfloat16', 'int8'. Required.
@@ -5868,9 +5868,9 @@ var fnLowbitUnpack = &function{path: "lowbit.unpack", lists: true}
 // Its options: LowbitUnpackWhat, LowbitUnpackDevice.
 // It returns the function's outputs by name: weights (data), format (data). A list output's items are Items(name).
 func LowbitUnpack(weights []NamedArray, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 1)
-	arrays = appendNamed(arrays, "weights", weights, rankAsGiven)
-	return fnLowbitUnpack.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendNamed(arrays_, "weights", weights, rankAsGiven)
+	return fnLowbitUnpack.call(arrays_, opts)
 }
 
 // LowbitUnpackWhat sets what: A name for error messages (Python reads none here). Default: 'weights'.
@@ -5895,9 +5895,9 @@ var fnLowbitMaterialize = &function{path: "lowbit.materialize", lists: true}
 // Its options: LowbitMaterializeWhat, LowbitMaterializeDevice.
 // It returns the function's outputs by name: weights (data), format (data). A list output's items are Items(name).
 func LowbitMaterialize(weights []NamedArray, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 1)
-	arrays = appendNamed(arrays, "weights", weights, rankAsGiven)
-	return fnLowbitMaterialize.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendNamed(arrays_, "weights", weights, rankAsGiven)
+	return fnLowbitMaterialize.call(arrays_, opts)
 }
 
 // LowbitMaterializeWhat sets what: A name for error messages (Python reads none here). Default: 'weights'.
@@ -5921,9 +5921,9 @@ var fnLowbitFormatOf = &function{path: "lowbit.format_of"}
 // Its arrays: weights (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/BF16/I8).
 // It returns the function's outputs by name: format (data).
 func LowbitFormatOf(weights []NamedArray, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 1)
-	arrays = appendNamed(arrays, "weights", weights, rankAsGiven)
-	return fnLowbitFormatOf.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendNamed(arrays_, "weights", weights, rankAsGiven)
+	return fnLowbitFormatOf.call(arrays_, opts)
 }
 
 var fnLowbitIsPacked = &function{path: "lowbit.is_packed"}
@@ -10859,10 +10859,10 @@ var fnModelSelectionTrainTestSplit = &function{path: "model_selection.train_test
 // Its options: ModelSelectionTrainTestSplitTestSize, ModelSelectionTrainTestSplitTrainSize, ModelSelectionTrainTestSplitRandomState, ModelSelectionTrainTestSplitShuffle, ModelSelectionTrainTestSplitDevice.
 // It returns the function's outputs by name: train (data), test (data). A list output's items are Items(name).
 func ModelSelectionTrainTestSplit(arrays []Array, stratify Array, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 2)
-	arrays = appendList(arrays, "arrays", arrays, rank1or2)
-	arrays = append(arrays, fnArray{"stratify", stratify, 1})
-	return fnModelSelectionTrainTestSplit.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 2)
+	arrays_ = appendList(arrays_, "arrays", arrays, rank1or2)
+	arrays_ = append(arrays_, fnArray{"stratify", stratify, 1})
+	return fnModelSelectionTrainTestSplit.call(arrays_, opts)
 }
 
 // ModelSelectionTrainTestSplitTestSize sets test_size (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None. Default: None.
@@ -11184,10 +11184,10 @@ var fnNeuralopsMpnn = &function{path: "neuralops.mpnn"}
 // Its options: NeuralopsMpnnSteps, NeuralopsMpnnProcessingSteps, NeuralopsMpnnAggr, NeuralopsMpnnDevice.
 // It returns the function's outputs by name: y (data).
 func NeuralopsMpnn(graph []NamedArray, params []NamedArray, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 2)
-	arrays = appendNamed(arrays, "graph", graph, rankAsGiven)
-	arrays = appendNamed(arrays, "params", params, rankAsGiven)
-	return fnNeuralopsMpnn.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 2)
+	arrays_ = appendNamed(arrays_, "graph", graph, rankAsGiven)
+	arrays_ = appendNamed(arrays_, "params", params, rankAsGiven)
+	return fnNeuralopsMpnn.call(arrays_, opts)
 }
 
 // NeuralopsMpnnSteps sets steps: Message-passing steps (at least 0). Default: 3.
@@ -11222,11 +11222,11 @@ var fnNeuralopsMpnnBackward = &function{path: "neuralops.mpnn_backward", lists: 
 // Its options: NeuralopsMpnnBackwardSteps, NeuralopsMpnnBackwardProcessingSteps, NeuralopsMpnnBackwardAggr, NeuralopsMpnnBackwardDevice.
 // It returns the function's outputs by name: grads (data). A list output's items are Items(name).
 func NeuralopsMpnnBackward(gradOut Array, graph []NamedArray, params []NamedArray, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 3)
-	arrays = append(arrays, fnArray{"grad_out", gradOut, rankAsGiven})
-	arrays = appendNamed(arrays, "graph", graph, rankAsGiven)
-	arrays = appendNamed(arrays, "params", params, rankAsGiven)
-	return fnNeuralopsMpnnBackward.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"grad_out", gradOut, rankAsGiven})
+	arrays_ = appendNamed(arrays_, "graph", graph, rankAsGiven)
+	arrays_ = appendNamed(arrays_, "params", params, rankAsGiven)
+	return fnNeuralopsMpnnBackward.call(arrays_, opts)
 }
 
 // NeuralopsMpnnBackwardSteps sets steps: Message-passing steps. Default: 3.
@@ -11341,14 +11341,14 @@ var fnNeuralopsDeeponet = &function{path: "neuralops.deeponet"}
 // Its options: NeuralopsDeeponetBias, NeuralopsDeeponetActivation, NeuralopsDeeponetDevice.
 // It returns the function's outputs by name: out (data).
 func NeuralopsDeeponet(u Array, y Array, branchWeights []Array, branchBiases []Array, trunkWeights []Array, trunkBiases []Array, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 6)
-	arrays = append(arrays, fnArray{"u", u, rankAsGiven})
-	arrays = append(arrays, fnArray{"y", y, rankAsGiven})
-	arrays = appendList(arrays, "branch_weights", branchWeights, rankAsGiven)
-	arrays = appendList(arrays, "branch_biases", branchBiases, rankAsGiven)
-	arrays = appendList(arrays, "trunk_weights", trunkWeights, rankAsGiven)
-	arrays = appendList(arrays, "trunk_biases", trunkBiases, rankAsGiven)
-	return fnNeuralopsDeeponet.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"u", u, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"y", y, rankAsGiven})
+	arrays_ = appendList(arrays_, "branch_weights", branchWeights, rankAsGiven)
+	arrays_ = appendList(arrays_, "branch_biases", branchBiases, rankAsGiven)
+	arrays_ = appendList(arrays_, "trunk_weights", trunkWeights, rankAsGiven)
+	arrays_ = appendList(arrays_, "trunk_biases", trunkBiases, rankAsGiven)
+	return fnNeuralopsDeeponet.call(arrays_, opts)
 }
 
 // NeuralopsDeeponetBias sets bias (int|float: give a Value, such as Int, Float, Str, Dict or None): The output's scalar bias (finite). Default: 0.0.
@@ -11378,15 +11378,15 @@ var fnNeuralopsDeeponetBackward = &function{path: "neuralops.deeponet_backward",
 // Its options: NeuralopsDeeponetBackwardBias, NeuralopsDeeponetBackwardActivation, NeuralopsDeeponetBackwardDevice.
 // It returns the function's outputs by name: branch_weights (data), branch_biases (data), trunk_weights (data), trunk_biases (data), grad_bias (data). A list output's items are Items(name).
 func NeuralopsDeeponetBackward(gradOut Array, u Array, y Array, branchWeights []Array, branchBiases []Array, trunkWeights []Array, trunkBiases []Array, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 7)
-	arrays = append(arrays, fnArray{"grad_out", gradOut, rankAsGiven})
-	arrays = append(arrays, fnArray{"u", u, rankAsGiven})
-	arrays = append(arrays, fnArray{"y", y, rankAsGiven})
-	arrays = appendList(arrays, "branch_weights", branchWeights, rankAsGiven)
-	arrays = appendList(arrays, "branch_biases", branchBiases, rankAsGiven)
-	arrays = appendList(arrays, "trunk_weights", trunkWeights, rankAsGiven)
-	arrays = appendList(arrays, "trunk_biases", trunkBiases, rankAsGiven)
-	return fnNeuralopsDeeponetBackward.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 7)
+	arrays_ = append(arrays_, fnArray{"grad_out", gradOut, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"u", u, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"y", y, rankAsGiven})
+	arrays_ = appendList(arrays_, "branch_weights", branchWeights, rankAsGiven)
+	arrays_ = appendList(arrays_, "branch_biases", branchBiases, rankAsGiven)
+	arrays_ = appendList(arrays_, "trunk_weights", trunkWeights, rankAsGiven)
+	arrays_ = appendList(arrays_, "trunk_biases", trunkBiases, rankAsGiven)
+	return fnNeuralopsDeeponetBackward.call(arrays_, opts)
 }
 
 // NeuralopsDeeponetBackwardBias sets bias (int|float: give a Value, such as Int, Float, Str, Dict or None): The output's scalar bias. Default: 0.0.
@@ -13207,9 +13207,9 @@ var fnResampleBootstrap = &function{path: "resample.bootstrap"}
 // Its options: ResampleBootstrapStatistic, ResampleBootstrapNResamples, ResampleBootstrapConfidenceLevel, ResampleBootstrapMethod, ResampleBootstrapAlternative, ResampleBootstrapRandomState, ResampleBootstrapQOrProp, ResampleBootstrapRFirst, ResampleBootstrapNumericMode, ResampleBootstrapPaired, ResampleBootstrapDevice.
 // It returns the function's outputs by name: point_estimate (scalar), distribution (array), sorted_distribution (array), standard_error (scalar), confidence_interval (array), order_low (scalar), order_high (scalar).
 func ResampleBootstrap(data []Array, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 1)
-	arrays = appendList(arrays, "data", data, rank1or2)
-	return fnResampleBootstrap.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "data", data, rank1or2)
+	return fnResampleBootstrap.call(arrays_, opts)
 }
 
 // ResampleBootstrapStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): A name of STATISTICS or its code (an unknown code is the table's refusal). One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Default: 'mean'.
@@ -13457,9 +13457,9 @@ var fnResampleResample = &function{path: "resample.resample", lists: true}
 // Its options: ResampleResampleReplace, ResampleResampleNSamples, ResampleResampleRandomState, ResampleResampleStratify, ResampleResampleSampleWeight, ResampleResampleNumericMode, ResampleResampleDevice.
 // It returns the function's outputs by name: resampled (data). A list output's items are Items(name).
 func ResampleResample(arrays []Array, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 1)
-	arrays = appendList(arrays, "arrays", arrays, rank1or2)
-	return fnResampleResample.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "arrays", arrays, rank1or2)
+	return fnResampleResample.call(arrays_, opts)
 }
 
 // ResampleResampleReplace sets replace: Draw with replacement (Python's truthiness). Default: True.
@@ -13649,10 +13649,10 @@ var fnCheckVerdict = &function{path: "check_verdict"}
 // Its arrays: gpu (a list of arrays, F32/F64/I32/I64/U8); cpu (a list of arrays, F32/F64/I32/I64/U8).
 // It returns the function's outputs by name: value (data).
 func CheckVerdict(gpu []Array, cpu []Array, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 2)
-	arrays = appendList(arrays, "gpu", gpu, rankAsGiven)
-	arrays = appendList(arrays, "cpu", cpu, rankAsGiven)
-	return fnCheckVerdict.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 2)
+	arrays_ = appendList(arrays_, "gpu", gpu, rankAsGiven)
+	arrays_ = appendList(arrays_, "cpu", cpu, rankAsGiven)
+	return fnCheckVerdict.call(arrays_, opts)
 }
 
 var fnWoeBinning = &function{path: "woe_binning"}
@@ -15352,9 +15352,9 @@ var fnSignalWaverec = &function{path: "signal.waverec"}
 // Its options: SignalWaverecWavelet, SignalWaverecMode, SignalWaverecAxis, SignalWaverecDevice.
 // It returns the function's outputs by name: out (data).
 func SignalWaverec(coeffs []Array, opts ...Option) (Outputs, error) {
-	arrays := make([]fnArray, 0, 1)
-	arrays = appendList(arrays, "coeffs", coeffs, rankAsGiven)
-	return fnSignalWaverec.call(arrays, opts)
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "coeffs", coeffs, rankAsGiven)
+	return fnSignalWaverec.call(arrays_, opts)
 }
 
 // SignalWaverecWavelet sets wavelet: The wavelet's name. Required.

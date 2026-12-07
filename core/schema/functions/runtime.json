@@ -69,7 +69,7 @@
     {
       "name": "set_numeric_profile", "python": "bindings/mojolearn/_numeric_profile.py set_default_profile",
       "doc": "Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text.",
-      "signature": ["name", "use"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "signature": ["name", "use"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 6, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [],
@@ -137,7 +137,7 @@
     {
       "name": "activity_begin", "python": "mojolearn._check_both.activity_begin",
       "doc": "Start this library's activity record: from now on it counts the GPU launches, the uploads and downloads and the host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what each side ran.",
-      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 13, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],
@@ -147,7 +147,7 @@
     {
       "name": "activity_end", "python": "mojolearn._check_both.activity_end",
       "doc": "Stop this library's activity record and return what it counted since activity_begin: the format word, the launch, upload, download and host-task counts and the names of the kernels and host routines with their counts, as a JSON object.",
-      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.runtime.v1", "operation": 14, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],

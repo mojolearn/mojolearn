@@ -1765,11 +1765,84 @@ inline Outputs add_covariate_to_timeline(const Input &long_form, const Input &cv
 
 } // namespace survival
 
-// LEFT: survival.schoenfeld_residuals: cpp_template: function survival.schoenfeld_residuals has an array named params, a name its C++ wrapper uses
+namespace survival {
 
-// LEFT: survival.proportional_hazard_test: cpp_template: function survival.proportional_hazard_test has an array named params, a name its C++ wrapper uses
+/// The parameters of schoenfeld_residuals (Python's names); a field left unset is not sent: the core's default applies.
+struct schoenfeld_residuals_params {
+    /// str, default 'efron': The fit's tie handling (Efron's average over a tie group's terms, or Breslow's).
+    std::optional<Value> ties;
 
-// LEFT: survival.survival_along_path: cpp_template: function survival.survival_along_path has an array named params, a name its C++ wrapper uses
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (ties) pack_values.add("ties", *ties);
+        return pack_values;
+    }
+};
+
+/// Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
+/// Python: schoenfeld_residuals(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, *, weights=None, strata=None, ties='efron'). Returns the outputs by name: residuals (data), scaled_residuals (data), rows (data), times (data).
+inline Outputs schoenfeld_residuals(const Input &X, const Input &start, const Input &stop, const Input &event, const Input &params_, const Input &variance_matrix, const Input &norm_mean, const Input &norm_std, const Input &weights = Input(), const Input &strata = Input(), const schoenfeld_residuals_params &params = schoenfeld_residuals_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("survival.schoenfeld_residuals");  // found once per process
+    static const char *const names[] = {"X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "weights", "strata"};
+    const Input arrays[] = {X, start, stop, event, params_, variance_matrix, norm_mean, norm_std, weights, strata};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 10, values);
+    return answer;
+}
+
+} // namespace survival
+
+namespace survival {
+
+/// The parameters of proportional_hazard_test (Python's names); a field left unset is not sent: the core's default applies.
+struct proportional_hazard_test_params {
+    /// str, default 'efron': The fit's tie handling.
+    std::optional<Value> ties;
+    /// str, default 'rank': The transform of the event times the residuals are tested against (lifelines' default 'rank').
+    std::optional<Value> time_transform;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (ties) pack_values.add("ties", *ties);
+        if (time_transform) pack_values.add("time_transform", *time_transform);
+        return pack_values;
+    }
+};
+
+/// The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).
+/// Python: proportional_hazard_test(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, standard_errors, *, weights=None, strata=None, ties='efron', time_transform='rank'). Returns the outputs by name: test_statistic (array), p_value (array).
+inline Outputs proportional_hazard_test(const Input &X, const Input &start, const Input &stop, const Input &event, const Input &params_, const Input &variance_matrix, const Input &norm_mean, const Input &norm_std, const Input &standard_errors, const Input &weights = Input(), const Input &strata = Input(), const proportional_hazard_test_params &params = proportional_hazard_test_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("survival.proportional_hazard_test");  // found once per process
+    static const char *const names[] = {"X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "standard_errors", "weights", "strata"};
+    const Input arrays[] = {X, start, stop, event, params_, variance_matrix, norm_mean, norm_std, standard_errors, weights, strata};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 11, values);
+    return answer;
+}
+
+} // namespace survival
+
+namespace survival {
+
+/// The cumulative hazard and survival of subjects whose covariates change along a path of (start, stop] rows, under a fitted Cox model's baseline (R's survfit(coxph, newdata, id = ...)); subjects x times.
+/// Python: survival_along_path(path_id, start, stop, X, norm_mean, params, baseline_timeline, baseline_cumulative_hazard, times, *, strata=None). Returns the outputs by name: cumulative_hazard (data), survival_function (data).
+inline Outputs survival_along_path(const Input &path_id, const Input &start, const Input &stop, const Input &X, const Input &norm_mean, const Input &params_, const Input &baseline_timeline, const Input &baseline_cumulative_hazard, const Input &times, const Input &strata = Input(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("survival.survival_along_path");  // found once per process
+    static const char *const names[] = {"path_id", "start", "stop", "X", "norm_mean", "params", "baseline_timeline", "baseline_cumulative_hazard", "times", "strata"};
+    const Input arrays[] = {path_id, start, stop, X, norm_mean, params_, baseline_timeline, baseline_cumulative_hazard, times, strata};
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 10, values);
+    return answer;
+}
+
+} // namespace survival
 
 namespace survival {
 
@@ -2232,7 +2305,35 @@ inline Outputs path_fingerprint(const Input &molecules, const path_fingerprint_p
 
 } // namespace chem
 
-// LEFT: chem.molecular_descriptors: cpp_template: function chem.molecular_descriptors has an array named names, a name its C++ wrapper uses
+namespace chem {
+
+/// The parameters of molecular_descriptors (Python's names); a field left unset is not sent: the core's default applies.
+struct molecular_descriptors_params {
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+/// Python: molecular_descriptors(molecules, names=None, *, device=None). Returns the array values (F32 [m,c]).
+inline AnyArray molecular_descriptors(const Input &molecules, const Input &names_ = Input(), const molecular_descriptors_params &params = molecular_descriptors_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("chem.molecular_descriptors");  // found once per process
+    static const char *const names[] = {"molecules", "names"};
+    const Input arrays[] = {molecules, names_};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace chem
 
 namespace chem {
 
@@ -9919,7 +10020,58 @@ inline double check_cv(const Input &y = Input(), const check_cv_params &params =
 
 } // namespace model_selection
 
-// LEFT: model_selection.train_test_split: cpp_template: function model_selection.train_test_split has an array named arrays, a name its C++ wrapper uses
+namespace model_selection {
+
+/// The parameters of train_test_split (Python's names); a field left unset is not sent: the core's default applies.
+struct train_test_split_params {
+    /// float or int or None, default None: Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None.
+    std::optional<Value> test_size;
+    /// float or int or None, default None: Fraction (rounded down) or number of rows in the training set; None the complement of test_size.
+    std::optional<Value> train_size;
+    /// int or None, default None: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed).
+    std::optional<Value> random_state;
+    /// bool, default True: Whether to shuffle before splitting.
+    std::optional<Value> shuffle;
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(5);
+        if (test_size) pack_values.add("test_size", *test_size);
+        if (train_size) pack_values.add("train_size", *train_size);
+        if (random_state) pack_values.add("random_state", *random_state);
+        if (shuffle) pack_values.add("shuffle", *shuffle);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
+/// Python: train_test_split(arrays, *, test_size=None, train_size=None, random_state=None, shuffle=True, stratify=None, device=None). Returns the outputs by name: train (data), test (data).
+inline Outputs train_test_split(const std::vector<Input> &arrays_, const Input &stratify = Input(), const train_test_split_params &params = train_test_split_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("model_selection.train_test_split");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = arrays_.size() + 1;
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : arrays_) {
+        names.push_back("arrays");
+        arrays.push_back(item);
+    }
+    names.push_back("stratify");
+    arrays.push_back(stratify);
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace model_selection
 
 namespace model_selection {
 
@@ -10260,9 +10412,115 @@ inline Outputs gin_conv_backward(const Input &grad_out, const Input &x, const In
 
 } // namespace neuralops
 
-// LEFT: neuralops.mpnn: cpp_template: function neuralops.mpnn has an array named params, a name its C++ wrapper uses
+namespace neuralops {
 
-// LEFT: neuralops.mpnn_backward: cpp_template: function neuralops.mpnn_backward has an array named params, a name its C++ wrapper uses
+/// The parameters of mpnn (Python's names); a field left unset is not sent: the core's default applies.
+struct mpnn_params {
+    /// int, default 3: Message-passing steps (at least 0).
+    std::optional<Value> steps;
+    /// int, default 3: Set2Set steps (at least 0).
+    std::optional<Value> processing_steps;
+    /// str, default 'mean': The neighbourhood aggregation.
+    std::optional<Value> aggr;
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (steps) pack_values.add("steps", *steps);
+        if (processing_steps) pack_values.add("processing_steps", *processing_steps);
+        if (aggr) pack_values.add("aggr", *aggr);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout).
+/// Python: mpnn(graph, params, *, steps=3, processing_steps=3, aggr='mean', device=None). Returns the array y (F32 [...]).
+inline AnyArray mpnn(const std::vector<std::pair<std::string, Input>> &graph, const std::vector<std::pair<std::string, Input>> &params_, const mpnn_params &params = mpnn_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("neuralops.mpnn");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = graph.size() + params_.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const auto &item : graph) {
+        keys.push_back(std::string("graph") + "." + item.first);
+        names.push_back(keys.back().c_str());
+        arrays.push_back(item.second);
+    }
+    for (const auto &item : params_) {
+        keys.push_back(std::string("params") + "." + item.first);
+        names.push_back(keys.back().c_str());
+        arrays.push_back(item.second);
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer.take(0);
+}
+
+} // namespace neuralops
+
+namespace neuralops {
+
+/// The parameters of mpnn_backward (Python's names); a field left unset is not sent: the core's default applies.
+struct mpnn_backward_params {
+    /// int, default 3: Message-passing steps.
+    std::optional<Value> steps;
+    /// int, default 3: Set2Set steps.
+    std::optional<Value> processing_steps;
+    /// str, default 'mean': The neighbourhood aggregation.
+    std::optional<Value> aggr;
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (steps) pack_values.add("steps", *steps);
+        if (processing_steps) pack_values.add("processing_steps", *processing_steps);
+        if (aggr) pack_values.add("aggr", *aggr);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
+/// Python: mpnn_backward(grad_out, graph, params, *, steps=3, processing_steps=3, aggr='mean', device=None). Returns the array grads (F32 [...]).
+inline AnyArray mpnn_backward(const Input &grad_out, const std::vector<std::pair<std::string, Input>> &graph, const std::vector<std::pair<std::string, Input>> &params_, const mpnn_backward_params &params = mpnn_backward_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("neuralops.mpnn_backward");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = 1 + graph.size() + params_.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    names.push_back("grad_out");
+    arrays.push_back(grad_out);
+    for (const auto &item : graph) {
+        keys.push_back(std::string("graph") + "." + item.first);
+        names.push_back(keys.back().c_str());
+        arrays.push_back(item.second);
+    }
+    for (const auto &item : params_) {
+        keys.push_back(std::string("params") + "." + item.first);
+        names.push_back(keys.back().c_str());
+        arrays.push_back(item.second);
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer.take(0);
+}
+
+} // namespace neuralops
 
 namespace neuralops {
 
@@ -11006,7 +11264,77 @@ inline AnyArray spectral_burgers(const Input &u0, const spectral_burgers_params 
 
 } // namespace pde
 
-// LEFT: pharmacometrics.simulate: cpp_template: function pharmacometrics.simulate has an array named params, a name its C++ wrapper uses
+namespace pharmacometrics {
+
+/// The parameters of simulate (Python's names); a field left unset is not sent: the core's default applies.
+struct simulate_params {
+    /// str, default 'linear': 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral' (read by the entry).
+    std::optional<Value> model;
+    /// str, default 'iv': 'iv' or 'oral' (three-compartment models).
+    std::optional<Value> route;
+    /// list of numbers, default None: The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's ().
+    std::optional<Value> terms;
+    /// str or None, default None: 'expm', 'RK45', 'BDF' or 'analytic'; None picks the model's method.
+    std::optional<Value> method;
+    /// float, default 0.001: Relative tolerance, positive.
+    std::optional<Value> rtol;
+    /// float, default 1e-06: Absolute tolerance, non-negative.
+    std::optional<Value> atol;
+    /// float, default inf: The largest step, positive (Python's default float('inf')).
+    std::optional<Value> max_step;
+    /// float or None, default None: The first step, positive; None lets the solver choose (float 4 its given word, from the value's kind).
+    std::optional<Value> first_step;
+    /// bool, default True: Python's bool() of the value.
+    std::optional<Value> dense_output;
+    /// int, default 100000: The most integration steps, positive.
+    std::optional<Value> max_steps;
+    /// float, default 1e-06: Steady-state relative tolerance.
+    std::optional<Value> ss_rtol;
+    /// float, default 1e-09: Steady-state absolute tolerance.
+    std::optional<Value> ss_atol;
+    /// int, default 1000: The most dosing intervals to reach steady state, positive.
+    std::optional<Value> max_ss_iter;
+    /// str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> numeric_mode;
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(15);
+        if (model) pack_values.add("model", *model);
+        if (route) pack_values.add("route", *route);
+        if (terms) pack_values.add("terms", *terms);
+        if (method) pack_values.add("method", *method);
+        if (rtol) pack_values.add("rtol", *rtol);
+        if (atol) pack_values.add("atol", *atol);
+        if (max_step) pack_values.add("max_step", *max_step);
+        if (first_step) pack_values.add("first_step", *first_step);
+        if (dense_output) pack_values.add("dense_output", *dense_output);
+        if (max_steps) pack_values.add("max_steps", *max_steps);
+        if (ss_rtol) pack_values.add("ss_rtol", *ss_rtol);
+        if (ss_atol) pack_values.add("ss_atol", *ss_atol);
+        if (max_ss_iter) pack_values.add("max_ss_iter", *max_ss_iter);
+        if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// Simulate compartment amounts from NONMEM-style dosing and observation records.
+/// Python: simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None, ss=None, addl=None, model='linear', route='iv', params=None, rate_matrix=None, terms=None, method=None, bioavailability=None, lag=None, modeled_rate=None, modeled_duration=None, initial=None, rtol=0.001, atol=1e-06, max_step=None, first_step=None, dense_output=True, max_steps=100000, ss_rtol=1e-06, ss_atol=1e-09, max_ss_iter=1000, numeric_mode=None, device=None). Returns the outputs by name: amounts (data), subject_starts (data), nfev (data), njev (data), nlu (data), nsteps (data).
+inline Outputs simulate(const Input &time, const Input &amt = Input(), const Input &id = Input(), const Input &evid = Input(), const Input &cmt = Input(), const Input &rate = Input(), const Input &ii = Input(), const Input &ss = Input(), const Input &addl = Input(), const Input &params_ = Input(), const Input &rate_matrix = Input(), const Input &bioavailability = Input(), const Input &lag = Input(), const Input &modeled_rate = Input(), const Input &modeled_duration = Input(), const Input &initial = Input(), const Input &term_shapes = Input(), const Input &term_indices = Input(), const Input &term_values = Input(), const simulate_params &params = simulate_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("pharmacometrics.simulate");  // found once per process
+    static const char *const names[] = {"time", "amt", "id", "evid", "cmt", "rate", "ii", "ss", "addl", "params", "rate_matrix", "bioavailability", "lag", "modeled_rate", "modeled_duration", "initial", "term_shapes", "term_indices", "term_values"};
+    const Input arrays[] = {time, amt, id, evid, cmt, rate, ii, ss, addl, params_, rate_matrix, bioavailability, lag, modeled_rate, modeled_duration, initial, term_shapes, term_indices, term_values};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 19, values);
+    return answer;
+}
+
+} // namespace pharmacometrics
 
 namespace pharmacometrics {
 
@@ -12318,7 +12646,62 @@ inline AnyArray resample_indices(const resample_indices_params &params = resampl
 
 } // namespace resample
 
-// LEFT: resample.resample: cpp_template: function resample.resample has an array named arrays, a name its C++ wrapper uses
+namespace resample {
+
+/// The parameters of resample (Python's names); a field left unset is not sent: the core's default applies.
+struct resample_params {
+    /// bool, default True: Draw with replacement (Python's truthiness).
+    std::optional<Value> replace;
+    /// int or None, default None: Number of rows to draw; None means the array's length.
+    std::optional<Value> n_samples;
+    /// int, default 0: Seed.
+    std::optional<Value> random_state;
+    /// array or None, default None: Not supported: any value other than None is refused.
+    std::optional<Value> stratify;
+    /// array or None, default None: Not supported: any value other than None is refused.
+    std::optional<Value> sample_weight;
+    /// str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> numeric_mode;
+    /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(7);
+        if (replace) pack_values.add("replace", *replace);
+        if (n_samples) pack_values.add("n_samples", *n_samples);
+        if (random_state) pack_values.add("random_state", *random_state);
+        if (stratify) pack_values.add("stratify", *stratify);
+        if (sample_weight) pack_values.add("sample_weight", *sample_weight);
+        if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
+/// Python: resample(arrays=None, *, replace=True, n_samples=None, random_state=0, stratify=None, sample_weight=None, numeric_mode=None, device=None). Returns the array resampled (as_item None).
+inline AnyArray resample(const std::vector<Input> &arrays_ = {}, const resample_params &params = resample_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("resample.resample");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = arrays_.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : arrays_) {
+        names.push_back("arrays");
+        arrays.push_back(item);
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer.take(0);
+}
+
+} // namespace resample
 
 
 /// The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.

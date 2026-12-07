@@ -1805,7 +1805,7 @@ select_d(y; D = Mojolearn._UNSET, s = Mojolearn._UNSET, d_max = Mojolearn._UNSET
 
 export select_d
 
-@eval astro begin
+@eval Astro begin
 
 """
     quaternion_multiply(p, q; scalar_first, numeric_mode, device, kwargs...)
@@ -2323,9 +2323,9 @@ Returns its output, or a NamedTuple of its outputs by name (r, v).
 """
 ballistic_trajectory(r0, v0, t_eval; method = Mojolearn._UNSET, t0 = Mojolearn._UNSET, dt = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, g = Mojolearn._UNSET, ballistic_coefficient = Mojolearn._UNSET, rho0 = Mojolearn._UNSET, h0 = Mojolearn._UNSET, scale_height = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ballistic_trajectory, (r0 = r0, v0 = v0, t_eval = t_eval), (method = method, t0 = t0, dt = dt, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, max_steps = max_steps, g = g, ballistic_coefficient = ballistic_coefficient, rho0 = rho0, h0 = h0, scale_height = scale_height, numeric_mode = numeric_mode, device = device), kwargs)
 
-end # @eval astro
+end # @eval Astro
 
-@eval bayes begin
+@eval Bayes begin
 
 """
     rhat(data; var_names, method, device, kwargs...)
@@ -2384,9 +2384,9 @@ Returns its output, or a NamedTuple of its outputs by name (mean, sd, mcse_mean,
 """
 summary(data; var_names = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_bayes_summary, (data = data,), (var_names = var_names, device = device), kwargs)
 
-end # @eval bayes
+end # @eval Bayes
 
-@eval ecg begin
+@eval Ecg begin
 
 """
     pan_tompkins_detect(sig; fs, lowcut, highcut, order, kwargs...)
@@ -2475,9 +2475,9 @@ Returns its output, or a NamedTuple of its outputs by name (mean_nn, sdnn, rmssd
 """
 hrv_time_domain(qrs_locs; fs, kwargs...) = Mojolearn._function_call(Mojolearn._F_ecg_hrv_time_domain, (qrs_locs = qrs_locs,), (fs = fs,), kwargs)
 
-end # @eval ecg
+end # @eval Ecg
 
-@eval survival begin
+@eval Survival begin
 
 """
     to_long_format(durations; kwargs...)
@@ -2617,9 +2617,9 @@ Returns its output, or a NamedTuple of its outputs by name (alphas_, coef_path, 
 """
 cox_elastic_net_path(X, durations; event_observed = nothing, alphas = nothing, n_alphas = Mojolearn._UNSET, alpha_min_ratio = Mojolearn._UNSET, l1_ratio = Mojolearn._UNSET, penalty_factor = nothing, normalize = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, weights = nothing, strata = nothing, entry = nothing, ties = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_cox_elastic_net_path, (X = X, durations = durations, event_observed = event_observed, alphas = alphas, penalty_factor = penalty_factor, weights = weights, strata = strata, entry = entry), (n_alphas = n_alphas, alpha_min_ratio = alpha_min_ratio, l1_ratio = l1_ratio, normalize = normalize, tol = tol, max_iter = max_iter, ties = ties), kwargs)
 
-end # @eval survival
+end # @eval Survival
 
-@eval causal begin
+@eval Causal begin
 
 """
     compute_propensity_score(X, treatment; p_model, X_pred, treatment_pred, calibrate_p, clip_bounds, device, kwargs...)
@@ -2751,9 +2751,9 @@ Returns its output, or a NamedTuple of its outputs by name (score).
 """
 qini_auc_score(y_true, uplift, treatment; negative_effect = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_causal_qini_auc_score, (y_true = y_true, uplift = uplift, treatment = treatment), (negative_effect = negative_effect, device = device), kwargs)
 
-end # @eval causal
+end # @eval Causal
 
-@eval chem begin
+@eval Chem begin
 
 """
     read_smiles(smiles; kwargs...)
@@ -2844,9 +2844,9 @@ Returns its output, or a NamedTuple of its outputs by name (picks).
 """
 maxmin_pick(fingerprints; pick_size, first_picks = Mojolearn._UNSET, seed = Mojolearn._UNSET, metric = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_maxmin_pick, (fingerprints = fingerprints,), (pick_size = pick_size, first_picks = first_picks, seed = seed, metric = metric, device = device), kwargs)
 
-end # @eval chem
+end # @eval Chem
 
-@eval conformal begin
+@eval Conformal begin
 
 """
     split_conformal_interval(y_pred, y_conformalize, y_pred_conformalize; confidence_level, conformity_score, sigma, sigma_conformalize, allow_infinite_bounds, device, kwargs...)
@@ -3005,9 +3005,9 @@ Returns its output, or a NamedTuple of its outputs by name (y_pred_intervals, al
 """
 adaptive_conformal_interval(y_true, y_pred; confidence_level = Mojolearn._UNSET, gamma = Mojolearn._UNSET, window = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_conformal_adaptive_conformal_interval, (y_true = y_true, y_pred = y_pred), (confidence_level = confidence_level, gamma = gamma, window = window, device = device), kwargs)
 
-end # @eval conformal
+end # @eval Conformal
 
-@eval covariance begin
+@eval Covariance begin
 
 """
     empirical_covariance(X; assume_centered, kwargs...)
@@ -3083,9 +3083,9 @@ Returns its output, or a NamedTuple of its outputs by name (log_likelihood).
 """
 log_likelihood(emp_cov, precision; kwargs...) = Mojolearn._function_call(Mojolearn._F_covariance_log_likelihood, (emp_cov = emp_cov, precision = precision), NamedTuple(), kwargs)
 
-end # @eval covariance
+end # @eval Covariance
 
-@eval ensemble begin
+@eval Ensemble begin
 
 """
     catboost_auto_learning_rate(; loss, n_rows, iterations, use_best_model, boost_from_average, table, kwargs...)
@@ -3103,9 +3103,9 @@ Returns its output, or a NamedTuple of its outputs by name (learning_rate, has_r
 """
 catboost_auto_learning_rate(; loss, n_rows, iterations, use_best_model, boost_from_average, table = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ensemble_catboost_auto_learning_rate, NamedTuple(), (loss = loss, n_rows = n_rows, iterations = iterations, use_best_model = use_best_model, boost_from_average = boost_from_average, table = table), kwargs)
 
-end # @eval ensemble
+end # @eval Ensemble
 
-@eval fft begin
+@eval Fft begin
 
 """
     fft(a; n, axis, norm, out, device, pairs, kwargs...)
@@ -3397,9 +3397,9 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 """
 ifftshift(x; axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fft_ifftshift, (x = x,), (axes = axes, device = device), kwargs)
 
-end # @eval fft
+end # @eval Fft
 
-@eval image begin
+@eval Image begin
 
 """
     resize(image; output_shape, order, mode, cval, clip, preserve_range, anti_aliasing, anti_aliasing_sigma, convention, resample, box, reducing_gap, numeric_mode, device, kwargs...)
@@ -3541,9 +3541,9 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 """
 resample_to_spacing(data; current_spacing, new_spacing, is_seg = Mojolearn._UNSET, order = Mojolearn._UNSET, order_z = Mojolearn._UNSET, force_separate_z = Mojolearn._UNSET, separate_z_anisotropy_threshold = Mojolearn._UNSET, channel_axis = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_image_resample_to_spacing, (data = data,), (current_spacing = current_spacing, new_spacing = new_spacing, is_seg = is_seg, order = order, order_z = order_z, force_separate_z = force_separate_z, separate_z_anisotropy_threshold = separate_z_anisotropy_threshold, channel_axis = channel_axis, numeric_mode = numeric_mode, device = device), kwargs)
 
-end # @eval image
+end # @eval Image
 
-@eval linalg begin
+@eval Linalg begin
 
 """
     matmul(a, b; transpose_a, transpose_b, out, identical, device, kwargs...)
@@ -3798,9 +3798,9 @@ Returns its output, or a NamedTuple of its outputs by name (values).
 """
 expm_multiply(A, B; start = Mojolearn._UNSET, stop = Mojolearn._UNSET, num = Mojolearn._UNSET, endpoint = Mojolearn._UNSET, traceA = Mojolearn._UNSET, t = Mojolearn._UNSET, u = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_expm_multiply, (A = A, B = B, u = u), (start = start, stop = stop, num = num, endpoint = endpoint, traceA = traceA, t = t, numeric_mode = numeric_mode, device = device), kwargs)
 
-end # @eval linalg
+end # @eval Linalg
 
-@eval linalg_fast begin
+@eval LinalgFast begin
 
 """
     matmul_fused(a, b; bias, residual, activation, transpose_a, transpose_b, out, device, kwargs...)
@@ -3878,9 +3878,9 @@ Returns its output, or a NamedTuple of its outputs by name (product).
 """
 matmul_bf16(a, b; transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET, out = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_fast_matmul_bf16, (a = a, b = b), (transpose_a = transpose_a, transpose_b = transpose_b, out = out), kwargs)
 
-end # @eval linalg_fast
+end # @eval LinalgFast
 
-@eval lowbit begin
+@eval Lowbit begin
 
 """
     pack(; weights, fmt, device, kwargs...)
@@ -4005,9 +4005,9 @@ Returns its output, or a NamedTuple of its outputs by name (codes, exponents, sh
 """
 Int8Weight(codes, exponents; kwargs...) = Mojolearn._function_call(Mojolearn._F_lowbit_Int8Weight, (codes = codes, exponents = exponents), NamedTuple(), kwargs)
 
-end # @eval lowbit
+end # @eval Lowbit
 
-@eval manifold begin
+@eval Manifold begin
 
 """
     spectral_embedding(A; n_components, affinity, random_state, n_neighbors, norm_laplacian, drop_first, device, kwargs...)
@@ -4042,9 +4042,9 @@ Returns its output, or a NamedTuple of its outputs by name (pseudotime).
 """
 diffusion_pseudotime(; diffmap, root, n_dcs = Mojolearn._UNSET, n_branchings = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_manifold_diffusion_pseudotime, NamedTuple(), (diffmap = diffmap, root = root, n_dcs = n_dcs, n_branchings = n_branchings, device = device), kwargs)
 
-end # @eval manifold
+end # @eval Manifold
 
-@eval mcrisk begin
+@eval Mcrisk begin
 
 """
     black_scholes(S, K, t, r, sigma; flag, numeric_mode, device, kwargs...)
@@ -4436,9 +4436,9 @@ Returns its output, or a NamedTuple of its outputs by name (pnl).
 """
 stress_test(positions, scenarios; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_mcrisk_stress_test, (positions = positions, scenarios = scenarios), (numeric_mode = numeric_mode, device = device), kwargs)
 
-end # @eval mcrisk
+end # @eval Mcrisk
 
-@eval medimg begin
+@eval Medimg begin
 
 """
     compute_dice(y_pred, y; include_background, ignore_empty, num_classes, numeric_mode, device, kwargs...)
@@ -4802,9 +4802,9 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 """
 compose_displacement_fields(first, second; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_medimg_compose_displacement_fields, (first = first, second = second), (numeric_mode = numeric_mode, device = device), kwargs)
 
-end # @eval medimg
+end # @eval Medimg
 
-@eval metrics begin
+@eval Metrics begin
 
 """
     r2_score(y_true, y_pred; sample_weight, multioutput, force_finite, numeric_mode, device, kwargs...)
@@ -5915,9 +5915,9 @@ Returns its output, or a NamedTuple of its outputs by name (matrix).
 """
 pair_confusion_matrix(labels_true, labels_pred; numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_pair_confusion_matrix, (labels_true = labels_true, labels_pred = labels_pred), (numeric_mode = numeric_mode, device = device), kwargs)
 
-end # @eval metrics
+end # @eval Metrics
 
-@eval model_selection begin
+@eval ModelSelection begin
 
 """
     split_descriptor(X, y; estimator, cv, groups, device, kwargs...)
@@ -6003,9 +6003,9 @@ Returns its output, or a NamedTuple of its outputs by name (scorer).
 """
 get_scorer(; scoring, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_get_scorer, NamedTuple(), (scoring = scoring,), kwargs)
 
-end # @eval model_selection
+end # @eval ModelSelection
 
-@eval neuralops begin
+@eval Neuralops begin
 
 """
     gcn_conv(x, edge_index, weight; bias, edge_weight, improved, add_self_loops, normalize, device, kwargs...)
@@ -6284,9 +6284,9 @@ Returns its output, or a NamedTuple of its outputs by name (branch_weights, bran
 """
 deeponet_backward(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases; bias = Mojolearn._UNSET, activation = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_neuralops_deeponet_backward, (grad_out = grad_out, u = u, y = y, branch_weights = branch_weights, branch_biases = branch_biases, trunk_weights = trunk_weights, trunk_biases = trunk_biases), (bias = bias, activation = activation, device = device), kwargs)
 
-end # @eval neuralops
+end # @eval Neuralops
 
-@eval optimize begin
+@eval Optimize begin
 
 """
     solve_qp(P, q; A, l, u, rho, sigma, alpha, eps_abs, eps_rel, eps_prim_inf, eps_dual_inf, max_iter, scaling, adaptive_rho, adaptive_rho_interval, adaptive_rho_tolerance, check_termination, polish, verbose, numeric_mode, device, kwargs...)
@@ -6370,9 +6370,9 @@ Returns its output, or a NamedTuple of its outputs by name (x, jac, fun, status,
 """
 minimize(x0; fun = Mojolearn._UNSET, args_0 = nothing, args_1 = nothing, args_2 = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, bounds = nothing, tol = Mojolearn._UNSET, options = Mojolearn._UNSET, constraints = nothing, user_objective = Mojolearn._UNSET, user_objective_int_words = nothing, user_objective_float_words = nothing, user_objective_parameters = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_minimize, (x0 = x0, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), (fun = fun, args_2 = args_2, method = method, jac = jac, tol = tol, options = options, user_objective = user_objective, numeric_mode = numeric_mode, device = device), kwargs)
 
-end # @eval optimize
+end # @eval Optimize
 
-@eval pde begin
+@eval Pde begin
 
 """
     heat(u0; diffusivity, dt, steps, dx, bc, bc_value, method, iterations, device, kwargs...)
@@ -6497,9 +6497,9 @@ Returns its output, or a NamedTuple of its outputs by name (u).
 """
 spectral_burgers(u0; viscosity, dt, steps, length = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_spectral_burgers, (u0 = u0,), (viscosity = viscosity, dt = dt, steps = steps, length = length, device = device), kwargs)
 
-end # @eval pde
+end # @eval Pde
 
-@eval pharmacometrics begin
+@eval Pharmacometrics begin
 
 """
     simulate(time; amt, id, evid, cmt, rate, ii, ss, addl, model, route, params, rate_matrix, terms, method, bioavailability, lag, modeled_rate, modeled_duration, initial, rtol, atol, max_step, first_step, dense_output, max_steps, ss_rtol, ss_atol, max_ss_iter, numeric_mode, device, kwargs...)
@@ -6631,9 +6631,9 @@ Returns its output, or a NamedTuple of its outputs by name (value).
 """
 read_nmtran(; control_stream, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmacometrics_read_nmtran, NamedTuple(), (control_stream = control_stream,), kwargs)
 
-end # @eval pharmacometrics
+end # @eval Pharmacometrics
 
-@eval pharmadev begin
+@eval Pharmadev begin
 
 """
     nca(conc, time; subject, dose, route, duration, auc_method, min_hl_points, adj_r_squared_factor, allow_tmax_in_half_life, first_tmax, numeric_mode, device, kwargs...)
@@ -6740,9 +6740,9 @@ Returns its output, or a NamedTuple of its outputs by name (amounts, concentrati
 """
 pbpk_simulate(time; amt = nothing, id = nothing, evid = nothing, cmt = nothing, rate = nothing, ii = nothing, ss = nothing, addl = nothing, volumes = nothing, flows = nothing, partition_coefficients = nothing, blood_to_plasma = nothing, fraction_unbound = nothing, hepatic_clint = nothing, renal_clearance = nothing, ka = nothing, vmax = nothing, km = nothing, bioavailability = nothing, lag = nothing, initial = nothing, method = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, dense_output = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, ss_rtol = Mojolearn._UNSET, ss_atol = Mojolearn._UNSET, max_ss_iter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pharmadev_pbpk_simulate, (time = time, amt = amt, id = id, evid = evid, cmt = cmt, rate = rate, ii = ii, ss = ss, addl = addl, volumes = volumes, flows = flows, partition_coefficients = partition_coefficients, blood_to_plasma = blood_to_plasma, fraction_unbound = fraction_unbound, hepatic_clint = hepatic_clint, renal_clearance = renal_clearance, ka = ka, vmax = vmax, km = km, bioavailability = bioavailability, lag = lag, initial = initial), (method = method, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, dense_output = dense_output, max_steps = max_steps, ss_rtol = ss_rtol, ss_atol = ss_atol, max_ss_iter = max_ss_iter, numeric_mode = numeric_mode, device = device), kwargs)
 
-end # @eval pharmadev
+end # @eval Pharmadev
 
-@eval portfolio begin
+@eval Portfolio begin
 
 """
     min_variance(cov; mu, weight_bounds_lower, weight_bounds_upper, budget, risk_free_rate, eps_abs, eps_rel, max_iter, numeric_mode, device, kwargs...)
@@ -6914,9 +6914,9 @@ Returns its output, or a NamedTuple of its outputs by name (weights, expected_re
 """
 cvar_efficient_frontier(returns, mu, target_returns; beta = Mojolearn._UNSET, weight_bounds = Mojolearn._UNSET, budget = Mojolearn._UNSET, market_neutral = Mojolearn._UNSET, A_ub = nothing, b_ub = nothing, eps_abs = Mojolearn._UNSET, eps_rel = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_portfolio_cvar_efficient_frontier, (returns = returns, mu = mu, target_returns = target_returns, A_ub = A_ub, b_ub = b_ub), (beta = beta, weight_bounds = weight_bounds, budget = budget, market_neutral = market_neutral, eps_abs = eps_abs, eps_rel = eps_rel, max_iter = max_iter), kwargs)
 
-end # @eval portfolio
+end # @eval Portfolio
 
-@eval resample begin
+@eval Resample begin
 
 """
     bootstrap(data; statistic, n_resamples, confidence_level, method, alternative, random_state, q_or_prop, r_first, numeric_mode, paired, device, kwargs...)
@@ -7012,9 +7012,9 @@ Returns its output, or a NamedTuple of its outputs by name (resampled).
 """
 resample(; arrays = nothing, replace = Mojolearn._UNSET, n_samples = Mojolearn._UNSET, random_state = Mojolearn._UNSET, stratify = Mojolearn._UNSET, sample_weight = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_resample_resample, (arrays = arrays,), (replace = replace, n_samples = n_samples, random_state = random_state, stratify = stratify, sample_weight = sample_weight, numeric_mode = numeric_mode, device = device), kwargs)
 
-end # @eval resample
+end # @eval Resample
 
-@eval signal begin
+@eval Signal begin
 
 """
     lfilter(b, a, x; axis, zi, device, kwargs...)
@@ -7676,4 +7676,4 @@ Returns its output, or a NamedTuple of its outputs by name (f_statistic, amplitu
 """
 multitaper_ftest(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, remove_dc = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_multitaper_ftest, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, low_bias = low_bias, remove_dc = remove_dc), kwargs)
 
-end # @eval signal
+end # @eval Signal

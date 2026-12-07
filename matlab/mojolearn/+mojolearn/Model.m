@@ -3,14 +3,21 @@
 % Model.m: THE MATLAB ADAPTER'S RUNTIME (hand-written, generic; lane matlab-adapter, 2026-12-06). Mojolearn is beta.
 % Every estimator class mojolearn.<Estimator> is a subclass GENERATED from capi/mojolearn_api.json
 % (tools/ops/adapter_templates/matlab_template.py), and so are the data this class reads about each estimator
-% (+mojolearn/private/ml_schema_<Estimator>.m) and the core's words (+mojolearn/private/ml_generated.m). This file
+% (+mojolearn/+internal/ml_schema_<Estimator>.m) and the core's words (+mojolearn/+internal/ml_generated.m). This file
 % names no estimator, parameter, default, choice or attribute storage: the core makes each model BY NAME from named
 % values (its defaults, checks, refusal texts and stages: a MATLAB error carries the core's text, its identifier
 % mojolearn:<Python class word>), fits and calls it by operation, and reads its attributes by name, through the one MEX
-% gateway (private/mojolearn_mex.c, compiled into +mojolearn/private by build_mojolearn.m). What stays here is MATLAB's
+% gateway (private/mojolearn_mex.c, compiled into +mojolearn/+internal by build_mojolearn.m). What stays here is MATLAB's
 % idiom only: name-value pairs, a nested model as its state handle, text labels handed to the core as they are (the
 % gateway packs them; the core encodes them and keeps classes_) and a text fit's predicted class index looked up in
 % classes_, a handle object's lifetime.
+%
+% WHERE THE HELPERS LIVE (lane adapter-fix, 2026-12-06): the generated helpers and the MEX gateway are in the
+% subpackage +mojolearn/+internal and are called by their full names (mojolearn.internal.mojolearn_mex(...),
+% mojolearn.internal.ml_generated()), which MATLAB and GNU Octave both resolve. They were in +mojolearn/private, which
+% MATLAB searches from a classdef method of the package and Octave 11.3 does not ("'ml_generated' undefined", every
+% identity case). The data files are read once per session (ready, consts, schema_of: persistent caches); a loop that
+% calls the gateway per item (get_params, grid) holds a function handle taken once before it.
 %
 % INDICES ARE THE CORE'S: cluster labels, class indices, neighbour indices, row positions and every other position
 % come back exactly as the core returns them, counting from 0 (and a position parameter is given counting from 0):
@@ -105,7 +112,7 @@ classdef Model < handle
             if obj.Handle ~= 0
                 h = obj.Handle;
                 obj.Handle = int64(0);
-                mojolearn_mex('free', h, obj.Family);
+                mojolearn.internal.mojolearn_mex('free', h, obj.Family);
             end
         end
 
@@ -210,7 +217,7 @@ classdef Model < handle
                 want = s.as_dtypes(k);
             end
             % (the manifest's "as": the Python type where the stored dtype differs; -2 BOOL: read as stored, a logical)
-            v = mojolearn_mex('attribute', h, obj.Estimator, name, double(any(strcmp(s.lists, name))), max(want, -1));
+            v = mojolearn.internal.mojolearn_mex('attribute', h, obj.Estimator, name, double(any(strcmp(s.lists, name))), max(want, -1));
             if want == -2 && isnumeric(v)
                 v = v ~= 0;
             end
@@ -221,17 +228,17 @@ classdef Model < handle
             % m.get_params(name): one of them.
             h = obj.live();
             if nargin >= 2
-                v = obj.param_value(mojolearn_mex('get_param', h, mojolearn.Model.text_of(key, 'key')));
+                v = obj.param_value(mojolearn.internal.mojolearn_mex('get_param', h, mojolearn.Model.text_of(key, 'key')));
                 return;
             end
             s = obj.schema();
             v = struct();
+            mex = @mojolearn.internal.mojolearn_mex;  % (resolved once, outside the loop)
             for k = 1:numel(s.param_names)
                 if any(strcmp(s.readings{k}, {'param_grid'}))
                     continue;  % (a grid is handed to the core entry by entry, not a value it holds)
                 end
-                v.(mojolearn.Model.field_name(s.param_names{k})) = ...
-                    obj.param_value(mojolearn_mex('get_param', h, s.param_names{k}));
+                v.(mojolearn.Model.field_name(s.param_names{k})) = obj.param_value(mex('get_param', h, s.param_names{k}));
             end
         end
 
@@ -243,7 +250,7 @@ classdef Model < handle
             [names, values] = mojolearn.Model.pairs(varargin, 'set_params()');
             types = mojolearn.Model.types_of(names, s.param_names, s.param_types);
             core_values = cellfun(@(v) mojolearn.Model.core_value(v), values, 'UniformOutput', false);
-            mojolearn_mex('set_params', h, names, core_values, types);
+            mojolearn.internal.mojolearn_mex('set_params', h, names, core_values, types);
             for k = 1:numel(names)
                 j = find(strcmp(obj.Params(1, :), names{k}), 1);
                 if isempty(j)
@@ -256,14 +263,14 @@ classdef Model < handle
 
         function m = clone(obj)
             % m.clone(): scikit-learn's clone, a NEW unfitted model with the same parameters (the core's clone).
-            [h, f] = mojolearn_mex('clone', obj.live());
+            [h, f] = mojolearn.internal.mojolearn_mex('clone', obj.live());
             m = mojolearn.Model.adopt(h, f, obj.Estimator, false, obj.Params);
         end
 
         function bytes = save_model(obj, file)
             % bytes = m.save_model() or m.save_model(file): the bytes of the model file the Python package's save
             % writes (it loads in Python, in every language of the core and with mojolearn.Model.load_model).
-            bytes = mojolearn_mex('model_save', obj.live(), obj.Family);
+            bytes = mojolearn.internal.mojolearn_mex('model_save', obj.live(), obj.Family);
             if nargin >= 2
                 fid = fopen(mojolearn.Model.text_of(file, 'file'), 'w');
                 if fid < 0
@@ -278,7 +285,7 @@ classdef Model < handle
             % saved = m.save_state(): the fitted state's blocks as plain MATLAB data (a struct a MAT file holds) for
             % mojolearn.Model.restore_state; for an estimator without a model file.
             h = obj.live();
-            [blocks, classes] = mojolearn_mex('export', h, obj.Family);
+            [blocks, classes] = mojolearn.internal.mojolearn_mex('export', h, obj.Family);
             saved = struct();
             saved.estimator = obj.Estimator;
             saved.params = obj.Params;
@@ -287,30 +294,30 @@ classdef Model < handle
             saved.label_form = obj.LabelForm;
             saved.labels = [];
             if ~isempty(obj.LabelForm)
-                saved.labels = mojolearn_mex('attribute', h, obj.Estimator, 'classes_', 0, -1);
+                saved.labels = mojolearn.internal.mojolearn_mex('attribute', h, obj.Estimator, 'classes_', 0, -1);
             end
         end
 
         function d = fitted_digest(obj)
             % 64 lowercase hex digits over the fitted state (the core's digest_: in identical mode the same fit gives
             % the same digest on the CPU and on every GPU).
-            d = mojolearn_mex('digest', obj.live(), obj.Family, 0);
+            d = mojolearn.internal.mojolearn_mex('digest', obj.live(), obj.Family, 0);
         end
 
         function d = training_digest(obj)
             % 64 lowercase hex digits over how the model was trained (iteration counts, losses, convergence).
-            d = mojolearn_mex('digest', obj.live(), obj.Family, 1);
+            d = mojolearn.internal.mojolearn_mex('digest', obj.live(), obj.Family, 1);
         end
 
         function m = numeric_mode_used(obj)
             % 'identical' or 'fast': the mode of the core library the model runs on.
-            u = mojolearn_mex('used', obj.live(), obj.Family);
+            u = mojolearn.internal.mojolearn_mex('used', obj.live(), obj.Family);
             m = u.numeric_mode;
         end
 
         function v = vendor_used(obj)
             % 'cpu', 'metal', 'cuda' or 'hip'.
-            u = mojolearn_mex('used', obj.live(), obj.Family);
+            u = mojolearn.internal.mojolearn_mex('used', obj.live(), obj.Family);
             v = u.vendor;
         end
 
@@ -353,19 +360,19 @@ classdef Model < handle
             else
                 name = sprintf('mojolearn_core_%s_%s', target, mode);
             end
-            mojolearn_mex('use', name);
+            mojolearn.internal.mojolearn_mex('use', name);
         end
 
         function c = column()
             % The loaded library's column: struct device ('cpu' / 'gpu'), vendor, numeric_mode, library, path.
             mojolearn.Model.ready();
-            c = mojolearn_mex('column');
+            c = mojolearn.internal.mojolearn_mex('column');
         end
 
         function v = version()
             % The Mojolearn version the loaded library was generated with.
             mojolearn.Model.ready();
-            v = mojolearn_mex('version');
+            v = mojolearn.internal.mojolearn_mex('version');
         end
 
         function [names, values] = verify_fields(coverage, flags)
@@ -374,7 +381,7 @@ classdef Model < handle
             % +mojolearn/verify.m and verify_coverage.m (generated from the manifest) make the table. MATLAB calls the
             % MEX from one thread: the process-wide lock of the header's THREADS holds by construction.
             mojolearn.Model.ready();
-            [names, values] = mojolearn_mex('verify', logical(coverage), double(flags));
+            [names, values] = mojolearn.internal.mojolearn_mex('verify', logical(coverage), double(flags));
         end
 
         function m = load_model(src, estimator)
@@ -385,7 +392,7 @@ classdef Model < handle
                 estimator = estimator.Estimator;
             end
             estimator = mojolearn.Model.text_of(estimator, 'estimator');
-            [h, f] = mojolearn_mex('model_load', mojolearn.Model.file_bytes(src), estimator);
+            [h, f] = mojolearn.internal.mojolearn_mex('model_load', mojolearn.Model.file_bytes(src), estimator);
             m = mojolearn.Model.adopt(h, f, estimator, true, cell(2, 0));
             m.adopt_labels();
         end
@@ -393,7 +400,7 @@ classdef Model < handle
         function t = model_format(src)
             % The format tag of a model file ('mojolearn-kmeans-1', ...), without loading it.
             mojolearn.Model.ready();
-            t = mojolearn_mex('model_format', mojolearn.Model.file_bytes(src));
+            t = mojolearn.internal.mojolearn_mex('model_format', mojolearn.Model.file_bytes(src));
         end
 
         function m = restore_state(saved)
@@ -401,9 +408,9 @@ classdef Model < handle
             % then every saved block imported (and a classifier's labels given back).
             mojolearn.Model.ready();
             m = mojolearn.Model.make(saved.estimator, reshape(saved.params, 1, []));
-            mojolearn_mex('import', m.Handle, m.Family, saved.blocks, saved.classes);
+            mojolearn.internal.mojolearn_mex('import', m.Handle, m.Family, saved.blocks, saved.classes);
             if ~isempty(saved.label_form) && ~isempty(saved.labels)
-                mojolearn_mex('labels_restore', m.Handle, m.Family, saved.labels);
+                mojolearn.internal.mojolearn_mex('labels_restore', m.Handle, m.Family, saved.labels);
             end
             m.IsFitted = true;
             m.LabelForm = saved.label_form;
@@ -466,7 +473,7 @@ classdef Model < handle
             if isKey(ids, path)
                 id = ids(path);
             else
-                id = mojolearn_mex('function_find', path);
+                id = mojolearn.internal.mojolearn_mex('function_find', path);
                 ids(path) = id;
             end
             [pos, names, values] = mojolearn.Model.split_args(varargin, [path '()']);
@@ -522,7 +529,7 @@ classdef Model < handle
             end
             vtypes = mojolearn.Model.types_of(vkeys, spec.param_names, spec.param_types);
             vvals = cellfun(@(v) mojolearn.Model.core_value(v), vvals, 'UniformOutput', false);
-            [onames, outs, nt, nc] = mojolearn_mex('function_call', id, vkeys, vvals, vtypes, akeys, arrays, ranks);
+            [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, akeys, arrays, ranks);
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
             outs = cellfun(@(v) mojolearn.Model.adopt_field(v), outs, 'UniformOutput', false);
@@ -532,9 +539,9 @@ classdef Model < handle
 
     methods (Static, Hidden)
         function varargout = gateway(varargin)
-            % The MEX gateway itself (+mojolearn/private: reachable from this package only): the runtime tests'
+            % The MEX gateway itself (+mojolearn/+internal: the package's own, not a public name): the runtime tests'
             % probes (tests/run_tests.m: a wrong ABI version, a freed handle).
-            [varargout{1:nargout}] = mojolearn_mex(varargin{:});
+            [varargout{1:nargout}] = mojolearn.internal.mojolearn_mex(varargin{:});
         end
 
         function m = adopt(handle, family, estimator, fitted, params)
@@ -555,8 +562,8 @@ classdef Model < handle
             % The library loaded and checked against the schema the generated classes were made from, once.
             persistent done;
             if isempty(done)
-                c = ml_generated();
-                mojolearn_mex('load', c.schema_hash);
+                c = mojolearn.internal.ml_generated();
+                mojolearn.internal.mojolearn_mex('load', c.schema_hash);
                 done = true;
             end
         end
@@ -564,13 +571,13 @@ classdef Model < handle
         function c = consts()
             persistent cache;
             if isempty(cache)
-                cache = ml_generated();
+                cache = mojolearn.internal.ml_generated();
             end
             c = cache;
         end
 
         function s = schema_of(estimator)
-            % The generated data of an estimator (+mojolearn/private/ml_schema_<Estimator>.m), read once per session;
+            % The generated data of an estimator (+mojolearn/+internal/ml_schema_<Estimator>.m), read once per session;
             % an estimator the MATLAB classes do not offer (a state the core handed out) has the empty schema.
             persistent cache;
             if isempty(cache)
@@ -581,7 +588,7 @@ classdef Model < handle
                 return;
             end
             try
-                s = feval(['ml_schema_' estimator]);
+                s = feval(['mojolearn.internal.ml_schema_' estimator]);
             catch
                 s = mojolearn.Model.empty_schema(estimator);
             end
@@ -634,7 +641,7 @@ classdef Model < handle
                 core = cache(key);
                 return;
             end
-            core = mojolearn_mex('method', estimator, method);
+            core = mojolearn.internal.mojolearn_mex('method', estimator, method);
             cache(key) = core;
         end
 
@@ -649,7 +656,7 @@ classdef Model < handle
                 o = cache(key);
                 return;
             end
-            [names, dtypes, ranks] = mojolearn_mex('method_outputs', estimator, method);
+            [names, dtypes, ranks] = mojolearn.internal.mojolearn_mex('method_outputs', estimator, method);
             o = struct('names', {names}, 'dtypes', dtypes, 'ranks', ranks);
             cache(key) = o;
         end
@@ -668,12 +675,12 @@ classdef Model < handle
             end
             types = mojolearn.Model.types_of(names(keep), s.param_names, s.param_types);
             core_values = cellfun(@(v) mojolearn.Model.core_value(v), values(keep), 'UniformOutput', false);
-            [h, f] = mojolearn_mex('new', estimator, names(keep), core_values, types);
+            [h, f] = mojolearn.internal.mojolearn_mex('new', estimator, names(keep), core_values, types);
             for g = 1:size(grids, 2)
                 try
                     mojolearn.Model.grid(h, values, grids{2, g});
                 catch err
-                    mojolearn_mex('free', h, f);
+                    mojolearn.internal.mojolearn_mex('free', h, f);
                     rethrow(err);
                 end
             end
@@ -699,6 +706,7 @@ classdef Model < handle
             else
                 dicts = spec;
             end
+            mex = @mojolearn.internal.mojolearn_mex;  % (resolved once, outside the loops)
             for d = 1:numel(dicts)
                 keys = fieldnames(dicts{d});
                 for k = 1:numel(keys)
@@ -709,7 +717,7 @@ classdef Model < handle
                     types = repmat(mojolearn.Model.types_of(keys(k), ns.param_names, ns.param_types), 1, ...
                                    numel(candidates));
                     vals = cellfun(@(v) mojolearn.Model.core_value(v), reshape(candidates, 1, []), 'UniformOutput', false);
-                    mojolearn_mex('grid', h, d - 1, keys{k}, vals, types);
+                    mex('grid', h, d - 1, keys{k}, vals, types);
                 end
             end
         end
@@ -1072,7 +1080,7 @@ classdef Model < handle
 
         function warn_notices(obj)
             % The warnings a fit left (mojolearn_estimator_notice), as Python raises them at fit.
-            [texts, cats] = mojolearn_mex('notices', obj.Handle, obj.Family);
+            [texts, cats] = mojolearn.internal.mojolearn_mex('notices', obj.Handle, obj.Family);
             mojolearn.Model.warn(texts, cats);
         end
 
@@ -1114,13 +1122,13 @@ classdef Model < handle
             [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
             flags = partial * mojolearn.Model.OP_PARTIAL_FIT;
             if (core(4) == c.outputs.result || strcmp(mi.call, 'result')) && core(1) == mojolearn.Model.OP_FIT
-                [~, ~, fn, fv, nt, nc] = mojolearn_mex('call_named', h, obj.Family, core(1), core(2), X, y, yrole, ...
+                [~, ~, fn, fv, nt, nc] = mojolearn.internal.mojolearn_mex('call_named', h, obj.Family, core(1), core(2), X, y, yrole, ...
                                                        w, kk, kv, kt, 0, [], [], 1);
                 fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);  % (states first)
                 mojolearn.Model.warn(nt, nc);
                 out = mojolearn.Model.result_value(fn, fv, mi, max(nargout, 1));
             else
-                out = {mojolearn_mex('fit', h, obj.Family, X, y, yrole, w, classes, flags, core(2), core(5), kk, kv, kt)};
+                out = {mojolearn.internal.mojolearn_mex('fit', h, obj.Family, X, y, yrole, w, classes, flags, core(2), core(5), kk, kv, kt)};
             end
             obj.warn_notices();
             obj.IsFitted = true;
@@ -1131,7 +1139,7 @@ classdef Model < handle
                 if strcmp(form, 'text') && any(strcmp(s.attributes, 'classes_'))
                     % classes_ read ONCE here (TEXT, the core's order); predict maps each returned index through it.
                     % Only an estimator that HAS classes_ (audit-a2-r: HighlyVariableGenes' text batches keep none)
-                    obj.TextClasses = mojolearn_mex('attribute', h, obj.Estimator, 'classes_', 0, -1);
+                    obj.TextClasses = mojolearn.internal.mojolearn_mex('attribute', h, obj.Estimator, 'classes_', 0, -1);
                 end
             elseif ~partial
                 obj.LabelForm = '';
@@ -1176,10 +1184,10 @@ classdef Model < handle
                 return;
             end
             if form == c.outputs.scalar
-                varargout = {mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, yrole, w)};
+                varargout = {mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, yrole, w)};
                 return;
             end
-            out = mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, yrole, w);
+            out = mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, yrole, w);
             varargout = {obj.map_output(core(6), out)};
             if max(nargout, 1) > 1
                 varargout(2:nargout) = {[]};
@@ -1226,7 +1234,7 @@ classdef Model < handle
             if names_call
                 op = mojolearn.Model.OP_NAMES;
             end
-            [outs, value, fn, fv, nt, nc] = mojolearn_mex('call_named', obj.live(), obj.Family, op, flags, X, y, ...
+            [outs, value, fn, fv, nt, nc] = mojolearn.internal.mojolearn_mex('call_named', obj.live(), obj.Family, op, flags, X, y, ...
                                                           yrole, w, kk, kv, kt, n_dst, dtypes, ranks, double(result));
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
@@ -1272,7 +1280,7 @@ classdef Model < handle
         function v = attribute_models(obj, name, is_list)
             % A HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as models that own their states, or
             % a meta-estimator's RESULT attribute (cv_results_, best_params_) as its fields.
-            [hs, fams, classes, nt, nc] = mojolearn_mex('attribute_states', obj.live(), name);
+            [hs, fams, classes, nt, nc] = mojolearn.internal.mojolearn_mex('attribute_states', obj.live(), name);
             if isstruct(hs)
                 names = hs.ml_fields;
                 values = cellfun(@(v) mojolearn.Model.adopt_field(v), hs.values, 'UniformOutput', false);
@@ -1391,7 +1399,7 @@ classdef Model < handle
                 return;
             end
             try
-                cls = mojolearn_mex('attribute', obj.Handle, obj.Estimator, 'classes_', 0, -1);
+                cls = mojolearn.internal.mojolearn_mex('attribute', obj.Handle, obj.Estimator, 'classes_', 0, -1);
             catch
                 return;  % (a model without classes_ in its file: no labels to map)
             end

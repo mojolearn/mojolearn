@@ -84,7 +84,7 @@ def test_estimator_class_constructor_properties_and_methods():
 def test_schema_file_types_and_method_forms():
     kn = method("kneighbors", outputs=[{"name": "distances", "kind": "rows"}, {"name": "indices", "kind": "rows"}],
                 params=[{"name": "n_neighbors", "value": "int|None"}])
-    text = render(manifest([estimator(methods=[fit(), kn])]))[PKG + "private/ml_schema_Est.m"]
+    text = render(manifest([estimator(methods=[fit(), kn])]))[PKG + "+internal/ml_schema_Est.m"]
     assert text.startswith("function s = ml_schema_Est()\n")
     assert "s.param_names = {'alpha'};" in text and "s.param_types = {'float'};" in text
     assert ("s.method_info{2} = struct('call', 'result', 'outputs', {{'distances', 'indices'}}, 'param_names', "
@@ -94,14 +94,14 @@ def test_schema_file_types_and_method_forms():
 def test_reserved_names_are_left_and_reachable():
     files = render(manifest([estimator(methods=[fit(), method("size")],
                                        attributes=[{"name": "Params", "shape": "", "rank": 0, "doc": "x"}])]))
-    header = files[PKG + "private/ml_generated.m"]
+    header = files[PKG + "+internal/ml_generated.m"]
     assert "Est.size: MATLAB: the name size is the runtime's; reach it with m.apply('size', ...)" in header
     assert "Est.Params: MATLAB: the name Params is the runtime's; read it with m.attribute('Params')" in header
     assert "function varargout = size(" not in files[PKG + "Est.m"]
 
 
 def test_generated_words_and_hash_as_text():
-    text = render(manifest([estimator()]))[PKG + "private/ml_generated.m"]
+    text = render(manifest([estimator()]))[PKG + "+internal/ml_generated.m"]
     assert "c.schema_hash = '600546916868639890';" in text
     assert "c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'no_x', 256);" in text
     assert "c.list_words = struct('drop', -1, 'passthrough', -2);" in text
@@ -123,7 +123,7 @@ def test_function_file_spec_module_and_left():
     assert "mojolearn.Model.call_function('metrics.r2_score', spec, varargin{:});" in text
     assert "'positional', {{'y_true', 'y_pred'}}" in text
     assert "'array_ranks', [1, 12]" in text
-    header = files[PKG + "private/ml_generated.m"]
+    header = files[PKG + "+internal/ml_generated.m"]
     assert "metrics.r2_score.out: out= (out): MATLAB writes no caller's array in place" in header
     assert "a C-only part of y_true" in header
     # a top-level function named as a module would shadow the package: the file is left, never the module
@@ -227,4 +227,4 @@ def test_never_raises_on_sparse_manifest():
             "modes": []}
     files = mt.render({"estimators": [bare, {"name": "_bad", "role": "spec"}]}, {}, None)
     assert PKG + "Bare.m" in files
-    assert "_bad" in files[PKG + "private/ml_generated.m"]
+    assert "_bad" in files[PKG + "+internal/ml_generated.m"]

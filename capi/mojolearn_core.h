@@ -835,6 +835,10 @@ typedef struct mojolearn_sparse {
 /* mojolearn_function_outputs writes, per visible output, its rank, its dtype and MOJOLEARN_FUNCTION_RANK_MAX extents
  * (the caller passes dst_ranks / dst_dtypes of n_outputs words and dst_shapes of n_outputs * 8 words). */
 #define MOJOLEARN_FUNCTION_SIZE_WORDS 10
+/* A bit of mojolearn_function_describe's *flags beside MOJOLEARN_GIL_FREE (ABI 11 amended, lane fnfix): the function
+ * reads or writes PROCESS STATE, so two equal calls may answer differently by design (set_numeric_profile returns the
+ * default it replaces; activity_begin / activity_end start and read the activity record). Its schema says so. */
+#define MOJOLEARN_FUNCTION_PROCESS_STATE 536870912
 
 /* ---- info ------------------------------------------------------------------------------------- */
 
@@ -1359,7 +1363,9 @@ int64_t mojolearn_function_find(const char *name, int64_t *function);
 /* Its parameter, array and VISIBLE output counts, the devices / modes this library serves it on (as
  * mojolearn_member_capabilities answers them), and *flags (ABI 9 amended, lane P3-W1B) its thread word:
  * MOJOLEARN_GIL_FREE when calls of it may run on several threads at once ("THREADS"). No function is traced for that
- * yet: every function answers 0 today (one call of it at a time per process). Every pointer may be NULL. */
+ * yet: every function answers 0 today (one call of it at a time per process). *flags also carries
+ * MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix). Every pointer may be
+ * NULL. */
 int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
                                     int64_t *devices, int64_t *modes, int64_t *flags);
 

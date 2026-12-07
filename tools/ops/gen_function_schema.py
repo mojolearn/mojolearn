@@ -80,7 +80,10 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # (audit-p3-f3b SN2), the entry's size call (audit-p3-f6b SN-SIZE), a DICT lent with its text keys
                  # (p3-f2b S-DICT), an INTEGERS value lent exact (audit-p3-f2a S-EXACT), a symbol chosen by a flag
                  # (p3-f3a N7)
-                 "entry_result", "sizes", "aux_keys", "aux_exact", "dim_select"}
+                 "entry_result", "sizes", "aux_keys", "aux_exact", "dim_select",
+                 # lane fnfix: the function reads or writes process state (core/function_call.mojo
+                 # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
+                 "process_state"}
 FUNCTION_REQUIRED = ("name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs")
 ENTRY_KEYS = {"table", "operation", "host", "device", "layout", "addresses", "ints", "floats", "words"}
 #: core/function_call.mojo FUNCTION_LAYOUT_*
@@ -307,6 +310,10 @@ def check_function(gen, f):
         # audit-p3-f3b SN2 (W2-GEN, ONE spelling: F3a's {"address": k} form is converted): the entry mints the RESULT
         gen.problem(where, "entry_result takes true (the entry mints the RESULT and returns its handle as the result "
                            "word; every visible output \"entry\": true)")
+    if "process_state" in f and f["process_state"] is not True:
+        # lane fnfix: one spelling; a pure function says nothing
+        gen.problem(where, "process_state takes true (the function reads or writes process state: two equal calls may "
+                           "answer differently; a pure function leaves the key out)")
     req = Request(gen, where, check_entry(gen, f, where))
     f["_request"] = req.facts
     check_dims(gen, f, where, req)
@@ -1614,6 +1621,8 @@ def layout_lines(gen, i, f, abi, texts):
     # (p3-f2b S-DICT), an exact INTEGERS value (audit-p3-f2a S-EXACT) (FunctionLayout fields, W2-CORE)
     if f.get("entry_result"):
         out.append("    lay.entry_result = True")
+    if f.get("process_state"):
+        out.append("    lay.process_state = True")  # lane fnfix: FUNCTION_PROCESS_STATE in describe's *flags
     if "sizes" in f:
         out.append("    lay.sizes_slot = %d" % f["sizes"]["address"])
     for c in f.get("aux_keys", []):
@@ -1981,8 +1990,14 @@ def cases_c_text(gen, cases, digest):
             out += ["static const char *const %s_KEYS[] = {%s};" % (p, ", ".join(cs(v["key"]) for v in values)),
                     "static const int64_t %s_KINDS[] = {%s};" % (p, ", ".join(str(CASE_KINDS[v["kind"]])
                                                                             for v in values)),
+                    # lane fnfix: a BOOL value reads `number` (capi/mojolearn_core.h "named parameter values": FLOAT /
+                    # BOOL read number, a bool is 0 or 1); the case files write a bool as {"integer": 0 | 1}, which
+                    # went to INTEGERS only, so every bool case arrived False (kpss_test's return_statistic=True
+                    # answered no 'statistic')
                     "static const double %s_NUMBERS[] = {%s};" % (p, ", ".join(
-                        _c_number(gen, v.get("number", 0.0), "double") for v in values)),
+                        _c_number(gen, v["number"] if "number" in v else (float(v.get("integer", 0))
+                                                                         if v["kind"] == "bool" else 0.0), "double")
+                        for v in values)),
                     "static const int64_t %s_INTEGERS[] = {%s};" % (p, ", ".join("%dLL" % n for n in counts)),
                     "static const char *const %s_TEXTS[] = {%s};" % (p, ", ".join(texts_c)),
                     "static const double *const %s_TUPLES[] = {%s};" % (p, ", ".join(tuples))]
