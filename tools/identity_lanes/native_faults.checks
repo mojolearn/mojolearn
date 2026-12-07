@@ -5,8 +5,9 @@
 # the public names whose run it reaches, and the C smoke part (capi/tests/smoke_*.h, function_conformance*.json)
 # that runs the same names, and whether that part would also catch it (most check properties only).
 # The drivers are native checks (checks/native_tests/*.mojo and family checks), not identity lanes: these names have
-# no Python verify lane. No fragment owns this file, so tools/algos_lane_check.py does not run it through a lane:
-# RUN OWED, each row through prove_arm (a row's driver marked `# native-check: gpu` runs on a GPU build only).
+# no Python verify lane. No fragment owns this file, so no identity lane runs it: `python3 tools/algos_lane_check.py
+# --native-faults [--column cpu|gpu] [--jobs N]` does (THE NATIVE FAULT ARMS in its docstring); a row whose driver is
+# marked `# native-check: gpu` runs with `--column gpu` on a GPU box.
 # A patch that only a GPU build can show is registered against the device-equals-host driver of its family.
 
 # ---- g1-biomed-survival (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g1-biomed-survival.md)
