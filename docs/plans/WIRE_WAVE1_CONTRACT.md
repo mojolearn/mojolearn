@@ -186,6 +186,21 @@ SchemaEstimator:
   integers, texts, n_arrays, array_keys, arrays, ranks, shapes, dtypes, same_fit, same_op, same_flags, same_x,
   same_rows, same_cols, same_x_dtype, same_y, same_y_rows, same_y_cols, same_y_dtype, field, same_field).
 
+## A9. Agreement with B (wire-core, after reading wire-gen's half at 153fd611d5)
+
+Taken as B writes them (core side done on lane/wire-core): B5.1 `SCHEMA_NAMED_ARRAYS = 23` + `SchemaParam.delivered_by`
+(the reader packs nothing for it); B5.2 `SchemaParam.est_family` / `est_kinds` (the reader refuses another family or
+class in the param's ESTIMATOR kind text, else "TypeError: {estimator}: <param> must be a <class> (got a <class>)");
+B5.3 `SchemaAttribute.ragged_block`; B5.4 `SCHEMA_SPARSE_OUTPUT_CSR = 2`; B5.5 `out_when` a method keyword index (the
+core skips a state output the member did not make, so it reads no `out_when` today); B5.6 fixtures text 14,
+sequence_d8 15, sequence_d32 16 (the core verify reads `VerifyFixture.bytes` / `lengths` / `steps`, never a number);
+B5.7 `names_rule` gone (A8); B6 `FUNCTION_OUTPUT_STATE = 3` with `FunctionOutputSpec.state_family` / `state_kind`
+(the spec stores it as an entry-minted DATA field, `is_state`), `FunctionTextSpec.pair`, `mojolearn_function_case`'s
+last field `column`, and `mojolearn_function_estimator_case` in B6's order (capi/tests/function_smoke.c defines it before
+the include; the n_same_* blocks named same_array_keys / same_arrays / same_rows / same_cols / same_dtypes and
+same_keyword_keys / _kinds / _numbers / _integers / _texts / _tuples). A5's "result word" form is replaced by B6's
+RESULT field [family, handle].
+
 ## A8. One feature-names rule (FOLLOWUPS "DUPLICATE MECHANISM")
 
 `SchemaMethod.names_kind` is THE rule (lane lack-b's field and numbers); lane lack-a's `names_rule` field is GONE.

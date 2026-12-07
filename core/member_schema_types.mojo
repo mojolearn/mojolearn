@@ -89,6 +89,9 @@ comptime SCHEMA_PROGRAM = 21               # "type": "program": a captured ops p
 #: decoded into NUMBERS whose `exact` holds the ids). Accepted by its kind texts; packs nothing (the value stays in the
 #: method's finals, which the admit member reads); the session checks that an id is live.
 comptime SCHEMA_TENSOR = 22
+#: "type": "named_arrays" (lane NN3; contract B5.1): a constructor's dict of arrays that travels as method
+#: `delivered_by`'s named array block (the adapter's second call); the reader reads and packs nothing for it.
+comptime SCHEMA_NAMED_ARRAYS = 23
 #: C53 `est_fitted`: how a receiving state treats a nested state param.
 comptime SCHEMA_FITTED_CLONE = 0
 comptime SCHEMA_FITTED_PREFIT = 1
@@ -313,6 +316,8 @@ comptime SCHEMA_SPARSE_HOOK_SPECTRAL = 4     # "spectral": affinity 'precomputed
 # SchemaMethod.sparse_output ("output" of C60)
 comptime SCHEMA_SPARSE_OUTPUT_DENSE = 0      # a dense dst, as for a dense X
 comptime SCHEMA_SPARSE_OUTPUT_SAME = 1       # the result has X's structure: a mojolearn_sparse dst, nnz values
+comptime SCHEMA_SPARSE_OUTPUT_CSR = 2        # a NEW CSR structure: RESULT fields data / indices / indptr / shape
+                                             # (contract A3.6; its member side is lane sparse2's)
 #: ABI 9's text dtype (C_LIBRARY_PASS3_SPEC.md 2.6: MOJOLEARN_DTYPE_TEXT 5): UTF-8 values, each ended by a NUL byte
 comptime SCHEMA_DTYPE_TEXT = 5
 comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
@@ -728,6 +733,9 @@ struct SchemaParam(Copyable, Movable):
     var path: Int              # C58: SCHEMA_PATH_NONE 0, _READ 1, _WRITE 2, _DIR 3 (a TEXT the core opens)
     var takes_bytes: Bool      # the param reads a BYTES value (SCHEMA_VALUE_BYTES: lm1's token bytes)
     var state_word: Int        # nn3 "pack": {"state_words": k}: words k..k+4 of a nested state (-1 none)
+    var delivered_by: Int      # SCHEMA_NAMED_ARRAYS: the method index whose array block carries the dict (-1)
+    var est_family: Int        # C53 "family": the member family a borrowed / kept state must have (-1 any)
+    var est_kinds: List[String]  # C53 "kinds": the classes it may be (empty: any of the family)
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -877,6 +885,9 @@ struct SchemaParam(Copyable, Movable):
         self.path = SCHEMA_PATH_NONE
         self.takes_bytes = False
         self.state_word = -1
+        self.delivered_by = -1
+        self.est_family = -1
+        self.est_kinds = List[String]()
 
 
 struct SchemaCheck(Copyable, Movable):
@@ -1276,6 +1287,9 @@ struct SchemaAttribute(Copyable, Movable):
     # SN-STATE: CoxPHFitter's fitters_ of a survival model)
     var state_family: Int
     var state_fitted: Int
+    # lane LM1 G5 (contract B5.3, lane wire-core): a U8 attribute that is a list of byte strings, split by the I64 lengths
+    # export block `ragged_block` (-1 none)
+    var ragged_block: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1304,6 +1318,7 @@ struct SchemaAttribute(Copyable, Movable):
         self.list_cycle = False
         self.state_family = -1
         self.state_fitted = 0
+        self.ragged_block = -1
 
 
 # TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,

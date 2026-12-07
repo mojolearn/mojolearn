@@ -120,6 +120,11 @@ comptime FUNCTION_LAYOUT_WORDS = 1
 comptime FUNCTION_OUTPUT_SCALAR = 0
 comptime FUNCTION_OUTPUT_ARRAY = 1
 comptime FUNCTION_OUTPUT_DATA = 2
+#: interface version 13 (lane wire-core with lane wire-gen, contract B6): a STATE output (nn2b import_model, lm1
+#: prepare): the ENTRY mints the state (core/member_state_ops.mojo `member_state_output_mint`) and writes the RESULT
+#: field <name> = int64 [family, handle]. The spec stores it as an entry-minted DATA field (`FunctionOutputSpec`
+#: normalizes the kind and keeps `is_state`), so every data path serves it unchanged.
+comptime FUNCTION_OUTPUT_STATE = 3
 
 #: The dtypes an array's entry takes as given (a mask of 1 << MEMBER_*), and LABELS: numeric labels of any of the
 #: four dtypes, taken as held (the entry reads their dtype from the array's `dtype_slot`).
@@ -356,6 +361,11 @@ struct FunctionOutputSpec(Copyable, Movable):
     var notice_bits: List[Int]
     var notice_categories: List[Int]
     var notice_texts: List[String]
+    # interface version 13 (lane wire-core with lane wire-gen, contract B6): a STATE output (FUNCTION_OUTPUT_STATE given
+    # to the constructor): `is_state`, the family and the class's kind the minted handle must have (-1 unchecked)
+    var is_state: Bool
+    var state_family: Int
+    var state_kind: Int
 
     def __init__(out self, var name: String, kind: Int, dtype: Int, rank: Int, slot: Int):
         self.name = name^
@@ -391,6 +401,13 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.notice_bits = List[Int]()
         self.notice_categories = List[Int]()
         self.notice_texts = List[String]()
+        # interface version 13 (contract B6): a STATE output is an entry-minted DATA field of two int64 words
+        self.is_state = kind == FUNCTION_OUTPUT_STATE
+        self.state_family = -1
+        self.state_kind = -1
+        if self.is_state:
+            self.kind = FUNCTION_OUTPUT_DATA
+            self.by_entry = True
 
 
 struct FunctionTextSpec(Copyable, Movable):
@@ -403,12 +420,17 @@ struct FunctionTextSpec(Copyable, Movable):
     # audit-p3-f2b SN5 (S-TEXTCOUNT), "count": {"int": j}: the item count of a TEXTS value (a list of str) into int j
     # (a plain TEXT value: 0; not given: 0)
     var count_slot: Int
+    # interface version 13 (lane wire-core with lane wire-gen, contract B6; lane LM1 G7): a PAIR of texts (an
+    # (encoder.json, vocab.bpe) pair given as a TEXTS value of two items) is lent as (slot, length_slot) and
+    # (slot + 1, length_slot + 1); a single TEXT as the plain entry, the second address 0 and length 0
+    var pair: Bool
 
     def __init__(out self, var param: String, slot: Int, length_slot: Int):
         self.param = param^
         self.slot = slot
         self.length_slot = length_slot
         self.count_slot = -1
+        self.pair = False
 
 
 struct FunctionLayout(Movable):
@@ -1907,11 +1929,11 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         var k = given_at[j]
         var text_at = 0
         var text_length = 0
-        if (k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT and len(values[k].texts) == 2
-                and e.params[j].reads == SCHEMA_ESTIMATOR and lay.texts[t].count_slot < 0):
-            # lane LM1 (G7; applied by lane wire-core): an estimator param given a PAIR of texts (an (encoder.json,
-            # vocab.bpe) pair) lends them as two texts: item 0 at the param's slot / length, item 1 at the next slot
-            # and the next length word (the entry's layout reserves them). One compare for every other text
+        if lay.texts[t].pair and k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT and len(values[k].texts) == 2:
+            # lane LM1 (G7; applied by lane wire-core): a PAIR text (FunctionTextSpec.pair, contract B6) given two texts
+            # (an (encoder.json, vocab.bpe) pair) lends them as two texts: item 0 at the param's slot / length, item 1
+            # at the next slot and the next length word (the entry's layout reserves them). One compare for every
+            # other text
             var first = values[k].texts[0].as_bytes()
             var second = values[k].texts[1].as_bytes()
             if descriptor:
