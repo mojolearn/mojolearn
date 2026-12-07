@@ -10,7 +10,7 @@ import. No module state."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from x_prep.common import FP
-from x_prep.prims import sub, div, sqrtf
+from x_prep.prims import sub
 from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_lower, chol_host_trsm_upper
 from x_decomp.eigh_ops_host import eigh_op_dense_host
 from signal.csp import (
@@ -20,6 +20,7 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
+    csp_col_rscale_cell,
     csp_gram64_cell, csp_fold64_cell, csp_rank64_serial, csp_basis_cell, csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
 )
@@ -328,13 +329,13 @@ struct CspHost(CspColumn):
 
         host_parallelize(task, _tasks(cells))
 
-    def col_rscale(mut self, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
+    def col_rscale(mut self, batch: Int, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
         var f = self._f()
-        var cells = rows * cols
+        var cells = batch * rows * cols
 
-        def task(q: Int) {imm f, imm cols, imm src, imm sq, imm dst, imm cells}:
+        def task(q: Int) {imm f, imm rows, imm cols, imm src, imm sq, imm dst, imm cells}:
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
-                f[dst + w] = div(f[src + w], sqrtf(f[sq + w % cols]))
+                f[dst + w] = csp_col_rscale_cell(f, w, rows, cols, src, sq)
 
         host_parallelize(task, _tasks(cells))
 

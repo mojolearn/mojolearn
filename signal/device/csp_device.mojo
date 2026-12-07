@@ -30,7 +30,7 @@ from cholesky.checks.potrf import (
 from cholesky.checks.trsm import trsm_lower, trsm_upper
 from x_decomp.eigh_ops import eigh_op_dense
 from x_prep.common import FP
-from x_prep.prims import sub, div, sqrtf
+from x_prep.prims import sub
 from signal.csp import (
     CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
     csp_row_mean, csp_corr_entry,
@@ -38,6 +38,7 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
+    csp_col_rscale_cell,
     csp_gram64_cell, csp_fold64_cell, csp_piv_tol, csp_piv_pick, csp_piv_update, csp_basis_cell,
     csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
@@ -246,10 +247,10 @@ def csp_col_dot_kernel(f: FP, cells: Int32, rows: Int32, cols: Int32, a: Int32, 
         f[Int(dst) + w] = csp_col_dot_cell(f, w, Int(rows), Int(cols), Int(a), Int(a_bs), Int(b), Int(b_bs))
 
 
-def csp_col_rscale_kernel(f: FP, cells: Int32, cols: Int32, src: Int32, sq: Int32, dst: Int32):
+def csp_col_rscale_kernel(f: FP, cells: Int32, rows: Int32, cols: Int32, src: Int32, sq: Int32, dst: Int32):
     var w = _tid()
     if w < Int(cells):
-        f[Int(dst) + w] = div(f[Int(src) + w], sqrtf(f[Int(sq) + w % Int(cols)]))
+        f[Int(dst) + w] = csp_col_rscale_cell(f, w, Int(rows), Int(cols), Int(src), Int(sq))
 
 
 def csp_mi_kernel(f: FP, kk: Int32, r: Int32, tmp: Int32, probs: Int32, dst: Int32):
@@ -550,10 +551,11 @@ struct CspDevice(CspColumn):
                                                       Int32(a_bs), Int32(b), Int32(b_bs), Int32(dst),
                                                       grid_dim=_grid(cells), block_dim=_TPB)
 
-    def col_rscale(mut self, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
-        var cells = rows * cols
-        self.ctx.enqueue_function[csp_col_rscale_kernel](self._f(), Int32(cells), Int32(cols), Int32(src), Int32(sq),
-                                                         Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
+    def col_rscale(mut self, batch: Int, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
+        var cells = batch * rows * cols
+        self.ctx.enqueue_function[csp_col_rscale_kernel](self._f(), Int32(cells), Int32(rows), Int32(cols),
+                                                         Int32(src), Int32(sq), Int32(dst), grid_dim=_grid(cells),
+                                                         block_dim=_TPB)
 
     def mutual_info(mut self, kk: Int, r: Int, tmp: Int, probs: Int, dst: Int) raises:
         self.ctx.enqueue_function[csp_mi_kernel](self._f(), Int32(kk), Int32(r), Int32(tmp), Int32(probs), Int32(dst),

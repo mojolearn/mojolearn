@@ -720,6 +720,14 @@ def csp_col_dot_cell(f: FP, w: Int, rows: Int, cols: Int, a: Int, a_bs: Int, b: 
 
 
 @always_inline
+def csp_col_rscale_cell(f: FP, w: Int, rows: Int, cols: Int, src: Int, sq: Int) -> Float32:
+    """Word w = (bt rows + i) cols + j of `col_rscale`: src[w] / sqrt(sq[bt cols + j]) (one body for both columns;
+    care-signal: batched, Xdawn's classes in one launch)."""
+    var bt = w // (rows * cols)
+    return div(f.unsafe_load(src + w), sqrtf(f.unsafe_load(sq + bt * cols + w % cols)))
+
+
+@always_inline
 def csp_row_mean(x: FP, row: Int, t: Int) -> Float32:
     """The mean of one (epoch, channel) row of X over its t times (ascending), numpy's x.mean(axis=-1)."""
     var s = Float32(0)
@@ -867,8 +875,9 @@ trait CspColumn(Movable):
         """dst[bt, j] = sum_i A[bt, i, j] B[bt, i, j] (rows ascending)."""
         ...
 
-    def col_rscale(mut self, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
-        """dst[i, j] = src[i, j] / sqrt(sq[j]) (MNE `_normalize_eigenvectors`)."""
+    def col_rscale(mut self, batch: Int, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
+        """dst[b, i, j] = src[b, i, j] / sqrt(sq[b, j]) (MNE `_normalize_eigenvectors`), `batch` rows x cols matrices
+        contiguous, `sq` batch x cols."""
         ...
 
     def mutual_info(mut self, kk: Int, r: Int, tmp: Int, probs: Int, dst: Int) raises:
@@ -1118,8 +1127,8 @@ def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
       A_k   = pinv(V_k') = Cx V_k diag(1 / (v_j' Cx v_j)) (V_k' Cx V_k is diagonal: the B-orthogonality of the
             generalized eigenvectors, so its inverse is the pseudo-inverse of the square V_k')
       filters_ = [V_k[:, :nfilter]' for k], patterns_ = [A_k[:, :nfilter]' for k], evokeds_ = [V_k[:, :nf]' P_k]
-    transform is filters_ @ X (the 'csp_space' projection with the K nfilter rows). The driver loops over the classes
-    (the model's structure); every stage is a launch."""
+    transform is filters_ @ X (the 'csp_space' projection with the K nfilter rows). Every stage is ONE launch over
+    every class (the triangular solves take the classes side by side as one right-hand side)."""
     var n = req.n
     var c = req.c
     var t = req.t
@@ -1130,25 +1139,33 @@ def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     if kk < 1:
         raise Error("ValueError: Xdawn: y holds no class")
     var nfl = min(req.n_components, c)
+    var kc = kk * c
+    var kcc = kk * cc
     var A = _Arena()
     var ones = A.take(n)
     var counts = A.take(kk)
     var g = A.take(n * cc)
     var cx = A.take(cc)
     var pm = A.take(kk * c * t)
-    var cp = A.take(kk * cc)
+    var cp = A.take(kcc)
     var lf = A.take(cc)
-    var s1 = A.take(cc)
-    var s2 = A.take(cc)
-    var ew = A.take(c)
-    var ev = A.take(cc)
-    var vs = A.take(cc)
-    var perm = A.take(c)
-    var nq = A.take(c)
-    var vn = A.take(cc)
-    var w = A.take(cc)
-    var q = A.take(c)
-    var at = A.take(cc)
+    # every class's generalized eigenproblem in the same launches (care-signal: was a driver loop over the classes,
+    # 20 launches, 6 waits and 7 stage buffers a class): the triangular solves take the classes side by side as one
+    # c x K c right-hand side ("wide"), every other stage is batched K x c x c ("stacked")
+    var s1 = A.take(kcc)          # wide: [C_k], then L^-1 C_k
+    var s2 = A.take(kcc)          # wide: [(L^-1 C_k)'], then S_k = L^-1 C_k L^-T
+    var sa = A.take(kcc)          # stacked: S_k; later the descending rows
+    var sb = A.take(kcc)          # stacked: S_k', then (S_k + S_k') / 2
+    var ew = A.take(kc)
+    var ev = A.take(kcc)          # stacked: Y_k
+    var ub = A.take(kcc)          # wide: [Y_k], then U_k = L^-T Y_k
+    var vs = A.take(kcc)
+    var perm = A.take(kc)
+    var nq = A.take(kc)
+    var vn = A.take(kcc)
+    var w = A.take(kcc)
+    var q = A.take(kc)
+    var at = A.take(kcc)
     var filt = A.take(kk * nfl * c)
     var pat = A.take(kk * nfl * c)
     var evo = A.take(kk * nfl * t)
@@ -1167,33 +1184,36 @@ def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
         raise Error("numpy.linalg.LinAlgError: The leading minor of order " + String(info) + " of B is not positive "
                     + "definite. The factorization of B could not be completed and no eigenvalues or eigenvectors "
                     + "were computed.")
-    # the descending order of the eigh's ascending columns (a plan list)
-    var desc = List[Float32](capacity=c)
-    for i in range(c):  # driver-loop: the permutation's words
-        desc.append(Float32(c - 1 - i))
+    # the descending order of the eigh's ascending columns, per class (a plan list: row k c + i reads k c + c-1-i)
+    var desc = List[Float32](capacity=kc)
+    for k in range(kk):  # driver-loop: over the classes (the permutation's words)
+        for i in range(c):  # driver-loop: the permutation's words
+            desc.append(Float32(k * c + c - 1 - i))
     col.put(perm, desc)
-    for k in range(kk):  # driver-loop: over the classes (each its own generalized eigenproblem)
-        col.copy2d(1, c, c, cp + k * cc, 0, c, 1, s1)
-        col.trsm(c, c, lf, s1, False)
-        col.copy2d(1, c, c, s1, 0, 1, c, s2)
-        col.trsm(c, c, lf, s2, False)
-        col.copy2d(1, c, c, s2, 0, 1, c, s1)
-        col.combine(cc, s2, Float32(0.5), s1, Float32(0.5), s1)
-        if col.eigh(1, c, s1, ew, ev) != 0:
-            raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
-        col.trsm(c, c, lf, ev, True)                                  # U = L^-T Y (columns, ascending)
-        col.copy2d(1, c, c, ev, 0, 1, c, vs)                          # U' (rows = eigenvectors, ascending)
-        col.gather_rows(c, c, vs, perm, s2)                           # descending: rows = V' before the norms
-        col.copy2d(1, c, c, s2, 0, 1, c, vs)                          # back to columns (c x c, column j = v_j)
-        col.col_dot(1, c, c, vs, 0, vs, 0, nq)                        # ||v_j||^2
-        col.col_rscale(c, c, vs, nq, vn)                              # V: unit columns
-        col.matmul(1, c, c, c, cx, 0, c, 1, vn, 0, c, 1, w, 0)        # Cx V
-        col.col_dot(1, c, c, vn, 0, w, 0, q)                          # q_j = v_j' Cx v_j
-        col.copy2d(1, c, c, w, 0, 1, c, at)                           # (Cx V)' : row j = A's column j times q_j
-        col.scale_rows(c, c, at, q, 0, Float32(1), at)                # A' = rows divided by q_j
-        col.copy2d(1, nfl, c, vn, 0, 1, c, filt + k * nfl * c)        # V[:, :nfilter]'
-        col.copy2d(1, nfl, c, at, 0, c, 1, pat + k * nfl * c)         # A[:, :nfilter]'
-        col.matmul(1, nfl, t, c, filt + k * nfl * c, 0, c, 1, pm + k * c * t, 0, t, 1, evo + k * nfl * t, 0)
+    # wide [C_k]: word (i, k c + j) = C_k[i, j]
+    col.copy2d(c, kk, c, cp, c, cc, 1, s1)
+    col.trsm(c, kc, lf, s1, False)                                     # L^-1 C_k
+    col.copy2d(c, kk, c, s1, 1, c, kc, s2)                             # wide [(L^-1 C_k)']
+    col.trsm(c, kc, lf, s2, False)                                     # S_k = L^-1 C_k L^-T
+    col.copy2d(kk, c, c, s2, c, kc, 1, sa)                             # stacked S_k
+    col.copy2d(kk, c, c, s2, c, 1, kc, sb)                             # stacked S_k'
+    col.combine(kcc, sa, Float32(0.5), sb, Float32(0.5), sb)           # (S + S') / 2, the old order of the terms
+    if col.eigh(kk, c, sb, ew, ev) != 0:
+        raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
+    col.copy2d(c, kk, c, ev, c, cc, 1, ub)                             # wide [Y_k]
+    col.trsm(c, kc, lf, ub, True)                                      # U = L^-T Y (columns, ascending)
+    col.copy2d(kk, c, c, ub, c, 1, kc, vs)                             # U' (rows = eigenvectors, ascending)
+    col.gather_rows(kc, c, vs, perm, sa)                               # descending: rows = V' before the norms
+    col.copy2d(kk, c, c, sa, cc, 1, c, vs)                             # back to columns (c x c, column j = v_j)
+    col.col_dot(kk, c, c, vs, cc, vs, cc, nq)                          # ||v_j||^2
+    col.col_rscale(kk, c, c, vs, nq, vn)                               # V: unit columns
+    col.matmul(kk, c, c, c, cx, 0, c, 1, vn, cc, c, 1, w, cc)          # Cx V
+    col.col_dot(kk, c, c, vn, cc, w, cc, q)                            # q_j = v_j' Cx v_j
+    col.copy2d(kk, c, c, w, cc, 1, c, at)                              # (Cx V)' : row j = A's column j times q_j
+    col.scale_rows(kc, c, at, q, 0, Float32(1), at)                    # A' = rows divided by q_j
+    col.copy2d(kk, nfl, c, vn, cc, 1, c, filt)                         # V[:, :nfilter]'
+    col.copy2d(kk, nfl, c, at, cc, c, 1, pat)                          # A[:, :nfilter]'
+    col.matmul(kk, nfl, t, c, filt, nfl * c, c, 1, pm, c * t, t, 1, evo, nfl * t)
     var fit = CspFitted()
     fit.channels = c
     fit.rank = nfl
