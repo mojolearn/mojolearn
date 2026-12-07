@@ -164,10 +164,16 @@ def transformer_block_operation(op: Int, a: List[Int], words: List[Int], f: List
     if op >= 15 and op < 25:
         return transformer_decode_operation(op - 15, a, words)
     if op == NEURAL_BLOCK_SESSION_CREATE:
-        if len(a) != 0 or len(words) != 0:
+        if len(a) != 0 or len(words) > 1:
             raise Error("transformer session: create takes no arguments")
-        # A fresh session: creation performs no GPU operation.
-        return transformer_block_session_word(BLOCK_SESSIONS.insert(TransformerSession()))
+        # A fresh session: creation performs no GPU operation. lane P1c2: one optional word, the physical device the
+        # session's context opens on (ParallelCausalLM's layer owner; the process device without it)
+        var made = TransformerSession()
+        if len(words) == 1:
+            if words[0] < 0:
+                raise Error("transformer session: device must be a nonnegative index")
+            made.device = words[0]
+        return transformer_block_session_word(BLOCK_SESSIONS.insert(made^))
     if op == NEURAL_BLOCK_SESSION_CLOSE:
         if len(words) != 1 or len(a) != 0:
             raise Error("transformer session administration: invalid native descriptor")
