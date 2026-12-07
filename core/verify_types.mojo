@@ -61,12 +61,18 @@ struct VerifyMake(Copyable, Movable):
     var keys: List[String]
     var values: List[SchemaValue]
     var refs: List[VerifyRef]
+    # lane p1b2 (2026-12-07): the make is FITTED before the states that reference it are made (a holder's or a
+    # function's estimator must be fitted: ParallelQueries, ReferenceShardedNeighbors, DistributedIVFIndex,
+    # ParallelForestPredictor, the prediction functions of the parallel modules): an estimator lane fits it on the
+    # lane's fixture as the C smoke fits a conformance case; a function lane on its arrays "X" and "y"
+    var fit: Bool
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
         self.keys = List[String]()
         self.values = List[SchemaValue]()
         self.refs = List[VerifyRef]()
+        self.fit = False
 
 
 struct VerifyGrid(Copyable, Movable):
