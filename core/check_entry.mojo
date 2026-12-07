@@ -34,7 +34,8 @@ THE REQUEST (CHECK_ADDRESSES 5, CHECK_INTS 11, CHECK_FLOATS 0; every word borrow
             4 fit (core/function_call.mojo's ARRAY LIST table: n, then per item address, cols, dtype, shape block;
             0: None)
   ints      0 the output capacity, 1 X's rows, 2 X's columns, 3 X's dtype word, 4 X's rank, 5 method's length,
-            6 library's length, 7 the estimator's state handle, 8 fit_both, 9 max_rows (CHECK_NONE: None), 10 reserved
+            6 library's length, 7 the estimator's state handle, 8 fit_both, 9 max_rows (CHECK_NONE: None), 10 the form (0 an
+            estimator; CHECK_FORM_RESULT_OBJECT a result object: addresses 3 / ints 6 its class name, `check_result_object_text`)
 
 CARE: a verification tool, once per check: one sizing, one output buffer and one call per side, the model file built
 once, the other library opened once per check (closed at return), each side's bytes hashed once. Nothing here runs in
@@ -68,6 +69,7 @@ from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_table import SCHEMA_PACKAGE_VERSION
 from core.launch_log import activity_begin, activity_end
 from core.numeric_profile_table import np_json_text
+from core.py_str_repr import py_str_repr  # lane core-admission: the result object's "has no method %r"
 from core.runtime_fn_entry import (
     RuntimeSide, runtime_outputs_digest, runtime_describe_output, runtime_check_verdict_of, runtime_activity_json,
 )
@@ -80,6 +82,10 @@ comptime CHECK_INTS = 11
 comptime CHECK_FLOATS = 0
 #: max_rows=None (the schema's "none" word)
 comptime CHECK_NONE = -9223372036854775808
+#: ints[10] (was reserved, 0: the estimator form): a RESULT OBJECT's check (lane core-admission, row 23): addresses[3] /
+#: ints[6] then carry the result object's CLASS NAME (no other library is opened for it), addresses[2] / ints[5] the
+#: method as before; X, fit and the state handle are not read
+comptime CHECK_FORM_RESULT_OBJECT = 1
 #: The operation list a later tool reads (code, public name, the float word's parameter).
 comptime CHECK_OPERATIONS_TEXT = "0 check -"
 
@@ -791,6 +797,24 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
     return out^
 
 
+def check_result_object_text(class_name: String, given_method: Bool, method: String) -> String:
+    """THE CHECK OF A RESULT OBJECT (lane core-admission, NOT_IN_CORE row 23; python_capi `_Record.check`, moved: one
+    answer for every adapter, none made up in an adapter). The old package's result objects (OptimizeResult, QPResult,
+    QPInfo, OverlapResult: bindings/mojolearn/_mode.py CheckMixin.check -> _check_both.py `check_estimator`) answer
+    from no fitted model and have none of predict, transform or forward, so nothing is compared: the answer is that
+    check's report with "ran" false and its reason, in Python's words and key order (json.dumps' ", " / ": "). Once
+    per check; no computation."""
+    var reason = String("")
+    if given_method:
+        reason = class_name + " has no method " + py_str_repr(method)
+    else:
+        reason = class_name + " has none of predict, transform, forward; name the method to check"
+    var out = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": false, \"estimator\": "
+    out += np_json_text(class_name) + ", \"method\": " + (np_json_text(method) if given_method else String("null"))
+    out += ", \"form\": \"fitted-model\", \"reason\": " + np_json_text(reason) + "}"
+    return out^
+
+
 def check_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -802,7 +826,8 @@ def check_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: unknown check operation " + String(operation))
         if q[1] > 0 and not a[1]:
             raise Error("RuntimeError: check entry: X is not lent")
-        var text = _check(a, q)
+        var text = check_result_object_text(_text_at(a[3], q[6]), a[2] != 0, _text_at(a[2], q[5])) if (
+            q[10] == CHECK_FORM_RESULT_OBJECT) else _check(a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
         if not a[0] or q[0] < length:
