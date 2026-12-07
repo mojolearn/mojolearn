@@ -2229,7 +2229,11 @@ ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: a C54 array's dtypes as bits of SchemaArray.dtypes (1 << the MOJOLEARN_DTYPE_* code; BOOL is U8's bit; "SPARSE"
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
 ARRAY_DTYPE_BITS = {"F32": 1 << 0, "F64": 1 << 1, "I32": 1 << 2, "I64": 1 << 3, "U8": 1 << 4, "BOOL": 1 << 4,
-                    "F16": 1 << 6, "BF16": 1 << 7, "U32": 1 << 9, "I8": 1 << 10, "SPARSE": 1 << 16}
+                    "F16": 1 << 6, "BF16": 1 << 7, "U32": 1 << 9, "I8": 1 << 10, "SPARSE": 1 << 16,
+                    # genfix (2026-12-07): TEXT (MOJOLEARN_DTYPE_TEXT 5) for an array of labels the core codes itself: a
+                    # recurrent classifier's validation_data y_val (core/member_host_door.mojo `_sequence_yval_codes`,
+                    # "any numeric or TEXT dtype", wire-core3 W-SEQ-YVAL; sequence.json)
+                    "TEXT": 1 << 5}
 #: C60 (lane sparse W.1): a method's / an estimator's "sparse" rule and its codes (core/member_schema_types.mojo
 #: SCHEMA_SPARSE_*); "output" "csr" is WIRE_WAVE1_CONTRACT.md A3.6's (a sparse RESULT: SCHEMA_SPARSE_OUTPUT_CSR 2)
 SPARSE_KEYS = {"rule", "form", "when", "sorted", "output", "note"}
