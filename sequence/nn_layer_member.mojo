@@ -27,6 +27,9 @@ METHODS (TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
     copy); the caller keeps x alive and unchanged until the next backward (the adapter holds the object).
   query 1 backward(dy): dy rows x cols of the kept input's shape; dst dx; the parameter gradients kept as
     weight_grad / bias_grad.
+  PREDICT queries 2 .. 4 (lane parity-nn2): to_device(a, session=), forward_tensor(x, session=) and
+    backward_tensor(dy | dy_tensor, session=): device tensors as tensor ids of an ops.Session (section "LayerNorm on
+    DEVICE TENSORS" below).
 
 EXPORT BLOCKS: SCALARS float64 [D, eps]; FAMILY weight (1 x D float32; None without elementwise_affine); FAMILY+1 bias;
 FAMILY+2 weight_grad; FAMILY+3 bias_grad (None before a backward; Python's None is MEMBER_NONE, rows 0).
@@ -48,10 +51,27 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.neural_model_dispatch import SEQ_LAYER_NORM
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from autograd.sequential_admit import SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D, SEQ_SPEC_WORDS
+# lane parity-nn2: LayerNorm's device tensors, the one mechanism of lane nn-graph2 (a device tensor through C is a
+# tensor id of an ops.Session: autograd/session_tensor_io.mojo; the call readers of the NN_LAYER family's graph member)
+from core.member_abi import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from sequence.exec_trait import Exec
+from sequence.exec import HostExec
+from sequence.exec_device import DeviceExec
+from sequence.ops import FP
+from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
+from autograd.session_tensor_io import (
+    session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new,
+    session_tensor_upload,
+)
+from sequence.nn_graph_layer_member import nn_array, nn_real_to_f32, nn_put_id, _value_handle, _value_id
 
 comptime NN_LAYER_KIND_LAYER_NORM = 14
 comptime _LN_Q_FORWARD = 0
 comptime _LN_Q_BACKWARD = 1
+comptime _LN_Q_TO_DEVICE = 2         # lane parity-nn2: to_device(a, session=) -> a tensor id
+comptime _LN_Q_FORWARD_TENSOR = 3    # forward(x) of a device x -> y's tensor id
+comptime _LN_Q_BACKWARD_TENSOR = 4   # backward(dy) after a device forward -> dx's tensor id
 comptime _LN_FIXED = 5
 comptime _BLOCK_WEIGHT = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_BIAS = MEMBER_BLOCK_FAMILY + 1
@@ -84,6 +104,14 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
     var bias_grad: List[Float32]
     var has_grad: Bool
     var scalars: List[Float64]
+    # lane parity-nn2: device tensors (session tensor ids; autograd/session_tensor_io.mojo)
+    var f32_scratch: List[Float32]  # to_device's / a host dy's float32 cast (capacity kept)
+    var t_on: Bool                  # the last forward took a device tensor
+    var t_session: Int              # its session (the C handle)
+    var t_x: Int                    # x's tensor id (borrowed: the caller keeps it until the next backward)
+    var t_mean: Int                 # the kept statistics: tensors of the session, freed at the next forward / FREE
+    var t_rstd: Int
+    var t_dims: List[Int]
 
     def __init__(out self):
         self.generation = 0
@@ -104,6 +132,13 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
         self.bias_grad = List[Float32]()
         self.has_grad = False
         self.scalars = List[Float64]()
+        self.f32_scratch = List[Float32]()
+        self.t_on = False
+        self.t_session = 0
+        self.t_x = 0
+        self.t_mean = 0
+        self.t_rstd = 0
+        self.t_dims = List[Int]()
 
 
 struct NnLayerStore(Defaultable, Movable):
@@ -264,6 +299,8 @@ def _ln_forward(slot: _SlotP, call: _CallP) raises:
     var m = count // slot[].d
     # the forward writes no gradient: their addresses are 0 (audit-nn)
     _ln_call(slot, call, x.data, 0, dst.data, False, m, 0, 0)
+    # a host forward replaces a device forward's kept input and statistics (the door's `_x` / `_stats`)
+    _ln_tensor_drop(slot)
     # the input's view held for backward (module note; lane nn-graph removed the O(n) copy the door never made)
     slot[].x_data = x.data
     slot[].x_rows = x.rows
@@ -272,6 +309,11 @@ def _ln_forward(slot: _SlotP, call: _CallP) raises:
 
 
 def _ln_backward(slot: _SlotP, call: _CallP) raises:
+    if slot[].t_on:
+        # Python's backward after a device forward answers a device dx: through C that is backward_tensor (the
+        # adapter calls it for Python's backward when the last forward took a device tensor)
+        raise Error("TypeError: LayerNorm.backward: the last forward took a device tensor; its backward answers a "
+            + "tensor of that session (backward_tensor)")
     if not slot[].has_x:
         raise Error("RuntimeError: LayerNorm.backward: call forward first")
     ref dy = call[].x
@@ -317,6 +359,286 @@ def _ln_export(slot: _SlotP, call: _CallP) raises:
     call[].out_cols = _BLOCKS
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# LayerNorm on DEVICE TENSORS (lane parity-nn2, 2026-12-07): the door's resident route (bindings/
+# sequence_layers_native_door.mojo `sequence_layer_norm` SEQLN_TO_DEVICE / SEQLN_LAYER / SEQLN_LAYER_BACKWARD with a
+# resident x; `_run`'s device arm; sequence/layernorm_dev.mojo `layer_norm_dev`) in the one C form of lane nn-graph2:
+# a device tensor is a tensor id of an ops.Session (autograd/session_tensor_io.mojo). The launches are
+# `layer_norm_fwd_core` / `layer_norm_bwd_core`, layernorm_dev's own, on the SESSION's executor (the sequence
+# context the door's resident tensors live on): one queue with the tensors it made, no drain. Nothing moves that the
+# door does not move: the D-float weight and bias go up per call (the door uploads them per call), the D-float
+# dweight and dbias come down at a backward (the door's host weight_grad / bias_grad, one wait, as the door's).
+# The forward keeps the row mean and rstd as tensors of the session (the door's kept `_stats`), read by the next
+# backward, freed at the next forward or at FREE. On the CPU library a session's tensors are host words and the
+# same generic bodies run on HostExec (Python's CPU build returns the array itself from to_device: the host words of
+# a host session are its C form), as lane nn-graph2 serves MoEBlock / Embedding.
+
+
+def _ln_tensor_drop(slot: _SlotP):
+    """A device forward's kept statistics freed in their session (best effort: a closed or reset session freed them
+    already); the borrowed x forgotten."""
+    if not slot[].t_on:
+        return
+    slot[].t_on = False
+    try:
+        var sess = session_address_of(slot[].t_session, "LayerNorm")
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var s = session_at[HostExec](sess)
+            try:
+                s[].free(slot[].t_mean)
+            except:
+                pass
+            try:
+                s[].free(slot[].t_rstd)
+            except:
+                pass
+        else:
+            var s = session_at[DeviceExec](sess)
+            try:
+                s[].free(slot[].t_mean)
+            except:
+                pass
+            try:
+                s[].free(slot[].t_rstd)
+            except:
+                pass
+    except:
+        pass
+    slot[].t_session = 0
+    slot[].t_x = 0
+    slot[].t_mean = 0
+    slot[].t_rstd = 0
+    slot[].t_dims = List[Int]()
+
+
+def _ln_tensor_checks(slot: _SlotP, dims: List[Int]) raises -> Int:
+    """The door's checks of a resident forward input (`_width_known`, then the trailing shape): returns M."""
+    if len(dims) == 0:
+        raise Error("ValueError: layer_norm input requires at least one dimension")
+    var count = 1
+    for k in range(len(dims)):  # small-loop(rank)
+        count *= dims[k]
+    var d = slot[].d
+    if dims[len(dims) - 1] == 0 or count % d != 0:
+        raise Error("ValueError: layer_norm: trailing dimensions must match normalized_shape")
+    ref shape = slot[].shape
+    var k = len(shape)
+    var same = len(dims) >= k
+    if same:
+        for i in range(k):  # small-loop(the normalized shape's dimensions)
+            same = same and dims[len(dims) - k + i] == shape[i]
+    if not same:
+        raise Error("ValueError: LayerNorm input trailing shape differs from normalized_shape")
+    return count // d
+
+
+def _ln_params_on[E: Exec & Movable & Deinitable](mut ex: E, slot: _SlotP) raises -> Tuple[FP, FP]:
+    """The weight and bias as executor buffers (layernorm_dev's: uploaded once per call, no zero fill first; an
+    absent one a zeroed D-float buffer). On the host `bind` answers the slot's own words (no copy)."""
+    var d = slot[].d
+    var w: FP
+    var b: FP
+    if slot[].has_weight:
+        w = ex.bind(FP(unsafe_from_address=Int(slot[].weight.unsafe_ptr())), d)
+    else:
+        w = ex.alloc(d)
+    if slot[].has_bias:
+        b = ex.bind(FP(unsafe_from_address=Int(slot[].bias.unsafe_ptr())), d)
+    else:
+        b = ex.alloc(d)
+    _ = slot[].weight.unsafe_ptr()
+    _ = slot[].bias.unsafe_ptr()
+    return (w, b)
+
+
+def _ln_params_free[E: Exec & Movable & Deinitable](mut ex: E, slot: _SlotP, w: FP, b: FP):
+    """The call's weight and bias buffers released (on a device after the queued launches: the executor frees at
+    its next sync); a host `bind` is the slot's own words and is not freed."""
+    try:
+        if E.IS_DEVICE or not slot[].has_weight:
+            ex.free(w)
+    except:
+        pass
+    try:
+        if E.IS_DEVICE or not slot[].has_bias:
+            ex.free(b)
+    except:
+        pass
+
+
+def _ln_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, sess: Int, handle: Int, x_id: Int) raises -> Int:
+    var s = session_at[E](sess)
+    var dims = session_tensor_dims[E](s, x_id)
+    var m = _ln_tensor_checks(slot, dims)
+    var d = slot[].d
+    var x = session_tensor_words[E](s, x_id, m * d, "x")
+    _ln_tensor_drop(slot)
+    var made = List[Int]()
+    var params = _ln_params_on[E](s[].ex, slot)
+    try:
+        var y = session_tensor_new[E](s, dims)
+        made.append(y[0])
+        var mean = session_tensor_new[E](s, [m])
+        made.append(mean[0])
+        var rstd = session_tensor_new[E](s, [m])
+        made.append(rstd[0])
+        # the session's own executor: one queue with the tensors it made, no drain (session_tensor_io ORDER)
+        layer_norm_fwd_core(s[].ex, FP(unsafe_from_address=x), params[0], params[1], FP(unsafe_from_address=y[1]),
+                            FP(unsafe_from_address=mean[1]), FP(unsafe_from_address=rstd[1]), m, d,
+                            slot[].has_weight, slot[].has_bias, Float32(slot[].eps))
+    except error:
+        _ln_params_free[E](s[].ex, slot, params[0], params[1])
+        for j in range(len(made)):  # small-loop(the three new tensors)
+            try:
+                s[].free(made[j])
+            except:
+                pass
+        raise error^
+    _ln_params_free[E](s[].ex, slot, params[0], params[1])
+    slot[].t_on = True
+    slot[].t_session = handle
+    slot[].t_x = x_id
+    slot[].t_mean = made[1]
+    slot[].t_rstd = made[2]
+    slot[].t_dims = dims^
+    slot[].has_x = False
+    return made[0]
+
+
+def _ln_forward_tensor(slot: _SlotP, call: _CallP) raises:
+    """forward(x) of a device x (the door's SEQLN_LAYER with a resident x: SEQ_LAYER_NORM_DEV_ALLOC with kept
+    statistics): y a new tensor of the session (output 0); x is kept (borrowed) for the next backward. Finals:
+    [0] x (a tensor id), [1] session."""
+    var x_id = _value_id(call, 0)
+    if x_id == 0:
+        raise Error("TypeError: forward() missing required argument: 'x'")
+    var handle = _value_handle(call, 1)
+    var sess = session_address_of(handle, "LayerNorm.forward of a device x")
+    var y: Int
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        y = _ln_forward_tensor_on[HostExec](slot, sess, handle, x_id)
+    else:
+        y = _ln_forward_tensor_on[DeviceExec](slot, sess, handle, x_id)
+    nn_put_id(call, 0, "y", y)
+
+
+def _ln_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, sess: Int, dy_id: Int) raises -> Int:
+    var s = session_at[E](sess)
+    var dims = slot[].t_dims.copy()
+    var d = slot[].d
+    var count = 1
+    for k in range(len(dims)):  # small-loop(rank)
+        count *= dims[k]
+    var m = count // d
+    var x = session_tensor_words[E](s, slot[].t_x, count, "x")
+    var mean = session_tensor_words[E](s, slot[].t_mean, m, "the kept mean")
+    var rstd = session_tensor_words[E](s, slot[].t_rstd, m, "the kept rstd")
+    var dy = 0
+    var temp = 0
+    if dy_id != 0:
+        var given = session_tensor_dims[E](s, dy_id)
+        var same = len(given) == len(dims)
+        if same:
+            for k in range(len(dims)):  # small-loop(rank)
+                same = same and given[k] == dims[k]
+        if not same:
+            raise Error("ValueError: layer_norm_backward: dy must have x's shape")
+        dy = session_tensor_words[E](s, dy_id, count, "dy")
+    else:
+        # a host dy beside a device x: uploaded once into a tensor of the session (the door's `_upload`)
+        var da = nn_array(call, 0)
+        if not da.given():
+            raise Error("TypeError: backward() missing required argument: 'dy'")
+        var same = len(da.dims) == len(dims)
+        if same:
+            for k in range(len(dims)):  # small-loop(rank)
+                same = same and da.dims[k] == dims[k]
+        if not same:
+            raise Error("ValueError: layer_norm_backward: dy must have x's shape")
+        var addr = nn_real_to_f32(da, slot[].f32_scratch, "sequence layer input", True)
+        temp = session_tensor_upload[E](s, addr, dims)
+        dy = session_tensor_words[E](s, temp, count, "dy")
+    var dw = List[Float32](length=d, fill=Float32(0))
+    var db = List[Float32](length=d, fill=Float32(0))
+    var params = _ln_params_on[E](s[].ex, slot)
+    var dx = session_tensor_new[E](s, dims)
+    try:
+        var g_w = s[].ex.alloc(d)
+        var g_b = s[].ex.alloc(d)
+        layer_norm_bwd_core(s[].ex, FP(unsafe_from_address=x), params[0], FP(unsafe_from_address=dy),
+                            FP(unsafe_from_address=dx[1]), g_w, g_b, FP(unsafe_from_address=mean),
+                            FP(unsafe_from_address=rstd), m, d, slot[].has_weight)
+        if slot[].has_weight:
+            s[].ex.download_async(FP(unsafe_from_address=Int(dw.unsafe_ptr())), g_w, d)
+        if slot[].has_bias:
+            s[].ex.download_async(FP(unsafe_from_address=Int(db.unsafe_ptr())), g_b, d)
+        # the pending dweight / dbias downloads are copied out by `sync()` (layernorm_dev's one wait)
+        s[].ex.sync()
+        s[].ex.free(g_w)
+        s[].ex.free(g_b)
+    except error:
+        _ln_params_free[E](s[].ex, slot, params[0], params[1])
+        try:
+            s[].free(dx[0])
+        except:
+            pass
+        if temp != 0:
+            try:
+                s[].free(temp)
+            except:
+                pass
+        raise error^
+    _ln_params_free[E](s[].ex, slot, params[0], params[1])
+    if temp != 0:
+        s[].free(temp)
+    slot[].weight_grad = dw^
+    slot[].bias_grad = db^
+    slot[].has_grad = True
+    return dx[0]
+
+
+def _ln_backward_tensor(slot: _SlotP, call: _CallP) raises:
+    """backward(dy) after a device forward (the door's SEQLN_LAYER_BACKWARD with a resident `_x`): dy a tensor id of
+    the forward's session (`dy_tensor`) or a host array (uploaded once, as the door does); dx a new tensor of the
+    session (output 0); weight_grad / bias_grad host arrays, as the door's. Finals: [0] dy_tensor, [1] session
+    (None: the forward's)."""
+    if not slot[].t_on:
+        if slot[].has_x:
+            raise Error("TypeError: LayerNorm.backward: the last forward took a host array; its backward answers a "
+                + "host dx (backward)")
+        raise Error("RuntimeError: LayerNorm.backward: call forward first")
+    var dy_id = _value_id(call, 0)
+    var handle = _value_handle(call, 1)
+    if handle != 0 and handle != slot[].t_session:
+        raise Error("ValueError: layer_norm_backward: dy must use x's native binding")
+    var sess = session_address_of(slot[].t_session, "LayerNorm.backward of a device x")
+    var dx: Int
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        dx = _ln_backward_tensor_on[HostExec](slot, call, sess, dy_id)
+    else:
+        dx = _ln_backward_tensor_on[DeviceExec](slot, call, sess, dy_id)
+    nn_put_id(call, 0, "dx", dx)
+
+
+def _ln_to_device(slot: _SlotP, call: _CallP) raises:
+    """to_device(a, session=): array `a` as float32 (the sequence layers' rule: float64 refused) uploaded once into a
+    new tensor of `session` (the door's SEQLN_TO_DEVICE `_upload`); its id is output 0."""
+    var a = nn_array(call, 0)
+    if not a.given():
+        raise Error("TypeError: layer_norm input requires a native array")
+    var addr = nn_real_to_f32(a, slot[].f32_scratch, "sequence layer input", True)
+    var dims = a.dims.copy()
+    if len(dims) == 0:
+        dims.append(1)
+    var sess = session_address_of(_value_handle(call, 0), "LayerNorm.to_device")
+    var id: Int
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        id = session_tensor_upload[HostExec](session_at[HostExec](sess), addr, dims)
+    else:
+        id = session_tensor_upload[DeviceExec](session_at[DeviceExec](sess), addr, dims)
+    nn_put_id(call, 0, "tensor", id)
+
+
 def _ln_outputs(slot: _SlotP, call: _CallP) raises:
     """OUTPUTS: forward / backward write x's width (float32)."""
     call[].out_cols = call[].x.cols if call[].x.cols > 0 else slot[].d
@@ -334,7 +656,7 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
             var probe = _SlotP(unsafe_from_address=_lookup(call[].state, False))
             if probe[].kind != NN_LAYER_KIND_LAYER_NORM:
                 return 0  # a specification is read only through its handle
-        return MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_STEPS
+        return MEMBER_CAN_TRANSFORM | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_STEPS
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: a layer member takes its kind word")
@@ -353,6 +675,7 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
         raise Error("member ABI: unknown layer member kind " + String(kind))
     var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FREE:
+        _ln_tensor_drop(slot)  # lane parity-nn2: a device forward's kept statistics, freed in their session
         _ = _lookup(call[].state, True)
         call[].state = 0
         return 0
@@ -365,6 +688,18 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
             _ln_forward(slot, call)
         elif call[].block == _LN_Q_BACKWARD:
             _ln_backward(slot, call)
+        else:
+            raise Error("member ABI: LayerNorm has no method query " + String(call[].block))
+    elif operation == MEMBER_OP_PREDICT:
+        # lane parity-nn2: the device-tensor methods (session tensor ids)
+        if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+            member_unsupported("LayerNorm", operation)
+        if call[].block == _LN_Q_TO_DEVICE:
+            _ln_to_device(slot, call)
+        elif call[].block == _LN_Q_FORWARD_TENSOR:
+            _ln_forward_tensor(slot, call)
+        elif call[].block == _LN_Q_BACKWARD_TENSOR:
+            _ln_backward_tensor(slot, call)
         else:
             raise Error("member ABI: LayerNorm has no method query " + String(call[].block))
     elif operation == MEMBER_OP_EXPORT:
