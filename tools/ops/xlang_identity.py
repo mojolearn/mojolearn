@@ -579,8 +579,17 @@ def read_run(d):
     return rows, box
 
 
-def compare(run_dirs, record_dir, cases_path=None):
-    """Joins the runs' rows; writes the table and copies the runs' records; returns (rc, problems)."""
+def compare(run_dirs, record_dir, cases_path=None, *, expected=None, verdicts=(), by_device=False, show="hash",
+            title="Cross-language identity table", tool="tools/ops/xlang_identity.py compare"):
+    """Joins the runs' rows; writes the table and copies the runs' records; returns (rc, problems).
+
+    The custom-model evidence (tools/ops/custom_model_evidence.py, lane custom-evidence) uses this same compare with:
+    `expected` its [(case, output, dtype)] instead of a cases file; `verdicts` the (case, output) pairs whose cell is a
+    verdict word written by the core's own comparison (verify-model of another machine's saved model): each ok cell
+    must say MATCH, and one cell is enough (the comparison happened inside the run); `by_device` one column per device
+    (one adapter); `show="verdict"` cells MATCH / DIFFER instead of hash prefixes; `title` and `tool` the table's
+    words."""
+    verdicts = set(verdicts)
     runs = []
     for d in run_dirs:
         rows, box = read_run(d)
@@ -594,7 +603,8 @@ def compare(run_dirs, record_dir, cases_path=None):
     columns, col_of = [], {}
     for i, run in enumerate(runs):
         for lang in run["langs"]:
-            label = "%s/%s" % (lang, run["device"]) + ("" if run["mode"] == "identical" else "/" + run["mode"])
+            label = ("%s" % run["device"] if by_device else "%s/%s" % (lang, run["device"])) + (
+                "" if run["mode"] == "identical" else "/" + run["mode"])
             if keys[(lang, run["device"], run["mode"])] > 1:
                 label += "@%s" % run["host"]
             while label in col_of.values():
@@ -605,11 +615,17 @@ def compare(run_dirs, record_dir, cases_path=None):
                                 library_sha256=(run["box"].get("library") or {}).get("sha256")))
     # the expected (case, output) pairs: the cases file's, then any other a run wrote
     pairs, dtypes = [], {}
-    if cases_path is not None:
+    if expected is not None:
+        for cid, name, dtype in expected:
+            pairs.append((cid, name))
+            dtypes[(cid, name)] = dtype
+    elif cases_path is not None:
         for cid, name, dtype, _ in expected_outputs(load_cases(cases_path)):
             pairs.append((cid, name))
             dtypes[(cid, name)] = dtype
     for run in runs:
+        if expected is not None:
+            break  # the caller's list is the whole list (a run's skipped peer rows are not expected)
         for row in run["rows"]:
             key = (row["case"], row["output"])
             if key not in dtypes:
@@ -619,7 +635,7 @@ def compare(run_dirs, record_dir, cases_path=None):
     for i, run in enumerate(runs):
         for row in run["rows"]:
             label = col_of.get((i, row["language"]))
-            if label is not None:
+            if label is not None and (row["case"], row["output"]) in cells:
                 cells[(row["case"], row["output"])][label] = row
     problems, table_rows = [], []
     for run in runs:
@@ -647,10 +663,17 @@ def compare(run_dirs, record_dir, cases_path=None):
             best = max(counts.values())
             reference = next(h for _, h in ok if counts[h] == best)  # ties: the first column's
         differs = [label for label, h in ok if h != reference]
-        if len(counts) > 1:
+        if key in verdicts:
+            # a verdict cell: the core compared inside the run; every ok cell must be MATCH, one is enough
+            differs = [label for label, h in ok if h != "MATCH"]
+            if differs:
+                problems.append("%s.%s: the core's verdict is not MATCH in %s" % (key[0], key[1], ", ".join(differs)))
+            if not ok:
+                problems.append("%s.%s: no ok cell: nothing was compared" % key)
+        elif len(counts) > 1:
             problems.append("%s.%s: %d hashes among %d ok cells; differing: %s" % (
                 key[0], key[1], len(counts), len(ok), ", ".join(differs)))
-        if len(ok) < 2:
+        if key not in verdicts and len(ok) < 2:
             # the test cannot pass by doing nothing: an output that fewer than two columns produced compared nothing
             # (every language skipped, failed or absent but one)
             problems.append("%s.%s: %d ok cell(s): nothing was compared" % (key[0], key[1], len(ok)))
@@ -686,10 +709,16 @@ def compare(run_dirs, record_dir, cases_path=None):
                  identical=not problems, outputs=len(table_rows), columns=len(columns))
     (record / "table.json").write_text(json.dumps(dict(stamp=stamp, columns=columns, rows=table_rows,
                                                        problems=problems), indent=2, sort_keys=True) + "\n")
-    md = ["# Cross-language identity table", "",
-          "Written by `tools/ops/xlang_identity.py compare`. A cell is the first 12 hex digits of the SHA-256 of that "
-          "output's bytes; `(differs)` marks a hash that is not the row's most common one; `skip`, `FAIL` and "
-          "`MISSING` are a recorded skip, a failed cell and an absent one (table.json has their texts).", "",
+    if show == "verdict":
+        how = ("A cell is MATCH when that output's digest is the row's most common one and DIFFER when it is not; a "
+               "verdict row's cell is the core's own verdict for another machine's saved model. table.json has the "
+               "digests.")
+    else:
+        how = ("A cell is the first 12 hex digits of the SHA-256 of that output's bytes; `(differs)` marks a hash that "
+               "is not the row's most common one.")
+    md = ["# %s" % title, "",
+          "Written by `%s`. %s `skip`, `FAIL` and `MISSING` are a recorded skip, a failed cell and an absent one "
+          "(table.json has their texts)." % (tool, how), "",
           "Library version %s, commit %s, compared %s: %s (%d outputs, %d columns). This directory holds the last "
           "comparison only; each run overwrites it." % (
               ", ".join(stamp["library_versions"]), ", ".join(stamp["commits"]), stamp["date"],
@@ -700,7 +729,12 @@ def compare(run_dirs, record_dir, cases_path=None):
         shown = []
         for label in labels:
             c = t["cells"][label]
-            if c["state"] in ("ok", "differs"):
+            if c["state"] in ("ok", "differs") and show == "verdict":
+                if (t["case"], t["output"]) in verdicts:
+                    shown.append(c["sha256"] if c["state"] == "ok" else "**%s**" % c["sha256"])
+                else:
+                    shown.append("MATCH" if c["state"] == "ok" else "**DIFFER**")
+            elif c["state"] in ("ok", "differs"):
                 shown.append("`%s`%s" % (c["sha256"][:12], " **(differs)**" if c["state"] == "differs" else ""))
             else:
                 shown.append({"skipped": "skip", "failed": "FAIL", "missing": "MISSING"}[c["state"]])

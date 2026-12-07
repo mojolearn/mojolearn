@@ -456,6 +456,26 @@ python -m mojolearn verify-model model.program                 # each output aga
 python -m mojolearn verify-model model.program --device cpu    # on a GPU install: this machine's CPU against it
 ```
 
+The same check is `verify_model(model)` in every language's package, through the C library: it runs the saved
+model on the library's device and returns the report, with each output judged MATCH or DIFFER against the
+report saved beside the model (or the one given as `expect`).
+
+## Custom and imported models across devices
+
+`tools/ops/custom_model_evidence.py` runs a fixed set of custom and imported models through the C library on one
+device and records the core's digest of every output: a saved program and its report, six imported ONNX models,
+a `Sequential` trained from a recipe, and a session program trained with `Program.fit`. Run it on each device,
+then join the runs into one table, one column per device, MATCH or DIFFER:
+
+```sh
+python3 tools/ops/custom_model_evidence.py run --device sm_89 --out run_nvidia
+python3 tools/ops/custom_model_evidence.py run --device metal --out run_apple --peer run_nvidia   # NVIDIA's saved models, checked here
+python3 tools/ops/custom_model_evidence.py compare run_nvidia run_apple
+```
+
+The table is written to `verification/records/custom_models/latest/`, with the commit and library version it
+ran on; its `README.md` lists the cases.
+
 ## Whole loaded-language-model inference
 
 The expanded 0.8.7 source includes a small, separate composition check for
