@@ -156,7 +156,9 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_FIT_OPTIONS, MEMBER_OP_PARTIAL_FIT, MEMBER_I64,
     member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_FAMILY_QUERY,
 )
+from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_families import MEMBER_FAMILY_SEQUENCE
 from core.host_parallel import host_narrow_codes_i32
 from training.mlp_member import _entropy_seed
@@ -264,6 +266,16 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     # THE FORM block's two words (`_BLOCK_FORM`, lane SFIX-RESTORE): written at its export, read through the view
     # until the next export, fit, import or free.
     var form: List[Float64]
+    # Lane lack-b2: the last C-form query's answers (hidden_sequence, step: `_query_c`), read through their export
+    # blocks (_BLOCK_HIDDEN .. _BLOCK_STEP_C, by name only) until the state's next query; `answer_c` is empty unless
+    # the last step wrote the LSTM's cell state. `answer_rows` / `answer_steps` / `answer_slots`: n, T, the state slots.
+    var answer_seq: List[Float32]
+    var answer_out: List[Float32]
+    var answer_h: List[Float32]
+    var answer_c: List[Float32]
+    var answer_rows: Int
+    var answer_steps: Int
+    var answer_slots: Int
 
     def __init__(out self):
         self.generation = 0
@@ -288,6 +300,13 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.best = List[Float64]()
         self.seq_out = False
         self.form = List[Float64]()
+        self.answer_seq = List[Float32]()
+        self.answer_out = List[Float32]()
+        self.answer_h = List[Float32]()
+        self.answer_c = List[Float32]()
+        self.answer_rows = 0
+        self.answer_steps = 0
+        self.answer_slots = 0
 
 
 struct SequenceMemberStore(Defaultable, Movable):
@@ -1031,6 +1050,10 @@ def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
     only predict_chunk, so the state's per-step head is named here ([1] 1, and
     [2] 1: the options form, the one that writes per step), on a copy of the
     eleven words for this call; the door names [1] itself, unchanged."""
+    if call[].param_count > _PREDICT_WORDS and call[].params:
+        # lane lack-b2: THE C FORM given lengths / h_0 / c_0 (its array keywords after the eleven words)
+        _predict_c_arrays(slot, call, scores)
+        return
     if call[].param_count != _PREDICT_WORDS or not call[].params:
         raise Error("member ABI: a recurrent member's public predict takes eleven option words")
     var given = _F64P(unsafe_from_address=call[].params)
@@ -1086,6 +1109,243 @@ def _predict_options_body(slot: _SlotP, call: _CallP, scores: Bool) raises:
         raise Error("ValueError: the prediction buffer holds one row of outputs per sequence (per step with "
             + "output='sequence')")
     _forward_options(slot, call, call[].dst.data)
+
+
+# ---------------------------------------------------------------- THE C FORM's array keywords and queries
+# Lane lack-b2 (core/schema/sequence.json): predict / predict_proba / hidden_sequence / step take Python's `lengths`,
+# `h_0` and `c_0` (step's `state` is the (h_0, c_0) pair) as array keywords the core packs after the eleven predict
+# words (core/member_schema.mojo SCHEMA_PACK_MATRIX_WORDS): lengths' header at [11 .. 13], h_0's at [14 .. 16], c_0's
+# at [17 .. 19] (given 1.0, rows, cols; 0: absent), their elements as float32 two per word from word 20, in that
+# order. The member reads them as the door's `_rnn_public_run` read its arguments (the same checks and words) and
+# builds the eleven words of the options form; hidden_sequence (PREDICT query 1) and step (query 2) keep their
+# answers as export blocks the core's door copies into a RESULT (core/member_host_door.mojo `_result_exports`).
+comptime _C_PREDICT_HEADS = 20
+comptime _QUERY_HIDDEN = 1
+comptime _QUERY_STEP = 2
+comptime _BLOCK_HIDDEN = MEMBER_BLOCK_FAMILY + 9
+comptime _BLOCK_STEP_OUT = MEMBER_BLOCK_FAMILY + 10
+comptime _BLOCK_STEP_H = MEMBER_BLOCK_FAMILY + 11
+comptime _BLOCK_STEP_C = MEMBER_BLOCK_FAMILY + 12
+comptime _CELL_LSTM = 2
+
+
+struct SequenceCArrays(Movable):
+    """One C-form call's lengths / h_0 / c_0 (owned float32 copies of the packed words; empty: not given)."""
+    var lengths: List[Float32]
+    var h0: List[Float32]
+    var c0: List[Float32]
+    var has_lengths: Bool
+    var has_h0: Bool
+    var has_c0: Bool
+
+    def __init__(out self):
+        self.lengths = List[Float32]()
+        self.h0 = List[Float32]()
+        self.c0 = List[Float32]()
+        self.has_lengths = False
+        self.has_h0 = False
+        self.has_c0 = False
+
+
+def _c_arrays(slot: _SlotP, call: _CallP, n: Int) raises -> SequenceCArrays:
+    """The call's lengths / h_0 / c_0 (module section note), checked in the door's order and words
+    (bindings/member_rnn_boundary_door.mojo `xseq_rnn` / `_rnn_public_run`, bindings/xseq_neural_native_door.mojo
+    `_rnn_lengths`, `_rnn_state_arg`, `_rnn_c0_check`): c_0 needs h_0, lengths one per sequence, h_0 / c_0 of shape
+    (num_layers * num_directions, n_samples, hidden_size), c_0 the LSTM's only. The lengths' values are the kernel's
+    to check (rnn_lengths_of). Once per call: one copy of each given array (the door converted each to float32 too)."""
+    var got = SequenceCArrays()
+    if call[].param_count <= _PREDICT_WORDS:
+        return got^
+    if call[].param_count < _C_PREDICT_HEADS or not call[].params:
+        raise Error("member ABI: a recurrent member's C-form call words end before its array headers")
+    var o = _F64P(unsafe_from_address=call[].params)
+    var cursor = _C_PREDICT_HEADS
+    var counts = List[Int](length=3, fill=0)
+    var given = List[Bool](length=3, fill=False)
+    for k in range(3):  # small-loop(the three array keywords)
+        var at = _PREDICT_WORDS + 3 * k
+        if o[at] == 0.0:
+            continue
+        if o[at] != 1.0:
+            raise Error("member ABI: a recurrent member reads its array keywords as packed words, not lent")
+        given[k] = True
+        counts[k] = Int(o[at + 1]) * max(Int(o[at + 2]), 1)
+    var total = 0
+    for k in range(3):  # small-loop(the three array keywords)
+        total += member_words_f32_slots(counts[k]) if given[k] else 0
+    if cursor + total > call[].param_count:
+        raise Error("member ABI: a recurrent member's C-form call words end before its arrays' data")
+    if given[2] and not given[1]:
+        raise Error("ValueError: c_0 needs h_0")
+    if given[0]:
+        got.lengths = member_words_take_f32(call[].params, cursor, counts[0])
+        cursor += member_words_f32_slots(counts[0])
+        got.has_lengths = True
+        if counts[0] != n:
+            raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var hidden = Int(w[2])
+    var slots = Int(w[3]) * slot[].dirs
+    var shape = "(" + String(slots) + ", " + String(n) + ", " + String(hidden) + ")"
+    if given[1]:
+        got.h0 = member_words_take_f32(call[].params, cursor, counts[1])
+        cursor += member_words_f32_slots(counts[1])
+        got.has_h0 = True
+        if counts[1] != slots * n * hidden:
+            raise Error("ValueError: h_0 must have shape (num_layers * num_directions, n_samples, hidden_size) = "
+                + shape)
+    if given[2]:
+        got.c0 = member_words_take_f32(call[].params, cursor, counts[2])
+        got.has_c0 = True
+        if counts[2] != slots * n * hidden:
+            raise Error("ValueError: c_0 must have shape (num_layers * num_directions, n_samples, hidden_size) = "
+                + shape)
+        if Int(w[1]) != _CELL_LSTM:
+            raise Error("ValueError: c_0 is the LSTM's cell state; GRU and RNN take h_0 only")
+    return got^
+
+
+def _c_predict_words(slot: _SlotP, call: _CallP, arrays: SequenceCArrays, want_state: Bool, seq_at: Int,
+                     want_seq: Bool, hn_at: Int, cn_at: Int) -> List[Float64]:
+    """The eleven predict words of the options form (module note) for one C-form call: the state's directions and
+    per-step head, the plain form only where the door took it (one direction, a final head, no initial state, no
+    final state: `xseq_rnn`'s `options`), the arrays' and buffers' addresses, the caller's predict_chunk ([10])."""
+    var given = _F64P(unsafe_from_address=call[].params)
+    var options = slot[].dirs != 1 or slot[].seq_out or arrays.has_h0 or want_state
+    var words: List[Float64] = [
+        Float64(slot[].dirs), 1.0 if slot[].seq_out else 0.0, 1.0 if options else 0.0,
+        Float64(Int(arrays.lengths.unsafe_ptr())) if arrays.has_lengths else 0.0,
+        Float64(Int(arrays.h0.unsafe_ptr())) if arrays.has_h0 else 0.0,
+        Float64(Int(arrays.c0.unsafe_ptr())) if arrays.has_c0 else 0.0,
+        Float64(hn_at), Float64(cn_at), Float64(seq_at), 1.0 if want_seq else 0.0, given[10],
+    ]
+    return words^
+
+
+def _predict_c_arrays(slot: _SlotP, call: _CallP, scores: Bool) raises:
+    """predict / predict_proba of THE C FORM given array keywords (module section note): the eleven words built here
+    (`_c_predict_words`), then `_predict_options_body` over them; the caller's words restored after."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    var arrays = _c_arrays(slot, call, call[].x.rows)
+    var seq = List[Float32](length=1, fill=0.0)  # the unread hidden-sequence word the kernel names (the door's)
+    var words = _c_predict_words(slot, call, arrays, False, Int(seq.unsafe_ptr()), False, 0, 0)
+    var whole_params = call[].params
+    var whole_count = call[].param_count
+    call[].params = Int(words.unsafe_ptr())
+    call[].param_count = _PREDICT_WORDS
+    try:
+        _predict_options_body(slot, call, scores)
+    finally:
+        call[].params = whole_params
+        call[].param_count = whole_count
+    _ = len(words)  # read through call.params above
+    _ = len(seq)
+    _ = arrays^  # the arrays are read through the words' addresses above
+
+
+def _query_c(slot: _SlotP, call: _CallP) raises:
+    """hidden_sequence (PREDICT query 1) and step (query 2) of THE C FORM (module section note), as the door's
+    `xseq_rnn` runs them over `_rnn_public_run`: hidden_sequence the top layer's hidden states (n, T, dirs hidden),
+    step the head's outputs of these steps (a classifier's probabilities, a regressor's outputs; per step with
+    output='sequence') and the final states (h_n, and the LSTM's c_n) of shape (num_layers * dirs, n, hidden). A
+    bidirectional state cannot step (its reverse direction reads later steps): the kernel's refusal. The answers are
+    kept for the core's door to copy (export blocks _BLOCK_HIDDEN .. _BLOCK_STEP_C)."""
+    var estimator = _name(slot)
+    var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else 0
+    if query != _QUERY_HIDDEN and query != _QUERY_STEP:
+        member_unsupported(estimator, MEMBER_OP_PREDICT)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _PREDICT_WORDS or not call[].params:
+        raise Error("member ABI: a recurrent member's " + (String("hidden_sequence") if query == _QUERY_HIDDEN
+            else String("step")) + " takes its call words")
+    var steps_t = _sequences(call[].x, estimator)
+    var n = call[].x.rows
+    var arrays = _c_arrays(slot, call, n)
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var hidden = Int(w[2])
+    var slots = Int(w[3]) * slot[].dirs
+    var lstm = Int(w[1]) == _CELL_LSTM
+    var per = steps_t if slot[].seq_out else 1
+    var width = Int(slot[].scalars[4]) if slot[].classifier else Int(slot[].scalars[3])
+    var hidden_seq = query == _QUERY_HIDDEN
+    var state = query == _QUERY_STEP
+    var out = List[Float32](length=max(n * per * max(width, 1), 1), fill=0.0)
+    var seq = List[Float32](length=(n * steps_t * slot[].dirs * hidden) if hidden_seq else 1, fill=0.0)
+    var hn = List[Float32](length=slots * n * hidden if state else 0, fill=0.0)
+    var cn = List[Float32](length=slots * n * hidden if (state and lstm) else 0, fill=0.0)
+    var words = _c_predict_words(slot, call, arrays, state, Int(seq.unsafe_ptr()), hidden_seq,
+                                 Int(hn.unsafe_ptr()) if state else 0, Int(cn.unsafe_ptr()) if (state and lstm) else 0)
+    var whole_params = call[].params
+    var whole_count = call[].param_count
+    call[].params = Int(words.unsafe_ptr())
+    call[].param_count = _PREDICT_WORDS
+    try:
+        _forward_options(slot, call, Int(out.unsafe_ptr()))
+    finally:
+        call[].params = whole_params
+        call[].param_count = whole_count
+    _ = len(words)  # read through call.params above
+    _ = arrays^  # read through the words' addresses above
+    slot[].answer_rows = n
+    slot[].answer_steps = steps_t
+    slot[].answer_slots = slots
+    if hidden_seq:
+        swap(slot[].answer_seq, seq)
+        slot[].answer_out = List[Float32]()
+        slot[].answer_h = List[Float32]()
+        slot[].answer_c = List[Float32]()
+    else:
+        swap(slot[].answer_out, out)
+        swap(slot[].answer_h, hn)
+        swap(slot[].answer_c, cn)
+        slot[].answer_seq = List[Float32]()
+
+
+#: Lane lack-b2: load_state_dict's member side (sequence/sequence_state_dict.mojo `sequence_load_state_dict` packs the
+#: named arrays in layout order): PREDICT with MEMBER_FAMILY_QUERY and call.block 4, `call.x` the 1 x P float32 words;
+#: they replace params_ of the fitted state in place (the old door set params_ alone), a new resident token.
+comptime _QUERY_LOAD_PARAMS = 4
+
+
+def _load_params(slot: _SlotP, call: _CallP) raises:
+    """load_state_dict's commit (`_QUERY_LOAD_PARAMS`): every parameter word at once, after the caller checked every
+    named array (the door's rule: a malformed tensor never partially replaces the model). Once per call: one copy of
+    the P words."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    _dense(call[].x, MEMBER_F32, "the parameter words", estimator)
+    var count = call[].x.rows * call[].x.cols
+    if count != len(slot[].params):
+        raise Error("params_ size differs from the recurrent parameter layout")
+    if count > 0:
+        unsafe_memcpy(dest=slot[].params.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+    slot[].stamp += 1
+    slot[].token = _TOKEN_BASE + slot[].stamp  # the resident copy of the old words is never served again
+
+
+def _answer_view(slot: _SlotP, block: Int) raises -> MemberMatrix:
+    """Export of a C-form query's answer (by name; `_query_c`): the hidden states n x (T dirs hidden) with steps T
+    (rank 3: (n, T, dirs hidden)); step's outputs n x (per width) (steps T with output='sequence'); h_n / c_n
+    slots x (n hidden) with steps n (rank 3: (slots, n, hidden)). An answer this state does not hold: block -1."""
+    var n = slot[].answer_rows
+    if block == _BLOCK_HIDDEN:
+        var view = MemberMatrix(Int(slot[].answer_seq.unsafe_ptr()), n, len(slot[].answer_seq) // max(n, 1))
+        view.steps = slot[].answer_steps
+        return view
+    if block == _BLOCK_STEP_OUT:
+        var view = MemberMatrix(Int(slot[].answer_out.unsafe_ptr()), n, len(slot[].answer_out) // max(n, 1))
+        view.steps = slot[].answer_steps if slot[].seq_out else 0
+        return view
+    var at = Int(slot[].answer_h.unsafe_ptr()) if block == _BLOCK_STEP_H else Int(slot[].answer_c.unsafe_ptr())
+    var count = len(slot[].answer_h) if block == _BLOCK_STEP_H else len(slot[].answer_c)
+    var slots = slot[].answer_slots
+    var view = MemberMatrix(at, slots, count // max(slots, 1))
+    view.steps = n
+    return view
 
 
 def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
@@ -1342,6 +1602,16 @@ def _export(slot: _SlotP, call: _CallP) raises:
         else:
             slot[].best = [Float64(Int(slot[].vcurve[at + 1]))]
             call[].dst = MemberMatrix(Int(slot[].best.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block >= _BLOCK_HIDDEN and block <= _BLOCK_STEP_C and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane lack-b2: the last C-form query's answer (`_query_c`); one this state does not hold is absent (-1)
+        var empty = ((block == _BLOCK_HIDDEN and len(slot[].answer_seq) == 0)
+                     or (block == _BLOCK_STEP_OUT and len(slot[].answer_out) == 0)
+                     or (block == _BLOCK_STEP_H and len(slot[].answer_h) == 0)
+                     or (block == _BLOCK_STEP_C and len(slot[].answer_c) == 0))
+        if empty:
+            call[].block = -1
+            return
+        call[].dst = _answer_view(slot, block)
     else:
         raise Error("member ABI: a recurrent member has no fitted block " + String(block))
     call[].block = block
@@ -1532,7 +1802,11 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
         else:
             _fit_options(slot, call, True)
     elif operation == MEMBER_OP_PREDICT:
-        if options:
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == _QUERY_LOAD_PARAMS:
+            _load_params(slot, call)  # lane lack-b2: load_state_dict's packed parameters
+        elif (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+            _query_c(slot, call)  # lane lack-b2: hidden_sequence / step
+        elif options:
             _predict_options(slot, call, False)
         else:
             _predict(slot, call)
