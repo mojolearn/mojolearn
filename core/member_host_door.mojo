@@ -175,7 +175,7 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
     SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_CALL, SCHEMA_INPUT_Y_LABELS, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
-    SCHEMA_SCORE_R2,
+    SCHEMA_SCORE_R2, SCHEMA_SCORE_MEMBER_OR_ACCURACY,
     SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_SCALAR, SCHEMA_ESTIMATOR,
     SCHEMA_OUTPUT_SELF, SCHEMA_PARAM_GRID,
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
@@ -1268,7 +1268,10 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         var scoped = record.call_scoped_refusal(operation, query)
         if scoped.byte_length() > 0:
             raise Error(scoped)
-    if operation == MEMBER_OP_SCORE and record.score != SCHEMA_SCORE_MEMBER:
+    # lane lack-a: SCHEMA_SCORE_MEMBER_OR_ACCURACY keeps the member's own SCORE (and its resident fold path) unless
+    # sample_weight is given; the one added compare runs once per call, only for such a state's SCORE
+    if operation == MEMBER_OP_SCORE and record.score != SCHEMA_SCORE_MEMBER and (
+            record.score != SCHEMA_SCORE_MEMBER_OR_ACCURACY or call.weights.rows > 0):
         _score_composed(plan, record, call)
         return
     var x_held = List[Float32]()
@@ -1993,7 +1996,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         predict.flags |= MEMBER_FIT_OPTIONS
         predict.params = Int(record.call_words.unsafe_ptr())
         predict.param_count = len(record.call_words)
-    if record.score == SCHEMA_SCORE_ACCURACY:
+    if record.score == SCHEMA_SCORE_ACCURACY or record.score == SCHEMA_SCORE_MEMBER_OR_ACCURACY:
         if labelled:
             member_labels_codes(record.labels[0], call.y, est, codes)
         else:

@@ -54,7 +54,7 @@ from core.member_state_ops import member_state_fit
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
-from core.member_meta_archive import meta_model_save_into
+from core.member_meta_archive import meta_handover_save_into  # lane lack-a2: every class made by name has a hand-over
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_table import SCHEMA_PACKAGE_VERSION
@@ -332,10 +332,11 @@ def _check(a: _IntP, q: _IntP) raises -> String:
                                                           Int(version_len.unsafe_ptr()))
     var other_version = unsafe_string_from_utf8_cstr(version_buf.unsafe_ptr())
     _ = version_buf
-    # the model file of this state, built once (the sizing call keeps the bytes for the copy call)
-    var n = meta_model_save_into(entry[].plan, entry[].record, entry[].state, 0, 0)
+    # the hand-over of this state (its model file, else the state itself in the mojolearn-meta-1 form; lane lack-a2), built
+    # once (the sizing call keeps the bytes for the copy call)
+    var n = meta_handover_save_into(entry[].plan, entry[].record, entry[].state, 0, 0)
     var model = List[UInt8](length=max(n, 1), fill=0)
-    _ = meta_model_save_into(entry[].plan, entry[].record, entry[].state, Int(model.unsafe_ptr()), n)
+    _ = meta_handover_save_into(entry[].plan, entry[].record, entry[].state, Int(model.unsafe_ptr()), n)
     var handles = List[Int](length=2, fill=0)  # the other library's (family, state)
     var hp = Int(handles.unsafe_ptr())
     if library.get_function[Int]("mojolearn_model_load")(Int(model.unsafe_ptr()), n, _DEVICE_DEFAULT, hp, hp + 8) != 0:

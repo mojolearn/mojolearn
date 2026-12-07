@@ -432,6 +432,20 @@ def _literal(node):
         return _NO_LITERAL
 
 
+def only_refuses(fn):
+    """True for a def whose whole body (its docstring aside) is one `raise AttributeError(...)`: a method the class
+    does not have, as Python answers it (lane lack-a: the classifiers' `available_if` fit_transform,
+    bindings/mojolearn/_prep_classify.py:142-144, raises "object has no attribute 'fit_transform'" on every class
+    without `transform`, so QuadraticDiscriminantAnalysis has no fit_transform to serve)."""
+    body = [s for s in fn.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
+                                       and isinstance(s.value.value, str))]
+    if len(body) != 1 or not isinstance(body[0], ast.Raise) or body[0].exc is None:
+        return False
+    exc = body[0].exc
+    callee = exc.func if isinstance(exc, ast.Call) else exc
+    return isinstance(callee, ast.Name) and callee.id == "AttributeError"
+
+
 def class_surface(source, rel, node, depth=0, seen=None):
     """(params, methods, attributes, bases not read, {method: its arguments}, {param: (default, positional?)}) of an
     old class, through the bases the package defines."""
@@ -444,7 +458,7 @@ def class_surface(source, rel, node, depth=0, seen=None):
             attrs |= self_attributes(item)
             if item.name == "__init__":
                 init = item
-            elif not item.name.startswith("_"):
+            elif not item.name.startswith("_") and not only_refuses(item):
                 if decorated_property(item):
                     attrs.add(item.name)
                 else:
@@ -664,6 +678,10 @@ def describe(rows, manifest, source, lanes):
                 new_methods = {python_template.def_name(m) for m in (offered_e["offered_methods"] if offered_e else [])
                                if not (m["name"] == "fit" and e.get("construct_input"))}
                 new_attrs = {a["name"] for a in (offered_e["offered_attributes"] if offered_e else [])}
+                # lane lack-a (WIRING W5): an attribute the manifest marks "python_method" (CNNClassifier.weights) is a
+                # zero-argument method in Python, served by the attribute read
+                new_methods |= {a["name"] for a in (offered_e["offered_attributes"] if offered_e else [])
+                                if a.get("python_method")}
                 # a member the manifest has and the adapter does not offer carries the offer rule's reason
                 why_of = {m: w for m, w in reasons.get(stand_in or est, []) if m is not None}
 
@@ -716,6 +734,9 @@ def describe(rows, manifest, source, lanes):
                                       for pn in python_template.input_python_names(m, n)] if "positional" in m else []
                     new_args = set(new_positional) | {p["name"] for p in m.get("params", ())} | set(
                         python_template.keyword_inputs(m))
+                    # lane lack-a (WIRING W2): a method's Python flags (GaussianProcessRegressor.predict's return_std /
+                    # return_cov over predict_std / predict_cov, the manifest's "python_flags") are its arguments too
+                    new_args |= {fl["name"] for fl in (m.get("python_flags") or {}).get("flags", ())}
                     missing = [x for x in old_args if x not in new_args]
                     if missing:
                         arg_lack.append("%s(%s)" % (public, ", ".join(missing)))

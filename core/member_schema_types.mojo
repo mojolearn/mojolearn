@@ -160,6 +160,17 @@ comptime SCHEMA_SCORE_MEMBER = 0           # the member's own MEMBER_OP_SCORE
 comptime SCHEMA_SCORE_ACCURACY = 1         # PREDICT then accuracy (weighted with sample_weight)
 comptime SCHEMA_SCORE_R2 = 2               # PREDICT then R^2 in float64
 comptime SCHEMA_SCORE_R2_WEIGHTED = 3      # PREDICT then R^2 with sample_weight, uniform over targets
+# lane lack-a: the member's own MEMBER_OP_SCORE without sample_weight (its resident fold path kept), PREDICT then the
+# weighted accuracy with it: a classifier whose member publishes no weighted score (no MEMBER_CAN_WEIGHTED_SCORE: the
+# forests', GBDT's), whose Python score takes sample_weight (scikit-learn's ClassifierMixin.score)
+comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
+
+#: A NAMES method's rule (SchemaMethod.names_rule; lane lack-a), numbered as Python's names kinds
+#: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each.
+comptime SCHEMA_NAMES_PREFIXED = 1
+comptime SCHEMA_NAMES_MASKED = 2
+comptime SCHEMA_NAMES_VOTING = 9
+comptime SCHEMA_NAMES_TREES_EMBEDDING = 11
 
 #: The role of an estimator (SchemaEstimator.role; C23).
 comptime SCHEMA_ESTIMATOR_TRANSFORMER = 0
@@ -1043,6 +1054,10 @@ struct SchemaMethod(Copyable, Movable):
     var sparse_hook: Int
     var sparse_sorted: Bool
     var sparse_output: Int
+    # lane lack-a: the names RULE (bindings/feature_names_pack.mojo kinds): SCHEMA_NAMES_PREFIXED (the default, the
+    # fields above), SCHEMA_NAMES_MASKED (the input names a mask attribute keeps: RFE), SCHEMA_NAMES_TREES_EMBEDDING
+    # (RandomTreesEmbedding's leaf names); written by the generated table only for a rule other than PREFIXED
+    var names_rule: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1077,6 +1092,7 @@ struct SchemaMethod(Copyable, Movable):
         self.sparse_hook = SCHEMA_SPARSE_HOOK_NONE
         self.sparse_sorted = False
         self.sparse_output = SCHEMA_SPARSE_OUTPUT_DENSE
+        self.names_rule = SCHEMA_NAMES_PREFIXED
 
 
 struct SchemaAttribute(Copyable, Movable):
