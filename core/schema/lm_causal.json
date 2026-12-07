@@ -332,7 +332,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where encoding and decoding run: None on this library's column; every device returns the same ids."}
       ],
       "methods": [
-        {"name": "encode", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [], "python_positional": ["text"],
+        {"name": "encode", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [], "python_positional": ["text"], "python_required": ["text"],
          "arrays": [{"name": "data", "dtypes": ["U8"], "rank": 1, "optional": true, "form_of": "text"}],
          "params": [
            {"name": "text", "type": "ignored", "default": null, "kind_texts": ["TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "", "", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes"], "stage": "call", "value": "str", "doc": "The text (NFC-normalized when the file says so, then UTF-8); a bytes-like text is the `data` array instead (no normalization)."},

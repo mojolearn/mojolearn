@@ -1389,6 +1389,16 @@ def block_signature(e, m):
             if a.get("variadic"):
                 array_exprs.append(a["name"])
                 continue
+            if a.get("form_of") in {p["name"] for p in kw} and a.get("optional"):
+                # lane parity29 (an ARRAY with "form_of": P, a param: models.Tokenizer.encode's `data` is the bytes form
+                # of Python's ONE argument `text`): no argument of its own; Python's P goes to this array when it is
+                # bytes-like, else to the param (selection only). The rule below made `data=None` a first argument
+                # of its own, so the generated def was encode(data=None, text=...) where Python's is encode(text, ...)
+                p_arg = a["form_of"]
+                p_k = next(k for k, p in enumerate(kw) if p["name"] == p_arg)
+                array_exprs.append("(%s if _is_bytes_like(%s) else None)" % (p_arg, p_arg))
+                mapped[p_arg] = "(_D%s[%d] if _is_bytes_like(%s) else %s)" % (slot, p_k, p_arg, p_arg)
+                continue
             add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
             array_exprs.append(a["name"] if a["name"] not in form_of
                                else "(None if _is_tensor_id(%s) else %s)" % (a["name"], a["name"]))
@@ -1992,7 +2002,7 @@ def estimators_py(manifest):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping)", "",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

@@ -1101,7 +1101,12 @@ def describe(rows, manifest, source, lanes):
                     # order with python_positional, the keywords, the array-valued inputs)
                     # lane AUDIT-W2-GEN: an input with Python names ("input_names": NonlinearMixedEffects.fit's X is
                     # ID, TIME) takes those names by position
-                    new_positional = [pn for n in python_template.positional_order(m)
+                    # (lane parity29, not leniency: python_template.method_lines drops a ragged method's lengths
+                    # input, "ragged" {"X": "y"}, from its order: it is laid out from X's items, never Python's
+                    # argument (lm1 G4). Counting it put BpeTokenizer.encode_batch(documents, y, allow_endoftext) here
+                    # where the generated def is encode_batch(documents, allow_endoftext=False))
+                    ragged_lengths = set((m.get("ragged") or {}).values())
+                    new_positional = [pn for n in python_template.positional_order(m) if n not in ragged_lengths
                                       for pn in python_template.input_python_names(m, n)] if "positional" in m else []
                     # lane parity (not leniency: python_template.method_lines writes exactly this order): a
                     # "python_ragged" argument (MultiLabelBinarizer.fit(y)) takes the place of the counts and values

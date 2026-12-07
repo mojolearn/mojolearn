@@ -1775,6 +1775,12 @@ def _is_mapping(x):
     return isinstance(x, collections.abc.Mapping)
 
 
+def _is_bytes_like(x):
+    """lane parity29: whether a Python text argument is given as its bytes (bytes, bytearray, memoryview, or an
+    array: models.Tokenizer.encode's `text` "str ... or bytes-like"), the method's U8 array form. Selection only."""
+    return isinstance(x, (bytes, bytearray, memoryview)) or hasattr(x, "__array_interface__")
+
+
 def _dict_entry(mapping, key, default):
     """lane parity29 (manifest "dict_keywords" + "python_dict_keyword" on a method with an array block or an
     admission: SCVI.set_state(state)): entry `key` of Python's ONE dict argument, or `default` (the value's default
