@@ -73,11 +73,10 @@ from bindings.causal_state_storage_pack import causal_state_buffer
 from core.generation_policy_impl import GenerationSamplingScratch
 from core.generation_kv_policy import GenerationReadControl, GENERATION_NATIVE_ENGINE_FORCE
 from core.hostptr import f32_ptr, i32_ptr
-from core.sha256 import Sha256
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_text_bytes
 from core.fitted_digest import fitted_digest_hex
 from bindings.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
-from bindings.sha256_door import sha256_update, sha256_update_text
+from transformer.causal_checkpoint_hash import CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum
 from std.math import isfinite
 from std.sys.compile import is_defined
 
@@ -4184,38 +4183,9 @@ def causal_lm_generate_text_binding(model: PythonObject, tokenizer: PythonObject
     return causal_lm_generate_text_binding(mods, model, tokenizer, text, maximum, options)
 
 
-def _hash_array(mut hash: Sha256, value: PythonObject) raises:
-    # The same bytes in the same order as `_array_bytes` (tobytes("C")),
-    # hashed straight from the pinned buffer: no bytes object and no
-    # array('B') copy per tensor. A strided buffer is packed once.
-    var g = GENERATION_BOUNDARY.get_or_create_ptr()
-    var source = generation_array_snapshot(value)._mv if py_type(value) is g[].array_cls else generation_buffer_view(value)
-    admit_native_buffer_exporter(source)
-    var pin = AdmittedBorrowedBuffer(source)
-    try:
-        var layout = pin.layout.value().copy()
-        var n = layout.count * layout.itemsize
-        if n > 0 and layout.contiguous():
-            hash.update(layout.address, n)
-        elif n > 0:
-            var packed = List[UInt8](length=n, fill=0)
-            layout.copy_to(Int(packed.unsafe_ptr()))
-            hash.update(Int(packed.unsafe_ptr()), n)
-            _ = packed^
-    except error:
-        pin.release()
-        raise error
-    pin.release()
-    _ = source
-
-
-def _hash() -> Sha256:
-    return Sha256()
-
-
-def _hash_scalar(mut hash: Sha256, value: PythonObject) raises:
-    sha256_update_text(hash, value)
-    hash.update_text(String("\n"))
+# lane lm3c: `_hash_array`, `_hash` and `_hash_scalar` were the checksum's
+# body; the checksum is now transformer/causal_checkpoint_hash.mojo's (one body
+# with the C library) and `_snapshot_hash` / `_snapshot_bytes` its UNPACK.
 
 
 def _fingerprint(mut mods: NativeModules, model: PythonObject) raises -> PythonObject:
@@ -4408,29 +4378,90 @@ def _state_owner_copy(buffer: CausalBufferWords) raises -> PythonObject:
 
 
 def _snapshot_hash(checkpoint: PythonObject) raises -> PythonObject:
-    var h = _hash()
+    # ONE BODY (lane lm3c, 2026-12-07): this is the UNPACK of the checksum.
+    # Every scalar's str(), every array's shape / dtype text and its bytes
+    # (packed once when strided, pinned while hashed) go into the typed input
+    # of transformer/causal_checkpoint_hash.mojo `causal_checkpoint_checksum`,
+    # the body the C library runs too (a checkpoint made through either is
+    # resumed through the other). Same bytes in the same order as before.
     var g = GENERATION_BOUNDARY.get_or_create_ptr()
+    var w = CausalCheckpointHashInput()
     for name in [String("schema"), String("model"), String("options"), String("maximum"),  # small-loop(checkpoint scalar fields)
                  String("produced"), String("positions"), String("lengths"), String("finished"), String("text"), String("tokenizer")]:
-        _hash_scalar(h, checkpoint[name])
+        w.scalars.append(String(py_call(builtin_types()[].t_str, checkpoint[name])))
     if String(checkpoint["schema"]) == "mojolearn.generation.v2":
-        _hash_scalar(h, checkpoint["sampling_policy"])
-    sha256_update(h, checkpoint["pending_bytes"])
-    _hash_array(h, checkpoint["prompt"])
-    _hash_array(h, checkpoint["current"])
+        w.policy = String(py_call(builtin_types()[].t_str, checkpoint["sampling_policy"]))
+    var held = List[List[UInt8]]()
+    var sources = List[PythonObject]()
+    var pending = _snapshot_bytes(checkpoint["pending_bytes"], held, sources, True)
+    w.pending_address = pending[0]
+    w.pending_count = pending[1]
+    var prompt = _snapshot_bytes(checkpoint["prompt"], held, sources, False)
+    w.prompt_address = prompt[0]
+    w.prompt_nbytes = prompt[1]
+    var current = _snapshot_bytes(checkpoint["current"], held, sources, False)
+    w.current_address = current[0]
+    w.current_nbytes = current[1]
     for i in range(len(checkpoint["layers"])):  # driver-loop: over checkpoint layers
         var layer = checkpoint["layers"][i]
-        var names = py_call(g[].bi.sorted, layer.keys())
+        var names = py_call(g[].bi.list, layer.keys())
+        var items = List[CausalCheckpointItem]()
         for j in range(len(names)):  # driver-loop: over layer state field names
-            _hash_scalar(h, names[j])
+            var key = String(py_call(builtin_types()[].t_str, names[j]))
             var value = layer[names[j]]
             if py_type(value) is g[].array_cls:
-                _hash_scalar(h, value.shape)
-                _hash_scalar(h, value.dtype)
-                _hash_array(h, value)
+                var span = _snapshot_bytes(value, held, sources, False)
+                items.append(CausalCheckpointItem(key^, String(py_call(builtin_types()[].t_str, value.shape)),
+                                                  String(py_call(builtin_types()[].t_str, value.dtype)), span[0], span[1]))
             else:
-                _hash_scalar(h, value)
-    return PythonObject(h.hexdigest())
+                items.append(CausalCheckpointItem(key^, String(py_call(builtin_types()[].t_str, value))))
+        w.layers.append(items^)
+    var digest = causal_checkpoint_checksum(w)
+    _ = len(held)
+    _ = len(sources)
+    return PythonObject(digest)
+
+
+def _snapshot_bytes(value: PythonObject, mut held: List[List[UInt8]], mut sources: List[PythonObject],
+                    raw_bytes: Bool) raises -> Tuple[Int, Int]:
+    # UNPACK of one hashed value: its bytes as (address, count). A contiguous
+    # array is hashed in place (its view kept in `sources`, the checkpoint's
+    # array alive in the caller's dict: no copy, as `_hash_array`); a strided
+    # one is packed once into `held` (as `_hash_array` packed it); the pending
+    # bytes (at most three) copied into `held`.
+    var out = List[UInt8]()
+    if raw_bytes:
+        var data = py_call(builtin_types()[].t_bytes, value)
+        var n = len(data)
+        out = List[UInt8](capacity=max(n, 1))
+        for k in range(n):  # small-loop(the pending bytes: at most three)
+            out.append(UInt8(Int(py=data[k])))
+    else:
+        var g = GENERATION_BOUNDARY.get_or_create_ptr()
+        var source = generation_array_snapshot(value)._mv if py_type(value) is g[].array_cls else generation_buffer_view(value)
+        admit_native_buffer_exporter(source)
+        var pin = AdmittedBorrowedBuffer(source)
+        var address = 0
+        var n = 0
+        try:
+            var layout = pin.layout.value().copy()
+            n = layout.count * layout.itemsize
+            if n > 0 and layout.contiguous():
+                address = layout.address
+            elif n > 0:
+                out = List[UInt8](length=n, fill=0)
+                layout.copy_to(Int(out.unsafe_ptr()))
+        except error:
+            pin.release()
+            raise error
+        pin.release()
+        if address != 0:
+            sources.append(source)
+            return (address, n)
+        _ = source
+    held.append(out^)
+    var k = len(held) - 1
+    return (Int(held[k].unsafe_ptr()), len(held[k]))
 
 
 def causal_lm_snapshot_binding(mut mods: NativeModules, stream: PythonObject) raises -> PythonObject:
