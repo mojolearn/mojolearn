@@ -1328,12 +1328,22 @@ public:
         return *this;
     }
 
+    /// lane wire-gen2 (lack-a2 W10): one array of a FIT keyword whose value is arrays (GradientBoosting's eval_set tuple
+    /// (X_val, y_val): one call per item, in order, with the same key; group_id, pairs, pairs_weight), sent in the
+    /// call's array block under that key. The view is kept; its data is borrowed (it outlives the fit call).
+    Keywords &array(std::string key, const Input &a) {
+        arrays_.emplace_back(std::move(key), a);
+        return *this;
+    }
+
     bool empty() const noexcept { return items_.empty(); }
     std::size_t size() const noexcept { return items_.size(); }
     const std::vector<std::pair<std::string, Value>> &items() const noexcept { return items_; }
+    const std::vector<std::pair<std::string, Input>> &arrays() const noexcept { return arrays_; }
 
 private:
     std::vector<std::pair<std::string, Value>> items_;
+    std::vector<std::pair<std::string, Input>> arrays_;
 };
 
 /// A search's param_grid (or param_distributions): a list of dicts, each a list of (parameter, candidate values).
@@ -3075,6 +3085,41 @@ private:
                  std::initializer_list<detail::Named> extra = {}) {
         const detail::Pack kw = detail::pack(keywords, extra);
         const bool out = dst != nullptr;
+        if (!keywords.arrays().empty() && !out) {
+            // lane wire-gen2 (lack-a2 W9 / W10; contract A3.1 (b)): the fit's keyword arrays in the array block of
+            // mojolearn_member_call_named, op FIT, no RESULT (the plain fit); each array's view as given
+            const auto &given = keywords.arrays();
+            const std::size_t n = given.size();
+            std::vector<const char *> akeys(n);
+            std::vector<const void *> aptrs(n);
+            std::vector<std::int64_t> aranks(n), adtypes(n), extents(2 * n);
+            std::vector<const std::int64_t *> ashapes(n);
+            for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
+                const Input &a = given[k].second;
+                akeys[k] = given[k].first.c_str();
+                aptrs[k] = a.data();
+                adtypes[k] = a.dtype();
+                extents[2 * k] = a.rows();
+                extents[2 * k + 1] = a.cols();
+                aranks[k] = a.cols() > 1 ? 2 : 1;
+                ashapes[k] = &extents[2 * k];
+            }
+            detail::check(mojolearn_member_call_named(
+                              family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(),
+                              y.cols(), y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
+                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
+                              static_cast<std::int64_t>(n), akeys.data(), aptrs.data(), aranks.data(), ashapes.data(),
+                              adtypes.data(), 0, nullptr, nullptr, nullptr, nullptr, flags | x_steps(X), nullptr,
+                              nullptr),
+                          "call_named");
+            const std::int64_t ldtype = classes == MOJOLEARN_CLASSES_LABELS
+                                            ? y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1) : -1;
+            labels_dtype_ = ldtype;
+            classes_text_.clear();
+            if (labels_dtype_ == MOJOLEARN_DTYPE_TEXT) classes_text_ = split_texts(read_raw("classes_"));
+            read_notices();
+            return;
+        }
         detail::check(mojolearn_member_fit(family_, state_, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(),
                                            y.cols(), y.dtype(), w.data(), w.size(), w.dtype(), classes,
                                            flags | x_steps(X), out ? m.fit_output : 0, out ? dst->data() : nullptr,
