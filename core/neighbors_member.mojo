@@ -2973,11 +2973,14 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             return _CLASSIFIER | folds
         var kind = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
         if kind[].kind == NB_KIND_IVF and kind[].member_form:
-            # lane M-NBR: IVFIndex's member form: fit, search, extend (PARTIAL_FIT) and its fitted arrays
-            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PARTIAL_FIT | MEMBER_CAN_EXPORT
+            # lane M-NBR: IVFIndex's member form: fit, search, extend (PARTIAL_FIT) and its fitted arrays.
+            # lane SFIX2: and IMPORT, the RESTORE of the SAVE walk that `_index_member` serves (MEMBER_OP_IMPORT,
+            # lane SFIX-RESTORE 020b63288a); the bit was left clear, so the declaration denied a served operation
+            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PARTIAL_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         if kind[].kind >= NB_KIND_ANN_PQ:
-            # lane M-NBR: the ANN kinds (member form only): fit, search and their fitted arrays; nothing borrowed
-            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
+            # lane M-NBR: the ANN kinds (member form only): fit, search and their fitted arrays; nothing borrowed.
+            # lane SFIX2: IMPORT as IVFIndex's above (the same `_index_member` RESTORE, `ann_member_import`)
+            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         if kind[].kind == NB_KIND_IVF:
             # THE IVF KIND (lane IVF): its door-form fit and family queries only; nothing is borrowed after
             # FIT; the GIL rule is the image key's (see THE IVF KIND), so no MEMBER_GIL_* bit is claimed.

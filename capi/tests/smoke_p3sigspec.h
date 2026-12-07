@@ -267,7 +267,14 @@ static int64_t p3ss_call_x(int64_t family, int64_t state, int64_t op, int64_t qu
                                              nk ? keys : NULL, nk ? kinds : NULL, nk ? numbers : NULL, NULL, texts,
                                              NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, dst ? 1 : 0,
                                              dst ? dsts : NULL, dst ? ranks : NULL, dst ? shapes : NULL,
-                                             dst ? dtypes : NULL, query >= 0 ? query + 1 : 0, &value, &kept);
+                                             dst ? dtypes : NULL,
+                                             /* lane SFIX2: a FIT's flags word is the method's fit_output itself (the
+                                                op constant, mojolearn_estimator_method's *fit_output: RandomTrees-
+                                                Embedding passes MOJOLEARN_OP_TRANSFORM, smoke_p3trees.h), not a
+                                                family query + 1; MOJOLEARN_OP_PREDICT + 1 = 5 was refused ("Pelt
+                                                has no fit method with fit_output 5") */
+                                             op == MOJOLEARN_OP_FIT ? query : (query >= 0 ? query + 1 : 0), &value,
+                                             &kept);
     if (result) *result = rc == 0 ? kept : 0;
     else if (kept > 0) mojolearn_result_free(kept);
     return rc;
@@ -761,13 +768,15 @@ static void p3ss_sht_case(const char *est, const char *name) {
         && c.out_count[0] % batch == 0 && c.out_count[0] <= P3SS_SHT_CAP) {
         long words_in = c.in_count[0] / batch, words_out = c.out_count[0] / batch;
         int inverse = strncmp(est, "Inverse", 7) == 0;
-        /* Python's default form (audit N-SIGSPEC): a forward transform's complex64 coefficients (C64 = 9, the complex
-           count a row), an inverse transform's float32 fields */
+        /* Python's default form (audit N-SIGSPEC): a forward transform's complex64 coefficients (MOJOLEARN_DTYPE_C64,
+           11 in mojolearn_core.h; lane SFIX2: the literal 9 written here is MOJOLEARN_DTYPE_U32; the complex count a
+           row), an inverse transform's float32 fields */
         int64_t asked_rows = 0, asked_cols = 0, asked_dtype = -1;
         OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_TRANSFORM, 0, batch, words_in, 0, &asked_rows,
                                     &asked_cols, &asked_dtype));
         long want_cols = inverse ? words_out : words_out / 2;
-        CHECK(asked_rows == batch && asked_cols == want_cols && asked_dtype == (inverse ? MOJOLEARN_DTYPE_F32 : 9),
+        CHECK(asked_rows == batch && asked_cols == want_cols
+                  && asked_dtype == (inverse ? MOJOLEARN_DTYPE_F32 : MOJOLEARN_DTYPE_C64),
               "%s %s: sized %lld x %lld dtype %lld, the fixture's %lld x %ld", est, name, (long long)asked_rows,
               (long long)asked_cols, (long long)asked_dtype, batch, want_cols);
         static float out[P3SS_SHT_CAP];

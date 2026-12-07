@@ -1209,6 +1209,19 @@ def function_aux_counts(plan: FunctionPlan, mut packed: SchemaPacked):
                 _put_int(packed.words, lay.aux_count_slot[c], count)
 
 
+def function_dims_to_words(plan: FunctionPlan, dims: List[Int], mut words: List[Float64]):
+    """Every shape symbol with an int slot into its slot (`max(dim, 0)`): the words the entry reads its dims from.
+    Lane SFIX2: called before the entry's size call as well as before the run. The size call read the request's words
+    with the dims' slots still 0 (they were written only after the dsts were checked), so tfr_array_multitaper's
+    times axis u came out ceil(0 / decim) = 0 and its rank-4 'power' dst (1, 1, 3, 200) was refused against
+    (1, 1, 3, 0) (smoke new_csp); signal/cross_entry.mojo and signal/spectral_entry.mojo size calls read n_times and
+    the signal count from those slots. Once per call; a loop over the function's few symbols."""
+    ref lay = plan.layout
+    for d in range(len(lay.dim_slots)):  # small-loop(the shape symbols)
+        if lay.dim_slots[d] >= 0:
+            _put_int(words, lay.dim_slots[d], max(dims[d], 0))
+
+
 def function_size_call(plan: FunctionPlan, mut dims: List[Int], words: List[Float64]) raises:
     """THE ENTRY'S SIZE CALL (audit-p3-f6b SN-SIZE; lane P3-F6B's text): the bound dims (-1 unbound) as Int64 words at
     address `sizes_slot`; the entry (its operation + FUNCTION_SIZE_OPERATION) overwrites the symbols only it can decide
@@ -1780,11 +1793,11 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     # size call: audit-p3-f6b SN-SIZE), then the dsts against the outputs that exist in this call
     function_aux_counts(plan, packed)
     function_dims_from_params(plan, dims, packed.words)
+    if lay.sizes_slot >= 0:
+        function_dims_to_words(plan, dims, packed.words)  # the size call reads the bound dims from their slots
     function_size_call(plan, dims, packed.words)
     _check_dsts(plan, dims, dsts, packed.words, view_of, arrays)
-    for d in range(len(lay.dim_slots)):  # small-loop(the shape symbols)
-        if lay.dim_slots[d] >= 0:
-            _put_int(packed.words, lay.dim_slots[d], max(dims[d], 0))
+    function_dims_to_words(plan, dims, packed.words)
     for k in range(len(plan.route.or_slot)):  # small-loop(the route's words)
         var slot = plan.route.or_slot[k]
         _put_int(packed.words, slot, _get_int(packed.words, slot) | plan.route.or_value[k])

@@ -18,8 +18,9 @@ The units:
   viterbi_body    one sequence: the max-product recursion and the back-trace
   map_body        one row: the most probable state of its posterior
 
-THE SCALED RECURSION. At time t the emission log-densities lb_k are shifted by their largest value m_t (b_k =
-exp(lb_k - m_t)), the predicted mass sum_i alpha_{t-1}(i) A_ij (pi_j at t = 0) is multiplied by b_j, and the row is
+THE SCALED RECURSION. At time t the emission log-densities lb_k are shifted by their largest value m_t among the
+states with predicted mass (b_k = exp(lb_k - m_t); b_k = 0 for a state with none: `forward_body`, REACHABLE SHIFT),
+the predicted mass sum_i alpha_{t-1}(i) A_ij (pi_j at t = 0) is multiplied by b_j, and the row is
 divided by its sum c_t. The sequence's log-likelihood is the compensated sum (seqmc/arith.mojo CSum), ascending in t,
 of m_t + log c_t. Backward: beta_{T-1} = 1, beta_t(i) = sum_j A_ij b_j(t+1) beta_{t+1}(j) / c_{t+1}. Every sum over
 states is `tree_sum` (the family's pairwise tree), every product a pinned product.
@@ -114,23 +115,37 @@ def forward_body(s: Int, kind: Int, k: Int, dm: Int, x: F32P, sym: I32P, off: I3
     var is_dead = False
     for t in range(n):  # driver-loop: over the sequence's times (the recursion is sequential by nature)
         var row = o + t
-        for j in range(k):  # small-loop(states)
-            var lb = emit_log_body(j, row, kind, dm, x, sym, emit, elog, econst, fs)
-            bsc[row * k + j] = lb
-            r0[j] = lb
-        var m = tree_max(r0, k)
-        if is_neg_inf(m) or m != m:
-            is_dead = True
-            break
-        for j in range(k):  # small-loop(states)
-            bsc[row * k + j] = ex(sb(bsc[row * k + j], m))
+        # the predicted mass first (alpha's row holds it until the emissions multiply it in)
         for j in range(k):  # small-loop(states)
             var pred = pi[j]
             if t > 0:
                 for i in range(k):  # small-loop(predecessor states)
                     r0[i] = ml(alpha[(row - 1) * k + i], a[i * k + j])
                 pred = tree_sum(r0, k)
-            alpha[row * k + j] = ml(pred, bsc[row * k + j])
+            alpha[row * k + j] = pred
+        # REACHABLE SHIFT (lane SFIX2, 2026-12-06): m_t is the largest log-density among the states with predicted
+        # mass (pred_j > 0), and an unreachable state's b is 0. Before, m_t was the largest over every state: when an
+        # EM fit drove a start or transition probability to exactly 0 (GaussianHMM on two separated groups: startprob
+        # (1, 0)), a sequence whose first row belongs to the unreachable state shifted the reachable state's
+        # density (-2500 below it) to exp(-2500) = 0 in float32, c_t was 0 and the sequence was scored -inf, where
+        # hmmlearn's log-space forward (implementation='log') gives the finite log-likelihood. The likelihood, the
+        # posteriors and the counts are unchanged in every other case (an unreachable state carries no forward mass;
+        # beta of a predecessor with mass reads it through A_ij = 0); the bits change only where m_t moves.
+        for j in range(k):  # small-loop(states)
+            var lb = emit_log_body(j, row, kind, dm, x, sym, emit, elog, econst, fs)
+            bsc[row * k + j] = lb
+            r0[j] = lb if alpha[row * k + j] > Float32(0.0) else neg_inf32()
+        var m = tree_max(r0, k)
+        if is_neg_inf(m) or m != m:
+            is_dead = True
+            break
+        for j in range(k):  # small-loop(states)
+            if alpha[row * k + j] > Float32(0.0):
+                bsc[row * k + j] = ex(sb(bsc[row * k + j], m))
+            else:
+                bsc[row * k + j] = Float32(0.0)
+        for j in range(k):  # small-loop(states)
+            alpha[row * k + j] = ml(alpha[row * k + j], bsc[row * k + j])
         for j in range(k):  # small-loop(states)
             r0[j] = alpha[row * k + j]
         var c = tree_sum(r0, k)

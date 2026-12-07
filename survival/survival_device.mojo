@@ -43,7 +43,8 @@ from survival.cox import (
     cox_group_count_body, cox_tie_any_body, cox_tie_term_body, cox_group_split_body, COX_EFRON,
     cox_risk_terms_body, cox_risk_take_body, cox_resid_fill_body, cox_entry_c_body, cox_resid_body,
     cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
-    cox_eta_back_body, cox_predict_body, cox_predict_at_body,
+    cox_eta_back_body, cox_predict_body, cox_predict_at_body, cox_lrow_fill_body, cox_lrow_hazard_body,
+    cox_lrow_resid_body,
 )
 from survival.metrics import (
     PC_WORDS, tree_levels, tree_leaf_body, tree_place_body, sorted_take_body, pair_row_body, auc_cell_body,
@@ -611,14 +612,57 @@ def k_cox_entry_c(st: IP32, sb: IP32, gop: IP32, gtime: WP64, ens: WP64, g_count
 
 
 def k_cox_resid(order: IP32, gop: IP32, xs: WP64, es: WP64, ws: WP64, eta: WP64, rp: WP64, o0: WP64, o1: WP64,
-                ce: IP32, resp: WP64, g_count: Int32, p: Int32, n: Int32, entry: Int32):
+                ce: IP32, resp: WP64, g_count: Int32, p: Int32, n: Int32):
+    """The tie-grouped residuals of a fit WITH entry times (lane SFIX2: a fit without them takes the row form,
+    k_cox_lrow_*)."""
     var r = _tid()
-    if r >= Int(n):
-        return
-    if entry != 0:
+    if r < Int(n):
         cox_resid_body[True](r, order, gop, xs, es, ws, eta, rp, o0, o1, ce, resp, Int(g_count), Int(p))
-    else:
-        cox_resid_body[False](r, order, gop, xs, es, ws, eta, rp, o0, o1, ce, resp, Int(g_count), Int(p))
+
+
+# lane SFIX2: lifelines' row form of the score residuals (survival/cox.mojo THE ROW FORM OF THE SCORE RESIDUALS)
+
+
+def k_cox_inverse_u32(order: IP32, vals: U32P, n: Int32):
+    """vals[order[r]] = r: the sorted positions in the caller's row order (the sorter's start order)."""
+    var r = _tid()
+    if r < Int(n):
+        vals[Int(order[r])] = UInt32(r)
+
+
+def k_cox_event_key_u32(dst: U32P, es: WP64, idx: U32P, n: Int32):
+    """The event flag of the q-th position of the current order (0 censoring, 1 event: censorings first)."""
+    var q = _tid()
+    if q < Int(n):
+        dst[q] = UInt32(0) if weq(es[Int(idx[q])], W_ZERO) else UInt32(1)
+
+
+def k_word_halves(src: WP64, n: Int32, lo: U32P, hi: U32P):
+    """The order-preserving key of word i as its two halves (`k_keys` without resetting the sorter's values)."""
+    var i = _tid()
+    if i < Int(n):
+        var key = wkey(src[i])
+        lo[i] = UInt32(key & UInt64(0xFFFFFFFF))
+        hi[i] = UInt32(key >> 32)
+
+
+def k_cox_lrow_fill(n: Int32, p: Int32, lpos: IP32, st: IP32, xs: WP64, ws: WP64, eta: WP64, a: WP64, fl: BP8):
+    var u = _tid()
+    if u < Int(n):
+        cox_lrow_fill_body(u, Int(n), Int(p), lpos, st, xs, ws, eta, a, fl)
+
+
+def k_cox_lrow_hazard(n: Int32, p: Int32, lpos: IP32, st: IP32, es: WP64, ws: WP64, a: WP64, b: WP64, fl: BP8):
+    var q = _tid()
+    if q < Int(n):
+        cox_lrow_hazard_body(q, Int(n), Int(p), lpos, st, es, ws, a, b, fl)
+
+
+def k_cox_lrow_resid(n: Int32, p: Int32, lpos: IP32, order: IP32, xs: WP64, es: WP64, ws: WP64, eta: WP64, a: WP64,
+                     b: WP64, resp: WP64):
+    var q = _tid()
+    if q < Int(n):
+        cox_lrow_resid_body(q, Int(n), Int(p), lpos, order, xs, es, ws, eta, a, b, resp)
 
 
 def k_cox_cluster_gather(corder: IP32, cluster: IP32, res: WP64, p: Int32, cres: WP64, cflags: BP8, n: Int32):
@@ -1211,9 +1255,41 @@ def cox_fit_device(r: CoxFitRequest) raises:
     )
     var counts = List[Float64](length=PC_WORDS, fill=0.0)
     var eta_cp: WP64 = eta_c.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    _dev_pairs(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-               e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), eta_cp, eta_cp, False, n, 0.0,
-               Int(counts.unsafe_ptr()))
+    if r.has_strata and k > 1:
+        # lane SFIX2: pairs within each stratum only, summed in stratum order (survival/run.mojo `cox_fit_host`, the
+        # same ranges of the sorted rows: steps.ts, steps.es and the sorted eta; the bounds from steps.sstart, k + 1
+        # words read back once per fit, a driver loop over the strata)
+        var sbounds = _new_i(ctx, n + 1)
+        var sdummy = _new_i(ctx, 1)
+        var segs = _segments_of_i8(ctx, steps.sstart.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, sorter.bsum,
+                                   sbounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                   sdummy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
+        var hb = List[Int32](length=segs + 1, fill=Int32(0))
+        var bview = sbounds.create_sub_buffer[DType.int32](0, segs + 1)
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(hb.unsafe_ptr())),
+                         src_buf=bview)
+        ctx.synchronize()
+        var one_stratum = List[Float64](length=PC_WORDS, fill=0.0)
+        var tsp: WP64 = steps.ts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var esp: WP64 = steps.es.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var etap: WP64 = eta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        for s in range(segs):  # driver-loop: over the strata (one concordance count each)
+            var lo = Int(hb[s])
+            var m = Int(hb[s + 1]) - lo
+            if m < 2:
+                continue
+            _dev_pairs(ctx, tsp + lo, esp + lo, etap + lo, etap + lo, False, m, 0.0, Int(one_stratum.unsafe_ptr()))
+            for c in range(PC_WORDS):  # small-loop(the six count words, in stratum order)
+                counts[c] += one_stratum[c]
+        _ = bview^
+        _ = sbounds^
+        _ = sdummy^
+        _ = len(hb)
+        _ = len(one_stratum)
+    else:
+        _dev_pairs(ctx, t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                   e.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), eta_cp, eta_cp, False, n, 0.0,
+                   Int(counts.unsafe_ptr()))
     out[COX_OUT_CINDEX] = counts[0] / counts[1] if counts[1] > 0.0 else 0.0
     out[COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
     _ = x^
@@ -1256,31 +1332,75 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
     var p = r.p
     var g_count = steps.g_count
     var width = 1 + p
-    var rp = surv_new_w(ctx, g_count * width)
-    var fl = _new_b(ctx, g_count)
-    ctx.enqueue_function[k_cox_resid_fill](
-        Int32(g_count), Int32(p), rp.unsafe_ptr(), fl.unsafe_ptr(), rst.unsafe_ptr(), rdw.unsafe_ptr(),
-        r0.unsafe_ptr(), r1.unsafe_ptr(), grid_dim=(_grid(g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
     var gscratch = Scratch(ctx, chunk_count(max(g_count, n)) * max(width, p), chunk_count(max(g_count, n)))
-    dev_seg_scan(ctx, rp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), g_count, width, 0, width,
-                 fl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
+    # the residual rows live in `rr` from the start (the cluster branch below replaces it with the cluster sums)
+    var rr = surv_new_w(ctx, n * p)
+    # lane SFIX2: without entry times, lifelines' row form (survival/cox.mojo `cox_score_residuals`, the same bodies
+    # and the same order L); with them, the tie-grouped form. Only the branch's own buffers are sized.
+    var rp = surv_new_w(ctx, g_count * width if r.has_entry else 1)
+    var fl = _new_b(ctx, g_count if r.has_entry else 1)
     var ce = _new_i(ctx, n if r.has_entry else 1)
-    var ent_flag = Int32(1) if r.has_entry else Int32(0)
+    var la = surv_new_w(ctx, 1 if r.has_entry else n * width)
+    var lb = surv_new_w(ctx, 1 if r.has_entry else n * width)
+    var fa = _new_b(ctx, 1 if r.has_entry else n)
+    var fb = _new_b(ctx, 1 if r.has_entry else n)
+    var lord = ctx.enqueue_create_buffer[DType.uint32](1 if r.has_entry else max(n, 1))
     if r.has_entry:
+        ctx.enqueue_function[k_cox_resid_fill](
+            Int32(g_count), Int32(p), rp.unsafe_ptr(), fl.unsafe_ptr(), rst.unsafe_ptr(), rdw.unsafe_ptr(),
+            r0.unsafe_ptr(), r1.unsafe_ptr(), grid_dim=(_grid(g_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+        dev_seg_scan(ctx, rp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), g_count, width, 0, width,
+                     fl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
         ctx.enqueue_function[k_cox_entry_c](
             steps.st.unsafe_ptr(), steps.sb.unsafe_ptr(), steps.group_of.unsafe_ptr(), rtime.unsafe_ptr(),
             steps.ens.unsafe_ptr(), Int32(g_count), ce.unsafe_ptr(), Int32(n),
             grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-    # the residual rows live in `rr` from the start (the cluster branch below replaces it with the cluster sums)
-    var rr = surv_new_w(ctx, n * p)
-    ctx.enqueue_function[k_cox_resid](
-        steps.optr(), steps.group_of.unsafe_ptr(), steps.xs.unsafe_ptr(), steps.es.unsafe_ptr(),
-        steps.ws.unsafe_ptr(), eta.unsafe_ptr(), rp.unsafe_ptr(), r0.unsafe_ptr(), r1.unsafe_ptr(), ce.unsafe_ptr(),
-        rr.unsafe_ptr(), Int32(g_count), Int32(p), Int32(n), ent_flag,
-        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
+        ctx.enqueue_function[k_cox_resid](
+            steps.optr(), steps.group_of.unsafe_ptr(), steps.xs.unsafe_ptr(), steps.es.unsafe_ptr(),
+            steps.ws.unsafe_ptr(), eta.unsafe_ptr(), rp.unsafe_ptr(), r0.unsafe_ptr(), r1.unsafe_ptr(),
+            ce.unsafe_ptr(), rr.unsafe_ptr(), Int32(g_count), Int32(p), Int32(n),
+            grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+    else:
+        # lifelines' order L of the sorted positions (survival/cox.mojo `cox_lifelines_order`): from the caller's
+        # row order, stably by the event flag, then the duration, then the stratum
+        ctx.enqueue_function[k_cox_inverse_u32](
+            steps.optr(), sorter.vals.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+        ctx.enqueue_function[k_cox_event_key_u32](
+            sorter.keys.unsafe_ptr(), steps.es.unsafe_ptr(), sorter.vals.unsafe_ptr(), Int32(n),
+            grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+        sorter._pass(ctx, 1)
+        ctx.enqueue_function[k_word_halves](
+            steps.ts.unsafe_ptr(), Int32(n), sorter.lo.unsafe_ptr(), sorter.hi.unsafe_ptr(),
+            grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+        sorter._gather_pass(ctx, False)
+        sorter._gather_pass(ctx, True)
+        if steps.k > 1:
+            sorter.then_codes(ctx, steps.st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), steps.k)
+        ctx.enqueue_copy(dst_buf=lord, src_buf=sorter.vals)
+        var lp = lord.unsafe_ptr().bitcast[Int32]().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[k_cox_lrow_fill](
+            Int32(n), Int32(p), lp, steps.st.unsafe_ptr(), steps.xs.unsafe_ptr(), steps.ws.unsafe_ptr(),
+            eta.unsafe_ptr(), la.unsafe_ptr(), fa.unsafe_ptr(), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+        dev_seg_scan(ctx, la.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, 0, width,
+                     fa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
+        ctx.enqueue_function[k_cox_lrow_hazard](
+            Int32(n), Int32(p), lp, steps.st.unsafe_ptr(), steps.es.unsafe_ptr(), steps.ws.unsafe_ptr(),
+            la.unsafe_ptr(), lb.unsafe_ptr(), fb.unsafe_ptr(), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+        dev_seg_scan(ctx, lb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, width, 0, width,
+                     fb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), gscratch, False)
+        ctx.enqueue_function[k_cox_lrow_resid](
+            Int32(n), Int32(p), lp, steps.optr(), steps.xs.unsafe_ptr(), steps.es.unsafe_ptr(), steps.ws.unsafe_ptr(),
+            eta.unsafe_ptr(), la.unsafe_ptr(), lb.unsafe_ptr(), rr.unsafe_ptr(),
+            grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
     var rows = n
     if r.has_cluster:
         rows = r.n_clusters
@@ -1333,6 +1453,11 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
     _ = fl^
     _ = gscratch^
     _ = ce^
+    _ = la^
+    _ = lb^
+    _ = fa^
+    _ = fb^
+    _ = lord^
     _ = rr^
     _ = v^
     _ = dv^

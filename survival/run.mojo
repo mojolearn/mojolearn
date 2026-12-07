@@ -951,7 +951,31 @@ def cox_fit_host(r: CoxFitRequest) raises:
 
     host_parallelize(back, units)
     var etp = F64P(unsafe_from_address=Int(eta.unsafe_ptr()))
-    out[COX_OUT_CINDEX] = pair_counts(fp(r.t), fp(r.e), etp, etp, False, n, 0.0).cindex()
+    if r.has_strata and r.k > 1:
+        # lane SFIX2: lifelines' concordance_index_ of a stratified fit counts the pairs WITHIN each stratum (its
+        # property groups _predicted_partial_hazards_ by the strata, skips a one-row stratum, sums the concordant,
+        # tied and comparable counts, then takes one ratio); every pair was counted before (CoxPHFitter.oracle case
+        # strata: 0.598476 for lifelines' 0.599203). A stratum is a contiguous range of the fit's sorted rows
+        # (its starts: the fit's stratum-start flags, steps.d.sstart; steps.d.sb is built only with entry times), where
+        # risk.eta is that row's eta; the counts do not depend on the row order.
+        var total = PairCounts()
+        var bounds = flag_starts32(I8P(unsafe_from_address=Int(steps.d.sstart.unsafe_ptr())), n)
+        var stp = Int(steps.d.t.unsafe_ptr())
+        var sep = Int(steps.d.e.unsafe_ptr())
+        var srp = Int(risk.eta.unsafe_ptr())
+        for s in range(len(bounds) - 1):  # driver-loop: over the strata (one concordance count each)
+            var lo = Int(bounds[s])
+            var m = Int(bounds[s + 1]) - lo
+            if m < 2:
+                continue
+            var rk = F64P(unsafe_from_address=srp + 8 * lo)
+            var pc = pair_counts(F64P(unsafe_from_address=stp + 8 * lo), F64P(unsafe_from_address=sep + 8 * lo), rk,
+                                 rk, False, m, 0.0)
+            for c in range(PC_WORDS):  # small-loop(the six count words, in stratum order)
+                total.values[c] += pc.values[c]
+        out[COX_OUT_CINDEX] = total.cindex()
+    else:
+        out[COX_OUT_CINDEX] = pair_counts(fp(r.t), fp(r.e), etp, etp, False, n, 0.0).cindex()
     out[COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
     _ = len(eta)
     _ = risk^
