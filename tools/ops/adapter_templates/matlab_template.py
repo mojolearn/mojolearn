@@ -1086,6 +1086,66 @@ def function_conformance_m(function_conformance, manifest, functions):
 # ---- render
 
 
+def verify_files(manifest, folders):
+    """ABI 12 (lane CORE-VERIFY): +mojolearn/verify.m and +mojolearn/verify_coverage.m, from the manifest's "verify"
+    tables: one call each (+mojolearn/Model.m `verify_fields`: the MEX's 'verify' command, the RESULT's fields), a
+    MATLAB table of the manifest's columns, the outcome and kind codes as the manifest's words. Nothing is compared or
+    hashed here. {} for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return {}
+    for name in ("verify", "verify_coverage"):
+        place(folders, [], name, "the core verify (manifest \"verify\")")
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise Refused("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "{%s}" % ", ".join("'%s'" % w for w, _ in ordered)
+
+    def body(func, fields, coverage, flags_lines, doc):
+        columns = "; ".join("'%s', '%s'" % (n, k) for n, k in fields)
+        return "\n".join(
+            ["function t = %s(varargin)" % func] + doc + ["%", HEAD] + flags_lines +
+            ["[names, values] = mojolearn.Model.verify_fields(%s, flags);" % ("true" if coverage else "false"),
+             "columns = {%s};" % columns,
+             "outcomes = %s;" % words(manifest["verify_outcomes"]),
+             "kinds = %s;" % words(manifest["verify_kinds"]),
+             "t = table();",
+             "for k = 1:size(columns, 1)",
+             "    name = columns{k, 1};",
+             "    v = values{strcmp(names, name)};",
+             "    if strcmp(name, 'outcome')",
+             "        v = outcomes(double(v(:)) + 1);",
+             "    elseif strcmp(name, 'kind')",
+             "        v = kinds(double(v(:)) + 1);",
+             "    elseif strcmp(columns{k, 2}, 'int64')",
+             "        v = %s;" % ("logical(double(v(:)))" if coverage else "double(v(:))"),
+             "    end",
+             "    t.(name) = v(:);",
+             "end",
+             "end"]) + "\n"
+
+    tamper = manifest["verify_flags"]["tamper"]
+    return {
+        PKG + "verify.m": body(
+            "verify", manifest["verify_report"], False,
+            ["p = inputParser;", "addParameter(p, 'tamper', false);", "parse(p, varargin{:});",
+             "flags = 0;", "if p.Results.tamper", "    flags = %d;" % tamper, "end"],
+            ["%VERIFY  Verify this library's bits: every estimator and function lane of the core's verify runs on its",
+             "%   small fixture, and the core compares its digest with the one reference recorded for the lane (the same",
+             "%   on every device in identical mode).",
+             "%   t = mojolearn.verify()                  one table row per lane: lane, kind, outcome ('matched',",
+             "%                                            'differs', 'owed', 'refused', 'not_on_column'), digest,",
+             "%                                            expected, text",
+             "%   t = mojolearn.verify('tamper', true)    each lane's first input word one unit in its last place away"]),
+        PKG + "verify_coverage.m": body(
+            "verify_coverage", manifest["verify_coverage"], True, ["flags = 0;"],
+            ["%VERIFY_COVERAGE  Which estimators and functions the verify covers.",
+             "%   t = mojolearn.verify_coverage()   one table row per estimator and function: name, kind, whether it has",
+             "%                                     a verify lane, a fixture, a digest and a recorded reference, and",
+             "%                                     why it has no lane"])}
+
+
 def render(manifest, conformance, function_conformance=None):
     """{repo-relative path: text} of every MATLAB file the manifest gives (module note)."""
     taken = {"model": "the runtime's Model"}
@@ -1102,6 +1162,7 @@ def render(manifest, conformance, function_conformance=None):
         out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
     for c in constants:
         out[c["matlab_dir"] + "%s.m" % c["matlab_name"]] = constant_file(c)
+    out.update(verify_files(manifest, folders))  # ABI 12 (lane CORE-VERIFY)
     out[PRIVATE + "ml_generated.m"] = generated_file(manifest, left + fleft + cleft)
     out[ROOT + "tests/conformance_generated.m"] = conformance_m(conformance or {}, manifest,
                                                                 {e["name"] for e in estimators})

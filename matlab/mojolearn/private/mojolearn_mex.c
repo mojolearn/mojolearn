@@ -118,7 +118,7 @@
     X(estimator_model_format) X(estimator_set_params) X(estimator_get_param) X(estimator_get_param_items)              \
     X(estimator_grid) X(estimator_notice) X(function_find) X(function_describe) X(function_output)                     \
     X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count) X(result_name)                  \
-    X(result_notice) X(result_free)
+    X(result_notice) X(result_free) X(verify_run) X(verify_coverage)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -2580,6 +2580,29 @@ static void cmd_version(ML_ARGS) {
     plhs[0] = ml_str(v, (size_t)length);
 }
 
+/* 'verify', coverage, flags -> names, values (ABI 12, lane CORE-VERIFY): THE CORE VERIFY. coverage false:
+ * mojolearn_verify_run over every lane with `flags` (0, or MOJOLEARN_VERIFY_FLAG_TAMPER); true: mojolearn_verify_coverage.
+ * The RESULT's every field (ml_result_fields: two cell rows), the result freed. +mojolearn/verify.m (generated from the
+ * manifest) makes the table. The core compares and hashes; this reads. */
+static void cmd_verify(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(3);
+    ml_load();
+    int coverage = mxIsLogicalScalarTrue(prhs[1]);
+    int64_t flags = ml_i64(prhs[2], "flags");
+    int64_t result = 0;
+    if (coverage) {
+        ML_CHECK("verify_coverage", ml_verify_coverage(&result));
+    } else {
+        ML_CHECK("verify_run", ml_verify_run(MOJOLEARN_VERIFY_ALL, flags, &result));
+    }
+    g_held_result = result;  /* freed by an error path until ml_result_fields releases it */
+    mxArray *nt = NULL, *nc = NULL;
+    ml_result_fields(result, &plhs[0], &plhs[1], &nt, &nc);
+    if (nt != NULL) mxDestroyArray(nt);  /* the verify's RESULT carries no warning the caller reads */
+    if (nc != NULL) mxDestroyArray(nc);
+}
+
 /* 'loaded' -> true once the core library is loaded (a test of the load; makes no call). */
 static void cmd_loaded(ML_ARGS) {
     (void)nlhs; (void)nrhs; (void)prhs;
@@ -2618,6 +2641,7 @@ static const ml_entry ml_commands[] = {
     {"estimator_model_format", cmd_estimator_model_format, 1}, {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
     {"export", cmd_export, 2}, {"import", cmd_import, 0}, {"labels_restore", cmd_labels_restore, 0},
     {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 4},
+    {"verify", cmd_verify, 2},
 };
 
 /* mojolearn_mex(command, ...): the command name, then its arguments (each command's comment above). Every command but

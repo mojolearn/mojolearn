@@ -368,6 +368,15 @@ classdef Model < handle
             v = mojolearn_mex('version');
         end
 
+        function [names, values] = verify_fields(coverage, flags)
+            % ABI 12 (lane CORE-VERIFY): THE CORE VERIFY's RESULT as two cell rows (field names, field values):
+            % mojolearn_verify_run over every lane with flags (coverage false) or mojolearn_verify_coverage (true).
+            % +mojolearn/verify.m and verify_coverage.m (generated from the manifest) make the table. MATLAB calls the
+            % MEX from one thread: the process-wide lock of the header's THREADS holds by construction.
+            mojolearn.Model.ready();
+            [names, values] = mojolearn_mex('verify', logical(coverage), double(flags));
+        end
+
         function m = load_model(src, estimator)
             % mojolearn.Model.load_model(file_or_bytes, estimator): a fitted model from a model file (a path, or its
             % bytes as uint8), as Python's Class.load(path); estimator: its class name or a model of it.
