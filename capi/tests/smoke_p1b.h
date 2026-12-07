@@ -410,7 +410,6 @@ static void smoke_p1b(void) {
     p1b_cooperative(device == MOJOLEARN_DEVICE_CPU);
     p1b_cross_val_score();
     p1b_queries();
-
     p1b_reference();
     p1b_radius();
     p1b_gpc();
