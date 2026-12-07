@@ -1,0 +1,49 @@
+{
+  "module": "parallel_graph",
+  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_graph.py __all__; the old cooperative driver bindings/parallel_public_native_door.mojo over the plans of bindings/mojolearn/_parallel_plans_graph.py (AgglomerativeClustering, SpectralClustering and UMAP fits; UMAP's transform). ONE typed entry: core/parallel_fn_entry.mojo (ops 12, 13), routed by core/function_rows_p1b.mojo. No CPU form: the CPU library refuses both in the old pool's words.",
+  "functions": [
+    {
+      "name": "fit_graph", "python": "bindings/mojolearn/parallel_graph.py fit_graph",
+      "doc": "Fit an AgglomerativeClustering, SpectralClustering or UMAP with its neighbor graph built across the GPUs in devices; the fitted model equals a one-GPU fit.",
+      "signature": ["estimator", "X", "*", "devices"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 12, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.AgglomerativeClustering", "TypeError: requires mojolearn.AgglomerativeClustering", "TypeError: requires mojolearn.AgglomerativeClustering", "TypeError: requires mojolearn.AgglomerativeClustering", "TypeError: requires mojolearn.AgglomerativeClustering"], "stage": "construct", "value": "estimator", "doc": "An unfitted AgglomerativeClustering, SpectralClustering or UMAP (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices of this library's column."}
+      ],
+      "outputs": [
+        {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "transform_umap", "python": "bindings/mojolearn/parallel_graph.py transform_umap",
+      "doc": "Embed new rows with a fitted UMAP, its neighbor search across the GPUs in devices: the same embedding as umap.transform(X).",
+      "signature": ["estimator", "X", "*", "devices"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 13, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Rows to embed."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.UMAP", "TypeError: requires mojolearn.UMAP", "TypeError: requires mojolearn.UMAP", "TypeError: requires mojolearn.UMAP", "TypeError: requires mojolearn.UMAP"], "stage": "construct", "value": "estimator", "doc": "A UMAP fitted in the identical numeric mode (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices of this library's column."}
+      ],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The embedding, rows x n_components (float32)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "module": "parallel_ensemble",
+  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the six functions of bindings/mojolearn/parallel_ensemble.py __all__ (its class ParallelForestPredictor is the PARALLEL member family's, core/schema/parallel.json). The old doors: bindings/parallel_public_native_door.mojo (the cooperative drivers: fit_boosting, fit_isolation_forest, score_isolation_forest, fit_ordered_rmse, fit_feature_freq; their plans bindings/mojolearn/_parallel_plans_trees.py) and bindings/parallel_shard_native_door.mojo `_fit_forest`. ONE typed entry: core/parallel_fn_entry.mojo (mojolearn.parallel.functions.v1; its module note gives every request word), routed by core/function_rows_p1b.mojo; the drivers core/parallel_drive.mojo. The estimator is a state handle of this library; a fit returns the same handle, fitted.",
+  "note": "Every function here takes an estimator state handle, which a function conformance case cannot make (capi/tests/function_conformance_p1b.json holds the refusal cases that need none). The cooperative drivers have no CPU form (the CPU library refuses them in the old pool's words, core/parallel_plan_run.mojo plan_vendor_admit); fit_forest runs on every column.",
+  "functions": [
+    {
+      "name": "fit_boosting", "python": "bindings/mojolearn/parallel_ensemble.py fit_boosting",
+      "doc": "Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.",
+      "signature": ["estimator", "X", "y", "*", "devices", "sample_weight", "eval_set"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 0, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "pack": {"address": 1}, "doc": "Targets (class labels for a classifier)."},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Per-row weights, as in estimator.fit."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.GradientBoosting", "TypeError: requires mojolearn.GradientBoosting", "TypeError: requires mojolearn.GradientBoosting", "TypeError: requires mojolearn.GradientBoosting", "TypeError: requires mojolearn.GradientBoosting"], "stage": "construct", "value": "estimator", "doc": "An unfitted GradientBoosting, GradientBoostingClassifier or GradientBoostingRegressor (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices of this library's column (a Metal library takes (0,) only)."},
+        {"name": "eval_set", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: fit_boosting(): eval_set is not taken yet (the gradient-boosting member's C fit has no validation data); fit without it", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Validation data, as in estimator.fit; the C library takes None only."}
+      ],
+      "outputs": [
+        {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "fit_forest", "python": "bindings/mojolearn/parallel_ensemble.py fit_forest",
+      "doc": "Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.",
+      "signature": ["estimator", "X", "y", "*", "devices", "trees_per_shard"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 1, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data, converted to float32."},
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "pack": {"address": 1}, "doc": "Class labels or regression targets."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: fit_forest requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: fit_forest requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: fit_forest requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: fit_forest requires a mojolearn RandomForest or ExtraTrees estimator", "TypeError: fit_forest requires a mojolearn RandomForest or ExtraTrees estimator"], "stage": "construct", "value": "estimator", "doc": "An unfitted RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier or ExtraTreesRegressor made by name (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices: range r of the trees runs on device r mod len(devices) (the CPU library runs each on a host worker)."},
+        {"name": "trees_per_shard", "type": "number", "default": 1, "pack": {"int": 5}, "kind_texts": ["", "ValueError: trees_per_shard must be a positive integer", "ValueError: trees_per_shard must be a positive integer", "ValueError: trees_per_shard must be a positive integer", "ValueError: trees_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: trees_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Number of trees in each range."}
+      ],
+      "outputs": [
+        {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle): the joined forest equals a one-device fit."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "fit_isolation_forest", "python": "bindings/mojolearn/parallel_ensemble.py fit_isolation_forest",
+      "doc": "Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.",
+      "signature": ["estimator", "X", "*", "devices", "sample_weight"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 2, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Not supported: given weights are refused (IsolationForest has no weighted fit)."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.IsolationForest", "TypeError: requires mojolearn.IsolationForest", "TypeError: requires mojolearn.IsolationForest", "TypeError: requires mojolearn.IsolationForest", "TypeError: requires mojolearn.IsolationForest"], "stage": "construct", "value": "estimator", "doc": "An unfitted IsolationForest (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices of this library's column."}
+      ],
+      "outputs": [
+        {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "score_isolation_forest", "python": "bindings/mojolearn/parallel_ensemble.py score_isolation_forest",
+      "doc": "Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.",
+      "signature": ["estimator", "X", "*", "devices", "method"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 3, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Rows to score."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.IsolationForest", "TypeError: requires mojolearn.IsolationForest", "TypeError: requires mojolearn.IsolationForest", "TypeError: requires mojolearn.IsolationForest", "TypeError: requires mojolearn.IsolationForest"], "stage": "construct", "value": "estimator", "doc": "An IsolationForest fitted in the identical numeric mode (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices of this library's column."},
+        {"name": "method", "type": "enum", "default": "score_samples", "int_code": true, "pack": {"int": 6},
+         "spellings": {"score_samples": 0, "decision_function": 1, "predict": 2},
+         "enum_text": "ValueError: unsupported parallel prediction method",
+         "kind_texts": ["ValueError: parallel method must be an exact supported name", "ValueError: parallel method must be an exact supported name", "ValueError: parallel method must be an exact supported name", "", "ValueError: parallel method must be an exact supported name"],
+         "stage": "construct", "value": "str", "doc": "The estimator method to run: 'score_samples', 'decision_function' or 'predict'."}
+      ],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "What estimator.<method>(X) returns: one value per row (float64 scores, or the 1 / -1 labels of predict)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "fit_ordered_rmse", "python": "bindings/mojolearn/parallel_ensemble.py fit_ordered_rmse",
+      "doc": "Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).",
+      "signature": ["estimator", "X", "y", "*", "permutation", "devices", "sample_weight"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 4, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "pack": {"address": 1}, "doc": "Regression targets."},
+        {"name": "permutation", "role": "permutation", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 4}, "dtype_text": "mojolearn: permutation must be an integer bijection of row ids", "doc": "The row order of ordered boosting, as in estimator.fit (an integer bijection of the row ids)."},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Per-row weights."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.OrderedRMSE", "TypeError: requires mojolearn.OrderedRMSE", "TypeError: requires mojolearn.OrderedRMSE", "TypeError: requires mojolearn.OrderedRMSE", "TypeError: requires mojolearn.OrderedRMSE"], "stage": "construct", "value": "estimator", "doc": "An unfitted OrderedRMSE (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices of this library's column."}
+      ],
+      "outputs": [
+        {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "fit_feature_freq", "python": "bindings/mojolearn/parallel_ensemble.py fit_feature_freq",
+      "doc": "Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.",
+      "signature": ["estimator", "X", "y", "*", "devices", "sample_weight"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 5, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data with the categorical source columns."},
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "pack": {"address": 1}, "doc": "Targets."},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Per-row weights."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.ExperimentalTwoLevelFeatureFreq", "TypeError: requires mojolearn.ExperimentalTwoLevelFeatureFreq", "TypeError: requires mojolearn.ExperimentalTwoLevelFeatureFreq", "TypeError: requires mojolearn.ExperimentalTwoLevelFeatureFreq", "TypeError: requires mojolearn.ExperimentalTwoLevelFeatureFreq"], "stage": "construct", "value": "estimator", "doc": "An unfitted ExperimentalTwoLevelFeatureFreq (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices of this library's column."}
+      ],
+      "outputs": [
+        {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    }
+  ]
+}
