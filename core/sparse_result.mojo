@@ -41,7 +41,8 @@ def _tasks(words: Int) -> Int:
 def _widen(src: Int, count: Int) -> List[UInt8]:
     """`count` int32 words at `src` as int64 bytes (a RESULT field's), split across the host's cores (each word has
     its own target)."""
-    var bytes = List[UInt8](length=max(count, 0) * 8, fill=UInt8(0))
+    # every word is written by the tasks below: no zero fill first (audit-misc: one pass, not two)
+    var bytes = List[UInt8](unsafe_uninit_length=max(count, 0) * 8)
     if count <= 0:
         return bytes^
     var sp = _I32P(unsafe_from_address=src)
@@ -67,7 +68,7 @@ def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int
     var nnz = Int(_I32P(unsafe_from_address=indptr).unsafe_load(rows)) if rows > 0 else 0
     if nnz < 0:
         raise Error("RuntimeError: mojolearn core: a sparse result's row pointers end below zero")
-    var values = List[UInt8](length=nnz * 4, fill=UInt8(0))
+    var values = List[UInt8](unsafe_uninit_length=nnz * 4)  # every byte copied below (audit-misc: no zero fill)
     if nnz > 0:
         unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
                       src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=data), count=nnz * 4)
