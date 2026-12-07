@@ -1,0 +1,7 @@
+# build outputs of build_mojolearn.m (the MEX and the paths it was built against)
+mojolearn/private/mojolearn_mex_paths.h
+mojolearn/+mojolearn/private/mojolearn_mex.mex
+mojolearn/+mojolearn/private/mojolearn_mex.mexa64
+mojolearn/+mojolearn/private/mojolearn_mex.mexmaci64
+mojolearn/+mojolearn/private/mojolearn_mex.mexmaca64
+*.o

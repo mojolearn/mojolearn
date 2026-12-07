@@ -75,6 +75,13 @@
 #error "mojolearn_mex.c loads the core library with dlopen: Linux and macOS only"
 #endif
 
+/* build_mojolearn.m writes the directories it built against into this header beside the source (a build output, not
+ * committed: .gitignore) and passes -DML_HAVE_PATHS; the environment's MOJOLEARN_LIB_DIR / _RUNTIME_LIB_DIR win over
+ * them at load */
+#ifdef ML_HAVE_PATHS
+#include "mojolearn_mex_paths.h"
+#endif
+
 #ifndef ML_DEFAULT_LIB_DIR
 #define ML_DEFAULT_LIB_DIR ""
 #endif
