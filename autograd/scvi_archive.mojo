@@ -28,7 +28,10 @@ from core.native_archive_span import ArchiveSpan
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.native_archive_read import NativeArchiveDecoded, native_archive_read
 from core.native_archive_linear import native_archive_field_index
-from core.archive_member_common import archive_zip_bytes, ARCHIVE_C_PYTHON_MINOR, ARCHIVE_C_PYTHON_MICRO
+from core.archive_member_common import (
+    archive_zip_bytes, ARCHIVE_C_PYTHON_MINOR, ARCHIVE_C_PYTHON_MICRO, ArchiveLoad, ArchiveBlock, archive_block_f64,
+)
+from core.member_abi import MEMBER_F32, MEMBER_BLOCK_SCALARS
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
 )
@@ -389,3 +392,87 @@ def scvi_file_read(bytes: Int, length: Int, path: String) raises -> ScviSaved:
         saved.validation = _f32_vector(members[val_at], "validation_curve")
         saved.has_validation = True
     return saved^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the bytes form: mojolearn_model_load's body for "mojolearn-scvi-1" (WIRING: core/archive_member_entry.mojo)
+
+
+def _int_value(x: Int) -> SchemaValue:
+    var v = SchemaValue(SCHEMA_VALUE_INT, Float64(x), String(""))
+    v.integer = Int64(x)
+    return v^
+
+
+def _bool_value(x: Bool) -> SchemaValue:
+    var v = SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if x else 0.0, String(""))
+    v.integer = Int64(1) if x else Int64(0)
+    return v^
+
+
+def _none_value() -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _f32_block(block: Int, values: List[Float32]) -> ArchiveBlock:
+    """An owned float32 import block (1 x n; rows 0 for an empty one)."""
+    var bytes = List[UInt8](unsafe_uninit_length=len(values) * 4)
+    if len(values) > 0:
+        unsafe_memcpy(dest=bytes.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(values.unsafe_ptr())),
+                      count=len(values) * 4)
+    return ArchiveBlock(block, 1 if len(values) > 0 else 0, len(values), MEMBER_F32, bytes^)
+
+
+def scvi_archive_load(bytes: Int, length: Int, family_block: Int) raises -> ArchiveLoad:
+    """mojolearn_model_load's body for a "mojolearn-scvi-1" file (the bytes SCVI.save writes): the file read with the
+    door's checks (`scvi_file_read`), the saved settings as the named values of a construction of SCVI (core/
+    archive_member_common.mojo `archive_load_state` makes it by name), the blocks the member imports
+    (autograd/scvi_member.mojo IMPORT: SCALARS [n_genes, n_batch, n_labels, n_epochs], `family_block` the params,
+    `family_block` + 1 the loss curve, + 2 the validation curve, rows 0 without one). Once per load."""
+    var saved = scvi_file_read(bytes, length, String("the model bytes"))
+    var load = ArchiveLoad(String("SCVI"))
+    ref w = saved.words
+    load.put("n_hidden", _int_value(Int(w[SCVI_W_HIDDEN])))
+    load.put("n_latent", _int_value(Int(w[SCVI_W_LATENT])))
+    load.put("n_layers", _int_value(Int(w[SCVI_W_LAYERS])))
+    load.put("dropout_rate", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_DROPOUT], String("")))
+    load.put("dispersion", SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_dispersion_names()[Int(w[SCVI_W_DISPERSION])]))
+    load.put("gene_likelihood", SchemaValue(SCHEMA_VALUE_TEXT, 0.0,
+                                            scvi_likelihood_names()[Int(w[SCVI_W_LIKELIHOOD])]))
+    load.put("latent_distribution", SchemaValue(SCHEMA_VALUE_TEXT, 0.0,
+                                                scvi_latent_names()[Int(w[SCVI_W_LATENT_DIST])]))
+    load.put("use_observed_lib_size", _bool_value(w[SCVI_W_OBSERVED_LIB] != 0.0))
+    load.put("encode_covariates", _bool_value(w[SCVI_W_ENCODE_COV] != 0.0))
+    load.put("deeply_inject_covariates", _bool_value(w[SCVI_W_DEEP_INJECT] != 0.0))
+    load.put("use_batch_norm", SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_norm_names()[Int(w[SCVI_W_BATCH_NORM])]))
+    load.put("use_layer_norm", SchemaValue(SCHEMA_VALUE_TEXT, 0.0, scvi_norm_names()[Int(w[SCVI_W_LAYER_NORM])]))
+    load.put("max_epochs", _none_value() if w[SCVI_W_MAX_EPOCHS] == 0.0 else _int_value(Int(w[SCVI_W_MAX_EPOCHS])))
+    load.put("batch_size", _int_value(Int(w[SCVI_W_BATCH_SIZE])))
+    load.put("train_size", _none_value() if w[SCVI_W_TRAIN_SIZE] < 0.0
+             else SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_TRAIN_SIZE], String("")))
+    load.put("validation_size", _none_value() if w[SCVI_W_VALIDATION_SIZE] < 0.0
+             else SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_VALIDATION_SIZE], String("")))
+    load.put("shuffle_set_split", _bool_value(w[SCVI_W_SHUFFLE] != 0.0))
+    load.put("early_stopping", _bool_value(w[SCVI_W_EARLY] != 0.0))
+    load.put("early_stopping_patience", _int_value(Int(w[SCVI_W_PATIENCE])))
+    load.put("early_stopping_min_delta", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_MIN_DELTA], String("")))
+    load.put("check_val_every_n_epoch", _none_value() if w[SCVI_W_CHECK_VAL] == 0.0
+             else _int_value(Int(w[SCVI_W_CHECK_VAL])))
+    load.put("lr", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_LR], String("")))
+    load.put("weight_decay", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_WEIGHT_DECAY], String("")))
+    load.put("eps", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_EPS], String("")))
+    load.put("n_epochs_kl_warmup", _none_value() if w[SCVI_W_KL_EPOCHS] < 0.0
+             else _int_value(Int(w[SCVI_W_KL_EPOCHS])))
+    load.put("n_steps_kl_warmup", _none_value() if w[SCVI_W_KL_STEPS] < 0.0
+             else _int_value(Int(w[SCVI_W_KL_STEPS])))
+    load.put("max_kl_weight", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_MAX_KL], String("")))
+    load.put("min_kl_weight", SchemaValue(SCHEMA_VALUE_FLOAT, w[SCVI_W_MIN_KL], String("")))
+    load.put("warm_start", _bool_value(w[SCVI_W_WARM] != 0.0))
+    load.put("random_state", _int_value(_seed_of(w)))
+    var counts: List[Float64] = [Float64(saved.genes), Float64(saved.batches), Float64(saved.labels),
+                                 Float64(saved.epochs)]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, counts))
+    load.block(_f32_block(family_block + 1, saved.loss))
+    load.block(_f32_block(family_block + 2, saved.validation))
+    load.block(_f32_block(family_block, saved.params))  # last: the completing import checks the count
+    return load^
