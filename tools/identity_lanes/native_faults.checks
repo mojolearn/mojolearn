@@ -668,8 +668,9 @@ training/checks/byte_lm_codec_check.mojo	training/sabotage/byte_lm_config_text_l
 # catch it
 checks/native_tests/session_admit_check.mojo	autograd/sabotage/nn1_linear_relu_code.patch
 # ---- nn3 (lane NN3, 2026-12-07): the NN_BLOCK family (65), Mamba1/2/3 and Transformer blocks through the C library
-# faults-nn3-decode-row-shift: mamba/nn_block_member.mojo:1409 `_session_decode` copies the next token's rows into the
-# step input (both columns); Mamba1/2/3DecodeSession.decode, TransformerDecodeSession.decode
+# faults-nn3-decode-row-shift: mamba/nn_block_member.mojo:2133 `_session_decode` copies the next token's rows into the
+# step input (CPU column) and :2138 runs the resident decode one token short (GPU column, lane nn3b);
+# Mamba1/2/3DecodeSession.decode, TransformerDecodeSession.decode
 # C smoke: capi/tests/smoke_p3nn3.h nn3_property (decode == prefill, identical) catches it
 checks/native_tests/nn_block_member_check.mojo	mamba/sabotage/nn3_decode_row_shift.patch
 # ---- p1b (lane P1b MULTI-GPU-REST, 2026-12-07): the multi-GPU drivers in core (core/parallel_drive.mojo). Driver

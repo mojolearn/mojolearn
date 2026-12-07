@@ -39,7 +39,7 @@
 enum { NN3_SLOTS = 16, NN3_OUTS = 16, NN3_REC = 24, NN3_NAME = 48 };
 
 enum { NN3_Q_FORWARD = 0, NN3_Q_STEP = 1, NN3_Q_BACKWARD = 2, NN3_Q_STATE_DICT = 3, NN3_Q_LOAD = 4,
-       NN3_Q_ALLOCATE = 5, NN3_Q_SESSION = 6 };
+       NN3_Q_ALLOCATE = 5, NN3_Q_SESSION = 6, NN3_Q_SESSION_INFO = 8 };
 enum { NN3_S_STEP = 0, NN3_S_DECODE = 1, NN3_S_FORWARD = 2, NN3_S_CLOSE = 5 };
 
 /* ---- the oracle fixture reader (version 1, sixteen input slots) -------------------------------------------- */
@@ -556,7 +556,7 @@ static int nn3_same(const float *a, const float *b, long n) { return memcmp(a, b
 
 /* prefill(x) == forward(x[:, :k], st) ++ step(x[:, k]) ++ ...; session: decode(x) == prefill; refusals */
 static void nn3_property(const char *what, int64_t family, int64_t block, int64_t b, int64_t l, int64_t d,
-                         int64_t max_tokens, int transformer) {
+                         int64_t max_tokens, int transformer, int session_ok) {
     long n = (long)(b * l * d);
     float *x = (float *)malloc(sizeof(float) * (size_t)n);
     float *fresh = (float *)calloc((size_t)n, sizeof(float));
@@ -582,7 +582,7 @@ static void nn3_property(const char *what, int64_t family, int64_t block, int64_
               "(identical mode: the same bits)", what);
     /* a decode session on a fresh state: decode(x) is N steps, the same bits as the prefill (identical) */
     int64_t st2 = nn3_allocate(family, block, b, max_tokens);
-    int64_t session = st2 ? nn3_session(family, block, st2) : 0;
+    int64_t session = st2 && session_ok ? nn3_session(family, block, st2) : 0;
     if (session) {
         float *decoded = (float *)calloc((size_t)n, sizeof(float));
         OK(nn3_run(family, session, NN3_S_DECODE, x, b, l, d, 0, decoded));
@@ -600,6 +600,19 @@ static void nn3_property(const char *what, int64_t family, int64_t block, int64_
         REFUSED(nn3_run(family, session, NN3_S_STEP, part, b, 1, d, 0, got), "a step on a closed session");
         mojolearn_member_free(family, session);
         free(decoded);
+    }
+    if (st2 && !session_ok) {
+        /* the CPU column has no fixed15_v1 decode session: the door's words (transformer_decode_pyapi_door.mojo:793) */
+        const char *keys[1] = {"state"};
+        int64_t kinds[1] = {MOJOLEARN_VALUE_ESTIMATOR};
+        int64_t integers[1] = {st2};
+        double numbers[1] = {0.0};
+        int64_t words[2] = {-1, 0};
+        int64_t shape[1] = {2};
+        REFUSED(nn3_call(family, block, NN3_Q_SESSION, NULL, 0, 0, 0, NULL, 1, keys, kinds, numbers, integers, 0, NULL,
+                         NULL, NULL, NULL, words, 1, shape, MOJOLEARN_DTYPE_I64, NULL), "a CPU fixed15_v1 session");
+        CHECK(strstr(last_error(), "NotImplementedError: TransformerDecodeSession fixed15_v1 needs its GPU resident "
+                     "session entry") != NULL, "fixed15 session refusal text: %s", last_error());
     }
     /* a step without a state: the door's words (bindings/neural_block_public_door.mojo:1277) */
     nn3_slice(x, b, l, d, 0, 1, part);
@@ -620,7 +633,7 @@ static void nn3_properties(void) {
     long m1[10] = {8, 32 * 8, 16 * 4, 16, 33 * 16, 16, 16, 16 * 16, 16, 8 * 16};
     int64_t m1b = nn3_ramp_block("Mamba1Block", 0, NULL, NULL, NULL, NULL, NN3_M1_NAMES, 10, m1, &family);
     if (m1b) {
-        nn3_property("Mamba1Block", family, m1b, 2, 6, 8, 0, 0);
+        nn3_property("Mamba1Block", family, m1b, 2, 6, 8, 0, 0, 1);
         /* load_state_dict(strict=False) and a missing weight: the door's words */
         const char *keys[1] = {"strict"};
         int64_t kinds[1] = {MOJOLEARN_VALUE_BOOL};
@@ -660,7 +673,7 @@ static void nn3_properties(void) {
     long m2[9] = {32, (2 * 64 + 256 + 1) * 32, 320 * 4, 320, 1, 1, 1, 64, 32 * 64};
     int64_t m2b = nn3_ramp_block("Mamba2Block", 0, NULL, NULL, NULL, NULL, NN3_M2_NAMES, 9, m2, &family);
     if (m2b) {
-        nn3_property("Mamba2Block", family, m2b, 1, 5, 32, 0, 0);
+        nn3_property("Mamba2Block", family, m2b, 1, 5, 32, 0, 0, 1);
         long bad[9] = {16, (2 * 32 + 256 + 0) * 16, 288 * 4, 288, 0, 0, 0, 32, 16 * 32};
         float *w[9];
         for (int i = 0; i < 9; i++) w[i] = (float *)calloc((size_t)(bad[i] > 0 ? bad[i] : 1), sizeof(float));
@@ -676,7 +689,21 @@ static void nn3_properties(void) {
     long m3[9] = {32, 419 * 32, 1, 128, 128, 128, 128, 1, 32 * 64};
     int64_t m3b = nn3_ramp_block("Mamba3Block", 0, NULL, NULL, NULL, NULL, NN3_M3_NAMES, 9, m3, &family);
     if (m3b) {
-        nn3_property("Mamba3Block", family, m3b, 1, 5, 32, 0, 0);
+        nn3_property("Mamba3Block", family, m3b, 1, 5, 32, 0, 0, 1);
+        /* session_info(): None on the CPU column (no prefill session: every field absent); the six counters of the
+           block's prefill session on a GPU identical column (bindings/mamba_public_native_door.mojo:331) */
+        int64_t info = 0;
+        OK(nn3_call(family, m3b, NN3_Q_SESSION_INFO, NULL, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL,
+                    NULL, NULL, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, &info));
+        int64_t device = -1;
+        mojolearn_core_column(&device, NULL, NULL);
+        int64_t rows = -1, cols = -1, stored = -1;
+        int present = info != 0 && mojolearn_result_get(info, "weight_uploads", NULL, 0, -1, &rows, &cols, &stored) == 0;
+        if (device == MOJOLEARN_DEVICE_CPU)
+            CHECK(!present, "Mamba3Block.session_info() on the CPU column: want None (no counters)");
+        else if (nn3_identical())
+            CHECK(present, "Mamba3Block.session_info() on a GPU identical column: want the prefill session's counters");
+        if (info > 0) mojolearn_result_free(info);
         mojolearn_member_free(family, m3b);
     }
     /* TransformerBlock d_model 8, 2 heads of 4, intermediate 16 */
@@ -687,8 +714,43 @@ static void nn3_properties(void) {
     long tf[9] = {8, 8, 64, 64, 64, 64, 128, 128, 128};
     int64_t tfb = nn3_ramp_block("TransformerBlock", 1, keys, kinds, numbers, integers, NN3_TF_NAMES, 9, tf, &family);
     if (tfb) {
-        nn3_property("TransformerBlock", family, tfb, 2, 6, 8, 16, 1);
+        nn3_property("TransformerBlock", family, tfb, 2, 6, 8, 16, 1, 1);
         mojolearn_member_free(family, tfb);
+    }
+    /* numeric_profile='fixed15_v1' (lane nn3b): decode equals prefill bit for bit on both columns (CPU: forward +
+       steps on a carried state; a GPU column also its resident OPEN15 session); backward refused in the door's
+       words (bindings/neural_block_public_door.mojo:1614-1620) */
+    const char *fx_keys[2] = {"n_heads", "numeric_profile"};
+    int64_t fx_kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
+    double fx_numbers[2] = {2.0, 0.0};
+    int64_t fx_integers[2] = {2, 0};
+    const char *fx_texts[2] = {NULL, "fixed15_v1"};
+    int64_t fxb = 0;
+    OK(mojolearn_estimator_new_named("TransformerBlock", 2, fx_keys, fx_kinds, fx_numbers, fx_integers, fx_texts, NULL,
+                                     &family, &fxb));
+    if (fxb) {
+        float *w[9];
+        for (int i = 0; i < 9; i++) {
+            w[i] = (float *)malloc(sizeof(float) * (size_t)tf[i]);
+            nn3_ramp(w[i], tf[i], i);
+        }
+        for (long k = 0; k < tf[0]; k++) w[0][k] += 1.0f;
+        OK(nn3_load(family, fxb, 9, NN3_TF_NAMES, w, tf));
+        int64_t device = -1;
+        mojolearn_core_column(&device, NULL, NULL);
+        nn3_property("TransformerBlock fixed15_v1", family, fxb, 2, 6, 8, 16, 1, device != MOJOLEARN_DEVICE_CPU);
+        float x[2 * 3 * 8], dy[2 * 3 * 8];
+        for (int k = 0; k < 48; k++) {
+            x[k] = (float)((k * 7) % 11 - 5) / 8.0f;
+            dy[k] = 0.25f;
+        }
+        REFUSED(nn3_call(family, fxb, NN3_Q_BACKWARD, x, 2, 3, 8, dy, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
+                         NULL, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, NULL), "a fixed15_v1 backward");
+        CHECK(strstr(last_error(), "NotImplementedError: TransformerBlock.backward requires default float32 block "
+                     "options (the default block options only); numeric_profile=fixed15_v1, norm='rmsnorm'") != NULL,
+              "fixed15 backward refusal text: %s", last_error());
+        for (int i = 0; i < 9; i++) free(w[i]);
+        mojolearn_member_free(family, fxb);
     }
 }
 
