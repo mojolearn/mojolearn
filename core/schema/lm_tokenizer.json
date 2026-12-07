@@ -72,6 +72,17 @@
       ]
     },
     {
+      "name": "GPT2Tokenizer",
+      "alias_of": "BpeTokenizer",
+      "public_alias": true,
+      "deprecated_text": "mojolearn.tokenizer.GPT2Tokenizer is renamed BpeTokenizer (it ships no GPT-2 vocabulary); the old name is a deprecated alias of the same class",
+      "modules": ["tokenizer"],
+      "python": "bindings/mojolearn/tokenizer.py",
+      "doc": "The deprecated former name of BpeTokenizer (the same class); reading it warns DeprecationWarning.",
+      "fixed_params": {},
+      "note": "lane parity-nn: bindings/mojolearn/tokenizer.py:561-573 `_DEPRECATED_ALIASES` and __init__.py:632 (a public name of the package and of mojolearn.tokenizer since 0.8.x): a public alias (WIRING W-NN15), the warning's words its deprecated_text."
+    },
+    {
       "name": "BpeTokenizer.from_ranks_file",
       "constructs": "BpeTokenizer",
       "kind": 0,

@@ -103,6 +103,8 @@
     {
       "name": "LanguageModelConfig",
       "alias_of": "ByteLanguageModelConfig",
+      "public_alias": true,
+      "modules": ["language_model"],
       "python": "bindings/mojolearn/language_model.py",
       "doc": "Dimensions of the decoder language model (the same class as ByteLanguageModelConfig).",
       "fixed_params": {},
@@ -271,6 +273,8 @@
     {
       "name": "LanguageModelTrainer",
       "alias_of": "SmallByteLanguageModelTrainer",
+      "public_alias": true,
+      "modules": ["language_model"],
       "python": "bindings/mojolearn/language_model.py",
       "doc": "FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).",
       "fixed_params": {},
