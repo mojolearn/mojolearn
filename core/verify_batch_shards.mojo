@@ -72,7 +72,10 @@ def batch_source_light_write(lane: String, tamper: Bool) raises -> String:
     var directory = base + "/mojolearn-verify-shards-" + String(pid) + "-" + _safe(lane)
     if not isdir(directory):
         mkdir(directory, 0o700)
-    var lengths: List[Int] = [3, 2, 1, 3] if tamper else [2, 3, 1, 3]
+    var lengths: List[Int] = [2, 3, 1, 3]
+    if tamper:
+        lengths[0] = 3
+        lengths[1] = 2
     var total = 0
     var offsets = List[Int64]()
     offsets.append(0)
