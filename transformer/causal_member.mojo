@@ -550,9 +550,11 @@ struct LmCall(Movable):
 
 def _bytes(s: String) -> List[UInt8]:
     var view = s.as_bytes()
-    var out = List[UInt8](capacity=len(view))
-    for i in range(len(view)):  # small-loop(the bytes of one short text)
-        out.append(view[i])
+    var n = len(view)
+    var out = List[UInt8](unsafe_uninit_length=max(n, 1))
+    if n > 0:
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(view.unsafe_ptr())), count=n)
+    out.resize(n, UInt8(0))
     return out^
 
 
@@ -579,6 +581,26 @@ def _words_field(var name: String, dtype: Int, var shape: List[Int], address: In
     if nbytes > 0:
         unsafe_memcpy(dest=data.unsafe_ptr(), src=_U8P(unsafe_from_address=address), count=nbytes)
     data.resize(nbytes, UInt8(0))
+    return _owned_field(name^, dtype, shape^, data^)
+
+
+def _i64_field(var name: String, values: List[Int]) -> ResultArray:
+    """A 1-D list of ints as an int64 RESULT field, written once straight into the field's bytes (the old code built
+    an Int64 list and copied it into the field: two passes and two allocations per call)."""
+    var n = len(values)
+    var data = List[UInt8](unsafe_uninit_length=max(8 * n, 8))
+    var p = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
+    for k in range(n):  # small-loop(the ids of one call: PACK)
+        p[k] = Int64(values[k])
+    data.resize(8 * n, UInt8(0))
+    var shape: List[Int] = [n]
+    return _owned_field(name^, MEMBER_I64, shape^, data^)
+
+
+def _owned_field(var name: String, dtype: Int, var shape: List[Int], var data: List[UInt8]) -> ResultArray:
+    """A typed array whose bytes the caller already wrote into `data`: the bytes MOVE into the RESULT field (no copy).
+    CARE (audit-lm): forward / step write their logits straight into these bytes; the old code wrote a Float32 list
+    and copied all b*l*V words into the field once more per call (per token for a C caller's step loop)."""
     var rank = len(shape)
     var rows = shape[0] if rank > 0 else 1
     var cols = 0
@@ -1454,7 +1476,9 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var b = 0
         var l = 0
         _ids_of(v, 0, m[].v, step, ids, b, l)
-        var logits = List[Float32](unsafe_uninit_length=max(b * l * m[].v, 1))
+        # the logits are written into the RESULT field's own bytes (moved into it below: no second copy)
+        var nbytes = 4 * b * l * m[].v
+        var logits = List[UInt8](unsafe_uninit_length=max(nbytes, 4))
         if v.given(0):
             var st = v.state_of(0, LM_CAUSAL_KIND_STATE, String("state"))
             causal_core_forward(m[], _state_heap(st)[], ids, b, l, Int(logits.unsafe_ptr()))
@@ -1463,8 +1487,9 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 raise Error("CausalLM.step: state is required")
             var fresh = causal_core_allocate(m[], b, l)
             causal_core_forward(m[], fresh, ids, b, l, Int(logits.unsafe_ptr()))
+        logits.resize(nbytes, UInt8(0))
         var shape: List[Int] = [b, m[].v] if step else [b, l, m[].v]
-        v.put(_words_field(String("logits"), MEMBER_F32, shape^, Int(logits.unsafe_ptr()), 4 * b * l * m[].v))
+        v.put(_owned_field(String("logits"), MEMBER_F32, shape^, logits^))
         return
     if query == LM_M_ALLOCATE:
         var b = v.int(0, "CausalLM: batch_size and max_tokens must be integers")
@@ -1515,7 +1540,9 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var o = _options_of(v, 3, m[].v)
         var s = causal_stream_new(m[], prompt^, 1, l, maximum, o)
         s.tokenizer = _handle_of(v, 2)
-        s.tokenizer_fingerprint = hf_tok_fingerprint(tok[])
+        # CARE (audit-lm): the tokenizer's fingerprint (a SHA-256 over its whole vocabulary) is taken only when a
+        # checkpoint needs it (`state_dict`, `_stream_fingerprint`), as the door's snapshot does; the old code hashed
+        # the vocabulary on every generate_text / stream_text call
         if query == LM_M_STREAM_TEXT:
             _mint_stream(call, s^)
             return
@@ -1622,6 +1649,11 @@ def _stream_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return
     if query == LM_S_STATE_DICT:
         # lane lm3c: the Python form, one RESULT field per key of the door's dict (the bytes move into the field)
+        if s[].tokenizer != 0 and s[].tokenizer_fingerprint == "":
+            # a text stream's tokenizer fingerprint, taken once per stream at its first checkpoint (a tokenizer is
+            # immutable; a resumed stream carries the checked one)
+            var fp_slot = _kind_slot(s[].tokenizer, LM_CAUSAL_KIND_TOKENIZER, String("the stream's tokenizer"))
+            s[].tokenizer_fingerprint = hf_tok_fingerprint(_TokPtr(unsafe_from_address=fp_slot[].heap)[])
         var fields = causal_stream_snapshot(m[], s[])
         for i in range(len(fields)):  # small-loop(the checkpoint's keys, once per call)
             var data = List[UInt8]()
@@ -1669,10 +1701,11 @@ def _bytes_input(v: LmCall, final_index: Int, array_index: Int) raises -> List[U
     if v.array_given(array_index):
         var x = v.array_view(array_index, "data")
         var n = x.rows * x.cols
-        var out = List[UInt8](capacity=n)
-        var p = _U8P(unsafe_from_address=x.data)
-        for k in range(n):  # small-loop(the input's bytes, once per call: the door's `_bytes` copy)
-            out.append(p[k])
+        # one block copy (the door's `_bytes` copy), not a byte-by-byte append
+        var out = List[UInt8](unsafe_uninit_length=max(n, 1))
+        if n > 0:
+            unsafe_memcpy(dest=out.unsafe_ptr(), src=_U8P(unsafe_from_address=x.data), count=n)
+        out.resize(n, UInt8(0))
         return out^
     return _bytes(v.text(final_index, "text"))
 
@@ -1693,11 +1726,7 @@ def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             data = _bytes_input(v, 0, 0)
             var allow = v.boolean(1, "TypeError: allow_special requires an exact bool")
             ids = hf_tok_encode(t[], data, False, False, allow)
-        var words = List[Int64](capacity=len(ids))
-        for k in range(len(ids)):  # small-loop(the ids of one call: PACK)
-            words.append(Int64(ids[k]))
-        var shape: List[Int] = [len(words)]
-        v.put(_words_field(String("ids"), MEMBER_I64, shape^, Int(words.unsafe_ptr()), 8 * len(words)))
+        v.put(_i64_field(String("ids"), ids))
         return
     if query == LM_T_DECODE:
         var errors = v.text(0, "errors")
@@ -1712,13 +1741,10 @@ def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if query == LM_T_PRETOKENIZE:
         var data = _bytes_input(v, 0, 0)
         var offsets = hf_tok_pretokenize(t[], data)
-        var words = List[Int64](capacity=len(offsets))
-        for k in range(len(offsets)):  # small-loop(the boundaries: PACK)
-            words.append(Int64(offsets[k]))
         var bshape: List[Int] = [len(data)]
-        v.put(_words_field(String("bytes"), MEMBER_U8, bshape^, Int(data.unsafe_ptr()), len(data)))
-        var oshape: List[Int] = [len(words)]
-        v.put(_words_field(String("offsets"), MEMBER_I64, oshape^, Int(words.unsafe_ptr()), 8 * len(words)))
+        # the input bytes move into their field (the old code copied them once more)
+        v.put(_owned_field(String("bytes"), MEMBER_U8, bshape^, data^))
+        v.put(_i64_field(String("offsets"), offsets))
         return
     member_unsupported("Tokenizer", MEMBER_OP_TRANSFORM)
 
