@@ -153,24 +153,31 @@
     },
     {
       "name": "CausalLMState", "kind": 1, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
-      "doc": "The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state.",
+      "doc": "The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.",
       "signature": ["batch_size", "max_tokens", "layers", "*", "owner"],
       "words": 1, "fixed": {"0": 1.0},
-      "conformance_verify": {"none": "Made by CausalLM.allocate_state, whose model the core verify does not hold (see CausalLM)."},
+      "construct_with": "load_layers",
+      "conformance_verify": {"none": "A state of a model the core verify does not hold (see CausalLM): the smoke part capi/tests/smoke_p3lm3c.h builds one from named arrays and steps it against allocate_state's."},
       "params": [
-        {"name": "batch_size", "type": "ignored", "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Sequences."},
-        {"name": "max_tokens", "type": "ignored", "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Positions."},
-        {"name": "layers", "type": "ignored", "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "list", "doc": "One block state per layer."},
-        {"name": "owner", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "object|None", "doc": "The model."}
+        {"name": "batch_size", "type": "ignored", "required": true, "kind_texts": ["", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values"], "stage": "construct", "value": "int", "doc": "Sequences."},
+        {"name": "max_tokens", "type": "ignored", "required": true, "kind_texts": ["", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values", "TypeError: CausalLMState dimensions require native scalar values"], "stage": "construct", "value": "int", "doc": "Positions."},
+        {"name": "layers", "type": "named_arrays", "required": true, "default": null, "delivered_by": "load_layers", "stage": "construct", "value": "dict", "doc": "The layer states as named arrays '<layer>.<attribute>' (Python's layer state attributes): '0.k_cache', '0.v_cache', '0.cached_tokens' (transformer); '0.conv_window', '0.h', '0.absolute_position', '0.profile_id' (Mamba-1); '0.conv_window', '0.h', '0.buffer_xbc', '0.buffer_dtraw', '0.buffered_tokens' (Mamba-2). Every array of every layer is required (float32, the layer's shape); a counter (one integer) left out takes the fresh state's value."},
+        {"name": "owner", "type": "estimator", "fitted": "keep", "roles": ["spec"], "family": "LM_CAUSAL", "kinds": ["CausalLM"], "default": null, "kind_texts": ["TypeError: owner must be a CausalLM", "TypeError: owner must be a CausalLM", "TypeError: owner must be a CausalLM", "TypeError: owner must be a CausalLM", "", "TypeError: owner must be a CausalLM", "TypeError: owner must be a CausalLM", "TypeError: owner must be a CausalLM", ""], "stage": "construct", "value": "estimator|None", "doc": "The model the state belongs to (held by the state). Required through the C library: its layers' shapes are the model's (None is refused naming CausalLM.allocate_state)."}
       ],
-      "methods": [],
+      "methods": [
+        {"name": "load_layers", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [],
+         "arrays": [{"name": "layers", "dtypes": ["F32", "I64", "I32"], "rank": [0, 4], "variadic": true}], "named": true,
+         "params": [],
+         "outputs": [{"name": "none", "kind": "none", "doc": "The constructor's layers (construct_with); once, at construction."}],
+         "note": "The C form of the constructor's `layers` (lane lm3c): transformer/causal_lm_core.mojo `causal_core_state_from_named`."}
+      ],
       "attributes": [
         {"name": "batch_size", "block": "FAMILY+0", "shape": "scalar", "dtype": "I64", "doc": "Sequences."},
         {"name": "max_tokens", "block": "FAMILY+1", "shape": "scalar", "dtype": "I64", "doc": "The capacity the caches were allocated for."},
         {"name": "positions", "block": "FAMILY+2", "shape": "scalar", "dtype": "I64", "doc": "Tokens consumed per row."},
         {"name": "n_layers", "block": "FAMILY+3", "shape": "scalar", "dtype": "I64", "doc": "len(layers)."}
       ],
-      "note": "The direct constructor holds Python block state objects: the member refuses it in words naming CausalLM.allocate_state (transformer/causal_member.mojo `_new`)."
+      "note": "lane lm3c: the direct constructor is served from named arrays (Python's block state objects have no C value; their attributes are the arrays), its model the owner it holds (transformer/causal_member.mojo `_new`, `_load_layers`)."
     },
     {
       "name": "GenerationStream", "kind": 2, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",

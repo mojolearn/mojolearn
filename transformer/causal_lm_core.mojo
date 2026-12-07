@@ -1029,6 +1029,136 @@ def causal_core_reset(m: CausalCoreModel, mut st: CausalCoreState) raises:
     st.usable = True
 
 
+# ---------------------------------------------------------------- the layer state's named arrays (lane lm3c)
+
+
+def causal_state_array_names(kind: Int) -> List[String]:
+    """A layer state's arrays, Python's attribute names in the door's order (`_state_arrays` :4367, profile 1)."""
+    if kind == NNB_TRANSFORMER:
+        return [String("k_cache"), String("v_cache")]
+    if kind == NNB_MAMBA2:
+        return [String("conv_window"), String("h"), String("buffer_xbc"), String("buffer_dtraw")]
+    return [String("conv_window"), String("h")]
+
+
+def causal_state_counter_names(kind: Int) -> List[String]:
+    """A layer state's counters (the door's checkpoint keys :4519-4525)."""
+    if kind == NNB_TRANSFORMER:
+        return [String("cached_tokens")]
+    if kind == NNB_MAMBA1:
+        return [String("absolute_position"), String("profile_id")]
+    return [String("buffered_tokens")]
+
+
+def causal_state_piece_shapes(m: CausalCoreModel, i: Int, b: Int, cap: Int) -> List[List[Int]]:
+    """The Python shapes of layer i's state arrays (`causal_layer_allocate_fields` :808-848): a transformer cache is
+    one flat (b * n_kv_heads * slots * head_dim,) array; the Mamba states are (b, d_inner, 4) / (b, d_inner, 16) and
+    (b, conv_dim, 4) / (b, nheads, 64, 128) / (b, 256, conv_dim) / (b, 256, nheads)."""
+    ref blk = m.layers[i]
+    if m.kind == NNB_TRANSFORMER:
+        var slots = cap if blk.window == 0 else blk.window
+        var n = b * blk.n_kv_heads * slots * blk.head_dim
+        return [[n], [n]]
+    if m.kind == NNB_MAMBA1:
+        return [[b, blk.d_inner, 4], [b, blk.d_inner, 16]]
+    return [[b, blk.conv_dim, 4], [b, blk.nheads, 64, 128], [b, 256, blk.conv_dim], [b, 256, blk.nheads]]
+
+
+def _counter_value(kind: Int, st: NNBlockSlot, k: Int) -> Int:
+    if kind == NNB_TRANSFORMER:
+        return st.cached
+    if kind == NNB_MAMBA1:
+        return st.position if k == 0 else st.profile_id
+    return st.buffered
+
+
+def _counter_set(kind: Int, mut st: NNBlockSlot, k: Int, value: Int):
+    if kind == NNB_TRANSFORMER:
+        st.cached = value
+    elif kind == NNB_MAMBA1:
+        if k == 0:
+            st.position = value
+        else:
+            st.profile_id = value
+    else:
+        st.buffered = value
+
+
+struct CausalNamedArray(Copyable, Movable):
+    """One caller array of a named block: its name, address, shape and MEMBER dtype code (a view: nothing copied)."""
+    var name: String
+    var address: Int
+    var shape: List[Int]
+    var dtype: Int
+
+    def __init__(out self, var name: String, address: Int, var shape: List[Int], dtype: Int):
+        self.name = name^
+        self.address = address
+        self.shape = shape^
+        self.dtype = dtype
+
+
+def _shape_equal(a: List[Int], b: List[Int]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for k in range(len(a)):  # small-loop(an array's axes)
+        if a[k] != b[k]:
+            return False
+    return True
+
+
+def causal_core_state_from_named(m: CausalCoreModel, b: Int, cap: Int, arrays: List[CausalNamedArray]) raises -> CausalCoreState:
+    """`CausalLMState(batch_size, max_tokens, layers, *, owner)` through C (lane lm3c): the layers as NAMED ARRAYS,
+    "<layer>.<attribute>" (Python's layer state attributes: k_cache / v_cache / cached_tokens; conv_window / h /
+    absolute_position / profile_id; conv_window / h / buffer_xbc / buffer_dtraw / buffered_tokens), each array float32
+    of the layer's shape, each counter an integer array of one element. A layer's counters may be left out (the fresh
+    state's values); every array of every layer is required; an unknown name, a wrong shape or dtype is refused. The
+    state's positions start at 0 (the door's `causal_state_init_binding` :4684). Each array copied once (the state owns
+    its words, as allocate_state's)."""
+    var st = causal_core_allocate(m, b, cap)
+    var names = causal_state_array_names(m.kind)
+    var counters = causal_state_counter_names(m.kind)
+    var used = List[Bool](length=len(arrays), fill=False)
+    for i in range(m.n_layers):  # driver-loop: over the model's layers (once per construction)
+        var shapes = causal_state_piece_shapes(m, i, b, cap)
+        for k in range(len(names)):  # small-loop(a layer state's arrays)
+            var key = String(i) + "." + names[k]
+            var found = -1
+            for j in range(len(arrays)):  # small-loop(the given arrays, once per construction)
+                if arrays[j].name == key:
+                    found = j
+            if found < 0:
+                raise Error("TypeError: CausalLMState: layers[" + String(i) + "] lacks its " + names[k]
+                            + " array (named '" + key + "')")
+            used[found] = True
+            ref given = arrays[found]
+            if (given.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32 or not _shape_equal(given.shape, shapes[k]):
+                raise Error("TypeError: CausalLMState: layers[" + String(i) + "]." + names[k] + " must be a float32 "
+                            + "array of shape " + _shape_text(shapes[k]) + " (got shape " + _shape_text(given.shape)
+                            + ")")
+            var count = len(st.layers[i].pieces[k])
+            if count > 0:
+                unsafe_memcpy(dest=st.layers[i].pieces[k].unsafe_ptr(), src=_F32P(unsafe_from_address=given.address),
+                              count=count)
+        for k in range(len(counters)):  # small-loop(a layer state's counters)
+            var key = String(i) + "." + counters[k]
+            for j in range(len(arrays)):  # small-loop(the given arrays, once per construction)
+                if arrays[j].name != key:
+                    continue
+                used[j] = True
+                ref given = arrays[j]
+                var code = given.dtype & MEMBER_DTYPE_MASK
+                if _count(given.shape) != 1 or (code != MEMBER_I64 and code != MEMBER_I32):
+                    raise Error("TypeError: CausalLMState: layers[" + String(i) + "]." + counters[k]
+                                + " must be one integer")
+                var value = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given.address)[0]) if code == MEMBER_I64 else Int(_I32P(unsafe_from_address=given.address)[0])
+                _counter_set(m.kind, st.layers[i], k, value)
+    for j in range(len(arrays)):  # small-loop(the given arrays)
+        if not used[j]:
+            raise Error("TypeError: CausalLMState() got an unexpected layer array '" + arrays[j].name + "'")
+    return st^
+
+
 # ---------------------------------------------------------------- ids
 
 

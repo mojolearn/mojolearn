@@ -92,6 +92,7 @@ from transformer.safetensors_core import (
 )
 from transformer.causal_lm_core import (
     CausalCoreModel, CausalCoreState, CausalCoreStream, CausalOptions, CausalTensor, CausalNamed, CausalPlanView,
+    CausalNamedArray, causal_core_state_from_named,
     causal_plan_view, causal_plan_layer_map, causal_plan_checkpoint_names, causal_core_build, causal_core_load,
     causal_core_close, causal_core_allocate, causal_core_reset, causal_core_ids, causal_core_forward,
     causal_core_read, causal_core_read_ids, causal_core_generate, causal_stream_new, causal_stream_info_json,
@@ -146,6 +147,10 @@ comptime LM_M_LOAD_STATE_DICT = 12
 comptime LM_M_VENDOR = 13
 comptime LM_M_MODE = 14
 comptime LM_M_CHECK = 15
+#: CausalLMState's construction method (construct_with; lane lm3c)
+comptime LM_ST_LOAD_LAYERS = 0
+#: CausalLM's added C forms (lane lm3c): `blocks` (one layer's block as an NN_BLOCK state)
+comptime LM_M_BLOCKS = 16
 #: GenerationStream's methods
 comptime LM_S_READ = 0
 comptime LM_S_INFO = 1
@@ -397,6 +402,7 @@ struct LmCall(Movable):
     var array_ranks: Int
     var array_shapes: Int
     var array_dtypes: Int
+    var array_keys: Int        # lane lm3c: the caller's names of a `"named": true` block (A2; 0 none)
 
     def __init__(out self, call: _CallPtr):
         self.values = call[].values
@@ -409,6 +415,23 @@ struct LmCall(Movable):
         self.array_ranks = call[].array_ranks
         self.array_shapes = call[].array_shapes
         self.array_dtypes = call[].array_dtypes
+        self.array_keys = call[].array_keys
+
+    def array_key(self, i: Int) raises -> String:
+        """Array i's caller name (a NUL-ended UTF-8 C string; once per array, once per construction)."""
+        if self.array_keys == 0 or i >= self.array_count:
+            raise Error("TypeError: CausalLMState: its layers are named arrays ('<layer>.<attribute>'): the call gave "
+                        + "no names")
+        var at = _IntP(unsafe_from_address=self.array_keys)[i]
+        if at == 0:
+            raise Error("TypeError: CausalLMState: a layer array has no name")
+        var p = _U8P(unsafe_from_address=at)
+        var raw = List[UInt8]()
+        var k = 0
+        while p[k] != 0:  # small-loop(one name's bytes)
+            raw.append(p[k])
+            k += 1
+        return String(StringSlice(unsafe_from_utf8=Span(raw)))
 
     def at(self, i: Int) raises -> SchemaValue:
         if i < 0 or i >= self.count or self.values == 0:
@@ -781,8 +804,20 @@ def _new(call: _CallPtr) raises:
     elif kind == LM_CAUSAL_KIND_PLAN:
         slot.config_text = _plan_from_fields(v)
     elif kind == LM_CAUSAL_KIND_STATE:
-        raise Error("TypeError: mojolearn core C API: CausalLMState(batch_size, max_tokens, layers) holds block "
-                    + "state objects; CausalLM.allocate_state(batch_size, max_tokens) makes a complete state")
+        # CausalLMState(batch_size, max_tokens, layers, *, owner) (lane lm3c): finals [batch_size, max_tokens, owner];
+        # the layers arrive as named arrays by `load_layers` (construct_with), which builds the state
+        slot.pending_batch = v.int(0, "CausalLMState dimensions require native scalar values")
+        slot.pending_capacity = v.int(1, "CausalLMState dimensions require native scalar values")
+        if not v.given(2):
+            raise Error("TypeError: mojolearn core C API: CausalLMState(..., owner=None) has no model to shape its "
+                        + "layers through the C library: pass owner=<the CausalLM> (or use "
+                        + "CausalLM.allocate_state(batch_size, max_tokens))")
+        var owner_value = v.at(2)
+        if owner_value.kind != SCHEMA_VALUE_ESTIMATOR or len(owner_value.handles) == 0:
+            raise Error("TypeError: owner must be a CausalLM")
+        var entry = member_state_at(_FAMILY, Int(owner_value.handles[0]))
+        _ = _kind_slot(entry[].state, LM_CAUSAL_KIND_CAUSAL_LM, String("owner"))
+        slot.owner_handle = entry[].state
     elif kind == LM_CAUSAL_KIND_STREAM:
         raise Error("TypeError: GenerationStream is made by CausalLM.stream, stream_text or resume_generation")
     else:
@@ -1077,6 +1112,32 @@ def _ids_of(v: LmCall, i: Int, vocab: Int, step: Bool, mut ids: List[Int32], mut
     causal_core_ids(x, vocab, step, ids, b, l)
 
 
+def _state_heap(slot: _SlotPtr) raises -> _StatePtr:
+    """A CausalLMState's record; a state constructed by name before its layers arrived is refused."""
+    if slot[].heap == 0:
+        raise Error("RuntimeError: CausalLMState: its layers are not loaded (construct it with layers, or use "
+                    + "CausalLM.allocate_state)")
+    return _StatePtr(unsafe_from_address=slot[].heap)
+
+
+def _load_layers(slot: _SlotPtr, v: LmCall) raises:
+    """CausalLMState's `load_layers` (construct_with; lane lm3c): the named arrays of the constructor's `layers`
+    ("<layer>.<attribute>", array keys of the C54 block) into a new decode state of the owner model
+    (transformer/causal_lm_core.mojo `causal_core_state_from_named`). Once, at construction."""
+    if slot[].heap != 0:
+        raise Error("TypeError: CausalLMState: its layers are given once, at construction")
+    var model_slot = _kind_slot(slot[].owner_handle, LM_CAUSAL_KIND_CAUSAL_LM, String("owner"))
+    var m = _model_of(model_slot)
+    var arrays = List[CausalNamedArray](capacity=v.array_count)
+    for i in range(v.array_count):  # small-loop(the given layer arrays, once per construction)
+        if not v.array_given(i):
+            continue
+        var view = v.array_view(i, String("layers"))
+        arrays.append(CausalNamedArray(v.array_key(i), view.data, v.array_shape(i), view.dtype))
+    slot[].heap = _new_heap_state(causal_core_state_from_named(m[], slot[].pending_batch, slot[].pending_capacity,
+                                                                arrays))
+
+
 def _new_heap_state(var st: CausalCoreState) -> Int:
     var p = alloc[CausalCoreState](1)
     p.init_pointee_move(st^)
@@ -1195,7 +1256,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var logits = List[Float32](unsafe_uninit_length=max(b * l * m[].v, 1))
         if v.given(0):
             var st = v.state_of(0, LM_CAUSAL_KIND_STATE, String("state"))
-            causal_core_forward(m[], _StatePtr(unsafe_from_address=st[].heap)[], ids, b, l, Int(logits.unsafe_ptr()))
+            causal_core_forward(m[], _state_heap(st)[], ids, b, l, Int(logits.unsafe_ptr()))
         else:
             if step:
                 raise Error("CausalLM.step: state is required")
@@ -1211,7 +1272,7 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return
     if query == LM_M_RESET:
         var st = v.state_of(0, LM_CAUSAL_KIND_STATE, String("state"))
-        causal_core_reset(m[], _StatePtr(unsafe_from_address=st[].heap)[])
+        causal_core_reset(m[], _state_heap(st)[])
         return
     if query == LM_M_GENERATE or query == LM_M_STREAM:
         var ids = List[Int32]()
@@ -1635,7 +1696,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _export_model(slot, call, k)
     elif kind == LM_CAUSAL_KIND_STATE:
         # CausalLMState: 0 batch_size, 1 max_tokens, 2 positions, 3 the layer count
-        var st = _StatePtr(unsafe_from_address=slot[].heap)
+        var st = _state_heap(slot)
         if k == 0:
             _int_view(slot, call, [st[].batch])
         elif k == 1:
@@ -1693,6 +1754,8 @@ def _lm_causal_member(operation: Int, address: Int) raises -> Int:
         _tokenizer_call(slot, call, query)
     elif kind == LM_CAUSAL_KIND_PLAN:
         _plan_call(slot, call, query)
+    elif kind == LM_CAUSAL_KIND_STATE and query == LM_ST_LOAD_LAYERS:
+        _load_layers(slot, LmCall(call))
     else:
         member_unsupported(lm_causal_kind_name(kind), operation)
     return 0
