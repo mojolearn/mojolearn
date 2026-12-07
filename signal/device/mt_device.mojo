@@ -360,7 +360,11 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
                                               Int32(req.f_lo), Int32(kk), Int32(keep), Int32(NF), lam.unsafe_ptr(),
                                               two_over, sd, grid_dim=_grid(outs), block_dim=_TPB)
         _give(ctx, y^, outs, req.y, on_device, results)
-    # every buffer below was read by launches the downloads' waits drained
+    # every buffer below was read by launches the downloads' waits drained. With `on_device` no download waited on
+    # the power / complex / F-test paths (care-signal: the stages' buffers, and the host words lam32 / rt32 / kept32
+    # the uploads read, were released with their launches still queued): one wait per call, never per stage
+    if on_device:
+        ctx.synchronize()
     _ = hold^
     _ = hold64^
     _ = tap^
@@ -374,3 +378,5 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
     _ = lam^
     _ = rt^
     _ = kept32^
+    _ = len(lam32)  # the uploads' host words, named past the wait
+    _ = len(rt32)
