@@ -597,6 +597,8 @@ def python_offered(manifest):
     estimators, left = [], []
     ctors = []
     for e in manifest["estimators"]:
+        if e.get("alias_of") and e.get("public_alias"):
+            continue  # parity-nn W-NN15: laid out as its target below
         reason = python_estimator_reason(e)
         if reason:
             left.append((e["name"], None, reason))
@@ -723,6 +725,22 @@ def python_offered(manifest):
                 left.append((name, py_def, "Python: its maker function: %s" % why))
                 py_def = None
         out.append(dict(e, offered_methods=keep, offered_attributes=attrs, py_def=py_def, named_ctors=[]))
+    by_name = {e["name"]: e for e in out}
+    # parity-nn W-NN15 (lane parity): a public alias ("alias_of" + "public_alias") is its offered target under a
+    # second public name, laid out as `Alias = Target` (estimators_py) in the package and in its own modules
+    for e in manifest["estimators"]:
+        if not (e.get("alias_of") and e.get("public_alias")):
+            continue
+        target = by_name.get(e["alias_of"])
+        if target is None:
+            left.append((e["name"], None, "Python: an alias of %s, which this package does not offer" % e["alias_of"]))
+            continue
+        if e["name"] in seen or e["name"] in RUNTIME_NAMES or e["name"] in modules:
+            left.append((e["name"], None, "Python: the name %s is taken in the package" % e["name"]))
+            continue
+        seen[e["name"]] = e["name"]
+        out.append(dict(target, name=e["name"], public_alias_of=e["alias_of"], modules=list(e.get("modules") or ()),
+                        deprecated_text=e.get("deprecated_text"), py_def=None, maker_defs=[]))
     by_name = {e["name"]: e for e in out}
     for c in ctors:
         cls_name, method = offer.constructor_of(c)
@@ -1874,6 +1892,11 @@ def estimators_py(manifest):
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
     taken = {e["name"] for e in estimators} | RUNTIME_NAMES
     for e in estimators:
+        if e.get("public_alias_of"):
+            # parity-nn W-NN15 (lane parity): a public alias is the target class itself under a second name
+            # (`LanguageModelTrainer = SmallByteLanguageModelTrainer`; GPT2Tokenizer warns: DEPRECATED below)
+            out += ["", "%s = %s" % (e["name"], e["public_alias_of"])]
+            continue
         out.append("")
         out.append("# ---- %s" % e["name"])
         out.append("")
@@ -1950,6 +1973,11 @@ def estimators_py(manifest):
         if held:
             out.append("    %r: (%s%s)," % (module, ", ".join(repr(n) for n in held), "," if len(held) == 1 else ""))
     out.append("}")
+    # parity-nn W-NN15 (lane parity): {deprecated public alias: its DeprecationWarning's words} (GPT2Tokenizer):
+    # python_capi/mojolearn_capi/__init__.py answers these names through a module __getattr__ that warns first
+    deprecated = {e["name"]: e["deprecated_text"] for e in estimators if e.get("public_alias_of")
+                  and e.get("deprecated_text")}
+    out += ["#: deprecated public aliases and their warning's words", "DEPRECATED = %s" % py_value(deprecated)]
     return "\n".join(out) + "\n"
 
 

@@ -469,7 +469,11 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   "same_methods_as", "same_params_as", "same_attributes_as", "methods_of", "param_defaults",
                   "gpu_only_operations"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
-ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
+ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note",
+              # parity-nn W-NN15 (lane parity): a PUBLIC alias (the same class under a second public name: Python's
+              # `LanguageModelTrainer = SmallByteLanguageModelTrainer`), its public submodules, and the words of the
+              # DeprecationWarning a deprecated one gives (GPT2Tokenizer)
+              "public_alias", "modules", "deprecated_text"}
 PARAM_KEYS = {
     # kept (spec 0.4 "Existing and kept")
     "name", "stage", "type", "default", "kind_texts", "pack", "truncate", "none", "min", "max", "nan_refused",
@@ -3081,6 +3085,19 @@ def resolve_aliases(estimators):
             "_family", "_family_name", "_devices", "_modes")})
         alias.update({"name": e["name"], "python": e["python"], "doc": e["doc"], "_file": e["_file"],
                       "_alias": {"of": e["alias_of"], "fixed": dict(fixed)}})
+        # (parity-nn W-NN15: a public alias, its modules and deprecation words; true only beside alias_of)
+        if "public_alias" in e:
+            if e["public_alias"] is not True:
+                problem(where, "public_alias takes true (the alias is a public name of the package)")
+            alias["_alias"]["public"] = True
+        if "deprecated_text" in e:
+            if not isinstance(e["deprecated_text"], str) or not e["deprecated_text"]:
+                problem(where, "deprecated_text is the DeprecationWarning's words")
+            alias["_alias"]["deprecated_text"] = e["deprecated_text"]
+        if "modules" in e:
+            alias["modules"] = list(e["modules"])
+        else:
+            alias.pop("modules", None)
         names = [p["name"] for p in alias["params"]]
         for name, value in fixed.items():
             if name not in names:
@@ -5672,6 +5689,10 @@ def manifest_estimators(estimators):
                 mm["sparse"] = {"rule": rule["rule"], "output": rule.get("output", "dense")}
         if "_alias" in e:
             entry["alias_of"] = e["_alias"]["of"]
+            if e["_alias"].get("public"):
+                entry["public_alias"] = True  # parity-nn W-NN15 (lane parity)
+            if e["_alias"].get("deprecated_text"):
+                entry["deprecated_text"] = e["_alias"]["deprecated_text"]
         if e.get("fixture", "shared") != "shared":
             entry["fixture"] = e["fixture"]
         if "y_by_param" in e:
