@@ -120,7 +120,7 @@ from training.byte_lm_checkpoint_codec import (
     byte_schedule_admit, byte_f32_value, byte_optimizer_check, byte_config_text, byte_json_checkpoint_bytes,
     byte_json_size_check, byte_json_checkpoint_read, byte_json_checkpoint_read_path, byte_json_checkpoint_write_path,
     byte_binary_checkpoint_write, byte_binary_checkpoint_read_path, byte_model_digest, byte_training_digest,
-    byte_state_fields_check, byte_state_from_doc, BYTE_JSON_SCHEMA,
+    byte_state_fields_check, byte_state_from_doc, byte_value_error, BYTE_JSON_SCHEMA,
 )
 from training.byte_lm_config import ByteConfig
 from training.byte_lm_host_dispatch import byte_host_operation
@@ -670,7 +670,9 @@ def _token_refusal(error: Error, vocab: Int) -> Error:
     var text = String(error)
     if not text.startswith("ValueError:") and text.find(BYTE_CORE_TOKEN_REFUSAL) >= 0:
         return Error("ValueError: byte LM: token id outside [0, vocab), vocab = " + String(vocab))
-    return Error(text)
+    # the door's ladder answers a bare core text as ValueError (the host session's "byte LM: token id outside
+    # [0, vocab)"); a refusal of the C library names its class first
+    return byte_value_error(error)
 
 
 # ================================================================ the trainer's methods
