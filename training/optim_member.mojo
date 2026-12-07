@@ -291,7 +291,8 @@ struct TorchGroup(Copyable, Movable, Defaultable):
         self.betas_given = False
 
 
-struct OptimSlot(Copyable, Movable, Defaultable):
+struct OptimSlot(Movable, Defaultable):
+    # Movable only: `step_call` (List[OptimizerStepCall]) is not copyable; a slot is moved into its store, never copied
     var generation: Int
     var live: Bool
     var kind: Int
@@ -436,7 +437,10 @@ def _mint(var slot_in: OptimSlot) raises -> Int:
             if store[].count >= _INDEX_SPAN - 1:
                 raise Error("RuntimeError: mojolearn: too many live NN_OPTIM member states")
             if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[OptimSlot](length=_CHUNK, fill=OptimSlot()))
+                var chunk = List[OptimSlot](capacity=_CHUNK)
+                for _ in range(_CHUNK):  # small-loop(one chunk's empty slots, once per _CHUNK states)
+                    chunk.append(OptimSlot())
+                store[].chunks.append(chunk^)
             index = store[].count
             store[].count += 1
         var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
@@ -593,7 +597,8 @@ struct _Arrays(ImplicitlyCopyable, Movable):
         var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c)
         while p[n] != 0:  # small-loop(one array name's bytes)
             n += 1
-        return String(from_utf8=Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=c), length=n))
+        # a name is only compared with the member's own keys: bytes that are not UTF-8 match none (refused as missing)
+        return String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=p, length=n)))
 
     def find(self, key: String) -> Int:
         for i in range(self.count):  # small-loop(the named arrays of one load, once per load)
