@@ -400,28 +400,30 @@ def cross_lm_state_copy(state_word: Int) raises -> ByteCoreData:
     export), a closed trainer's host arrays are copied once each."""
     var c = _lm_trainer(state_word)
     byte_core_require_live(c[].core)
-    ref d = c[].core.data
-    var n = d.n_total
-    var data = ByteCoreData(d.shape.copy(), n, d.n_tensors, d.has_model_shape, d.profile.copy(), d.mode, False)
+    var n = c[].core.data.n_total
+    var tensors = c[].core.data.n_tensors
+    var data = ByteCoreData(c[].core.data.shape.copy(), n, tensors, c[].core.data.has_model_shape,
+                            c[].core.data.profile.copy(), c[].core.data.mode, False)
     if c[].core.session_open:
         var kept = c[].core.last_export_step
         byte_core_export(c[].core, Int(data.parameters.unsafe_ptr()), Int(data.m.unsafe_ptr()), Int(data.v.unsafe_ptr()),
                          Int(data.flags.unsafe_ptr()), False)
         c[].core.last_export_step = kept
     else:
-        if len(d.parameters) != n or len(d.m) != n or len(d.v) != n or len(d.flags) != d.n_tensors:
+        if (len(c[].core.data.parameters) != n or len(c[].core.data.m) != n or len(c[].core.data.v) != n
+                or len(c[].core.data.flags) != tensors):
             raise Error("RuntimeError: Byte-LM trainer holds no host state to export")
         if n > 0:
-            unsafe_memcpy(dest=data.parameters.unsafe_ptr(), src=d.parameters.unsafe_ptr(), count=n)
-            unsafe_memcpy(dest=data.m.unsafe_ptr(), src=d.m.unsafe_ptr(), count=n)
-            unsafe_memcpy(dest=data.v.unsafe_ptr(), src=d.v.unsafe_ptr(), count=n)
-        if d.n_tensors > 0:
-            unsafe_memcpy(dest=data.flags.unsafe_ptr(), src=d.flags.unsafe_ptr(), count=d.n_tensors)
-    data.completed = d.completed
-    data.scalars = d.scalars.copy()
-    data.kind = d.kind
-    data.nesterov = d.nesterov
-    data.schedule = d.schedule.copy()
+            unsafe_memcpy(dest=data.parameters.unsafe_ptr(), src=c[].core.data.parameters.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=data.m.unsafe_ptr(), src=c[].core.data.m.unsafe_ptr(), count=n)
+            unsafe_memcpy(dest=data.v.unsafe_ptr(), src=c[].core.data.v.unsafe_ptr(), count=n)
+        if tensors > 0:
+            unsafe_memcpy(dest=data.flags.unsafe_ptr(), src=c[].core.data.flags.unsafe_ptr(), count=tensors)
+    data.completed = c[].core.data.completed
+    data.scalars = c[].core.data.scalars.copy()
+    data.kind = c[].core.data.kind
+    data.nesterov = c[].core.data.nesterov
+    data.schedule = c[].core.data.schedule.copy()
     return data^
 
 

@@ -573,12 +573,12 @@ checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_rate_step.patch
 checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_feed_shard.patch
 # ---- p1c2 cross_vendor trainer kinds (lane P1c2, 2026-12-07: Worker, ParallelByteLanguageModelTrainer, and the
 # distributed / partitioned Program states and ParallelCausalLM of lane P1c2)
-# p1c2-trainer-lr-double: core/cross_vendor_trainer_member.mojo:443 `_validate_state` keeps each admitted optimizer
+# p1c2-trainer-lr-double: core/cross_vendor_trainer_member.mojo:445 `_validate_state` keeps each admitted optimizer
 # scalar doubled; ParallelByteLanguageModelTrainer (every step's update reads lr). Caught by
 # cross_vendor_trainer_c_check case 0 (lr 0.002 for float32(0.001)). C smoke: smoke_p1c2.h (GPU part) catches it in the
 # step's losses after the first update; the CPU part reads the admitted lr through state_dict's config (GPU only).
 checks/native_tests/cross_vendor_trainer_c_check.mojo	core/sabotage/p1c2_trainer_lr_double.patch
-# p1c2-worker-loss-words: core/cross_vendor_trainer_member.mojo:1094 `cross_worker_expected` joins the expected loss
+# p1c2-worker-loss-words: core/cross_vendor_trainer_member.mojo:1096 `cross_worker_expected` joins the expected loss
 # words with ";"; Worker(expected_commits=...). Caught by cross_vendor_trainer_c_check case 2. C smoke: none (a
 # Worker's run needs a Coordinator peer).
 checks/native_tests/cross_vendor_trainer_c_check.mojo	core/sabotage/p1c2_worker_loss_words.patch
