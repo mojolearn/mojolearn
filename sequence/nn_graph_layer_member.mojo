@@ -2338,10 +2338,11 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
     var gu = FP(unsafe_from_address=Int(slot[].gate_up.unsafe_ptr()))
     var dn = FP(unsafe_from_address=Int(slot[].down.unsafe_ptr()))
     comptime if E.IS_DEVICE:
-        var w = moe_weights_ptrs(_moe_weights(slot, XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)))
-        wg = w[0]
-        gu = w[1]
-        dn = w[2]
+        var dev_w = moe_weights_ptrs(_moe_weights(slot, XseqNeuralEntry(call[].route.entry.call,
+                                                                        call[].route.entry.word)))
+        wg = dev_w[0]
+        gu = dev_w[1]
+        dn = dev_w[2]
     _moe_routing_drop(slot)
     var made = List[Int]()
     try:
@@ -2351,12 +2352,12 @@ def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
         made.append(logits[0])
         var sel = session_tensor_new[E](s, [t, k])
         made.append(sel[0])
-        var w = session_tensor_new[E](s, [t, k])
-        made.append(w[0])
+        var rw = session_tensor_new[E](s, [t, k])
+        made.append(rw[0])
         # the session's own executor: one queue with the tensors it made, no drain (session_tensor_io ORDER)
         moe_forward_core(s[].ex, FP(unsafe_from_address=x), FP(unsafe_from_address=y[1]),
                          FP(unsafe_from_address=logits[1]), FP(unsafe_from_address=sel[1]),
-                         FP(unsafe_from_address=w[1]), t, slot[].m_d, slot[].m_f, e, k, slot[].m_norm, wg, gu, dn)
+                         FP(unsafe_from_address=rw[1]), t, slot[].m_d, slot[].m_f, e, k, slot[].m_norm, wg, gu, dn)
     except error:
         for j in range(len(made)):  # small-loop(the four new tensors)
             try:
