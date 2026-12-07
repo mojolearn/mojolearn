@@ -1859,6 +1859,11 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     var sink = SessionSink(call[].dsts, call[].dst_count, call[].dst_ranks, call[].dst_shapes, call[].dst_dtypes,
                            call[].result_sink)
     var query = call[].block
+    if query > 10000:
+        # a Python alias with its own parameter names (repeat -> tile, fft2 .. irfft2 -> fftn .. irfftn: ops.py
+        # 2934, 3456-3510): the schema gives it 10000 + the door's code so its view keeps its own names; the
+        # operation is the one of that code
+        query -= 10000
     if slot[].kind == SESSION_KIND_SESSION:
         _session_method[E, KIND](slot, call[].state, query, a, arrays, sink)
     elif slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED:
