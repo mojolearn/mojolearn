@@ -1,0 +1,12 @@
+diff --git a/autograd/sequential_admit.mojo b/autograd/sequential_admit.mojo
+--- a/autograd/sequential_admit.mojo
++++ b/autograd/sequential_admit.mojo
+@@ -317,7 +317,7 @@
+         ww = _item_pos(items, 2, name, low)
+     if dd > 1023 or hh > 1023 or ww > 1023:
+         raise Error("ValueError: " + name + " must be at most 1023")
+-    return dd | (hh << 10) | (ww << 20)
++    return dd | (hh << 11) | (ww << 20)  # SABOTAGE faults-nn2a-seq-triple-shift (lane NN2a, 2026-12-07): a 3-D layer's height packed one bit high (conv3d, the 3-D pools, conv_transpose3d, Conv3d)
+ 
+ 
+ def _half_of_window(kernel: Int, padding: Int, dilation: Int) -> Bool:

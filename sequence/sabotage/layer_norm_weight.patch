@@ -1,0 +1,12 @@
+diff --git a/sequence/nn_layer_member.mojo b/sequence/nn_layer_member.mojo
+--- a/sequence/nn_layer_member.mojo
++++ b/sequence/nn_layer_member.mojo
+@@ -200,7 +200,7 @@
+     slot.has_weight = w[2] != 0.0
+     slot.has_bias = slot.has_weight and w[3] != 0.0
+     if slot.has_weight:
+-        slot.weight = List[Float32](length=d, fill=Float32(1))
++        slot.weight = List[Float32](length=d, fill=Float32(2))  # SABOTAGE faults-nn2a-layer-norm-weight (lane NN2a, 2026-12-07): LayerNorm's initial weight 2, not ones (both columns)
+     if slot.has_bias:
+         slot.bias = List[Float32](length=d, fill=Float32(0))
+     slot.scalars = [Float64(d), slot.eps]
