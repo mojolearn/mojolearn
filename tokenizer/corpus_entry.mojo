@@ -21,7 +21,8 @@ core/schema/functions/lm_corpus.json packs the same places):
   operation 2 tokenizer_for      -> the result word: the tokenizer's handle (a BpeTokenizer given: the same handle;
                                     any other vocabulary: a NEW state the caller frees)
 `model` (require_vocabulary, tokenizer_for) is the record Python takes as a dict (a checkpoint state, a data schedule,
-a tokens manifest), as its JSON text: what data_schedule / describe / the manifest attribute answer on the C path.
+a tokens manifest), as its JSON text: what data_schedule / describe / the manifest attribute answer on the C path; or
+(lane lm1b) a STATE, whose stored data_schedule Python reads: a byte-LM trainer's (`_stored_schedule`).
 
 DEVICES: prepare runs on this library's column (the GPU column through the GPU tokenizer image's corpus bodies,
 tokenizer/gpu/corpus_gpu.mojo, what `device='gpu'` runs in Python: the same vocabulary and ids); the other two read
@@ -34,14 +35,18 @@ reads its manifest once more at its construction (Python published the one prepa
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_word, entry_ref_unresolved
-from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
+from core.member_abi import MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
-from core.member_host_door import member_host_new_named, member_host_named_refusal
-from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_types import SchemaValue
+from core.member_host_door import member_host_adopt
 from core.member_state_table import member_state_find, member_state_mint
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_families import MEMBER_FAMILY_LM_BYTE
+from core.member_route_rule import (
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE_DEFAULT,
+)
+from core.member_route_resolve import member_route
+from core.device_route import DEVICE_INSTALL
 from core.native_json_value import JsonDoc, json_parse
 from core.lm_corpus_files_run import corpus_env_lm_cache, corpus_run_expand, corpus_run_normalize, corpus_run_resolve
 from core.lm_corpus_prepare_run import CorpusPrepareRequest, corpus_prepare_run
@@ -52,9 +57,9 @@ from tokenizer.impl.tokenizer_host_shell_impl import BpeHandle
 from tokenizer.train.emit import render_ranks
 from tokenizer.tokenizer_member import (
     TOK_FAMILY, TOK_KIND_TOKENIZER, TOK_KIND_TRAINED, TOK_KIND_CORPUS, TOK_KIND_BATCHES, TokSlot, TokSlotPtr,
-    tok_member_slot, tok_member_pending, tok_member_drop, tok_adopt_token, tok_tokenizer_from_ranks,
+    tok_member_slot, tok_member_pending, tok_member_drop, tok_member_adopt, tok_real_params, tok_tokenizer_from_ranks,
     tok_tokenizer_from_files, tok_tokenizer_from_trained, tok_expected_vocabulary, tok_require_vocabulary,
-    tok_kind_name, tok_classed,
+    tok_kind_name, tok_classed, tok_corpus_prepared,
 )
 
 comptime LM_CORPUS_ABI = "mojolearn.lm_corpus.functions.v1"
@@ -74,71 +79,40 @@ comptime _VOCAB_TEXT = ("TypeError: vocabulary must be a rank file path, an (enc
 # ---------------------------------------------------------------- ADOPTION (tokenizer/tokenizer_member.mojo module note)
 
 
-def _mint_named(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
-    """A state of schema estimator `name` from named values, minted into the C state table: the C library's
-    construction by name (core/member_host_door.mojo `member_host_new_named`, then `member_state_mint`; a full table
-    frees the new state), as core/msel_fn_entry.mojo `_mint_named`. Once per state made."""
-    var index = schema_find(name)
-    if index < 0:
-        raise Error("RuntimeError: mojolearn core: no estimator named '" + name + "' in this library's schema")
-    var first = member_host_named_refusal(schema_estimator_ref(index)[])
-    if first.byte_length() > 0:
-        raise Error(first)
-    var made = member_host_new_named(index, keys, values)
-    var record = MemberSchemaRecord()
-    swap(record, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, record^)
-    except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
-        raise error^
-
-
-def _token(handle: Int) -> SchemaValue:
-    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, tok_adopt_token(handle))
+# lane lm1b: `_mint_named` (prepare's corpus made by name, re-reading the manifest prepare had just read, and the
+# adoption by name) is gone: both are `tok_state_mint` now. Code recoverable at d6a9a01ba5.
 
 
 def tok_state_mint(kind: Int, member_handle: Int) raises -> Int:
     """THE ADOPTION of a pending slot of this family (a state output: a method's [kind, member handle] block, a
-    function's new state): a C state of the kind's estimator made by name with the adoption token as its first text
-    parameter, its handle. The wiring lane's state-output path (docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D3) calls this
-    for family 70. A refused adoption releases the pending slot. Once per state output."""
-    var keys = List[String]()
-    var values = List[SchemaValue]()
-    var name = String("")
-    if kind == TOK_KIND_TOKENIZER:
-        name = String("BpeTokenizer")
-        keys.append(String("ranks_file"))
-        values.append(_token(member_handle))
-    elif kind == TOK_KIND_TRAINED:
-        name = String("TrainedBpeVocabulary")
-        keys.append(String("tokens"))
-        values.append(_token(member_handle))
-    elif kind == TOK_KIND_CORPUS:
-        name = String("TokenizedCorpus")
-        keys.append(String("tokens_dir"))
-        values.append(_token(member_handle))
-        keys.append(String("vocabulary_path"))
-        values.append(_token(member_handle))
-    elif kind == TOK_KIND_BATCHES:
-        name = String("TokenBatches")
-        keys.append(String("tokens_dir"))
-        values.append(_token(member_handle))
-        keys.append(String("batch"))
-        values.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, String("")))
-        keys.append(String("length"))
-        values.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, String("")))
-    else:
+    function's new state; core/member_state_ops.mojo `member_state_output_mint` calls this for family 70): the slot
+    taken out of pending (`tok_member_adopt`, once), adopted as every family's member-made state is
+    (core/member_host_door.mojo `member_host_adopt`: no NEW, the estimator's record, this library's route for the kind
+    resolved once here), its record given the state's REAL parameters (`tok_real_params`; lane lm1b: the adoption
+    token a construction by name carried here before is gone, so get_params and a clone never see it), then minted into
+    the C state table: its handle. A refused adoption releases the pending slot. Once per state output."""
+    if kind < TOK_KIND_TOKENIZER or kind > TOK_KIND_BATCHES:
         tok_member_drop(member_handle)
         raise Error("RuntimeError: mojolearn core: an LM_TOKENIZER state output of kind " + String(kind))
+    # a handle that names no pending slot of this kind is refused here and left alone (it is not this output's)
+    var address = tok_member_adopt(member_handle, kind)
     try:
-        return _mint_named(name, keys, values)
+        var index = schema_find(tok_kind_name(kind))
+        if index < 0:
+            raise Error("RuntimeError: mojolearn core: no estimator named '" + tok_kind_name(kind)
+                + "' in this library's schema")
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        tok_real_params(address, keys, values)
+        var plan = member_route(TOK_FAMILY, kind, DEVICE_INSTALL, MEMBER_ROUTE_MODE_DEFAULT, -1)
+        var made = member_host_adopt(index, plan^, member_handle)
+        swap(made.record.keys, keys)  # swapped in, never a nested field moved out (AGENTS.md part 6)
+        swap(made.record.values, values)
+        var record = MemberSchemaRecord()
+        swap(record, made.record)
+        return member_state_mint(made.plan.copy(), made.state, record^)
     except error:
-        tok_member_drop(member_handle)
+        tok_member_drop(member_handle)  # a state member_host_adopt already freed is refused there and left alone
         raise error^
 
 
@@ -227,18 +201,45 @@ def _identity(handle: Int, made: Bool, mut sha: String) raises -> Int:
     return slot[].n_ranks + 1
 
 
+def _stored_schedule(handle: Int) raises -> String:
+    """A `model` given as a STATE (lane lm1b, after lane LM2): Python's `_expected_vocabulary` reads a trainer's STORED
+    data_schedule (never a getter: bindings/lm_corpus_public_native_door.mojo :493-511). A byte-LM trainer's state
+    (family LM_BYTE, kind 0: SmallByteLanguageModelTrainer, LanguageModelTrainer) answers it through its own export
+    block, the data_schedule attribute (training/byte_lm_member.mojo LM_B_SCHEDULE, FAMILY+16: its canonical JSON,
+    NUL-ended), read once; any other state stores none, which Python reads as None ("" here: no identity). Once per
+    call."""
+    var entry = member_state_find(handle)
+    if entry[].family != MEMBER_FAMILY_LM_BYTE or entry[].record.kind != 0:
+        return String("")
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.block = MEMBER_BLOCK_FAMILY + 16
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    var view = call.dst
+    var n = view.rows * view.cols if view.given() else 0
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data)
+    var end = 0
+    while end < n and Int(src[end]) != 0:  # small-loop(the schedule's JSON bytes, up to its NUL)
+        end += 1
+    return _text(view.data, end)
+
+
 def _require(model: String, have_model: Bool, handle: Int, made: Bool) raises:
-    """`_require_vocabulary` (:526-534): the record's expected identity first, then the tokenizer's."""
+    """`_require_vocabulary` (:526-534): the record's expected identity first (a record without one is refused before
+    the tokenizer is read, as Python's order is; lane lm1b: the tokenizer was read first), then the tokenizer's."""
     if not have_model:
         raise Error("TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule "
             + "dictionary")
     var doc = JsonDoc()
-    var raw = List[UInt8](capacity=model.byte_length())
-    var view = model.as_bytes()
-    for i in range(len(view)):  # small-loop(the record's JSON bytes, once per call)
-        raw.append(view[i])
-    var root = json_parse(doc, raw)
-    var expected = tok_expected_vocabulary(doc, root)
+    var expected = -1
+    if model.byte_length() > 0:
+        var raw = List[UInt8](capacity=model.byte_length())
+        var view = model.as_bytes()
+        for i in range(len(view)):  # small-loop(the record's JSON bytes, once per call)
+            raw.append(view[i])
+        var root = json_parse(doc, raw)
+        expected = tok_expected_vocabulary(doc, root)
+    if expected < 0:
+        tok_require_vocabulary(doc, expected, String(""), 0)  # refuses: the model carries no vocabulary identity
     var sha = String("")
     var n_vocab = _identity(handle, made, sha)
     tok_require_vocabulary(doc, expected, sha, n_vocab)
@@ -314,11 +315,11 @@ def _prepare(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int64, MutUnt
     if v.form != 0:
         _export(v, request)
     var prepared = corpus_prepare_run(request)
-    var keys: List[String] = ["tokens_dir", "vocabulary_path"]
-    var values = List[SchemaValue]()
-    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, prepared.tokens_dir.copy()))
-    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, prepared.ranks.copy()))
-    return _mint_named(String("TokenizedCorpus"), keys, values)
+    # lane lm1b: the corpus from what prepare read (no second manifest read), a CACHED one's token file hashed once
+    # here and the verdict carried to batches() (Python's N174: the C path hashed it again at batches()); adopted as
+    # every state output is, with its real parameters
+    var made = tok_corpus_prepared(prepared.tokens_dir, prepared.ranks, prepared.manifest.raw, prepared.cached)
+    return tok_state_mint(TOK_KIND_CORPUS, tok_member_pending(made^))
 
 
 # ---------------------------------------------------------------- the entry
@@ -334,10 +335,10 @@ def _run(operation: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int) raises -> 
     var model = _text(a[0], Int(p[0]))
     var have_model = a[0] != 0 and Int(p[0]) > 0
     if not have_model and Int(p[2]) != 0:
-        # a model given as a state (Python reads a trainer's stored data_schedule): its record travels as the JSON text
-        # its data_schedule / state_dict answers on the C path (lane LM1 RESULT, open doubt: LM2's trainer state)
-        raise Error("TypeError: mojolearn core C API: give the model's data_schedule (or checkpoint state) as its JSON "
-            + "text: a trainer's record is read through its data_schedule")
+        # a model given as a STATE (lane lm1b): a byte-LM trainer's stored data_schedule (`_stored_schedule`); a state
+        # that stores none has no identity, as Python's None
+        model = _stored_schedule(Int(p[2]))
+        have_model = True
     if operation == LM_CORPUS_REQUIRE:
         var handle = Int(p[5])
         if handle == 0:

@@ -113,6 +113,9 @@ from core.lm_corpus_prepare_run import (
 )
 from core.lm_batch_run import LmBatchRequest, lm_batch_dims, lm_batch_run
 from core.cluster_member_words import member_words_byte_slots
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
+)
 from tokenizer.encoding import GPT2_ENDOFTEXT, GPT2_PAT_STR, BpeTokenizer, string_bytes
 from tokenizer.impl.ranks import RankTable
 from tokenizer.impl.byte_unicode import codepoint_to_byte
@@ -1240,9 +1243,47 @@ def _map_file(path: String, size: Int) raises -> Int:
     return address
 
 
-def tok_batches_slot(directory: String, batch: Int, length: Int) raises -> TokSlot:
+def tok_corpus_prepared(tokens_dir: String, ranks: String, manifest_raw: List[UInt8], cached: Bool) raises -> TokSlot:
+    """The TokenizedCorpus lm_corpus.prepare answers (the door's `_prepare` PACK :198-213; lane lm1b): the paths and
+    the manifest prepare already read (no second read), and for a corpus found in the CACHE its token file mapped and
+    hashed ONCE here against the manifest (Python's N174 refusal words), the verdict kept on the corpus so batches()
+    does not hash the file again (`tok_batches_slot`). A corpus prepare just wrote is not hashed (its manifest was
+    written from the bytes it wrote), as in Python. Once per prepare."""
+    var slot = TokSlot()
+    slot.kind = TOK_KIND_CORPUS
+    slot.path_a = tokens_dir.copy()
+    slot.path_b = ranks.copy()
+    slot.manifest = manifest_raw.copy()
+    if not cached:
+        return slot^
+    var token_file = corpus_run_join(tokens_dir, "tokens.i32")
+    var size = corpus_run_file_size(token_file)
+    var address = _map_file(token_file, size)
+    var sha = String("")
+    try:
+        sha = sha256_hex_addr(address, size)
+    finally:
+        if address != 0:
+            _ = external_call["munmap", c_int](address, size)
+    var doc = JsonDoc()
+    var raw = manifest_raw.copy()
+    var root = json_parse(doc, raw)
+    var manifest = TokensManifest(doc^, root, raw^)
+    if sha != tokens_manifest_sha(manifest):
+        raise Error("ValueError: mojolearn: cached token hash differs from its manifest; remove the directory to rebuild")
+    slot.verified_file = token_file^
+    slot.verified_size = size
+    slot.verified_sha = sha^
+    return slot^
+
+
+def tok_batches_slot(directory: String, batch: Int, length: Int, verified_file: String, verified_size: Int,
+                     verified_sha: String) raises -> TokSlot:
     """TokenBatches(tokens_dir, batch, length) (`_batch_init` :252-290): the manifest once, the token file mapped and
-    hashed once against it (its length and SHA-256), the train range in tokens and the check that it holds a row."""
+    hashed once against it (its length and SHA-256), the train range in tokens and the check that it holds a row. A
+    verdict a cached prepare carried (`_batch_verified` :238-249: the same token file, the same size, the digest the
+    manifest just read pins) is taken instead of hashing the file again (lane lm1b: Python's N174; the C path hashed a
+    cached corpus's token file twice, once more here); anything else is hashed afresh."""
     var slot = TokSlot()
     slot.kind = TOK_KIND_BATCHES
     slot.path_a = corpus_run_normalize(directory)
@@ -1253,7 +1294,9 @@ def tok_batches_slot(directory: String, batch: Int, length: Int) raises -> TokSl
         raise Error("ValueError: mojolearn: token payload is not an int32 stream")
     var address = _map_file(token_file, size)
     try:
-        var sha = sha256_hex_addr(address, size)
+        var reuse = (verified_sha.byte_length() > 0 and verified_file == token_file and verified_size == size
+                     and verified_sha == tokens_manifest_sha(m))
+        var sha = verified_sha.copy() if reuse else sha256_hex_addr(address, size)
         tokens_manifest_payload(m, token_file, size, sha)
         var lo = 0
         var hi = 0
@@ -1318,7 +1361,8 @@ def _corpus_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     elif query == TOK_Q_CORPUS_BATCHES:
         # batches(batch, length) (`_batch_construct` :293-298): a TokenBatches over this corpus's token directory
         var o = _options(call)
-        var made = tok_batches_slot(slot[].path_a, Int(o.word(TOK_O_BATCH, 0.0)), Int(o.word(TOK_O_LENGTH, 0.0)))
+        var made = tok_batches_slot(slot[].path_a, Int(o.word(TOK_O_BATCH, 0.0)), Int(o.word(TOK_O_LENGTH, 0.0)),
+                                    slot[].verified_file, slot[].verified_size, slot[].verified_sha)
         var handle = _mint_pending(made^)
         slot[].state_out[0] = Int64(TOK_KIND_BATCHES)
         slot[].state_out[1] = Int64(handle)
@@ -1539,7 +1583,7 @@ def _new(call: _CallPtr) raises:
         var na = w.text_len(TOK_W_BATCHES_DIR)
         var a = w.text_at(TOK_BATCHES_WORDS, na)
         call[].state = _mint(tok_batches_slot(a, Int(w.word(TOK_W_BATCHES_BATCH, 0.0)),
-                                              Int(w.word(TOK_W_BATCHES_LENGTH, 0.0))))
+                                              Int(w.word(TOK_W_BATCHES_LENGTH, 0.0)), String(""), 0, String("")))
         return
     if kind == TOK_KIND_TRAINED:
         # TrainedBpeVocabulary(tokens, merges, stats) (lane lm1b: `_trained_init` :1065-1073 through the BYTES value;
@@ -1596,6 +1640,65 @@ def _token_tails(w: _Words, first: Int, n: Int, total: Int, mut arena: List[UInt
     if total > 0:
         unsafe_memcpy(dest=arena.unsafe_ptr(), src=_U8P(unsafe_from_address=w.address + 8 * (first + n)), count=total)
     return first + n + member_words_byte_slots(total)
+
+
+def tok_real_params(address: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
+    """THE REAL PARAMETERS of an adopted state (lane lm1b; tokenizer/corpus_entry.mojo `tok_state_mint`), what its
+    get_params answers and a clone is made from, read from the slot at `address`: a BpeTokenizer its rank file (None
+    when it was made from token bytes or the GPT-2 pair, as `from_token_bytes` / `from_files` construct it), a
+    TrainedBpeVocabulary its tokens (BYTES), merges (ARRAY m x 3, exact) and stats (JSON text), a TokenizedCorpus its
+    two paths, a TokenBatches its directory, batch and length. Once per state output; a vocabulary's lists are copied
+    once (Python's object holds the same lists)."""
+    var slot = _SlotPtr(unsafe_from_address=address)
+    var kind = slot[].kind
+    if kind == TOK_KIND_TOKENIZER:
+        keys.append(String("ranks_file"))
+        if slot[].form == TOK_FORM_RANKS:
+            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, slot[].source.copy()))
+        else:
+            values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    elif kind == TOK_KIND_TRAINED:
+        ref v = slot[].trained
+        var n = v.n_tokens()
+        var items = List[String](capacity=n)
+        var sizes = List[Int64](capacity=n)
+        var base = Int(v.arena.unsafe_ptr())
+        for id in range(n):  # driver-loop: over vocabulary entries, once per adopted vocabulary
+            items.append(String(StringSlice(unsafe_from_utf8=Span(ptr=_U8P(unsafe_from_address=base + v.offset[id]),
+                                                                  length=v.length[id]))))
+            sizes.append(Int64(v.length[id]))
+        var tokens = SchemaValue(SCHEMA_VALUE_BYTES, Float64(n), Int64(n), String(""))
+        tokens.texts = items^
+        tokens.exact = sizes^
+        keys.append(String("tokens"))
+        values.append(tokens^)
+        _trained_tables(slot)  # the merges with their new ids (given or 256 + k)
+        var numbers = List[Float64](capacity=len(slot[].merges))
+        for k in range(len(slot[].merges)):  # driver-loop: over the merges' words, once per adopted vocabulary
+            numbers.append(Float64(slot[].merges[k]))
+        var merges = SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, 3, List[String]())
+        merges.exact = slot[].merges.copy()
+        keys.append(String("merges"))
+        values.append(merges^)
+        _trained_stats(slot)
+        var stats = slot[].text_b.copy()
+        if len(stats) > 0:
+            _ = stats.pop()  # the TEXT block's NUL
+        keys.append(String("stats"))
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(StringSlice(unsafe_from_utf8=Span(stats)))))
+        _ = len(stats)
+    elif kind == TOK_KIND_CORPUS:
+        keys.append(String("tokens_dir"))
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, slot[].path_a.copy()))
+        keys.append(String("vocabulary_path"))
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, slot[].path_b.copy()))
+    elif kind == TOK_KIND_BATCHES:
+        keys.append(String("tokens_dir"))
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, slot[].path_a.copy()))
+        keys.append(String("batch"))
+        values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(slot[].batch), Int64(slot[].batch), String("")))
+        keys.append(String("length"))
+        values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(slot[].length), Int64(slot[].length), String("")))
 
 
 def tok_member_pending(var slot: TokSlot) raises -> Int:
