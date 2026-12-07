@@ -238,7 +238,7 @@ static void smoke_p3lm2(void) {
         unsigned char *bytes = (unsigned char *)malloc((size_t)size);
         OK(mojolearn_model_save(f1, s1, bytes, size, &size));
         int64_t lf = -1, ls = 0;
-        OK(mojolearn_model_load(bytes, size, -1, &lf, &ls));
+        OK(mojolearn_model_load(bytes, size, MOJOLEARN_DEVICE_DEFAULT, &lf, &ls));
         free(bytes);
         if (ls != 0) {
             char dl[65], tl[65];
