@@ -7,14 +7,18 @@ back bit for bit) and the model_shape refusals. The fault arm of the LM_BYTE fam
 Independent fixtures run on the host parallel pool (one task each). No GPU or Python imports.
 """
 from core.host_parallel import host_parallelize
-from core.native_json_value import JsonDoc, json_parse
+from core.native_json_value import JsonDoc, json_parse, json_parse_unique, json_count
+from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from training.byte_lm_trainer_core import ByteCoreData
 from training.byte_lm_checkpoint_codec import (
     ByteShape, byte_schedule_admit, byte_json_checkpoint_bytes, byte_json_checkpoint_read, byte_shape_of_doc,
 )
+from training.byte_lm_member import byte_lm_tensor_into
+from training.byte_lm_fn_entry import byte_lm_registry_json
 
-comptime CODEC_FIXTURES = 3
+# lane lm2b: 3 duplicate keys, 4 the registry function's JSON, 5 load_parameters' tensor copy
+comptime CODEC_FIXTURES = 6
 
 
 def require(ok: Bool, message: String) raises:
@@ -109,13 +113,88 @@ def check_model_shape() raises:
     require(refused, "a float dimension was not refused in the door's words")
 
 
+def check_duplicate_keys() raises:
+    """(lane lm2b) A key named twice is refused as the door refuses it: the JSON checkpoint at any depth (the door's
+    `native_json_parse_unique`), the data_schedule text (no Python dict holds it); `json_parse` keeps the last."""
+    var dup = _bytes(String("{\"payload\": {\"a\": 1, \"a\": 2}, \"payload_sha256\": \"x\", \"schema\": \"y\"}"))
+    var refused = False
+    try:
+        _ = byte_json_checkpoint_read(Int(dup.unsafe_ptr()), len(dup), GLOBAL_NUMERIC_MODE)
+    except error:
+        refused = String(error) == "ValueError: Byte-LM checkpoint is not valid bounded JSON"
+    _ = len(dup)
+    require(refused, "a checkpoint naming a key twice was not refused in the door's words")
+    refused = False
+    try:
+        _ = byte_schedule_admit(String("{\"corpus\": \"x\", \"corpus\": \"y\"}"), 8)
+    except error:
+        refused = String(error) == "ValueError: Byte-LM data_schedule must be a nonempty JSON object"
+    require(refused, "a schedule naming a key twice was not refused")
+    var doc = JsonDoc()
+    var root = json_parse(doc, _bytes(String("{\"a\": 1, \"a\": 2}")))
+    require(json_count(doc, root) == 1, "json_parse keeps one member per name")
+    var doc2 = JsonDoc()
+    refused = False
+    try:
+        _ = json_parse_unique(doc2, _bytes(String("[{\"b\": {\"c\": 1, \"c\": 1}}]")))
+    except error:
+        refused = String(error).startswith("JSON: duplicate object key at ")
+    require(refused, "json_parse_unique accepted a nested duplicate")
+
+
+def check_registry() raises:
+    """(lane lm2b) SmallByteLanguageModelTrainer.parameter_registry(shape) as the function's JSON: the door's
+    `_registry` records (name, shape, offset, size) of the light shape, json.dumps' default separators."""
+    var text = byte_lm_registry_json(_light())
+    var got = String(StringSlice(unsafe_from_utf8=Span(text)))
+    var want = String("[{\"name\": \"embed\", \"shape\": [8, 4], \"offset\": 0, \"size\": 32}, "
+                      + "{\"name\": \"block0.norm1_w\", \"shape\": [4], \"offset\": 32, \"size\": 4}, "
+                      + "{\"name\": \"block0.w_q\", \"shape\": [4, 4], \"offset\": 36, \"size\": 16}, ")
+    require(got.startswith(want), "registry JSON: " + got)
+    require(got.endswith("{\"name\": \"lm_head\", \"shape\": [8, 4], \"offset\": 136, \"size\": 32}]"),
+            "registry JSON tail")
+    _ = len(text)
+
+
+def check_named_tensor() raises:
+    """(lane lm2b) load_parameters' tensor copy (training/byte_lm_member.mojo `byte_lm_tensor_into`): a row-major and a
+    column-major 2 x 3 float32 tensor land in C order, an int32 one is cast exactly, a NaN is reported."""
+    var row: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    var column: List[Float32] = [1.0, 4.0, 2.0, 5.0, 3.0, 6.0]  # the same matrix stored column by column
+    var ints: List[Int32] = [1, 2, 3, 4, 5, 6]
+    var dims: List[Int] = [2, 3]
+    var out = List[Float32](length=6, fill=0.0)
+    var dst = Int(out.unsafe_ptr())
+    require(byte_lm_tensor_into(Int(row.unsafe_ptr()), dims, 0, 4, CAST_KIND_FLOAT, dst), "row-major finite")
+    for i in range(6):
+        require(out[i] == row[i], "row-major element " + String(i))
+    require(byte_lm_tensor_into(Int(column.unsafe_ptr()), dims, 256, 4, CAST_KIND_FLOAT, dst), "column-major finite")
+    for i in range(6):
+        require(out[i] == row[i], "column-major element " + String(i) + " = " + String(out[i]))
+    require(byte_lm_tensor_into(Int(ints.unsafe_ptr()), dims, 2, 4, CAST_KIND_SIGNED, dst), "int32 finite")
+    for i in range(6):
+        require(out[i] == row[i], "int32 element " + String(i))
+    row[4] = Float32(3.0e38) * Float32(10.0)  # +inf
+    require(not byte_lm_tensor_into(Int(row.unsafe_ptr()), dims, 0, 4, CAST_KIND_FLOAT, dst), "an infinity reported")
+    _ = len(row)
+    _ = len(column)
+    _ = len(ints)
+    _ = len(out)
+
+
 def check_fixture(fixture_id: Int) raises:
     if fixture_id == 0:
         check_schedule()
     elif fixture_id == 1:
         check_checkpoint()
-    else:
+    elif fixture_id == 2:
         check_model_shape()
+    elif fixture_id == 3:
+        check_duplicate_keys()
+    elif fixture_id == 4:
+        check_registry()
+    else:
+        check_named_tensor()
 
 
 def main() raises:

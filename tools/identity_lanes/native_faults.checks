@@ -685,6 +685,19 @@ checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.pa
 # C smoke: capi/tests/smoke_p3lm2.h's model file round trip (a doubled lr changes the continued step) and the core
 # verify's SmallByteLanguageModelTrainer lane (export_state's digest) both catch it
 training/checks/byte_lm_codec_check.mojo	training/sabotage/byte_lm_config_text_lr.patch
+# ---- lane lm2b (2026-12-07): the byte LM's parameter_registry function and its parameters as named tensors in C
+# lm2b-registry-offset: training/byte_lm_fn_entry.mojo:71 byte_lm_registry_json writes every tensor's offset one too
+# large (every column: the entry is one body); SmallByteLanguageModelTrainer.parameter_registry /
+# LanguageModelTrainer.parameter_registry
+# C smoke: function_conformance_lm2b.json's first case is the core verify's lane (its digest moves) and
+# capi/tests/smoke_p3lm2.h's registry-function check (offset of block0.norm1_w = 32) both catch it
+training/checks/byte_lm_codec_check.mojo	training/sabotage/lm2b_registry_offset.patch
+# lm2b-named-column-stride: training/byte_lm_member.mojo:1444 byte_lm_tensor_into reads a column-major tensor with the
+# wrong column step (every column); load_parameters of SmallByteLanguageModelTrainer / LanguageModelInference given a
+# column-major (R, Julia) tensor
+# C smoke: capi/tests/smoke_p3lm2.h's named-parameters part gives one column-major tensor and compares the digest with
+# the flat construction's (caught)
+training/checks/byte_lm_codec_check.mojo	training/sabotage/lm2b_named_column_stride.patch
 # ---- lane NN1 (2026-12-07): the session's per-operation admission in core (autograd/session_op_admit.mojo)
 # faults-nn1-linear-relu-code: autograd/session_op_admit.mojo:1700 session_eager maps linear's activation 'relu' to the
 # sigmoid code (2), so the first layer of the oracle network squashes instead of rectifying (both columns: admission is

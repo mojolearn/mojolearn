@@ -1,0 +1,12 @@
+diff --git a/training/byte_lm_fn_entry.mojo b/training/byte_lm_fn_entry.mojo
+--- a/training/byte_lm_fn_entry.mojo
++++ b/training/byte_lm_fn_entry.mojo
+@@ -68,7 +68,7 @@ def byte_lm_registry_json(shape: ByteShape) -> List[UInt8]:
+                 _put(out, ", ")
+             _put(out, String(shapes[i][k]))
+             count *= shapes[i][k]
+-        _put(out, "], \"offset\": " + String(offset) + ", \"size\": " + String(count) + "}")
++        _put(out, "], \"offset\": " + String(offset + 1) + ", \"size\": " + String(count) + "}")  # SABOTAGE lm2b
+         offset += count
+     _put(out, "]")
+     return out^

@@ -1422,7 +1422,7 @@ def _cast_kind(code: Int, mut item: Int) -> Int:
     return -1
 
 
-def _tensor_into(address: Int, dims: List[Int], word: Int, item: Int, kind: Int, dst: Int) raises -> Bool:
+def byte_lm_tensor_into(address: Int, dims: List[Int], word: Int, item: Int, kind: Int, dst: Int) raises -> Bool:
     """The tensor at `address` (extents `dims`, row-major, or column-major when `word` carries the layout bit and the
     rank is 2) as float32 into `dst`, C order, through the core's one admission cast (core/admitted_input.mojo
     `admitted_cast_f32`: split over the host's cores); True when every word written is finite."""
@@ -1478,7 +1478,7 @@ def byte_lm_trainer_load_parameters(state: Int, call: _CallPtr) raises:
         var count = _count(shapes[i])
         if count > 0 and block.data[j] == 0:
             raise Error("TypeError: " + what + " must be a float32 buffer")
-        if not _tensor_into(block.data[j], shapes[i], block.dtypes[j], 4, CAST_KIND_FLOAT, dest + offset * 4):
+        if not byte_lm_tensor_into(block.data[j], shapes[i], block.dtypes[j], 4, CAST_KIND_FLOAT, dest + offset * 4):
             raise Error("ValueError: " + what + " must be finite float32")
         offset += count
     c[].awaiting = False
@@ -1601,7 +1601,7 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
             var kind = _cast_kind(block.dtypes[j] & MEMBER_DTYPE_MASK, item)
             if kind < 0:
                 raise Error("TypeError: parameters must be a float array")
-            finite = _tensor_into(block.data[j], dims, block.dtypes[j], item, kind, dst)
+            finite = byte_lm_tensor_into(block.data[j], dims, block.dtypes[j], item, kind, dst)
         if not finite:
             raise Error("ValueError: " + names[i] + " must be finite")
         offset += count

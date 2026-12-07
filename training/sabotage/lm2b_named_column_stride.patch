@@ -1,0 +1,12 @@
+diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
+--- a/training/byte_lm_member.mojo
++++ b/training/byte_lm_member.mojo
+@@ -1441,7 +1441,7 @@ def byte_lm_tensor_into(address: Int, dims: List[Int], word: Int, item: Int, kin
+     var s1 = item
+     if (word & _COLUMN_MAJOR) != 0 and rank == 2:
+         s0 = item
+-        s1 = rows * item
++        s1 = item  # SABOTAGE lm2b: a column-major tensor read with the wrong column step
+     return admitted_cast_f32(address, s0, s1, rows, cols, item, kind, _F32P(unsafe_from_address=dst))
+
+
