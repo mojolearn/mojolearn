@@ -1778,7 +1778,12 @@ def conformance_entry(gen, f, cases=()):
             entry["refusal"] = None
     entry["unknown_keyword"] = "TypeError: %s() got an unexpected keyword argument 'bogus'" % f["name"]
     entry["data_outputs"] = [o["name"] for o in f["outputs"] if o["kind"] == "data" and not o.get("hidden")]
-    entry["twice"] = True
+    # lane AUDIT-ADAPTERS2 (lane fnfix's open doubt): a function that reads or writes PROCESS STATE (the schema's
+    # "process_state": set_numeric_profile answers the default it replaces; activity_begin / _end start and read one
+    # record) answers differently by definition when called twice, and a second call changes the process for every
+    # later case: such a function is called ONCE. Every adapter's replay reads this word (C: describe's
+    # MOJOLEARN_FUNCTION_PROCESS_STATE, capi/tests/function_smoke.c replay_case), so no template keeps its own list.
+    entry["twice"] = not f.get("process_state")
     return entry
 
 
