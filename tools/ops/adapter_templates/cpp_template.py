@@ -372,6 +372,8 @@ def cpp_method_reason(m):
     `method_form` then picks the form or leaves the method out with its reason."""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
+    if offer.call_form(m) == "admit":
+        return offer.method_reason(m)  # lane wire-gen (C59): Model::call_admit
     if any(i.get("scalar") for i in m["inputs"]):
         return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
             i["name"] for i in m["inputs"] if i.get("scalar"))
@@ -434,6 +436,8 @@ def method_form(e, m):
     leaves it out). Lane A3-CPP (ABI 10): result (a RESULT read by name: data-sized, several or text outputs, a FIT
     whose width is known after it), pair (two array outputs of known size), methods without X (call_named with x
     NULL), a transform's y (a label transformer's labels), a partial fit on labels with its `classes`."""
+    if offer.call_form(m) == "admit":
+        return "admit", None  # lane wire-gen (C59): Model::call_admit (admit_lines)
     op, form = m["op"], m["output"]["form"]
     try:
         call = offer.call_form(m)
@@ -723,11 +727,71 @@ def result_object_struct(cls, m, names):
     return lines, struct, reads
 
 
+def admit_lines(cls, m, name, shown_name):
+    """An admit method (lane wire-gen, C59; runtime Model::call_admit): its declared arrays as Input arguments (an
+    optional one may be an empty Input; a variadic list a std::vector<Input>; named arrays (name, Input) pairs), every
+    keyword in `keywords` (the core checks them in Python's order and words; a list of tensors is Value::tensors); the
+    result typed when the method has one output (a tensor id or int: std::int64_t; a new object: mojolearn::Estimator,
+    of the class named; a number: double; RESULT fields: Outputs), else AdmitResult."""
+    args, build, keys = [], [], "{}"
+    taken = {"keywords", "arrays_", "keys_", "r_", "method_"}
+    named = variadic = None
+    for a in m.get("arrays") or []:
+        arg = free_argument(cpp_name(a["name"], "array"), taken)
+        taken.add(arg)
+        if m.get("arrays_named"):
+            args.append("const std::vector<std::pair<std::string, Input>> &%s" % arg)
+            named = arg
+        elif a.get("variadic"):
+            args.append("const std::vector<Input> &%s" % arg)
+            variadic = arg
+        else:
+            args.append("const Input &%s%s" % (arg, " = Input()" if a.get("optional") else ""))
+            build.append(arg)
+    if named:
+        body = ["        std::vector<Input> arrays_;", "        std::vector<std::string> keys_;",
+                "        for (const auto &item : %s) {" % named, "            keys_.push_back(item.first);",
+                "            arrays_.push_back(item.second);", "        }"]
+        keys = "keys_"
+    else:
+        body = ["        std::vector<Input> arrays_{%s};" % ", ".join(build)]
+        if variadic:
+            body.append("        arrays_.insert(arrays_.end(), %s.begin(), %s.end());" % (variadic, variadic))
+    # (C++: an optional array keeps its default `= Input()` only when every later argument has one too)
+    args = [x.replace(" = Input()", "") if any(" = Input()" not in y for y in args[i + 1:]) else x
+            for i, x in enumerate(args)]
+    outs = m.get("outputs") or []
+    kinds = [o.get("kind") for o in outs]
+    # the method's description, asked of the core once per process (a function-local static: no lookup per call)
+    body = ["        static const detail::Method method_ = detail::method_of(python_class, %s);" % cstr(m["name"])] + body
+    call = "call_admit(method_, arrays_, %s, {%s}, keywords)" % (
+        keys if keys != "{}" else "std::vector<std::string>()", ", ".join(cstr(k) for k in kinds))
+    sig = ", ".join(args + ["const Keywords &keywords = Keywords()"])
+    doc = ["    /// %s: a typed core admission (its values checked by the core, in Python's order and words; every keyword "
+           "in `keywords`, a list of tensors as Value::tensors). Outputs: %s." % (
+               shown_name, ", ".join("%s (%s%s)" % (o.get("name"), o.get("kind"), (" " + o["kind_name"])
+                                                   if o.get("kind_name") else "") for o in outs) or "none")]
+    if not outs or set(kinds) <= {"none", "self"}:
+        return doc + ["    %s &%s(%s) {" % (cls, name, sig)] + body + ["        %s;" % call, "        return *this;", "    }"]
+    if len(outs) == 1 and kinds[0] in ("tensor", "int"):
+        return doc + ["    std::int64_t %s(%s) {" % (name, sig)] + body + ["        return %s.words[0];" % call, "    }"]
+    if len(outs) == 1 and kinds[0] == "scalar":
+        return doc + ["    double %s(%s) {" % (name, sig)] + body + ["        return %s.value;" % call, "    }"]
+    if len(outs) == 1 and kinds[0] == "state":
+        return doc + ["    mojolearn::Estimator %s(%s) {" % (name, sig)] + body + [
+            "        AdmitResult r_ = %s;" % call, "        return mojolearn::Estimator(std::move(r_.states[0]));", "    }"]
+    if kinds and set(kinds) <= {"tensors", "data"}:
+        return doc + ["    Outputs %s(%s) {" % (name, sig)] + body + ["        return %s.outputs;" % call, "    }"]
+    return doc + ["    AdmitResult %s(%s) {" % (name, sig)] + body + ["        return %s;" % call, "    }"]
+
+
 def method_lines(e, cls, m, form, names):
     """The C++ member functions of one offered method (claiming their names in the class scope)."""
     name = method_name(m)
     claim("class %s" % cls, names, name, "method %s" % m["name"])
     shown_name = offer.public_name(m)
+    if form == "admit":
+        return admit_lines(cls, m, name, shown_name)
     if form == "names":
         # ABI 11 (W2-GEN T-CR): get_feature_names_out, answered by the core (op MOJOLEARN_OP_NAMES, a RESULT's TEXT field
         # "names"); input_features: Value::texts({...}), a text, or None (not sent)
@@ -896,6 +960,15 @@ def attribute_form(a):
     if a.get("none"):
         # ABI 11 (W2-GEN T-CR): always Python's None: no C read; C++'s none
         return "none", None
+    if a.get("self"):
+        return "self", None  # misc-b W5: the estimator itself
+    if a.get("ragged_lengths"):
+        # lm1 G5: split by a lengths block the manifest names no reader of
+        return None, ("a list of byte strings split by a lengths block the manifest names no reader of: read its bytes "
+                      "with Model::attribute")
+    if a.get("text") in ("utf8", "json"):
+        # lm1 G2: a U8 attribute of UTF-8 text / a JSON document (the standard library has no JSON value: its text)
+        return "u8text", None
     if a.get("compose"):
         # Python's monitor_ object: a struct of attribute reads and parameter values
         return "compose", None
@@ -983,6 +1056,15 @@ def attribute_lines(cls, a, form, element, names):
         out.append("    bool %s() { return flag_attribute(%s); }" % (name, key))
     elif form == "bytes":
         out.append("    Matrix<std::uint8_t> %s() { return bytes_attribute(%s); }" % (name, key))
+    elif form == "self":
+        out.append("    /// The estimator itself (Python's attribute is the object).")
+        out.append("    %s &%s() noexcept { return *this; }" % (cls, name))
+    elif form == "u8text":
+        out.append("    /// %s (the core's bytes)." % ("A JSON document's text" if a.get("text") == "json" else "UTF-8 text"))
+        out.append("    std::string %s() {" % name)
+        out.append("        const Matrix<std::uint8_t> b = bytes_attribute(%s);" % key)
+        out.append("        return std::string(reinterpret_cast<const char *>(b.data()), b.size());")
+        out.append("    }")
     elif form == "integer":
         out.append("    std::int64_t %s() { return integer_attribute(%s); }" % (name, key))
     elif form == "number":
@@ -1043,7 +1125,8 @@ def class_lines(e, top, left_classes=None):
     grids = [p for p in e["params"] if reading(p) == "param_grid"]
     # W2-GEN T-CR: "construct_input": "data" (WaveletPacket(data, ...)): the constructor takes the data and fits it (the
     # manifest's fit, by its words); no fit is offered beside it
-    by_data = e.get("construct_input") == "data"
+    # (lane wire-gen: any construct_input name; BatchFeed's batches go to a fit that declares "arrays" as its array block)
+    by_data = bool(e.get("construct_input"))
     data_fit = None
     if by_data:
         data_fit = next((m for m, form in e["cpp_methods"] if m["name"] == "fit" and form == "fit"), None)
@@ -1079,7 +1162,10 @@ def class_lines(e, top, left_classes=None):
     for p in grids:
         field = field_name(p["name"], bool(e.get("kwargs")))  # (the Params field: params_struct's name rule)
         out.append("        if (params.%s) apply_grid(*params.%s);" % (field, field))
-    if by_data:
+    if by_data and data_fit.get("arrays"):
+        out.append("        call_admit(detail::method_of(python_class, %s), std::vector<Input>{data}, "
+                   "std::vector<std::string>(), {}, Keywords());" % cstr(data_fit["name"]))
+    elif by_data:
         out.append("        fit_with(%s, data, Input(), Input(), Keywords());" % method_literal(data_fit, "fit"))
     out.append("    }")
     # lane A3-CPP (ABI 10): the class's Python name (mojolearn::load<%s>(path)) and a model of a state the core minted
@@ -1104,6 +1190,37 @@ def class_lines(e, top, left_classes=None):
     out.append("    /// A model of a state the core made for the caller (clone<%s>(), mojolearn::load<%s>), of this class." % (
         cls, cls))
     out.append("    explicit %s(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }" % cls)
+    for ce, method in e.get("cpp_constructors") or []:
+        # lane wire-gen (C56): Python's classmethod constructor, made by the ENTRY's name (its own params and checks)
+        try:
+            ident = cpp_name(method, "constructor")
+            claim("class %s" % cls, names, ident, "constructor %s" % ce["name"])
+        except Refused as why:
+            out.append("    // LEFT: %s: %s" % (ce["name"], comment(why)))
+            continue
+        out.append("")
+        out.append("    /// Python's %s.%s(...): %s Its keywords (Python's names; the core checks them): %s." % (
+            cls, method, comment(ce.get("doc", "")), ", ".join(p["name"] for p in ce["params"]) or "none"))
+        out.append("    static %s %s(const Keywords &keywords = Keywords()) {" % (cls, ident))
+        out.append("        return %s(detail::made_by_name(%s, keywords));" % (cls, cstr(ce["name"])))
+        out.append("    }")
+    if e.get("construct_with"):
+        # nn3 (construct_with): made by name, then the named method takes the named arrays as its array block
+        na = next((p["name"] for p in e["params"] if p.get("reading") == "named_arrays"), "arrays")
+        out.append("")
+        out.append("    /// Makes it with %s (Python's dict of arrays by name, handed through %s); the core checks "
+                   "both, in Python's words (a refusal of the second frees the state)." % (na, e["construct_with"]))
+        out.append("    %s(const Params &params, const std::vector<std::pair<std::string, Input>> &%s) : Model(%s, "
+                   "params.pack()) {" % (cls, cpp_name(na, "parameter"), cstr(e["name"])))
+        out.append("        std::vector<Input> arrays_;")
+        out.append("        std::vector<std::string> keys_;")
+        out.append("        for (const auto &item : %s) {" % cpp_name(na, "parameter"))
+        out.append("            keys_.push_back(item.first);")
+        out.append("            arrays_.push_back(item.second);")
+        out.append("        }")
+        out.append("        call_admit(detail::method_of(python_class, %s), arrays_, keys_, {}, Keywords());" % cstr(
+            e["construct_with"]))
+        out.append("    }")
     # lane FIX-TEMPLATES: a method or attribute C++ cannot name or map is LEFT with its reason, never a raise
     for m, form in e["cpp_methods"]:
         if by_data and m is data_fit:
@@ -1148,7 +1265,18 @@ def estimators_hpp(manifest, top, left_classes=None):
             "static_assert(abi_version == MOJOLEARN_CORE_ABI_VERSION,",
             '              "estimators.hpp was generated for another C API version than capi/mojolearn_core.h");',
             "} // namespace generated", ""]
+    # lane wire-gen (C56): "<Class>.<method>" is the static member `<Class>::<method>(keywords)` (class_lines)
+    constructors = {}
+    for e in [x for x in estimators if offer.constructor_of(x)]:
+        cls_name, method = offer.constructor_of(e)
+        constructors.setdefault(cls_name, []).append((e, method))
+    estimators = [x for x in estimators if not offer.constructor_of(x)]
+    for cls_name in constructors:
+        if cls_name not in {x["name"] for x in estimators}:
+            for e, _ in constructors[cls_name]:
+                out.append("// LEFT: %s: its class %s has no C++ class in this file" % (e["name"], cls_name))
     for e in estimators:
+        e["cpp_constructors"] = constructors.get(e["name"], [])
         # lane FIX-TEMPLATES: a class C++ cannot name or map is LEFT with its reason (no conformance row), never a raise
         try:
             out += class_lines(e, top, left_classes)
@@ -1383,6 +1511,22 @@ def functions_hpp(manifest, top, scopes, left_functions=None):
             'regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");', "", "namespace mojolearn {"]
     if not offered:
         out.append("// (the manifest serves no function yet)")
+    # lane wire-gen (G0 "result_class"): Python's result class of a function's RESULT, an alias of Outputs (its fields by
+    # name; a part's fields at(part, field)), declared once per class in namespace mojolearn
+    classes = []
+    for f in offered:
+        rc = f.get("result_class")
+        if not isinstance(rc, dict) or rc.get("name") in classes:
+            continue
+        try:
+            ident = cpp_name(rc.get("name"), "result class")
+            claim("namespace mojolearn", top, ident, "the result class %s" % rc.get("name"))
+        except Refused as why:
+            out.append("// LEFT: the result class %s: %s" % (rc.get("name"), comment(why)))
+            continue
+        classes.append(rc["name"])
+        out += ["/// Python's %s: the outputs of %s by name." % (rc["name"], f["path"]),
+                "using %s = Outputs;" % ident]
     for f in offered:
         # lane FIX-TEMPLATES: a function C++ cannot name or map is LEFT with its reason (its conformance entry a skip),
         # never a raise

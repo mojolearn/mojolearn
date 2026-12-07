@@ -1113,6 +1113,30 @@ public:
     /// EXACT integers (MOJOLEARN_VALUE_INTEGERS, ABI 10 decision (c)): an int64 vector (cols 0) or a row-major matrix
     /// of `cols` columns; every bit kept (naive Bayes classes above 2^53, a GBDT's index lists, an int list Python
     /// checks by type).
+    /// Session tensor ids (lane wire-gen, C52: Python's list of tensors given to one parameter;
+    /// MOJOLEARN_VALUE_TENSORS: integers[i] the count, handles[i] the ids). One id alone is a plain int.
+    static Value tensors(std::vector<std::int64_t> ids) {
+        Value v;
+        v.kind_ = MOJOLEARN_VALUE_TENSORS;
+        v.integer_ = static_cast<std::int64_t>(ids.size());
+        v.handles_ = std::move(ids);
+        return v;
+    }
+
+    /// Byte strings that may hold NUL bytes (ABI 13, wire-core: MOJOLEARN_VALUE_BYTES 15; a vocabulary's tokens): the
+    /// items back to back in texts[i], their int64 lengths in handles[i], the count in integers[i].
+    static Value bytes(const std::vector<std::string> &items) {
+        Value v;
+        v.kind_ = 15;  // MOJOLEARN_VALUE_BYTES (ABI 13): a number until every build's header declares it
+        v.has_text_ = true;
+        v.integer_ = static_cast<std::int64_t>(items.size());
+        for (const std::string &s : items) {
+            v.text_ += s;
+            v.handles_.push_back(static_cast<std::int64_t>(s.size()));
+        }
+        return v;
+    }
+
     static Value integers(std::vector<std::int64_t> values, std::int64_t cols = 0) {
         if (cols < 0 || (cols > 0 && static_cast<std::int64_t>(values.size()) % cols != 0)) {
             throw Error("ValueError: mojolearn: an integers value of " + std::to_string(values.size()) +
@@ -1383,8 +1407,9 @@ public:
             tuples_.push_back(v.numbers_.empty() ? nullptr : v.numbers_.data());
         }
         kinds_.push_back(kind);
-        handles_.push_back(v.kind_ == MOJOLEARN_VALUE_ESTIMATOR_LIST && !v.handles_.empty() ? v.handles_.data()
-                                                                                             : nullptr);
+        // (an ESTIMATOR_LIST's handles; lane wire-gen: a TENSORS value's ids, a BYTES value's lengths, ABI 13)
+        handles_.push_back((v.kind_ == MOJOLEARN_VALUE_ESTIMATOR_LIST || v.kind_ == MOJOLEARN_VALUE_TENSORS ||
+                            v.kind_ == 15) && !v.handles_.empty() ? v.handles_.data() : nullptr);
         if (lend_) {
             // a nested model's lent buffers, borrowed by the outer state's clone of it (none for most values)
             for (const std::shared_ptr<const void> &held : v.nested_lent_) lent_.emplace_back(key, held);
@@ -1675,6 +1700,22 @@ struct Adopted {
     }
 };
 
+/// A state made by an estimator entry's NAME (lane wire-gen, C56: a named constructor "<Class>.<method>", its own
+/// params and checks) from `keywords`, owned: the class the core answers for it (mojolearn_estimator_class), which the
+/// generated class checks it is.
+inline Adopted made_by_name(const char *entry, const Keywords &keywords) {
+    check_library();
+    const Pack values = pack(keywords);
+    std::int64_t family = -1, state = 0;
+    check(mojolearn_estimator_new_with_handles(entry, values.size(), values.keys(), values.kinds(), values.numbers(),
+                                               values.integers(), values.texts(), values.tuples(), values.handles(),
+                                               &family, &state),
+          "estimator_new");
+    Adopted made(std::string(), family, state);  // owned now: a refusal below frees it
+    made.estimator = state_class(state);
+    return made;
+}
+
 /// The warnings a RESULT carries (ABI 11, mojolearn_result_notice: notice 0, 1, ... until *category answers -1; the
 /// text buffer protocol per notice), in the order Python raises them. A notice read never fails the call that made the
 /// RESULT: a refused read ends the list (the warnings read before it are kept), never thrown.
@@ -1879,6 +1920,18 @@ struct SavedModel {
     std::int64_t labels_count = 0;       // the number of labels
     std::vector<unsigned char> labels;   // classes_ as stored
     std::vector<unsigned char> file;     // the model file's bytes (the first form); empty in the block form
+};
+
+// ---- the admit call form (lane wire-gen, 2026-12-07; SCHEMA_READER_SPEC.md C52-C59, WIRE_WAVE1_CONTRACT.md A3) ------
+
+/// What one admit method call answers (a typed core admission: ops.Session, a block, a tokenizer): `words[k]` output
+/// k's int64 word (a tensor id, an int; a state's handle), `states[k]` output k's new state (the caller wraps it as its
+/// class, or drops it to free it), `outputs` the RESULT's fields (tensors and data outputs) by name, `value` a scalar.
+struct AdmitResult {
+    std::vector<std::int64_t> words;
+    std::vector<detail::Adopted> states;
+    Outputs outputs;
+    double value = std::numeric_limits<double>::quiet_NaN();
 };
 
 // ---- the model: one core state, owned ---------------------------------------------------------------------------------
@@ -2570,6 +2623,77 @@ protected:
     Outputs call_result(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords,
                         std::initializer_list<detail::Named> extra = {}) {
         return call_result(m, X, y, Input(), keywords, extra);
+    }
+
+    /// An ADMIT method (lane wire-gen, C59; ABI 13 A3): ONE mojolearn_member_call_named with no X, the keywords, the
+    /// array block (`arrays` in the declared order, a variadic list last; an absent optional array an empty Input;
+    /// `keys` the caller's names for a named block, else empty), one int64 dst per output of kind "tensor" / "int" and an
+    /// int64 pair per "state" (family, handle: adopted here, its class read once), a RESULT for "tensors" / "data", the
+    /// call's value for "scalar". The arrays are borrowed for the call (no copy).
+    AdmitResult call_admit(const detail::Method &m, const std::vector<Input> &arrays,
+                           const std::vector<std::string> &keys, std::initializer_list<const char *> kinds,
+                           const Keywords &keywords, std::initializer_list<detail::Named> extra = {}) {
+        require();
+        const std::size_t n = arrays.size();
+        std::vector<const void *> ptrs(n);
+        std::vector<std::int64_t> ranks(n), dtypes(n);
+        std::vector<const std::int64_t *> shapes(n);
+        for (std::size_t k = 0; k < n; ++k) {
+            ptrs[k] = arrays[k].present() ? arrays[k].data() : nullptr;
+            ranks[k] = arrays[k].rank();
+            dtypes[k] = arrays[k].present() ? arrays[k].dtype() : MOJOLEARN_DTYPE_F32;
+            shapes[k] = arrays[k].shape();
+        }
+        std::vector<const char *> key_ptrs;
+        for (const std::string &k : keys) key_ptrs.push_back(k.c_str());
+        const std::vector<const char *> kind(kinds);
+        const std::size_t nd = kind.size();
+        std::vector<std::array<std::int64_t, 2>> words(nd, std::array<std::int64_t, 2>{0, 0});
+        std::vector<void *> dsts(nd, nullptr);
+        std::vector<std::int64_t> dranks(nd, 0), ddtypes(nd, MOJOLEARN_DTYPE_I64);
+        std::vector<const std::int64_t *> dshapes(nd, nullptr);
+        static const std::int64_t one[1] = {1};
+        static const std::int64_t two[1] = {2};
+        for (std::size_t k = 0; k < nd; ++k) {
+            const std::string w(kind[k]);
+            if (w == "tensor" || w == "int" || w == "state") {
+                dsts[k] = words[k].data();
+                dranks[k] = 1;
+                dshapes[k] = w == "state" ? two : one;
+            }
+        }
+        AdmitResult out;
+        {
+            const std::unique_lock<std::mutex> lock = serial();
+            const detail::Pack kw = detail::pack(keywords, extra);
+            detail::ResultGuard kept;
+            detail::check(mojolearn_member_call_named(
+                              family_, state_, m.op, nullptr, 0, 0, MOJOLEARN_DTYPE_F32, nullptr, 0, 0,
+                              MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
+                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
+                              static_cast<std::int64_t>(n), key_ptrs.empty() ? nullptr : key_ptrs.data(),
+                              n ? ptrs.data() : nullptr, n ? ranks.data() : nullptr, n ? shapes.data() : nullptr,
+                              n ? dtypes.data() : nullptr, static_cast<std::int64_t>(nd), nd ? dsts.data() : nullptr,
+                              nd ? dranks.data() : nullptr, nd ? dshapes.data() : nullptr,
+                              nd ? ddtypes.data() : nullptr, detail::query_flags(m), &out.value, &kept.handle),
+                          "call");
+            out.outputs = detail::read_result(kept.handle);
+        }
+        out.words.resize(nd, 0);
+        out.states.resize(nd);
+        for (std::size_t k = 0; k < nd; ++k) {
+            if (std::string(kind[k]) == "state") {
+                out.words[k] = words[k][1];
+                if (words[k][1] != 0) {
+                    out.states[k] = detail::Adopted(std::string(), words[k][0], words[k][1]);
+                    out.states[k].estimator = detail::state_class(words[k][1]);
+                }
+            } else {
+                out.words[k] = words[k][0];
+            }
+        }
+        detail::report(out.outputs.warnings());
+        return out;
     }
 
     /// The same with the method's sample_weight `w` (lane AUDIT-W2-GEN: mojolearn_member_call_named takes weights as
