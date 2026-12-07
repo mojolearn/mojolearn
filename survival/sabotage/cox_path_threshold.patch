@@ -1,0 +1,12 @@
+diff --git a/survival/cox_path.mojo b/survival/cox_path.mojo
+--- a/survival/cox_path.mojo
++++ b/survival/cox_path.mojo
+@@ -113,7 +113,7 @@
+ @always_inline
+ def coxnet_soft_threshold(z: Float64, t: Float64) -> Float64:
+     """soft_threshold.h: sign(z) (|z| - t) when that is positive and not within COXNET_ZERO of 0, else exactly 0."""
+-    var v = abs(z) - t
++    var v = abs(z) - t - t  # SABOTAGE faults-survival-cox-path-threshold (lane faults, 2026-12-06): the L1 shrinkage applied twice in the coordinate step, both columns (cox_elastic_net_path)
+     if v > COXNET_ZERO:
+         return v if z > 0.0 else -v
+     return 0.0

@@ -1,0 +1,12 @@
+diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
+--- a/ecg/qrs_body.mojo
++++ b/ecg/qrs_body.mojo
+@@ -564,7 +564,7 @@
+     if k < 1:
+         dst[line] = D64_ZERO
+         return
+-    var hr = ddiv(dfrom_int(60), ddiv(s, dfrom_int(k)))
++    var hr = ddiv(dfrom_int(60), ddiv(s, dfrom_int(k + 1)))  # SABOTAGE faults-ecg-mean-hr-count (lane faults, 2026-12-06): the mean RR divides by one interval too many, both columns (calc_mean_hr)
+     if not seconds:
+         hr = dmul(hr, fs)
+     dst[line] = hr

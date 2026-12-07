@@ -1,0 +1,12 @@
+diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
+--- a/ecg/qrs_body.mojo
++++ b/ecg/qrs_body.mojo
+@@ -531,7 +531,7 @@
+         dst[q] = D64_NAN
+     var k = 0
+     for q in range(1, n_beats):  # successive beats, in order
+-        var v = dfrom_int(Int(row[q]) - Int(row[q - 1]))
++        var v = dfrom_int(Int(row[q]) - Int(row[q - 1]) + 1)  # SABOTAGE faults-ecg-rr-interval (lane faults, 2026-12-06): every RR interval one sample long, both columns (calc_rr)
+         if seconds:
+             v = ddiv(v, fs)
+         if has_min and not dgt(v, min_rr):
