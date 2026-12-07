@@ -1,0 +1,1889 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE NEURAL SESSION AS A MEMBER: family 62 NN_SESSION (lane NN1, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md
+sections 1, 3, 4.1, 5, 6, 8, 10, 12; the schema core/schema/nn_session.json; the route row
+core/member_route_rows_nn1.mojo). One entry, `session_member_v2`, named directly by the C library's route row.
+
+KINDS: 0 ops.Session, 1 ops.BatchSource, 2 ImportedProgram, 3 GraphIR, 4 ops.Program (a Program is a state of its
+own, holding its session: NN_SURFACE 3.3 lists "a Program its session" among the held states; its Python methods
+are its own, as `p.run(X)`, so the C form keeps that shape: AGENTS.md "Parameters are what people expect"). The
+kind is NEW word 0 (core/schema/nn_session.json "words").
+
+THE CALLS. Every method is MEMBER_OP_PREDICT with MEMBER_FAMILY_QUERY and `call.block` = the method's query (the
+door's frontend code, autograd/autograd_ops_frontend_run.mojo `_SOP_*`, for a Session method; SESSION_Q_* below for
+Program and BatchSource methods); its values arrive as the reader's FINALS (`call.values`, grammar C59), its arrays
+as the C caller's array block (`call.arrays` ..., C54), its outputs go to the dst block, the RESULT list and
+`call.value` (C55; autograd/session_op_admit.mojo `SessionSink`). A "state" output (`capture`, `load_program`,
+`load_training`) writes its member handle and kind to `call.out_state` / `call.out_state_kind`: the C library wraps it
+into a state of this family and holds the calling session for it (C53 keep; WIRING in the lane's RESULT).
+
+ONE BODY. Every method runs the session entry the Python door runs (autograd/ops_api.mojo `OpsSession`, the program
+entries of autograd/program_entries.mojo, autograd/program_control.mojo, autograd/program_control_grad.mojo, the
+checkpoints of autograd/model_checkpoint.mojo, autograd/program_training_checkpoint.mojo, autograd/control_checkpoint.mojo,
+autograd/program_save.mojo, the batch source of autograd/batch_source.mojo); the door's UNPACK and PACK are moved here
+over typed values (their file:line beside each branch). Bits: the same kernels in the same order as the Python door:
+a C call and a Python call of one operation give the same bits on one column; nothing here changes a kernel.
+
+THE STATE STORE: a process-wide store of fixed chunks (the seqmc/seqmc_member.mojo form), one slot by name. A
+Session slot holds the session's id and its `OpsSession` ADDRESS, resolved once at NEW (no session-table lookup per
+call: the door's `ops_session` takes the store lock and scans the open sessions on every operation), and the three
+SCRATCH lists of the eager operations (cleared per call, capacity kept). A Program slot holds its session's member
+handle and its program id; a BatchSource slot its typed words (`BatchSourceSpec`) and the opened source kept across
+fits (the Python handle's `_owner`).
+
+THE COLUMN: one library per column (core/member_route_rule.mojo MEMBER_ROUTE_COLUMN_HOST): the CPU library runs the
+sessions on `HostExec` (executor kind OPS_HOST), a GPU library on `DeviceExec` (OPS_DEVICE), the same pairs the Python
+images open (sequence/model_host_dispatch.mojo:82, sequence/model_device_dispatch.mojo:147). Only the column's pair
+is instantiated (`comptime if`): the CPU library compiles no device call.
+
+SECOND BINARY: the sessions live in autograd/ops_api.mojo's process-wide store (`MojolearnAutogradOpsSessions*V2`,
+shared by name with a Python image loaded in the same process); a C session is reached only through this member's
+store (the C ABI has no way to name a Python session id), so neither binary ever closes the other's session. This
+store (`MojolearnNnSessionMemberStoreV1`) is reached only from the C library.
+
+THE GIL / THREADS: MEMBER_GIL_DOOR: the session is not thread-safe (as in Python): the C library serializes calls
+under its process-wide adapter lock (capi/mojolearn_core.h THREADS).
+
+SERIAL BY NATURE: the store's bookkeeping and one call's admission; the operations are the session's.
+"""
+from std.sys.info import size_of
+from std.memory import UnsafePointer, bitcast
+from core.member_abi import (
+    MemberCall, member_call_from_spans, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT,
+    MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_GIL_DOOR, MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_I64,
+    MEMBER_DTYPE_MASK, member_unsupported,
+)
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_state_table import member_state_find
+from core.member_schema_types import SchemaValue
+from core.member_schema_table import SCHEMA_PACKAGE_VERSION
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.cluster_member_words import member_words_take_text
+from core.result_store import ResultArray
+from core.cast_in import CastIn
+from core.native_json_value import (
+    JsonDoc, json_add_null, json_add_bool, json_add_int, json_add_float, json_add_string, json_add_array,
+    json_add_object, json_push, json_put, json_write, json_parse, json_member, json_kind, json_count, json_item,
+    json_string, json_truthy, json_number_int, JSON_NULL, JSON_STRING, JSON_ARRAY, JSON_OBJECT, JSON_NUMBER,
+)
+from sequence.exec_trait import Exec
+from sequence.exec import HostExec
+from sequence.exec_device import DeviceExec
+from sequence.ops import FP
+from autograd.rankn import ShapeN
+from autograd.ops_api import (
+    OpsSession, ops_session_open, ops_session_close, ops_session, OPS_HOST, OPS_DEVICE,
+)
+from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape, shape_text
+from autograd.program_io import ProgramInput, HostArray
+from autograd.program_entries import (
+    program_execute_prepare, program_execute_run, program_fit_parameters, program_fit_native, program_fit_extras,
+    program_fit_source,
+)
+from autograd.program_runtime import FitExtras
+from autograd.autograd_program_run import program_fit_loss_kind
+from autograd.autograd_program_control_run import control_state_view
+from autograd.program_control import control_prepare, control_run
+from autograd.program_control_grad import control_vjp_prepare, control_vjp_forward, control_vjp_finish, control_vjp_abort
+from autograd.program_optimize import program_optimize
+from autograd.program_tools import program_op_name
+from autograd.program_save import program_save_verified
+from autograd.program_training_checkpoint import program_training_save, program_training_load
+from autograd.control_checkpoint import control_save
+from autograd.model_checkpoint import ops_save_state, ops_load_state, ops_load_program
+from autograd.gradient_diagnostics import gradient_report, ValueSummary
+from autograd.profile import ag_profile_report, ag_profile_reset
+from autograd.session_input_run import session_input_tensor
+from autograd.optimizer_requests import OpsOptimizerRequest, OpsOptimizerExtras, OpsOptimizerRestoreRequest, ops_optimizer_codes
+from autograd.nn_scan_frontend import session_scan
+from autograd.nn_ckpt_frontend import session_checkpoint
+from autograd.nn_gradcheck import GradcheckResult, gradcheck_inputs
+from autograd.ops_block_frontend import (
+    SESSION_ATTENTION_MIN_PIECES, SESSION_ATTENTION_GATE, session_mamba_code, session_attention_ints,
+    session_attention_option_words, session_block_create, session_block_step, session_lm_rows, session_lm_pick,
+    session_lm_alive, session_rnn, session_rnn_state, session_projected_lstm,
+)
+from autograd.block_step_ops import OPS_ATTN_STEP
+from autograd.batch_source import (
+    BatchSource, BatchSourceSpec, BATCH_SOURCE_FORMAT, BS_FIELD_TARGETS, batch_source_open, batch_source_field,
+    batch_source_field_name, batch_source_seal, ProgramTrainingSource, program_training_source_refuse,
+    batch_source_part_of,
+)
+from sequence.ops import CELL_LSTM, CELL_GRU, CELL_RNN_TANH
+from autograd.autograd_ops_frontend_run import (
+    _append, _SOP_CLOSE, _SOP_RESET, _SOP_FREE, _SOP_GRADIENT_REPORT, _SOP_EXECUTION_PROFILE_BEGIN,
+    _SOP_EXECUTION_PROFILE_END, _SOP_PROFILE_RESET, _SOP_PROFILE_REPORT, _SOP_TENSOR, _SOP_IDS, _SOP_STATE,
+    _SOP_SHAPE, _SOP_NUMPY, _SOP_GRAD, _SOP_SCALAR, _SOP_BACKWARD, _SOP_GRAD_TENSOR, _SOP_VJP, _SOP_HVP, _SOP_JVP,
+    _SOP_CAPTURE, _SOP_PROGRAM_RUN, _SOP_SCAN, _SOP_CHECKPOINT, _SOP_LOAD_PROGRAM, _SOP_SAVE_STATE, _SOP_LOAD_STATE,
+    _SOP_LOAD_TRAINING, _SOP_ZERO_GRAD, _SOP_OPTIMIZER, _SOP_STEP, _SOP_SCHEDULER_STEP, _SOP_LEARNING_RATE,
+    _SOP_OPTIMIZER_STATE, _SOP_LOAD_OPTIMIZER_STATE, _SOP_PG_LEARNING_RATES, _SOP_MAMBA_BLOCK, _SOP_ATTENTION_BLOCK,
+    _SOP_MAMBA_STEP, _SOP_ATTENTION_STEP, _SOP_LSTM, _SOP_GRU, _SOP_RNN, _SOP_LM_ROWS, _SOP_LM_PICK, _SOP_LM_ALIVE,
+    _SOP_CUSTOM_OP, _SOP_CUSTOM, _SOP_EMBEDDING, _SOP_TAKE, _SOP_GRADCHECK,
+)
+from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, session_eager, session_h
+
+#: The family number (core/member_families.mojo MEMBER_FAMILY_NN_SESSION, written by the wiring lane; the same value).
+comptime SESSION_FAMILY = 62
+comptime SESSION_KIND_SESSION = 0
+comptime SESSION_KIND_BATCH_SOURCE = 1
+comptime SESSION_KIND_IMPORTED = 2
+comptime SESSION_KIND_GRAPH = 3
+comptime SESSION_KIND_PROGRAM = 4
+
+# The queries of the Program and BatchSource methods (core/schema/nn_session.json), clear of the door's _SOP_* codes
+# (1 .. 1439): one number per Python method.
+comptime SESSION_Q_PROGRAM_RUN = 2000
+comptime SESSION_Q_PROGRAM_INSPECT = 2001
+comptime SESSION_Q_PROGRAM_PROFILE = 2002
+comptime SESSION_Q_PROGRAM_RUN_IF = 2003
+comptime SESSION_Q_PROGRAM_RUN_DYNAMIC = 2004
+comptime SESSION_Q_PROGRAM_VJP_IF = 2005
+comptime SESSION_Q_PROGRAM_VJP_WHILE = 2006
+comptime SESSION_Q_PROGRAM_WHILE_LOOP = 2007
+comptime SESSION_Q_PROGRAM_DECODE = 2008
+comptime SESSION_Q_PROGRAM_FIT = 2009
+comptime SESSION_Q_PROGRAM_FIT_IF = 2010
+comptime SESSION_Q_PROGRAM_SAVE_CONTROL = 2011
+comptime SESSION_Q_PROGRAM_SAVE_TRAINING = 2012
+comptime SESSION_Q_PROGRAM_SAVE = 2013
+comptime SESSION_Q_PROGRAM_FREE = 2014
+comptime SESSION_Q_SOURCE_STATE_DICT = 2100
+comptime SESSION_Q_SOURCE_LOAD_STATE_DICT = 2101
+comptime SESSION_Q_SOURCE_NEXT_RECORDS = 2102
+comptime SESSION_Q_SOURCE_SEAL = 2103
+
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+comptime _F64P = UnsafePointer[Float64, MutUntrackedOrigin]
+comptime _F32P = UnsafePointer[Float32, MutUntrackedOrigin]
+comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
+comptime _IP = UnsafePointer[Int, MutUntrackedOrigin]
+
+
+struct SessionSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var kind: Int
+    # Session (kind 0): the session's id and OpsSession address (0: closed), its record flag, the scratch lists
+    var sid: Int
+    var addr: Int
+    var record: Bool
+    var hs: List[Int]
+    var ints: List[Int]
+    var fs: List[Float32]
+    # Program / ImportedProgram (kinds 4, 2): the owning session's member handle and the program id (0: freed);
+    # the last fit's curve, epochs run, branch counts and validation curve (the Python attributes)
+    var owner: Int
+    var pid: Int
+    var loss_curve: List[Float64]
+    var n_iter: Int
+    var branch_true: Int
+    var branch_false: Int
+    var has_branches: Bool
+    var validation_curve: List[Float64]
+    var has_validation: Bool
+    var fitted: Bool
+    # BatchSource (kind 1): its words, its opened figures and the opened source kept across fits (0: none)
+    var spec: BatchSourceSpec
+    var n_records: Int
+    var n_batches: Int
+    var n_features: Int
+    var max_length: Int
+    var target_width: Int
+    var src: Int
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.kind = 0
+        self.sid = 0
+        self.addr = 0
+        self.record = False
+        self.hs = List[Int]()
+        self.ints = List[Int]()
+        self.fs = List[Float32]()
+        self.owner = 0
+        self.pid = 0
+        self.loss_curve = List[Float64]()
+        self.n_iter = 0
+        self.branch_true = 0
+        self.branch_false = 0
+        self.has_branches = False
+        self.validation_curve = List[Float64]()
+        self.has_validation = False
+        self.fitted = False
+        self.spec = BatchSourceSpec()
+        self.n_records = 0
+        self.n_batches = 0
+        self.n_features = 0
+        self.max_length = 0
+        self.target_width = 0
+        self.src = 0
+
+
+struct SessionMemberStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[SessionSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[SessionSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+comptime _STORE = SharedSlot[SessionMemberStore, "MojolearnNnSessionMemberStoreV1", 2]
+comptime _SlotPtr = MutPointer[SessionSlot, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SessionSlot]()
+
+
+def _mint(var value: SessionSlot) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live neural session member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[SessionSlot](length=_CHUNK, fill=SessionSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
+        var generation = slot[].generation + 1
+        slot[] = value^
+        slot[].generation = generation
+        slot[].live = True
+        return generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    """The slot address of a live handle (a released, foreign or made-up handle is refused)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("ValueError: this neural session state was released or never created")
+        var address = _slot_address(index)
+        var slot = _SlotPtr(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("ValueError: this neural session state was released or never created")
+        if release:
+            var generation = slot[].generation
+            slot[] = SessionSlot()
+            slot[].generation = generation
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _class_name(kind: Int) -> String:
+    if kind == SESSION_KIND_SESSION:
+        return "Session"
+    if kind == SESSION_KIND_BATCH_SOURCE:
+        return "BatchSource"
+    if kind == SESSION_KIND_IMPORTED:
+        return "ImportedProgram"
+    if kind == SESSION_KIND_GRAPH:
+        return "GraphIR"
+    return "Program"
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def _session_ptr[E: Exec & Movable & Deinitable](slot: _SlotPtr) raises -> UnsafePointer[OpsSession[E], MutUntrackedOrigin]:
+    """The open session of a Session slot (the door's "this session is closed" when closed)."""
+    if slot[].addr == 0:
+        raise Error("ValueError: this session is closed")
+    return UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=slot[].addr)
+
+
+def _owner_slot(program: _SlotPtr) raises -> _SlotPtr:
+    """A Program's session slot (refused in the door's words when the session is gone or closed)."""
+    if program[].pid == 0:
+        raise Error("ValueError: this Program was freed")
+    var owner = _SlotPtr(unsafe_from_address=_lookup(program[].owner, False))
+    if owner[].addr == 0:
+        raise Error("ValueError: this session is closed")
+    return owner
+
+
+def _program_of_handle(handle: Int, what: String) raises -> _SlotPtr:
+    """The Program slot a C state handle names (an ESTIMATOR value: `scan`'s cell, `custom_op`'s programs, a
+    condition): resolved through the C state table once per call, then this store (no lock of the C table)."""
+    if handle == 0:
+        raise Error("TypeError: " + what + " must be a Program")
+    var entry = member_state_find(handle)
+    if entry[].family != SESSION_FAMILY:
+        raise Error("TypeError: " + what + " must be a Program")
+    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    if slot[].kind != SESSION_KIND_PROGRAM and slot[].kind != SESSION_KIND_IMPORTED:
+        raise Error("TypeError: " + what + " must be a Program")
+    if slot[].pid == 0:
+        raise Error("ValueError: " + what + ": the Program was freed")
+    return slot
+
+
+def _source_of_handle(handle: Int, what: String) raises -> _SlotPtr:
+    """The BatchSource slot a C state handle names (`source=`)."""
+    var entry = member_state_find(handle)
+    if entry[].family != SESSION_FAMILY:
+        raise Error("TypeError: " + what + " takes a mojolearn.ops.BatchSource")
+    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    if slot[].kind != SESSION_KIND_BATCH_SOURCE:
+        raise Error("TypeError: " + what + " takes a mojolearn.ops.BatchSource")
+    return slot
+
+
+def _f32_bytes(values: List[Float32]) -> List[UInt8]:
+    var data = List[UInt8](length=4 * len(values), fill=0)
+    var dst = _F32P(unsafe_from_address=Int(data.unsafe_ptr()))
+    for j in range(len(values)):  # parallel-exempt: one copy of an output already on the host (PACK), as host_array_py's memcpy
+        dst[j] = values[j]
+    return data^
+
+
+def _shape_field(var name: String, sh: ShapeN, var data: List[UInt8], dtype: Int) -> ResultArray:
+    """A RESULT field of `sh`'s rank and extents (a rank-0 tensor: one value)."""
+    var rank = sh.ndim
+    var rows = sh.d[0] if rank > 0 else 1
+    var cols = 0
+    if rank == 2:
+        cols = sh.d[1]
+    elif rank > 2:
+        cols = sh.count() // rows if rows > 0 else 0
+    var field = ResultArray(name^, dtype, rank, rows, cols, data^)
+    if rank > 2:
+        for a in range(rank):  # small-loop(rank: at most eight axes): shape metadata
+            field.shape.append(sh.d[a])
+    return field^
+
+
+def _host_field(var name: String, h: HostArray) -> ResultArray:
+    """One host result (a program output, a gradient) as a float32 RESULT field of its shape."""
+    return _shape_field(name^, h.shape, _f32_bytes(h.data), MEMBER_F32)
+
+
+def _program_inputs(p: OpsProgram, arrays: SessionArrays, first: Int, count: Int, dynamic: Bool,
+                    variable_rank: Bool = False) raises -> List[ProgramInput]:
+    """`program_inputs` (bindings/autograd_program_pyapi_door.mojo:254) over the array block: `count` arrays from
+    array `first`, one per program input, each of its input's kind and captured shape (rank when `dynamic`)."""
+    if count != p.n_in:
+        raise Error("ValueError: this program takes " + String(p.n_in) + " input arrays, got " + String(count))
+    var out = List[ProgramInput](capacity=count)
+    for k in range(p.n_in):  # driver-loop: over input descriptors, owners retained through replay
+        var made = arrays.input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS)
+        var sh = made[1]
+        if (dynamic and not variable_rank and sh.ndim != p.in_shapes[k].ndim) or (
+                not dynamic and not same_shape(sh, p.in_shapes[k])):
+            raise Error("ValueError: input " + String(k) + " must keep its captured "
+                        + ("rank" if dynamic else "shape") + " " + shape_text(p.in_shapes[k])
+                        + "; got " + shape_text(sh))
+        out.append(ProgramInput(made[0], sh, List[Float64](), List[Int64]()))
+    return out^
+
+
+def _download_into[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], h: Int, gradient: Bool, sink: SessionSink,
+) raises:
+    """`numpy(h)` / `grad(h)` (ops door:914): into the caller's dst 0 when it gave one (float32, the tensor's
+    element count: one download, no copy, as the door's uninitialized ndarray), else a RESULT field `array`."""
+    var sh = s.shape_nd(h)
+    var at = sink.dst(0)
+    if at != 0 and (sink.dst_dtype(0) & MEMBER_DTYPE_MASK) == MEMBER_F32:
+        if gradient:
+            s.gradient_into(h, FP(unsafe_from_address=at))
+        else:
+            s.download(h, FP(unsafe_from_address=at))
+        return
+    var data = List[UInt8](length=4 * sh.count(), fill=0)
+    if gradient:
+        s.gradient_into(h, FP(unsafe_from_address=Int(data.unsafe_ptr())))
+    else:
+        s.download(h, FP(unsafe_from_address=Int(data.unsafe_ptr())))
+    sink.put_field(_shape_field("array", sh, data^, MEMBER_F32))
+
+
+def _json_text(doc: JsonDoc, root: Int) raises -> String:
+    var bytes = List[UInt8]()
+    json_write(doc, root, bytes)
+    return String(from_utf8=Span(bytes))
+
+
+def _summary(mut doc: JsonDoc, v: ValueSummary) -> Int:
+    """bindings/autograd_gradient_diagnostics_pyapi_pack.mojo `_summary_dict`."""
+    var d = json_add_object(doc)
+    json_put(doc, d, "has_nan", json_add_bool(doc, v.has_nan))
+    json_put(doc, d, "has_infinity", json_add_bool(doc, v.has_infinity))
+    json_put(doc, d, "has_zero", json_add_bool(doc, v.has_zero))
+    json_put(doc, d, "all_zero", json_add_bool(doc, v.all_zero))
+    json_put(doc, d, "squared_l2_float32", json_add_float(doc, Float64(v.squared_l2_float32)))
+    return d
+
+
+def _optimizer_request(a: SessionArgs) raises -> Tuple[OpsOptimizerRequest, OpsOptimizerExtras]:
+    """`ops_optimizer_unpack` (bindings/nn_pg_pyapi_door.mojo): Session.optimizer's (kind, lr, momentum, nesterov,
+    beta1, beta2, eps, weight_decay, schedule, step_size, gamma, alpha, centered, lr_decay,
+    initial_accumulator_value, clip_grad_norm, clip_grad_value)."""
+    var codes = ops_optimizer_codes(a.word(0), a.word(8))
+    var request = OpsOptimizerRequest(codes[0], a.truthy(3), codes[1], a.integer(9, "step_size", 1),
+        a.f32(1, "lr"), a.f32(2, "momentum"), a.f32(4, "beta1"), a.f32(5, "beta2"), a.f32(6, "eps"),
+        a.f32(7, "weight_decay"), a.f32(10, "gamma"), Float32(0))
+    var clip_norm = Float32(0)
+    var clip_value = Float32(0)
+    if not a.nil(15):
+        clip_norm = a.f32(15, "clip_grad_norm")
+        if not (clip_norm > Float32(0)):
+            raise Error("ValueError: clip_grad_norm must be positive")
+    if not a.nil(16):
+        clip_value = a.f32(16, "clip_grad_value")
+        if not (clip_value > Float32(0)):
+            raise Error("ValueError: clip_grad_value must be positive")
+    var extras = OpsOptimizerExtras(a.f32(11, "alpha"), a.truthy(12), a.f32(13, "lr_decay"),
+        a.f32(14, "initial_accumulator_value"), clip_norm, clip_value)
+    return (request, extras)
+
+
+def _platform_word() -> String:
+    """The checkpoint's provenance platform word. Python writes `platform.platform()` (a text only its interpreter
+    knows); the C library writes that the file came from it. Provenance only: the program's bytes and its verify
+    sidecar's replay are the same."""
+    return String("mojolearn-core C library")
+
+
+# ---------------------------------------------------------------- the Session's methods
+
+
+def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
+    slot: _SlotPtr, handle: Int, query: Int, a: SessionArgs, arrays: SessionArrays, mut sink: SessionSink,
+) raises:
+    """One Session method (query = the door's frontend code). Order and words: bindings/
+    autograd_ops_frontend_pyapi_door.mojo `ops_session_call_admitted_py`."""
+    if query == _SOP_CLOSE:
+        # ops door:805: close is idempotent; every later call is refused "this session is closed"
+        if slot[].addr != 0:
+            var sid = slot[].sid
+            slot[].addr = 0
+            ops_session_close[E, KIND](sid)
+        return
+    if query == _SOP_PROFILE_RESET:
+        ag_profile_reset()
+        return
+    if query == _SOP_PROFILE_REPORT:
+        sink.put_text("report", ag_profile_report())
+        return
+    var s = _session_ptr[E](slot)
+    var sid = slot[].sid
+    # the eager operations first: the hot path of NN_SURFACE 12 row C1 (one dispatch, no lookup)
+    if query == _SOP_EMBEDDING or query == _SOP_TAKE:
+        if arrays.given(0):
+            # ops door:1459: the index operand given as an ARRAY (not an ids() tensor): its words are read by the
+            # operation itself (ints [address, numpy dtype number, itemsize, rows, cols, s0, s1, option])
+            var code = 32 if query == _SOP_EMBEDDING else 41
+            slot[].hs.clear()
+            slot[].ints.clear()
+            slot[].fs.clear()
+            slot[].hs.append(session_h(a, 0))
+            var option = -1 if query == _SOP_EMBEDDING and a.nil(2) else a.integer(
+                2, "padding_idx" if query == _SOP_EMBEDDING else "axis")
+            if query == _SOP_EMBEDDING and not a.nil(2) and option < 0:
+                raise Error("ValueError: padding_idx must be >= 0")
+            var made = arrays.input(0, "indices", True)
+            var src = made[0]
+            var dtype_num = 9
+            if src.kind == 0:  # CAST_KIND_UNSIGNED
+                dtype_num = 2 if src.itemsize == 1 else (4 if src.itemsize == 2 else (6 if src.itemsize == 4 else 10))
+            else:
+                dtype_num = 1 if src.itemsize == 1 else (3 if src.itemsize == 2 else (5 if src.itemsize == 4 else 9))
+            var words: List[Int] = [src.addr, dtype_num, src.itemsize, src.rows, src.cols, src.s0, src.s1, option]
+            sink.put_int(0, "result", s[].op(code, slot[].hs, words, slot[].fs))
+            return
+    if session_eager[E, KIND](s[], sid, query, a, slot[].hs, slot[].ints, slot[].fs, sink):
+        return
+    if query == _SOP_RESET:
+        s[].reset()
+        return
+    if query == _SOP_FREE:
+        s[].free(session_h(a, 0))
+        return
+    if query == _SOP_ZERO_GRAD:
+        s[].zero_grad()
+        return
+    if query == _SOP_TENSOR or query == _SOP_IDS or query == _SOP_STATE:
+        # ops door:894: the upload (Session.tensor / ids / state); the array is the block's first
+        var as_ids = query == _SOP_IDS or (query == _SOP_STATE and a.truthy(0))
+        var made = arrays.input(0, "x", as_ids)
+        var input = ProgramInput(made[0], made[1], List[Float64](), List[Int64]())
+        var requires_grad = False
+        if query == _SOP_TENSOR:
+            requires_grad = a.truthy(0)
+        sink.put_int(0, "result", session_input_tensor(s[], input, as_ids, query == _SOP_STATE, requires_grad))
+        _ = input^
+        return
+    if query == _SOP_SHAPE:
+        var sh = s[].shape_nd(session_h(a, 0))
+        var dims = List[Int64](capacity=sh.ndim)
+        for k in range(sh.ndim):  # small-loop(sh.ndim: tensor rank): shape metadata
+            dims.append(Int64(sh.d[k]))
+        sink.put_int64s("shape", dims, 1)
+        return
+    if query == _SOP_NUMPY or query == _SOP_GRAD:
+        _download_into(s[], session_h(a, 0), query == _SOP_GRAD, sink)
+        return
+    if query == _SOP_SCALAR:
+        sink.value = Float64(s[].scalar(session_h(a, 0)))
+        return
+    if query == _SOP_BACKWARD:
+        # ops door:977: (loss, accumulate, create_graph)
+        if a.truthy(2):
+            if a.truthy(1):
+                raise Error("ValueError: accumulate=True cannot be combined with create_graph=True")
+            s[].backward_graph(a.integer(0, "loss", 1))
+        else:
+            s[].backward(a.integer(0, "loss", 1), a.truthy(1))
+        return
+    if query == _SOP_GRAD_TENSOR:
+        sink.put_int(0, "result", s[].grad_handle(session_h(a, 0)))
+        return
+    if query == _SOP_VJP:
+        # (output, inputs, v, create_graph)
+        sink.put_ids("gradients", s[].vjp(a.integer(0, "output", 1), a.ints(1, "input", 1), a.integer(2, "v", 1),
+                                         a.truthy(3)))
+        return
+    if query == _SOP_JVP or query == _SOP_HVP:
+        # jvp (output, inputs, u); hvp (loss, params, v)
+        var inputs = a.ints(1, "input", 1)
+        var directions = a.ints(2, "direction", 1)
+        if len(directions) != len(inputs):
+            raise Error("ValueError: one direction is required per input")
+        if query == _SOP_JVP:
+            sink.put_int(0, "result", s[].jvp(a.integer(0, "output", 1), inputs, directions))
+        else:
+            sink.put_ids("products", s[].hvp(a.integer(0, "loss", 1), inputs, directions))
+        return
+    if query == _SOP_GRADIENT_REPORT:
+        # (handles, *, values=True): the rows of bindings/autograd_gradient_diagnostics_pyapi_pack.mojo as JSON
+        var report = gradient_report[E, KIND](sid, a.ints(0, "handle", 1), a.truthy(1))
+        var doc = JsonDoc()
+        var rows = json_add_array(doc)
+        for j in range(len(report)):  # driver-loop: over requested gradient diagnostics
+            var row = json_add_object(doc)
+            json_put(doc, row, "handle", json_add_int(doc, report[j].handle))
+            json_put(doc, row, "node", json_add_int(doc, report[j].node))
+            json_put(doc, row, "operation", json_add_string(doc, report[j].operation))
+            json_put(doc, row, "requires_grad", json_add_bool(doc, report[j].requires_grad))
+            json_put(doc, row, "inference_value", json_add_bool(doc, report[j].inference_value))
+            json_put(doc, row, "stale", json_add_bool(doc, report[j].stale))
+            var dims = json_add_array(doc)
+            for k in range(report[j].shape.ndim):  # small-loop(ndim: tensor rank, at most 8)
+                json_push(doc, dims, json_add_int(doc, report[j].shape.d[k]))
+            json_put(doc, row, "shape", dims)
+            var parents = json_add_array(doc)
+            for k in range(len(report[j].parents)):  # driver-loop: over original tape parent references
+                json_push(doc, parents, json_add_int(doc, report[j].parents[k]))
+            json_put(doc, row, "parents", parents)
+            json_put(doc, row, "value", _summary(doc, report[j].value) if report[j].has_value else json_add_null(doc))
+            json_put(doc, row, "gradient", _summary(doc, report[j].gradient) if report[j].available
+                     else json_add_null(doc))
+            json_put(doc, row, "reason", json_add_null(doc) if report[j].available
+                     else json_add_string(doc, report[j].reason))
+            json_put(doc, row, "available", json_add_bool(doc, report[j].available))
+            json_push(doc, rows, row)
+        sink.put_text("report", _json_text(doc, rows))
+        return
+    if query == _SOP_EXECUTION_PROFILE_BEGIN:
+        s[].ex.execution_profile_begin()
+        return
+    if query == _SOP_EXECUTION_PROFILE_END:
+        var p = s[].ex.execution_profile_end()
+        var doc = JsonDoc()
+        var d = json_add_object(doc)
+        json_put(doc, d, "format", json_add_string(doc, "mojolearn-execution-profile/1"))
+        json_put(doc, d, "device", json_add_string(doc, String(p.device)))
+        json_put(doc, d, "complete", json_add_bool(doc, p.opaque_calls == 0))
+        json_put(doc, d, "opaque_external_calls", json_add_int(doc, p.opaque_calls))
+        json_put(doc, d, "allocations", json_add_int(doc, p.allocations))
+        json_put(doc, d, "allocated_bytes", json_add_int(doc, p.allocated_bytes))
+        json_put(doc, d, "frees", json_add_int(doc, p.frees))
+        json_put(doc, d, "freed_bytes", json_add_int(doc, p.freed_bytes))
+        json_put(doc, d, "live_bytes", json_add_int(doc, p.live_bytes))
+        json_put(doc, d, "retained_bytes", json_add_int(doc, p.retained_bytes))
+        json_put(doc, d, "peak_retained_bytes", json_add_int(doc, p.peak_retained_bytes))
+        json_put(doc, d, "upload_calls", json_add_int(doc, p.upload_calls))
+        json_put(doc, d, "upload_bytes", json_add_int(doc, p.upload_bytes))
+        json_put(doc, d, "download_calls", json_add_int(doc, p.download_calls))
+        json_put(doc, d, "download_bytes", json_add_int(doc, p.download_bytes))
+        json_put(doc, d, "sync_calls", json_add_int(doc, p.sync_calls))
+        sink.put_text("profile", _json_text(doc, d))
+        return
+    if query == _SOP_CAPTURE:
+        # ops door:937: (inputs, outputs) -> a Program (a state of this family holding this session)
+        var pid = s[].capture(a.ints(0, "input", 1), a.ints(1, "output", 1))
+        var made = SessionSlot()
+        made.kind = SESSION_KIND_PROGRAM
+        made.owner = handle
+        made.pid = pid
+        sink.out_state = _mint(made^)
+        sink.out_state_kind = SESSION_KIND_PROGRAM
+        return
+    if query == _SOP_LOAD_PROGRAM:
+        # ops door:940: (path) -> a Program read from a file (inference sessions only)
+        if s[].tape.is_recording():
+            raise Error("ValueError: programs run in an inference session (Session(record=False))")
+        var pid = ops_load_program[E, KIND](sid, a.text(0))
+        var made = SessionSlot()
+        made.kind = SESSION_KIND_PROGRAM
+        made.owner = handle
+        made.pid = pid
+        sink.out_state = _mint(made^)
+        sink.out_state_kind = SESSION_KIND_PROGRAM
+        return
+    if query == _SOP_LOAD_TRAINING:
+        # ops door:871: (path, *, source=None) -> the program (a state), the optimizer id, the parameter ids
+        var expect = ProgramTrainingSource()
+        var src_address = 0
+        if not a.nil(1):
+            var src_slot = _source_of_handle(a.handle_of(1), "Session.load_training")
+            _need_sealed(src_slot[].spec, "a training checkpoint with source=")
+            expect = batch_source_part_of(src_slot[].spec)
+            src_address = Int(src_slot)
+        var loaded = program_training_load[E, KIND](sid, a.text(0), expect)
+        if src_address != 0:
+            _reposition(_SlotPtr(unsafe_from_address=src_address), loaded.source.epoch, loaded.source.consumed)
+        var made = SessionSlot()
+        made.kind = SESSION_KIND_PROGRAM
+        made.owner = handle
+        made.pid = loaded.program
+        sink.out_state = _mint(made^)
+        sink.out_state_kind = SESSION_KIND_PROGRAM
+        sink.put_int(1, "optimizer", loaded.optimizer)
+        sink.put_ids("parameters", loaded.params)
+        return
+    if query == _SOP_PROGRAM_RUN:
+        # ops door:821: Session.run(program, *arrays, dynamic_shapes=False, optimize=False)
+        var program = _program_of_handle(a.handle_of(0), "program")
+        if program[].owner != handle:
+            raise Error("ValueError: Program belongs to another Session")
+        _program_execute[E, KIND](s, sid, program[].pid, arrays, 0, arrays.count, a.truthy(1), a.truthy(2), False,
+                                  False, sink)
+        return
+    if query == _SOP_SCAN:
+        # ops door:1119: (cell, xs, init_state, *, params, reverse, lengths, counter, checkpoint_every)
+        var cell = _program_of_handle(a.handle_of(0), "scan: cell")
+        var cell_owner = _SlotPtr(unsafe_from_address=_lookup(cell[].owner, False))
+        if cell_owner[].addr == 0:
+            raise Error("ValueError: scan: the cell's Session is closed")
+        var one_state = a.is_int(2)
+        var states = a.ints(2, "init_state", 1)
+        var given = not a.nil(3)
+        var params = List[Int]()
+        if given:
+            params = a.ints(3, "params", 1)
+        var lengths = 0 if a.nil(5) else a.integer(5, "lengths", 1)
+        var every = 0 if a.nil(7) else a.integer(7, "checkpoint_every")
+        if not a.nil(7) and every < 1:
+            raise Error("ValueError: scan: checkpoint_every must be a positive number of steps, or None")
+        var got = session_scan[E, KIND](sid, cell_owner[].sid, cell[].pid, a.integer(1, "xs", 1), states, lengths,
+                                        params, given, a.truthy(4), a.integer(6, "counter", 0), every)
+        sink.put_int(0, "ys", got[0])
+        var finals = List[Int](capacity=len(got) - 1)
+        for k in range(1, len(got)):  # driver-loop: over the final state handles
+            finals.append(got[k])
+        if one_state:
+            sink.put_int(1, "final_state", finals[0])
+        else:
+            sink.put_ids("final_state", finals)
+        return
+    if query == _SOP_CHECKPOINT:
+        # ops door:1156: (segment, *inputs, params=None, counter=0, recompute=True); `inputs` a tensor list (C52)
+        var segment = _program_of_handle(a.handle_of(0), "checkpoint: segment")
+        var seg_owner = _SlotPtr(unsafe_from_address=_lookup(segment[].owner, False))
+        if seg_owner[].addr == 0:
+            raise Error("ValueError: checkpoint: the segment's Session is closed")
+        var given = not a.nil(2)
+        var params = List[Int]()
+        if given:
+            params = a.ints(2, "params", 1)
+        sink.put_ids("outputs", session_checkpoint[E, KIND](sid, seg_owner[].sid, segment[].pid,
+                     a.ints(1, "input", 1), params, given, a.integer(3, "counter", 0), a.truthy(4)))
+        return
+    if query == _SOP_SAVE_STATE:
+        # ops door:944: (path, params, optimizer=None, *, seed=0, epoch=0, step=0)
+        var params = a.ints(1, "handle", 1)
+        if len(params) == 0:
+            raise Error("ValueError: params must hold at least one tensor handle")
+        var opt = 0 if a.nil(2) else a.integer(2, "optimizer", 1)
+        if opt != 0:
+            _ = s[]._opt_index(opt)
+        var counters = List[Int]()
+        a.seed_words(3, counters)
+        counters.append(a.integer(4, "epoch", 0))
+        counters.append(a.integer(5, "step", 0))
+        _ = ops_save_state[E, KIND](sid, a.text(0), params, opt, counters)
+        return
+    if query == _SOP_LOAD_STATE:
+        # ops door:959: (path, optimizer=None, requires_grad=True) -> params, seed, epoch, step
+        var opt = 0 if a.nil(1) else a.integer(1, "optimizer", 1)
+        if opt != 0:
+            _ = s[]._opt_index(opt)
+        var grad = a.truthy(2) and s[].recording()
+        var r = ops_load_state[E, KIND](sid, a.text(0), grad, opt)
+        sink.put_ids("params", r.handles)
+        sink.put_int(1, "seed", (r.counters[1] << 32) | r.counters[0])
+        sink.put_int(2, "epoch", r.counters[2])
+        sink.put_int(3, "step", r.counters[3])
+        return
+    if query == _SOP_OPTIMIZER:
+        var unpacked = _optimizer_request(a)
+        sink.put_int(0, "optimizer", s[].optimizer_with(unpacked[0], unpacked[1]))
+        return
+    if (query == _SOP_STEP or query == _SOP_SCHEDULER_STEP or query == _SOP_LEARNING_RATE
+            or query == _SOP_OPTIMIZER_STATE or query == _SOP_LOAD_OPTIMIZER_STATE or query == _SOP_PG_LEARNING_RATES):
+        var opt = a.integer(0, "optimizer", 1)
+        var oi = s[]._opt_index(opt)
+        if query == _SOP_STEP:
+            s[].step(opt, a.ints(1, "parameter", 1))
+            return
+        if query == _SOP_SCHEDULER_STEP:
+            s[].scheduler_step(opt)
+            return
+        if query == _SOP_LEARNING_RATE:
+            sink.value = Float64(s[].learning_rate(opt))
+            return
+        if query == _SOP_PG_LEARNING_RATES:
+            var rates = s[].pg_learning_rates(opt)
+            var data = List[UInt8](length=8 * len(rates), fill=0)
+            var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
+            for k in range(len(rates)):  # driver-loop: over parameter groups
+                dst[k] = Float64(rates[k])
+            sink.put_field(ResultArray("learning_rates", 1, 1, len(rates), 0, data^))  # MEMBER_F64
+            return
+        if query == _SOP_OPTIMIZER_STATE:
+            # bindings/nn_pg_pyapi_door.mojo `ops_optimizer_state_pack`: the mapping, as JSON with torch's names
+            var snapshot = s[].optimizer_state_value(opt, a.integer(1, "param", 1))
+            var doc = JsonDoc()
+            var d = json_add_object(doc)
+            json_put(doc, d, "step", json_add_int(doc, snapshot.step))
+            if snapshot.kind == 3 or snapshot.kind == 4:
+                if snapshot.first != 0:
+                    json_put(doc, d, "momentum_buffer", json_add_int(doc, snapshot.first))
+                if snapshot.second != 0:
+                    json_put(doc, d, "square_avg" if snapshot.kind == 3 else "sum", json_add_int(doc, snapshot.second))
+                if snapshot.third != 0:
+                    json_put(doc, d, "grad_avg", json_add_int(doc, snapshot.third))
+            elif snapshot.kind != 0:
+                json_put(doc, d, "beta1_power", json_add_float(doc, Float64(snapshot.beta1_power)))
+                json_put(doc, d, "beta2_power", json_add_float(doc, Float64(snapshot.beta2_power)))
+                if snapshot.kind == 9:
+                    json_put(doc, d, "mu_product", json_add_float(doc, Float64(snapshot.mu_product)))
+                if snapshot.first != 0:
+                    json_put(doc, d, "exp_avg", json_add_int(doc, snapshot.first))
+                if snapshot.second != 0:
+                    json_put(doc, d, "exp_inf" if snapshot.kind == 8 else "exp_avg_sq", json_add_int(doc,
+                             snapshot.second))
+            elif snapshot.first != 0:
+                json_put(doc, d, "momentum_buffer", json_add_int(doc, snapshot.first))
+            sink.put_text("state", _json_text(doc, d))
+            return
+        # load_optimizer_state (optimizer, param, state): `state` the mapping optimizer_state returns (a DICT of
+        # numbers: buffer names -> tensor ids, step, the powers), unpacked as ops_optimizer_state_unpack does
+        var kind = s[].opts[oi].cfg.kind
+        var found = False
+        var step = a.dict_number(2, "step", found)
+        if not found:
+            raise Error("KeyError: 'step'")
+        var first = 0
+        var second = 0
+        var third = 0
+        var beta1 = Float32(1)
+        var beta2 = Float32(1)
+        var mu = Float32(1)
+        if kind == 0:
+            var v = a.dict_number(2, "momentum_buffer", found)
+            first = Int(v) if found else 0
+        elif kind == 3 or kind == 4:
+            var v = a.dict_number(2, "momentum_buffer", found)
+            first = Int(v) if found else 0
+            v = a.dict_number(2, "square_avg" if kind == 3 else "sum", found)
+            second = Int(v) if found else 0
+            v = a.dict_number(2, "grad_avg", found)
+            third = Int(v) if found else 0
+        else:
+            var v = a.dict_number(2, "exp_avg", found)
+            first = Int(v) if found else 0
+            v = a.dict_number(2, "exp_inf" if kind == 8 else "exp_avg_sq", found)
+            second = Int(v) if found else 0
+            v = a.dict_number(2, "beta1_power", found)
+            if not found:
+                raise Error("KeyError: 'beta1_power'")
+            beta1 = Float32(v)
+            v = a.dict_number(2, "beta2_power", found)
+            if not found:
+                raise Error("KeyError: 'beta2_power'")
+            beta2 = Float32(v)
+            if kind == 9:
+                v = a.dict_number(2, "mu_product", found)
+                if not found:
+                    raise Error("KeyError: 'mu_product'")
+                mu = Float32(v)
+        if step != step or step != Float64(Int(step)):
+            raise Error("TypeError: step must be an integer")
+        if Int(step) < 0:
+            raise Error("ValueError: step must be >= 0")
+        s[].load_optimizer_state(opt, a.integer(1, "param", 1),
+                                 OpsOptimizerRestoreRequest(Int(step), first, second, third, beta1, beta2, mu))
+        return
+    if query == _SOP_MAMBA_BLOCK or query == _SOP_ATTENTION_BLOCK:
+        _block_make[E, KIND](s, sid, query, a, arrays, sink)
+        return
+    if query == _SOP_MAMBA_STEP or query == _SOP_ATTENTION_STEP:
+        # ops door:1173: (x, block); the block is the int64 words `mamba_block` / `attention_block` returned
+        # (`block`: [weights, state, words, dt_lo bits, dt_hi bits, config...])
+        var n = a.count(1)
+        if n < 6:
+            raise Error("TypeError: the block must be the words mamba_block or attention_block returned")
+        var config = List[Int](capacity=n - 5)
+        for k in range(5, n):  # small-loop(the block's configuration words: a handful)
+            config.append(a.item(1, k, "block", 0))
+        var lo = UInt32(a.item(1, 3, "dt_limit", 0))
+        var hi = UInt32(a.item(1, 4, "dt_limit", 0))
+        sink.put_int(0, "result", session_block_step[E, KIND](
+            sid, session_h(a, 0), a.item(1, 0, "weights", 1), a.item(1, 1, "state", 1), a.item(1, 2, "words", 0),
+            config, bitcast[DType.float32](lo), bitcast[DType.float32](hi), query == _SOP_ATTENTION_STEP))
+        return
+    if query == _SOP_LSTM or query == _SOP_GRU or query == _SOP_RNN:
+        # ops door:1188. lstm (x, weight_ih, weight_hh, bias_ih, bias_hh, h_0, c_0, lengths, reverse,
+        # return_state, *, weight_hr); gru / rnn (x, weight_ih, weight_hh, bias_ih, bias_hh, h_0, lengths, reverse,
+        # return_state): the Python signatures (gru / rnn have no c_0)
+        var cell = CELL_LSTM if query == _SOP_LSTM else (CELL_GRU if query == _SOP_GRU else CELL_RNN_TANH)
+        var lstm = cell == CELL_LSTM
+        var h0 = 0 if a.nil(5) else a.integer(5, "h_0", 1)
+        var c0 = 0
+        var at = 6
+        if lstm:
+            c0 = 0 if a.nil(6) else a.integer(6, "c_0", 1)
+            at = 7
+        var lengths = 0 if a.nil(at) else a.integer(at, "lengths", 1)
+        var reverse = a.truthy(at + 1)
+        var return_state = a.truthy(at + 2)
+        if lstm and not a.nil(10):
+            var result = session_projected_lstm[E, KIND](sid, a.integer(0, "input", 1), a.integer(1, "weight_ih", 1),
+                a.integer(2, "weight_hh", 1), a.integer(3, "bias_ih", 1), a.integer(4, "bias_hh", 1),
+                a.integer(10, "weight_hr", 1), h0, c0, lengths, reverse, return_state)
+            sink.put_int(0, "output", result[0])
+            if return_state:
+                var tail = List[Int]()
+                for k in range(1, len(result)):  # small-loop(the final states: one or two)
+                    tail.append(result[k])
+                sink.put_ids("state", tail)
+            return
+        if not return_state:
+            sink.put_int(0, "output", session_rnn[E, KIND](sid, cell, a.integer(0, "input", 1),
+                a.integer(1, "weight_ih", 1), a.integer(2, "weight_hh", 1), a.integer(3, "bias_ih", 1),
+                a.integer(4, "bias_hh", 1), h0, c0, lengths, reverse))
+            return
+        var got = session_rnn_state[E, KIND](sid, cell, a.integer(0, "input", 1), a.integer(1, "weight_ih", 1),
+            a.integer(2, "weight_hh", 1), a.integer(3, "bias_ih", 1), a.integer(4, "bias_hh", 1), h0, c0, lengths,
+            reverse, True)
+        sink.put_int(0, "output", got[0])
+        var tail = List[Int]()
+        tail.append(got[1])
+        if lstm:
+            tail.append(got[2])
+        sink.put_ids("state", tail)
+        return
+    if query == _SOP_LM_ROWS:
+        # (batch_size, eos_token_id=None)
+        var eos = List[Int]()
+        if not a.nil(1):
+            eos = a.ints(1, "eos_token_id", 0)
+        sink.put_int(0, "rows", session_lm_rows[E, KIND](sid, a.integer(0, "batch_size", 1), eos))
+        return
+    if query == _SOP_LM_PICK:
+        # (logits, rows, *, pad_token_id, do_sample, temperature, top_k, top_p, seed)
+        var seed = List[Int]()
+        a.seed_words(7, seed)
+        sink.put_int(0, "result", session_lm_pick[E, KIND](sid, a.integer(0, "logits", 1), a.integer(1, "rows", 1),
+            a.integer(2, "pad_token_id", 0), a.truthy(3), a.integer(5, "top_k", 0), seed[0], seed[1],
+            a.f32(4, "temperature"), a.f32(6, "top_p")))
+        return
+    if query == _SOP_LM_ALIVE:
+        sink.put_int(0, "result", session_lm_alive[E, KIND](sid, a.integer(0, "ids", 1), a.integer(1, "rows", 1)))
+        return
+    if query == _SOP_CUSTOM_OP:
+        # ops door:1236: (forward, backward, *, saved=(), outputs=None)
+        var forward = _program_of_handle(a.handle_of(0), "custom_op: forward")
+        var backward = _program_of_handle(a.handle_of(1), "custom_op: backward")
+        var fp = _program_copy[E](forward, "forward")
+        var bp = _program_copy[E](backward, "backward")
+        var saved = List[Int]()
+        if not a.nil(2):
+            saved = a.ints(2, "saved", 0)
+        var n_out = len(fp.outs) if a.nil(3) else a.integer(3, "outputs", 1)
+        sink.put_int(0, "op", s[].cbw_define(fp^, bp^, saved, n_out))
+        return
+    if query == _SOP_CUSTOM:
+        # (op, *inputs): `inputs` a tensor list (C52)
+        sink.put_ids("outputs", s[].cbw_call(a.integer(0, "op", 1), a.ints(1, "input", 1)))
+        return
+    raise Error("NotImplementedError: mojolearn core: Session method of query " + String(query)
+        + " is not served through the C library (core/schema/nn_session.json names its reason)")
+
+
+def _program_copy[E: Exec & Movable & Deinitable](program: _SlotPtr, which: String) raises -> OpsProgram:
+    """`_cbw_program` (ops door:610): the description of a Program of a live session of this column."""
+    var owner = _SlotPtr(unsafe_from_address=_lookup(program[].owner, False))
+    if owner[].addr == 0:
+        raise Error("ValueError: custom_op: the session that captured the " + which + " program is closed")
+    var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
+    return o[].program(program[].pid)
+
+
+def _block_make[E: Exec & Movable & Deinitable, KIND: Int](
+    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, query: Int, a: SessionArgs,
+    arrays: SessionArrays, mut sink: SessionSink,
+) raises:
+    """ops door:1031: mamba_block (weights, *, version, batch_size, dt_limit, requires_grad) / attention_block
+    (weights, *, n_heads, max_positions, batch_size, n_kv_heads, window, requires_grad, rope_theta, rope_scaling,
+    rope_dim, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm, attn_softcap). The weight
+    arrays are the array block (`weights`, variadic: C54); the finals are the keyword parameters in the Python
+    signature's order. PACK: the block as int64 words [weights, state, words, dt_lo bits, dt_hi bits, step code,
+    the op's integers] (RESULT `block`), the form `mamba_step` / `attention_step` take back; `rope_scaling` None or
+    a JSON object text ({"type" or "rope_type", "factor", ...}: the dict Python takes)."""
+    var pieces = arrays.count
+    if pieces < 1:
+        raise Error("ValueError: block weights must hold the block's weight arrays")
+    var srcs = List[CastIn](capacity=pieces)
+    for k in range(pieces):  # driver-loop: over the block's weight arrays (model structure)
+        srcs.append(arrays.input(k, "block weights", False)[0])
+    var block_code = OPS_ATTN_STEP
+    var block_ints = List[Int]()
+    var dt_lo = Float32(0)
+    var dt_hi = Float32(0)
+    var trainable = False
+    if query == _SOP_MAMBA_BLOCK:
+        block_code = session_mamba_code(a.integer(0, "version", 1))
+        block_ints = [a.integer(1, "batch_size", 1), srcs[0].count()]
+        var text = String("TypeError: dt_limit must be a native real scalar without conversion hooks")
+        dt_lo = Float32(a.real_item(2, 0, text))
+        dt_hi = Float32(a.real_item(2, 1, text))
+        trainable = a.truthy(3)
+    else:
+        if pieces < SESSION_ATTENTION_MIN_PIECES:
+            raise Error("ValueError: attention_block takes at least " + String(SESSION_ATTENTION_MIN_PIECES)
+                        + " weight arrays, got " + String(pieces))
+        var heads = a.integer(0, "n_heads", 1)
+        block_ints = session_attention_ints(a.integer(2, "batch_size", 1), srcs[0].count(), heads,
+            heads if a.nil(3) else a.integer(3, "n_kv_heads", 1), srcs[SESSION_ATTENTION_GATE].count(),
+            a.integer(1, "max_positions", 1), a.integer(4, "window", 0))
+        trainable = a.truthy(5)
+        var scaling_kind = String("")
+        var scaling_factor = Float32(1)
+        var scaling_low = Float32(1)
+        var scaling_high = Float32(4)
+        var scaling_original = 8192
+        if not a.nil(7):
+            if not a.is_text(7):
+                raise Error("TypeError: rope_scaling must be None or a dict")
+            var raw = List[UInt8]()
+            var bytes = a.text(7).as_bytes()
+            for j in range(len(bytes)):  # small-loop(the bytes of one small JSON object, once per block)
+                raw.append(bytes[j])
+            var doc = JsonDoc()
+            var root = json_parse(doc, raw)
+            if json_kind(doc, root) != JSON_OBJECT:
+                raise Error("TypeError: rope_scaling must be None or a dict")
+            var kind_node = json_member(doc, root, "type")
+            if kind_node < 0:
+                kind_node = json_member(doc, root, "rope_type")
+            if kind_node < 0:
+                raise Error("KeyError: 'rope_type'")
+            scaling_kind = json_string(doc, kind_node)
+            scaling_factor = _json_f32(doc, root, "factor", "rope_scaling factor")
+            if scaling_kind == "llama3":
+                scaling_low = _json_f32(doc, root, "low_freq_factor", "low_freq_factor")
+                scaling_high = _json_f32(doc, root, "high_freq_factor", "high_freq_factor")
+                var orig = json_member(doc, root, "original_max_position_embeddings")
+                if orig < 0:
+                    raise Error("KeyError: 'original_max_position_embeddings'")
+                scaling_original = json_number_int(doc, orig)
+                if scaling_original < 1:
+                    raise Error("ValueError: original_max_position_embeddings must be >= 1")
+        var option_words = session_attention_option_words(
+            block_ints[4], block_ints[6], a.word(11), a.word(14), a.f32(6, "rope_theta"),
+            scaling_kind, scaling_factor, scaling_low, scaling_high, scaling_original,
+            0 if a.nil(8) else a.integer(8, "rope_dim", 1), a.truthy(9), a.truthy(10),
+            a.f32(12, "norm_eps"), a.truthy(13), a.truthy(15), a.truthy(16),
+            Float32(0) if a.nil(17) else a.f32(17, "attn_softcap"))
+        _append(block_ints, option_words)
+    var made = session_block_create[E, KIND](sid, block_code, block_ints, srcs, trainable)
+    var words = List[Int64](capacity=6 + len(block_ints))
+    words.append(Int64(made[0]))
+    words.append(Int64(made[1]))
+    words.append(Int64(made[2]))
+    words.append(Int64(Int(bitcast[DType.uint32](dt_lo))))
+    words.append(Int64(Int(bitcast[DType.uint32](dt_hi))))
+    words.append(Int64(block_code))
+    for k in range(len(block_ints)):  # small-loop(the block's integers: a handful)
+        words.append(Int64(block_ints[k]))
+    sink.put_int64s("block", words, 1)
+
+
+def _json_f32(doc: JsonDoc, root: Int, key: String, name: String) raises -> Float32:
+    var node = json_member(doc, root, key)
+    if node < 0:
+        raise Error("KeyError: '" + key + "'")
+    if json_kind(doc, node) != JSON_NUMBER:
+        raise Error("TypeError: " + name + " must be a native real scalar without conversion hooks")
+    return Float32(atof(json_string(doc, node)))
+
+
+# ---------------------------------------------------------------- the Program's methods
+
+
+def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
+    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, pid: Int, arrays: SessionArrays, first: Int,
+    count: Int, dynamic: Bool, optimize: Bool, profile: Bool, variable_rank: Bool, mut sink: SessionSink,
+) raises:
+    """`ops_program_execute_py` (bindings/autograd_program_pyapi_door.mojo:372): the fixed-shape route
+    (`_program_run_fixed`: the outputs written into the caller's dsts when it sized them, else RESULT fields
+    `output0` ...) or the prepared route (dynamic shapes, optimize, profile)."""
+    if not profile and not optimize and not dynamic:
+        var pi = s[]._program_index(pid)
+        if s[].tape.is_recording():
+            raise Error("program execution requires an inference session")
+        var inputs = _program_inputs(s[].programs[pi], arrays, first, count, False)
+        var srcs = List[CastIn](capacity=len(inputs))
+        for k in range(len(inputs)):  # driver-loop: over program input descriptors
+            srcs.append(inputs[k].src)
+        var n_out = len(s[].programs[pi].out_shapes)
+        var dsts = List[FP](capacity=n_out)
+        var held = List[List[UInt8]]()
+        var direct = List[Bool](capacity=n_out)
+        for k in range(n_out):  # driver-loop: over program outputs, one result array each
+            var at = sink.dst(k)
+            if at != 0 and (sink.dst_dtype(k) & MEMBER_DTYPE_MASK) == MEMBER_F32:
+                dsts.append(FP(unsafe_from_address=at))
+                direct.append(True)
+                held.append(List[UInt8]())
+            else:
+                held.append(List[UInt8](length=4 * s[].programs[pi].out_shapes[k].count(), fill=0))
+                dsts.append(FP(unsafe_from_address=Int(held[k].unsafe_ptr())))
+                direct.append(False)
+        s[].run_program(pid, srcs, dsts)
+        _ = inputs^
+        for k in range(n_out):  # driver-loop: over program outputs (the ones the caller gave no dst)
+            if not direct[k]:
+                var data = List[UInt8]()
+                swap(data, held[k])
+                sink.put_field(_shape_field("output" + String(k), s[].programs[pi].out_shapes[k], data^, MEMBER_F32))
+        _ = len(held)
+        return
+    var plan = program_execute_prepare[E, KIND](sid, pid, sid, optimize, profile)
+    var inputs = _program_inputs(plan.program, arrays, first, count, dynamic, variable_rank)
+    var r = program_execute_run[E, KIND](sid, plan, inputs^, profile)
+    for k in range(len(r.outputs)):  # driver-loop: over program outputs
+        sink.put_field(_host_field("output" + String(k), r.outputs[k]))
+    if not profile:
+        return
+    var doc = JsonDoc()
+    var report = json_add_object(doc)
+    json_put(doc, report, "timing", json_add_string(doc, "host enqueue and synchronized wait; profiling serializes the queue"))
+    json_put(doc, report, "original_nodes", json_add_int(doc, plan.original_nodes))
+    json_put(doc, report, "executed_nodes", json_add_int(doc, plan.program.n_nodes()))
+    json_put(doc, report, "input_logical_bytes", json_add_int(doc, r.upload_bytes))
+    json_put(doc, report, "input_device_bytes", json_add_int(doc, r.input_bytes))
+    json_put(doc, report, "output_bytes", json_add_int(doc, r.download_bytes))
+    json_put(doc, report, "parameter_bytes", json_add_int(doc, r.parameter_bytes))
+    json_put(doc, report, "peak_tape_reserved_bytes", json_add_int(doc, s[].program_trace.peak_tape_bytes))
+    json_put(doc, report, "upload_and_cast_ns", json_add_int(doc, r.upload_ns))
+    json_put(doc, report, "download_and_allocate_ns", json_add_int(doc, r.download_ns))
+    json_put(doc, report, "node_sync_count", json_add_int(doc, s[].program_trace.sync_count))
+    json_put(doc, report, "node_sync_ns", json_add_int(doc, s[].program_trace.sync_ns))
+    var rows = json_add_array(doc)
+    for j in range(len(s[].program_trace.nodes)):  # driver-loop: over diagnostic rows
+        var row = json_add_object(doc)
+        json_put(doc, row, "node", json_add_int(doc, s[].program_trace.nodes[j]))
+        json_put(doc, row, "source_node", json_add_int(doc,
+                 plan.optimization.source_nodes[s[].program_trace.nodes[j]]))
+        json_put(doc, row, "op", json_add_string(doc, program_op_name(s[].program_trace.codes[j])))
+        json_put(doc, row, "output_bytes", json_add_int(doc, s[].program_trace.output_bytes[j]))
+        json_put(doc, row, "enqueue_ns", json_add_int(doc, s[].program_trace.enqueue_ns[j]))
+        json_put(doc, row, "wait_ns", json_add_int(doc, s[].program_trace.wait_ns[j]))
+        json_push(doc, rows, row)
+    json_put(doc, report, "nodes", rows)
+    sink.put_text("profile", _json_text(doc, report))
+
+
+def _program_component(handle: Int, owner: Int, what: String) raises -> Int:
+    """`_component` (bindings/autograd_program_public_dispatch_pyapi_pack.mojo): a Program of the same session."""
+    var slot = _program_of_handle(handle, what)
+    if slot[].owner != owner:
+        raise Error("ValueError: control and training components must belong to the same session")
+    return slot[].pid
+
+
+def _fit_parameters(a: SessionArgs, k: Int) raises -> Tuple[Bool, List[Int]]:
+    """Program.fit's `parameters`: None (every captured parameter), one id or a list of ids."""
+    var selected = List[Int]()
+    if a.nil(k):
+        return (False, selected^)
+    if a.is_int(k):
+        selected.append(a.integer(k, "parameter", 1))
+    else:
+        selected = a.ints(k, "parameter", 1)
+    return (True, selected^)
+
+
+def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
+    slot: _SlotPtr, query: Int, a: SessionArgs, arrays: SessionArrays, mut sink: SessionSink,
+) raises:
+    """One Program method (bindings/autograd_program_public_dispatch_pyapi_pack.mojo `ops_program_public_execute_py`
+    over typed values). The Program's `*arrays` are the array block (C54 variadic, in capture order), then the
+    named arrays of the method (`targets`, the validation set) after them."""
+    if query == SESSION_Q_PROGRAM_FREE:
+        if slot[].pid != 0:
+            var owner = _SlotPtr(unsafe_from_address=_lookup(slot[].owner, False))
+            if owner[].addr != 0:
+                var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
+                o[].program_free(slot[].pid)
+            slot[].pid = 0
+        return
+    var owner = _owner_slot(slot)
+    var s = _session_ptr[E](owner)
+    var sid = owner[].sid
+    var pid = slot[].pid
+    if query == SESSION_Q_PROGRAM_RUN or query == SESSION_Q_PROGRAM_PROFILE:
+        # run(*arrays, dynamic_shapes=False, optimize=False); profile(...) the same with the report
+        _program_execute[E, KIND](s, sid, pid, arrays, 0, arrays.count, a.truthy(0), a.truthy(1),
+                                  query == SESSION_Q_PROGRAM_PROFILE, False, sink)
+        return
+    if query == SESSION_Q_PROGRAM_RUN_DYNAMIC:
+        # run_dynamic(*arrays, optimize=False, profile=False): dynamic_shapes 2 (compatibility checked at each node)
+        _program_execute[E, KIND](s, sid, pid, arrays, 0, arrays.count, True, a.truthy(0), a.truthy(1), True, sink)
+        return
+    if query == SESSION_Q_PROGRAM_INSPECT:
+        # inspect(*, optimize=False) (bindings/autograd_program_pyapi_door.mojo:434), as JSON
+        var p = s[].program(pid)
+        var original_nodes = p.n_nodes()
+        var optimization = program_optimize(p, a.truthy(0))
+        p = optimization.program.copy()
+        var doc = JsonDoc()
+        var report = json_add_object(doc)
+        json_put(doc, report, "original_nodes", json_add_int(doc, original_nodes))
+        json_put(doc, report, "nodes_removed", json_add_int(doc, original_nodes - p.n_nodes()))
+        json_put(doc, report, "input_shapes", _json_shapes(doc, p.in_shapes))
+        json_put(doc, report, "output_shapes", _json_shapes(doc, p.out_shapes))
+        json_put(doc, report, "parameter_shapes", _json_shapes(doc, p.param_shapes))
+        json_put(doc, report, "optimization", json_add_string(doc, "structural_pass_pipeline" if a.truthy(0)
+                                                             else "none"))
+        var rows = json_add_array(doc)
+        for k in range(p.n_nodes()):  # driver-loop: over graph node metadata
+            var row = json_add_object(doc)
+            json_put(doc, row, "node", json_add_int(doc, k))
+            json_put(doc, row, "source_node", json_add_int(doc, optimization.source_nodes[k]))
+            json_put(doc, row, "value", json_add_int(doc, p.n_in + k))
+            json_put(doc, row, "op", json_add_string(doc, program_op_name(p.code[k])))
+            json_put(doc, row, "code", json_add_int(doc, p.code[k]))
+            var args = json_add_array(doc)
+            for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over input refs
+                json_push(doc, args, json_add_int(doc, p.args[j]))
+            var ints = json_add_array(doc)
+            for j in range(p.i_at[k], p.i_at[k + 1]):  # driver-loop: over integer attributes
+                json_push(doc, ints, json_add_int(doc, p.ints[j]))
+            var floats = json_add_array(doc)
+            for j in range(p.f_at[k], p.f_at[k + 1]):  # driver-loop: over float attributes
+                json_push(doc, floats, json_add_float(doc, Float64(p.fs[j])))
+            json_put(doc, row, "inputs", args)
+            json_put(doc, row, "integers", ints)
+            json_put(doc, row, "floats", floats)
+            json_push(doc, rows, row)
+        json_put(doc, report, "nodes", rows)
+        var outputs = json_add_array(doc)
+        for k in range(len(p.outs)):  # driver-loop: over output refs
+            json_push(doc, outputs, json_add_int(doc, p.outs[k]))
+        json_put(doc, report, "outputs", outputs)
+        sink.put_text("report", _json_text(doc, report))
+        return
+    if query == SESSION_Q_PROGRAM_RUN_IF or query == SESSION_Q_PROGRAM_WHILE_LOOP:
+        # run_if(condition, otherwise, *arrays, optimize=False); while_loop(*arrays, condition, max_iterations,
+        # optimize=False, check_every=None, iteration=False)
+        var loop = query == SESSION_Q_PROGRAM_WHILE_LOOP
+        var condition = _program_component(a.handle_of(0), slot[].owner, "condition")
+        var other = 0
+        var limit = 0
+        var optimize = False
+        var every = 1
+        var iteration = False
+        if loop:
+            limit = a.integer(1, "max_iterations", 0)
+            optimize = a.truthy(2)
+            every = 0 if a.nil(3) else a.integer(3, "check_every", 1)
+            iteration = a.truthy(4)
+        else:
+            if a.nil(1):
+                raise Error("TypeError: a conditional Program operation requires an otherwise Program")
+            other = _program_component(a.handle_of(1), slot[].owner, "otherwise")
+            optimize = a.truthy(2)
+        var plan = control_prepare[E, KIND](sid, pid, condition, other, sid, sid, limit, optimize,
+                                            every if loop else 1, iteration)
+        var inputs: List[ProgramInput]
+        if plan.is_loop and plan.iteration_input:
+            inputs = _program_inputs(control_state_view(plan.body), arrays, 0, arrays.count, True)
+        else:
+            inputs = _program_inputs(plan.body, arrays, 0, arrays.count, True)
+        var r = control_run[E, KIND](sid, plan, inputs^)
+        for k in range(len(r.outputs)):  # driver-loop: over program outputs
+            sink.put_field(_host_field("output" + String(k), r.outputs[k]))
+        if plan.is_loop:
+            sink.put_int(0, "iterations", r.iterations)
+            sink.put_int(1, "stopped", 1 if r.stopped else 0)
+        return
+    if query == SESSION_Q_PROGRAM_DECODE:
+        # decode(*arrays, n, state=None, unroll=None, iteration=False) (bindings/autograd_program_control_pyapi_pack
+        # .mojo:51); `state` a DICT of state handle -> array: through C the state arrays come after the inputs in the
+        # array block, and `state` lists their handles in the same order (an INTEGERS value)
+        var n_state = 0 if a.nil(1) else a.count(1)
+        var n_inputs = arrays.count - n_state
+        if n_state > 0:
+            for i in range(n_state):  # driver-loop: over the caller's state tensors
+                var h = a.item(1, i, "state handle", 1)
+                if not s[].is_state(h):
+                    raise Error("ValueError: decode: handle " + String(h) + " is not a state tensor of this session")
+                var made = arrays.input(n_inputs + i, "decode state", s[].is_integer(h))
+                s[].load_into(h, made[0])
+        var unroll = 0 if a.nil(2) else a.integer(2, "unroll", 1)
+        var plan = control_prepare[E, KIND](sid, pid, 0, 0, sid, sid, a.integer(0, "n", 0), False, unroll,
+                                            a.truthy(3), True)
+        var inputs: List[ProgramInput]
+        if plan.iteration_input:
+            inputs = _program_inputs(control_state_view(plan.body), arrays, 0, n_inputs, True)
+        else:
+            inputs = _program_inputs(plan.body, arrays, 0, n_inputs, True)
+        var r = control_run[E, KIND](sid, plan, inputs^)
+        for k in range(len(r.outputs)):  # driver-loop: over program outputs
+            sink.put_field(_host_field("output" + String(k), r.outputs[k]))
+        sink.put_field(_host_field("tokens", r.history[0]))
+        sink.put_int(0, "iterations", r.iterations)
+        return
+    if query == SESSION_Q_PROGRAM_VJP_IF or query == SESSION_Q_PROGRAM_VJP_WHILE:
+        # vjp_if(condition, otherwise, *arrays, seeds, parameters=None); vjp_while(*arrays, condition,
+        # max_iterations, seeds, parameters=None). The seeds are arrays after the inputs (one per output: the
+        # array block's tail), `seeds` their count
+        var loop = query == SESSION_Q_PROGRAM_VJP_WHILE
+        var condition = _program_component(a.handle_of(0), slot[].owner, "condition")
+        var other = 0
+        var limit = 0
+        var params_at = 2
+        if loop:
+            limit = a.integer(1, "max_iterations", 0)
+        else:
+            if a.nil(1):
+                raise Error("TypeError: a conditional Program operation requires an otherwise Program")
+            other = _program_component(a.handle_of(1), slot[].owner, "otherwise")
+        var words: List[Int] = [sid, condition, sid, other]
+        var plan = control_vjp_prepare[E, KIND](sid, pid, words, limit)
+        var n_inputs = plan.body.n_in
+        var prepared = _program_inputs(plan.body, arrays, 0, n_inputs, True, not plan.is_loop)
+        var requested = _fit_parameters(a, params_at)
+        var st = control_vjp_forward[E, KIND](sid, plan, prepared^, requested[1], requested[0])
+        var seed_list = List[ProgramInput]()
+        try:
+            if arrays.count - n_inputs != len(st.outputs):
+                raise Error("ValueError: control VJP needs one seed per output")
+            for k in range(len(st.outputs)):  # small-loop(outputs: one seed per program output)
+                var made = arrays.input(n_inputs + k, "seed", False)
+                seed_list.append(ProgramInput(made[0], made[1], List[Float64](), List[Int64]()))
+        except error:
+            control_vjp_abort[E, KIND](sid, st^)
+            raise error^
+        var r = control_vjp_finish[E, KIND](sid, st^, seed_list^)
+        for k in range(len(r.values)):  # driver-loop: over program outputs
+            sink.put_field(_host_field("output" + String(k), r.values[k]))
+        for k in range(len(r.input_gradients)):  # small-loop(inputs: one gradient per program input)
+            if r.input_present[k]:
+                sink.put_field(_host_field("input_gradient" + String(k), r.input_gradients[k]))
+        for k in range(len(r.parameters)):  # small-loop(parameters: one gradient per parameter)
+            if r.parameter_present[k]:
+                sink.put_field(_host_field("parameter_gradient" + String(r.parameters[k]), r.parameter_gradients[k]))
+        sink.put_int(0, "iterations", r.iterations)
+        sink.put_int(1, "stopped", 1 if r.stopped else 0)
+        return
+    if query == SESSION_Q_PROGRAM_FIT or query == SESSION_Q_PROGRAM_FIT_IF:
+        _program_fit[E, KIND](slot, s, sid, query, a, arrays, sink)
+        return
+    if query == SESSION_Q_PROGRAM_SAVE:
+        # save(path, *, verify=True) (bindings/autograd_program_save_pyapi_door.mojo:79): no input / output names
+        # (an ImportedProgram's names are its importer's: NN2b)
+        program_save_verified[E, KIND](sid, pid, a.text(0), List[String](), List[String](),
+                                       String(SCHEMA_PACKAGE_VERSION), _platform_word(), a.truthy(1))
+        return
+    if query == SESSION_Q_PROGRAM_SAVE_TRAINING:
+        # save_training(path, *, optimizer, source=None)
+        var opt = a.integer(1, "optimizer", 1)
+        var part = ProgramTrainingSource()
+        if not a.nil(2):
+            var src = _source_of_handle(a.handle_of(2), "Program.save_training")
+            _need_sealed(src[].spec, "a training checkpoint with source=")
+            part = batch_source_part_of(src[].spec)
+        sink.put_int(0, "bytes", program_training_save[E, KIND](sid, pid, opt, a.text(0), part))
+        return
+    if query == SESSION_Q_PROGRAM_SAVE_CONTROL:
+        # save_control(path, *, condition, otherwise=None, max_iterations=None, optimizer=None, seed=0)
+        var condition = _program_component(a.handle_of(1), slot[].owner, "condition")
+        var loop = a.nil(2)
+        var other = 0
+        var limit = 0
+        if loop:
+            limit = a.integer(3, "max_iterations", 0)
+        else:
+            other = _program_component(a.handle_of(2), slot[].owner, "otherwise")
+        var optimizer = 0 if a.nil(4) else a.integer(4, "optimizer", 1)
+        sink.put_int(0, "bytes", control_save[E, KIND](sid, sid, pid, sid, condition, loop, 0 if loop else sid, other,
+                                                       not a.nil(3), limit, a.text(0), optimizer, a.seed64(5, "seed")))
+        return
+    raise Error("NotImplementedError: mojolearn core: Program method of query " + String(query)
+        + " is not served through the C library (core/schema/nn_session.json names its reason)")
+
+
+def _json_shapes(mut doc: JsonDoc, shapes: List[ShapeN]) -> Int:
+    var out = json_add_array(doc)
+    for k in range(len(shapes)):  # small-loop(shapes: a program's inputs or outputs)
+        var d = json_add_array(doc)
+        for j in range(shapes[k].ndim):  # small-loop(a tensor's rank, at most 8)
+            json_push(doc, d, json_add_int(doc, shapes[k].d[j]))
+        json_push(doc, out, d)
+    return out
+
+
+def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
+    slot: _SlotPtr, s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, query: Int, a: SessionArgs,
+    arrays: SessionArrays, mut sink: SessionSink,
+) raises:
+    """Program.fit (*arrays, targets, optimizer, parameters, loss, epochs, batch_size, shuffle, seed, huber_delta,
+    tol, n_iter_no_change, source, steps, schedule, validation, validation_targets, validation_program,
+    check_val_every_n_epoch) and fit_if (condition, otherwise, *arrays, targets, optimizer, parameters, loss, epochs,
+    batch_size, shuffle, seed, huber_delta, tol, n_iter_no_change): bindings/autograd_program_public_dispatch_pyapi_
+    pack.mojo's FIT branch and bindings/autograd_program_pyapi_door.mojo `ops_program_fit_native_py` /
+    `_extras_py` / `_source_py` over typed values. The finals hold the keyword parameters (fit: 0 optimizer,
+    1 parameters, 2 loss, 3 epochs, 4 batch_size, 5 shuffle, 6 seed, 7 huber_delta, 8 tol, 9 n_iter_no_change,
+    10 source, 11 steps, 12 schedule, 13 validation (its array count: C has no list of arrays as a value),
+    14 validation_program, 15 check_val_every_n_epoch, 16 targets given (a bool: the array after the inputs);
+    fit_if: 0 condition, 1 otherwise, then the fit's 0 .. 9 shifted by two, 12 targets given). The array block:
+    the inputs, then targets when given, then the validation inputs, then validation_targets when given. The
+    attributes `loss_curve_`, `n_iter_`, `branch_counts_`, `validation_curve_` are kept on the state."""
+    var pid = slot[].pid
+    var p = s[].program(pid)
+    var if_form = query == SESSION_Q_PROGRAM_FIT_IF
+    var o = 2 if if_form else 0
+    var condition = 0
+    var otherwise = 0
+    if if_form:
+        condition = _program_component(a.handle_of(0), slot[].owner, "condition")
+        otherwise = _program_component(a.handle_of(1), slot[].owner, "otherwise")
+    if not a.is_text(o + 2):
+        raise Error("TypeError: Program loss requires an exact native string")
+    var kind = program_fit_loss_kind(a.text(o + 2))
+    var targets_given = a.truthy(12 if if_form else 16)
+    var count = a.integer(o + 3, "epochs", 1)
+    var opt = a.integer(o + 0, "optimizer", 1)
+    var explicit = _fit_parameters(a, o + 1)
+    var tol_given = not a.nil(o + 8)
+    var streamed = (not if_form) and not a.nil(10)
+    var curve = List[Float32](length=count, fill=Float32(0))
+    if streamed:
+        # ops_program_fit_source_py (bindings/autograd_program_pyapi_door.mojo:655)
+        if not a.nil(12) or a.integer(13, "validation", 0) > 0:
+            raise Error("ValueError: Program.fit(source=) does not take schedule= or validation=")
+        if arrays.count != 0:
+            raise Error("ValueError: Program.fit(source=) takes no arrays: the source supplies every input")
+        if targets_given:
+            raise Error("ValueError: Program.fit(source=) takes its targets from the source (target='targets'); omit targets")
+        if tol_given:
+            raise Error("ValueError: Program.fit(source=) does not take tol: pass tol=None")
+        var max_steps = 0 if a.nil(11) else a.integer(11, "steps", 1)
+        var params = program_fit_parameters[E, KIND](sid, pid, otherwise, explicit[0], explicit[1])
+        var source = _source_of_handle(a.handle_of(10), "Program.fit(source=)")
+        var fit_batch = a.integer(4, "batch_size", 1)
+        if fit_batch != 32 and fit_batch != source[].spec.batch:
+            raise Error("ValueError: Program.fit(source=) trains the source's batches (BatchSource(batch_size="
+                        + String(source[].spec.batch) + ")); omit batch_size or open the source with batch_size="
+                        + String(fit_batch))
+        if not a.truthy(5) and source[].spec.shuffle:
+            raise Error("ValueError: Program.fit(source=) trains in the source's order (BatchSource(shuffle=True)); "
+                        + "omit shuffle or open the source with shuffle=False")
+        var fit_seed = a.seed64(6, "seed")
+        if fit_seed != 0 and fit_seed != source[].spec.seed:
+            raise Error("ValueError: Program.fit(source=) draws its order from the source's seed (BatchSource(seed="
+                        + String(source[].spec.seed) + ")); omit seed or open the source with that seed")
+        var src = _source_open(source)
+        var result = program_fit_source[E, KIND](sid, pid, src[], kind, a.f32(7, "huber_delta"), opt, params, count,
+                                                 max_steps, FP(unsafe_from_address=Int(curve.unsafe_ptr())), 0, 0)
+        source[].spec.epoch = result.epoch
+        source[].spec.consumed = result.consumed
+        _fit_kept(slot, curve, result.branches[2], False, 0, 0)
+        _fit_out(slot, sink)
+        return
+    if not a.nil(11) and not if_form:
+        raise Error("ValueError: Program.fit steps applies to a source (source=)")
+    if (kind == 0) == targets_given:
+        raise Error("ValueError: omit targets only when loss='output'")
+    var tol = Float32(0)
+    var patience = 0
+    if tol_given:
+        tol = a.f32(o + 8, "tol")
+        patience = a.integer(o + 9, "n_iter_no_change", 1)
+    var batch = a.integer(o + 4, "batch_size", 1)
+    var seed_word = a.seed64(o + 6, "seed")
+    var n_in = p.n_in
+    var owners = _program_inputs(p, arrays, 0, n_in, True)
+    var target_owners = List[ProgramInput]()
+    var at = n_in
+    if kind != 0:
+        var made = arrays.input(at, "targets", False)
+        target_owners.append(ProgramInput(made[0], made[1], List[Float64](), List[Int64]()))
+        at += 1
+    var extras_wanted = (not if_form) and (not a.nil(12) or a.integer(13, "validation", 0) > 0)
+    if not extras_wanted:
+        var params = program_fit_parameters[E, KIND](sid, pid, otherwise, explicit[0], explicit[1])
+        var branches = program_fit_native[E, KIND](sid, pid, owners^, target_owners^, kind, a.f32(o + 7,
+            "huber_delta"), opt, params, count, batch, a.truthy(o + 5), seed_word,
+            FP(unsafe_from_address=Int(curve.unsafe_ptr())), condition, otherwise, tol, patience)
+        _fit_kept(slot, curve, branches[2], if_form, branches[0], branches[1])
+        _fit_out(slot, sink)
+        return
+    # ops_program_fit_extras_py (bindings/autograd_program_pyapi_door.mojo:559): schedule and / or validation
+    var params = program_fit_parameters[E, KIND](sid, pid, 0, explicit[0], explicit[1])
+    var extras = FitExtras()
+    if not a.nil(12):
+        if a.count(12) != 5:
+            raise Error("ValueError: Program.fit schedule must be (parameter, start, end, warmup, 'epoch' or 'step')")
+        # the schedule (parameter, start, end, warmup, unit): a NUMBERS value of four numbers and the unit's code
+        # (0 'epoch', 1 'step') as its fifth: a C tuple holds numbers only
+        var text = String("TypeError: schedule values must be numbers")
+        extras.schedule_param = a.item(12, 0, "schedule parameter", 1)
+        extras.schedule_start = a.real_item(12, 1, text)
+        extras.schedule_end = a.real_item(12, 2, text)
+        extras.schedule_warmup = a.item(12, 3, "schedule warmup", 0)
+        var unit = a.item(12, 4, "schedule unit", 0)
+        if unit != 0 and unit != 1:
+            raise Error("ValueError: Program.fit schedule unit must be 'epoch' or 'step'")
+        extras.schedule_steps = unit == 1
+        if not explicit[0]:
+            var kept = List[Int]()
+            for k in range(len(params)):  # small-loop(params: the program's parameter handles): admission, no data
+                if params[k] != extras.schedule_param:
+                    kept.append(params[k])
+            params = kept^
+    var val_owners = List[ProgramInput]()
+    var val_target_owners = List[ProgramInput]()
+    var val_curve = List[Float32]()
+    var has_validation = a.integer(13, "validation", 0) > 0
+    if has_validation:
+        val_owners = _program_inputs(p, arrays, at, a.integer(13, "validation", 0), True)
+        at += n_in
+        if kind != 0:
+            if at >= arrays.count:
+                raise Error("ValueError: Program.fit validation with a named loss needs validation_targets")
+            var made = arrays.input(at, "validation_targets", False)
+            val_target_owners.append(ProgramInput(made[0], made[1], List[Float64](), List[Int64]()))
+        extras.val_program = 0 if a.nil(14) else _program_component(a.handle_of(14), slot[].owner,
+                                                                     "validation_program")
+        extras.val_every = a.integer(15, "check_val_every_n_epoch", 1)
+        val_curve = List[Float32](length=count, fill=Float32(0))
+        extras.val_curve = Int(val_curve.unsafe_ptr())
+    var ran = program_fit_extras[E, KIND](sid, pid, owners^, target_owners^, val_owners^, val_target_owners^, kind,
+        a.f32(7, "huber_delta"), opt, params, count, batch, a.truthy(5), seed_word,
+        FP(unsafe_from_address=Int(curve.unsafe_ptr())), tol, patience, extras)
+    _fit_kept(slot, curve, ran[2], False, 0, 0)
+    if has_validation:
+        slot[].has_validation = True
+        slot[].validation_curve.clear()
+        for k in range(ran[2]):  # small-loop(the epochs run: one word each, PACK)
+            slot[].validation_curve.append(Float64(val_curve[k]))
+    _fit_out(slot, sink)
+    _ = len(val_curve)  # written by the fit through extras.val_curve
+
+
+def _fit_kept(slot: _SlotPtr, curve: List[Float32], ran: Int, branches: Bool, yes: Int, no: Int):
+    """The fit's attributes on the state: `loss_curve_` (the epochs that ran), `n_iter_`, `branch_counts_`."""
+    slot[].loss_curve.clear()
+    for k in range(ran):  # small-loop(the epochs run: one word each, PACK)
+        slot[].loss_curve.append(Float64(curve[k]))
+    slot[].n_iter = ran
+    slot[].has_branches = branches
+    slot[].branch_true = yes
+    slot[].branch_false = no
+    slot[].has_validation = False
+    slot[].fitted = True
+
+
+def _fit_out(slot: _SlotPtr, sink: SessionSink) raises:
+    """Program.fit returns the Program (C55 "self"); its curve also as RESULT fields for one-call readers."""
+    var data = List[UInt8](length=8 * len(slot[].loss_curve), fill=0)
+    var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
+    for k in range(len(slot[].loss_curve)):  # small-loop(the epochs run, PACK)
+        dst[k] = slot[].loss_curve[k]
+    sink.put_field(ResultArray("loss_curve_", 1, 1, len(slot[].loss_curve), 0, data^))
+    sink.put_int(0, "n_iter_", slot[].n_iter)
+
+
+# ---------------------------------------------------------------- BatchSource
+
+
+def _need_sealed(spec: BatchSourceSpec, who: String) raises:
+    """bindings/batch_source_pyapi_door.mojo `_need_sealed`."""
+    if not spec.sealed:
+        raise Error("ValueError: " + who + ": the shard index under " + spec.path + " records no content digest, "
+                    + "so a resume could not tell these shards from other data of the same shape; call "
+                    + "BatchSource.seal(path) once after writing the shards, then open the source again")
+
+
+def _reposition(slot: _SlotPtr, epoch: Int, consumed: Int):
+    """A position set from outside a fit: the opened source dropped, rebuilt once at the next fit."""
+    _source_drop(slot)
+    slot[].spec.epoch = epoch
+    slot[].spec.consumed = consumed
+
+
+def _source_drop(slot: _SlotPtr):
+    if slot[].src != 0:
+        var p = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=slot[].src)
+        p[].release_descriptors()
+        p.unsafe_deinit_pointee()
+        p.free()
+        slot[].src = 0
+
+
+def _source_open(slot: _SlotPtr) raises -> UnsafePointer[BatchSource, MutUntrackedOrigin]:
+    """The kept opened source (the Python handle's `_owner`): reused while it stands at the slot's position, else
+    opened once from the words and kept (bindings/batch_source_pyapi_door.mojo `batch_source_hold`)."""
+    if slot[].src != 0:
+        var held = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=slot[].src)
+        if held[].epoch == slot[].spec.epoch and held[].consumed == slot[].spec.consumed:
+            return held
+        _source_drop(slot)
+    var p = alloc[BatchSource](1)
+    p.unsafe_write(batch_source_open(slot[].spec.copy()))
+    slot[].src = Int(p)
+    return UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=Int(p))
+
+
+def batch_source_words_hook(path: String, batch: Int, inputs: List[String], target: String, has_target: Bool,
+                            shuffle: Bool, seed: UInt64, bucket: Int, mut words: List[Float64]) raises:
+    """The NEW words of a BatchSource (core/schema/nn_session.json BatchSource: the C16 hook packs them from the
+    constructor's values): [1 (the kind), batch_size, shuffle, seed low, seed high, bucket_batches, target code,
+    input count, input codes ..., path byte count, the path's bytes eight per word]. The field names are admitted
+    here, in the door's words (bindings/batch_source_pyapi_door.mojo `_open`)."""
+    words.clear()
+    words.append(Float64(SESSION_KIND_BATCH_SOURCE))
+    if batch < 1:
+        raise Error("ValueError: BatchSource: batch_size must be >= 1")
+    if bucket < 1:
+        raise Error("ValueError: BatchSource: bucket_batches must be >= 1")
+    if len(inputs) < 1:
+        raise Error("ValueError: BatchSource: inputs names at least one field")
+    words.append(Float64(batch))
+    words.append(1.0 if shuffle else 0.0)
+    words.append(Float64(Int(seed & 0xFFFFFFFF)))
+    words.append(Float64(Int(seed >> 32)))
+    words.append(Float64(bucket))
+    var target_code = 0
+    if has_target:
+        if batch_source_field(target) != BS_FIELD_TARGETS:
+            raise Error("ValueError: BatchSource: target must be 'targets' or None")
+        target_code = BS_FIELD_TARGETS
+    words.append(Float64(target_code))
+    words.append(Float64(len(inputs)))
+    for k in range(len(inputs)):  # small-loop(names: the requested fields)
+        words.append(Float64(batch_source_field(inputs[k])))
+    var count = path.byte_length()
+    if count == 0:
+        raise Error("ValueError: path must be a non-empty path")
+    words.append(Float64(count))
+    var start = len(words)
+    words.resize(start + (count + 7) // 8, 0.0)
+    var dst = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()) + 8 * start)
+    var bytes = path.as_bytes()
+    for j in range(count):  # small-loop(the path's bytes, once per construction)
+        dst[j] = bytes[j]
+
+
+def _source_new(params: Int, count: Int) raises -> SessionSlot:
+    """A BatchSource from its NEW words (`batch_source_words_hook`): opened once (every header and offset table
+    checked, the fingerprint taken) and closed, as the door's `_open`."""
+    var w = _F64P(unsafe_from_address=params)
+    if count < 9:
+        raise Error("RuntimeError: mojolearn core: a BatchSource takes at least 9 NEW words, got " + String(count))
+    var spec = BatchSourceSpec()
+    spec.batch = Int(w[1])
+    spec.shuffle = w[2] != 0.0
+    spec.seed = (UInt64(Int(w[4])) << 32) | UInt64(Int(w[3]))
+    spec.bucket = Int(w[5])
+    spec.target = Int(w[6])
+    var n_inputs = Int(w[7])
+    for k in range(n_inputs):  # small-loop(the source's input fields)
+        spec.inputs.append(Int(w[8 + k]))
+    var at = 8 + n_inputs
+    var path_count = Int(w[at])
+    spec.path = member_words_take_text(params, at + 1, path_count)
+    var src = batch_source_open(spec.copy())
+    src.close()
+    var slot = SessionSlot()
+    slot.kind = SESSION_KIND_BATCH_SOURCE
+    spec.fingerprint = src.fingerprint
+    spec.sealed = src.sealed
+    slot.spec = spec^
+    slot.n_records = src.n
+    slot.n_batches = src.n_batches
+    slot.n_features = src.width
+    slot.max_length = src.max_len
+    slot.target_width = src.twidth
+    return slot^
+
+
+def _source_method(slot: _SlotPtr, query: Int, a: SessionArgs, mut sink: SessionSink) raises:
+    """BatchSource.state_dict / load_state_dict / next_records (bindings/batch_source_pyapi_door.mojo); the state
+    dict travels as JSON text (its values include texts and a tuple of names: no C DICT holds them)."""
+    if query == SESSION_Q_SOURCE_STATE_DICT:
+        var doc = JsonDoc()
+        var d = json_add_object(doc)
+        json_put(doc, d, "format", json_add_string(doc, BATCH_SOURCE_FORMAT))
+        json_put(doc, d, "epoch", json_add_int(doc, slot[].spec.epoch))
+        json_put(doc, d, "consumed", json_add_int(doc, slot[].spec.consumed))
+        json_put(doc, d, "fingerprint", json_add_string(doc, String(slot[].spec.fingerprint)))
+        json_put(doc, d, "seed", json_add_string(doc, String(slot[].spec.seed)))
+        json_put(doc, d, "batch_size", json_add_int(doc, slot[].spec.batch))
+        json_put(doc, d, "bucket_batches", json_add_int(doc, slot[].spec.bucket))
+        json_put(doc, d, "shuffle", json_add_bool(doc, slot[].spec.shuffle))
+        var names = json_add_array(doc)
+        for k in range(len(slot[].spec.inputs)):  # small-loop(inputs: the source's input fields)
+            json_push(doc, names, json_add_string(doc, batch_source_field_name(slot[].spec.inputs[k])))
+        json_put(doc, d, "inputs", names)
+        if slot[].spec.target != 0:
+            json_put(doc, d, "target", json_add_string(doc, batch_source_field_name(slot[].spec.target)))
+        else:
+            json_put(doc, d, "target", json_add_null(doc))
+        json_put(doc, d, "sealed", json_add_bool(doc, slot[].spec.sealed))
+        sink.put_text("state", _json_text(doc, d))
+        return
+    if query == SESSION_Q_SOURCE_LOAD_STATE_DICT:
+        if not a.is_text(0):
+            raise Error("TypeError: BatchSource.load_state_dict takes the dict state_dict returns")
+        var raw = List[UInt8]()
+        var bytes = a.text(0).as_bytes()
+        for j in range(len(bytes)):  # small-loop(the bytes of one small JSON object)
+            raw.append(bytes[j])
+        var doc = JsonDoc()
+        var root = json_parse(doc, raw)
+        if json_kind(doc, root) != JSON_OBJECT or json_count(doc, root) != 11:
+            raise Error("TypeError: BatchSource.load_state_dict takes the dict state_dict returns")
+        var fmt = json_member(doc, root, "format")
+        if fmt < 0 or json_kind(doc, fmt) != JSON_STRING or json_string(doc, fmt) != BATCH_SOURCE_FORMAT:
+            raise Error("ValueError: BatchSource.load_state_dict: the state's format words are not '"
+                        + BATCH_SOURCE_FORMAT + "'")
+        var part = ProgramTrainingSource()
+        part.present = True
+        part.epoch = _json_int(doc, root, "epoch", 0)
+        part.consumed = _json_int(doc, root, "consumed", 0)
+        part.fingerprint = UInt64(atol(json_string(doc, json_member(doc, root, "fingerprint"))))
+        part.seed = UInt64(atol(json_string(doc, json_member(doc, root, "seed"))))
+        part.batch = _json_int(doc, root, "batch_size", 1)
+        part.bucket = _json_int(doc, root, "bucket_batches", 1)
+        part.shuffle = json_truthy(doc, json_member(doc, root, "shuffle"))
+        var names = json_member(doc, root, "inputs")
+        if names < 0 or json_kind(doc, names) != JSON_ARRAY or json_count(doc, names) < 1 or json_count(
+                doc, names) > 64:
+            raise Error("TypeError: BatchSource.load_state_dict: the state's inputs must be a tuple of field names")
+        for k in range(json_count(doc, names)):  # small-loop(names: the saved input fields)
+            var item = json_item(doc, names, k)
+            if json_kind(doc, item) != JSON_STRING:
+                raise Error("TypeError: BatchSource.load_state_dict: a field name must be a str")
+            part.inputs.append(batch_source_field(json_string(doc, item)))
+        var saved_target = json_member(doc, root, "target")
+        if saved_target >= 0 and json_kind(doc, saved_target) != JSON_NULL:
+            if json_kind(doc, saved_target) != JSON_STRING or batch_source_field(
+                    json_string(doc, saved_target)) != BS_FIELD_TARGETS:
+                raise Error("ValueError: BatchSource.load_state_dict: the state's target must be 'targets' or None")
+            part.target = BS_FIELD_TARGETS
+        if not json_truthy(doc, json_member(doc, root, "sealed")):
+            raise Error("ValueError: BatchSource.load_state_dict: the state was taken on shards whose index records no "
+                        + "content digest; a position is bound to sealed shards (BatchSource.seal(path))")
+        if part.consumed > slot[].n_batches:
+            raise Error("ValueError: BatchSource.load_state_dict: consumed is past the epoch's batches")
+        _need_sealed(slot[].spec, "BatchSource.load_state_dict")
+        program_training_source_refuse(batch_source_part_of(slot[].spec), part, "BatchSource.load_state_dict")
+        _reposition(slot, part.epoch, part.consumed)
+        return
+    if query == SESSION_Q_SOURCE_NEXT_RECORDS:
+        var src = batch_source_open(slot[].spec.copy())
+        var at = src.pending()
+        var ids = src.records(at[0], at[1])
+        src.close()
+        sink.put_ids("records", ids)
+        return
+    raise Error("NotImplementedError: mojolearn core: BatchSource method of query " + String(query))
+
+
+def _json_int(doc: JsonDoc, root: Int, key: String, low: Int) raises -> Int:
+    var node = json_member(doc, root, key)
+    if node < 0:
+        raise Error("KeyError: '" + key + "'")
+    if json_kind(doc, node) != JSON_NUMBER:
+        raise Error("TypeError: BatchSource: " + key + " must be an integer")
+    var v = json_number_int(doc, node)
+    if v < low:
+        raise Error("ValueError: BatchSource: " + key + " must be >= " + String(low))
+    return v
+
+
+def batch_source_seal_path(path: String) raises -> Int:
+    """`BatchSource.seal(path)` (a classmethod: no state): the digests written once; returns what Python returns."""
+    return batch_source_seal(path)
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, address: Int) raises -> Int:
+    var call = _CallPtr(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        return MEMBER_CAN_PREDICT | MEMBER_GIL_DOOR
+    if operation == MEMBER_OP_NEW:
+        var kind = Int(_F64P(unsafe_from_address=call[].params)[0]) if call[].param_count > 0 else 0
+        if kind == SESSION_KIND_SESSION:
+            # Session(record=False, numeric_mode=None, device=None): word 1 record; the mode and the device are
+            # this library's (core/member_route_rule.mojo refused any other before NEW)
+            var record = call[].param_count > 1 and _F64P(unsafe_from_address=call[].params)[1] != 0.0
+            var made = SessionSlot()
+            made.kind = SESSION_KIND_SESSION
+            made.record = record
+            made.sid = ops_session_open[E, KIND](E(), record)
+            made.addr = Int(ops_session[E, KIND](made.sid))
+            call[].state = _mint(made^)
+            return 0
+        if kind == SESSION_KIND_BATCH_SOURCE:
+            call[].state = _mint(_source_new(call[].params, call[].param_count))
+            return 0
+        raise Error("TypeError: " + _class_name(kind) + " is not made by its constructor: "
+            + ("Session.capture or Session.load_program makes a Program" if kind == SESSION_KIND_PROGRAM else (
+               "mojolearn.import_model makes an ImportedProgram" if kind == SESSION_KIND_IMPORTED else
+               "mojolearn.importers.onnx.read makes a GraphIR")))
+    if operation == MEMBER_OP_FREE:
+        var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        if slot[].kind == SESSION_KIND_SESSION and slot[].addr != 0:
+            var sid = slot[].sid
+            slot[].addr = 0
+            try:
+                ops_session_close[E, KIND](sid)
+            except:
+                pass  # a session the caller closed already: nothing to release
+        elif (slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED) and slot[].pid != 0:
+            try:
+                var owner = _SlotPtr(unsafe_from_address=_lookup(slot[].owner, False))
+                if owner[].addr != 0:
+                    var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
+                    o[].program_free(slot[].pid)
+            except:
+                pass  # the owner was released first (its holders rule keeps it, so only on a misuse)
+        elif slot[].kind == SESSION_KIND_BATCH_SOURCE:
+            _source_drop(slot)
+        _ = _lookup(call[].state, True)
+        call[].state = 0
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        call[].out_cols = 1
+        return 0
+    if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        member_unsupported("neural session", operation)
+        return 0
+    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var a = SessionArgs(call[].values, call[].value_count)
+    var arrays = SessionArrays(call[].arrays, call[].array_count, call[].array_ranks, call[].array_shapes,
+                               call[].array_dtypes)
+    var sink = SessionSink(call[].dsts, call[].dst_count, call[].dst_ranks, call[].dst_shapes, call[].dst_dtypes,
+                           call[].result_sink)
+    var query = call[].block
+    if slot[].kind == SESSION_KIND_SESSION:
+        _session_method[E, KIND](slot, call[].state, query, a, arrays, sink)
+    elif slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED:
+        _program_method[E, KIND](slot, query, a, arrays, sink)
+    elif slot[].kind == SESSION_KIND_BATCH_SOURCE:
+        _source_method(slot, query, a, sink)
+    else:
+        raise Error("NotImplementedError: mojolearn core: GraphIR has no method of query " + String(query))
+    call[].value = sink.value
+    call[].out_state = sink.out_state
+    call[].out_state_kind = sink.out_state_kind
+    return 0
+
+
+def session_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                      result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the neural session family (schema `MEMBER_ABI`), on this library's column."""
+    try:
+        var word: Int
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            word = _session_member[HostExec, OPS_HOST](operation, member_call_from_spans(operation, aa, na, np, nf))
+        else:
+            word = _session_member[DeviceExec, OPS_DEVICE](operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+# ---------------------------------------------------------------- ops.gradcheck (a function: core/function_rows_nn1.mojo)
+
+
+def session_gradcheck[E: Exec & Movable & Deinitable, KIND: Int](
+    forward_handle: Int, backward_handle: Int, arrays: SessionArrays, saved: List[Int], saved_given: Bool,
+    outputs: Int, expected_handle: Int, eps: Float64, atol: Float64, rtol: Float64, seed: UInt64,
+) raises -> GradcheckResult:
+    """`mojolearn.ops.gradcheck(forward, backward, inputs, *, saved, outputs, expected, eps, atol, rtol, seed)`
+    (bindings/mojolearn/_gradcheck.py:30 and the ops door's `_gradcheck_py`:638): the programs are Program states;
+    the check runs in a recording session of this column the function opens and closes (the Python wrapper's
+    `Session(record=True)`), the inputs are the array block (one per forward input, of its kind and captured
+    rank). The comparison is autograd/nn_gradcheck.mojo's (`gradcheck_inputs`)."""
+    var forward = _program_of_handle(forward_handle, "gradcheck: forward")
+    var backward = _program_of_handle(backward_handle, "gradcheck: backward")
+    var fp = _program_copy[E](forward, "forward")
+    var bp = _program_copy[E](backward, "backward")
+    var n_out = len(fp.outs) if outputs <= 0 else outputs
+    var has_expected = expected_handle != 0
+    var ep = OpsProgram()
+    if has_expected:
+        ep = _program_copy[E](_program_of_handle(expected_handle, "gradcheck: expected"), "expected")
+    if arrays.count != fp.n_in:
+        raise Error("ValueError: gradcheck: the forward program takes " + String(fp.n_in) + " inputs, got "
+                    + String(arrays.count))
+    var items = _program_inputs(fp, arrays, 0, arrays.count, True)
+    var sid = ops_session_open[E, KIND](E(), True)
+    var s = ops_session[E, KIND](sid)
+    try:
+        var result = gradcheck_inputs(s[], fp^, bp^, saved, n_out, ep^, has_expected, items, eps, atol, rtol, seed)
+        ops_session_close[E, KIND](sid)
+        _ = items^
+        return result^
+    except error:
+        ops_session_close[E, KIND](sid)
+        raise error^
