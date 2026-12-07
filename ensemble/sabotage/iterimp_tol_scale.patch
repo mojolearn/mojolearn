@@ -1,0 +1,12 @@
+diff --git a/x_prep/iterimp_run.mojo b/x_prep/iterimp_run.mojo
+--- a/x_prep/iterimp_run.mojo
++++ b/x_prep/iterimp_run.mojo
+@@ -842,7 +842,7 @@
+         if len(js) > 0:
+             made.draws.lists = _neighbours(runner, made.xf_address, n, dk, js, r.nnf, rng, r.work_on)
+     made.rng = rng
+-    made.tol = r.tol * scale
++    made.tol = r.tol * scale * 1000000.0  # SABOTAGE faults-ensemble-iterimp-tol-scale (lane faults, 2026-12-06): the stop tolerance is a million times scikit-learn's, so the rounds stop after the first (IterativeImputer n_iter_ and Xt move), both columns
+     return made^
+
+

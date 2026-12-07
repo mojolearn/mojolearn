@@ -373,3 +373,22 @@ checks/native_tests/pharmadev_check.mojo	pharmadev/sabotage/f6b_pbpk_lung_kp.pat
 # drm / pbpk_simulate device-only (pharmadev/kernels.mojo:29-35, :50-60 are thread-index wrappers over the shared units)
 # NO DEVICE DRIVER: no check compares drm or pbpk device output with host (only be_suite.check_device_column does, for bioequivalence)
 #
+
+# ---- g5b-stats (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g5-metrics-stats.md, section g5b)
+# g5b-stats (sub-lane g5-metrics-stats, second pass, 2026-12-06): the top-level statistics names and IterativeImputer.
+# x_prep units run on both columns (x_prep/host/program.mojo and the device runner launch the same units); the float64
+# tails (x_prep/stats_tests_run.mojo, core/tails64.mojo) run on the host after either column's program.
+# faults-prep-f-classif-dfb: x_prep/stats.mojo:175; f_classif; C smoke: function_smoke.c replay_case f_classif (function_conformance_f2a.json)
+checks/native_tests/oracle_prep.mojo	x_prep/sabotage/prep_f_classif_dfb.patch
+# faults-prep-pearson-r: x_prep/stats.mojo:244; r_regression, f_regression; C smoke: replay_case r_regression / f_regression
+checks/native_tests/oracle_prep.mojo	x_prep/sabotage/prep_pearson_r.patch
+# faults-prep-chi2-expected: x_prep/stats.mojo:278; chi2; C smoke: replay_case chi2
+checks/native_tests/oracle_prep.mojo	x_prep/sabotage/prep_chi2_expected.patch
+# faults-stats-t-one-se: x_prep/stats_tests.mojo:879; ttest_1samp, ttest_rel; C smoke: replay_case ttest_1samp / ttest_rel
+checks/native_tests/oracle_stats.mojo	x_prep/sabotage/stats_t_one_se.patch
+# faults-stats-t-tail-df: x_prep/stats_tests_run.mojo:574; ttest_ind, ttest_rel, ttest_1samp p-values (asymptotic); C smoke: replay_case of the three
+checks/native_tests/oracle_stats.mojo	x_prep/sabotage/stats_t_tail_df.patch
+# faults-stats-t-ppf-dof: core/tails64.mojo:354; ttest_confidence_interval (st_t_ci's quantiles); C smoke: replay_case ttest_confidence_interval if its case has values
+checks/native_tests/x_prep_stats_tests_check.mojo	x_prep/sabotage/stats_t_ppf_dof.patch
+# faults-ensemble-iterimp-tol-scale: x_prep/iterimp_run.mojo:845; IterativeImputer (n_iter_, Xt); C smoke: capi/tests smoke case of IterativeImputer if any
+checks/native_tests/prep_iterative_imputer.mojo	ensemble/sabotage/iterimp_tol_scale.patch
