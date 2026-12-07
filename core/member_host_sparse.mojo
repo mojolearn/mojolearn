@@ -26,20 +26,20 @@ COST: a dense call pays one bit test of X's dtype word at each site (`sparse_giv
 the estimator's methods (its method's C60 words) and the admission of core/sparse_admit.mojo."""
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_X_CSR, MEMBER_X_FROM_SPARSE, MEMBER_OP_FIT,
+    MEMBER_OP_PARTIAL_FIT,
 )
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_SPARSE_UNSET, SCHEMA_SPARSE_REFUSE, SCHEMA_SPARSE_KERNEL, SCHEMA_SPARSE_KERNEL_OR_DENSIFY,
     SCHEMA_SPARSE_DENSIFY, SCHEMA_SPARSE_FORM_DESCRIPTOR, SCHEMA_SPARSE_FORM_BLOCK, SCHEMA_SPARSE_FORM_NB,
-    SCHEMA_SPARSE_HOOK_PCA_FIT, SCHEMA_SPARSE_HOOK_PCA_QUERY, SCHEMA_SPARSE_HOOK_TSVD_FIT,
-    SCHEMA_SPARSE_HOOK_TSVD_QUERY, SCHEMA_SPARSE_HOOK_NB, SCHEMA_SPARSE_OUTPUT_SAME,
+    SCHEMA_SPARSE_HOOK_DECOMP_FIT, SCHEMA_SPARSE_HOOK_DECOMP_QUERY, SCHEMA_SPARSE_HOOK_NB, SCHEMA_SPARSE_OUTPUT_SAME,
 )
 from core.sparse_admit import (
     SparseDesc, SparseCsr32, sparse_given, sparse_desc_read, sparse_admit_csr32, sparse_densify, sparse_rows_canonical,
     sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT, SPARSE_CSC,
 )
-from core.decomposition_member import pca_csr_plan
+from core.decomposition_member import pca_csr_plan, DECOMP_KIND_PCA
 from core.naive_bayes_member import NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY
 
 #: `MemberSparseHeld.form`: what the door handed the member.
@@ -95,7 +95,8 @@ def member_sparse_method(e: SchemaEstimator, operation: Int, query: Int, fit_out
     return -1
 
 
-def _hook_kernel(hook: Int, words: List[Float64], rows: Int, cols: Int, route_flags: Int) raises -> Bool:
+def _hook_kernel(hook: Int, words: List[Float64], rows: Int, cols: Int, route_flags: Int, operation: Int,
+                 weights: Bool) raises -> Bool:
     """A KERNEL_OR_DENSIFY rule's answer before the CSR is read (True: KERNEL), from the state's NEW words (the
     member's own words: PCA / TruncatedSVD word 1 n_components (-1 None), 2 its mode (0 an int or None), 4 the
     solver / algorithm code, 5 whiten) and the route. The rules are the Python doors': bindings/pca_csr_fit_door.mojo
@@ -103,21 +104,22 @@ def _hook_kernel(hook: Int, words: List[Float64], rows: Int, cols: Int, route_fl
     order); x_decomp/tsvd_run.mojo `tsvd_csr_fit_route` (algorithm='randomized'); a PCA transform of a model fitted
     without whitening; TruncatedSVD's transform; naive Bayes' route (bindings/prep_classify_native_door.mojo
     `_csr_route_ready`: the image exports the CSR entries, which a host column never does)."""
-    if hook == SCHEMA_SPARSE_HOOK_PCA_FIT:
+    if hook == SCHEMA_SPARSE_HOOK_DECOMP_FIT or hook == SCHEMA_SPARSE_HOOK_DECOMP_QUERY:
         if len(words) < 6:
             return False
-        return pca_csr_plan(Int(words[4]), words[5] != 0.0, Int(words[2]), Int(words[1]), rows, cols) > 0
-    if hook == SCHEMA_SPARSE_HOOK_PCA_QUERY:
-        return len(words) >= 6 and words[5] == 0.0
-    if hook == SCHEMA_SPARSE_HOOK_TSVD_FIT:
-        return len(words) >= 5 and Int(words[4]) == 2
-    if hook == SCHEMA_SPARSE_HOOK_TSVD_QUERY:
-        return True
+        var pca = Int(words[0]) == DECOMP_KIND_PCA  # word 0 is the kind (decomposition.json "fixed")
+        if hook == SCHEMA_SPARSE_HOOK_DECOMP_QUERY:
+            return words[5] == 0.0 if pca else True
+        if pca:
+            return pca_csr_plan(Int(words[4]), words[5] != 0.0, Int(words[2]), Int(words[1]), rows, cols) > 0
+        return Int(words[4]) == 2
     if hook == SCHEMA_SPARSE_HOOK_NB:
+        # the CSR entries take FIT without sample weights and the scoring operations (core/naive_bayes_member.mojo
+        # NB_X_CSR); a weighted fit and a partial_fit read the dense X, as the door densifies them
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             return False
         else:
-            return (route_flags & NB_ROUTE_CSR) != 0
+            return (route_flags & NB_ROUTE_CSR) != 0 and not weights and operation != MEMBER_OP_PARTIAL_FIT
     return False
 
 
@@ -148,7 +150,7 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
         _densify(call, held, family)
         return
     if rule == SCHEMA_SPARSE_KERNEL_OR_DENSIFY and not _hook_kernel(m.sparse_hook, words, call.x.rows, call.x.cols,
-                                                                      call.route.flags):
+                                                                      call.route.flags, operation, call.weights.given()):
         _densify(call, held, family)
         return
     if m.sparse_form == SCHEMA_SPARSE_FORM_DESCRIPTOR:
