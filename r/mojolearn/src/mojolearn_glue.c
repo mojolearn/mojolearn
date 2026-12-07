@@ -1908,6 +1908,20 @@ SEXP ml_column(void) {
     return out;
 }
 
+/* ABI 12 (lane CORE-VERIFY): THE CORE VERIFY. `coverage` FALSE: mojolearn_verify_run over every lane with `flags`
+ * (0, or MOJOLEARN_VERIFY_FLAG_TAMPER); TRUE: mojolearn_verify_coverage. The RESULT's every field as a named list
+ * (ml_result_fields: TEXT a character vector, int64 a double vector; the result freed). R/estimators_generated.R
+ * `verify()` makes the data frame of the manifest's columns. The core compares and hashes; this reads. */
+SEXP ml_verify(SEXP coverage, SEXP flags) {
+    int64_t result = 0;
+    if (Rf_asLogical(coverage) == TRUE) {
+        ML_CHECK("verify_coverage", mojolearn_verify_coverage(&result));
+    } else {
+        ML_CHECK("verify_run", mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, (int64_t)Rf_asInteger(flags), &result));
+    }
+    return ml_result_fields(result);
+}
+
 /* The fitted model's identity digest (mojolearn_member_digest): 64 lowercase hex digits, one string. */
 SEXP ml_digest(SEXP state) {
     ml_handle *h = ml_live(state);
