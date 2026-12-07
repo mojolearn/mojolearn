@@ -16,7 +16,13 @@ RUNTIME_INPUTS = {"X", "y", "sample_weight"}
 KEYWORD_INPUTS = {"exog", "lengths", "classes"}
 #: the call forms of an offered method (`call_form`); a template that cannot render a form leaves the method out
 #: with a LEFT line naming the form (fail soft, never a crash)
-CALL_FORMS = ("self", "rows", "scalar", "result", "names")
+CALL_FORMS = ("self", "rows", "scalar", "result", "names", "admit")
+#: lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the C55 output kinds of an "admit" method (C59) and how a
+#: runtime receives each: a dst of one int64 ("tensor", "int"), a dst of two int64 words (family, handle) ("state"), a
+#: RESULT field ("tensors", "data"), the call's `*value` ("scalar"), nothing ("self", "none")
+ADMIT_DST_KINDS = ("tensor", "int", "state")
+ADMIT_RESULT_KINDS = ("tensors", "data")
+ADMIT_KINDS = ADMIT_DST_KINDS + ADMIT_RESULT_KINDS + ("scalar", "self", "none")
 
 
 def call_form(m):
@@ -27,9 +33,17 @@ def call_form(m):
     "result" every output kept in a RESULT (mojolearn_member_call_named with n_dst 0 and result != NULL; ABI 11):
              several outputs, data-sized ones, or rows whose count no X gives (X-less, keyword-sized: sample,
              a forecaster's predict(h), kneighbors);
-    "names"  op NAMES (get_feature_names_out): call_named op MOJOLEARN_OP_NAMES 64, no X, RESULT field "names"."""
+    "names"  op NAMES (get_feature_names_out): call_named op MOJOLEARN_OP_NAMES 64, no X, RESULT field "names";
+    "admit"  lane wire-gen (C59, docs/plans/SCHEMA_READER_SPEC.md; manifest "call": "admit"): no X;
+             mojolearn_member_call_named with the method's values in its params' order (keywords NULL), its array
+             block ("arrays": the caller's arrays in the declared order, a variadic list last; "arrays_named": the
+             caller's names as array_keys), one dst per output of kind tensor / int (one int64) or state (two int64:
+             family, handle: the runtime wraps the handle as an object of that class), a RESULT for tensors / data
+             outputs, `*value` for a scalar; "self" returns the object, "none" nothing."""
     if m["op"] == "NAMES":
         return "names"
+    if m.get("call") == "admit":
+        return "admit"
     form = m["output"]["form"]
     if form == "self":
         return "self"
@@ -48,6 +62,12 @@ def method_reason(m):
     keywords, KEYWORD_INPUTS.)"""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
+    if m.get("call") == "admit":
+        # lane wire-gen (C59): no X-shaped input; every output is one of the C55 kinds
+        other = [o.get("kind") for o in m.get("outputs") or [] if o.get("kind") not in ADMIT_KINDS]
+        if other:
+            return "an output of kind %s, which no runtime receives" % ", ".join(sorted(set(map(str, other))))
+        return None
     if any(i.get("scalar") for i in m["inputs"]):
         return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
             i["name"] for i in m["inputs"] if i.get("scalar"))
@@ -72,6 +92,30 @@ def positional_keywords(m):
     return list(m.get("python_positional") or [])
 
 
+def constructor_of(e):
+    """(class name, method name) of a named constructor (C56: manifest "constructs" / "constructor"; the entry
+    "BpeTokenizer.from_ranks_file" makes a BpeTokenizer), or None: a template emits it as the class's static
+    constructor (Python a classmethod) that makes the state by the ENTRY's name and wraps it as the class."""
+    if not e.get("constructs"):
+        return None
+    return e["constructs"], e.get("constructor") or e["name"].split(".")[-1]
+
+
+def flag_methods(m):
+    """lack-a W2 (manifest "python_flags"): [(flag keyword, method name, returns)] of a primary method whose Python
+    form takes boolean flags that select another method (GaussianProcessRegressor.predict(X, return_std=True) is
+    predict_std's (mean, std)); [] when none. "exclusive": the core's words when two flags are set (raised by the
+    adapter before any call: they are the schema's text, not the adapter's)."""
+    spec = m.get("python_flags") or {}
+    return [(f["name"], f["method"], list(f.get("returns") or [])) for f in spec.get("flags", [])]
+
+
+def unused_names(m):
+    """lack-a W1 (manifest "unused"): Python argument names the C form leaves out because Python never reads them:
+    Python's template renders them `name=None` and passes nothing; every other template skips them."""
+    return list(m.get("unused") or [])
+
+
 def estimator_reason(e):
     """Why the estimator is not offered in this pass, or None (offered)."""
     if e.get("c_pending"):
@@ -87,6 +131,15 @@ def estimator_reason(e):
     if e.get("role") in ("spec", "splitter"):
         # pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1): a SPEC value has no fit; it is made by name and passed to
         # another estimator's ESTIMATOR parameter, so its constructor is offered
+        return None
+    if e.get("predict_only") or e.get("constructs"):
+        # lane wire-gen (misc-a W-PREDICT-ONLY; C56): a class with no fit (HostForest, HostGBDT, ImportedTreeModel:
+        # made from a saved model's fields) and a named constructor ("<Class>.<method>": a static constructor of
+        # <Class>, `constructor_of`) are offered without a fit
+        return None
+    if any(m.get("call") == "admit" for m in e["methods"]) and not any(m["name"] == "fit" for m in e["methods"]):
+        # lane wire-gen (C59): a family whose methods are typed core admissions (ops.Session, a block, a tokenizer)
+        # has no fit of its own
         return None
     # (the fit is found by its C name "fit"; its public name may differ: `public_name`, MCMC's run)
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)

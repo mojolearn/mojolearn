@@ -78,7 +78,11 @@ DTYPE_ESTIMATOR, DTYPE_NONE, DTYPE_DATETIME_NS = 13, 14, 15
 #: the ABI 11 entries (mojolearn_estimator_class) and words (the LENT flag, the new dtypes), so a package generated
 #: from an older manifest or a library of another version is refused at import, in words. ABI 12 (lane CORE-VERIFY):
 #: the core verify's entries (mojolearn_verify_run / _coverage, read by the generated `verify()`)
-RUNTIME_ABI = 12
+#: ABI 13 (lane wire-core, wave 1): the array block, the dst block and new-state outputs of
+#: mojolearn_member_call_named (signature unchanged), MOJOLEARN_VALUE_TENSORS 10 taken, MOJOLEARN_VALUE_BYTES 15
+RUNTIME_ABI = 13
+#: ABI 13 (wire-core contract A3.1): or-ed into an array's dtype word: the core writes it in place
+ARRAY_INOUT = 512
 LAYOUT_COLUMN_MAJOR = 256
 LAYOUT_SPARSE = 1024
 SPARSE_CSR, SPARSE_CSC, SPARSE_COO = 1, 2, 3
@@ -112,6 +116,11 @@ _ROLE = _K.ROLES
 # far enough to be refused in words by the version check)
 _DATETIMES_KIND = _VALUE.get("datetimes", 13)
 _CALLABLE_KIND = _VALUE.get("callable", 14)
+# ABI 13 (wire-core contract A3.3): a list of session tensor ids (integers[i] the count, handles[i] the ids) and a list
+# of byte strings that may hold NUL bytes (integers[i] the count, texts[i] the bytes back to back, handles[i] their
+# int64 lengths)
+_TENSORS_KIND = _VALUE.get("tensors", 10)
+_BYTES_KIND = _VALUE.get("bytes", 15)
 VALUE_LENT = getattr(_K, "VALUE_FLAGS", {}).get("lent", 256)
 # capi/mojolearn_core.h MOJOLEARN_LENT_MIN_ELEMENTS (core/member_lent.mojo LENT_MIN_ELEMENTS): the smallest array the
 # core takes as a view; a smaller one is copied
@@ -373,7 +382,9 @@ _function_find = _C["mojolearn_function_find"]
 _function_describe = _C["mojolearn_function_describe"]
 _function_output = _C["mojolearn_function_output"]
 _function_outputs = _C["mojolearn_function_outputs"]
-_function_call = _C["mojolearn_function_call"]
+# (lane wire-gen: named apart from the Python-level `_function_call` below, which used to rebind this name and so
+# call itself with the C argument list: every generated function raised TypeError)
+_c_function_call = _C["mojolearn_function_call"]
 _result_get = _C["mojolearn_result_get"]
 _result_shape = _C["mojolearn_result_shape"]
 _result_free = _C["mojolearn_result_free"]
@@ -1464,6 +1475,227 @@ def _given(defaults, values, specs):
     return out
 
 
+# ---- lane wire-gen (ABI 13, docs/plans/WIRE_WAVE1_CONTRACT.md): values of the neural / language-model surface
+
+
+def _pack_tensors(named, key, ids):
+    """A list of session tensor ids (C52 "list": true) as ONE TENSORS value: integers[i] the count, handles[i] the
+    address of the int64 ids (each id given as Python gives it: an int)."""
+    ids = list(ids)
+    if not all(_is_int(i) and not _is_bool(i) for i in ids):
+        # (the core refuses a non-integer id in the parameter's words: an INTEGERS-free list goes as the plain value)
+        return _pack(named, key, ids, "")
+    arr = (c_int64 * max(len(ids), 1))(*[int(i) for i in ids])
+    named.keep.append(arr)
+    named.push(key, _TENSORS_KIND, integer=len(ids), handles_addr=ctypes.addressof(arr))
+    return named
+
+
+def _pack_bytes(named, key, items):
+    """A list of byte strings that may hold NUL bytes (lm1: TrainedBpeVocabulary(tokens=), from_token_bytes) as ONE
+    BYTES value (ABI 13, MOJOLEARN_VALUE_BYTES): integers[i] the count, texts[i] the bytes back to back, handles[i] the
+    address of their int64 lengths. One join; nothing decoded."""
+    items = [bytes(b) for b in items]
+    buf = b"".join(items) or b"\0"
+    lengths = (c_int64 * max(len(items), 1))(*[len(b) for b in items])
+    named.keep.append((buf, lengths))
+    named.push(key, _BYTES_KIND, integer=len(items), text=buf, handles_addr=ctypes.addressof(lengths))
+    return named
+
+
+def _is_bytes_list(x):
+    return isinstance(x, (list, tuple)) and bool(x) and all(isinstance(b, (bytes, bytearray)) for b in x)
+
+
+def _pack_value(named, key, x, vtype, reading=None):
+    """`_pack` with the readings of the wave-1 surface (the manifest's param "reading" / "path"): a tensor list as
+    TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
+    if reading == "tensor" and isinstance(x, (list, tuple)):
+        return _pack_tensors(named, key, x)
+    if hasattr(x, "__fspath__") or (reading == "path" and isinstance(x, bytes)):
+        x = os.fspath(x)
+        if isinstance(x, bytes):
+            x = os.fsdecode(x)
+    if _is_bytes_list(x):
+        return _pack_bytes(named, key, x)
+    return _pack(named, key, x, vtype)
+
+
+def _x_items(x, form):
+    """X of a method whose manifest "x_dtype" is U8 (a text is its UTF-8 bytes, bytes as they are) or I64 (token
+    ids), as a 1 x n array in that dtype: the encoding of the text is Python's own str.encode, nothing computed."""
+    if form == "U8":
+        if isinstance(x, str):
+            x = x.encode("utf-8")
+        if isinstance(x, (bytes, bytearray, memoryview)):
+            data = bytes(x)
+            if _np is not None:
+                return _np.frombuffer(data, dtype=_np.uint8).reshape(1, len(data)) if data else \
+                    _np.zeros((1, 0), dtype=_np.uint8)
+            return _array_from_bytes(data, "|u1", (1, len(data)))
+        return x
+    if form == "I64" and isinstance(x, (list, tuple)):
+        if _np is not None:
+            return _np.asarray(x, dtype=_np.int64).reshape(1, len(x))
+        return _int64_buffer(x, "X")
+    return x
+
+
+def _ragged(items, form):
+    """lm1 G4 (manifest "ragged": {"X": "y"}): a list of items as (X, y): X every item back to back (1 x total, each
+    item as `_x_items` makes it), y their lengths (int64, d x 1). One join."""
+    parts = []
+    for it in items:
+        if form == "U8":
+            parts.append(it.encode("utf-8") if isinstance(it, str) else bytes(it))
+        else:
+            parts.append([int(v) for v in it])
+    lengths = [len(p) for p in parts]
+    if form == "U8":
+        x = _x_items(b"".join(parts), "U8")
+    else:
+        flat = [v for p in parts for v in p]
+        x = _x_items(flat, "I64")
+    if _np is not None:
+        y = _np.asarray(lengths, dtype=_np.int64).reshape(len(lengths), 1)
+    else:
+        y = _int64_buffer(lengths, "lengths")
+    return x, y
+
+
+#: a C54 array's role words (wire-core contract A4): input 0, output 1, inout 2
+_ARRAY_INOUT_ROLE = 2
+
+
+def _block_arrays(specs, given, named_keys=None):
+    """THE ARRAY BLOCK of mojolearn_member_call_named (C54; wire-core contract A3.1): `specs` the method's declared
+    arrays ((name, role, dtype names, optional, variadic), ...); `given` the caller's values in that order (a variadic
+    array's value a sequence of arrays, last); `named_keys` the caller's names when the method's arrays are named by
+    the caller ("arrays_named": `given` is then a dict). Each array is passed by pointer in its own dtype where the
+    method takes that dtype (else converted once, `_function_array`); an INOUT array is passed as it is (the core
+    refuses one that is not float32 row-major, in words) with MOJOLEARN_ARRAY_INOUT. Returns (n, keys, arrays,
+    ranks, shapes, dtypes, keep); keys NULL when the declared order is used."""
+    items = []
+    keys = []
+    if named_keys is not None:
+        spec_of = {s[0]: s for s in specs}
+        for name, a in given.items():
+            s = spec_of.get(name, (name, 0, (), False, False))
+            items.append((name, s, a))
+            keys.append(name)
+    else:
+        for s, a in zip(specs, given):
+            if s[4]:
+                for item in (a or ()):
+                    items.append((s[0], s, item))
+            else:
+                items.append((s[0], s, a))
+    n = len(items)
+    if n == 0:
+        return 0, None, None, None, None, None, ()
+    addrs = (c_void_p * n)()
+    ranks = (c_int64 * n)()
+    dtypes = (c_int64 * n)()
+    shapes = (c_void_p * n)()
+    keep = [addrs, ranks, dtypes, shapes]
+    for k, (name, s, a) in enumerate(items):
+        if a is None:
+            ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
+            continue
+        inout = s[1] == _ARRAY_INOUT_ROLE
+        accept = tuple(_ANY_TYPECODE.values()) if inout else (_accept_of(s[2]) if s[2] else _CORE_REALS)
+        found, rank, shape = _function_array(a, name, accept)
+        ext = (c_int64 * max(len(shape), 1))(*shape)
+        keep.append((found, ext))
+        addrs[k] = found.addr
+        ranks[k] = rank
+        dtypes[k] = found.dtype | (ARRAY_INOUT if inout else 0)
+        shapes[k] = ctypes.addressof(ext)
+    c_keys = (c_char_p * n)(*[x.encode("utf-8") for x in keys]) if keys else None
+    if c_keys is not None:
+        keep.append(c_keys)
+    return (n, c_keys, ctypes.addressof(addrs), ranks, ctypes.addressof(shapes), dtypes, keep)
+
+
+class _Record(dict):
+    """A Python result class made from a RESULT (the manifest's "result_class": scipy's OptimizeResult, osqp's results,
+    statsmodels' result objects): its fields are the outputs the class names, each readable as an attribute and as a
+    key (scipy's form); a "part" (osqp's results.info) is a nested record. Made once per class name (`_record_class`);
+    nothing is computed."""
+
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+    def __setattr__(self, name, value):
+        self[name] = value
+
+    def __dir__(self):
+        return list(self.keys())
+
+    def __repr__(self):
+        return "%s(%s)" % (type(self).__name__, ", ".join("%s=%r" % kv for kv in self.items()))
+
+
+_RECORD_CLASSES = {}
+
+
+def _record_class(name, doc=""):
+    """The result class `name` (one per name in the process: linprog and minimize answer the same OptimizeResult)."""
+    cls = _RECORD_CLASSES.get(name)
+    if cls is None:
+        cls = type(name, (_Record,), {"__doc__": doc or "The result object %s." % name, "__module__": __name__})
+        _RECORD_CLASSES[name] = cls
+    return cls
+
+
+def _make_record(spec, outputs):
+    """A record of class spec[0] from `outputs` ({output name: value}): spec = (class name, fields or None (every
+    output), ((attribute, part class, {python name: output name}), ...))."""
+    name, fields, parts = spec
+    cls = _record_class(name)
+    rec = cls((f, outputs.get(f)) for f in (fields if fields is not None else outputs))
+    for attribute, part, mapping in parts:
+        rec[attribute] = _record_class(part)((py, outputs.get(out)) for py, out in mapping)
+    return rec
+
+
+def _decode_text(value, form):
+    """An output the manifest marks "text": "json" (the Python value it encodes), "utf8" (a str), "bool" (Python's bool
+    for one value, a bool view of the U8 array otherwise), "uint8" (the U8 array as it is). Decoding, never computing."""
+    if value is None or form is None or form == "uint8":
+        return value
+    if form == "bool":
+        # (lane wire-gen2, lack-b2 W2: get_support(indices=True) answers int64 positions in the same field: only a U8
+        # field is the bool form)
+        dt = getattr(value, "dtype", None)
+        if dt is not None and getattr(dt, "itemsize", 1) != 1:
+            return value
+        if isinstance(value, int) or getattr(value, "ndim", 1) == 0:
+            return bool(value)
+        if _np is not None and hasattr(value, "astype"):
+            return value.astype(bool)
+        return [bool(v) for v in (value.tolist() if hasattr(value, "tolist") else value)]
+    kind = getattr(getattr(value, "dtype", None), "kind", None)
+    if isinstance(value, str):
+        texts = [value]
+    elif kind in ("O", "U", "S") or (isinstance(value, (list, tuple)) and value and isinstance(value[0], str)):
+        # a TEXT field (NUL-ended values): its values as str
+        texts = [v.decode("utf-8") if isinstance(v, bytes) else str(v)
+                 for v in (value.tolist() if hasattr(value, "tolist") else value)]
+    else:
+        # a U8 field: its bytes as stored (one value; a trailing NUL is the core's end mark)
+        raw = value.tobytes() if hasattr(value, "tobytes") else bytes(value)
+        texts = [raw[:-1].decode("utf-8") if raw.endswith(b"\0") else raw.decode("utf-8")]
+    if form == "json":
+        values = [_json.loads(t) for t in texts]
+    else:
+        values = texts
+    return values[0] if len(values) == 1 else values
+
+
 # ---- the method slots (generated, one per offered method; the core's words read ONCE at import)
 
 
@@ -1474,10 +1706,18 @@ class _Method:
 
     __slots__ = ("estimator", "name", "shape", "op", "fit_output", "inputs", "output", "output_dtype", "role",
                  "query", "flags", "refused", "takes_y", "outputs", "protocol", "output_key", "x_optional",
-                 "result_type", "read_all", "nested", "result_object", "xdtype")
+                 "result_type", "read_all", "nested", "result_object", "xdtype",
+                 # lane wire-gen (ABI 13): the admit call form (C59), the array block (C54), the C55 outputs, decoded
+                 # texts and wrapped states, the rank-3 rows output
+                 "admit", "arrays", "arrays_named", "out_specs", "texts", "states", "rank3", "sparse_out",
+                 # lane wire-gen2 (lack-a2 W10): {fit keyword: its tuple's item count, 0 one array} of the keywords
+                 # whose values travel in the array block; nn3b (2): the outputs a RESULT may leave out
+                 "array_kw", "absent")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
-                 read_all=False, nested=None, result_object=None, xdtype=None):
+                 read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
+                 arrays_named=False, out_specs=(), texts=None, states=None, rank3=False, sparse_out=False,
+                 array_kw=None, absent=()):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -1499,6 +1739,23 @@ class _Method:
         self.read_all = read_all
         self.nested = nested
         self.xdtype = xdtype
+        # lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): `admit` the method is a typed core admission
+        # (C59: its values in its params' order, keywords NULL); `arrays` its declared array block ((name, role, dtype
+        # names, optional, variadic), ...), `arrays_named` the caller names them (a dict); `out_specs` its C55
+        # outputs ((name, kind, text form, class name, per_output), ...); `texts` {output: "json" | "utf8" | "bool" |
+        # "uint8"}; `states` {output: class name} of a state output answered in a RESULT; `rank3` a rows output of X's
+        # rank-3 shape (n, t, f), written by the core as n x (t * f)
+        self.admit = admit
+        self.arrays = tuple(arrays)
+        self.arrays_named = arrays_named
+        self.out_specs = tuple(out_specs)
+        self.texts = dict(texts or {})
+        self.states = dict(states or {})
+        self.rank3 = rank3
+        # sparse W.4: a sparse X answers in its own sparse form (the manifest's method "sparse" "output" not dense)
+        self.sparse_out = sparse_out
+        self.array_kw = dict(array_kw or {})
+        self.absent = frozenset(absent)
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
                                                    rename=True) if len(self.outputs) > 1 else None)
@@ -1688,16 +1945,142 @@ class _NoneAttribute:
         return self if obj is None else None
 
 
+class _SelfAttribute:
+    """An attribute that is the estimator itself (the manifest's "self": statsmodels' Results.model of a fitted
+    UnobservedComponents): no C call."""
+
+    def __init__(self, name, doc=""):
+        self.name = name
+        self.__doc__ = doc
+
+    def __get__(self, obj, cls=None):
+        return self if obj is None else obj
+
+
+class _MethodAttribute(_Attribute):
+    """A fitted attribute Python spells as a zero-argument METHOD (the manifest's "python_method": CNNClassifier's
+    weights()): the same by-name read, through a call."""
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        key, rank, want = self.key, self.rank, self.want
+        return lambda: obj._read_attribute(key, rank, want)
+
+
+class _PropertySetter:
+    """A Python property whose assignment is a method of the C form (nn-graph W5: GCNConv's `layer.cached = v` is
+    set_cached(v)); reading it reads the fitted attribute of the same name when the class has one, else the value
+    last assigned. The adapter forwards; the core checks and stores."""
+
+    def __init__(self, name, method):
+        self.name = name
+        self.method = method
+        self.key = "_set_" + name
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        if self.key in obj.__dict__:
+            return obj.__dict__[self.key]
+        raise AttributeError(self.name)
+
+    def __set__(self, obj, value):
+        getattr(obj, self.method)(value)
+        obj.__dict__[self.key] = value
+
+
+class _DictAttribute(_Attribute):
+    """A float64 block the manifest marks "dict_keys" (lack-b3 W-DICT: RadiusNeighbors' effective_metric_params_):
+    Python's dict of those keys over the values read, in order (0 values: {}). Decoding, never computing."""
+
+    def __init__(self, name, keys, doc=""):
+        super().__init__(name, 1, -1, doc)
+        self.keys = tuple(keys)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        values = obj._read_attribute(self.key, 1, -1)
+        flat = values.ravel().tolist() if hasattr(values, "ravel") else list(values or ())
+        return dict(zip(self.keys, flat))
+
+
+class _SentinelAttribute(_Attribute):
+    """An integer attribute whose `sentinel` entries are Python's None (lack-b2 W9: OneHotEncoder.drop_idx_, -1 a
+    column with nothing dropped) and whose empty array is None (drop=None): an object array then, as scikit-learn's."""
+
+    def __init__(self, name, rank, want, sentinel, doc=""):
+        super().__init__(name, rank, want, doc)
+        self.sentinel = sentinel
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        value = obj._read_attribute(self.key, self.rank, self.want)
+        items = value.tolist() if hasattr(value, "tolist") else value
+        if not isinstance(items, list):
+            return None if items == self.sentinel else items
+        if not items:
+            return None
+        if self.sentinel not in items:
+            return value
+        out = [None if v == self.sentinel else v for v in items]
+        return _np.asarray(out, dtype=object) if _np is not None else out
+
+
+class _TextAttribute(_Attribute):
+    """A U8 / TEXT fitted attribute the manifest marks "text": "json" (its JSON document as the Python value) or
+    "utf8" (a str), decoded once at its first read after a fit (lm1 G2)."""
+
+    def __init__(self, name, form, doc=""):
+        super().__init__(name, -1, -1, doc)
+        self.form = form
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        dtype, rows, cols, data = obj._attribute_bytes(self.key)
+        if dtype == DTYPE_TEXT:
+            value = _decode_text(_texts_of(data), self.form)
+        else:
+            value = _decode_text(data, self.form)
+        d = obj.__dict__
+        d[self.name] = value
+        d["_cached"].append(self.name)
+        return value
+
+
+class _RaggedAttribute(_Attribute):
+    """A list of byte strings (lm1 G5, the manifest's "ragged_lengths": TrainedBpeVocabulary.tokens): the core splits
+    the U8 block by its lengths block and serves it as a list attribute; each item read as its bytes."""
+
+    def __init__(self, name, doc=""):
+        super().__init__(name, -1, -1, doc)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        items = obj._read_attribute(self.key, -1, -1)
+        value = [bytes(it.tobytes() if hasattr(it, "tobytes") else it) for it in items]
+        d = obj.__dict__
+        d[self.name] = value
+        d["_cached"].append(self.name)
+        return value
+
+
 class _Compose:
     """An attribute that is one object made of other fitted attributes and parameters (the manifest's "compose":
     hmmlearn's monitor_ as a ConvergenceMonitor of history / iter / converged and tol / n_iter / verbose): a
     types.SimpleNamespace of the attribute reads (each read once, by name) and the parameter values."""
 
-    def __init__(self, name, fields, params, doc=""):
-        # fields: ((python name, attribute name, rank, dtype wanted), ...); params: ((python name, parameter), ...)
+    def __init__(self, name, fields, params, doc="", cls_name=None):
+        # fields: ((python name, attribute name, rank, dtype wanted), ...); params: ((python name, parameter), ...);
+        # cls_name (lane wire-gen, misc-b W5): the object's Python class (seqmc.ConvergenceMonitor), made once by name
         self.name = name
         self.fields = tuple((f[0], f[1].encode("utf-8"), f[2], f[3]) for f in fields)
         self.params = tuple(params)
+        self.cls = _record_class(cls_name) if cls_name else None
         self.__doc__ = doc
 
     def __get__(self, obj, cls=None):
@@ -1706,7 +2089,7 @@ class _Compose:
         import types
         values = {py: obj._read_attribute(key, rank, want) for py, key, rank, want in self.fields}
         values.update((py, obj.__dict__.get(param)) for py, param in self.params)
-        value = types.SimpleNamespace(**values)
+        value = self.cls(values) if self.cls is not None else types.SimpleNamespace(**values)
         d = obj.__dict__
         d[self.name] = value
         d["_cached"].append(self.name)
@@ -1760,6 +2143,9 @@ class _Estimator:
     # ABI 11 (the manifest's "construct_input": "data"): the constructor takes the data first and fits (no fit is
     # offered: WaveletPacket(data, ...)); None for every other class
     _CONSTRUCT_INPUT = None
+    # lane wire-gen (nn3 "construct_with"): the constructor parameters of reading "named_arrays", handed to a method's
+    # named array block after the construction (`_construct_with`), never sent as a value of the construction
+    _DELIVERED = frozenset()
     # the manifest's "model_file" (None: the manifest predates the key; the core decides) and "model_format" tag
     _MODEL_FILE = None
     _MODEL_FORMAT = None
@@ -1819,7 +2205,7 @@ class _Estimator:
         grids = []
         held = {}
         for key, name, v, dflt in zip(cls._PARAM_KEYS, cls._PARAMS, values, cls._DEFAULTS):
-            if v is dflt:
+            if v is dflt or name in cls._DELIVERED:
                 continue
             if name in cls._GRID_PARAMS:
                 grids.append((name, v))  # handed to the core entry by entry after the construction
@@ -2396,6 +2782,10 @@ class _Estimator:
         fit). A fit method whose outputs are a RESULT is `_named`'s."""
         _usable(slot)
         d = self.__dict__
+        if slot.array_kw and kw and any(kw.get(k) is not None for k in slot.array_kw):
+            # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
+            # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
+            return self._fit_keyword_arrays(slot, X, y, w, kw)
         if d["_pending"]:
             self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)  # a full fit replaces the fit: a new state
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
@@ -2511,6 +2901,10 @@ class _Estimator:
         return found
 
     def _score_y(self, slot, y):
+        if slot.inputs & _IN["y_codes"] and not slot.inputs & _IN["y_labels"]:
+            # lack-b W10: a SCORE whose y is the codes predict returns (EllipticEnvelope's +-1), passed as int32 as
+            # given: no encoding (the core compares codes with codes)
+            return _vector_in(y, "y", (DTYPE_I32,), integer_to=True)
         if slot.inputs & _IN["y_codes"]:
             return _labels_in(y)[0]
         return _target_in(y)[0]
@@ -2538,6 +2932,8 @@ class _Estimator:
         values (`_with_inputs`)."""
         _usable(slot)
         d = self.__dict__
+        if slot.sparse_out and _sparse_layout(X) is not None:
+            return self._sparse_call(slot, X, kw)
         x = self._call_x(slot, X)
         ya = self._call_y(slot, y)
         named = _keywords(kw)
@@ -2573,7 +2969,12 @@ class _Estimator:
             rows = o_rows.value if o_rows.value > 0 else rows_in
             cols = o_cols.value
             vector = slot.shape == 1 or (slot.shape == 3 and cols == 1 and not d["_y_matrix"])
-            out, dst = _empty(code, (rows,) if vector else (rows, cols))
+            if slot.rank3 and x.steps and cols % x.steps == 0:
+                # ABI 13 (wire-core contract A3.2): a rank-3 output (n, t, f) of a rank-3 X, which the core writes as
+                # n x (t * f) row-major: the same bytes, the caller's shape
+                out, dst = _empty(code, (rows, x.steps, cols // x.steps))
+            else:
+                out, dst = _empty(code, (rows,) if vector else (rows, cols))
             self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, vector)
         if text_labels:
             return self._map_classes(out)
@@ -2631,6 +3032,12 @@ class _Estimator:
                 elif slot.read_all or slot.nested:
                     # the names the RESULT gives (mojolearn_result_count / _name), in its order
                     fields = {name: _result_field(result.value, name) for name in _result_names(result.value)}
+                elif slot.absent:
+                    # nn3b (2) (lane wire-gen2): an output the core leaves out when it is empty (state_dict's absent
+                    # tensors, session_info's counters) is not read; Python's form omits it (or answers None)
+                    present = set(_result_names(result.value))
+                    fields = {name: _result_field(result.value, name) for name in slot.outputs
+                              if name not in slot.absent or name in present}
                 else:
                     fields = {name: _result_field(result.value, name) for name in slot.outputs}
             finally:
@@ -2649,7 +3056,340 @@ class _Estimator:
         if found:
             for message, category in found:
                 warnings.warn(message, category, stacklevel=3)
+        if slot.states or slot.texts:
+            # lane wire-gen (lm1 G2 / G3, wire-core contract A3.5): a state output's (family, handle) wrapped as an
+            # object of its class; a "text" output decoded into the Python value it encodes
+            for name, cls_name in slot.states.items():
+                pair = fields.get(name)
+                if pair is not None:
+                    pair = pair.tolist() if hasattr(pair, "tolist") else list(pair)
+                    fields[name] = _wrap_state(int(pair[0]), int(pair[1]),
+                                               _class_for(cls_name) if cls_name else None, fitted=False)
+            for name, form in slot.texts.items():
+                if name in fields:
+                    fields[name] = _decode_text(fields[name], form)
         return self._shape_result(slot, fields, value.value)
+
+    # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
+
+    def _admit(self, slot, values, defaults, specs, arrays=()):
+        """A method run by a typed core admission (C59; the manifest's "call": "admit"): mojolearn_member_call_named
+        with no X, the method's VALUES in its params' order (keywords NULL: values after the last one given are left
+        out, so the core's default holds for them), its ARRAY BLOCK (`arrays`: the caller's values in the declared
+        order, or a dict for named arrays), one dst per tensor / int output (one int64) and state output (two int64:
+        family, handle), a RESULT for data / tensors outputs and the call's `*value` for a scalar. `specs`: each
+        param's (key bytes, value type, reading). Returns the method's outputs as Python's: one itself, several a
+        tuple, none the estimator ("self") or None."""
+        _usable(slot)
+        d = self.__dict__
+        last = -1
+        for k, (v, dflt) in enumerate(zip(values, defaults)):
+            if v is not dflt:
+                last = k
+        named = _Named()
+        for k in range(last + 1):
+            key, vtype, reading = specs[k]
+            _pack_value(named, key, values[k], vtype, reading)
+        n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep)
+
+    def _block_call(self, slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, x=None,
+                    keywords=None):
+        """One mojolearn_member_call_named with the array block and the dst block of the method's C55 outputs
+        (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
+        d = self.__dict__
+        x = _NO_IN if x is None else x
+        if slot.arrays_named:
+            given = arrays if isinstance(arrays, dict) else dict(arrays or {})
+            na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, given, named_keys=True)
+        else:
+            na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, tuple(arrays or ()))
+        specs = slot.out_specs
+        dst_kinds = ("tensor", "int", "state")
+        cells = {}
+        nd = len(specs) if any(s[1] in dst_kinds for s in specs) else 0
+        if nd:
+            d_addr = (c_void_p * nd)()
+            d_ranks = (c_int64 * nd)()
+            d_dtypes = (c_int64 * nd)(*([DTYPE_I64] * nd))
+            d_shapes = (c_void_p * nd)()
+            two = (c_int64 * 1)(2)
+            for k, s in enumerate(specs):
+                if s[1] in dst_kinds:
+                    cell = (c_int64 * (2 if s[1] == "state" else 1))()
+                    cells[k] = cell
+                    d_addr[k] = ctypes.addressof(cell)
+                    if s[1] == "state":
+                        d_ranks[k] = 1
+                        d_shapes[k] = ctypes.addressof(two)
+            dst_args = (nd, ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes)
+            dkeep = (d_addr, d_ranks, d_dtypes, d_shapes, two, cells)
+        else:
+            dst_args = (0, None, None, None, None)
+            dkeep = ()
+        value = c_double(0.0)
+        result = c_int64(0)
+        found = None
+        with d["_lock"]:
+            h = self._live()
+            rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0, 0, None, 0,
+                                    0, n, keywords, kinds, numbers, integers, texts, tuples, handles, na, akeys, aaddr,
+                                    aranks, ashapes, adtypes, *dst_args,
+                                    slot.flags | (x.steps << X_STEPS_SHIFT), byref(value), byref(result))
+            text = _text_of_error("call_named", rc) if rc else None  # read before any other call on this thread
+            notes = ()
+            fields = {}
+            try:
+                if text is not None:
+                    raise _exception(text)
+                if result.value:
+                    notes = _result_warnings(result.value)
+                    present = set(_result_names(result.value))
+                    declared = {s[0] for s in specs}
+                    for k, s in enumerate(specs):
+                        name, kind = s[0], s[1]
+                        if s[4]:
+                            fields[name] = _list_fields(result.value, "output")
+                        elif len(s) > 5 and s[5]:
+                            # lane wire-gen2 (nn-cnn W3): the member names the fields (a state_dict): every field
+                            # the RESULT gives that is no other declared output and no notice, in the RESULT's order
+                            fields[name] = {n: _result_field(result.value, n) for n in _result_names(result.value)
+                                            if n not in declared or n == name}
+                        elif kind in ("data", "tensors", "state") and name in present:
+                            fields[name] = _result_field(result.value, name)
+            finally:
+                if result.value:
+                    _result_free(result.value)
+            if d["_mask"] & CAN_NOTICES:
+                found = self._notices(h)
+        del keep, akeep, dkeep
+        for message, category in notes:
+            warnings.warn(message, category, stacklevel=4)
+        for message, category in (found or ()):
+            warnings.warn(message, category, stacklevel=4)
+        out = []
+        returns_self = False
+        for k, s in enumerate(specs):
+            name, kind, form, cls_name = s[0], s[1], s[2], s[3]
+            if kind == "self":
+                returns_self = True
+                continue
+            if kind == "none":
+                continue
+            if kind in ("tensor", "int"):
+                out.append(int(cells[k][0]))
+            elif kind == "scalar":
+                out.append(value.value)
+            elif kind == "state":
+                if k in cells and cells[k][1]:
+                    fam, handle = int(cells[k][0]), int(cells[k][1])
+                elif fields.get(name) is not None:
+                    pair = fields[name]
+                    pair = pair.tolist() if hasattr(pair, "tolist") else list(pair)
+                    fam, handle = int(pair[0]), int(pair[1])
+                else:
+                    out.append(None)
+                    continue
+                out.append(_wrap_state(fam, handle, _class_for(cls_name) if cls_name else None, fitted=False))
+            elif kind == "tensors":
+                v = fields.get(name)
+                out.append(None if v is None else [int(i) for i in (v.tolist() if hasattr(v, "tolist") else v)])
+            elif len(s) > 5 and s[5]:
+                # (lane wire-gen2: a member-named output as Python's form: a dict, or an iterator of its values / items)
+                v = fields.get(name) or {}
+                out.append(iter(v.values()) if s[6] == "iter_values" else iter(v.items()) if s[6] == "iter_items"
+                           else v)
+            else:
+                out.append(_decode_text(fields.get(name), form))
+        if not out:
+            return self if returns_self else None
+        return out[0] if len(out) == 1 else tuple(out)
+
+    def _arrays_call(self, slot, arrays, kw=None):
+        """A method with a declared array block that is no admission (nn3's load_state_dict; the constructor's named
+        arrays, `construct_with`): its keywords by name, its arrays as the block."""
+        _usable(slot)
+        named = _keywords(kw)
+        if named is None:
+            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = 0, None, None, None, None, None, None, \
+                None, None
+        else:
+            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
+                                keywords=keys)
+
+    def _fit_keyword_arrays(self, slot, X, y, w, kw):
+        """lane wire-gen2 (lack-a2 W10; wire-core contract A3.1 (b), lack-a2 W9): a FIT whose keyword ARRAYS travel in
+        mojolearn_member_call_named's array block under their keyword (a tuple keyword's items in order under the
+        repeated key: eval_set=[(X_val, y_val)] or (X_val, y_val, w_val)); the other keywords as named values; no
+        RESULT (the plain fit). The arrays are passed by pointer in their own dtype (the core casts once)."""
+        d = self.__dict__
+        if d["_pending"]:
+            self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)
+        pairs, rest = [], {}
+        for key, v in kw.items():
+            items = slot.array_kw.get(key, -1)
+            if items == -1:
+                rest[key] = v
+            elif v is None:
+                continue
+            elif items:
+                # a tuple keyword (its item count `items`), or a list of such tuples (Python's eval_set)
+                seq = v if isinstance(v, list) and v and isinstance(v[0], (tuple, list)) else [v]
+                for t in seq:
+                    for a in t:
+                        pairs.append((key, a))
+            else:
+                pairs.append((key, v))
+        specs = tuple((key, 0, (), False, False) for key, _ in pairs)
+        na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
+        akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
+        x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
+                                                                             xdtype=slot.xdtype)
+        ya, label_kind, y_matrix = _NO_IN, None, False
+        if y is not None and slot.takes_y:
+            if slot.inputs & _IN["y_codes"]:
+                ya, label_kind = _labels_in(y)
+            else:
+                ya, y_matrix = _target_in(y)
+        wa = _NO_IN if w is None else _weights_in(w)
+        named = _keywords(rest) or _EMPTY
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        steps = x.steps << X_STEPS_SHIFT
+        with d["_lock"]:
+            h = self._live()
+            rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
+                                    ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
+                                    texts, tuples, handles, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
+                                    None, None, None, (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | steps,
+                                    None, None)
+            text = _text_of_error("call_named", rc) if rc else None
+            if text is not None:
+                raise _exception(text)
+            d["_labels"], d["_y_matrix"] = label_kind, y_matrix
+            d["_fitted"] = True
+            for name in d["_cached"]:
+                d.pop(name, None)
+            d["_cached"] = []
+            d["_classes"] = None
+            if label_kind == LABELS_TEXT:
+                self._read_text_classes()
+        del akeep, keep
+        return self
+
+    def _fit_arrays(self, slot, arrays):
+        """A fit whose data is the method's array block (wire-core contract A3.1 (b): a fit method that declares
+        "arrays", BatchFeed's `batches`): mojolearn_member_call_named with op FIT and the block; the state is fitted."""
+        _usable(slot)
+        d = self.__dict__
+        na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, tuple(arrays))
+        result = c_int64(0)
+        with d["_lock"]:
+            h = self._live()
+            rc = _member_call_named(d["_family"], h, slot.op, None, 0, 0, 0, None, 0, 0, 0, None, 0, 0, 0, None, None,
+                                    None, None, None, None, None, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
+                                    None, None, None, slot.fit_output, None, byref(result))
+            text = _text_of_error("call_named", rc) if rc else None
+            if result.value:
+                _result_free(result.value)
+            if text is not None:
+                raise _exception(text)
+            d["_fitted"] = True
+            for name in d["_cached"]:
+                d.pop(name, None)
+            d["_cached"] = []
+        del akeep
+        return self
+
+    def _construct_with(self, slot, arrays):
+        """nn3's "construct_with": the constructor's named arrays (the param of reading "named_arrays") handed to the
+        named method as its named array block right after the state is made by name; a refusal of that call frees the
+        new state (close) and raises the core's words."""
+        if arrays is None:
+            return
+        try:
+            self._arrays_call(slot, arrays)
+        except BaseException:
+            self.close()
+            raise
+
+    @classmethod
+    def _construct_named(cls, entry, values, defaults, specs):
+        """A named constructor (C56: the manifest's "constructs" entry "<Class>.<method>", or a module-level maker of
+        another class: UNet makes a Sequential): the state made by the ENTRY's name from the values given (those that
+        are not their default object), wrapped as `cls`. The constructor's checks are the core's."""
+        named = _Named()
+        for (key, vtype, reading), v, dflt in zip(specs, values, defaults):
+            if v is not dflt:
+                _pack_value(named, key, v, vtype, reading)
+        family, state = c_int64(-1), c_int64(0)
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        rc = _new_with_handles(entry, n, keys, kinds, numbers, integers, texts, tuples, handles, byref(family),
+                               byref(state))
+        if rc:
+            _raise("estimator_new", rc)
+        return _wrap_state(family.value, state.value, cls, fitted=True)
+
+    def check(self, X, *, method=None, fit=None, fit_both=False, max_rows=None, library=None):
+        """Run one method of this fitted estimator on this library's column and on the other column's library and
+        compare the two answers bit for bit (the core's check: the package's top-level `check` with this estimator).
+        Returns the core's verdict as a dict."""
+        from ._generated_functions import FUNCTIONS  # the generated top-level check (imported once, here)
+        fn = FUNCTIONS.get("", {}).get("check")
+        if fn is None:
+            raise NotImplementedError("check: the loaded package offers no top-level check (its C path is not served)")
+        verdict = fn(self, X, method=method, fit=fit, fit_both=fit_both, max_rows=max_rows, library=library)
+        return _json.loads(verdict) if isinstance(verdict, (str, bytes, bytearray)) else verdict
+
+    def _sparse_call(self, slot, X, kw):
+        """sparse W.4 / wire-core contract A3.6: a method whose result keeps a sparse X's form (the manifest's method
+        "sparse" "output" "same" / "csr": ClippedStandardScaler, HighlyVariableGenes.transform of a sparse X): the
+        call kept in a RESULT, its fields data / indices / indptr / shape (absent structure fields: X's own, the
+        result shares X's structure), returned as X's own sparse class (duck typed: no SciPy import), else a
+        SparseOutput."""
+        x = _x_in(X)
+        named = _keywords(kw)
+        if named is None:
+            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = 0, None, None, None, None, None, None, \
+                None, None
+        else:
+            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        d = self.__dict__
+        value = c_double(0.0)
+        result = c_int64(0)
+        with d["_lock"]:
+            rc = _member_call_named(d["_family"], self._live(), slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0,
+                                    0, None, 0, 0, n, keys, kinds, numbers, integers, texts, tuples, handles, 0, None,
+                                    None, None, None, None, 0, None, None, None, None, slot.flags, byref(value),
+                                    byref(result))
+            text = _text_of_error("call_named", rc) if rc else None
+            fields = {}
+            try:
+                if text is not None:
+                    raise _exception(text)
+                if result.value:
+                    present = set(_result_names(result.value))
+                    for name in ("data", "indices", "indptr", "shape"):
+                        if name in present:
+                            fields[name] = _result_field(result.value, name)
+            finally:
+                if result.value:
+                    _result_free(result.value)
+        data = fields.get("data")
+        indices = fields.get("indices", getattr(X, "indices", None))
+        indptr = fields.get("indptr", getattr(X, "indptr", None))
+        shape = fields.get("shape")
+        shape = tuple(int(s) for s in (shape.tolist() if hasattr(shape, "tolist") else shape)) if shape is not None \
+            else tuple(getattr(X, "shape", ()))
+        try:
+            return type(X)((data, indices, indptr), shape=shape)
+        except Exception:  # noqa: BLE001 - X's class takes no (data, indices, indptr) form: the parts themselves
+            return SparseOutput(data, indices, indptr, shape)
+
+    def _flag(self, value, names):
+        """A python_flags call's answer in Python's tuple order (lack-a W2): `value` the flag method's outputs (a
+        named tuple, attribute access by output name), `names` the order Python returns them in."""
+        return tuple(getattr(value, n) for n in names)
 
     def _shape_result(self, slot, fields, value):
         """The Python form of a RESULT: a grid's candidates as dicts of the caller's own values, a splitter's folds as
@@ -2678,6 +3418,8 @@ class _Estimator:
             return {slot.output_key: out} if slot.output_key else out
         if not slot.outputs:
             return value
+        if slot.absent and not any(name in fields for name in slot.outputs):
+            return None  # nn3b (2): every output left out (session_info with no prefill session: Python's None)
         if len(slot.outputs) == 1:
             out = fields.get(slot.outputs[0])
         else:
@@ -3240,10 +3982,14 @@ class _Function:
     and kinds, and its thread word."""
 
     __slots__ = ("path", "types", "id", "out_names", "out_kinds", "lock", "refused", "result_object", "result_type",
-                 "json_outputs", "accept", "lists", "list_outputs", "sparse_outputs", "star")
+                 "json_outputs", "accept", "lists", "list_outputs", "sparse_outputs", "star",
+                 # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the result class, decoded texts, json_text
+                 # params, state outputs
+                 "result_class", "texts", "json_text", "states")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
-                 list_outputs=None, sparse_outputs=(), star=None):
+                 list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
+                 states=None):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -3262,6 +4008,14 @@ class _Function:
         # the ARRAY LIST the Python function takes as *args (train_test_split(*arrays), resample(*arrays)): its
         # per-item outputs are returned item by item, as scikit-learn returns them (None: no such list)
         self.star = star
+        # lane wire-gen: `result_class` (class name, fields or None, ((attribute, part class, ((python name, output),
+        # ...)), ...)): the RESULT as that Python result class (the manifest's "result_class"); `texts` {output: "utf8" |
+        # "bool" | "uint8"} decoded as such; `json_text` the params an adapter json-encodes from a dict / list / bool
+        # (misc-b W4); `states` {output: class name}: a new state (family, handle) wrapped as an object of its class
+        self.result_class = result_class
+        self.texts = dict(texts or {})
+        self.json_text = frozenset(json_text)
+        self.states = dict(states or {})
         self.result_type = None
         self.id = -1
         self.out_names = ()
@@ -3403,7 +4157,9 @@ def _function_call(f, arrays, values, outs=()):
     named = _Named()
     for key, v, dflt in values:
         if v is not dflt:
-            _pack(named, key.encode("utf-8"), v, f.types.get(key, ""))
+            if key in f.json_text and v is not None and not isinstance(v, str):
+                v = _json.dumps(v)  # misc-b W4: the value's JSON text, once per call (the core parses it)
+            _pack_value(named, key.encode("utf-8"), v, f.types.get(key, ""))
     akeys, ins, ranks, shapes = [], [], [], []
     for key, a in arrays:
         if a is None:
@@ -3472,14 +4228,14 @@ def _function_call(f, arrays, values, outs=()):
                 d_shapes[k] = ctypes.addressof(shape_arr)
             elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and s_dtypes[k] in _DST_CODES and all(e >= 0 for e in ext) \
                     and f.out_names[k] not in f.json_outputs and f.out_names[k] not in f.list_outputs \
-                    and f.out_names[k] not in f.sparse_outputs:
+                    and f.out_names[k] not in f.sparse_outputs and f.out_names[k] not in f.states:
                 # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
                 out, addr = _empty(s_dtypes[k], ext if rank else (1,))
                 dsts[k] = out
                 d_addr[k] = addr
                 d_ranks[k] = rank
                 d_dtypes[k] = s_dtypes[k]
-        rc = _function_call(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys,
+        rc = _c_function_call(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys,
                             ctypes.addressof(c_arrays), c_ranks, ctypes.addressof(c_shapes), c_dtypes, no,
                             ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes, values_out, no,
                             byref(result))
@@ -3517,6 +4273,19 @@ def _function_call(f, arrays, values, outs=()):
     del keep, ins, held
     for message, category in notes:
         warnings.warn(message, category, stacklevel=3)
+    if f.states or f.texts:
+        # lane wire-gen: a new state output (nn2b D3, lm1 G3: wire-core contract A5) as an object of its class; a "text"
+        # output decoded (lack-b W4: bool / uint8; utf8)
+        for k in range(no):
+            name = f.out_names[k]
+            if name in f.states and outputs[k] is not None:
+                pair = outputs[k].tolist() if hasattr(outputs[k], "tolist") else list(outputs[k])
+                cls = _class_for(f.states[name]) if f.states[name] else None
+                outputs[k] = _wrap_state(int(pair[0]), int(pair[1]), cls, fitted=False)
+            elif name in f.texts:
+                outputs[k] = _decode_text(outputs[k], f.texts[name])
+    if f.result_class is not None:
+        return _make_record(f.result_class, {f.out_names[k]: outputs[k] for k in range(no)})
     if f.result_type is not None:
         return f.result_type(*outputs)
     if f.star is not None:
@@ -3730,6 +4499,15 @@ def _list_fields(result, prefix):
 
 #: a sparse output's parts (CSR), field NAME.<part>
 SparseOutput = collections.namedtuple("SparseOutput", ("data", "indices", "indptr", "shape"))
+
+
+def _item(value, k):
+    """Item k of a Python pair / tuple argument whose items are C arrays (lane wire-gen2: weight_bounds=(0, 1),
+    eval_set=(X_eval, y_eval)); None when the argument or that item is not given. Selection, never computing."""
+    if value is None:
+        return None
+    items = tuple(value)
+    return items[k] if k < len(items) else None
 
 
 def _sparse_fields(result, name):

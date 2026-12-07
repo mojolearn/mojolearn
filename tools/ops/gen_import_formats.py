@@ -8,7 +8,7 @@ formats beside them (own_formats). THE GRAMMAR is docs/plans/SCHEMA_READER_SPEC.
 implementation. It reads the five files (imports nothing of the package, compiles nothing) and writes, from the same
 rows:
 
-    core/import_formats_table.mojo         the typed table the core reads (bindings/causal_checkpoint_run.mojo's
+    core/import_formats_table.mojo         the typed table the core reads (transformer/checkpoint_plan.mojo's
                                            dtype admission; checks/native_tests/import_formats_drift.mojo), and the
                                            manifest text the C function `supported_formats` answers
     capi/mojolearn_import_formats.json     THE MANIFEST, beside capi/mojolearn_api.json: every language's documentation
@@ -22,7 +22,7 @@ It also CHECKS, in both modes, that the code that decides support names nothing 
   * autograd/import_lower.mojo: every op its gates (`_unary_code`, `_is_unary`, `_is_binary`, `_is_reduce`,
     `_in_table`) compare with is a row whose `lowering` is "table", and every such row is compared with (the native
     check checks/native_tests/import_formats_drift.mojo holds the same against the compiled gate);
-  * bindings/causal_model_config_run.mojo: every model_type the planner branches on is a family row, and every
+  * transformer/hf_config_plan.mojo: every model_type the planner branches on is a family row, and every
     `refused` row is one it branches on;
   * tokenizer/impl/pretokenize.mojo: its PATTERN_* codes are the tokenizer rows' codes;
 and that the generated page names nothing docs-site/api_exclude.txt excludes (AGENTS.md part 7).
@@ -53,7 +53,9 @@ PY_OUT = "bindings/mojolearn/_import_formats.py"
 DOC_OUT = "docs-site/user_guide/import_formats.md"
 RD_OUT = "r/mojolearn/man/import_formats.Rd"
 LOWERING = "autograd/import_lower.mojo"
-PLANNER = "bindings/causal_model_config_run.mojo"
+# (lane LM3 moved the planner into core: bindings/causal_model_config_run.mojo is a re-export shim with no branch;
+# lane wire-gen)
+PLANNER = "transformer/hf_config_plan.mojo"
 PRETOKENIZE = "tokenizer/impl/pretokenize.mojo"
 EXCLUDE = "docs-site/api_exclude.txt"
 GENERATED = "tools/ops/gen_import_formats.py from core/schema/imports/*.json"
@@ -87,7 +89,7 @@ NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 OP_RE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 DTYPE_RE = re.compile(r"^[A-Z][A-Z0-9]*$")
 
-#: the value kinds of an option value in the Mojo table (the numbering of bindings/causal_model_config_run.mojo's
+#: the value kinds of an option value in the Mojo table (the numbering of transformer/hf_config_plan.mojo's
 #: CONFIG_ABSENT .. CONFIG_STR)
 VALUE_KINDS = (("ABSENT", 0), ("NONE", 1), ("BOOL", 2), ("INT", 3), ("FLOAT", 4), ("TEXT", 5))
 
@@ -668,7 +670,7 @@ def mojo_text(data, manifest_text):
     out += _fn_find("import_onnx_row", "The row of an ONNX operation name, -1 for none.", "op", [r["op"] for r in ops])
     out += ["# ---- Hugging Face architectures (hf_architectures.json)", "",
             "#: the kind of an option value (the numbering of CONFIG_ABSENT .. CONFIG_STR,"
-            " bindings/causal_model_config_run.mojo)"]
+            " transformer/hf_config_plan.mojo)"]
     out += ["comptime IMPORT_VALUE_%s = %d" % kv for kv in VALUE_KINDS]
     out += ["comptime IMPORT_HF_POSITION_CEILING = %d" % h["position_ceiling"],
             "comptime IMPORT_HF_ROWS = %d" % len(h["families"]), "", ""]

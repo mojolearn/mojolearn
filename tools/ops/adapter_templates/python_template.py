@@ -61,7 +61,9 @@ RUNTIME_METHODS = {"close", "get_params", "set_params", "fitted_digest", "digest
                    # P3-F9 SN 3's numeric_mode_used / vendor_used (over mojolearn_member_used)
                    "fitted_training_digest", "training_digest_", "numeric_mode_used", "vendor_used",
                    # lane A3-PYTHON (ABI 10): model files (mojolearn_model_save / _load) and scikit-learn's clone
-                   "save", "load", "save_bytes", "load_bytes"}
+                   "save", "load", "save_bytes", "load_bytes",
+                   # lane wire-gen (misc-b W5, lack-b W6): the core's GPU / CPU check of a fitted estimator
+                   "check"}
 # The names the package defines (python_capi/mojolearn_capi/__init__.py): an estimator, a top-level function or
 # constant, or a module of the same name is refused.
 RUNTIME_NAMES = {"Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
@@ -139,6 +141,75 @@ def identifier(name, what):
     if name.startswith("_"):
         raise Refused("%s %s starts with '_' (private in Python)" % (what, name))
     return name
+
+
+def attribute_identifier(name):
+    """An attribute's name: as `identifier`, but a single leading underscore is kept (lack-a W7: UMAP's documented
+    `_n_neighbors`; the manifest lists only attributes the old class documents). A dunder is refused."""
+    if name.startswith("_") and not name.startswith("__") and name[1:].isidentifier() \
+            and not keyword.iskeyword(name[1:]):
+        return name
+    return identifier(name, "the attribute")
+
+
+# ---- lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the wave-1 manifest forms
+
+
+def is_admit(m):
+    """A method run by a typed core admission (C59; the manifest's "call": "admit")."""
+    return m.get("call") == "admit"
+
+
+def method_arrays(m):
+    """The method's declared array block (C54: the manifest's "arrays") as the runtime's specs ((name, role word,
+    dtype names, optional, variadic), ...): role input 0, output 1, inout 2."""
+    roles = {"input": 0, "output": 1, "inout": 2}
+    return tuple((a["name"], roles.get(a.get("role", "input"), 0), tuple(a.get("dtypes") or ()),
+                  bool(a.get("optional")), bool(a.get("variadic"))) for a in m.get("arrays") or ())
+
+
+def out_specs(m):
+    """The method's C55 outputs ((name, kind, text form, class name, per_output, named, python form), ...) for the
+    runtime's admit form. Lane wire-gen2: `named` (nn-cnn W3: the member names the RESULT fields: every field read)
+    and the method's "python_result" ("dict" / "iter_values" / "iter_items", nn2a2) of such an output."""
+    return tuple((o["name"], o.get("kind", "array"), o.get("text"), o.get("kind_name"), bool(o.get("per_output")),
+                  bool(o.get("named")), m.get("python_result") if o.get("named") else None)
+                 for o in m.get("outputs") or ())
+
+
+def state_outputs(m):
+    """{output: class name} of the method's "state" outputs answered in a RESULT (lm1 G3: a non-admit method)."""
+    return {o["name"]: o.get("kind_name") for o in m.get("outputs") or () if o.get("kind") == "state"}
+
+
+def text_outputs(m):
+    """{output: text form} of the method's outputs the manifest marks "text" (lm1 G2, lm2: utf8 / json)."""
+    return {o["name"]: o["text"] for o in m.get("outputs") or () if o.get("text")}
+
+
+def rank3_output(m):
+    """True when the method's one rows output has X's rank-3 shape (nn3's block forward: "[n,t,f]" of
+    "X:F32[n,t,f]"), which the core writes as n x (t * f) (wire-core contract A3.2)."""
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    shape = (m.get("output") or {}).get("shape")
+    return bool(x is not None and shape and x.get("shape") and shape.count(",") == 2
+                and shape == x["shape"])
+
+
+def unused(m):
+    return offer.unused_names(m)
+
+
+def required_names(m):
+    """The names Python requires that the C form may default (lack-b W2 "python_required") and the optional inputs
+    Python takes by position with no default (misc-b W5 "none_positional")."""
+    return set(m.get("python_required") or ()) | set(m.get("none_positional") or ())
+
+
+def dict_argument(m):
+    """The Python argument that holds a method's caller-named arrays (C54 "arrays_named": a dict of arrays), named by
+    the manifest's "python_dict_keyword" (lack-b2), else scikit-learn's / PyTorch's `state_dict`."""
+    return m.get("python_dict_keyword") or "state_dict"
 
 
 # ---- literals
@@ -222,8 +293,16 @@ def python_call_form(m):
     classes_; a method with an output whose rank is known only after the call ("rank": "call") is read from a
     RESULT."""
     form = offer.call_form(m)
+    if form == "admit":
+        return form
     outputs = m.get("outputs") or []
     names = {i["name"]: i for i in m["inputs"]}
+    if any(o.get("kind") in ("state", "tensor", "tensors", "int") for o in outputs):
+        # lane wire-gen (lm1 G3; wire-core contract A3.5): a new state (two int64 words) or ids, kept in a RESULT
+        return "result"
+    if form == "scalar" and m["op"] != "SCORE":
+        # lack-b W9: one number of a non-SCORE operation (DecisionTree get_depth, HMM's log_prob): call_named's value
+        return "result"
     y = names.get("y")
     label_y = y is not None and (y.get("class_codes") or y.get("labels"))
     if form == "result" and m["output"]["form"] == "rows" and "X" not in names and label_y and len(outputs) <= 1 \
@@ -239,10 +318,19 @@ def method_form(m):
     RESULT read by name: python_call_form "result" or "names"), or 'apply' (mojolearn_member_call: a rows output
     sized by mojolearn_member_outputs, or SCORE's value)."""
     form = python_call_form(m)
+    if form == "admit":
+        return "admit"
+    if m.get("arrays"):
+        # lane wire-gen (C54): a method with a declared array block that is no admission (nn3's load_state_dict; a fit
+        # whose data is its array block: BatchFeed)
+        return "fit_arrays" if m["op"] in ("FIT", "PARTIAL_FIT") else "arrays"
     if form in ("result", "names"):
         return "named"
     if m["op"] in ("FIT", "PARTIAL_FIT"):
         return "fit"
+    if m["output"]["form"] == "self":
+        # lack-a W7: a non-fit method that returns the estimator (ProphetForecaster.add_seasonality): call_named, self
+        return "named_self"
     return "apply"
 
 
@@ -274,6 +362,8 @@ def python_method_reason(m):
     array-valued inputs as named values; each refusal names what the C library does not give)."""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
+    if is_admit(m) or m.get("arrays"):
+        return block_method_reason(m)
     names = {i["name"]: i for i in m["inputs"]}
     form = m["output"]["form"]
     op = m["op"]
@@ -305,7 +395,9 @@ def python_method_reason(m):
         elif rank not in (2, 3):
             # a matrix, or X of rank 3 (n x t x f) passed as n rows of t * f columns with MOJOLEARN_X_STEPS(t)
             return "takes X of shape %s: the runtime passes a matrix or a rank-3 array" % x["shape"]
-    if y is not None and y.get("class_codes") and not y.get("labels") and op in ("FIT", "PARTIAL_FIT", "SCORE"):
+    if y is not None and y.get("class_codes") and not y.get("labels") and op == "SCORE":
+        pass  # lack-b W10: SCORE's y is the codes predict returns (EllipticEnvelope's +-1), passed as int32 as given
+    elif y is not None and y.get("class_codes") and not y.get("labels") and op in ("FIT", "PARTIAL_FIT"):
         # the core takes a classifier's labels and encodes them (MOJOLEARN_CLASSES_LABELS); class codes would be the
         # adapter's encoding (a sort of the distinct labels: computation), which no adapter does (a label
         # transformer's inverse_transform takes codes as its DATA: no encoding, offered)
@@ -316,14 +408,12 @@ def python_method_reason(m):
                     "those only")
     if op not in ("FIT", "PARTIAL_FIT", "SCORE") and "sample_weight" in names:
         return "takes sample_weight outside fit and score: mojolearn_member_call reads weights for SCORE only"
-    if form == "self" and op not in ("FIT", "PARTIAL_FIT"):
-        return "returns the estimator from an operation that is not a fit: the runtime has no such call"
-    if form == "scalar" and op != "SCORE":
-        return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
+    # (lack-a W7: a non-fit method returning the estimator is called through call_named and returns it; lack-b W9: one
+    # number of a non-SCORE operation is call_named's value: python_call_form "result")
     # ABI 11 (lane W2-GEN): several outputs, a data-sized output and the rows of a method without X are read from a
     # RESULT (mojolearn_member_call_named with n_dst 0 and result != NULL keeps every output): python_call_form
     if python_call_form(m) == "rows":
-        if output_shape(m["output"]["shape"]) is None:
+        if output_shape(m["output"]["shape"]) is None and not rank3_output(m):
             return "an output of shape %s: the runtime writes a vector or a matrix" % m["output"]["shape"]
         # (every dtype the runtime's `_empty` makes a dst of: ABI 11's U32, I8 and C128 too)
         if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "labels", None):
@@ -333,17 +423,29 @@ def python_method_reason(m):
                 "tools/ops/gen_member_schema.py")
     keywords = {p["name"]: p for p in m.get("params", [])}
     for name in offer.positional_keywords(m):
-        if name not in keywords:
+        # (lack-a W1, lane wire-gen: it may name an input or an unused name too: Python's whole positional order)
+        if name not in keywords and name not in names and name not in unused(m):
             return "its python_positional names %s, which is not one of its keywords" % name
     for name in positional_order(m):
         # lane AUDIT-A3-PYTHON: a method keyword the manifest lists in its positional order (a splitter's `groups`,
         # scikit-learn's split(X, y=None, groups=None)) is taken by position too and sent as its named value
-        if name not in INPUT_NAMES and name not in keywords:
+        # (lack-a W1: a name Python takes and never reads, "unused", is rendered `name=None` and passes nothing)
+        if name not in INPUT_NAMES and name not in keywords and name not in unused(m):
             return "takes the positional argument %s, which the runtime does not pass" % name
+    for name, _method, _returns in offer.flag_methods(m):
+        try:
+            identifier(name, "the flag")
+        except Refused as why:
+            return str(why)
     if protocol is None or protocol == "call":
         seen_default = False
+        forced = required_names(m)
         for name in positional_order(m):
-            if name in keywords:
+            if name in unused(m):
+                required = False
+            elif name in forced:
+                required = True  # lack-b W2 python_required, misc-b W5 none_positional: no default in Python
+            elif name in keywords:
                 required = bool(keywords[name].get("required"))
             else:
                 required = name in names and not names[name].get("optional")
@@ -365,6 +467,37 @@ def python_method_reason(m):
     return None
 
 
+def block_method_reason(m):
+    """lane wire-gen: why a method with an array block or a typed core admission (C54 / C59) has no Python form here,
+    or None. Its arguments are its declared arrays (a dict for caller-named ones, *args for a variadic one) and its
+    params in the manifest's order; its outputs are the C55 kinds."""
+    if is_admit(m):
+        other = [o.get("kind") for o in m.get("outputs") or () if o.get("kind") not in offer.ADMIT_KINDS]
+        if other:
+            return "an output of kind %s, which the runtime does not receive" % ", ".join(sorted(map(str, other)))
+    elif m["inputs"]:
+        return "an array block beside the inputs %s: the runtime passes one or the other" % ", ".join(
+            i["name"] for i in m["inputs"])
+    arrays = m.get("arrays") or ()
+    if sum(1 for a in arrays if a.get("variadic")) > 1:
+        return "two variadic array lists: no Python signature has that form"
+    taken = set()
+    names = [dict_argument(m)] if m.get("arrays_named") else [a["name"] for a in arrays]
+    for n in names + [p["name"] for p in m.get("params", [])]:
+        try:
+            identifier(n, "the argument")
+        except Refused as why:
+            return str(why)
+        if n in taken or n == "self":
+            return "the argument %s appears twice" % n
+        taken.add(n)
+    try:
+        block_signature({"name": "_"}, m)
+    except Refused as why:
+        return str(why)
+    return None
+
+
 def python_estimator_reason(e):
     """offer.py's `estimator_reason` with the Python method rule for its fit (a fit without X is offered here)."""
     if e.get("c_pending"):
@@ -373,13 +506,21 @@ def python_estimator_reason(e):
         return offer.estimator_reason(e)
     if not e.get("routed", True):
         return "its family has no core route yet"
-    if e.get("role") in ("spec", "splitter"):
+    if e.get("role") in ("spec", "splitter") or no_fit_class(e):
         return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
         return "no fit method"
     reason = python_method_reason(fit)
     return "fit %s" % reason if reason else None
+
+
+def no_fit_class(e):
+    """A class offered without a fit (offer.estimator_reason's rule): predict_only (misc-a W-PREDICT-ONLY: HostForest,
+    HostGBDT, ImportedTreeModel), a named constructor (C56), a family of typed core admissions (C59) with no fit."""
+    if e.get("predict_only") or e.get("constructs"):
+        return True
+    return any(is_admit(m) for m in e["methods"]) and not any(m["name"] == "fit" for m in e["methods"])
 
 
 def check_signature(params):
@@ -402,10 +543,15 @@ def python_offered(manifest):
     """What the Python runtime offers (the Python method rule: `python_method_reason`), the name rule applied:
     (estimators, left). Each offered estimator carries `offered_methods` and `offered_attributes`."""
     estimators, left = [], []
+    ctors = []
     for e in manifest["estimators"]:
         reason = python_estimator_reason(e)
         if reason:
             left.append((e["name"], None, reason))
+            continue
+        if e.get("constructs"):
+            # C56 (lm1 G6, lm2, lm3): a named constructor is offered on (or beside) the class it makes, below
+            ctors.append(e)
             continue
         estimators.append(dict(e, offered_methods=list(e["methods"])))
     out = []
@@ -469,17 +615,17 @@ def python_offered(manifest):
             if m.get("result_object"):
                 for a in m["result_object"].get("attributes", []):
                     in_result.setdefault(a, "%s().%s (its %s)" % (public, a, m["result_object"].get("class")))
-        if fit is None and e.get("role") not in ("spec", "splitter"):
+        if fit is None and e.get("role") not in ("spec", "splitter") and not no_fit_class(e):
             # (a SPEC / splitter value has no fit: its constructor is offered, to be passed to another estimator)
             left.append((name, None, "Python: its fit method is not offered"))
             continue
         attrs = []
         for a in e["attributes"]:
-            if a.get("c_pending"):
+            if a.get("c_pending") and not a.get("self"):
                 left.append((name, a["name"], "C path: %s" % a["c_pending"]))
                 continue
             try:
-                identifier(a["name"], "the attribute")
+                attribute_identifier(a["name"])
                 if a["name"] in RUNTIME_METHODS:
                     raise Refused("the attribute %s is the runtime's (it serves it for every estimator)" % a["name"])
                 if a["name"] in params or a["name"] in method_names:
@@ -502,7 +648,30 @@ def python_offered(manifest):
             except Refused as why:
                 left.append((name, py_def, "Python: its maker function: %s" % why))
                 py_def = None
-        out.append(dict(e, offered_methods=keep, offered_attributes=attrs, py_def=py_def))
+        out.append(dict(e, offered_methods=keep, offered_attributes=attrs, py_def=py_def, named_ctors=[]))
+    by_name = {e["name"]: e for e in out}
+    for c in ctors:
+        cls_name, method = offer.constructor_of(c)
+        target = by_name.get(cls_name)
+        try:
+            if target is None:
+                raise Refused("it makes a %s, which this package does not offer" % cls_name)
+            check_signature(c["params"])
+            if "." in c["name"]:
+                # "<Class>.<method>": a classmethod of the class (BpeTokenizer.from_ranks_file)
+                identifier(method, "the constructor")
+                if method in {def_name(m) for m in target["offered_methods"]} or method in RUNTIME_METHODS:
+                    raise Refused("its name %s is also a method of %s" % (method, cls_name))
+                target["named_ctors"].append(dict(c, ctor_name=method))
+            else:
+                # a module-level maker of another class (UNet makes a Sequential): a def beside the classes
+                identifier(c["name"], "the constructor")
+                if c["name"] in seen or c["name"] in RUNTIME_NAMES or c["name"] in modules or c["name"] in defs:
+                    raise Refused("the name %s is taken in the package" % c["name"])
+                defs.add(c["name"])
+                target.setdefault("maker_defs", []).append(dict(c, ctor_name=c["name"]))
+        except Refused as why:
+            left.append((c["name"], None, "Python: %s" % why))
     return out, left
 
 
@@ -520,13 +689,13 @@ def construct_reason(e):
     form = e.get("construct_input")
     if form is None:
         return
-    if form != "data":
-        raise Refused("its construct_input %r has no Python form (the runtime knows \"data\")" % form)
-    if any(p["name"] == "data" for p in e["params"]):
-        raise Refused("its constructor takes the data first, and a parameter is also named data")
+    # (lane wire-gen, p1c W-7: the data parameter's NAME: WaveletPacket's "data", BatchFeed's "batches")
+    identifier(form, "the constructor's data argument")
+    if any(p["name"] == form for p in e["params"]):
+        raise Refused("its constructor takes the data first, and a parameter is also named %s" % form)
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
-    if fit is None or not any(i["name"] in ("X", "y") for i in fit["inputs"]):
-        raise Refused("its constructor takes the data, but its fit takes neither X nor y")
+    if fit is None or not (any(i["name"] in ("X", "y") for i in fit["inputs"]) or fit.get("arrays")):
+        raise Refused("its constructor takes the data, but its fit takes neither X, y nor an array block")
     if any(p.get("required") for p in fit.get("params", [])):
         raise Refused("its constructor takes the data and fits, but its fit has a required keyword")
 
@@ -800,32 +969,54 @@ def method_lines(e, m):
     keyword-only with their defaults (a required one without), its docstring, the runtime call with its slot."""
     if m.get("protocol") in ("len", "iter", "getitem"):
         return protocol_lines(e, m)
+    if method_form(m) in ("admit", "arrays", "fit_arrays"):
+        return block_method_lines(e, m)
     slot = slot_name(e, m)
     public = def_name(m)
     names = {i["name"]: i for i in m["inputs"]}
     args = ["self"]
     kw = m.get("params", [])
     index = {p["name"]: k for k, p in enumerate(kw)}
-    order = positional_order(m)
+    forced = required_names(m)
+    ragged = m.get("ragged") or {}
+    # (lm1 G4: the ragged form's lengths input is laid out from the X items, never Python's argument)
+    order = [n for n in positional_order(m) if n not in ragged.values()]
     for n in order:
+        if n in unused(m):
+            # lack-a W1: Python takes it and never reads it: `name=None`, nothing passed
+            args.append("%s=None" % n)
+            continue
         if n in index:
             # a keyword the manifest orders by position (split's `groups`; "python_positional"): positional here,
             # sent as its named value
             p = kw[index[n]]
-            args.append(n if p.get("required") else "%s=_D%s[%d]" % (n, slot, index[n]))
+            args.append(n if (p.get("required") or n in forced) else "%s=_D%s[%d]" % (n, slot, index[n]))
             continue
-        required = n in names and not names[n].get("optional")
+        required = n in names and (not names[n].get("optional") or n in forced)
         for pn in input_python_names(m, n):
             args.append(pn if required else "%s=None" % pn)
+    # lack-a W2 (manifest "python_flags"): Python's boolean flags that select another method, positional-or-keyword
+    # after the inputs, default False (a flag that is already a keyword of the method is not repeated)
+    flags = [f for f in offer.flag_methods(m) if f[0] not in index]
+    for name, _method, _returns in flags:
+        args.append("%s=False" % name)
     # an array-valued input the manifest does not order by position: keyword-only, None not given
     late_inputs = [n for n in keyword_inputs(m) if n not in order]
+    # lane wire-gen (causal D3): a python_positional naming an input is the whole positional order; a data input it
+    # leaves out is keyword-only in Python (DRLearner.fit(Y, T, *, X=None, sample_weight=None))
+    late_inputs += [n for n in ("X", "y", "sample_weight") if n in names and n not in order
+                    and n not in ragged.values()]
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order]
     if kwonly or late_inputs:
         args.append("*")
         for n in late_inputs:
-            args.append("%s=None" % n)
+            # (a required data input left out of the positional order is a required keyword: _MetaLearner.fit's X)
+            need = n in names and not names[n].get("optional") and n not in keyword_inputs(m)
+            for pn in input_python_names(m, n):
+                args.append(pn if need else "%s=None" % pn)
         for k, p in kwonly:
-            args.append(p["name"] if p.get("required") else "%s=_D%s[%d]" % (p["name"], slot, k))
+            args.append(p["name"] if (p.get("required") or p["name"] in forced)
+                        else "%s=_D%s[%d]" % (p["name"], slot, k))
     form = method_form(m)
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
     takes_y = "y" in names and m["op"] in Y_OPS
@@ -833,13 +1024,40 @@ def method_lines(e, m):
     given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(p["name"] for p in kw), "," if len(kw) == 1 else "",
                                              slot)) if kw else "None"
     x_arg = "None"
-    if "X" in order:
+    if "X" in order or "X" in late_inputs:
         # the manifest's "input_names" (audit-p3-n-surv G-2): X as Python names it (VAR.forecast's y), or as its
         # columns given one by one (NonlinearMixedEffects.fit(ID, TIME, DV)), stacked once into X
         x_names = input_python_names(m, "X")
         x_arg = x_names[0] if len(x_names) == 1 else "_columns((%s,), %r)" % (", ".join(x_names), "/".join(x_names))
     y_arg = input_python_names(m, "y")[0]
-    runtime = {"fit": "_fit", "named": "_named", "apply": "_apply"}[form]
+    pre = []
+    if m.get("x_dtype") and "X" in order:
+        # lm1 G4: a text is its UTF-8 bytes, bytes as they are (U8), a list of ids (I64): 1 x n in that dtype
+        if ragged.get("X"):
+            # a list of items: X every item back to back, the ragged y their lengths (int64, d x 1)
+            pre.append("        _x, _y = _ragged(%s, %r)" % (x_arg, m["x_dtype"]))
+            x_arg, y_arg = "_x", "_y"
+            takes_y = True
+        else:
+            x_arg = "_x_items(%s, %r)" % (x_arg, m["x_dtype"])
+    # lack-a W2: two flags set refuse in the schema's words before any call; one set answers its method's outputs in
+    # Python's order
+    if len(flags) > 1 and (m.get("python_flags") or {}).get("exclusive"):
+        pre.append("        if sum(1 for _f in (%s) if _f) > 1:" % ", ".join(f[0] for f in flags))
+        pre.append("            raise _exception(%r)" % m["python_flags"]["exclusive"])
+    offered_names = {mm["name"]: mm for mm in e.get("offered_methods", ())}
+    for name, method, returns in flags:
+        target = offered_names.get(method)
+        pre.append("        if %s:" % name)
+        if target is None:
+            pre.append("            raise NotImplementedError(%r)" % (
+                "%s.%s(%s=True) is the method %s, which this package does not offer" % (e["name"], public, name,
+                                                                                      method)))
+        else:
+            ins_t = [n for n in positional_order(target) if n in names]
+            pre.append("            return self._flag(self.%s(%s), %s)" % (
+                def_name(target), ", ".join(input_python_names(m, n)[0] for n in ins_t), py_value(tuple(returns))))
+    runtime = {"fit": "_fit", "named": "_named", "apply": "_apply", "named_self": "_named"}[form]
     # ABI 11 (W2 decision (m)): exog, lengths, classes as named values of their own name
     ins = keyword_inputs(m)
     extra = (", inputs=(%s%s)" % (", ".join("(%r, %s)" % (n, n) for n in ins), "," if len(ins) == 1 else "")
@@ -848,6 +1066,10 @@ def method_lines(e, m):
                                              "sample_weight" if takes_w else "None", given, extra)
     if m.get("result_object"):
         call = "self._result_object(%s, %s)" % (slot, call)
+    if form == "named_self":
+        # lack-a W7: the call, then the estimator (ProphetForecaster.add_seasonality)
+        pre.append("        %s" % call)
+        call = "self"
     doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
     doc += ["", "        Parameters", "        ----------"]
     for n in order + late_inputs:
@@ -894,6 +1116,93 @@ def method_lines(e, m):
     if m.get("output_key"):
         doc += ["            Returned as a dict with the one key %r." % m["output_key"]]
     head = ['        """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['        """']
+    return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
+
+
+def block_signature(e, m):
+    """(the Python argument list, the values' names in the method's params order, the arrays' expressions in the
+    declared order) of a method with an array block or a typed core admission (C54 / C59). Arguments: the declared
+    arrays first (required ones positional, optional ones `=None`; caller-named arrays as one dict argument), then the
+    params that are not keyword-only in the manifest's order, then a variadic array list as `*name`, then the
+    keyword-only params. Raise Refused when Python has no such signature (a required argument after an optional one)."""
+    slot = slot_name(e, m)
+    arrays = m.get("arrays") or ()
+    kw = m.get("params", [])
+    args, positional, kwonly = ["self"], [], []
+    seen_default = False
+
+    def add(text, required):
+        nonlocal seen_default
+        if required and seen_default:
+            raise Refused("its required argument %s follows an optional one" % text.split("=")[0])
+        seen_default = seen_default or not required
+        positional.append(text)
+    if m.get("arrays_named"):
+        add(dict_argument(m), True)
+        array_exprs = [dict_argument(m)]
+    else:
+        array_exprs = []
+        for a in arrays:
+            if a.get("variadic"):
+                array_exprs.append(a["name"])
+                continue
+            add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
+            array_exprs.append(a["name"])
+    forced = set(m.get("python_required") or ())
+    for k, p in enumerate(kw):
+        required = bool(p.get("required")) or p["name"] in forced
+        text = p["name"] if required else "%s=_D%s[%d]" % (p["name"], slot, k)
+        if p.get("keyword_only") and is_admit(m):
+            kwonly.append(text)
+        elif not is_admit(m):
+            kwonly.append(text)  # a non-admission's keywords stay keyword-only (scikit-learn's convention)
+        else:
+            add(text, required)
+    variadic = next((a for a in arrays if a.get("variadic")), None)
+    args += positional
+    if variadic is not None and not m.get("arrays_named"):
+        args.append("*%s" % variadic["name"])
+    if kwonly:
+        if variadic is None or m.get("arrays_named"):
+            args.append("*")
+        args += kwonly
+    return args, [p["name"] for p in kw], array_exprs
+
+
+def block_method_lines(e, m):
+    """lane wire-gen: a method with a typed core admission (C59: `_admit`, its values in its params' order), a declared
+    array block that is no admission (`_arrays_call`, its keywords by name), or a fit whose data is its array block
+    (`_fit_arrays`)."""
+    slot = slot_name(e, m)
+    public = def_name(m)
+    args, values, arrays = block_signature(e, m)
+    form = method_form(m)
+    arr = "(%s%s)" % (", ".join(arrays), "," if len(arrays) == 1 else "") if not m.get("arrays_named") else arrays[0]
+    if form == "admit":
+        call = "self._admit(%s, (%s%s), _D%s, _S%s, %s)" % (slot, ", ".join(values), "," if len(values) == 1 else "",
+                                                           slot, slot, arr if arrays else "()")
+    elif form == "fit_arrays":
+        call = "self._fit_arrays(%s, %s)" % (slot, arr)
+    else:
+        kw = m.get("params", [])
+        given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(values), "," if len(values) == 1 else "", slot)
+                 if kw else "None")
+        call = "self._arrays_call(%s, %s, %s)" % (slot, arr, given)
+    doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
+    if m.get("arrays") or m.get("params"):
+        doc += ["", "        Parameters", "        ----------"]
+        if m.get("arrays_named"):
+            doc += ["        %s : dict of arrays" % dict_argument(m),
+                    "            The arrays by name (%s)." % ", ".join(a["name"] for a in m.get("arrays") or ())]
+        else:
+            for a in m.get("arrays") or ():
+                doc.append("        %s%s : array (%s)%s" % ("*" if a.get("variadic") else "", a["name"],
+                                                           "/".join(a.get("dtypes") or ("F32",)),
+                                                           ", optional" if a.get("optional") else ""))
+        for p in m.get("params", []):
+            doc.append("        %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
+            doc += wrap(p.get("doc", ""), "            ")
+    head = ['        """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['        """']
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + ["        return %s" % call]
 
 
@@ -922,19 +1231,56 @@ def slot_lines(e, m):
     fields = result_object_fields(m, {a["name"]: a for a in e["attributes"]})
     if fields:
         extra.append("result_object=(%r, %s)" % (m["result_object"]["class"], py_value(tuple(fields))))
+    # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the admit form, the array block, the C55 outputs, decoded
+    # texts, wrapped states, the rank-3 rows output
+    if is_admit(m):
+        extra.append("admit=True")
+        extra.append("out_specs=%s" % py_value(out_specs(m)))
+    if m.get("arrays"):
+        extra.append("arrays=%s" % py_value(method_arrays(m)))
+        if m.get("arrays_named"):
+            extra.append("arrays_named=True")
+        if not is_admit(m) and m.get("outputs"):
+            extra.append("out_specs=%s" % py_value(out_specs(m)))
+    if not is_admit(m):
+        if text_outputs(m):
+            extra.append("texts=%s" % py_value(text_outputs(m)))
+        if state_outputs(m):
+            extra.append("states=%s" % py_value(state_outputs(m)))
+    if cform == "rows" and rank3_output(m):
+        extra.append("rank3=True")
+    if cform == "rows" and (m.get("sparse") or {}).get("output", "dense") != "dense":
+        # sparse W.4: a sparse X answers in X's own sparse form (ClippedStandardScaler, HighlyVariableGenes.transform)
+        extra.append("sparse_out=True")
+    # lane wire-gen2: lack-a2 W10 (fit keywords sent in the array block: {name: tuple item count or 0}), nn3b (2) (the
+    # outputs the core may leave out of the RESULT)
+    array_kw = {p["name"]: int(p.get("tuple_items", 0)) for p in m.get("params", []) if p.get("array_block")}
+    if array_kw:
+        extra.append("array_kw=%s" % py_value(array_kw))
+    absent = [o["name"] for o in m.get("outputs") or [] if o.get("absent_when_empty")]
+    if absent:
+        extra.append("absent=%s" % py_value(tuple(absent)))
     lines = ["%s = _Method(%r, %r, %d%s)" % (slot, e["name"], m["name"], shape,
                                             "".join(", " + t for t in extra))]
     kw = m.get("params", [])
-    if kw:
+    forced = set(m.get("python_required") or ())
+    if kw or is_admit(m):
         # the keywords' default objects (the signature's defaults: a keyword not passed IS its default and is not
         # sent; a required one's is _REQUIRED, so it is always sent) and their (name, value type) for the runtime's
         # `_given` / `_pack`
         types = special_types(kw)
-        lines.append("_D%s = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else default_literal(p)
-                                                         for p in kw), "," if len(kw) == 1 else ""))
+        lines.append("_D%s = (%s%s)" % (slot, ", ".join("_REQUIRED" if (p.get("required") or p["name"] in forced)
+                                                         else default_literal(p) for p in kw),
+                                        "," if len(kw) == 1 else ""))
         lines.append("_K%s = (%s%s)" % (slot, ", ".join("(%r, %r)" % (p["name"].encode("utf-8"),
                                                                       types.get(p["name"], "")) for p in kw),
                                         "," if len(kw) == 1 else ""))
+    if is_admit(m):
+        # C59: each value's (key, value type, reading) for the runtime's `_admit` (a tensor list as TENSORS, a path
+        # as its text)
+        lines.append("_S%s = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (
+            p["name"].encode("utf-8"), special_types([p]).get(p["name"], ""),
+            p.get("reading") or ("path" if p.get("path") else None)) for p in kw), "," if len(kw) == 1 else ""))
     return lines
 
 
@@ -984,34 +1330,91 @@ def class_lines(e):
                 out.append("    %s = _Unavailable(%r)" % (method, why))
     if e.get("model_format"):
         out.append("    _MODEL_FORMAT = %r" % e["model_format"])
-    construct = e.get("construct_input") == "data"
+    construct = e.get("construct_input")
     if construct:
-        out.append("    _CONSTRUCT_INPUT = 'data'")
+        out.append("    _CONSTRUCT_INPUT = %r" % construct)
+    # nn3's "construct_with": the constructor's named arrays (reading "named_arrays") are not a value of the state's
+    # construction: they are handed to that method's named array block right after it (`_construct_with`)
+    delivered = [p["name"] for p in params if p.get("reading") == "named_arrays"]
+    with_method = next((m for m in e["offered_methods"] if m["name"] == e.get("construct_with")), None)
+    if delivered:
+        out.append("    _DELIVERED = frozenset((%s,))" % ", ".join(repr(n) for n in delivered))
     out.append("")
     signature = constructor_signature(params, kwargs)
     if construct:
-        signature = signature.replace("self", "self, data", 1)
+        signature = signature.replace("self", "self, %s" % construct, 1)
     out.append("    def __init__(%s):" % signature)
     out.append("        self._construct((%s%s)%s)" % (", ".join(p["name"] for p in params), "," if len(params) == 1 else "",
                                                      ", kwargs" if kwargs else ""))
-    if construct:
-        # the constructor fits on the data (WaveletPacket(data, ...)): its fit's X or y, which takes it
-        x_first = any(i["name"] == "X" for i in fit["inputs"])
-        out.append("        self._fit(%s, %s, None, None)" % (slot_name(e, fit), "data, None" if x_first
-                                                                 else "None, data"))
+    if delivered and with_method is not None:
+        out.append("        self._construct_with(%s, %s)" % (slot_name(e, with_method), delivered[0]))
+    if construct and fit is not None:
+        if fit.get("arrays"):
+            # p1c W-7: the constructor's data is its fit's array block (BatchFeed(batches): the fit reads call.arrays)
+            out.append("        self._fit_arrays(%s, (%s,))" % (slot_name(e, fit), construct))
+        else:
+            # the constructor fits on the data (WaveletPacket(data, ...)): its fit's X or y, which takes it
+            x_first = any(i["name"] == "X" for i in fit["inputs"])
+            out.append("        self._fit(%s, %s, None, None)" % (slot_name(e, fit), "%s, None" % construct if x_first
+                                                                     else "None, %s" % construct))
+    for c in e.get("named_ctors", ()):
+        out.append("")
+        out += named_ctor_lines(c, e["name"], "    ", classmethod_=True)
     for m in e["offered_methods"]:
         if construct and m["name"] == "fit":
             continue  # its fit is the constructor's (no fit is offered)
         out.append("")
         out += method_lines(e, m)
+    # lane wire-gen2 (nn-graph W5): Python's property / attribute assignments that are a method of the C form
+    # (`layer.cached = v` is set_cached(v); `block.router = w` is set_weights(router=w)); the adapter only forwards
+    setters = {}
+    for m in e["offered_methods"]:
+        for name in m.get("python_attribute_setters") or ():
+            setters[name] = m["name"]
+    for m in e["offered_methods"]:
+        prop = m.get("python_property_setter")
+        if prop:
+            out.append("")
+            out.append("    %s = _PropertySetter(%r, %r)" % (prop, prop, m["name"]))
+    if setters:
+        out.append("")
+        out.append("    _ATTRIBUTE_SETTERS = %r" % (setters,))
+        out.append("")
+        out.append("    def __setattr__(self, name, value):")
+        out.append("        method = self._ATTRIBUTE_SETTERS.get(name)")
+        out.append("        if method is None:")
+        out.append("            super().__setattr__(name, value)")
+        out.append("        else:")
+        out.append("            getattr(self, method)(**{name: value})")
     by_attribute = {a["name"]: a for a in e["attributes"]}
     if attrs:
         out.append("")
         for a in attrs:
             doc = doc_line(a.get("doc", ""))
-            if a.get("none"):
+            if a.get("self"):
+                # misc-b W5: the estimator itself (statsmodels' Results.model), no C read
+                out.append("    %s = _SelfAttribute(%r, %r)" % (a["name"], a["name"], doc))
+            elif a.get("none"):
                 # ABI 11 (audit-p3-n-rand N-1): always Python's None, no C read
                 out.append("    %s = _NoneAttribute(%r, %r)" % (a["name"], a["name"], doc))
+            elif a.get("ragged_lengths"):
+                # lm1 G5: a list of byte strings (the core splits the block by its lengths block)
+                out.append("    %s = _RaggedAttribute(%r, %r)" % (a["name"], a["name"], doc))
+            elif a.get("text"):
+                # lm1 G2: a JSON document / a UTF-8 text, decoded
+                out.append("    %s = _TextAttribute(%r, %r, %r)" % (a["name"], a["name"], a["text"], doc))
+            elif a.get("python_method"):
+                # lack-a W5: Python spells it as a zero-argument method (CNNClassifier.weights())
+                rank, want = attribute_entry(a)
+                out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
+            elif "dict_keys" in a:
+                # lack-b3 W-DICT (lane wire-gen2): Python's dict over these keys from the float64 values read
+                out.append("    %s = _DictAttribute(%r, %r, %r)" % (a["name"], a["name"], tuple(a["dict_keys"]), doc))
+            elif "none_sentinel" in a:
+                # lack-b2 W9 (lane wire-gen2): this value read is Python's None; an empty array is None
+                rank, want = attribute_entry(a)
+                out.append("    %s = _SentinelAttribute(%r, %d, %d, %r, %r)" % (a["name"], a["name"], rank, want,
+                                                                           a["none_sentinel"], doc))
             elif a.get("state"):
                 # ABI 11: handles wrapped in their class (mojolearn_estimator_result + mojolearn_estimator_class)
                 out.append("    %s = _StateAttribute(%r, %r)" % (a["name"], a["name"], doc))
@@ -1021,8 +1424,10 @@ def class_lines(e):
                 out.append("    %s = _ResultAttribute(%r, %r)" % (a["name"], a["name"], doc))
             elif a.get("compose"):
                 fields, cparams = compose_fields(a, by_attribute)
-                out.append("    %s = _Compose(%r, %s, %s, %r)" % (a["name"], a["name"], py_value(fields),
-                                                                  py_value(cparams), doc))
+                # misc-b W5: the object's own Python class (seqmc.ConvergenceMonitor), laid out in the modules too
+                out.append("    %s = _Compose(%r, %s, %s, %r, %r)" % (a["name"], a["name"], py_value(fields),
+                                                                      py_value(cparams), doc,
+                                                                      a["compose"].get("class")))
             else:
                 rank, want = attribute_entry(a)
                 out.append("    %s = _Attribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
@@ -1056,15 +1461,55 @@ def def_lines(e):
     kwargs = bool(e.get("kwargs"))
     signature = constructor_signature(params, kwargs)
     signature = signature[len("self, "):] if signature.startswith("self, ") else ""
-    construct = e.get("construct_input") == "data"
+    construct = e.get("construct_input")
     if construct:
-        signature = "data" + (", " + signature if signature else "")
-    call = ", ".join(["data"] * construct + ["%s=%s" % (p["name"], p["name"]) for p in params]
+        signature = construct + (", " + signature if signature else "")
+    call = ", ".join([construct] * bool(construct) + ["%s=%s" % (p["name"], p["name"]) for p in params]
                      + (["**kwargs"] if kwargs else []))
     doc = wrap(e.get("doc") or "Make a %s." % e["name"], "    ")
     return (["def %s(%s):" % (e["py_def"], signature)] + ['    """' + doc_text(doc[0].strip())]
             + [doc_text(x) for x in doc[1:]] + ["", "    Returns a %s." % e["name"], '    """',
                                                 "    return %s(%s)" % (e["name"], call)])
+
+
+def ctor_slot(c):
+    return "_C_%s" % re.sub(r"[^A-Za-z0-9_]", "_", c["name"])
+
+
+def ctor_slot_lines(c):
+    """A named constructor's default objects (`_CD`: a value that IS its default object is not sent) and its values'
+    (key, value type, reading) (`_CS`), before the class that uses them."""
+    params = c["params"]
+    slot = ctor_slot(c)
+    types = special_types(params)
+    return ["%sD = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else default_literal(p)
+                                              for p in params), "," if len(params) == 1 else ""),
+            "%sS = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (p["name"].encode("utf-8"), types.get(p["name"], ""),
+                                                                p.get("reading") or ("path" if p.get("path") else None))
+                                              for p in params), "," if len(params) == 1 else "")]
+
+
+def named_ctor_lines(c, cls_name, indent, classmethod_=False):
+    """C56 (lm1 G6, lm2, lm3): a named constructor: the state made by the ENTRY's name (`_Estimator._construct_named`)
+    and wrapped as `cls_name`; a classmethod of the class ("<Class>.<method>") or a module-level maker."""
+    params = c["params"]
+    slot = ctor_slot(c)
+    positional, kwonly = [], []
+    for k, p in enumerate(params):
+        text = p["name"] if p.get("required") else "%s=%sD[%d]" % (p["name"], slot, k)
+        (kwonly if p.get("keyword_only") else positional).append(text)
+    first = ["cls"] if classmethod_ else []
+    sig = ", ".join(first + positional + (["*"] + kwonly if kwonly else []))
+    values = "(%s%s)" % (", ".join(p["name"] for p in params), "," if len(params) == 1 else "")
+    doc = wrap(c.get("doc") or "Make a %s." % cls_name, indent + "    ")
+    target = "cls" if classmethod_ else cls_name
+    lines = ([indent + "@classmethod"] if classmethod_ else []) + [
+        "%sdef %s(%s):" % (indent, c["ctor_name"], sig)]
+    lines += ['%s    """%s' % (indent, doc_text(doc[0].strip()))] + [doc_text(x) for x in doc[1:]]
+    lines += ["", "%s    Returns a %s." % (indent, cls_name), '%s    """' % indent,
+              "%s    return %s._construct_named(%r, %s, %sD, %sS)" % (indent, target, c["name"].encode("utf-8"),
+                                                                       values, slot, slot)]
+    return lines
 
 
 def estimators_py(manifest):
@@ -1077,10 +1522,14 @@ def estimators_py(manifest):
     out += offer.header_lines(left, "#")
     out += ['"""The estimators of mojolearn_capi (generated from the Mojolearn core\'s schema)."""', "",
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
-            "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given)", "",
+            "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
+            "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
+            "                       _x_items, _ragged, _record_class,",
+            "                       _DictAttribute, _SentinelAttribute, _PropertySetter)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
+    taken = {e["name"] for e in estimators} | RUNTIME_NAMES
     for e in estimators:
         out.append("")
         out.append("# ---- %s" % e["name"])
@@ -1088,10 +1537,36 @@ def estimators_py(manifest):
         for m in e["offered_methods"]:
             out += slot_lines(e, m)
             slots.append(slot_name(e, m))
+        for c in e.get("named_ctors", []) + e.get("maker_defs", []):
+            out += ctor_slot_lines(c)
         out.append("")
         out.append("")
         out += class_lines(e)
         out.append("")
+        for c in e.get("maker_defs", []):
+            # C56: a module-level maker of this class (a dotless "constructs" entry: UNet makes a Sequential)
+            out += ["", ""] + named_ctor_lines(c, e["name"], "") + [""]
+            functions_of.setdefault(e["name"], []).append(c["ctor_name"])
+        # misc-b W5: Python's results class of this fitted estimator (statsmodels' GEEResults: fit returns the
+        # estimator) and the classes of its composed attributes (seqmc.ConvergenceMonitor), laid out beside it
+        rc = (e.get("result_class") or {}).get("name") if isinstance(e.get("result_class"), dict) else None
+        if rc:
+            if rc in taken and rc != e["name"]:
+                out.append("# LEFT: %s's result class %s: the name is taken in the package" % (e["name"], rc))
+            else:
+                out.append("%s = %s" % (rc, e["name"]))
+                taken.add(rc)
+                functions_of.setdefault(e["name"], []).append(rc)
+        for a in e["offered_attributes"]:
+            cname = (a.get("compose") or {}).get("class")
+            if not cname or not cname.isidentifier():
+                continue
+            if cname in {x["name"] for x in estimators}:
+                out.append("# LEFT: %s.%s's class %s: the name is an estimator's" % (e["name"], a["name"], cname))
+                continue
+            out.append("%s = _record_class(%r)" % (cname, cname))
+            if cname not in functions_of.get(e["name"], ()):
+                functions_of.setdefault(e["name"], []).append(cname)
         if e.get("py_def"):
             out.append("")
             out += def_lines(e)
@@ -1164,13 +1639,16 @@ def function_signature(f):
                     name, arrays[name]["part_of"]))
             continue
         identifier(name, "the argument")
+        forced = name in (f.get("python_required") or ())
         if s["array"]:
-            text = name if not arrays[name]["optional"] else "%s=None" % name
-            required = not arrays[name]["optional"]
+            # misc-b W5 (an optional array Python takes by position with no default: None passes no array) and lack-b W3
+            # (python_required): no default in the signature
+            required = not arrays[name]["optional"] or bool(arrays[name].get("none_positional")) or forced
+            text = name if required else "%s=None" % name
             arr_exprs.append((name, name))
         else:
             p = params[name]
-            required = bool(p.get("required"))
+            required = bool(p.get("required")) or forced
             if required:
                 text = name
                 val_exprs.append((name, name, "_REQUIRED"))
@@ -1204,6 +1682,31 @@ def star_list(f):
     return last["name"]
 
 
+def result_class_spec(f):
+    """The runtime's form of a function's "result_class" ({"name", "fields", "parts": [{attribute, class, fields}]}):
+    (class name, its fields (None: every visible output), ((attribute, part class, ((python name, output), ...)),
+    ...)); None when the function names no class. A part's "fields" may be a list (each its own output) or a dict
+    {python name: output}."""
+    rc = f.get("result_class")
+    if not isinstance(rc, dict) or not rc.get("name"):
+        return None
+    fields = rc.get("fields")
+    parts = []
+    for part in rc.get("parts") or ():
+        pf = part.get("fields") or {}
+        pairs = tuple(pf.items()) if isinstance(pf, dict) else tuple((x, x) for x in pf)
+        parts.append((part["attribute"], part["class"], pairs))
+    return (rc["name"], tuple(fields) if fields is not None else None, tuple(parts))
+
+
+def result_class_names(f):
+    """The class names a function's result_class lays out in its module (the class and each part's)."""
+    spec = result_class_spec(f)
+    if spec is None:
+        return []
+    return [spec[0]] + [p[1] for p in spec[2]]
+
+
 def function_slot(f):
     return "_F_%s" % re.sub(r"[^A-Za-z0-9_]", "_", f["path"])
 
@@ -1212,11 +1715,37 @@ def function_lines(f, def_name=None):
     """The function's slot and its def. `def_name` (functions_py: the name rule of one generated file): the def's
     name in functions_generated.py where two modules' functions share a leaf name; Python's name is then set back."""
     args, arrays, values = function_signature(f)
+    # lane wire-gen2 (lack-b2 W7 "python_pair", p1b2 W-TUPLE "python_tuple"): C arrays that are the items of ONE Python
+    # argument (weight_bounds=(lower, upper); eval_set=(X_eval, y_eval[, group_id])): the signature takes the Python
+    # argument once, at its first item's place, and each array is that argument's item (`_item`: None when not given)
+    folded = {}
+    for pname, pair in (f.get("python_pair") or {}).items():
+        for k, n in enumerate(pair):
+            folded[n] = (pname, k)
+    for a in f["arrays"]:
+        if isinstance(a.get("python_tuple"), dict):
+            folded[a["name"]] = (a["python_tuple"]["param"], a["python_tuple"]["item"])
+    if folded:
+        seen, kept = set(), []
+        for s in args:
+            bare = s.split("=")[0].lstrip("*")
+            if bare in folded:
+                pname = folded[bare][0]
+                if pname in seen:
+                    continue
+                seen.add(pname)
+                kept.append(pname + "=None" if "=" in s else pname)
+            else:
+                kept.append(s)
+        args = kept
+        arrays = [(n, "_item(%s, %d)" % folded[n]) if n in folded else (n, expr) for n, expr in arrays]
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
     order = [s["name"] for s in f["signature"] if not s["array"]]
     by_name = {p["name"]: p for p in f["params"]}
-    defaults = [default_literal(by_name[n]) for n in order if not by_name[n].get("required")]
+    forced = set(f.get("python_required") or ())
+    defaults = [default_literal(by_name[n]) for n in order
+                if not by_name[n].get("required") and n not in forced]
     # S-DST-OF (audit-p3-f3a): a parameter with "dst_of" names an output whose dst it is (matmul's `out`): the
     # caller's array is written in place and returned, never sent as a named value
     outs = [(by_name[n]["dst_of"], n) for n in order if by_name[n].get("dst_of")]
@@ -1248,6 +1777,20 @@ def function_lines(f, def_name=None):
         extra.append("sparse_outputs=%s" % py_value(sparse_outputs))
     if star_list(f):
         extra.append("star=%r" % star_list(f))
+    # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the result class (misc-b W5, misc-a W-OPT-1, causal W8),
+    # decoded texts (lack-b W4), json_text params (misc-b W4), new-state outputs (nn2b D3, lm1 G3)
+    rc = result_class_spec(f)
+    if rc is not None:
+        extra.append("result_class=%s" % py_value(rc))
+    texts = {o["name"]: o["text"] for o in f["outputs"] if o.get("text") in ("utf8", "bool", "uint8")}
+    if texts:
+        extra.append("texts=%s" % py_value(texts))
+    jt = tuple(p["name"] for p in f["params"] if p.get("json_text"))
+    if jt:
+        extra.append("json_text=%s" % py_value(jt))
+    states = {o["name"]: o.get("kind_name") for o in f["outputs"] if o.get("kind") == "state"}
+    if states:
+        extra.append("states=%s" % py_value(states))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",
@@ -1301,7 +1844,7 @@ def functions_py(manifest):
            "# placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).", REGEN, "#"]
     out += offer.header_lines(left, "#")
     out += ['"""The public functions of mojolearn_capi (generated from the Mojolearn core\'s function schema)."""', "",
-            "from ._runtime import _REQUIRED, _Function, _function_call  # noqa: F401", "",
+            "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
@@ -1335,6 +1878,15 @@ def functions_py(manifest):
         out.append("    '': {'verify': verify, 'verify_coverage': verify_coverage},")
     for module, fs in modules.items():
         extra = ", 'verify': verify, 'verify_coverage': verify_coverage" if verify and module == "" else ""
+        # lane wire-gen (misc-b W5, misc-a W-OPT-1, causal W8): each result class (and its parts' classes) laid out
+        # in the function's module once (linprog and minimize share OptimizeResult)
+        fnames = {f["name"] for f in fs}
+        classes = []
+        for f in fs:
+            for c in result_class_names(f):
+                if c not in classes and c not in fnames and c.isidentifier():
+                    classes.append(c)
+        extra += "".join(", %r: _record_class(%r)" % (c, c) for c in classes)
         out.append("    %r: {%s%s}," % (module, ", ".join("%r: %s" % (f["name"], def_names[f["path"]]) for f in fs),
                                         extra))
     out += ["}", "#: every function slot, resolved once at import",

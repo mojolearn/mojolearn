@@ -68,7 +68,7 @@
         {"name": "alpha", "type": "ignored", "default": 0.05, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "float", "doc": "The confidence interval has level 1 - alpha."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n]?"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n]?"], "output": "self", "python_positional": ["X", "treatment", "y", "p"], "python_required": ["X", "y"],
          "note": "X may be omitted when p is given; y is the outcome, read as given (float64).",
          "params": [
            {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
@@ -77,7 +77,7 @@
            {"name": "p", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 4, "cols_word": 5,
             "kind_texts": ["ValueError: IPWEstimator: p must be one-dimensional", "ValueError: IPWEstimator: p must be one-dimensional", "ValueError: IPWEstimator: p must be one-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
             "stage": "fit", "value": "array|list|None", "doc": "Propensity scores to use instead of fitting a model (clipped to clip_bounds)."}]},
-        {"name": "estimate_ate", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]?", "y:F32[n]?"],
+        {"name": "estimate_ate", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]?", "y:F32[n]?"], "python_positional": ["X", "treatment", "y", "p"], "python_required": ["X", "y"],
          "params": [
            {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -141,7 +141,7 @@
         {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed of the fold assignment; None uses 0, so a fit is reproducible."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n]?", "sample_weight:F32[n]?"], "output": "self", "input_names": {"y": "Y"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n]?", "sample_weight:F32[n]?"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"],
          "note": "Y is read as given (float64); X or W is required.",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
@@ -243,7 +243,7 @@
          "outputs": [
            {"name": "treated_index", "kind": "data", "dtype": "I64", "block": "FAMILY+32", "positions": true, "doc": "Row of the treated row of each matched pair."},
            {"name": "control_index", "kind": "data", "dtype": "I64", "block": "FAMILY+33", "positions": true, "doc": "Row of the control row of each matched pair."}]},
-        {"name": "estimate_att", "op": "PREDICT", "query": 2, "inputs": ["X:given[n,1]", "y:F32[n,1]?"], "input_names": {"X": "score"},
+        {"name": "estimate_att", "op": "PREDICT", "query": 2, "inputs": ["X:given[n,1]", "y:F32[n,1]?"], "input_names": {"X": "score"}, "python_positional": ["y", "X", "treatment"], "python_required": ["y"],
          "params": [
            {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -293,7 +293,7 @@
         {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "defined_in": "_MetaLearner",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"], "defined_in": "_MetaLearner",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: SLearner: T must be one-dimensional", "ValueError: SLearner: T must be one-dimensional", "ValueError: SLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -348,7 +348,7 @@
         {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "defined_in": "_MetaLearner",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"], "defined_in": "_MetaLearner",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: TLearner: T must be one-dimensional", "ValueError: TLearner: T must be one-dimensional", "ValueError: TLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -405,7 +405,7 @@
         {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "defined_in": "_MetaLearner",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "python_positional": ["y", "T"], "python_required": ["y"], "defined_in": "_MetaLearner",
          "params": [
            {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
             "kind_texts": ["ValueError: XLearner: T must be one-dimensional", "ValueError: XLearner: T must be one-dimensional", "ValueError: XLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],

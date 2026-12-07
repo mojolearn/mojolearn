@@ -75,6 +75,11 @@
 
 #include "mojolearn_core.h"
 
+/* ABI 13 (wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md A3.3): the BYTES value kind, until the header in use declares it */
+#ifndef MOJOLEARN_VALUE_BYTES
+#define MOJOLEARN_VALUE_BYTES 15
+#endif
+
 #if defined(_WIN32)
 #error "mojolearn_mex.c loads the core library with dlopen: Linux and macOS only"
 #endif
@@ -1082,6 +1087,44 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             }
             return;
         }
+        if ((f = mxGetField(v, 0, "ml_tensors")) != NULL) {
+            /* ABI 13 (wire-core A3.3; lane wire-gen C52): a list of session tensor ids (Model.m's {ml_tensors: int64}):
+             * TENSORS, the count and the ids */
+            if (mxGetClassID(f) != mxINT64_CLASS) ml_fail("%s: tensor ids are int64", key);
+            size_t n = mxGetNumberOfElements(f);
+            int64_t *words = (int64_t *)mxMalloc(sizeof(int64_t) * (n ? n : 1));
+            if (n) memcpy(words, mxGetData(f), n * sizeof(int64_t));
+            out->kinds[i] = MOJOLEARN_VALUE_TENSORS;
+            out->integers[i] = (int64_t)n;
+            out->handles[i] = words;
+            return;
+        }
+        if ((f = mxGetField(v, 0, "ml_bytes")) != NULL) {
+            /* ABI 13 (wire-core A3.3; lm1): a list of byte strings that may hold NUL (Model.m's {ml_bytes: a cell of
+             * uint8 vectors}): BYTES, the bytes back to back in texts[i], their lengths through handles[i] */
+            if (!mxIsCell(f)) ml_fail("%s: byte strings are a cell of uint8 vectors", key);
+            size_t n = mxGetNumberOfElements(f);
+            int64_t *lengths = (int64_t *)mxMalloc(sizeof(int64_t) * (n ? n : 1));
+            size_t total = 0;
+            for (size_t k = 0; k < n; k++) {
+                const mxArray *one = mxGetCell(f, (mwIndex)k);
+                if (one == NULL || mxGetClassID(one) != mxUINT8_CLASS) ml_fail("%s: item %llu is not uint8", key,
+                                                                               (unsigned long long)k + 1);
+                lengths[k] = (int64_t)mxGetNumberOfElements(one);
+                total += (size_t)lengths[k];
+            }
+            char *buf = (char *)mxMalloc(total ? total : 1);
+            size_t off = 0;
+            for (size_t k = 0; k < n; k++) {  /* one copy of the bytes */
+                if (lengths[k] > 0) memcpy(buf + off, mxGetData(mxGetCell(f, (mwIndex)k)), (size_t)lengths[k]);
+                off += (size_t)lengths[k];
+            }
+            out->kinds[i] = MOJOLEARN_VALUE_BYTES;
+            out->integers[i] = (int64_t)n;
+            out->texts[i] = buf;
+            out->handles[i] = lengths;
+            return;
+        }
         if ((f = mxGetField(v, 0, "ml_float")) != NULL) {
             /* mojolearn.Model.as_float(x): a FLOAT whatever the parameter's type (a whole double is otherwise an INT
              * where the type takes an int) */
@@ -1786,6 +1829,173 @@ static void cmd_call_named(ML_ARGS) {
     }
 }
 
+/* one array of a method's C54 block as the core takes it (the function arrays' rule, ml_farray_of below, any rank) */
+static void ml_rich_array(const mxArray *a, const char *key, const void **data, int64_t *rank, const int64_t **shape,
+                          int64_t *dtype);
+
+/* ABI 13 (lane wire-gen; docs/plans/WIRE_WAVE1_CONTRACT.md A3, G2): a RESULT field's bytes AS STORED as a uint8 row (a
+ * U8 text Model.m decodes: "utf8" / "json" / "uint8"). A refusal frees the result first. */
+static mxArray *ml_result_raw(int64_t result, const char *name) {
+    int64_t rows = 0, cols = 0, dtype = 0;
+    int64_t rc = ml_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype);
+    if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    int64_t bytes = dtype == MOJOLEARN_DTYPE_TEXT ? cols : rows * (cols > 0 ? cols : 1) * (int64_t)ml_elem(dtype);
+    if (bytes < 0) bytes = 0;
+    mxArray *out = mxCreateNumericMatrix(1, (mwSize)bytes, mxUINT8_CLASS, mxREAL);
+    if (bytes > 0) rc = ml_result_get(result, name, mxGetData(out), bytes, -1, &rows, &cols, &dtype);
+    if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    return out;
+}
+
+/* 'call_rich', handle, family, op, flags, X, y, y_role, w, kw_keys, kw_values, kw_types, array_keys, arrays, out_kinds,
+ * out_classes, want_result, raw_fields -> [dsts (cell row), value, field_names, field_values, notice_texts,
+ * notice_categories]. ONE METHOD OF THE RICH FORM (C54 array block, C55 outputs, C59 admit) through
+ * mojolearn_member_call_named: X a uint8 row (x_dtype U8: bytes as given), an int64 row (x_dtype I64: ids), or what
+ * ml_x_of takes; y an int64 vector (I64 d x 1: a ragged input's lengths) or what ml_y_of takes; the array block in the
+ * method's declared order (ml_farray_of: a key per array, a variadic list's key repeated); out_kinds per output 0 (not a
+ * dst), 1 (one int64: a tensor id, an int), 3 (two int64: a NEW state's family and handle, answered as
+ * {ml_states, families, classes} for Model.m to adopt at once); want_result: the RESULT's fields (raw_fields read as
+ * uint8 bytes). */
+static void cmd_call_rich(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(18);
+    int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
+    int64_t op = ml_i64(prhs[3], "op");
+    int64_t flags = ml_i64(prhs[4], "flags");
+    const mxArray *X = prhs[5], *Y = prhs[6];
+    ml_xarg x;
+    memset(&x, 0, sizeof x);
+    const void *xv = NULL;
+    int64_t xrows = 0, xcols = 0, x_dtype = MOJOLEARN_DTYPE_F32;
+    if (!ml_is_none(X) && (mxGetClassID(X) == mxUINT8_CLASS || mxGetClassID(X) == mxINT64_CLASS)) {
+        xv = mxGetData(X);
+        xrows = 1;
+        xcols = (int64_t)mxGetNumberOfElements(X);
+        x_dtype = mxGetClassID(X) == mxUINT8_CLASS ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
+    } else {
+        ml_x_of(X, &x);
+        xv = x.data;
+        xrows = x.rows;
+        xcols = x.cols;
+        x_dtype = x.dtype;
+        flags |= MOJOLEARN_X_STEPS(x.steps);
+    }
+    int64_t ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0, w_dtype = 0;
+    const void *yv = NULL;
+    if (!ml_is_none(Y) && mxGetClassID(Y) == mxINT64_CLASS) {
+        yv = mxGetData(Y);
+        ny = (int64_t)mxGetNumberOfElements(Y);
+        ycols = 1;
+        y_dtype = MOJOLEARN_DTYPE_I64;
+    } else {
+        yv = ml_y_of(Y, (int)ml_i64(prhs[7], "y_role"), &ny, &ycols, &y_dtype);
+    }
+    const void *w = ml_w_of(prhs[8], &nw, &w_dtype);
+    ml_named kw;
+    ml_named_of(prhs[9], prhs[10], prhs[11], &kw);
+    const mxArray *akeys_in = prhs[12], *arrays = prhs[13];
+    size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
+    if (na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) {
+        ml_fail("mojolearn: the method's arrays are malformed");
+    }
+    const char **akeys = (const char **)mxMalloc(sizeof(char *) * (na ? na : 1));
+    const void **adata = (const void **)mxMalloc(sizeof(void *) * (na ? na : 1));
+    int64_t *aranks = (int64_t *)mxMalloc(sizeof(int64_t) * (na ? na : 1));
+    const int64_t **ashapes = (const int64_t **)mxMalloc(sizeof(int64_t *) * (na ? na : 1));
+    int64_t *adtypes = (int64_t *)mxMalloc(sizeof(int64_t) * (na ? na : 1));
+    for (size_t k = 0; k < na; k++) {
+        akeys[k] = ml_text(mxGetCell(akeys_in, (mwIndex)k), "an array name");
+        ml_rich_array(mxGetCell(arrays, (mwIndex)k), akeys[k], &adata[k], &aranks[k], &ashapes[k], &adtypes[k]);
+    }
+    const mxArray *kinds_in = prhs[14], *classes = prhs[15];
+    size_t nout = mxGetNumberOfElements(kinds_in);
+    if (!mxIsCell(classes) || mxGetNumberOfElements(classes) != nout) ml_fail("mojolearn: the method's outputs are malformed");
+    double *kinds = ml_as_double(kinds_in);
+    int want = ml_i64(prhs[16], "want_result") != 0;
+    const mxArray *raw_in = prhs[17];
+    void **dsts = (void **)mxMalloc(sizeof(void *) * (nout ? nout : 1));
+    int64_t *dranks = (int64_t *)mxMalloc(sizeof(int64_t) * (nout ? nout : 1));
+    const int64_t **dshapes = (const int64_t **)mxMalloc(sizeof(int64_t *) * (nout ? nout : 1));
+    int64_t *ddtypes = (int64_t *)mxMalloc(sizeof(int64_t) * (nout ? nout : 1));
+    int64_t *words = (int64_t *)mxMalloc(sizeof(int64_t) * 2 * (nout ? nout : 1));
+    static const int64_t two[1] = {2};
+    int any_dst = 0;
+    for (size_t k = 0; k < nout; k++) {
+        int kind = (int)kinds[k];
+        words[2 * k] = 0;
+        words[2 * k + 1] = 0;
+        dsts[k] = (kind == 1 || kind == 3) ? (void *)&words[2 * k] : NULL;
+        dranks[k] = kind == 3 ? 1 : 0;
+        dshapes[k] = kind == 3 ? two : NULL;
+        ddtypes[k] = MOJOLEARN_DTYPE_I64;
+        any_dst |= dsts[k] != NULL;
+    }
+    double value = 0.0;
+    int64_t result = 0;
+    ML_CHECK("call_named", ml_member_call_named(
+        family, state, op, xv, xrows, xcols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
+        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, (int64_t)na,
+        na > 0 ? akeys : NULL, na > 0 ? (const void *const *)adata : NULL, na > 0 ? aranks : NULL,
+        na > 0 ? ashapes : NULL, na > 0 ? adtypes : NULL, any_dst ? (int64_t)nout : 0,
+        any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
+        any_dst ? ddtypes : NULL, flags, &value, want ? &result : NULL));
+    g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
+    plhs[0] = mxCreateCellMatrix(1, (mwSize)nout);
+    for (size_t k = 0; k < nout; k++) {
+        int kind = (int)kinds[k];
+        if (kind == 1) {
+            mxArray *one = mxCreateNumericMatrix(1, 1, mxINT64_CLASS, mxREAL);
+            ((int64_t *)mxGetData(one))[0] = words[2 * k];
+            mxSetCell(plhs[0], (mwIndex)k, one);
+        } else if (kind == 3 && words[2 * k + 1] != 0) {
+            /* a NEW state the caller owns: held by this command until MATLAB has it, adopted by Model.m at once */
+            ml_hold_state(words[2 * k], words[2 * k + 1]);
+            static const char *fields[] = {"ml_states", "families", "classes"};
+            mxArray *s = mxCreateStructMatrix(1, 1, 3, fields);
+            mxArray *hs = mxCreateNumericMatrix(1, 1, mxINT64_CLASS, mxREAL);
+            ((int64_t *)mxGetData(hs))[0] = words[2 * k + 1];
+            mxSetField(s, 0, "ml_states", hs);
+            mxSetField(s, 0, "families", ml_scalar((double)words[2 * k]));
+            mxArray *cs = mxCreateCellMatrix(1, 1);
+            mxSetCell(cs, 0, ml_cstr(ml_text(mxGetCell(classes, (mwIndex)k), "a class")));
+            mxSetField(s, 0, "classes", cs);
+            mxSetCell(plhs[0], (mwIndex)k, s);
+        }
+    }
+    plhs[1] = ml_scalar(value);
+    if (result != 0) {
+        int64_t count = 0;
+        int64_t rc = ml_result_count(result, &count);
+        if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
+        char **all = (char **)mxMalloc(sizeof(char *) * (count > 0 ? (size_t)count : 1));
+        int64_t kept = 0;
+        for (int64_t k = 0; k < count; k++) {
+            char *name = ml_result_name_at(result, k);
+            if (!strcmp(name, "notices") || !strcmp(name, "notice_categories")) continue;
+            all[kept++] = name;
+        }
+        plhs[2] = mxCreateCellMatrix(1, (mwSize)kept);
+        plhs[3] = mxCreateCellMatrix(1, (mwSize)kept);
+        for (int64_t k = 0; k < kept; k++) {
+            int raw = 0;
+            if (mxIsCell(raw_in)) {
+                for (size_t j = 0; j < mxGetNumberOfElements(raw_in); j++) {
+                    raw |= !strcmp(ml_text(mxGetCell(raw_in, (mwIndex)j), "a field name"), all[k]);
+                }
+            }
+            mxSetCell(plhs[2], (mwIndex)k, ml_cstr(all[k]));
+            mxSetCell(plhs[3], (mwIndex)k, raw ? ml_result_raw(result, all[k]) : ml_result_field(result, all[k]));
+        }
+        ml_result_notices(result, &plhs[4], &plhs[5]);
+        ml_result_release(result);
+    } else {
+        plhs[2] = mxCreateCellMatrix(1, 0);
+        plhs[3] = mxCreateCellMatrix(1, 0);
+        plhs[4] = mxCreateCellMatrix(1, 0);
+        plhs[5] = mxCreateDoubleMatrix(1, 0, mxREAL);
+    }
+}
+
 /* 'notices', handle, family -> [texts (cell row), categories]: the warnings a fit left, in Python's order. */
 static void cmd_notices(ML_ARGS) {
     (void)nlhs;
@@ -1914,6 +2124,35 @@ static void cmd_attribute(ML_ARGS) {
         }
     }
     plhs[0] = ml_attribute_value(est, state, attribute, -1, rank, extents, want);
+}
+
+/* lane wire-gen (ABI 13; manifest attribute "text" / "ragged_lengths"): 'attribute_raw', handle, estimator, attribute,
+ * is_list -> the attribute's bytes AS STORED, a uint8 row (a text Model.m decodes), or with is_list a column cell of its
+ * items' bytes (a list of byte strings: TrainedBpeVocabulary's tokens). One copy per read. */
+static mxArray *ml_raw_item(const char *est, int64_t state, const char *attribute, int64_t item) {
+    int64_t rows = 0, cols = 0, dtype = 0;
+    ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, NULL, 0, -1, &rows, &cols, &dtype));
+    int64_t n = dtype == MOJOLEARN_DTYPE_TEXT ? rows * cols : rows * cols * (int64_t)ml_elem(dtype);
+    mxArray *out = mxCreateNumericMatrix(1, (mwSize)(n > 0 ? n : 0), mxUINT8_CLASS, mxREAL);
+    int64_t got = 0;
+    if (n > 0) ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, mxGetData(out), n, -1, &rows, &cols, &got));
+    return out;
+}
+
+static void cmd_attribute_raw(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(5);
+    int64_t state = ml_i64(prhs[1], "handle");
+    char *est = ml_text(prhs[2], "estimator"), *attribute = ml_text(prhs[3], "attribute");
+    if (ml_i64(prhs[4], "is_list") != 0) {
+        int64_t items = 0;
+        ML_CHECK("attribute_items", ml_estimator_attribute_items(est, state, attribute, &items));
+        if (items < 0) items = 0;
+        plhs[0] = mxCreateCellMatrix((mwSize)items, 1);
+        for (int64_t i = 0; i < items; i++) mxSetCell(plhs[0], (mwIndex)i, ml_raw_item(est, state, attribute, i));
+        return;
+    }
+    plhs[0] = ml_raw_item(est, state, attribute, -1);
 }
 
 /* 'attribute_states', handle, name -> [handles (int64 column), families, classes (cell), notice_texts,
@@ -2481,6 +2720,16 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
     }
 }
 
+static void ml_rich_array(const mxArray *a, const char *key, const void **data, int64_t *rank, const int64_t **shape,
+                          int64_t *dtype) {
+    ml_farray f;
+    ml_farray_of(a, -1, key, &f);
+    *data = f.data;
+    *rank = f.rank;
+    *shape = f.shape;
+    *dtype = f.dtype;
+}
+
 /* 'function_call', id, keys, values, types, array_keys, arrays, array_ranks -> [names (cell row), outputs (cell row),
  * notice_texts, notice_categories]: ONE CALL of function `id` with its named values and arrays (a list of arrays is its
  * key repeated, one per item, by Model.m). Every visible output in order: a scalar one number ([] when absent for these
@@ -2657,7 +2906,8 @@ static const ml_entry ml_commands[] = {
     {"loaded", cmd_loaded, 1}, {"check_abi", cmd_check_abi, 0}, {"new", cmd_new, 2}, {"grid", cmd_grid, 0},
     {"free", cmd_free, 0}, {"describe", cmd_describe, 1}, {"method", cmd_method, 1},
     {"method_outputs", cmd_method_outputs, 3}, {"fit", cmd_fit, 1}, {"call", cmd_call, 1},
-    {"call_named", cmd_call_named, 6}, {"notices", cmd_notices, 2}, {"attribute", cmd_attribute, 1},
+    {"call_named", cmd_call_named, 6}, {"call_rich", cmd_call_rich, 6}, {"notices", cmd_notices, 2},
+    {"attribute", cmd_attribute, 1}, {"attribute_raw", cmd_attribute_raw, 1},
     {"attribute_states", cmd_attribute_states, 5}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
     {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 1}, {"model_save", cmd_model_save, 1},
     {"model_load", cmd_model_load, 2}, {"model_format", cmd_model_format, 1},

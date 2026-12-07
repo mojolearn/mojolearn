@@ -45,6 +45,10 @@ differs or is missing, so the header cannot drift:
     ABI 12 (lane CORE-VERIFY): MOJOLEARN_VERIFY_<N> == VERIFY_<N> core/verify_types.mojo; the manifest's verify_kinds /
                            verify_outcomes / verify_flags / verify_all against them; the verify entries are REQUIRED
 
+    ABI 13 (lane wire-gen, wave 1; docs/plans/WIRE_WAVE1_CONTRACT.md A7): WAVE1_DEFINES pins the version 13, the
+                           family numbers 54, 56, 62-72, 76, 77 and COUNT 78, MOJOLEARN_VALUE_TENSORS 10 (now taken:
+                           the manifest's value_kinds must carry it) and MOJOLEARN_VALUE_BYTES 15 (== SCHEMA_VALUE_BYTES)
+
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
 capi/mojolearn_core_capi.mojo with the same name and the same argument count, and the library exports no
 `mojolearn_*` function the header does not declare.
@@ -94,6 +98,20 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_member_training_digest"
                     # of a RESULT
                     "mojolearn_verify_count", "mojolearn_verify_name", "mojolearn_verify_find", "mojolearn_verify_run",
                     "mojolearn_verify_coverage", "mojolearn_result_digest")
+
+#: ABI 13 (lane wire-gen, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A1, A3.3, A7, wire-core's part): the exact
+#: values the wave-1 header declares. The mirror rules above already tie each define to its Mojo constant; these pin
+#: the numbers the contract fixed, so a header (and its Mojo side) that lost one of them, or reused a number, fails.
+WAVE1_ABI_VERSION = 13
+WAVE1_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": WAVE1_ABI_VERSION, "MOJOLEARN_FAMILY_COUNT": 78,
+                 "MOJOLEARN_FAMILY_CAUSAL": 54, "MOJOLEARN_FAMILY_EXPLAIN": 56,
+                 "MOJOLEARN_FAMILY_NN_SESSION": 62, "MOJOLEARN_FAMILY_NN_SEQUENTIAL": 63, "MOJOLEARN_FAMILY_NN_LAYER": 64,
+                 "MOJOLEARN_FAMILY_NN_BLOCK": 65, "MOJOLEARN_FAMILY_NN_OPTIM": 66, "MOJOLEARN_FAMILY_NN_SCHEDULE": 67,
+                 "MOJOLEARN_FAMILY_NN_GENERATOR": 68, "MOJOLEARN_FAMILY_NN_SCVI": 69,
+                 "MOJOLEARN_FAMILY_LM_TOKENIZER": 70, "MOJOLEARN_FAMILY_LM_BYTE": 71, "MOJOLEARN_FAMILY_LM_CAUSAL": 72,
+                 "MOJOLEARN_FAMILY_PARALLEL": 76, "MOJOLEARN_FAMILY_CROSS_VENDOR": 77,
+                 # A3.3: TENSORS is now taken (decoded into NUMBERS); BYTES a list of byte strings that may hold NUL
+                 "MOJOLEARN_VALUE_TENSORS": 10, "MOJOLEARN_VALUE_BYTES": 15}
 
 DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*$", re.M)
 COMPTIME_RE = re.compile(r"^comptime[ \t]+(\w+)[ \t]*=[ \t]*(-?\d+)\b", re.M)
@@ -232,12 +250,13 @@ def manifest_problems(root, defines):
         if key in manifest and defines.get(name) != manifest[key]:
             problems.append("%s: \"%s\" = %s but %s %s = %s" % (MANIFEST, key, manifest[key], HEADER, name,
                                                                defines.get(name)))
-    # the other way: a header code of these tables the manifest does not carry (MOJOLEARN_VALUE_TENSORS is the neural
-    # surface's, wave 2: the manifest's value kinds gain it with its first estimator; MOJOLEARN_OUTPUT_KIND_* are the
-    # functions' output kinds, whose manifest form is each function's own "kind")
+    # the other way: a header code of these tables the manifest does not carry (MOJOLEARN_OUTPUT_KIND_* are the
+    # functions' output kinds, whose manifest form is each function's own "kind"). ABI 13 (lane wire-gen): the
+    # exemption of MOJOLEARN_VALUE_TENSORS is gone: the core decodes it (WIRE_WAVE1_CONTRACT.md A3.3), so the manifest's
+    # value_kinds carries "tensors" (and "bytes") like every other kind an adapter sends
     for table, prefix in sorted(MANIFEST_TABLES.items()):
         for name in sorted(defines):
-            if (name.startswith(prefix) and name not in carried and name != "MOJOLEARN_VALUE_TENSORS"
+            if (name.startswith(prefix) and name not in carried
                     and not name.startswith("MOJOLEARN_OUTPUT_KIND_")):
                 problems.append("%s: %s is not in %s \"%s\"" % (HEADER, name, MANIFEST, table))
     return problems
@@ -314,6 +333,11 @@ def main():
     if values["labels"].get("MEMBER_LABELS_TEXT") != defines.get("MOJOLEARN_DTYPE_TEXT"):
         problems.append("%s MEMBER_LABELS_TEXT = %s but %s MOJOLEARN_DTYPE_TEXT = %s" % (
             SOURCES["labels"], values["labels"].get("MEMBER_LABELS_TEXT"), HEADER, defines.get("MOJOLEARN_DTYPE_TEXT")))
+    # ABI 13 (lane wire-gen): the wave-1 numbers the contract fixed (WAVE1_DEFINES)
+    for name, value in sorted(WAVE1_DEFINES.items()):
+        if defines.get(name) != value:
+            problems.append("%s: %s = %s; interface version %d fixes %d (docs/plans/WIRE_WAVE1_CONTRACT.md A1 / A7)" % (
+                HEADER, name, defines.get(name), WAVE1_ABI_VERSION, value))
     # lane P3-W1B: EVERY code the manifest carries has its header name with the same value (an adapter generated from
     # the manifest and one written against the header must read the same numbers): walk both lists
     problems.extend(manifest_problems(root, defines))

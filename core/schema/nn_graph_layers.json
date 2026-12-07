@@ -180,7 +180,6 @@
     {
       "name": "Embedding.from_pretrained",
       "constructs": "Embedding",
-      "constructor": "from_pretrained",
       "kind": 16,
       "role": "transformer",
       "python": "bindings/mojolearn/embedding.py",
