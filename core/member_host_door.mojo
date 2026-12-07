@@ -990,7 +990,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var options = List[Float64]()
     if keywords:
         schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_DATA, True, at)
-        var fit_packed = schema_words_read(fit_e, fit_read)  # the one reading (lane LOOP-SPINE)
+        # the one reading (lane LOOP-SPINE), packed as the C path checked it (lane SFIX-BIO: a text_read str)
+        var fit_packed = schema_words_read(fit_e, fit_read, True)
         swap(options, fit_packed.words)  # moved out, not copied
     _nested_stage(record, SCHEMA_STAGE_FIT_DATA, at)
     if len(record.fit_words) > 0:
@@ -1485,7 +1486,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         at.n_features = call.x.cols if call.x.given() else -1
         schema_check_missing(view, read)
         schema_check_given(view, read, -1, True, at)
-        var packed = schema_words_read(view, read)
+        var packed = schema_words_read(view, read, True)  # packed as checked (the C path: lane SFIX-BIO)
         var words = List[Float64]()
         swap(words, packed.words)  # moved out, not copied
         while len(options) < len(words):  # small-loop(the call's option words, once per call given keywords)
@@ -1573,7 +1574,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         ref view = schema_method_view_ref(record.index, m)[]
         var read = schema_given(view, keys, values)
         schema_check_missing(view, read)
-        var packed = schema_words_read(view, read)
+        var packed = schema_words_read(view, read, True)  # the C path's reading (lane SFIX-BIO)
         while len(options) < len(packed.words):  # small-loop(the call's option words)
             options.append(0.0)
         for k in range(len(packed.words)):  # small-loop(the method's option words: their bits)

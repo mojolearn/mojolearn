@@ -2192,18 +2192,22 @@ def schema_method_estimator(e: SchemaEstimator, which: Int) raises -> SchemaEsti
 
 def schema_words_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
     """`schema_words` of an estimator the caller holds (a method's keyword view: its option words)."""
-    return schema_words_read(e, schema_given(e, keys, values))
+    return schema_words_read(e, schema_given(e, keys, values), False)
 
 
-def schema_words_read(e: SchemaEstimator, readv: SchemaGiven) raises -> SchemaPacked:
+def schema_words_read(e: SchemaEstimator, readv: SchemaGiven, c_path: Bool) raises -> SchemaPacked:
     """`schema_words_on` on values already read (`schema_given`; lane LOOP-SPINE: a call given keywords checks and
-    packs them on one reading)."""
+    packs them on one reading). `c_path`: the C library's fit and call keywords pack as they were checked (the
+    module note's C PATH: a numeric str of a `text_read` param packs the number it reads as). Lane SFIX-BIO: the C
+    callers packed with the doors' reading (c_path False), so KaplanMeierFitter.fit(alpha='0.1') packed no alpha
+    (the constructor's band) and AalenJohansenFitter.fit(event_of_interest='1') packed none (refused as missing),
+    though their checks had read the str as Python's float() (smoke_p3surv.h:836, :926)."""
     ref finals = readv.finals
     var sink = _layout(e)
     var at = SchemaAt()
     at.packing = True  # no data yet: a read_when on the data reads a given value (`_read_when`)
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
-        _ = _param(e, j, finals[j], finals, at, sink, False, False, _PHASE_ALL, True)
+        _ = _param(e, j, finals[j], finals, at, sink, False, c_path, _PHASE_ALL, True)
     _finish(e, sink)
     _derived(e, finals, at, sink)
     return sink^
