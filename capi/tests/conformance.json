@@ -2242,7 +2242,7 @@
         "stage": "construct",
         "text": "ValueError: numeric_mode must be fast, identical or None"
       },
-      "unknown_keyword": "TypeError: CrostonClassic.fit() got an unexpected keyword argument 'bogus'",
+      "unknown_keyword": "TypeError: _Croston.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
       "digest": true,
@@ -2269,7 +2269,7 @@
         "stage": "construct",
         "text": "ValueError: numeric_mode must be fast, identical or None"
       },
-      "unknown_keyword": "TypeError: CrostonOptimized.fit() got an unexpected keyword argument 'bogus'",
+      "unknown_keyword": "TypeError: _Croston.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
       "digest": true,
@@ -2296,7 +2296,7 @@
         "stage": "construct",
         "text": "ValueError: numeric_mode must be fast, identical or None"
       },
-      "unknown_keyword": "TypeError: CrostonSBA.fit() got an unexpected keyword argument 'bogus'",
+      "unknown_keyword": "TypeError: _Croston.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
       "digest": true,

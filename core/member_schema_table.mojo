@@ -34607,6 +34607,7 @@ def _estimator_69() -> SchemaEstimator:
     p1.fold = 2
     e.params.append(p1^)
     var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    m0.defined_in = String("_Croston")
     m0.missing_y = String(SCHEMA_TEXT_CROSTONCLASSIC_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
@@ -34637,6 +34638,7 @@ def _estimator_69() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.defined_in = String("_Croston")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
     m2.options = 1
@@ -34677,6 +34679,7 @@ def _estimator_69() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.defined_in = String("_Croston")
     m2.missing_y = String(SCHEMA_TEXT_CROSTONCLASSIC_FORECAST_MISSING_Y)
     e.methods.append(m2^)
     var a0 = SchemaAttribute("mean_", 0, 65, 0, 1, 0)
@@ -34717,6 +34720,7 @@ def _estimator_70() -> SchemaEstimator:
     p1.fold = 2
     e.params.append(p1^)
     var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    m0.defined_in = String("_Croston")
     m0.missing_y = String(SCHEMA_TEXT_CROSTONOPTIMIZED_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
@@ -34747,6 +34751,7 @@ def _estimator_70() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.defined_in = String("_Croston")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
     m2.options = 1
@@ -34787,6 +34792,7 @@ def _estimator_70() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.defined_in = String("_Croston")
     m2.missing_y = String(SCHEMA_TEXT_CROSTONOPTIMIZED_FORECAST_MISSING_Y)
     e.methods.append(m2^)
     var a0 = SchemaAttribute("mean_", 0, 65, 0, 1, 0)
@@ -34827,6 +34833,7 @@ def _estimator_71() -> SchemaEstimator:
     p1.fold = 2
     e.params.append(p1^)
     var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    m0.defined_in = String("_Croston")
     m0.missing_y = String(SCHEMA_TEXT_CROSTONSBA_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 256, 1, 0, 0)
@@ -34857,6 +34864,7 @@ def _estimator_71() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.defined_in = String("_Croston")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
     m2.options = 1
@@ -34897,6 +34905,7 @@ def _estimator_71() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.defined_in = String("_Croston")
     m2.missing_y = String(SCHEMA_TEXT_CROSTONSBA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
     var a0 = SchemaAttribute("mean_", 0, 65, 0, 1, 0)
