@@ -117,8 +117,180 @@ static void nn2a_lr_schedule_case(void) {
     mojolearn_member_free(sf2, s2);
 }
 
+/* ---- Sequential (core/schema/nn_sequential.json; sequence/sequential_member.mojo) */
+
+enum { NN2A_Q_LINEAR = 0, NN2A_Q_RELU = 1, NN2A_Q_DROPOUT = 7, NN2A_Q_CONV2D = 12, NN2A_Q_LSTM = 59,
+       NN2A_Q_LAYERS = 107, NN2A_Q_COMPILE = 108 };
+
+/* a Sequential method: an X-less TRANSFORM with its query, its keywords by name; 0 or the refusal's return */
+static int64_t nn2a_method(int64_t family, int64_t state, int64_t query, int64_t nk, const char *const *keys,
+                           const int64_t *kinds, const double *numbers, const int64_t *integers,
+                           const char *const *texts) {
+    int64_t result = 0;
+    return mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                                       0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, nk,
+                                       nk ? keys : NULL, nk ? kinds : NULL, nk ? numbers : NULL,
+                                       nk ? integers : NULL, texts, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0,
+                                       NULL, NULL, NULL, NULL, query + 1, NULL, &result);
+}
+
+/* linear(units) */
+static int64_t nn2a_linear(int64_t family, int64_t state, int64_t units) {
+    const char *k[1] = {"units"};
+    int64_t kk[1] = {MOJOLEARN_VALUE_INT};
+    double nn[1] = {(double)units};
+    int64_t ii[1] = {units};
+    return nn2a_method(family, state, NN2A_Q_LINEAR, 1, k, kk, nn, ii, NULL);
+}
+
+/* compile(loss=loss, optimizer="adam", lr=0.01) */
+static int64_t nn2a_compile(int64_t family, int64_t state, const char *loss) {
+    const char *k[3] = {"loss", "optimizer", "lr"};
+    int64_t kk[3] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_FLOAT};
+    double nn[3] = {0, 0, 0.01};
+    int64_t ii[3] = {0, 0, 0};
+    const char *tx[3] = {loss, "adam", NULL};
+    return nn2a_method(family, state, NN2A_Q_COMPILE, 3, k, kk, nn, ii, tx);
+}
+
+/* Sequential().linear(8).relu().linear(outputs).compile(loss=loss, optimizer="adam", lr=0.01) */
+static int64_t nn2a_mlp(int64_t outputs, const char *loss, int64_t *family) {
+    int64_t state = 0;
+    OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, family, &state));
+    OK(nn2a_linear(*family, state, 8));
+    OK(nn2a_method(*family, state, NN2A_Q_RELU, 0, NULL, NULL, NULL, NULL, NULL));
+    OK(nn2a_linear(*family, state, outputs));
+    OK(nn2a_compile(*family, state, loss));
+    return state;
+}
+
+/* fit(X, y, epochs=5, batch_size=12, seed=0): the conformance X (12 x 3) and the given y */
+static int64_t nn2a_fit(int64_t family, int64_t state, const void *y, int64_t y_dtype) {
+    const char *k[3] = {"epochs", "batch_size", "seed"};
+    int64_t kk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double nn[3] = {5, NN2A_N, 0};
+    int64_t ii[3] = {5, NN2A_N, 0};
+    return mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D, MOJOLEARN_DTYPE_F32, y,
+                                NN2A_N, 1, y_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 3, k, kk, nn,
+                                ii, NULL, NULL);
+}
+
+static int64_t nn2a_attr_size(int64_t state, const char *name) {
+    int64_t r = 0, c = 0, t = -1;
+    OK(mojolearn_estimator_attribute("Sequential", state, name, NULL, 0, -1, &r, &c, &t));
+    return r * c;
+}
+
+static void nn2a_sequential_regressor_case(void) {
+    int64_t fa = -1, fb = -1;
+    int64_t a = nn2a_mlp(1, "mse", &fa);
+    int64_t b = nn2a_mlp(1, "mse", &fb);
+    OK(nn2a_fit(fa, a, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
+    OK(nn2a_fit(fb, b, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
+    /* params_: linear(3 -> 8) weight and bias, linear(8 -> 1) weight and bias (the class docstring's layout) */
+    CHECK(nn2a_attr_size(a, "params_") == 3 * 8 + 8 + 8 * 1 + 1, "Sequential params_ holds %lld values, not 41",
+          (long long)nn2a_attr_size(a, "params_"));
+    CHECK(nn2a_attr_size(a, "loss_curve_") == 5, "loss_curve_ holds one loss per epoch (5)");
+    char da[128], db[128];
+    nn2a_digest(fa, a, da, sizeof da);
+    nn2a_digest(fb, b, db, sizeof db);
+    CHECK(da[0] != '\0' && strcmp(da, db) == 0, "two fits of one model and seed: digests %s and %s", da, db);
+    float pred[NN2A_N];
+    for (int i = 0; i < NN2A_N; i++) pred[i] = NAN;
+    OK(mojolearn_member_call(fa, a, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, pred, NN2A_N, 1, MOJOLEARN_DTYPE_F32, 0,
+                             NULL));
+    for (int i = 0; i < NN2A_N; i++) CHECK(isfinite(pred[i]), "Sequential.predict row %d is %g", i, pred[i]);
+    /* predict_proba of a regression model (bindings/sequential_execution_pack.mojo:912) */
+    float proba[NN2A_N * 2];
+    REFUSED(mojolearn_member_call(fa, a, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, NN2A_N, 2,
+                                  MOJOLEARN_DTYPE_F32, 0, NULL), "predict_proba of an mse model");
+    EXPECT_TEXT("ValueError: predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits");
+    mojolearn_member_free(fa, a);
+    mojolearn_member_free(fb, b);
+}
+
+static void nn2a_sequential_classifier_case(void) {
+    int64_t f = -1;
+    int64_t s = nn2a_mlp(2, "cross_entropy", &f);
+    OK(nn2a_fit(f, s, MOJOLEARN_CONFORMANCE_Y_CODES, MOJOLEARN_DTYPE_I32));
+    /* the labels as given (int32 0 / 1): classes_ is their sorted set, predict answers labels of it */
+    CHECK(nn2a_attr_size(s, "classes_") == 2, "classes_ of the two labels");
+    int32_t labels[NN2A_N];
+    for (int i = 0; i < NN2A_N; i++) labels[i] = -7;
+    OK(mojolearn_member_call(f, s, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, labels, NN2A_N, 1, MOJOLEARN_DTYPE_I32, 0,
+                             NULL));
+    for (int i = 0; i < NN2A_N; i++) CHECK(labels[i] == 0 || labels[i] == 1, "predicted label %d is %d", i, labels[i]);
+    float proba[NN2A_N * 2];
+    OK(mojolearn_member_call(f, s, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, NN2A_N, 2, MOJOLEARN_DTYPE_F32, 0,
+                             NULL));
+    for (int i = 0; i < NN2A_N; i++) {
+        float sum = proba[2 * i] + proba[2 * i + 1];
+        CHECK(fabsf(sum - 1.0f) < 1e-5f, "predict_proba row %d sums to %g", i, sum);
+    }
+    mojolearn_member_free(f, s);
+}
+
+static void nn2a_sequential_refusals_case(void) {
+    int64_t f = -1, s = 0;
+    OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &f, &s));
+    /* the door's words (bindings/sequential_description_pack.mojo :391, :402, :1440, sequential_execution_pack :134,
+       :137), each a ValueError (the door's fallthrough class) */
+    REFUSED(nn2a_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32), "fit with no layers");
+    EXPECT_TEXT("ValueError: add at least one layer before fit");
+    REFUSED(nn2a_linear(f, s, 0), "linear(0)");
+    EXPECT_TEXT("ValueError: units must be a positive integer");
+    {
+        const char *k[1] = {"p"};
+        int64_t kk[1] = {MOJOLEARN_VALUE_FLOAT};
+        double nn[1] = {1.5};
+        int64_t ii[1] = {0};
+        REFUSED(nn2a_method(f, s, NN2A_Q_DROPOUT, 1, k, kk, nn, ii, NULL), "dropout(1.5)");
+        EXPECT_TEXT("ValueError: p must be in [0, 1)");
+    }
+    OK(nn2a_linear(f, s, 1));
+    REFUSED(nn2a_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32), "fit before compile");
+    EXPECT_TEXT("ValueError: call compile before fit");
+    REFUSED(nn2a_compile(f, s, "bogus"), "compile(loss='bogus')");
+    EXPECT_TEXT("ValueError: loss must name a supported Sequential loss");
+    {
+        /* lstm(4, bidirectional=1): bidirectional must be an exact bool (the door's isinstance check, :626) */
+        const char *k[2] = {"hidden_size", "bidirectional"};
+        int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+        double nn[2] = {4, 1};
+        int64_t ii[2] = {4, 1};
+        REFUSED(nn2a_method(f, s, NN2A_Q_LSTM, 2, k, kk, nn, ii, NULL), "lstm(bidirectional=1)");
+        EXPECT_TEXT("ValueError: bidirectional must be True or False");
+    }
+    /* layers: one record per layer, ten words (module note of sequence/sequential_member.mojo) */
+    {
+        int64_t result = 0;
+        int64_t rc = mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                                                 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL,
+                                                 NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL,
+                                                 0, NULL, NULL, NULL, NULL, NN2A_Q_LAYERS + 1, NULL, &result);
+        CHECK(rc == 0 && result != 0, "Sequential.layers: %s", last_error());
+        if (rc == 0 && result != 0) {
+            double words[10];
+            int64_t rows = -1, cols = -1, dtype = -1;
+            OK(mojolearn_result_get(result, "records", words, (int64_t)sizeof words, MOJOLEARN_DTYPE_F64, &rows,
+                                    &cols, &dtype));
+            CHECK(rows == 1 && cols == 10 && words[0] == 1.0 && words[1] == 1.0,
+                  "layers: one linear record (code 1, units 1), got %lld x %lld", (long long)rows, (long long)cols);
+            mojolearn_result_free(result);
+        }
+    }
+    mojolearn_member_free(f, s);
+}
+
 static void smoke_p3nn2a(void) {
     nn2a_lr_schedule_case();
+    nn2a_sequential_regressor_case();
+    nn2a_sequential_classifier_case();
+    nn2a_sequential_refusals_case();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3NN2A_H */
