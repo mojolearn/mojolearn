@@ -243,6 +243,16 @@ struct VerifyLane(Movable):
     # `_run_with_peer`). The peer's construction may name the lane's makes (`refs`), never a state a call made.
     var peer: List[VerifyMake]
     var peer_method: String
+    # lane leftovers3 (lm1b W-V2's three file lanes: TokenizedCorpus, TokenBatches, lm_corpus.prepare): `file_names[i]`
+    # is written with `file_texts[i]` into the verify's scratch directory before the lane's makes (a corpus prepare
+    # reads; a "{verify_dir}/<name>" value names it) and removed after the lane; a tamper run writes the first file
+    # with its first byte + 1 (the lane's tamper). A FUNCTION lane's result-object field named in `state_fields` is a
+    # STATE handle (prepare's `corpus`): its digest is the RESULT of `after`, the multi-call form run on that state
+    # ("on" -1: the state; the call marked digest), never the handle number nor a member digest that walks paths.
+    var file_names: List[String]
+    var file_texts: List[String]
+    var state_fields: List[String]
+    var after: List[VerifyCall]
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -282,12 +292,17 @@ struct VerifyLane(Movable):
         self.saved_makes = List[Int]()
         self.peer = List[VerifyMake]()
         self.peer_method = String("")
+        self.file_names = List[String]()
+        self.file_texts = List[String]()
+        self.state_fields = List[String]()
+        self.after = List[VerifyCall]()
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
         fixture, or runs a loopback peer (run serially: module note of core/core_verify.mojo, PARALLEL PLAN)."""
         return (len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
-                or self.fill_method.byte_length() > 0 or self.shards or len(self.peer) > 0)
+                or self.fill_method.byte_length() > 0 or self.shards or len(self.peer) > 0
+                or len(self.file_names) > 0)
 
 
 struct VerifyFixture(Movable):

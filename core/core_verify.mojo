@@ -674,7 +674,9 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     and digest the fitted state instead (`_fixture_fit_digest`)."""
     var minted = List[Int]()
     var digest = String("")
-    var tampered = not tamper or lane.shards  # lane nn1b: a shards lane's tamper is its fixture's (_estimator_state)
+    # lane nn1b: a shards lane's tamper is its fixture's (_estimator_state); lane leftovers3: a lane with files, its
+    # first file's (_lane_files)
+    var tampered = not tamper or lane.shards or len(lane.file_names) > 0
     try:
         var outs = List[Int]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
@@ -1183,12 +1185,15 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
     var index = _class_index(_lane_index(lane))
     var family = schema_estimator_ref(index)[].family if index >= 0 else -1
     var held = List[Int]()  # lane VERIFY-COVER: the lane's earlier makes (empty, no allocation, for every other lane)
+    var files = List[String]()  # lane leftovers3: the lane's own files (none, no allocation, for every other lane)
     var handle = made
     if handle == 0:
         try:
+            files = _lane_files(lane, tamper)
             handle = _estimator_state(lane, held, tamper)
         except error:
             _free_held(held)
+            verify_scratch_remove(files)
             raise error^
     var digest = String("")
     try:
@@ -1201,9 +1206,11 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
         except:
             pass  # the lane's refusal is the one reported
         _free_held(held)
+        verify_scratch_remove(files)
         raise error^
     member_state_free(family, handle)
     _free_held(held)
+    verify_scratch_remove(files)
     return digest^
 
 
@@ -1251,7 +1258,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     states again after `_makes`, folded in). Under VERIFY_FLAG_TAMPER the call's first numeric array word is changed,
     else (no numeric array) the first fitted make's inputs (`_makes`)."""
     var arrays = lane.arrays.copy()  # this run's own bytes (a tamper changes them)
-    var tampered = not tamper
+    var tampered = not tamper or len(lane.file_names) > 0  # lane leftovers3: a lane with files, its first file's
     for k in range(len(arrays)):  # small-loop(the lane's arrays: a few)
         if len(arrays[k].bytes) == 0:
             # an empty array is GIVEN with no elements (the C smoke passes a non-NULL address): one zero word to
@@ -1264,13 +1271,14 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
                 tampered = True
     if not tampered and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
-    if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0:
+    if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0:
         return _function_digest_with(lane, lane.keys, lane.values, arrays, List[Int]())
     var held = List[Int]()
     var minted = List[Int]()
     var digest = String("")
     var written = List[String]()  # misc-a2 W-VERIFY-SAVE: the files this run wrote (removed after the call)
     try:
+        written = _lane_files(lane, tamper)  # lane leftovers3: the lane's own files, before its makes read them
         _makes(lane, held, not tampered, arrays)
         var keys = lane.keys.copy()
         var values = _scratch_values(lane.values)
@@ -1388,6 +1396,41 @@ def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
     return out^
 
 
+def _after_digest(lane: VerifyLane, state: Int, held: List[Int]) raises -> String:
+    """lane leftovers3: the digest of a function lane's STATE output (`state`, a handle the lane owns) as the RESULT of
+    the lane's `after` calls run on it by the multi-call form (`_calls_digest`: "on" -1 the state, later calls on the
+    states earlier ones made, the call marked digest); every state those calls made and `state` freed. Never tampered
+    (the function's inputs are). Once per such field."""
+    var post = VerifyLane(lane.name.copy(), VERIFY_KIND_ESTIMATOR, String(""), False)
+    post.calls = lane.after.copy()
+    var digest = String("")
+    try:
+        if len(post.calls) == 0:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " names a state field and no after calls")
+        digest = _calls_digest(member_state_find(state), post, state, held, False)
+    except error:
+        _free_handle(state)
+        raise error^
+    _free_handle(state)
+    return digest^
+
+
+def _lane_files(lane: VerifyLane, tamper: Bool) raises -> List[String]:
+    """lane leftovers3: the lane's files (`file_names` / `file_texts`) written into the scratch directory before its
+    makes; a tamper run writes the first with its first byte + 1 (the lane's tamper: a corpus's first character). Their
+    paths (the caller removes them after the lane). No file: nothing done, no allocation."""
+    var paths = List[String]()
+    for k in range(len(lane.file_names)):  # small-loop(the lane's files: one)
+        var raw = lane.file_texts[k].as_bytes()
+        var bytes = List[UInt8](capacity=max(len(raw), 1))
+        for i in range(len(raw)):  # small-loop(one light fixture file's bytes: tens)
+            bytes.append(raw[i])
+        if tamper and k == 0 and len(bytes) > 0:
+            bytes[0] += 1
+        paths.append(verify_scratch_write(lane.file_names[k], bytes))
+    return paths^
+
+
 def _safe_name(name: String) -> String:
     """A lane's name as a file word (letters, digits, '_'; anything else '_')."""
     var out = String("")
@@ -1457,6 +1500,23 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     if lane.skip_fields[q] == field.name:
                         skipped = True
                 if skipped:
+                    continue
+                var after_state = False
+                for q in range(len(lane.state_fields)):  # small-loop(lane leftovers3: none or one name)
+                    if lane.state_fields[q] == field.name:
+                        after_state = True
+                if after_state and len(field.data) >= 8:
+                    # lane leftovers3: a result object's STATE handle (prepare's corpus): hashed as the RESULT of the
+                    # lane's `after` calls on it (`_after_digest`; its member digest walks paths), the state freed
+                    var handle_word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
+                        field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
+                    var after_hex = _after_digest(lane, handle_word, held)
+                    var after_raw = after_hex.as_bytes()
+                    var after_bytes = List[UInt8](capacity=max(len(after_raw), 1))
+                    for i in range(len(after_raw)):  # small-loop(the 64 hex digits of one digest)
+                        after_bytes.append(after_raw[i])
+                    var n_after = len(after_bytes)
+                    fields.append(ResultArray(field.name.copy(), 4, 1, n_after, 0, after_bytes^))
                     continue
                 var state_out = False
                 for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)
