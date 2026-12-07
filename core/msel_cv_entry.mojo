@@ -46,21 +46,23 @@ the device); this file reads the request, makes the carrier, writes the tail and
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (MSEL_CV_ADDRESSES): 0 X (float32 n x d, cast once by the generic call), 1 y (as given, dtype at int 3; 0
     none), 2 groups (as given, dtype at int 4; 0 none), 3 scoring's UTF-8 bytes, 4 param_name's UTF-8 bytes,
-    5 param_range (float64 words), 6 train_sizes (float64 words), 7 unused
-  ints (MSEL_CV_INTS): 0 n, 1 d, 2 unused, 3 y's dtype, 4 groups' dtype, 5 the estimator's handle, 6 cv (0 None, an
+    5 param_range (float64 words; int64 words when int 24 is 1), 6 train_sizes (float64 words; int64 words when
+    int 2 is 1), 7 unused
+  ints (MSEL_CV_INTS): 0 n, 1 d, 2 train_sizes given as INTEGERS (the generic call's `aux_exact` flag), 3 y's dtype, 4 groups' dtype, 5 the estimator's handle, 6 cv (0 None, an
     int, or a splitter handle), 7 scoring's handle (a make_scorer specification; 0 none), 8 scoring's text bytes,
     9 n_jobs, 10 n_jobs given, 11 return_train_score, 12 return_estimator, 13 return_indices, 14 method
     (cross_val_predict: 0 predict, 1 predict_proba, 2 decision_function, 3 predict_log_proba), 15 param_name's bytes,
     16 param_range's count, 17 train_sizes' count, 18 n_permutations, 19 random_state, 20 random_state given,
     21 shuffle, 22 return_times, 23 error_score: 1 'raise', 0 a number (its value at float 0), 2 not given (the tool's nan),
-    24 unused (the union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`)
+    24 param_range given as INTEGERS (`aux_exact`) (the union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`)
   floats (MSEL_CV_FLOATS): 0 error_score's number, 1 unused
 THE RESULT WORD: the RESULT handle the entry minted.
 
 C FORMS (each in the parameter's doc): scoring is a scorer name, several names joined by chr(31) (cross_validate's
-multi-metric list), a make_scorer specification handle, or None; param_range and train_sizes are float64 numbers (an
-integral value is an int candidate / an absolute size: the C value holds numbers, not Python's int / float kinds;
-RESULT doubt D-MSEL-1); groups are numeric group ids; explicit (train, test) index lists are not a cv value of the C
+multi-metric list), a make_scorer specification handle, or None; param_range and train_sizes keep Python's int / float
+kinds (lane misc-a2, D-MSEL-1 settled): an INTEGERS value (MOJOLEARN_VALUE_INTEGERS) is lent as its exact int64 words
+with its flag int 1 (the generic call's `aux_exact`), so `train_sizes=[1]` is one row and `[1.0]` is every row, and a
+param_range of ints sets int values; a NUMBERS value is floats (fractions, float candidates); groups are numeric group ids; explicit (train, test) index lists are not a cv value of the C
 library (as split_descriptor). A multi-output y is refused in cross_val_predict (owed: the per-output buffers).
 
 CARE: once per call: one carrier construction, one fit (its RUN parallel inside), one export of its words, the
@@ -738,16 +740,20 @@ def _one_scorer(r: _Request, caller: String) raises:
             + "callable or None. Got " + shown + "] instead.")
 
 
-def _range_values(address: Int, count: Int) -> List[SchemaValue]:
-    """param_range's candidates: each number as an int when it is integral (D-MSEL-1), else a float."""
+def _range_values(address: Int, count: Int, exact: Bool) -> List[SchemaValue]:
+    """param_range's candidates in the kind they were given (lane misc-a2, D-MSEL-1): an INTEGERS value (`exact`, its
+    int64 words lent by `aux_exact`) gives int values, a NUMBERS value float values (Python sets each as given: 1.0
+    stays a float)."""
+    var out = List[SchemaValue](capacity=count)
+    if exact:
+        var words = _I64P(unsafe_from_address=address)
+        for i in range(count):  # small-loop(the parameter's values)
+            var v = words[i]
+            out.append(SchemaValue(SCHEMA_VALUE_INT, Float64(Int(v)), v, String("")))
+        return out^
     var given = fn_numbers(address, count)
-    var out = List[SchemaValue](capacity=len(given))
     for i in range(len(given)):  # small-loop(the parameter's values)
-        var v = given[i]
-        if v == v and v > -9.0e15 and v < 9.0e15 and v == Float64(Int(v)):
-            out.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(Int(v)), String("")))
-        else:
-            out.append(SchemaValue(SCHEMA_VALUE_FLOAT, v, String("")))
+        out.append(SchemaValue(SCHEMA_VALUE_FLOAT, given[i], String("")))
     return out^
 
 
@@ -758,7 +764,7 @@ def _validation_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var name = fn_text(a[4], q[15])
     _one_scorer(r, String("validation_curve"))
     _refuse_groups_without_splitter(r)
-    var values = _range_values(a[5], q[16])
+    var values = _range_values(a[5], q[16], q[24] == 1)
     var handle = _carrier(r, _cv_value(r.cv), _error_score(q, f), True)
     var fields = List[ResultArray]()
     try:
@@ -836,26 +842,22 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if nf == 0:
         raise Error("ValueError: cv must produce at least one fold")
     var n_max = len(folds.train[0])
-    var requested = fn_numbers(a[6], q[17])
+    # Python's rule (scikit-learn `_translate_train_sizes`: the array's dtype kind): an int list is absolute sizes, a
+    # float list fractions. The kind survives C (lane misc-a2, D-MSEL-1): an INTEGERS value is lent as its int64
+    # words with flag int 2 (`aux_exact`): `[1]` is one row, `[1.0]` every row
+    var exact = q[2] == 1
+    var requested = List[Float64]()
+    var counts = List[Int]()
+    if exact:
+        var words = _I64P(unsafe_from_address=a[6])
+        for i in range(q[17]):  # small-loop(the requested sizes)
+            counts.append(Int(words[i]))
+            requested.append(Float64(Int(words[i])))
+    else:
+        requested = fn_numbers(a[6], q[17])
     if len(requested) == 0:
         raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
-    # Python's rule: any float makes every value a fraction. The C value holds float64 numbers (D-MSEL-1): a list of
-    # whole numbers whose largest is above 1 is read as absolute sizes (Python's int list); any other as fractions
-    var fractions = False
-    var biggest = requested[0]
-    for i in range(len(requested)):  # small-loop(the requested sizes)
-        var v = requested[i]
-        var whole = v == v and v > -9.0e15 and v < 9.0e15 and v == Float64(Int(v))
-        if not whole:
-            fractions = True
-        if v > biggest:
-            biggest = v
-    if not fractions and not (biggest > 1.0):
-        fractions = True
-    var counts = List[Int]()
-    if not fractions:
-        for i in range(len(requested)):  # small-loop(the requested sizes: int())
-            counts.append(Int(requested[i]))
+    var fractions = not exact
     var got = msel_train_sizes_run(fractions, requested, counts, n_max)
     if got.status == MSEL_TRAIN_SIZES_FRACTIONS:
         raise Error("ValueError: train_sizes has been interpreted as fractions of the maximum number of training"
