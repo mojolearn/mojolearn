@@ -37,7 +37,11 @@ the door's words: core/schema/bayes.json; Python checks them at run: the lane's 
 Fitted-state blocks (MEMBER_OP_EXPORT; BY_INDEX walks SCALARS, the model's present sites, the five extra fields, the
 last state):
   MEMBER_BLOCK_SCALARS float64 1 x 8: [0] num_chains, [1] kept draws per chain, [2] d (unconstrained parameters),
-    [3] the target's kind, [4] the sampler's ALGO_*, [5] the program's inputs (UserModel), [6] reserved, [7] reserved
+    [3] the target's kind, [4] the sampler's ALGO_*, [5] the program's inputs (UserModel), [6] run's extra_fields
+    mask (BAYES_EXTRA_*; lane lack-a3, was reserved), [7] reserved
+  IMPORT (lane lack-a3; the check hand-over of core/member_meta_archive.mojo walks the BY_INDEX blocks): the same
+    blocks in the walk's order, SCALARS first (the site layout re-read from the state's own target words, checked
+    against words 3 and 5), the last with MEMBER_IMPORT_DONE; nothing is re-run
   FAMILY+0 x, +1 coef, +2 intercept, +3 sigma, +4 mu, +5 tau, +6 theta, +7 eta, +8..+11 theta_0..theta_3: the kept
     draws of each site as (num_chains * draws) x size float32 (a scalar site one column), chain-major (Python's
     group_by_chain=False); a name the model has not is ABSENT (the export answers block -1: SHARED NEED R1-E)
@@ -492,6 +496,20 @@ def _site_block(kind: Int, t: Int, inputs: Int) -> Int:
     return BAYES_B_COEF + t
 
 
+def _site_sizes(model: _Target, mut inputs: Int) -> List[Int]:
+    """The size of each of the target's four sites (0: absent) and, for a UserModel, its program's input count
+    (`inputs`, else 0): the run's layout, read once per run and once per IMPORT (lane lack-a3 split it out of `_run`
+    unchanged)."""
+    var sizes = model_sites(model.kind, model.p, model.intercept)
+    inputs = 0
+    if model.kind == MODEL_USER:
+        var plan_addr = Int(model.a.unsafe_ptr())
+        inputs = um_header(fp(plan_addr), UH_NIN)
+        for t in range(MODEL_MAX_SITES):  # small-loop(the four sites)
+            sizes[t] = user_site_size(plan_addr, t)
+    return sizes^
+
+
 # ---------------------------------------------------------------- MCMC.run
 
 
@@ -572,13 +590,8 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(ib)  # read through its address above
     # the outputs (the run writes every word), kept by the state
     _clear_run(slot)
-    var sizes = model_sites(model.kind, model.p, model.intercept)
     var inputs = 0
-    if model.kind == MODEL_USER:
-        var plan_addr = Int(model.a.unsafe_ptr())
-        inputs = um_header(fp(plan_addr), UH_NIN)
-        for t in range(MODEL_MAX_SITES):  # small-loop(the four sites)
-            sizes[t] = user_site_size(plan_addr, t)
+    var sizes = _site_sizes(model, inputs)  # (lane lack-a3: the layout's one body, shared with IMPORT)
     var draws = chains * kept
     var q = McmcRequest()
     q.plan[PL_ALGO] = Int64(algo)
@@ -664,6 +677,9 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     s[3] = Float64(model.kind)
     s[4] = Float64(algo)
     s[5] = Float64(inputs)
+    # (lane lack-a3) word 6, was reserved 0: run(extra_fields=...)'s mask, so a state IMPORTed from the walk answers
+    # get_extra_fields as this one (bits change: the scalars block, and so the digest, carries it)
+    s[6] = Float64(extra_mask)
     slot[].scalars = s^
     slot[].extra_mask = extra_mask
     slot[].fitted = True
