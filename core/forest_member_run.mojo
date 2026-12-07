@@ -336,6 +336,8 @@ comptime FM_BLOCK_RTE_WIDTH = MEMBER_BLOCK_FAMILY + 19
 #: `fit_transform`'s embedding kept for the call's RESULT (audit of lane M-TREES): a FIT with fit_output TRANSFORM and
 #: no dst writes it into the slot (`_rte_fit`), float64 rows x n_output_features_, exported right after the call.
 comptime FM_BLOCK_RTE_EMBEDDING = MEMBER_BLOCK_FAMILY + 20
+#: forest_ (lane lack-a2): the spec words, then the six fitted blocks (`_export`), by name only
+comptime FM_BLOCK_RTE_FOREST = MEMBER_BLOCK_FAMILY + 21
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -406,6 +408,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: FM_BLOCK_RTE_EMBEDDING: the last fit_transform's embedding when its caller gave no dst (a RESULT), float64
     #: rte_rows x width; empty otherwise (audit of lane M-TREES)
     var rte_embedding: List[Float64]
+    #: (lane lack-a2) FM_BLOCK_RTE_FOREST: forest_'s spec words (an ExtraTreesRegressor of the saved form), per ask
+    var rte_forest: List[Float64]
     var rte_rows: Int
     #: the image the snapshot lives in, and the predict route words
     var key: EntryRef
@@ -492,6 +496,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.rte_width = List[Float64]()
         self.rte_embedding = List[Float64]()
         self.rte_rows = 0
+        self.rte_forest = List[Float64]()
         self.key = entry_ref_unresolved()
         self.route = FOREST_ROUTE_SEQUENTIAL
         self.labels = False
@@ -538,13 +543,13 @@ comptime _SlotPtr = MutPointer[ForestMemberSlot, MutUntrackedOrigin]
 def _slot_address[name: StaticString](index: Int) raises -> Int:
     # Under the store's lock. A chunk's buffer is allocated once and never
     # grows, so the address stays valid after the lock is released.
-    var store = SharedSlot[ForestMemberStore, name, 7].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 8].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ForestMemberSlot]()
 
 
 def fm_store_address[name: StaticString]() raises -> Int:
     """A stable nonzero address of the store (the publisher word)."""
-    return Int(SharedSlot[ForestMemberStore, name, 7].get_or_create_ptr())
+    return Int(SharedSlot[ForestMemberStore, name, 8].get_or_create_ptr())
 
 
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
@@ -561,7 +566,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: the forest member's out-of-bag word is 0 or 1")
     if words[FM_WORD_OOB] != 0.0 and words[1] != 0.0:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no out-of-bag outputs")
-    var store = SharedSlot[ForestMemberStore, name, 7].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 8].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -628,7 +633,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
 def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle. A released handle, a handle of
     another store or a made-up integer is refused: never a stale read."""
-    var store = SharedSlot[ForestMemberStore, name, 7].get_or_create_ptr()
+    var store = SharedSlot[ForestMemberStore, name, 8].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -1905,6 +1910,29 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             call[].dst = MemberMatrix(address, 1, _model_count(slot, index), _dtype_of(index))
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif slot[].rte and block >= FM_BLOCK_RTE_FOREST and block <= FM_BLOCK_RTE_FOREST + 6:
+        # forest_ (lane lack-a2; decision (d) with "state_fitted" 6, core/member_host_door.mojo
+        # `member_host_attribute_state`): the embedding's forest as a fitted ExtraTreesRegressor state of the saved
+        # form. FM_BLOCK_RTE_FOREST its spec words: kind 1 (ExtraTreesRegressor), then `fm_saved_words` of a public
+        # regressor of this layout (the import constructors' one body); + 1 the scalars, + 2 .. + 6 the five model
+        # arrays, in the order the import takes them (the scalars first, the leaves last). By name only.
+        if block == FM_BLOCK_RTE_FOREST:
+            var saved = fm_saved_words(1.0, slot[].et, slot[].groves)
+            var words = List[Float64](capacity=1 + len(saved))
+            words.append(1.0)
+            for k in range(len(saved)):  # small-loop(the saved form's NEW words, once per forest_ read)
+                words.append(saved[k])
+            slot[].rte_forest = words^
+            call[].dst = MemberMatrix(Int(slot[].rte_forest.unsafe_ptr()), 1, len(slot[].rte_forest), MEMBER_F64)
+        elif block == FM_BLOCK_RTE_FOREST + 1:
+            call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+        else:
+            var index = block - FM_BLOCK_RTE_FOREST - 2
+            var model = _model_addresses(slot)
+            if index == 4:
+                call[].dst = MemberMatrix(model[index], slot[].nodes, slot[].outputs, MEMBER_F32)
+            else:
+                call[].dst = MemberMatrix(model[index], 1, _model_count(slot, index), _dtype_of(index))
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES and len(slot[].imp) > 0:
         call[].dst = MemberMatrix(Int(slot[].imp.unsafe_ptr()), 1, len(slot[].imp), MEMBER_F32)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES:

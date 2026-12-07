@@ -308,7 +308,7 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},
         {"name": "n_trees_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees."},
         {"name": "n_output_features_", "block": "FAMILY+19", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Width of the embedding: the total number of leaves."},
-        {"name": "forest_", "c_pending": "AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "scalar", "dtype": "F64", "doc": "The fitted forest."}
+        {"name": "forest_", "state": true, "block": "FAMILY+21", "state_fitted": 6, "note": "lane lack-a2, decision (d) with state_fitted: a fitted ExtraTreesRegressor state the caller owns (core/forest_member_run.mojo FM_BLOCK_RTE_FOREST: the saved form's spec words, then the scalars and the five model arrays); was c_pending", "shape": "scalar", "dtype": "I64", "doc": "The fitted forest."}
       ]
     },
     {
