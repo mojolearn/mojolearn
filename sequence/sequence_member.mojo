@@ -106,12 +106,17 @@ core/member_host_door.mojo): FIT / PARTIAL_FIT with twenty-three words are
 the constructor's raw settings as core/schema/sequence.json packs them
 (`fit_option`): [0] bidirectional (0 / 1); [1] output="sequence" (lane P3
 M-MLPSEQ: y one row per step, the state keeps `seq_out` for its C-form
-predict, OUTPUTS sizes n x (T width)); [2] bias (1 / 0); [4] class_weight (1:
-'balanced', computed here over the training codes as the door's
-`_rnn_class_weights`; lane P3 M-MLPSEQ); [13] dropout; [14]
+predict, OUTPUTS sizes n x (T width)); [2] bias (1 / 0); [13] dropout; [14]
 clip_grad_norm (0: None); [15] tol; [18] warm_start (0 / 1); [20]
 early_stopping (0 / 1); [21] validation_fraction; [22] n_iter_no_change;
-the others 0. `sequence_c_fit_words` derives the twenty words above from
+the others 0. A CLASSIFIER's words are twenty-four: [23] class_weight (1:
+'balanced', computed here over the training codes as the door's
+`_rnn_class_weights`, lane P3 M-MLPSEQ; MEMBER_CW_DICT: a dict, lane mlpseq
+2026-12-07, followed by the table the core's fit matched to THIS fit's
+classes, core/member_host_door.mojo `_class_weight_table`: [24] k, [25]
+all-one, [26 ..] k weights in class order, so 26 + k words; the word is the
+last of the layout so that table never lands on another option word).
+`_c_form` tells these from the door's forms. `sequence_c_fit_words` derives the twenty words above from
 them exactly as the public door does (directions, no bias, the plain flag,
 patience only with a hold-out, the last validation_fraction of the
 sequences held out in their order, the warm parameters and the kept
@@ -193,6 +198,8 @@ comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 4097
 comptime _FIT_WORDS = 20
 comptime _FIT_STREAM_WORDS = 32
 comptime _C_FIT_WORDS = 23
+#: a classifier's class_weight word in THE C FORM (module note): the last word of its 24; a dict's table follows it
+comptime _CW_WORD = 23
 comptime _BLOCK_STREAM = MEMBER_BLOCK_FAMILY + 4
 # THE PYTHON ATTRIBUTES' VIEWS (lane P3 M-MLPSEQ; EXPORT only, views of the slot's words): `loss_curve_` the losses
 # the last fit ran, `validation_loss_` the validation epochs it ran, `best_epoch_` (1 x 1 float64), as the door's
@@ -670,6 +677,23 @@ def sequence_c_fit_words(raw: _F64P, held: Int, x_val: Int, y_val: Int, warm: Bo
     return words^
 
 
+def _c_form(call: _CallP) -> Bool:
+    """A FIT / PARTIAL_FIT under option words in THE C FORM (module note): twenty-three words (a regressor's),
+    twenty-four (a classifier's: class_weight at [23]), or a classifier's 26 + k with a dict class_weight's table
+    (lane mlpseq). The last can have the door's streamed form's count (thirty-two, k = 6): the streamed form hands X as
+    an empty view (it reads its source) and its [23] / [24] are records / max_length, so the table form also needs
+    the C form's lent X and its own count. Once per fit: a few compares, no lookup."""
+    if call[].params == 0:
+        return False
+    var count = call[].param_count
+    if count == _C_FIT_WORDS or count == _C_FIT_WORDS + 1:
+        return True
+    if count < _CW_WORD + 3 or call[].x.rows <= 0:
+        return False
+    var raw = _F64P(unsafe_from_address=call[].params)
+    return raw[_CW_WORD] == Float64(MEMBER_CW_DICT) and count == _CW_WORD + 3 + Int(raw[_CW_WORD + 1])
+
+
 def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     """THE C FORM (module note): the twenty words of the public fit from the schema's raw settings, the hold-out
     as two views into the caller's X and target, a classifier's codes as the float32 target, then `_fit_options`
@@ -791,23 +815,33 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         else:
             raise Error("ValueError: sample_weight must have shape (n_samples,)"
                 + (String(" or (n_samples, n_timesteps)") if seq_out else String("")))
-    # class_weight='balanced' (raw word 4, core/schema/sequence.json; lane P3 M-MLPSEQ): the door's
-    # `_rnn_class_weights` over the training sequences' codes (after the hold-out cut), scikit-learn's
-    # n / (k count_c), narrowed by core/class_weight_plan.mojo `class_weight_plan` as the door narrows it. A dict is
-    # refused by the schema on the C path (its labels' match is the reader's, pass 2). Once per fit: the class counts
-    # (split over the host's workers by xseq_run_class_counts) and k words.
+    # class_weight (raw word 23 of a classifier's words, core/schema/sequence.json; a regressor's twenty-three words
+    # have none: the schema refuses its class_weight). The door's `_rnn_class_weights` (bindings/
+    # xseq_neural_native_door.mojo:417-450): 'balanced' over the training sequences' codes (after the hold-out cut),
+    # scikit-learn's n / (k count_c); a dict as the core's fit matched its keys to THIS fit's classes (word 23
+    # MEMBER_CW_DICT, then [k, all-one, k weights]: core/member_host_door.mojo `_class_weight_table`, the door's
+    # `class_weight_dictionary_values` rule: a class no key names weighs 1, a key naming no class refused only when some
+    # class is left unweighted); either narrowed by core/class_weight_plan.mojo `class_weight_plan` as the door narrows
+    # it (all-one: no weights, the door's None). Once per fit: the class counts ('balanced', split over the host's
+    # workers by xseq_run_class_counts) or k word reads (a dict), and k float32 words; nothing per epoch or row.
+    var cw_mode = raw[_CW_WORD] if call[].param_count > _C_FIT_WORDS else 0.0
     var cw_words = List[Float32]()
-    if raw[4] == Float64(MEMBER_CW_DICT):
-        # a DICT class_weight: W1C-CORE's reading now packs MEMBER_CW_DICT for any fit-option class_weight and the
-        # door writes its [k, all-one, k weights] table at the words after word 4 (core/member_host_door.mojo
-        # `_class_weight_table`), which are this layout's other options (dropout at 13 for k >= 7): never read here,
-        # so it is refused in words instead of fitting unweighted (smoke p3mlpseq:244 "was not refused")
-        raise Error("NotImplementedError: mojolearn core C API: class_weight={...} (a dict) is not served for "
-            + estimator + " on the C path yet: its per-class table has no place in the recurrent option words; give "
-            + "None or 'balanced'")
-    if raw[4] == 1.0:
-        if not slot[].classifier:
-            raise Error("ValueError: class_weight is for classifiers")
+    if cw_mode != 0.0 and not slot[].classifier:
+        raise Error("ValueError: class_weight is for classifiers")
+    if cw_mode == Float64(MEMBER_CW_DICT):
+        # lane mlpseq (2026-12-07; was refused here: the table landed on dropout's word for k >= 7 while the word was
+        # 4): the matched table after word 23
+        var k = Int(raw[_CW_WORD + 1]) if call[].param_count > _CW_WORD + 2 else -1
+        if k != outputs or call[].param_count != _CW_WORD + 3 + k:
+            raise Error("RuntimeError: mojolearn core: " + estimator + "'s class_weight table holds " + String(k)
+                + " classes for a fit of " + String(outputs))
+        var values = List[Float64](length=k, fill=1.0)
+        for c in range(k):  # small-loop(the fit's classes, once per fit)
+            values[c] = raw[_CW_WORD + 3 + c]
+        var plan = class_weight_plan(values, raw[_CW_WORD + 2] != 0.0)
+        if not plan.all_one:
+            swap(cw_words, plan.words)  # taken whole, the plan left destructible (AGENTS.md part 6)
+    elif cw_mode == 1.0:
         var ratios = xseq_run_balanced_class_weights(target, hold.cut, rows_per, 0, outputs)
         var plan = class_weight_plan(ratios, False)
         if not plan.all_one:
@@ -835,7 +869,7 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         call[].param_count = whole_count
     _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
     _ = len(words)
-    _ = len(cw_words)  # the class weights are read through option word 4 above
+    _ = len(cw_words)  # the class weights are read through the twenty words' [4] above
     _ = len(v_codes)  # the validation codes are read through option word 11 above
 
 
@@ -1482,19 +1516,19 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
     var options = (call[].flags & MEMBER_FIT_OPTIONS) != 0
     if operation == MEMBER_OP_FIT:
-        if options and call[].param_count == _FIT_STREAM_WORDS:
-            _fit_stream(slot, call, False)
-        elif options and call[].param_count == _C_FIT_WORDS and call[].params:
+        if options and _c_form(call):
             _fit_c(slot, call, False)
+        elif options and call[].param_count == _FIT_STREAM_WORDS:
+            _fit_stream(slot, call, False)
         elif options:
             _fit_options(slot, call, False)
         else:
             _fit(slot, call)
     elif operation == MEMBER_OP_PARTIAL_FIT and options:
-        if call[].param_count == _FIT_STREAM_WORDS:
-            _fit_stream(slot, call, True)
-        elif call[].param_count == _C_FIT_WORDS and call[].params:
+        if _c_form(call):
             _fit_c(slot, call, True)
+        elif call[].param_count == _FIT_STREAM_WORDS:
+            _fit_stream(slot, call, True)
         else:
             _fit_options(slot, call, True)
     elif operation == MEMBER_OP_PREDICT:
