@@ -1295,7 +1295,9 @@ def functions_py(manifest):
            "# placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).", REGEN, "#"]
     out += offer.header_lines(left, "#")
     out += ['"""The public functions of mojolearn_capi (generated from the Mojolearn core\'s function schema)."""', "",
-            "from ._runtime import _REQUIRED, _Function, _function_call  # noqa: F401", ""]
+            "from ._runtime import _REQUIRED, _Function, _function_call  # noqa: F401", "",
+            # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
+            "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     for f in functions:
         out += function_lines(f)

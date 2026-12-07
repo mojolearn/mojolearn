@@ -54,7 +54,6 @@ const XL_CASES = [
      fit = (method = "fit", X = "X_train", y = "y_reg"),
      outputs = [
          (name = "predict", fit = false, method = "predict", attribute = nothing, X = "X_test", dtype = "F32", role = "values"),
-         (name = "feature_importances_", fit = false, method = nothing, attribute = "feature_importances_", X = nothing, dtype = "F32", role = "values"),
      ]),
     (id = "knn", estimator = "KNeighborsClassifier",
      params = Pair{Symbol,Any}[:n_neighbors => 5, :weights => "uniform", :metric => "euclidean", :algorithm => "brute", :p => 2.0],

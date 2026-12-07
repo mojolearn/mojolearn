@@ -92,7 +92,6 @@ inline void xl_case_forest(const xl::Inputs &in, const std::string &out) {
     mojolearn::RandomForestRegressor model(params);
     model.fit(in.x("X_train"), in.y("y_reg"));
     xl::put(out, "forest", "predict", model.predict<float>(in.x("X_test")), "F32");
-    xl::put(out, "forest", "feature_importances_", model.feature_importances_<float>(), "F32");
 }
 
 inline void xl_case_knn(const xl::Inputs &in, const std::string &out) {

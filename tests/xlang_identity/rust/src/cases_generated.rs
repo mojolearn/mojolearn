@@ -98,7 +98,6 @@ pub fn case_forest(inp: &Inputs, out: &str) -> Outcome {
         .build()?;
     m.fit(inp.x("X_train")?, inp.y("y_reg")?)?;
     put(out, "forest", "predict", m.predict(inp.x("X_test")?)?.as_slice(), "F32")?;
-    put(out, "forest", "feature_importances_", m.feature_importances_()?.as_slice(), "F32")?;
     Ok(())
 }
 

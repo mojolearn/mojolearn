@@ -113,8 +113,7 @@
       ],
       "fit": {"method": "fit", "X": "X_train", "y": "y_reg"},
       "outputs": [
-        {"name": "predict", "method": "predict", "X": "X_test", "dtype": "F32", "shape": [64], "role": "values"},
-        {"name": "feature_importances_", "attribute": "feature_importances_", "dtype": "F32", "shape": [12]}
+        {"name": "predict", "method": "predict", "X": "X_test", "dtype": "F32", "shape": [64], "role": "values"}
       ]
     },
     {

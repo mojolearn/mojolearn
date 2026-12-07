@@ -19,6 +19,9 @@
 
 from ._runtime import _REQUIRED, _Function, _function_call  # noqa: F401
 
+_INF = float("inf")
+_NAN = float("nan")
+
 _F_refine = _Function('refine', {}, dtypes={'dataset': ('F32',), 'queries': ('F32',), 'candidates': ('I32', 'I64', 'F32', 'F64')})
 _FD_F_refine = (None, 'sqeuclidean', None)
 

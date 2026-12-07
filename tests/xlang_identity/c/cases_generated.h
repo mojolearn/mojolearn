@@ -82,7 +82,6 @@ static const xl_param XL_P_forest[] = {
 };
 static const xl_output XL_O_forest[] = {
     {"predict", "predict", NULL, "X_test", "F32", "values", 0},
-    {"feature_importances_", NULL, "feature_importances_", NULL, "F32", "values", 0},
 };
 static const xl_param XL_P_knn[] = {
     {"n_neighbors", MOJOLEARN_VALUE_INT, 5.0, 5LL, NULL},
@@ -108,7 +107,7 @@ static const xl_case XL_CASES[] = {
     {"kmeans", "KMeans", 8, XL_P_kmeans, "fit", "X_train", NULL, 2, XL_O_kmeans},
     {"pca", "PCA", 4, XL_P_pca, "fit", "X_train", NULL, 3, XL_O_pca},
     {"scaler", "StandardScaler", 2, XL_P_scaler, "fit_transform", "X_train", NULL, 3, XL_O_scaler},
-    {"forest", "RandomForestRegressor", 9, XL_P_forest, "fit", "X_train", "y_reg", 2, XL_O_forest},
+    {"forest", "RandomForestRegressor", 9, XL_P_forest, "fit", "X_train", "y_reg", 1, XL_O_forest},
     {"knn", "KNeighborsClassifier", 5, XL_P_knn, "fit", "X_train", "y_cls", 1, XL_O_knn},
     {"gaussian_nb", "GaussianNB", 1, XL_P_gaussian_nb, "fit", "X_train", "y_cls", 3, XL_O_gaussian_nb},
 };

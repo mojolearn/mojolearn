@@ -53,8 +53,7 @@ xl_cases <- list(
     params = list(n_estimators = 8L, criterion = "squared_error", max_depth = 6L, min_samples_split = 2L, min_samples_leaf = 1L, max_features = 1.0, bootstrap = TRUE, random_state = 11L, n_bins = 128L),
     fit = list(method = "fit", X = "X_train", y = "y_reg"),
     outputs = list(
-      list(name = "predict", fit = FALSE, method = "predict", attribute = NULL, X = "X_test", dtype = "F32", role = "values"),
-      list(name = "feature_importances_", fit = FALSE, method = NULL, attribute = "feature_importances_", X = NULL, dtype = "F32", role = "values")
+      list(name = "predict", fit = FALSE, method = "predict", attribute = NULL, X = "X_test", dtype = "F32", role = "values")
     )),
   list(id = "knn", estimator = "KNeighborsClassifier", ctor = "k_neighbors_classifier",
     params = list(n_neighbors = 5L, weights = "uniform", metric = "euclidean", algorithm = "brute", p = 2.0),

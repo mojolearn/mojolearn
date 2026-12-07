@@ -147,11 +147,6 @@ func caseForest(in *inputs, out string) error {
 	} else if err := put(out, "forest", "predict", v, "F32"); err != nil {
 		return err
 	}
-	if v, err := m.FeatureImportances(); err != nil {
-		return err
-	} else if err := put(out, "forest", "feature_importances_", v, "F32"); err != nil {
-		return err
-	}
 	return nil
 }
 

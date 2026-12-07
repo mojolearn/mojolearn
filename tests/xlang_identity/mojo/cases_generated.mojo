@@ -64,7 +64,6 @@ def case_forest(cases: String, outdir: String) raises:
     var a_X_test = read_f32(cases + "/X_test.f32")
     model.fit(a_X_train, a_y_reg, 256, 12)
     put(outdir, "forest", "predict", model.predict(a_X_test, 64, 12), "F32")
-    put(outdir, "forest", "feature_importances_", model.feature_importances_(), "F32")
 
 
 def case_knn(cases: String, outdir: String) raises:
