@@ -537,10 +537,10 @@ checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.pat
 # BpeTokenizer.decode / decode_batch. Caught by test_utf8_replace. C smoke: capi/tests/smoke_p3lm1.h decode([255],
 # 'replace') catches it.
 checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_utf8_replace.patch
-# faults-lm1-step-base: tokenizer/tokenizer_member.mojo:1278 tok_step_base one id late (every column); TokenBatches.ids /
+# faults-lm1-step-base: tokenizer/tokenizer_member.mojo:1265 tok_step_base one id late (every column); TokenBatches.ids /
 # prefetch. Caught by test_step_base. C smoke: smoke_p3lm1.h ids(1) / prefetch(0, 2) catch it.
 checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_step_base.patch
-# faults-lm1-expected-vocabulary: tokenizer/tokenizer_member.mojo:1233 a checkpoint state's nested data_schedule is not
+# faults-lm1-expected-vocabulary: tokenizer/tokenizer_member.mojo:1220 a checkpoint state's nested data_schedule is not
 # read; lm_corpus.require_vocabulary / tokenizer_for (the function family). Caught by test_expected_vocabulary. C smoke:
 # none (the smoke's records are data schedules, read the same either way).
 checks/native_tests/lm1_tokenizer_check.mojo	tokenizer/sabotage/lm1_expected_vocabulary.patch
