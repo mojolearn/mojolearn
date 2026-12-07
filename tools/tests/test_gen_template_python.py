@@ -345,3 +345,138 @@ def test_conformance_fit_form_numbers_read_as_words():
 def test_conformance_odd_entries_never_raise(bad):
     text = pt.conformance_py(conformance(case("A", **bad)), manifest(estimator("A")), None)
     compile(text, "conformance_generated.py", "exec")
+
+
+# ---- lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the wave-1 manifest forms
+
+
+def test_admit_method_values_in_order_array_block_and_tensor_output():
+    tensor = method("tensor", op="PREDICT", inputs=(), form="result", call="admit",
+                    arrays=[{"name": "x", "dtypes": ["F32", "I64"], "rank": [0, 8]}],
+                    params=[param("requires_grad", False, value="bool")],
+                    outputs=[{"name": "result", "kind": "tensor"}])
+    m = manifest(estimator("Session", role="spec", methods=[tensor]))
+    est, left = offered(m)
+    assert [x["name"] for x in est["Session"]["offered_methods"]] == ["tensor"], left
+    text = estimators_text(m)
+    assert "admit=True" in text and "out_specs=(('result', 'tensor', None, None, False),)" in text
+    assert "arrays=(('x', 0, ('F32', 'I64'), False, False),)" in text
+    assert "_S_M_Session_tensor = ((b'requires_grad', '', None),)" in text
+    assert "def tensor(self, x, requires_grad=_D_M_Session_tensor[0]):" in text
+    assert ("return self._admit(_M_Session_tensor, (requires_grad,), _D_M_Session_tensor, _S_M_Session_tensor, "
+            "(x,))") in text
+
+
+def test_admit_output_of_an_unknown_kind_is_left():
+    odd = method("odd", op="PREDICT", inputs=(), form="result", call="admit", outputs=[{"name": "r", "kind": "blob"}])
+    est, left = offered(manifest(estimator("S", role="spec", methods=[odd])))
+    assert not est["S"]["offered_methods"] and any("kind blob" in why for _e, _m, why in left)
+
+
+def test_named_constructor_is_a_classmethod_of_its_class():
+    tok = estimator("BpeTokenizer", role="spec", methods=[])
+    ctor = estimator("BpeTokenizer.from_ranks_file", role="spec", constructs="BpeTokenizer",
+                     constructor="from_ranks_file", methods=[],
+                     params=[param("path", None, value="str", required=True, path="read")])
+    text = estimators_text(manifest(tok, ctor))
+    assert "    @classmethod\n    def from_ranks_file(cls, path):" in text
+    assert ("return cls._construct_named(b'BpeTokenizer.from_ranks_file', (path,), _C_BpeTokenizer_from_ranks_fileD, "
+            "_C_BpeTokenizer_from_ranks_fileS)") in text
+    assert "_C_BpeTokenizer_from_ranks_fileS = ((b'path', '', 'path'),)" in text
+    assert "'BpeTokenizer.from_ranks_file'" not in text.split("ESTIMATORS = ")[1].split("\n")[0]
+
+
+def test_python_flags_call_the_flag_method_in_pythons_order():
+    flags = {"flags": [{"name": "return_std", "method": "predict_std", "returns": ["mean", "std"]},
+                       {"name": "return_cov", "method": "predict_cov", "returns": ["mean", "cov"]}],
+             "exclusive": "RuntimeError: at most one"}
+    predict = method("predict", op="PREDICT", form="rows", shape="[n]", python_flags=flags)
+    std = method("predict_std", op="PREDICT_STD", form="rows", shape="[n]",
+                 outputs=[{"name": "std", "kind": "array"}, {"name": "mean", "kind": "array"}])
+    text = estimators_text(manifest(estimator("G", role="regressor", methods=[method(), predict, std])))
+    assert "def predict(self, X, return_std=False, return_cov=False):" in text
+    assert "raise _exception('RuntimeError: at most one')" in text
+    assert "return self._flag(self.predict_std(X), ('mean', 'std'))" in text
+    assert "which this package does not offer" in text  # predict_cov is not offered
+
+
+def test_unused_and_python_required():
+    forecast = method("forecast", op="PREDICT", form="rows", shape="[n]", positional=["X", "X_future"],
+                      unused=["X_future"])
+    solve = method("solve", op="PREDICT", form="rows", shape="[n]", params=[param("k", None)],
+                   python_required=["k"])
+    text = estimators_text(manifest(estimator(methods=[method(), forecast, solve])))
+    assert "def forecast(self, X, X_future=None):" in text
+    assert "return self._apply(_M_T_forecast, X, None, None, None)" in text
+    assert "def solve(self, X, *, k):" in text and "_D_M_T_solve = (_REQUIRED,)" in text
+
+
+def test_x_dtype_and_ragged_inputs():
+    enc = method("encode_batch", op="TRANSFORM", form="rows", shape="[n]",
+                 inputs=(inp("X", dtype="given", shape="[1,n]"), inp("y", shape="[d,1]", raw=True)),
+                 x_dtype="U8", ragged={"X": "y"}, input_names={"X": "documents"})
+    one = method("encode", op="TRANSFORM", form="rows", shape="[n]", inputs=(inp("X", dtype="given", shape="[1,n]"),),
+                 x_dtype="U8", input_names={"X": "text"})
+    text = estimators_text(manifest(estimator("B", role="spec", methods=[enc, one])))
+    assert "def encode_batch(self, documents):" in text
+    assert "_x, _y = _ragged(documents, 'U8')" in text
+    assert "return self._apply(_M_B_encode_batch, _x, _y, None, None)" in text
+    assert "return self._apply(_M_B_encode, _x_items(text, 'U8'), None, None, None)" in text
+
+
+def test_function_result_class_texts_json_text_and_states():
+    f = function("linprog", arrays=[{"name": "c", "optional": False}],
+                 outputs=[{"name": "x", "kind": "data"}, {"name": "success", "kind": "data", "text": "bool"},
+                          {"name": "model", "kind": "state", "kind_name": "Program"}],
+                 params=[param("options", None, json_text=True)],
+                 result_class={"name": "OptimizeResult", "fields": ["x", "success"],
+                               "parts": [{"attribute": "info", "class": "Info", "fields": {"status": "x"}}]})
+    text = pt.functions_py(manifest(estimator(), functions=[f]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "result_class=('OptimizeResult', ('x', 'success'), (('info', 'Info', (('status', 'x'),)),))" in text
+    assert "texts={'success': 'bool'}" in text and "json_text=('options',)" in text
+    assert "states={'model': 'Program'}" in text
+    assert "'OptimizeResult': _record_class('OptimizeResult'), 'Info': _record_class('Info')" in text
+
+
+def test_none_positional_and_required_function_arrays():
+    f = function("idwt", arrays=[{"name": "cA", "optional": True, "none_positional": True},
+                                 {"name": "cD", "optional": True}])
+    args, _arrays, _values = pt.function_signature(f)
+    assert args[:2] == ["cA", "cD=None"]
+
+
+def test_estimator_result_class_self_and_method_attributes_and_non_fit_forms():
+    attrs = [attribute("model", self=True, c_pending="the estimator itself"), attribute("weights", python_method=True)]
+    add = method("add_seasonality", op="TRANSFORM", inputs=(), form="self")
+    depth = method("get_depth", op="PREDICT", inputs=(), form="scalar")
+    check = method("check", op="PREDICT", inputs=(), form="scalar")
+    m = manifest(estimator(attributes=attrs, methods=[method(), add, depth, check],
+                           result_class={"name": "TResults"}, modules=["mm"]))
+    est, left = offered(m)
+    assert "check" not in [x["name"] for x in est["T"]["offered_methods"]]
+    text = estimators_text(m)
+    assert "model = _SelfAttribute('model'" in text
+    assert "weights = _MethodAttribute('weights', 1, -1," in text
+    assert "TResults = T" in text and "    'mm': ('T', 'TResults')," in text
+    assert "        self._named(_M_T_add_seasonality, None, None, None, None)\n        return self" in text
+    assert "_M_T_get_depth = _Method('T', 'get_depth', 0, read_all=True)" in text
+
+
+def test_rank3_output_construct_input_by_name_and_construct_with():
+    fwd = method("forward", op="TRANSFORM", inputs=(inp("X", shape="[n,t,f]"),), form="rows", shape="[n,t,f]")
+    load = method("load_state_dict", op="TRANSFORM", inputs=(), form="self", arrays_named=True,
+                  arrays=[{"name": "norm.weight", "dtypes": ["F32"]}])
+    block = estimator("Mamba1Block", role="spec", construct_with="load_state_dict", methods=[fwd, load],
+                      params=[param("weights", None, required=True, reading="named_arrays", value="dict")])
+    feed = estimator("BatchFeed", construct_input="batches",
+                     methods=[method("fit", inputs=(), arrays=[{"name": "batches", "role": "data", "dtypes": ["I32"],
+                                                                 "rank": 4}])])
+    text = estimators_text(manifest(block, feed))
+    assert "rank3=True" in text
+    assert "_DELIVERED = frozenset(('weights',))" in text
+    assert "self._construct_with(_M_Mamba1Block_load_state_dict, weights)" in text
+    assert "def load_state_dict(self, state_dict):" in text
+    assert "return self._arrays_call(_M_Mamba1Block_load_state_dict, state_dict, None)" in text
+    assert "def __init__(self, batches):" in text
+    assert "self._fit_arrays(_M_BatchFeed_fit, (batches,))" in text
