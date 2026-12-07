@@ -154,9 +154,17 @@ def default_text(p):
     return literal(p["default"])
 
 
+def r_sym(name):
+    """A manifest name as an R formal or argument name (lane adapter-fix, 2026-12-06): as it is where R reads it
+    unquoted, else backquoted (a reserved word: `in`, `function`, `next`, `TRUE`, ...; a name R cannot read bare, "_x"),
+    which R takes as the same name, so a caller still gives it by its Python name (f(`in` = 1) or f("in" = 1))."""
+    return name if _r_symbol(name) else "`%s`" % str(name).replace("\\", "\\\\").replace("`", "\\`")
+
+
 def formal(p):
     """One R formal: a required parameter (C7) has no default (R refuses the call without it)."""
-    return p["name"] if p.get("required") else "%s = %s" % (p["name"], default_text(p))
+    name = r_sym(p["name"])
+    return name if p.get("required") else "%s = %s" % (name, default_text(p))
 
 
 def signature(params):
@@ -169,7 +177,7 @@ def signature(params):
 
 
 def forward(params):
-    return ", ".join("%s = %s" % (p["name"], p["name"]) for p in params)
+    return ", ".join("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])) for p in params)
 
 
 def has_dots(params):
@@ -500,7 +508,8 @@ def mapped_names(estimators):
 
 
 def estimator_data(e):
-    values = ", ".join("%s = %s" % (p["name"], json.dumps(p["value"])) for p in e["params"])
+    # (r_key: a reserved word or a name R cannot read bare is quoted; lane adapter-fix)
+    values = ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(p["value"])) for p in e["params"])
     methods = ", ".join(method_data(m) for m in e["offered_methods"])
     attrs = ", ".join(json.dumps(a["name"]) for a in e["attributes"])
     # ABI 7: the devices and numeric modes its family has kernels for (the manifest's)
@@ -585,7 +594,7 @@ def readings_data(e):
     readings = [(p["name"], p["reading"]) for p in e["params"] if p.get("reading")]
     if not readings:
         return ""
-    return ",\n    readings = c(%s)" % ", ".join("%s = %s" % (n, json.dumps(r)) for n, r in readings)
+    return ",\n    readings = c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(r)) for n, r in readings)
 
 
 # ---- pass 3: THE FUNCTIONS AND CONSTANTS (C_LIBRARY_PASS3_SPEC.md 4.5, 5.5): one environment per public module
@@ -638,7 +647,7 @@ def function_formals(f):
             if a is None:
                 continue
             # (an ARRAY LIST, "none_positional" or optional, defaults to NULL: absent)
-            text = "%s = NULL" % s["name"] if a.get("optional") or a.get("none_positional") else s["name"]
+            text = "%s = NULL" % r_sym(s["name"]) if a.get("optional") or a.get("none_positional") else r_sym(s["name"])
         else:
             if s["name"] not in params:
                 continue  # an out= parameter R does not take (`r_functions`)
@@ -654,10 +663,10 @@ def signature_arrays(f):
 
 
 def function_text(f):
-    arrays = ", ".join("%s = %s" % (a["name"], a["name"]) for a in signature_arrays(f))
-    values = ", ".join("%s = %s" % (p["name"], p["name"]) for p in f["params"])
+    arrays = ", ".join("%s = %s" % (r_sym(a["name"]), r_sym(a["name"])) for a in signature_arrays(f))
+    values = ", ".join("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])) for p in f["params"])
     call = ".ml_function_call(%s, list(%s), list(%s), list(...))" % (json.dumps(f["path"]), arrays, values)
-    target = ("%s$%s" % (module_env(f["module"]), f["name"])) if f["module"] else f["name"]
+    target = ("%s$%s" % (module_env(f["module"]), r_sym(f["name"]))) if f["module"] else r_sym(f["name"])
     return ["# %s" % doc_line(f["doc"]), "%s <- function(%s) %s" % (target, function_formals(f), call), ""]
 
 
