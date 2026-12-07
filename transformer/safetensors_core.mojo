@@ -60,6 +60,16 @@ struct StInfo(Copyable, Movable):
     var file: String
     var count: Int
 
+    def __init__(out self):
+        """An empty record (a state slot that holds none)."""
+        self.name = String()
+        self.dtype = String()
+        self.shape = List[Int]()
+        self.begin = 0
+        self.end = 0
+        self.file = String()
+        self.count = 0
+
     def __init__(out self, var name: String, var dtype: String, var shape: List[Int], begin: Int, end: Int,
                  var file: String) raises:
         self.count = checkpoint_info_count(dtype, shape, begin, end)
@@ -87,7 +97,7 @@ struct StTensor(Movable):
         self.data = List[UInt8]()
 
 
-struct StFile(Movable):
+struct StFile(Copyable, Movable):
     """One .safetensors file (Python's SafetensorsFile): its records in the header's order and by name, the data
     section's start and size, the `__metadata__` JSON text ("" for none)."""
     var path: String
@@ -232,7 +242,7 @@ def st_file_read(f: StFile, name: String, bf16: String) raises -> StTensor:
     return st_read_info(f.infos[at], f.data_start, f.data_size, bf16)
 
 
-struct StCheckpoint(Movable):
+struct StCheckpoint(Copyable, Movable):
     """Python's Checkpoint: the shard paths (sorted), the index's weight map (name -> shard path, in the index's
     order), the root, the opened shards (kept until `close`) and the merged records (built once)."""
     var root: String

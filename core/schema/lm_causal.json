@@ -1,0 +1,202 @@
+{
+  "family": "LM_CAUSAL",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane LM3 HF-MODELS (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 3, 8 family 72, 10, 14 row LM3; the method grammar C52-C59 of docs/plans/SCHEMA_READER_SPEC.md, lane NN1). bindings/mojolearn/models/: safetensors.py (TensorInfo :27, SafetensorsFile :81, Checkpoint :123), config.py (HFConfig :67, ModelPlan :102), causal_lm.py (CausalLMState :108, CausalLM :121, GenerationStream :388), tokenizer.py (Tokenizer :66), parallel_causal_lm.py (ParallelCausalLM :90). THE MEMBER: transformer/causal_member.mojo `lm_causal_member_v2` (NEW word 0 the kind; the constructors' and methods' values delivered as C59 finals; the readers are transformer/safetensors_core.mojo, whose decisions are the door's RUN moved into core, transformer/checkpoint_plan.mojo; the config is the core's JSON document). THE DOOR / CORE SPLIT OF CausalLM (this lane's first item, by reading): the model is a composition of Python objects that the door builds and drives (bindings/causal_lm_construct_door.mojo builds every layer as a TransformerBlock / Mamba block OBJECT through the block classes of models/causal_lm.py `_connect_causal_native` context['block_classes'], with the primitives of the `_mojolearn_training` / `_mojolearn_neural_host` images; bindings/causal_lm_public_door.mojo (4,906 lines) runs forward and step layer by layer over those objects (`_causal_layer_run_bound` :1238, `_causal_layer_run_owned` :1456, the embedding / head :1597-1708), the resident GPU path (`_resident_forward` :1811, `causal_lm_resident_binding` :2723), and the generation reads (`_read_typed` :3582 calls the typed host loop transformer/causal_host_decode_run.mojo through door-supplied image calls `_CausalDoorDecodeCalls` :3519; `_read_program` :3114 the device program transformer/causal_lm_program.mojo). What is core today: the decode loop body (causal_host_decode_run.mojo), the device decode program (causal_lm_program.mojo, causal_program_entry.mojo), the sessions' registries (causal_session_entry.mojo), the per-step picks (causal_lm_public_impl.mojo), the planner (transformer/hf_config_plan.mojo) and the checkpoint decisions (transformer/checkpoint_plan.mojo). What is NOT core: the model object itself (its layers are Python block objects, their weights Python Arrays, the route chosen per layer from Python's backend), the forward / step / state sequence over them, the resident set, the snapshot and the digest walk. CausalLM, CausalLMState and GenerationStream are therefore c_pending here, with that reason (spec section 11's rule), until a core CausalLM model record composes the NN3 block members' core bodies.",
+  "estimators": [
+    {
+      "name": "CausalLM", "kind": 0, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
+      "doc": "A causal language model built from a Hugging Face checkpoint (or a ModelPlan and its weights): forward, step, generate, streams.",
+      "signature": ["plan", "weights", "*", "weight_format", "max_positions", "device", "numeric_profile"],
+      "words": 1, "fixed": {"0": 0.0}, "params": [], "methods": [], "attributes": [],
+      "c_pending": "NotImplementedError: mojolearn core C API: models.CausalLM is not served by the C library yet: its model is a composition of Python block objects that the Python door builds and drives layer by layer (bindings/causal_lm_construct_door.mojo, bindings/causal_lm_public_door.mojo); a core CausalLM record over the core block bodies (lane NN3's members) serves it"
+    },
+    {
+      "name": "CausalLM.load", "kind": 0, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
+      "doc": "Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards).",
+      "signature": ["path", "*", "weight_format", "max_positions", "device", "numeric_profile"],
+      "constructs": "CausalLM",
+      "words": 1, "fixed": {"0": 0.0}, "params": [], "methods": [], "attributes": [],
+      "c_pending": "NotImplementedError: mojolearn core C API: models.CausalLM.load is not served by the C library yet: the model it builds is a composition of Python block objects (see models.CausalLM); a core CausalLM record over the core block bodies (lane NN3's members) serves it"
+    },
+    {
+      "name": "CausalLMState", "kind": 1, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
+      "doc": "The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed.",
+      "signature": ["batch_size", "max_tokens", "layers", "*", "owner"],
+      "words": 1, "fixed": {"0": 1.0}, "params": [], "methods": [], "attributes": [],
+      "c_pending": "NotImplementedError: mojolearn core C API: models.CausalLMState is not served by the C library yet: it holds the per-layer states of a CausalLM, which the C library does not serve yet (see models.CausalLM)"
+    },
+    {
+      "name": "GenerationStream", "kind": 2, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
+      "doc": "A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict().",
+      "signature": [],
+      "words": 1, "fixed": {"0": 2.0}, "params": [], "methods": [], "attributes": [],
+      "c_pending": "NotImplementedError: mojolearn core C API: models.GenerationStream is not served by the C library yet: it is made by CausalLM.stream, which the C library does not serve yet (see models.CausalLM)"
+    },
+    {
+      "name": "Checkpoint", "kind": 3, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
+      "doc": "A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().",
+      "signature": ["files", "weight_map", "root"],
+      "conformance_verify": {"none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
+      "words": 1, "fixed": {"0": 3.0}, "params": [], "methods": [], "attributes": [],
+      "c_pending": "NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)"
+    },
+    {
+      "name": "Checkpoint.open", "kind": 3, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
+      "doc": "Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards.",
+      "signature": ["path"],
+      "constructs": "Checkpoint",
+      "conformance_verify": {"none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
+      "words": 1, "fixed": {"0": 3.0},
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The checkpoint file or directory.", "note": "bindings/causal_checkpoint_door.mojo `checkpoint_open_binding` :499 (`native_path`: os.fspath's words)."}
+      ],
+      "methods": [
+        {"name": "names", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 0, "inputs": [], "params": [],
+         "outputs": [{"name": "names", "kind": "data", "dtype": "TEXT", "rank": [1, 1], "doc": "The tensor names, the shards' records merged in shard order."}]},
+        {"name": "info", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 1, "inputs": [],
+         "params": [{"name": "name", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "The tensor's name."}],
+         "outputs": [{"name": "info", "kind": "state", "family": "LM_CAUSAL", "kind_name": "TensorInfo", "doc": "The tensor's header record (a new TensorInfo state); KeyError 'checkpoint holds no tensor <name>' for an unknown name."}]},
+        {"name": "contains", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 2, "inputs": [],
+         "params": [{"name": "name", "type": "ignored", "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "The tensor's name."}],
+         "outputs": [{"name": "found", "kind": "int", "doc": "1 when the checkpoint holds the tensor, else 0 (Python's `name in checkpoint`)."}]},
+        {"name": "read", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 3, "inputs": [],
+         "params": [
+           {"name": "name", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "The tensor's name."},
+           {"name": "bf16", "type": "ignored", "default": "widen", "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16); refused otherwise in the reader's words ('safetensors: bf16 must be widen or bits')."}
+         ],
+         "outputs": [{"name": "tensor", "kind": "data", "dtype": "entry", "rank": "any", "doc": "The tensor: float32 for F32, F16 and BF16 (widened exactly), int32 / int64 as stored, or BF16 bits with bf16='bits'; its shape the header's."}]},
+        {"name": "close", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 4, "inputs": [], "params": [],
+         "outputs": [{"name": "none", "kind": "none", "doc": "The opened shards are dropped (a later read opens them again)."}]}
+      ],
+      "attributes": [
+        {"name": "root", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The directory the checkpoint's files are in."}
+      ]
+    },
+    {
+      "name": "SafetensorsFile", "kind": 4, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
+      "doc": "One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.",
+      "signature": ["path"],
+      "conformance_verify": {"none": "A reader of a weight file on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
+      "words": 1, "fixed": {"0": 4.0},
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The .safetensors file.", "note": "bindings/causal_checkpoint_door.mojo `safetensors_init_binding` :315 ('FileNotFoundError: safetensors file does not exist' for a missing file)."}
+      ],
+      "methods": [
+        {"name": "names", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 0, "inputs": [], "params": [],
+         "outputs": [{"name": "names", "kind": "data", "dtype": "TEXT", "rank": [1, 1], "doc": "The tensor names, in the header's order."}]},
+        {"name": "info", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 1, "inputs": [],
+         "params": [{"name": "name", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "The tensor's name."}],
+         "outputs": [{"name": "info", "kind": "state", "family": "LM_CAUSAL", "kind_name": "TensorInfo", "doc": "The tensor's header record (a new TensorInfo state); KeyError 'safetensors holds no tensor <name>' for an unknown name."}]},
+        {"name": "contains", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 2, "inputs": [],
+         "params": [{"name": "name", "type": "ignored", "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "The tensor's name."}],
+         "outputs": [{"name": "found", "kind": "int", "doc": "1 when the file holds the tensor, else 0 (Python's `name in file`)."}]},
+        {"name": "read", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 3, "inputs": [],
+         "params": [
+           {"name": "name", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "The tensor's name."},
+           {"name": "bf16", "type": "ignored", "default": "widen", "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16)."}
+         ],
+         "outputs": [{"name": "tensor", "kind": "data", "dtype": "entry", "rank": "any", "doc": "The tensor, as Checkpoint.read answers it."}]},
+        {"name": "close", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 4, "inputs": [], "params": [],
+         "outputs": [{"name": "none", "kind": "none", "doc": "Releases the file (the C reader keeps no handle open between reads)."}]}
+      ],
+      "attributes": [
+        {"name": "path", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The file's path."}
+      ]
+    },
+    {
+      "name": "Tokenizer", "kind": 5, "role": "spec", "python": "bindings/mojolearn/models/tokenizer.py",
+      "doc": "A byte-level BPE tokenizer loaded from a Hugging Face tokenizer.json: encode, decode, pretokenize.",
+      "signature": ["tokens", "merges", "*", "pattern", "added", "normalizer", "bos_ids", "eos_ids", "ignore_merges", "source", "device"],
+      "words": 1, "fixed": {"0": 5.0}, "params": [], "methods": [], "attributes": [],
+      "c_pending": "NotImplementedError: mojolearn core C API: models.Tokenizer is not served by the C library yet: its tokenizer.json reading, NFC normalization and template are in the Python door (bindings/tokenizer_public_native_door.mojo 'vocab_pretrained', 'vocab_json', 'vocab_encode'), over the core BPE bodies lane LM1 serves as BpeTokenizer; it is served when that reading is core"
+    },
+    {
+      "name": "Tokenizer.from_pretrained", "kind": 5, "role": "spec", "python": "bindings/mojolearn/models/tokenizer.py",
+      "doc": "Load a tokenizer from a directory holding tokenizer.json (and optionally tokenizer_config.json), or from tokenizer.json itself.",
+      "signature": ["path", "*", "device"],
+      "constructs": "Tokenizer",
+      "words": 1, "fixed": {"0": 5.0}, "params": [], "methods": [], "attributes": [],
+      "c_pending": "NotImplementedError: mojolearn core C API: models.Tokenizer.from_pretrained is not served by the C library yet (see models.Tokenizer)"
+    },
+    {
+      "name": "HFConfig", "kind": 6, "role": "spec", "python": "bindings/mojolearn/models/config.py",
+      "doc": "A Hugging Face config.json as a read-only mapping: model_type, get, keys, to_dict, the path it came from.",
+      "signature": ["data", "path"],
+      "conformance_verify": {"construct": {"data": "{\"model_type\": \"llama\", \"hidden_size\": 8}"}, "fit": false, "call": {"method": "to_dict", "keywords": {}, "input": "none"}},
+      "words": 2, "fixed": {"0": 6.0, "1": 0.0},
+      "params": [
+        {"name": "data", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary", "TypeError: model metadata requires an exact dictionary"], "stage": "construct", "value": "str", "doc": "The config: the JSON text of its dict.", "note": "Python takes a dict (bindings/causal_model_config_door.mojo `config_init_binding` :262, `model_dict`); across the C ABI the dict travels as its JSON text (nested values included), refused in the door's words when it is not an object."},
+        {"name": "path", "type": "ignored", "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str|None", "doc": "The file the config came from (kept, not read)."}
+      ],
+      "methods": [
+        {"name": "get", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 0, "inputs": [],
+         "params": [
+           {"name": "key", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "The field's name."},
+           {"name": "default", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "object", "doc": "What a missing field answers (a number, a bool, a text, None or a list of numbers)."}
+         ],
+         "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "rank": [1, 1], "doc": "The field's value (or the default) as JSON text."}]},
+        {"name": "getitem", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 1, "inputs": [],
+         "params": [{"name": "key", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "The field's name."}],
+         "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "rank": [1, 1], "doc": "The field's value as JSON text (Python's config[key]); KeyError with the key's repr for a missing field."}],
+         "note": "Python's __getitem__: an adapter maps its language's indexing onto it."},
+        {"name": "contains", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 2, "inputs": [],
+         "params": [{"name": "key", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "The field's name."}],
+         "outputs": [{"name": "found", "kind": "int", "doc": "1 when the config has the field, else 0 (Python's `key in config`)."}]},
+        {"name": "keys", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 3, "inputs": [], "params": [],
+         "outputs": [{"name": "keys", "kind": "data", "dtype": "TEXT", "rank": [1, 1], "doc": "The field names, in the file's order."}]},
+        {"name": "to_dict", "op": {"admit": "transformer/causal_member.mojo lm_causal_member_v2"}, "query": 4, "inputs": [], "params": [],
+         "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "rank": [1, 1], "doc": "The whole config as JSON text."}]}
+      ],
+      "attributes": [
+        {"name": "model_type", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The config's model_type; UnsupportedModel 'model config has no string model_type' when it is not a str."},
+        {"name": "path", "block": "FAMILY+1", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The file the config came from, or None."}
+      ]
+    },
+    {
+      "name": "HFConfig.from_json", "kind": 6, "role": "spec", "python": "bindings/mojolearn/models/config.py",
+      "doc": "Read an HFConfig from config.json, or from the directory holding it.",
+      "signature": ["path"],
+      "constructs": "HFConfig",
+      "conformance_verify": {"none": "A reader of config.json on disk: its lane needs a file the core verify cannot hold; HFConfig's lane covers the same document reading, and the smoke part capi/tests/smoke_p3lm3.h writes a config.json and reads it."},
+      "words": 2, "fixed": {"0": 6.0, "1": 1.0},
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "config.json or the directory holding it.", "note": "bindings/causal_model_config_door.mojo `config_load_binding` :273 ('FileNotFoundError: config.json does not exist')."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "ModelPlan", "kind": 7, "role": "spec", "python": "bindings/mojolearn/models/config.py",
+      "doc": "What CausalLM assembles from: the model kind, sizes, block options and the checkpoint tensor names of every layer.",
+      "signature": [],
+      "words": 1, "fixed": {"0": 7.0}, "params": [], "methods": [], "attributes": [],
+      "c_pending": "NotImplementedError: mojolearn core C API: ModelPlan(**fields) has no C form: a plan is models.plan_for's answer, whose JSON holds every field of the ModelPlan, layer_weights(i) of every layer and checkpoint_names()"
+    },
+    {
+      "name": "TensorInfo", "kind": 8, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
+      "doc": "One safetensors header entry: name, dtype, shape, begin / end (offsets into the data section), file, nbytes and size.",
+      "signature": ["name", "dtype", "shape", "begin", "end", "file"],
+      "conformance_verify": {"none": "A record with no method: a lane digests one call and TensorInfo has none; its fields are attributes, read back by the smoke part capi/tests/smoke_p3lm3.h."},
+      "words": 1, "fixed": {"0": 8.0},
+      "params": [
+        {"name": "name", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "construct", "value": "str", "doc": "The tensor's name."},
+        {"name": "dtype", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "construct", "value": "str", "doc": "The safetensors dtype spelling (F32, F16, BF16, I32, I64, or another the reader refuses at read)."},
+        {"name": "shape", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires exact list or tuple storage", "TypeError: model metadata requires exact list or tuple storage", "TypeError: model metadata requires exact list or tuple storage", "TypeError: model metadata requires exact list or tuple storage", "TypeError: model metadata requires exact list or tuple storage", "", "", "TypeError: model metadata requires exact list or tuple storage"], "stage": "construct", "value": "tuple|list", "doc": "The dimensions (an INTEGERS value for exact extents)."},
+        {"name": "begin", "type": "ignored", "required": true, "kind_texts": ["", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer"], "stage": "construct", "value": "int", "doc": "The first byte offset into the data section."},
+        {"name": "end", "type": "ignored", "required": true, "kind_texts": ["", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer", "TypeError: model metadata requires an exact integer"], "stage": "construct", "value": "int", "doc": "The end byte offset (exclusive)."},
+        {"name": "file", "type": "ignored", "required": true, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str|None", "doc": "The file the tensor is in, or None."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "name", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The tensor's name."},
+        {"name": "dtype", "block": "FAMILY+1", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The safetensors dtype spelling."},
+        {"name": "file", "block": "FAMILY+2", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The file the tensor is in, or None."},
+        {"name": "shape", "block": "FAMILY+3", "shape": "vector", "dtype": "I64", "doc": "The dimensions."},
+        {"name": "begin", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "doc": "The first byte offset into the data section."},
+        {"name": "end", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "doc": "The end byte offset."},
+        {"name": "nbytes", "block": "FAMILY+6", "shape": "scalar", "dtype": "I64", "doc": "end - begin."},
+        {"name": "size", "block": "FAMILY+7", "shape": "scalar", "dtype": "I64", "doc": "The element count (the product of the dimensions)."}
+      ]
+    }
+  ]
+}

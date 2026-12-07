@@ -853,7 +853,7 @@ def _hf_hex2(code: Int) -> String:
     return chr(Int(b[(code >> 4) & 15])) + chr(Int(b[code & 15]))
 
 
-def _hf_str_repr(s: String) -> String:
+def hf_str_repr(s: String) -> String:
     """Python's repr(str): single quotes unless the text holds a ' and no ", the escapes \\\\ \\n \\r \\t, \\xNN for
     the other control characters (and DEL and U+0080 .. U+00A0, U+00AD, which Python does not print), other
     characters as they are."""
@@ -905,13 +905,13 @@ def hf_py_repr(doc: JsonDoc, node: Int) -> String:
         except:
             return token.copy()
     if kind == JSON_STRING:
-        return _hf_str_repr(doc.text[node])
+        return hf_str_repr(doc.text[node])
     var out = String("[") if kind == JSON_ARRAY else String("{")
     for k in range(json_count(doc, node)):  # small-loop(the items of one config value)
         if k > 0:
             out += ", "
         if kind == JSON_OBJECT:
-            out += _hf_str_repr(doc.names[node][k]) + ": "
+            out += hf_str_repr(doc.names[node][k]) + ": "
         out += hf_py_repr(doc, json_item(doc, node, k))
     out += "]" if kind == JSON_ARRAY else "}"
     return out^
