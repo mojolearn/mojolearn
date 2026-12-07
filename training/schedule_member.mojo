@@ -131,6 +131,7 @@ struct ScheduleSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     var anneal: List[UInt8]           # lane nn2b2: OneCycleLR's anneal_strategy, NUL-ended (a TEXT export block)
     var flag: List[UInt8]             # lane nn2b2: three_phase
+    var one: List[Float32]            # audit-nn: lr_at / bits_at's one float32 word, kept (was a List per call)
 
     def __init__(out self):
         self.generation = 0
@@ -147,6 +148,7 @@ struct ScheduleSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64](length=8, fill=0.0)
         self.anneal = List[UInt8](length=1, fill=UInt8(0))
         self.flag = List[UInt8](length=1, fill=UInt8(0))
+        self.one = List[Float32](length=1, fill=Float32(0))
 
 
 struct ScheduleStore(Defaultable, Movable):
@@ -312,12 +314,13 @@ def _call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if query == SCHED_Q_LR_AT or query == SCHED_Q_BITS_AT:
         if not o.given():
             raise _missing(slot, String("lr_at") if query == SCHED_Q_LR_AT else String("bits_at"), "t")
-        var one = List[Float32](length=1, fill=Float32(0))
-        _fill(slot, o.int_word(0, 1), False, F32P(unsafe_from_address=Int(one.unsafe_ptr())))
+        if len(slot[].one) != 1:
+            slot[].one = List[Float32](length=1, fill=Float32(0))
+        _fill(slot, o.int_word(0, 1), False, F32P(unsafe_from_address=Int(slot[].one.unsafe_ptr())))
         if query == SCHED_Q_LR_AT:
-            slot[].lr[0] = Float64(one[0])
+            slot[].lr[0] = Float64(slot[].one[0])
         else:
-            slot[].bits[0] = Int64(Int(bitcast[DType.uint32](one[0])))
+            slot[].bits[0] = Int64(Int(bitcast[DType.uint32](slot[].one[0])))
         return
     if query == SCHED_Q_LR_VALUES or query == SCHED_Q_LRS:
         if not o.given():
