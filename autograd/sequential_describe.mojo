@@ -525,3 +525,26 @@ def seq_unet(w: List[Float64]) raises -> SeqDesc:
         output = _add(d, "conv2d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_bool(True), _v_int(1)])
     d.layers[output].f = SEQ_UNET_OUTPUT_MARK
     return d^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# LanguageModel's layers (bindings/sequential_language_model_unpack.mojo `sequential_language_model_layers`
+# :260-290): embedding(vocab, d_model); transformer_block(n_heads, intermediate, n_kv) n_layers times, every other
+# option the block's default; lm_head(vocab, None); every layer by its method form's body. Its compile words are THE
+# LANGUAGE MODEL WORDS' (autograd/sequential_compile_admit.mojo), kept by the member.
+
+
+def seq_language_model(dims: List[Int]) raises -> SeqDesc:
+    """The decoder of the config dimensions `dims` (batch, length, d_model, n_heads, n_kv, head_dim, intermediate,
+    n_layers, vocab_size), input_shape (length,). Once per construction."""
+    var d = SeqDesc()
+    d.has_shape = True
+    d.shape.append(dims[1])
+    _ = _add(d, "embedding", [_v_int(dims[8]), _v_int(dims[2])])
+    for _ in range(dims[7]):  # driver-loop: over the decoder layers (model structure, no data)
+        _ = _add(d, "transformer_block", [
+            _v_int(dims[3]), _v_int(dims[6]), _v_int(dims[4]), _v_int(0), _v_float(10000.0), _v_none(), _v_none(),
+            _v_bool(False), _v_bool(False), _v_text("rmsnorm"), _v_float(1e-6), _v_bool(False), _v_text("swiglu"),
+            _v_bool(False), _v_bool(False), _v_none()])
+    _ = _add(d, "lm_head", [_v_int(dims[8]), _v_none()])
+    return d^

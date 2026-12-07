@@ -87,7 +87,8 @@ from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_w
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
 from autograd.sequential_describe import (
-    SeqDesc, seq_add_form, seq_append, seq_program, seq_sample_shape, seq_unet, SEQ_UNET_OUTPUT_MARK,
+    SeqDesc, seq_add_form, seq_append, seq_program, seq_sample_shape, seq_unet, seq_language_model,
+    SEQ_UNET_OUTPUT_MARK,
 )
 from autograd.sequential_admit import (
     SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D,
@@ -97,7 +98,8 @@ from autograd.sequential_compile_admit import (
     SEQ_COMPILE_WORDS, SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE,
     SEQ_C_NO_CHANGE, SEQ_C_LR, SEQ_C_F1, SEQ_C_F2, SEQ_C_EPS, SEQ_C_WD, SEQ_C_F7, SEQ_C_TOL, SEQ_C_GAMMA, SEQ_C_SCALAR,
     SEQ_C_SCHED_ARGS, SEQ_C_TRAIN, SEQ_C_LOSS_WORDS, SEQ_LOSS_CROSS_ENTROPY, SEQ_LOSS_NLL, SEQ_LOSS_BCE_WITH_LOGITS,
-    SEQ_LOSS_MULTI_MARGIN, SEQ_LOSS_TOKEN_CROSS_ENTROPY, SEQ_LOSS_CTC, SEQ_LOSS_DICE, SEQ_LOSS_DICE_CE,
+    SEQ_LOSS_MULTI_MARGIN, SEQ_LOSS_TOKEN_CROSS_ENTROPY, SEQ_LOSS_CTC, SEQ_LOSS_DICE, SEQ_LOSS_DICE_CE, SEQ_LM_FORM,
+    SEQ_LM_DIMS, SEQ_LM_WORDS,
 )
 
 comptime _NAME = "Sequential"
@@ -787,6 +789,22 @@ def _new(call: _CallP) raises:
         for k in range(SEQ_UNET_WORDS):  # small-loop(the UNet words)
             words.append(w[k])
         call[].state = _mint(seq_unet(words))
+        return
+    if kind == SEQ_LM_FORM:
+        # LanguageModel(...) (core/schema/nn_sequential.json LanguageModel, a named constructor of Sequential): THE
+        # LANGUAGE MODEL WORDS of autograd/sequential_compile_admit.mojo, the decoder's layers (`seq_language_model`)
+        # and its compile words, kept as compile keeps them
+        if call[].param_count != SEQ_LM_WORDS:
+            raise Error("member ABI: the LanguageModel form takes " + String(SEQ_LM_WORDS) + " parameters")
+        var dims = List[Int](capacity=SEQ_LM_DIMS)
+        for k in range(SEQ_LM_DIMS):  # small-loop(9 config dimensions)
+            dims.append(Int(w[1 + k]))
+        var compiled = List[Float64](capacity=SEQ_COMPILE_WORDS)
+        for k in range(SEQ_COMPILE_WORDS):  # small-loop(the compile words)
+            compiled.append(w[1 + SEQ_LM_DIMS + k])
+        call[].state = _mint(seq_language_model(dims))
+        var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        slot[].compiled = compiled^
         return
     if w[0] != 0.0:
         raise Error("member ABI: unknown Sequential member kind")

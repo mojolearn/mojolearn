@@ -25,7 +25,7 @@ Python-free; once per compile call (never inside a fit's loop). Serial by nature
 """
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT,
-    SCHEMA_VALUE_NUMBERS,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_INT, SCHEMA_VALUE_ESTIMATOR,
 )
 from core.member_schema_text import schema_word_put, schema_text_type
 from autograd.sequential_admit import seq_py_float, seq_py_truthy, seq_py_is_int, seq_py_int, seq_py_items
@@ -556,6 +556,111 @@ def sequential_compile_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValu
     try:
         var w = seq_compile_words(finals)
         for k in range(len(w)):  # small-loop(the compile words)
+            schema_word_put(words, k, w[k])
+    except error:
+        if validate:
+            raise error^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# LanguageModel (lane NN2a; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2 "named constructor LanguageModel of 63.0", grammar
+# C56): bindings/sequential_language_model_unpack.mojo `language_model_plan` :125-158 and `_lm_compile_parts`
+# :176-257, their checks in their order and words. THE LANGUAGE MODEL WORDS (the Sequential member's NEW words of the
+# LanguageModel form, sequence/sequential_member.mojo): [0] 2; [1 .. 9] the config's batch, length, d_model, n_heads,
+# n_kv, head_dim, intermediate, n_layers, vocab_size; [10 .. 41] the compile words of
+# compile(loss="token_cross_entropy", optimizer="adamw", lr, beta1, beta2, eps, weight_decay[, ignore_index]) with
+# every other option at compile's default (THE COMPILE WORDS above). The layers are autograd/sequential_describe.mojo
+# `seq_language_model`'s. `parameters=` (initial weights by registry name or one flat vector) is c_pending in the
+# schema: an array given to a constructor has no C form yet that the member reads (lane NN2a RESULT).
+comptime SEQ_LM_FORM = 2
+comptime SEQ_LM_DIMS = 9
+comptime SEQ_LM_WORDS = 1 + SEQ_LM_DIMS + SEQ_COMPILE_WORDS
+#: LanguageModelConfig's limit on the sequence length (training/byte_lm_config.mojo validate; the door's LM_MAX_LENGTH)
+comptime SEQ_LM_MAX_LENGTH = 8192
+#: LM_BYTE's config specification (lane LM2: core/schema/lm_byte.json ByteLanguageModelConfig / LanguageModelConfig):
+#: its NEW word 0 is 2.0, words 1 .. 10 batch .. vocab_size, chunked_lm_head_v2
+comptime _LM_CONFIG_KIND_WORD = 2.0
+
+
+def _sv(kind: Int, x: Float64) -> SchemaValue:
+    return SchemaValue(kind, x, String(""))
+
+
+def _st(x: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, x)
+
+
+def seq_language_model_words(o: List[SchemaValue]) raises -> List[Float64]:
+    """LanguageModel(config, parameters, lr, betas, eps, weight_decay, numeric_mode, device, ignore_index) admitted
+    (the door's `language_model_plan`, then compile's own admission of its options): THE LANGUAGE MODEL WORDS."""
+    var dims: List[Int] = [2, 32, 32, 4, 2, 8, 64, 2, 256]  # LanguageModelConfig's defaults
+    var names: List[String] = ["batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate",
+                               "n_layers", "vocab_size"]
+    ref config = o[0]
+    if config.kind != SCHEMA_VALUE_NONE:
+        if (config.kind != SCHEMA_VALUE_ESTIMATOR or len(config.nested) < 1
+                or len(config.nested[0].words) < 1 + SEQ_LM_DIMS or config.nested[0].words[0] != _LM_CONFIG_KIND_WORD):
+            raise Error("TypeError: config must be a LanguageModelConfig or None")
+        ref cw = config.nested[0].words
+        for k in range(SEQ_LM_DIMS):  # small-loop(9 config dimensions): admission, no data
+            var x = cw[1 + k]
+            if not (x >= 1.0) or Float64(Int(x)) != x:
+                raise Error("ValueError: " + names[k] + " must be an integer >= 1")
+            dims[k] = Int(x)
+    if dims[1] > SEQ_LM_MAX_LENGTH:
+        raise Error("ValueError: LanguageModel: length must be at most " + String(SEQ_LM_MAX_LENGTH))
+    if dims[2] != dims[3] * dims[5]:
+        raise Error("ValueError: LanguageModel: d_model must equal n_heads * head_dim")
+    if dims[3] % dims[4] != 0:
+        raise Error("ValueError: LanguageModel: n_heads must be a multiple of n_kv")
+    if dims[5] % 2 != 0:
+        raise Error("ValueError: LanguageModel: head_dim must be even (rotary embeddings rotate pairs)")
+    if dims[8] < 2:
+        raise Error("ValueError: LanguageModel: vocab_size must be at least 2")
+    ref betas = o[3]
+    if betas.kind != SCHEMA_VALUE_NUMBERS:
+        raise Error("ValueError: betas must be a pair of floats")
+    var pair = seq_py_items(betas)
+    if len(pair) != 2:
+        raise Error("ValueError: betas must be a pair of floats")
+    # compile's 68 options (`_lm_compile_parts`): this call's and compile's defaults, in the signature's order
+    var none = _sv(SCHEMA_VALUE_NONE, 0.0)
+    var no = _sv(SCHEMA_VALUE_BOOL, 0.0)
+    var yes = _sv(SCHEMA_VALUE_BOOL, 1.0)
+    var c: List[SchemaValue] = [
+        _st("token_cross_entropy"), _st("adamw"), o[2].copy(), none.copy(), no.copy(),
+        _sv(SCHEMA_VALUE_FLOAT, pair[0]), _sv(SCHEMA_VALUE_FLOAT, pair[1]), o[4].copy(), o[5].copy(), _st("constant"),
+        _sv(SCHEMA_VALUE_INT, 1.0), none.copy(), _sv(SCHEMA_VALUE_FLOAT, 1.0), _sv(SCHEMA_VALUE_FLOAT, 1e-4),
+        _sv(SCHEMA_VALUE_INT, 0.0), _st("mean"), _sv(SCHEMA_VALUE_FLOAT, 1.0), _sv(SCHEMA_VALUE_FLOAT, 1.0),
+        _sv(SCHEMA_VALUE_INT, 0.0), no.copy(),
+        _sv(SCHEMA_VALUE_FLOAT, 0.99), no.copy(), _sv(SCHEMA_VALUE_FLOAT, 0.0), _sv(SCHEMA_VALUE_FLOAT, 0.0),
+        none.copy(), no.copy(), no.copy(), none.copy(), none.copy(), _sv(SCHEMA_VALUE_FLOAT, 0.0), none.copy(),
+        _sv(SCHEMA_VALUE_INT, 1.0), _sv(SCHEMA_VALUE_INT, 0.0), none.copy(), _sv(SCHEMA_VALUE_FLOAT, 0.3), _st("cos"),
+        _sv(SCHEMA_VALUE_FLOAT, 25.0), _sv(SCHEMA_VALUE_FLOAT, 1e4), no.copy(), none.copy(), _sv(SCHEMA_VALUE_INT, 10.0),
+        _sv(SCHEMA_VALUE_FLOAT, 1e-4), _sv(SCHEMA_VALUE_INT, 0.0), _sv(SCHEMA_VALUE_FLOAT, 0.0), yes.copy(),
+        none.copy(), none.copy(),
+        _sv(SCHEMA_VALUE_FLOAT, 1.0 / 3.0), _sv(SCHEMA_VALUE_FLOAT, 1.0), _sv(SCHEMA_VALUE_INT, 5.0),
+        _sv(SCHEMA_VALUE_FLOAT, 1.0), none.copy(), none.copy(), _sv(SCHEMA_VALUE_INT, 2000.0), none.copy(),
+        _st("triangular"), none.copy(), _st("cycle"), _sv(SCHEMA_VALUE_FLOAT, 4e-3), no.copy(),
+        _sv(SCHEMA_VALUE_FLOAT, 0.9), none.copy(), _sv(SCHEMA_VALUE_INT, 1.0), yes.copy(), no.copy(),
+        _sv(SCHEMA_VALUE_FLOAT, 1.0), o[8].copy(), _sv(SCHEMA_VALUE_INT, 1.0),
+    ]
+    var compiled = seq_compile_words(c)
+    var w = List[Float64](capacity=SEQ_LM_WORDS)
+    w.append(Float64(SEQ_LM_FORM))
+    for k in range(SEQ_LM_DIMS):  # small-loop(9 config dimensions)
+        w.append(Float64(dims[k]))
+    for k in range(len(compiled)):  # small-loop(the compile words)
+        w.append(compiled[k])
+    return w^
+
+
+def sequential_language_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                                   validate: Bool) raises:
+    """LanguageModel's admission and NEW words (above), on its first parameter. Once per construction."""
+    try:
+        var w = seq_language_model_words(finals)
+        for k in range(len(w)):  # small-loop(the language model's words)
             schema_word_put(words, k, w[k])
     except error:
         if validate:
