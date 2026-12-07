@@ -29,7 +29,8 @@ MEMBER_OP_NEW parameters (Float64 words, 9):
       driver as given, never 'auto'; lane typed-core-L5, wave 4g), 0 = [7] < 0 is 'auto' (every existing caller)
   [4] solver: 0 covariance ('auto', 'covariance_eigh', 'jacobi'), 1 'full', 2 'randomized', 3 'auto' named
       (lane typed-core-L5, wave 4d: a dense X fits it as 0; a CSR X takes the sparse rule's 'auto',
-      `pca_csr_plan`); every existing caller sends 0 for 'auto'
+      `pca_csr_plan`); the Python door's CSR fit and, since lane sparse2, the C library (core/schema/decomposition.json
+      spells 'auto' 3) send 3 for 'auto'; a dense fit reads 3 as 0
   [5] whiten (PCA): 0 / 1
   [6] n_oversamples (randomized)
   [7] power iterations (randomized; PCA iterated_power, TruncatedSVD n_iter): -1 'auto'
