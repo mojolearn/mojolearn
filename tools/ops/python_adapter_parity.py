@@ -528,6 +528,29 @@ class Source:
                         return candidate.as_posix()
         return None
 
+    def deprecated_alias(self, name):
+        """(rel path, node) of the class a DEPRECATED alias stands for: a module of the package whose module-level
+        `_DEPRECATED_ALIASES = {"Name": "Target"}` table its `__getattr__` serves (bindings/mojolearn/tokenizer.py:
+        GPT2Tokenizer -> BpeTokenizer, which bindings/mojolearn/__init__.py:632 forwards), compared as the target's
+        def. Lane parity29: the generator reads that table already (gen_member_schema, the pure alias's check); this
+        tool did not, so the row was "definition not read". Only modules whose text names the table are parsed."""
+        for path in sorted(PKG.glob("*.py")):
+            try:
+                if "_DEPRECATED_ALIASES" not in path.read_text():
+                    continue
+            except OSError:
+                continue
+            rel = path.name
+            tree = self.tree(rel)
+            for node in (tree.body if tree is not None else ()):
+                if (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                        and node.targets[0].id == "_DEPRECATED_ALIASES"):
+                    found = _literal_or_none(node.value)
+                    target = found.get(name) if isinstance(found, dict) else None
+                    if isinstance(target, str) and target != name:
+                        return self.resolve(rel, target)
+        return None
+
     def lazy(self, name):
         """(rel path, node) of a public name bindings/mojolearn/__init__.py lists in `_LAZY_NAMES` as living in
         '.<module>' (an `._expansion_*` door module or a public submodule): lane wire-gen (lack-b W7e), so a "?" row
@@ -996,6 +1019,9 @@ def describe(rows, manifest, source, lanes):
             if located is None:
                 # lane wire-gen (lack-b W7e): a name the package imports lazily (`_LAZY_NAMES`, '.<module>')
                 located = source.lazy(name.rsplit(".", 1)[-1])
+            if located is None and kind in CLASS_KINDS:
+                # lane parity29: a deprecated alias a module's `_DEPRECATED_ALIASES` table serves (GPT2Tokenizer)
+                located = source.deprecated_alias(name.rsplit(".", 1)[-1])
             if located is not None:
                 path, node = located
         is_class = isinstance(node, ast.ClassDef) and kind in CLASS_KINDS + ("?",)
