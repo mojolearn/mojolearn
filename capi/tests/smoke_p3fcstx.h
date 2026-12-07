@@ -774,17 +774,23 @@ static void fx_hw_case(void) {
     EXPECT_TEXT("TypeError: mojolearn ExponentialSmoothing: ts_num must be int");
 }
 
-/* ------------------------------------------------------------------ the two refused by name */
+/* ------------------------------------------------------------------ the two once refused by name, now served */
 
+/* lane sfix-ts: AutoARIMA (lane P3-N-AUTOARIMA, FORECAST_X kind 7) and ProphetForecaster (lane P3-N-PROPHET, kind 8)
+ * are SERVED since pass3-b2 (their schema entries carry no c_pending; smoke_p3autoarima.h and smoke_p3prophet.h test
+ * them whole): the refusal by name this part expected is gone, so both construct in the family and free */
 static void fx_pending_case(void) {
     static double endog[FX_P];
     for (int t = 0; t < FX_P; t++) endog[t] = 1.0 + 0.1 * t;
     int64_t family = -1, state = 0;
-    REFUSED(fx_new_endog("AutoARIMA", endog, FX_P, 0, 0, NULL, NULL, NULL, NULL, NULL, &family, &state), "AutoARIMA");
-    fx_expect_prefix("NotImplementedError: mojolearn core C API: AutoARIMA is not served yet (owed: ");
-    REFUSED(mojolearn_estimator_new_named("ProphetForecaster", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
-            "ProphetForecaster");
-    fx_expect_prefix("NotImplementedError: mojolearn core C API: ProphetForecaster is not served yet (owed: ");
+    OK(fx_new_endog("AutoARIMA", endog, 1, FX_P, 0, NULL, NULL, NULL, NULL, NULL, &family, &state));  /* 1 x FX_P */
+    CHECK(family == MOJOLEARN_FAMILY_FORECAST_X, "AutoARIMA family %lld", (long long)family);
+    OK(mojolearn_member_free(family, state));
+    family = -1;
+    state = 0;
+    OK(mojolearn_estimator_new_named("ProphetForecaster", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    CHECK(family == MOJOLEARN_FAMILY_FORECAST_X, "ProphetForecaster family %lld", (long long)family);
+    OK(mojolearn_member_free(family, state));
 }
 
 static void smoke_p3fcstx(void) {
