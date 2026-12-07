@@ -1,0 +1,12 @@
+diff --git a/decomposition/host/pca_full_oracle.mojo b/decomposition/host/pca_full_oracle.mojo
+--- a/decomposition/host/pca_full_oracle.mojo
++++ b/decomposition/host/pca_full_oracle.mojo
+@@ -198,7 +198,7 @@
+                 var tail = _qr_fold(dot_partials, PCA_ORACLE_HOST_SABOTAGE)
+                 var ajc = ftz(a[(rb + j) * n + c])
+                 var total = ftz(ajc + tail)
+-                var td = ftz(tau * total)
++                var td = ftz(tau * ftz(total + tail))  # SABOTAGE faults-linalg-qr-r-tail-cpu (lane faults, 2026-12-06): the reflector's dot counts the column tail twice, so host_qr_factor's R and every value built on it move, CPU column
+                 a[(rb + j) * n + c] = ftz(ajc - td)
+                 for i4 in range(j + 1, ms):
+                     var w2 = ftz(a[(rb + i4) * n + j])
