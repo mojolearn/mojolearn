@@ -18,7 +18,7 @@
  *              csr_pca_check.mojo's tolerance of the dense transform (1e-4 relative here, a different fold order:
  *              C_LIBRARY_SPARSE_INPUT.md 4)
  *   nb host    MultinomialNB on the CPU column densifies (core/naive_bayes_member.mojo:158-169: the host image has no
- *              CSR entry): feature_log_prob_ is the dense fit's bits
+ *              CSR entry): feature_log_prob_ is the dense fit's bits, checked in `identical` mode only (lane sparse2)
  *   refuse     KMeans (no sparse rule) refuses in scikit-learn's words (bindings/admitted_input_unpack.mojo:591)
  *   structure  a CSR column outside the shape is refused in core/csr_structure_check.mojo's words
  *
@@ -232,8 +232,17 @@ static void spx_nb_refuse_case(void) {
     spx_attr("MultinomialNB", s1, "feature_log_prob_", a, 2 * SPX_D);
     spx_attr("MultinomialNB", s2, "feature_log_prob_", b, 2 * SPX_D);
     /* the CPU column densifies (the same bits); a device column's CSR route is the dense program's words for integer
-       counts below 2^24 (x_prep/fastnb_csr.mojo:50-65): the same bits on every column for this fixture */
-    CHECK(memcmp(a, b, sizeof a) == 0, "MultinomialNB: the sparse fit is not the dense fit's bits");
+       counts below 2^24 (x_prep/fastnb_csr.mojo:50-65): the same bits on every column for this fixture, in
+       `identical` mode only (lane sparse2: x_prep/fastnb_csr.mojo:27-30 promises nothing for `fast`, whose reduction
+       order is free; the check reads the fit's own mode, numeric_mode_, and is skipped in `fast`) */
+    char mode[32];
+    memset(mode, 0, sizeof mode);
+    int64_t mr = 0, mc = 0, mt = -1;
+    OK(mojolearn_estimator_attribute("MultinomialNB", s2, "numeric_mode_", mode, (int64_t)sizeof mode, -1, &mr, &mc,
+                                     &mt));
+    if (!strcmp(mode, "identical")) {
+        CHECK(memcmp(a, b, sizeof a) == 0, "MultinomialNB (identical): the sparse fit is not the dense fit's bits");
+    }
     OK(mojolearn_member_free(f1, s1));
     OK(mojolearn_member_free(f2, s2));
     /* KMeans has no sparse rule: scikit-learn's words with the class name */
