@@ -76,8 +76,9 @@ DTYPE_BF16, DTYPE_U32, DTYPE_I8, DTYPE_C64, DTYPE_C128 = 7, 9, 10, 11, 12
 DTYPE_ESTIMATOR, DTYPE_NONE, DTYPE_DATETIME_NS = 13, 14, 15
 #: the C API version this hand-written runtime speaks (capi/mojolearn_core.h MOJOLEARN_CORE_ABI_VERSION): it declares
 #: the ABI 11 entries (mojolearn_estimator_class) and words (the LENT flag, the new dtypes), so a package generated
-#: from an older manifest or a library of another version is refused at import, in words
-RUNTIME_ABI = 11
+#: from an older manifest or a library of another version is refused at import, in words. ABI 12 (lane CORE-VERIFY):
+#: the core verify's entries (mojolearn_verify_run / _coverage, read by the generated `verify()`)
+RUNTIME_ABI = 12
 LAYOUT_COLUMN_MAJOR = 256
 LAYOUT_SPARSE = 1024
 SPARSE_CSR, SPARSE_CSC, SPARSE_COO = 1, 2, 3
@@ -278,6 +279,9 @@ _SIGNATURES = {
     "mojolearn_result_get": (_I, _S, _V, _I, _I, _PI, _PI, _PI),
     "mojolearn_result_shape": (_I, _S, _PI, _PI),
     "mojolearn_result_free": (_I,),
+    # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
+    "mojolearn_verify_run": (_I, _I, _PI),
+    "mojolearn_verify_coverage": (_PI,),
 }
 
 
@@ -375,6 +379,8 @@ _result_shape = _C["mojolearn_result_shape"]
 _result_free = _C["mojolearn_result_free"]
 _result_notice = _C["mojolearn_result_notice"]
 _estimator_model_format = _C["mojolearn_estimator_model_format"]
+_verify_run = _C["mojolearn_verify_run"]
+_verify_coverage = _C["mojolearn_verify_coverage"]
 
 
 def _check_library():
@@ -3666,6 +3672,23 @@ def _result_names(result):
         if name not in _RESERVED_FIELDS:
             names.append(name)
     return names
+
+
+def _verify_columns(coverage, flags, fields):
+    """THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL, `flags`)
+    or, with `coverage`, mojolearn_verify_coverage; the RESULT's `fields` (the manifest's "verify_report" /
+    "verify_coverage" names, passed by the generated `verify()`) read once each into {name: list}, the RESULT freed.
+    Under the process-wide lock: the verify makes, fits and frees states of kinds without MOJOLEARN_GIL_FREE and calls
+    functions (capi/mojolearn_core.h THREADS). The core compares and hashes; this reads."""
+    result = c_int64(0)
+    with _PROCESS_LOCK:
+        rc = _verify_coverage(byref(result)) if coverage else _verify_run(-1, flags, byref(result))
+    if rc:
+        _raise("verify_coverage" if coverage else "verify_run", rc)
+    try:
+        return {name: list(_result_field(result.value, name)) for name in fields}
+    finally:
+        _result_free(result.value)
 
 
 def _result_int64s(result, key):
