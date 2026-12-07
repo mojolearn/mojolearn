@@ -828,6 +828,13 @@ def describe(rows, manifest, source, lanes):
                 # lane wire-gen (C56): the class's named constructors whose own entries are offered (classmethods)
                 if offered_e:
                     new_methods |= constructors_of.get(e["name"], set())
+                    # lane wire-gen2 (nn-graph W5; not leniency: the generated class defines these names): a property
+                    # whose assignment is an offered method (GCNConv.cached) and the attributes an offered method's
+                    # assignment sets (MoEBlock.router)
+                    for m in offered_e["offered_methods"]:
+                        if m.get("python_property_setter"):
+                            new_attrs.add(m["python_property_setter"])
+                        new_attrs |= set(m.get("python_attribute_setters") or ())
                 # a member the manifest has and the adapter does not offer carries the offer rule's reason
                 why_of = {m: w for m, w in reasons.get(stand_in or est, []) if m is not None}
 
