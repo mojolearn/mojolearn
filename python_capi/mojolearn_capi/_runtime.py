@@ -1812,6 +1812,25 @@ def _given_value(kw, name):
     return None
 
 
+def _keyword_array_block(slot, kw):
+    """lane parity29: a non-fit method's keyword ARRAYS (`slot.array_kw`: Sequential.predict's lengths, graph,
+    graph_weight) taken out of its given keywords (`_given`'s (key bytes, value, vtype)) into mojolearn_member_call_named's
+    array block under their names (the core matches the names to the declared order, `_array_block`); None not sent.
+    Returns (the other keywords, (n, keys, arrays, ranks, shapes, dtypes, keep)). Once per call, over the call's few
+    keywords; the arrays are passed by pointer in their own dtype (the core casts once)."""
+    pairs, rest = [], []
+    for key_b, v, vtype in kw:
+        key = key_b.decode("utf-8") if isinstance(key_b, bytes) else key_b
+        if key not in slot.array_kw:
+            rest.append((key_b, v, vtype))
+        elif v is not None:
+            pairs.append((key, v))
+    specs = tuple((key, 0, (), False, False) for key, _ in pairs)
+    na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
+    akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
+    return rest, (na, akeys, aaddr, aranks, ashapes, adtypes, (akeep, akeys))
+
+
 def _rebuild_from_state(cls, params, state):
     """Pickling of a class with no model file (nn2b2: an optimizer, a schedule): a new object of `cls` from its
     get_params(), then its state_dict() loaded back."""
@@ -3360,6 +3379,11 @@ class _Estimator:
             return self._sparse_call(slot, X, kw)
         x = self._call_x(slot, X)
         ya = self._call_y(slot, y)
+        block = None
+        if slot.array_kw and kw and any(_given_value(kw, k) is not None for k in slot.array_kw):
+            # lane parity29: a rows method's keyword ARRAYS (Sequential.predict's lengths, graph) go in the call's
+            # array block by name beside X; the other keywords stay named values
+            kw, block = _keyword_array_block(slot, kw)
         named = _keywords(kw)
         if inputs:
             named = _with_inputs(named, inputs)
@@ -3367,7 +3391,7 @@ class _Estimator:
             wa = _NO_IN if w is None else _weights_in(w)
             value = c_double(0.0)
             with d["_lock"]:
-                self._call(slot, self._live(), x, ya, wa, named, None, 0, 0, 0, byref(value))
+                self._call(slot, self._live(), x, ya, wa, named, None, 0, 0, 0, byref(value), block=block)
             return value.value
         text_labels = d["_labels"] == LABELS_TEXT and slot.role == _ROLE["class_codes"]
         with d["_lock"]:
@@ -3399,7 +3423,7 @@ class _Estimator:
                 out, dst = _empty(code, (rows, x.steps, cols // x.steps))
             else:
                 out, dst = _empty(code, (rows,) if vector else (rows, cols))
-            self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, vector)
+            self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, vector, block=block)
         if text_labels:
             return self._map_classes(out)
         return out
@@ -3893,18 +3917,20 @@ class _Estimator:
             out.append(dict(pairs))
         return out
 
-    def _call(self, slot, h, x, ya, wa, named, dst, rows, cols, code, value, vector=False):
+    def _call(self, slot, h, x, ya, wa, named, dst, rows, cols, code, value, vector=False, block=None):
         """mojolearn_member_call, or mojolearn_member_call_named when a keyword is given (the core checks it and
-        refuses an unknown one in Python's words). Called under the estimator's lock."""
+        refuses an unknown one in Python's words). Called under the estimator's lock. `block` (lane parity29): the
+        call's keyword arrays, `_keyword_array_block`'s (n, keys, arrays, ranks, shapes, dtypes, keep), or None."""
         family = self.__dict__["_family"]
-        if named is None:
+        na, akeys, aaddr, aranks, ashapes, adtypes = (0, None, None, None, None, None) if block is None else block[:6]
+        if named is None and block is None:
             rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
                               ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code,
                               slot.flags | (x.steps << X_STEPS_SHIFT), value)
             if rc:
                 _raise("call", rc)
             return
-        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (_EMPTY if named is None else named).c()
         result = c_int64(0)
         if dst is None:
             n_dst, dsts, ranks, shapes, dtypes, keep2 = 0, None, None, None, None, None
@@ -3917,8 +3943,9 @@ class _Estimator:
             keep2 = (shape, dst_arr, shape_arr)
         rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
-                                handles, 0, None, None, None, None, None, n_dst, dsts, ranks, shapes, dtypes,
+                                handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
                                 slot.flags | (x.steps << X_STEPS_SHIFT), value, byref(result))
+        del block  # (the arrays' words were read through the block's pointers during the call)
         # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
         # mojolearn_core_last_error ... before that thread's next call that may refuse")
         text = _text_of_error("call_named", rc) if rc else None

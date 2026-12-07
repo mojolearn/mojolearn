@@ -353,9 +353,21 @@ def fit_keyword_arrays(m):
     connectivity): the declared arrays of a FIT that takes X are keyword ARRAYS of the ordinary fit (keyword-only,
     None not given, sent in the array block by `_fit_keyword_arrays`: a SciPy sparse matrix as its descriptor), never
     the fit's data. [] for any other method."""
-    if m["op"] not in ("FIT", "PARTIAL_FIT") or is_admit(m) or not any(i["name"] == "X" for i in m["inputs"]):
+    if is_admit(m) or not any(i["name"] == "X" for i in m["inputs"]):
         return []
-    return [a["name"] for a in m.get("arrays") or ()]
+    if m["op"] in ("FIT", "PARTIAL_FIT"):
+        return [a["name"] for a in m.get("arrays") or ()]
+    # lane parity29: a ROWS method that takes X and declares plain arrays (Sequential.predict(X, lengths=None,
+    # dtype='float32', graph=None), predict_proba) has them as its keyword ARRAYS too: `_apply` sends them in
+    # mojolearn_member_call_named's array block beside X with the one dst (capi/mojolearn_core_capi.mojo: a method that
+    # declares a block reads it, `_array_block` matching the caller's names to the declared order). The block rule
+    # refused both ("an array block beside the inputs X: the runtime passes one or the other")
+    arrays = m.get("arrays") or ()
+    if m["op"] in ("PREDICT", "PREDICT_PROBA", "DECISION", "TRANSFORM") and (m.get("output") or {}).get(
+            "form") == "rows" and arrays and not m.get("arrays_named") and not m.get("named") \
+            and not any(a.get("variadic") or a.get("held") for a in arrays):
+        return [a["name"] for a in arrays]
+    return []
 
 
 def method_form(m):
@@ -1171,7 +1183,9 @@ def method_lines(e, m):
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order and p["name"] not in tuple_items]
     # (parity-nn W-NN22: a fit keyword array the positional order lists, the recurrent fit(X, y, lengths, ...), was
     # rendered `name=None` in its place above; the others are keyword-only)
-    fit_arrays_kw = [a for a in fit_keyword_arrays(m) if a not in order]
+    # (lane parity29: an array laid out from a tuple argument, python_tuple_keyword's items (Sequential's
+    # graph=(edge_index, edge_weight)), is no argument of its own)
+    fit_arrays_kw = [a for a in fit_keyword_arrays(m) if a not in order and a not in tuple_items]
     if kwonly or late_inputs or fit_arrays_kw:
         args.append("*")
         # (lane adapt2: a fit's keyword arrays, None not given)
