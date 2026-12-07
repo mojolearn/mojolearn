@@ -249,6 +249,150 @@ static void p1b_queries(void) {
     OK(mojolearn_member_free(fn, nn));
 }
 
+/* lane p1b2: ReferenceShardedNeighbors' reference blocks (3 blocks of 2 fitted rows, query blocks of 4 rows): its
+   predict and kneighbors equal the KNeighborsClassifier's own (the blocks' candidates merged, the estimator's vote) */
+static void p1b_reference(void) {
+    static const float YC[P1BN] = {0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f};
+    const char *keys[2] = {"n_neighbors", "algorithm"};
+    int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
+    double num[2] = {2, 0};
+    int64_t ints[2] = {2, 0};
+    const char *texts[2] = {NULL, "brute"};
+    int64_t fk = 0, knn = 0;
+    OK(mojolearn_estimator_new_named("KNeighborsClassifier", 2, keys, kinds, num, ints, texts, NULL, &fk, &knn));
+    p1b_fit(fk, knn, YC);
+    const char *hkeys[4] = {"estimator", "devices", "reference_rows_per_shard", "query_rows_per_shard"};
+    int64_t hkinds[4] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double hnum[4] = {0, 0, 2, 4};
+    int64_t hint[4] = {knn, 1, 2, 4};
+    const double *htup[4] = {NULL, P1B_DEVICES, NULL, NULL};
+    int64_t hf = 0, holder = 0;
+    OK(mojolearn_estimator_new_with_handles("ReferenceShardedNeighbors", 4, hkeys, hkinds, hnum, hint, NULL, htup, NULL,
+                                            &hf, &holder));
+    float p0[P1BN], p1[P1BN];
+    OK(mojolearn_member_call(fk, knn, MOJOLEARN_OP_PREDICT, P1B_X, P1BN, P1BD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                             MOJOLEARN_DTYPE_F32, p0, P1BN, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    OK(mojolearn_member_call(hf, holder, MOJOLEARN_OP_PREDICT, P1B_X, P1BN, P1BD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                             NULL, 0, MOJOLEARN_DTYPE_F32, p1, P1BN, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    CHECK(memcmp(p0, p1, sizeof p0) == 0, "ReferenceShardedNeighbors.predict differs from KNeighborsClassifier.predict");
+    float d0[P1BN * 2], d1[P1BN * 2];
+    int64_t i0[P1BN * 2], i1[P1BN * 2];
+    int64_t dranks[2] = {2, 2};
+    int64_t dshape[2] = {P1BN, 2};
+    const int64_t *dshapes[2] = {dshape, dshape};
+    int64_t ddtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_I64};
+    void *dsts0[2] = {d0, i0};
+    void *dsts1[2] = {d1, i1};
+    OK(mojolearn_member_call_named(fk, knn, MOJOLEARN_OP_PREDICT, P1B_X, P1BN, P1BD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                                   NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                   NULL, 2, dsts0, dranks, dshapes, ddtypes, 1 + 1, NULL, NULL));
+    OK(mojolearn_member_call_named(hf, holder, MOJOLEARN_OP_PREDICT, P1B_X, P1BN, P1BD, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                   0, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                   NULL, 2, dsts1, dranks, dshapes, ddtypes, 1 + 1, NULL, NULL));
+    CHECK(memcmp(d0, d1, sizeof d0) == 0 && memcmp(i0, i1, sizeof i0) == 0,
+          "ReferenceShardedNeighbors.kneighbors differs from KNeighborsClassifier.kneighbors");
+    OK(mojolearn_member_free(hf, holder));
+    OK(mojolearn_member_free(fk, knn));
+}
+
+/* lane p1b2: radius_neighbors through ParallelQueries (blocks of 2 query rows, joined) equals the estimator's own CSR */
+static void p1b_radius(void) {
+    const char *keys[1] = {"radius"};
+    int64_t kinds[1] = {MOJOLEARN_VALUE_FLOAT};
+    double num[1] = {3.0};
+    int64_t ints[1] = {0};
+    int64_t fr = 0, rn = 0;
+    OK(mojolearn_estimator_new_named("RadiusNeighbors", 1, keys, kinds, num, ints, NULL, NULL, &fr, &rn));
+    p1b_fit(fr, rn, NULL);
+    int64_t r0 = 0, r1 = 0;
+    OK(mojolearn_member_call_named(fr, rn, MOJOLEARN_OP_PREDICT, P1B_X, P1BN, P1BD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                                   NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                   NULL, 0, NULL, NULL, NULL, NULL, 8 + 1, NULL, &r0));
+    const char *hkeys[3] = {"estimator", "devices", "rows_per_shard"};
+    int64_t hkinds[3] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_INT};
+    double hnum[3] = {0, 0, 2};
+    int64_t hint[3] = {rn, 1, 2};
+    const double *htup[3] = {NULL, P1B_DEVICES, NULL};
+    int64_t hf = 0, holder = 0;
+    OK(mojolearn_estimator_new_with_handles("ParallelQueries", 3, hkeys, hkinds, hnum, hint, NULL, htup, NULL, &hf,
+                                            &holder));
+    const char *qkeys[1] = {"method"};
+    int64_t qkinds[1] = {MOJOLEARN_VALUE_TEXT};
+    double qnum[1] = {0};
+    int64_t qint[1] = {0};
+    const char *qtexts[1] = {"radius_neighbors"};
+    OK(mojolearn_member_call_named(hf, holder, MOJOLEARN_OP_PREDICT, P1B_X, P1BN, P1BD, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                   0, NULL, 0, 0, 1, qkeys, qkinds, qnum, qint, qtexts, NULL, NULL, 0, NULL, NULL, NULL,
+                                   NULL, NULL, 0, NULL, NULL, NULL, NULL, 1 + 1, NULL, &r1));
+    int32_t p0[P1BN + 1], p1[P1BN + 1];
+    int64_t rows = 0, cols = 0, dtype = -1;
+    OK(mojolearn_result_get(r0, "indptr", p0, sizeof p0, MOJOLEARN_DTYPE_I32, &rows, &cols, &dtype));
+    OK(mojolearn_result_get(r1, "indptr", p1, sizeof p1, MOJOLEARN_DTYPE_I32, &rows, &cols, &dtype));
+    CHECK(memcmp(p0, p1, sizeof p0) == 0, "ParallelQueries radius_neighbors' row starts differ from the estimator's");
+    int64_t e0[P1BN * P1BN], e1[P1BN * P1BN];
+    int64_t n0 = 0, n1 = 0;
+    OK(mojolearn_result_get(r0, "indices", e0, sizeof e0, MOJOLEARN_DTYPE_I64, &n0, &cols, &dtype));
+    OK(mojolearn_result_get(r1, "indices", e1, sizeof e1, MOJOLEARN_DTYPE_I64, &n1, &cols, &dtype));
+    CHECK(p0[P1BN] <= P1BN * P1BN && memcmp(e0, e1, sizeof(int64_t) * (size_t)p0[P1BN]) == 0,
+          "ParallelQueries radius_neighbors' indices differ from the estimator's");
+    OK(mojolearn_result_free(r0));
+    OK(mojolearn_result_free(r1));
+    OK(mojolearn_member_free(hf, holder));
+    OK(mojolearn_member_free(fr, rn));
+}
+
+/* lane p1b2: fit_gaussian_process_classifier over three classes (class ranges, joined) equals a plain fit (digest) */
+static void p1b_gpc(void) {
+    static const float Y3[P1BN] = {0.0f, 1.0f, 2.0f, 0.0f, 1.0f, 2.0f};
+    int64_t fa = 0, fb = 0;
+    int64_t a = p1b_new("GaussianProcessClassifier", 0, NULL, NULL, &fa);
+    int64_t b = p1b_new("GaussianProcessClassifier", 0, NULL, NULL, &fb);
+    double handle[1] = {0};
+    OK(p1b_call("parallel_gaussian_process.fit_gaussian_process_classifier", a, Y3, NULL, 0, handle, 1, NULL));
+    p1b_fit(fb, b, Y3);
+    char ha[80], hb[80];
+    int64_t la = 0, lb = 0;
+    OK(mojolearn_member_digest(fa, a, ha, sizeof ha, &la));
+    OK(mojolearn_member_digest(fb, b, hb, sizeof hb, &lb));
+    CHECK(la == lb && memcmp(ha, hb, (size_t)la) == 0,
+          "fit_gaussian_process_classifier (class ranges) differs from a plain fit: %s vs %s", ha, hb);
+    OK(mojolearn_member_free(fa, a));
+    OK(mojolearn_member_free(fb, b));
+}
+
+/* lane p1b2: cross_val_score with scoring='r2' (misc-a's fold scoring per fold) on a line: both folds 1 */
+static void p1b_cv_scoring(void) {
+    static const float X[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+    static const float Y[8] = {1, 3, 5, 7, 9, 11, 13, 15};
+    int64_t fam = 0;
+    int64_t lr = p1b_new("LinearRegression", 0, NULL, NULL, &fam);
+    const char *keys[4] = {"estimator", "devices", "cv", "scoring"};
+    int64_t kinds[4] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
+    double numbers[4] = {0, 0, 2, 0};
+    int64_t integers[4] = {lr, 1, 2, 0};
+    const char *texts[4] = {NULL, NULL, NULL, "r2"};
+    const double *tuples[4] = {NULL, P1B_DEVICES, NULL, NULL};
+    const char *akeys[2] = {"X", "y"};
+    const void *arrays[2] = {X, Y};
+    int64_t ranks[2] = {2, 1};
+    int64_t xshape[2] = {8, 1};
+    int64_t yshape[1] = {8};
+    const int64_t *shapes[2] = {xshape, yshape};
+    int64_t dtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32};
+    int64_t result = 0;
+    OK(mojolearn_function_call(p1b_fn("parallel_model_selection.cross_val_score"), 4, keys, kinds, numbers, integers,
+                               texts, tuples, NULL, 2, akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL,
+                               NULL, 0, &result));
+    double scores[2] = {-9, -9};
+    int64_t rows = 0, cols = 0, dtype = -1;
+    OK(mojolearn_result_get(result, "scores", scores, sizeof scores, MOJOLEARN_DTYPE_F64, &rows, &cols, &dtype));
+    CHECK(rows == 2 && fabs(scores[0] - 1.0) <= 1e-4 && fabs(scores[1] - 1.0) <= 1e-4,
+          "cross_val_score(LinearRegression, cv=2, scoring='r2') on a line: %lld scores [%g, %g], want [1, 1]",
+          (long long)rows, scores[0], scores[1]);
+    OK(mojolearn_result_free(result));
+    OK(mojolearn_member_free(fam, lr));
+}
+
 static void smoke_p1b(void) {
     int64_t device = -1;
     OK(mojolearn_core_column(&device, NULL, NULL));
@@ -257,6 +401,11 @@ static void smoke_p1b(void) {
     p1b_cooperative(device == MOJOLEARN_DEVICE_CPU);
     p1b_cross_val_score();
     p1b_queries();
+    p1b_queries();  /* lane p1b2: the second query reuses the device's twin of the fit (THE TWIN CACHE) */
+    p1b_reference();
+    p1b_radius();
+    p1b_gpc();
+    p1b_cv_scoring();
     printf("capi_smoke: p1b ok (the multi-GPU functions and holders, devices=(0,))\n");
 }
 
