@@ -130,8 +130,7 @@ comptime Q_STEP_DEVICE = 11       # step_device(grads=None, max_norm=None)
 comptime Q_SET_LR = 12            # opt.lr = value
 comptime Q_SET_SCHEDULE = 13      # opt.lr_schedule = schedule | None (and `del`)
 comptime Q_SET_T = 14             # opt.t = value (the sequence optimizers' step word)
-comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays
-comptime Q_GET_PARAMS = 16        # get_params(deep=True): the construction values (the record answers them)
+comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays (finals [0] which: 1 / 2; 0 state)
 
 # ---- export blocks (attributes)
 comptime B_T = MEMBER_BLOCK_FAMILY             # t (int64)
@@ -1708,10 +1707,9 @@ def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if query == Q_SET_LR:
         # `opt.lr = x` (read at every step, as Python's)
         slot[].lr = v.real(0, "lr")
-        if _torch(slot[].kind):
-            for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (an ungrouped optimizer has one)
-                if not slot[].grouped:
-                    slot[].groups[gi].hyper.lr = slot[].lr
+        if _torch(slot[].kind) and not slot[].grouped:
+            slot[].groups[0].hyper.lr = slot[].lr
+            slot[].base.lr = slot[].lr
         return
     if query == Q_SET_SCHEDULE:
         # `opt.lr_schedule = schedule | None` (seq_schedule_attach; read once here, never per step)
@@ -1797,8 +1795,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].w_f64[0] = slot[].lr
         call[].dst = MemberMatrix(Int(slot[].w_f64.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == B_LR_USED or block == B_TOTAL_NORM or block == B_CLIP_COEF:
-        slot[].w_f64[0] = slot[].lr_used if block == B_LR_USED else (
+        var x = slot[].lr_used if block == B_LR_USED else (
             slot[].total_norm if block == B_TOTAL_NORM else slot[].clip_coef)
+        # None is -1 (the attribute's "none_negative": the three are never negative when set)
+        slot[].w_f64[0] = -1.0 if _is_nan(x) else x
         call[].dst = MemberMatrix(Int(slot[].w_f64.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == B_PACKED:
         slot[].w_i64[0] = Int64(slot[].packed)
