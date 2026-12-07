@@ -422,6 +422,21 @@ static void p3sv_cox(void) {
         p3sv_close("log_likelihood_null_", c.name, &ll0, 1, c.out[3], c.out_count[3], c.out_rtol[3], c.out_atol[3]);
         double cindex = p3sv_scalar(est, state, "concordance_index_");
         p3sv_close("concordance_index_", c.name, &cindex, 1, c.out[4], c.out_count[4], c.out_rtol[4], c.out_atol[4]);
+        if (robust || has_cluster || has_strata) {
+            /* lane SFIX-BIO DIAGNOSTIC (b2 run: the robust / cluster standard errors and the stratified concordance
+               differed from lifelines while params_, log_likelihood_ and every naive case matched; the same RUN
+               (survival/run.mojo cox_fit_host) passes these cases in checks/native_tests/oracle_survival.mojo, so the
+               member's inputs are the suspects): what the fitted state says it ran */
+            int64_t vn = 0;
+            double *vm = p3sv_attr(est, state, "variance_matrix_", &vn);
+            printf("capi_smoke: p3surv DIAG %s: robust_ %g iterations_ %g converged_ %g n_events_ %g n_samples_ %g "
+                   "naive se[0] %.17g se[0] %.17g fixture se[0] %.17g concordance %.17g fixture %.17g\n", c.name,
+                   p3sv_scalar(est, state, "robust_"), p3sv_scalar(est, state, "iterations_"),
+                   p3sv_scalar(est, state, "converged_"), p3sv_scalar(est, state, "n_events_"),
+                   p3sv_scalar(est, state, "n_samples_"), (vm != NULL && vn > 0) ? sqrt(vm[0]) : NAN,
+                   se != NULL ? se[0] : NAN, c.out[1][0], cindex, c.out[4][0]);
+            free(vm);
+        }
         if (baseline && c.n_out >= 7) {
             double *bt = p3sv_attr(est, state, "baseline_timeline_", &count);
             p3sv_close("baseline_timeline_", c.name, bt, count, c.out[5], c.out_count[5], c.out_rtol[5],
