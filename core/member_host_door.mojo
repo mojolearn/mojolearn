@@ -118,6 +118,7 @@ from core.member_abi import (
     MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_DTYPE_UNSAID,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_LABELS_ANY, MEMBER_Y_AS_GIVEN, MEMBER_X_AS_GIVEN, MEMBER_LABEL_TRANSFORMER,
     MEMBER_PAIRED, member_dtype_bytes, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_VALUES_GIVEN,
 )
 from std.memory import bitcast
 from core.admitted_input import admitted_cast_f32, admitted_f64_overflow_refuse
@@ -1481,6 +1482,11 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         result.append(member_host_feature_names(plan, record, call.state, keys, values))
         return
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    if (record.admit_all or len(record.admit_ops) > 0) and record.admits(operation, query):
+        # an ADMIT method (C59; interface version 13, lane wire-core): one compare (`admit_all`) or one length test for
+        # every other state
+        member_host_admit_call(plan, record, operation, call, keys, values, result)
+        return
     var wants_result = len(record.result_ops) > 0 and record.returns_result(operation, query)
     # a method with keyword params called with none still packs their DEFAULT option words and checks their required
     # ones (audit-p3-m-gp S1, audit-p3-m-xdec S4: one source of a default, Python's TypeError for a missing one); one
@@ -1546,6 +1552,54 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     _ = len(options)  # read by the member through call.params
     if wants_result:
         _result_exports(plan, call.state, e.methods[m], result)
+
+
+def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+                           keys: List[String], values: List[SchemaValue], mut result: List[ResultArray]) raises:
+    """AN ADMIT METHOD'S CALL (grammar C59; interface version 13, lane wire-core applying lane NN1's W6; docs/plans/
+    WIRE_WAVE1_CONTRACT.md A3.4): a pending method refused first; the method's values read and checked ONCE at the
+    call stage in its order (`schema_given`, the missing required ones, every check: Python's words); then NO X cast,
+    no admission and no option packing: the member gets the FINALS (`call.values` / `value_count`, every param given
+    or defaulted, alive in this frame for the call), the array and dst blocks the C library put in `call` as the caller
+    gave them, the RESULT list (`call.result_sink`), and runs the method by `call.block` (its query) under
+    MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN. A method called with no keyword still reads its defaults. A FIT admit
+    method is found by its fit_output. Once per call; the reading is the one every keyword call makes."""
+    var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    _pending_refuse(record, operation, query)
+    if not record.named():
+        raise Error("ValueError: mojolearn core: an admit method's values are read by the schema: make the state by name")
+    ref e = schema_estimator_ref(record.index)[]
+    var m = -1
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per admit call)
+        ref method = e.methods[i]
+        if method.op == operation and (method.fit_output if operation == MEMBER_OP_FIT else method.query) == query:
+            m = i
+            break
+    if m < 0:
+        raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
+            + " and query " + String(query))
+    ref view = schema_method_view_ref(record.index, m)[]
+    var read = schema_given(view, keys, values)
+    schema_check_missing(view, read)
+    var at = SchemaAt()
+    at.n_samples = call.x.rows if call.x.given() else -1
+    at.n_features = call.x.cols if call.x.given() else -1
+    schema_check_given(view, read, -1, True, at)
+    call.values = Int(read.finals.unsafe_ptr())
+    call.value_count = len(read.finals)
+    call.flags |= MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN
+    call.block = query
+    call.result_sink = Int(MutPointer(to=result))
+    try:
+        _ = member_call(plan.member, operation, call)
+    except error:
+        var words = String(error)
+        if words.find("{estimator}") >= 0:
+            raise Error(words.replace("{estimator}", e.name))
+        raise error^
+    _ = len(read.finals)  # read by the member through call.values: alive past the call
+    call.values = 0
+    call.result_sink = 0
 
 
 def _result_exports(plan: MemberPlan, state: Int, method: SchemaMethod, mut result: List[ResultArray]) raises:
@@ -2626,4 +2680,22 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # a non-fit method with keywords: a call given none packs their defaults (audit-p3-m-gp S1)
             record.keyword_ops.append(method.op)
             record.keyword_queries.append(method.query)
+        # interface version 13 (lane wire-core; C54, C55, C59): the admit methods, the methods with an array block and
+        # the methods that make a new state, kept once here (a FIT method by its fit_output); nothing for a method
+        # with none of them (three tests)
+        var q = method.fit_output if method.op == MEMBER_OP_FIT else method.query
+        if method.admit:
+            record.admit_ops.append(method.op)
+            record.admit_queries.append(q)
+        if len(method.arrays) > 0:
+            record.array_ops.append(method.op)
+            record.array_queries.append(q)
+        if method.has_state_output():
+            record.state_ops.append(method.op)
+            record.state_queries.append(q)
+    if len(record.admit_ops) > 0 and len(record.admit_ops) == len(e.methods):
+        # every method is an admit method (the neural session's 270): one compare per call, not a list scan
+        record.admit_all = True
+        record.admit_ops = List[Int]()
+        record.admit_queries = List[Int]()
     return record^
