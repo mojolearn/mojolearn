@@ -570,6 +570,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # genfix (round 4): Python's read-only property of this name is a tuple; the C method answers ONE item by
                # its one index keyword (CausalLM.blocks -> blocks(index)); an adapter builds the tuple from it
                "python_property_item",
+               # parity-nn W-NN18 (lane parity): Python's tuple property of the method's items ({"count": <an
+               # attribute giving the item count>}: CausalLM.blocks); manifest only
+               "python_tuple_property",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.2 LOF: `available_when` (a cond) and the words refusing the method
                # while it does not hold; 2.6: several named outputs, a CSR X)
                "available_when", "available_text", "outputs",
@@ -2298,6 +2301,10 @@ def check_method(e, m, where):
     # (lane parity: an input's Python alias takes a Python position too: _PLS.transform(X, y=None, Y=None, copy=True))
     if "python_idiom" in m and not (isinstance(m["python_idiom"], str) and m["python_idiom"].strip()):
         problem(w, "python_idiom is one sentence: why the method is a Python idiom of the old image, no operation")
+    if "python_tuple_property" in m and not (isinstance(m["python_tuple_property"], dict)
+                                             and set(m["python_tuple_property"]) == {"count"}
+                                             and isinstance(m["python_tuple_property"]["count"], str)):
+        problem(w, "python_tuple_property is {\"count\": <the attribute giving the item count>}")
     if "python_state_dict" in m:
         sdk = m["python_state_dict"]
         arr_names = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
@@ -5217,7 +5224,8 @@ def manifest_method(m):
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
-                "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item"):
+                "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
+                "python_tuple_property"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -5342,7 +5350,8 @@ def manifest_admit_method(m, inputs):
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
                 "python_star", "python_positional", "python_dict_keyword", "dict_keywords",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
-                "python_idiom", "python_input_alias", "python_block_keywords", "python_state_dict"):
+                "python_idiom", "python_input_alias", "python_block_keywords", "python_state_dict",
+                "python_tuple_property"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:

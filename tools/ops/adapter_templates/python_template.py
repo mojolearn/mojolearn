@@ -473,13 +473,16 @@ def python_method_reason(m):
     keywords = {p["name"]: p for p in m.get("params", [])}
     for name in offer.positional_keywords(m):
         # (lack-a W1, lane wire-gen: it may name an input or an unused name too: Python's whole positional order)
-        if name not in keywords and name not in names and name not in unused(m) and name not in aliases(m):
+        if name not in keywords and name not in names and name not in unused(m) and name not in aliases(m) \
+                and name not in fit_keyword_arrays(m):
             return "its python_positional names %s, which is not one of its keywords" % name
     for name in positional_order(m):
         # lane AUDIT-A3-PYTHON: a method keyword the manifest lists in its positional order (a splitter's `groups`,
         # scikit-learn's split(X, y=None, groups=None)) is taken by position too and sent as its named value
         # (lack-a W1: a name Python takes and never reads, "unused", is rendered `name=None` and passes nothing)
-        if name not in INPUT_NAMES and name not in keywords and name not in unused(m) and name not in aliases(m):
+        if name not in INPUT_NAMES and name not in keywords and name not in unused(m) and name not in aliases(m) \
+                and name not in fit_keyword_arrays(m):
+            # (parity-nn W-NN22: a fit's keyword array may take a position too: fit(X, y, lengths, ...))
             return "takes the positional argument %s, which the runtime does not pass" % name
     for name, _method, _returns in offer.flag_methods(m):
         try:
@@ -490,7 +493,7 @@ def python_method_reason(m):
         seen_default = False
         forced = required_names(m)
         for name in positional_order(m):
-            if name in unused(m) or name in aliases(m):
+            if name in unused(m) or name in aliases(m) or name in fit_keyword_arrays(m):
                 required = False
             elif name in forced:
                 required = True  # lack-b W2 python_required, misc-b W5 none_positional: no default in Python
@@ -752,7 +755,10 @@ def python_offered(manifest):
             if "." in c["name"]:
                 # "<Class>.<method>": a classmethod of the class (BpeTokenizer.from_ranks_file)
                 identifier(method, "the constructor")
-                if method in {def_name(m) for m in target["offered_methods"]} or method in RUNTIME_METHODS:
+                if method in {def_name(m) for m in target["offered_methods"]} or (
+                        method in RUNTIME_METHODS and not (method in ("save", "load") and not target.get("model_file"))):
+                    # (parity-nn W-NN12 addendum: a class with no model file takes its own `load` constructor,
+                    # CausalLM.load(path), which shadows the runtime's)
                     raise Refused("its name %s is also a method of %s" % (method, cls_name))
                 target["named_ctors"].append(dict(c, ctor_name=method))
             else:
@@ -1134,7 +1140,9 @@ def method_lines(e, m):
     late_inputs += [n for n in ("X", "y", "sample_weight") if n in names and n not in order
                     and n not in ragged.values() and n not in ragged_inputs]
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order]
-    fit_arrays_kw = fit_keyword_arrays(m)
+    # (parity-nn W-NN22: a fit keyword array the positional order lists, the recurrent fit(X, y, lengths, ...), was
+    # rendered `name=None` in its place above; the others are keyword-only)
+    fit_arrays_kw = [a for a in fit_keyword_arrays(m) if a not in order]
     if kwonly or late_inputs or fit_arrays_kw:
         args.append("*")
         # (lane adapt2: a fit's keyword arrays, None not given)
@@ -1153,8 +1161,8 @@ def method_lines(e, m):
     takes_w = "sample_weight" in names and (is_fit or m["op"] == "SCORE")
     given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(p["name"] for p in kw), "," if len(kw) == 1 else "",
                                              slot)) if kw else "None"
-    if fit_arrays_kw:
-        given = "_with_arrays(%s, (%s,))" % (given, ", ".join("(%r, %s)" % (a, a) for a in fit_arrays_kw))
+    if fit_keyword_arrays(m):
+        given = "_with_arrays(%s, (%s,))" % (given, ", ".join("(%r, %s)" % (a, a) for a in fit_keyword_arrays(m)))
     x_arg = "None"
     if "X" in order or "X" in late_inputs:
         # the manifest's "input_names" (audit-p3-n-surv G-2): X as Python names it (VAR.forecast's y), or as its

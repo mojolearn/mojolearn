@@ -678,7 +678,13 @@ def class_surface(source, rel, node, depth=0, seen=None):
                 if isinstance(t, ast.Name) and not t.id.startswith("_") and not isinstance(item.value, ast.Constant):
                     # (parity-nn W-NN2: `t = _word(0)`, a call of a module def returning property(...), is an
                     # attribute, as a decorated property is)
-                    (attrs if t.id.endswith("_") or _makes_property(source, rel, item.value) else methods).add(t.id)
+                    # (parity-nn W-NN2 addendum c: a value read from a module OUTSIDE the package,
+                    # `unicode_version = _unicodedata.unidata_version`, is a class constant: an attribute)
+                    outside = (isinstance(item.value, ast.Attribute) and isinstance(item.value.value, ast.Name)
+                               and source.module_of(rel, item.value.value.id) is None
+                               and source.resolve(rel, item.value.value.id) is None)
+                    (attrs if t.id.endswith("_") or outside or _makes_property(source, rel, item.value)
+                     else methods).add(t.id)
     if init is not None:
         a = init.args
         params = [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs if x.arg != "self"]
