@@ -8,19 +8,21 @@
       "doc": "Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.",
       "signature": ["estimator", "X", "y", "*", "devices", "sample_weight", "eval_set"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 0, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 0, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
-      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 20}},
       "aux_counts": [{"address": 3, "count": {"int": 3}}],
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "doc": "Training data."},
         {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 4}, "shape": "[n]", "pack": {"address": 1}, "doc": "Targets (class labels for a classifier)."},
-        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Per-row weights, as in estimator.fit."}
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Per-row weights, as in estimator.fit."},
+        {"name": "eval_X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,d]", "optional": true, "python_tuple": {"param": "eval_set", "item": 0}, "pack": {"address": 8}, "doc": "eval_set's validation data (Python's eval_set=(X_eval, y_eval[, eval_group_id]), item 0), as in estimator.fit."},
+        {"name": "eval_y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 21}, "shape": "[m]", "optional": true, "python_tuple": {"param": "eval_set", "item": 1}, "pack": {"address": 9}, "doc": "eval_set's validation targets (item 1)."},
+        {"name": "eval_group_id", "role": "groups", "dtypes": ["I32", "I64"], "dtype_pack": {"int": 22}, "shape": "[m]", "optional": true, "python_tuple": {"param": "eval_set", "item": 2}, "pack": {"address": 10}, "doc": "eval_set's validation query ids (item 2: a query-wise loss only)."}
       ],
       "params": [
         {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: requires mojolearn.GradientBoosting", "TypeError: requires mojolearn.GradientBoosting", "TypeError: requires mojolearn.GradientBoosting", "TypeError: requires mojolearn.GradientBoosting", "TypeError: requires mojolearn.GradientBoosting"], "stage": "construct", "value": "estimator", "doc": "An unfitted GradientBoosting, GradientBoostingClassifier or GradientBoostingRegressor (its state handle)."},
-        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices of this library's column (a Metal library takes (0,) only)."},
-        {"name": "eval_set", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: fit_boosting(): eval_set is not taken yet (the gradient-boosting member's C fit has no validation data); fit without it", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Validation data, as in estimator.fit; the C library takes None only."}
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices of this library's column (a Metal library takes (0,) only)."}
       ],
       "outputs": [
         {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle)."}
@@ -32,7 +34,7 @@
       "doc": "Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.",
       "signature": ["estimator", "X", "y", "*", "devices", "trees_per_shard"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 1, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 1, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "aux_counts": [{"address": 3, "count": {"int": 3}}],
@@ -55,7 +57,7 @@
       "doc": "Fit an IsolationForest with its trees built on several GPUs; the fitted model equals a one-GPU fit.",
       "signature": ["estimator", "X", "*", "devices", "sample_weight"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 2, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 2, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "aux_counts": [{"address": 3, "count": {"int": 3}}],
@@ -77,7 +79,7 @@
       "doc": "Score rows with a fitted IsolationForest, its trees evaluated on several GPUs: the same values estimator.<method>(X) returns.",
       "signature": ["estimator", "X", "*", "devices", "method"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 3, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 3, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
@@ -104,7 +106,7 @@
       "doc": "Fit an OrderedRMSE model with its feature histograms spread across the GPUs; the fitted model equals a one-GPU estimator.fit(X, y, permutation=permutation).",
       "signature": ["estimator", "X", "y", "*", "permutation", "devices", "sample_weight"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 4, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 4, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "aux_counts": [{"address": 3, "count": {"int": 3}}],
@@ -128,7 +130,7 @@
       "doc": "Fit an ExperimentalTwoLevelFeatureFreq model with its histograms spread across the GPUs; the fitted model equals a one-GPU fit.",
       "signature": ["estimator", "X", "y", "*", "devices", "sample_weight"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 5, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 5, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "aux_counts": [{"address": 3, "count": {"int": 3}}],

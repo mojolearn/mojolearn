@@ -703,7 +703,9 @@ def _function_with_states(lane: VerifyLane, arrays: List[VerifyArray]) raises ->
             var made = _made_with(lane.makes[k].estimator, lane.makes[k].keys, lane.makes[k].values,
                                   lane.makes[k].refs, held)
             held.append(made)
-            if lane.makes[k].fit:
+            if lane.makes[k].fit and len(lane.makes[k].fit_arrays) > 0:
+                _make_fit_arrays(made, lane, lane.makes[k].fit_arrays)  # its own `prefit` arrays
+            elif lane.makes[k].fit:
                 _make_fit_arrays(made, lane, arrays)
         var keys_v = lane.keys.copy()
         var values_v = lane.values.copy()

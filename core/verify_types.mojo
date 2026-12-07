@@ -66,6 +66,8 @@ struct VerifyMake(Copyable, Movable):
     # ParallelForestPredictor, the prediction functions of the parallel modules): an estimator lane fits it on the
     # lane's fixture as the C smoke fits a conformance case; a function lane on its arrays "X" and "y"
     var fit: Bool
+    # its own fit arrays ("X", "y": the estimator-case form's `prefit`); none: a function lane's own X and y
+    var fit_arrays: List[VerifyArray]
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
@@ -73,6 +75,7 @@ struct VerifyMake(Copyable, Movable):
         self.values = List[SchemaValue]()
         self.refs = List[VerifyRef]()
         self.fit = False
+        self.fit_arrays = List[VerifyArray]()
 
 
 struct VerifyGrid(Copyable, Movable):
