@@ -320,6 +320,9 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, skip: List[String], merges: In
     (impl/vocab_build.mojo, tokenizer_host_shell_impl.mojo), a refusal naming the item's Python repr."""
     var names = List[String]()
     var nodes = List[Int]()
+    # Python's json.loads keeps the LAST value of a repeated key at its FIRST place (lane lm1b, the sweep of the
+    # encoder.json fix in tokenizer/tokenizer_member.mojo `tok_tokenizer_from_files`): folded once here at load
+    var place = Dict[String, Int]()
     for k in range(json_count(doc, vocab)):  # driver-loop: over vocabulary entries (the model definition, read once)
         ref key = doc.names[vocab][k]
         var skipped = False
@@ -328,8 +331,13 @@ def _table_from_spelled(doc: JsonDoc, vocab: Int, skip: List[String], merges: In
                 skipped = True
                 break
         if not skipped:
-            names.append(key.copy())
-            nodes.append(json_item(doc, vocab, k))
+            var seen = place.get(key)
+            if seen:
+                nodes[seen.value()] = json_item(doc, vocab, k)
+            else:
+                place[key.copy()] = len(names)
+                names.append(key.copy())
+                nodes.append(json_item(doc, vocab, k))
     var n = len(names)
     var inv = codepoint_to_byte()
     var sv = SpelledVocab(n)

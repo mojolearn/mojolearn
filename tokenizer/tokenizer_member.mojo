@@ -742,8 +742,21 @@ def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises
     var root = json_parse(doc, raw)
     if json_kind(doc, root) != JSON_OBJECT:
         raise Error("TypeError: tokenizer metadata requires an exact dictionary")
-    var names = doc.names[root].copy()
-    var kids = doc.kids[root].copy()
+    # Python's json.loads keeps the LAST value of a repeated key at the place of its FIRST occurrence (a dict's
+    # update order); the core JSON keeps every occurrence, so the members are folded the same way here, once per load
+    # (lane lm1b: a repeated spelling was read twice and refused as a duplicate id or a short vocabulary)
+    var names = List[String](capacity=len(doc.names[root]))
+    var kids = List[Int](capacity=len(doc.kids[root]))
+    var place = Dict[String, Int]()
+    for k in range(len(doc.names[root])):  # driver-loop: over encoder.json's members (read once at load)
+        var name = doc.names[root][k].copy()
+        var seen = place.get(name)
+        if seen:
+            kids[seen.value()] = doc.kids[root][k]
+        else:
+            place[name.copy()] = len(names)
+            names.append(name^)
+            kids.append(doc.kids[root][k])
     var eot = String(GPT2_ENDOFTEXT)
     var n = 0
     var eot_node = -1
