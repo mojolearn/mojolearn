@@ -175,8 +175,10 @@ from core.member_schema import (
     schema_words_on, SchemaAt, SchemaPacked, schema_cond_holds, schema_check_param,
     SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
 )
-from core.member_lent import lent_len, lent_f64_ptr  # lane LENT (decision (q))
+from core.member_lent import lent_len, lent_f64_ptr, lent_view  # lane LENT (decision (q))
+from std.memory import ArcPointer  # lane wire-core3: a keep:false copied array, one shared copy
 from core.member_schema_types import (
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS,
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
     SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_CALL, SCHEMA_INPUT_Y_LABELS, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
@@ -2539,7 +2541,11 @@ def member_host_clone(record: MemberSchemaRecord) raises -> MemberNamed:
     if e.family == MEMBER_FAMILY_ENSEMBLE:
         raise Error("NotImplementedError: mojolearn core: a clone of the meta-estimator " + e.name + " is made by the "
             + "META core (its nested states re-admitted from their handles)")
-    return member_host_new_named(record.index, record.keys, record.values)
+    var made = member_host_new_named(record.index, record.keys, record.values)
+    if len(record.kept_arrays) > 0:
+        # a keep:false copied array (lane wire-core3): the clone views the same owned words, one reference more
+        made.record.keep_arrays_of(record)
+    return made^
 
 
 def member_host_fit_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int,
@@ -2977,6 +2983,17 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
                 # caller keeps them alive for the state's life: core/member_lent.mojo), so the record keeps it: a
                 # set_params / clone rebuild reads the same parameters, nothing big held or copied
                 record.values.append(values[k].copy())
+            elif drop and (values[k].kind == SCHEMA_VALUE_ARRAY or values[k].kind == SCHEMA_VALUE_NUMBERS) and (
+                    len(values[k].numbers) > 0):
+                # lane wire-core3 (wire-core2's left item): a COPIED array (the C entry's own copy) is kept ONCE, owned
+                # by reference (`record.kept_arrays`), the record's value a view of it: set_params / clone rebuild from
+                # the same words (`keep_arrays_of`) and a copy of the record adds a reference, never a second copy.
+                # One copy of the array per construction (what the record held before keep:false: no more)
+                var owned = ArcPointer(values[k].numbers.copy())
+                var view = lent_view(Int(owned[].unsafe_ptr()), len(owned[]), values[k].cols)
+                view.kind = values[k].kind
+                record.values.append(view^)
+                record.kept_arrays.append(owned^)
             elif drop:
                 record.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
             else:
