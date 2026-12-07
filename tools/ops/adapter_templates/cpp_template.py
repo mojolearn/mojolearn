@@ -1441,7 +1441,8 @@ def verify_hpp(manifest, top):
               "/// fixture, and the core compares its digest with the one reference recorded for the lane (the same on",
               "/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in",
               "/// its last place first. One row per lane; `outcome` is \"matched\", \"differs\", \"owed\", \"refused\"",
-              "/// or \"not_on_column\"."]),
+              "/// or \"not_on_column\". Only \"matched\" is a pass: an \"owed\" lane has no recorded reference yet, so",
+              "/// it is not verified."]),
             ("verify_coverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
              ["/// Which estimators and functions the verify covers: one row per estimator and function, whether it has",
               "/// a verify lane, a fixture, a digest and a recorded reference, and why it has no lane."])):

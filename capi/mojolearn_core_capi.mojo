@@ -78,8 +78,8 @@ from core.member_abi import (
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
-    member_host_fit, member_host_apply, member_host_outputs_sized, member_host_labels_restore,
-    member_host_named_refusal, member_host_partial_fit, member_host_record, MemberNamed,
+    member_host_apply, member_host_outputs_sized, member_host_labels_restore,
+    member_host_named_refusal, member_host_record, MemberNamed,
     member_host_call, member_host_nested, member_host_grid, member_host_folds,
 )
 from core.member_digest import member_digest_hex, member_training_digest_hex
@@ -113,8 +113,7 @@ from core.member_route_resolve import (
     member_route, member_route_refusal, member_route_serves, member_route_new_kind, MEMBER_ROUTE_KIND_ANY,
 )
 from core.member_state_table import (
-    MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_find,
-    member_state_defer_free, MEMBER_STATE_LIBRARY,
+    MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
 )
 from core.member_route_rule import (
     MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE_DEFAULT,
@@ -142,10 +141,11 @@ from core.member_schema_table import (
 from core.member_schema_cache import schema_estimator_ref
 # ABI 9 (lane P3-W1): the META admission (lane E0, the kind lanes' dispatch), the notices' text, the functions and
 # the one result store
-from core.meta_admit import meta_admit_release, MetaAdmitFit
-# the META kinds at fit (audit-p3-e0b A: the fit-time admission), their RESULT attributes (B) and a search's notices
-# (audit-p3-e1c W-5); the construction itself is core/member_host_params.mojo `member_host_meta_new_named`
-from core.meta_admit_named import meta_admit_renews, meta_admit_renew, meta_admit_result
+# (lane AUDIT-VERIFY: meta_admit_release, MetaAdmitFit, meta_admit_renews / _renew, member_host_fit / _partial_fit,
+# member_state_release / _defer_free left with the fit, mint and free bodies, core/member_state_ops.mojo)
+# the META kinds' RESULT attributes (audit-p3-e0b B) and a search's notices (audit-p3-e1c W-5); the construction itself
+# is core/member_host_params.mojo `member_host_meta_new_named`
+from core.meta_admit_named import meta_admit_result
 from core.meta_admit_search import meta_search_renews, meta_search_notices
 from core.member_notice_text import member_notices_render
 from core.function_route import (
@@ -2681,7 +2681,8 @@ def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: 
     name order (the notice fields excepted) under `name` (the function's path: the verify's function lanes hash under
     it), into buf by the text buffer protocol (*length first; buf NULL asks the length). A verify function lane also
     hashes the call's visible SCALAR outputs (handed back in `values`, not kept in the RESULT), so its digest equals
-    this one for a function whose outputs are all arrays."""
+    this one for a function whose outputs are all arrays or whose result is a result object (its scalars are RESULT
+    fields)."""
     if name == 0:
         return _arguments("mojolearn_result_digest: name must not be NULL")
     try:

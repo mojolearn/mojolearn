@@ -1447,7 +1447,8 @@ int64_t mojolearn_result_free(int64_t result);
  * (mojolearn_member_digest), into buf by the text buffer protocol (*length first; buf NULL asks the length; a short buffer
  * refused, nothing written). The core verify's function lanes take the same digest, with the call's visible SCALAR
  * outputs (handed back in `values`, not kept) as rank-0 float64 fields beside the RESULT's: for a function whose outputs
- * are all arrays the two are one digest. name may NOT be NULL; length may be NULL. A read: any thread. */
+ * are all arrays, or whose result is a result object (its scalars are RESULT fields), the two are one digest. name may
+ * NOT be NULL; length may be NULL. A read: any thread. */
 int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int64_t cap, int64_t *length);
 
 /* ---- THE CORE VERIFY (ABI 12, lane CORE-VERIFY; core/core_verify.mojo) ------------------------------------------------
