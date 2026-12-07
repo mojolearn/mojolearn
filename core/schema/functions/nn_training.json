@@ -245,7 +245,8 @@
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode asked: None or this library's own."}
       ],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Python's str (one value)."}]
+      "outputs": [{"name": "value", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Python's str (one value)."}],
+      "conformance": {"verify_none": "The answer names this library's own numeric mode, which differs by design between an identical and a fast library."}
     },
     {
       "name": "vendor_used", "python": "bindings/mojolearn/_training_impl.py",
@@ -258,7 +259,8 @@
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode asked: None or this library's own."}
       ],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Python's str (one value)."}]
+      "outputs": [{"name": "value", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Python's str (one value)."}],
+      "conformance": {"verify_none": "The answer names this library's own vendor, which differs by design from column to column."}
     }
   ]
 }
