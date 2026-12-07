@@ -371,6 +371,10 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
         var a: List[Int] = [words.address()]
         var c: List[Int] = [words.count()]
         _ = entry_ref_call(call[].route.entry, SURVIVAL_OP_DEVICE_RUN, a, c, List[Float64]())
+    # the request words are read by the run through their address: named again so they outlive it (their last named
+    # use was `.count()`, so they were freed before the run read word 0: "unknown survival request <a heap address>",
+    # smoke_biomed.h:105)
+    _ = words^
     _ = len(x)
     _ = fit^
 
@@ -567,6 +571,11 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
         if not slot[].fitted:
             member_unsupported(_name(kind), operation)
         call[].out_cols = 1 if kind == BIOMED_KIND_COX_TV else Int(slot[].blocks[0][0])
+        # the output's own dtype (core/member_host_door.mojo `_member_said`): the partial hazards are float64
+        # (biomed.json "F64[m]"; `_tv_predict` writes float64 only), the harmonized table float32. Unsaid, the door
+        # handed a float64 caller's dst to the member as a float32 view and the prediction refused it
+        # (smoke_biomed.h:103)
+        call[].out_dtype = MEMBER_F64 if kind == BIOMED_KIND_COX_TV else MEMBER_F32
         return 0
     if operation == MEMBER_OP_FIT:
         if kind == BIOMED_KIND_COX_TV:
