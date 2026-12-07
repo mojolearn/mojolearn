@@ -75,8 +75,11 @@ from std.math import isfinite
 from std.ffi import c_int, c_uint, external_call
 from std.sys.info import CompilationTarget
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32, MEMBER_LAYOUT_COLUMN_MAJOR,
+    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32,
 )
+#: capi/mojolearn_core.h MOJOLEARN_LAYOUT_COLUMN_MAJOR (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR; not
+#: imported from there: the door imports the route resolver, whose rows import this member, a module cycle)
+comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT
 from core.member_schema_text import schema_float_repr
 from core.member_result import member_result_array
