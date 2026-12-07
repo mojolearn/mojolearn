@@ -2166,6 +2166,39 @@ class _Attribute:
         return value
 
 
+class _LiveAttribute:
+    """parity-nn W-NN9 (lane parity): an attribute named like a parameter whose value the core reads (a state's h
+    after forward, a session's state): a DATA descriptor over the attribute's own descriptor `inner`, so a read answers
+    the core's current value, never the construction value the instance dict keeps (get_params reads that one). Each
+    read asks the core (the value changes between calls); an assignment sets the parameter's value, as before."""
+
+    def __init__(self, name, inner):
+        self.name = name
+        self.inner = inner
+        self.__doc__ = getattr(inner, "__doc__", None)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        d = obj.__dict__
+        missing = object()
+        kept = d.get(self.name, missing)
+        try:
+            return self.inner.__get__(obj, cls)
+        finally:
+            # the inner descriptor caches its read in the instance dict: the construction value goes back there
+            if kept is missing:
+                d.pop(self.name, None)
+            else:
+                d[self.name] = kept
+            cached = d.get("_cached")
+            if cached and cached[-1] == self.name:
+                cached.pop()
+
+    def __set__(self, obj, value):
+        obj.__dict__[self.name] = value
+
+
 class _StateAttribute(_Attribute):
     """A HANDLE-VALUED fitted attribute (the manifest's "state": a search's best_estimator_, a GP's kernel_, a
     meta-estimator's estimators_): read through mojolearn_estimator_result at its first read after a fit, each handle

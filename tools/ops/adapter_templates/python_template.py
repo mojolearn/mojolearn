@@ -693,9 +693,15 @@ def python_offered(manifest):
                 attribute_identifier(a["name"])
                 if a["name"] in RUNTIME_METHODS:
                     raise Refused("the attribute %s is the runtime's (it serves it for every estimator)" % a["name"])
-                if a["name"] in params or a["name"] in method_names:
+                if a["name"] in method_names or (a["name"] in params and (
+                        "class_value" in a or a.get("self") or a.get("none") or a.get("compose"))):
                     raise Refused("the attribute %s has the name of a parameter or a method" % a["name"])
                 compose_fields(a, by_attribute)
+                if a["name"] in params:
+                    # parity-nn W-NN9 (lane parity): an attribute named like a parameter that the core reads is its
+                    # LIVE value (a state's h after forward, a session's state): a data descriptor (_LiveAttribute)
+                    # answering the core's read; get_params keeps the construction value (the instance dict)
+                    a = dict(a, live=True)
             except Refused as why:
                 where = in_result.get(a["name"])
                 left.append((name, a["name"], "Python: %s%s" % (why, "; offered as %s" % where if where else "")))
@@ -1696,6 +1702,11 @@ def class_lines(e):
             else:
                 rank, want = attribute_entry(a)
                 out.append("    %s = _Attribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
+            if a.get("live"):
+                # parity-nn W-NN9 (lane parity): named like a parameter: the core's live value, wrapped as a data
+                # descriptor so it wins over the construction value the instance dict keeps for get_params
+                head, expr = out[-1].split(" = ", 1)
+                out[-1] = "%s = _LiveAttribute(%r, %s)" % (head, a["name"], expr)
     return out
 
 
@@ -1795,7 +1806,7 @@ def estimators_py(manifest):
             "                       _DictAttribute, _SentinelAttribute, _PropertySetter,",
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
-            "                       _rebuild_from_state, _with_arrays, _list_of_items)", "",
+            "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
