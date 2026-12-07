@@ -139,6 +139,8 @@ comptime VERIFY_FILL_NN3_RAMP = 1
 #: VerifyCall.on: the lane's own state; k >= 0 make k (contract B7, the generator's spelling; lane wire-core2: was
 #: -2 - k, with k >= 0 a state an earlier call made, which B7 writes as a make's `on_make` instead).
 comptime VERIFY_ON_LANE = -1
+#: lane leftovers3: in a loopback peer's TEXT values (VerifyLane.peer), the port the lane's listening call bound
+comptime VERIFY_PORT_MARK = "{verify_port}"
 
 
 struct VerifyCall(Copyable, Movable):
@@ -234,6 +236,13 @@ struct VerifyLane(Movable):
     # after its fit, saved by the core's own save body into the verify's scratch directory (core/verify_scratch.mojo)
     var saved_keys: List[String]
     var saved_makes: List[Int]
+    # lane leftovers3 (Worker's lane): THE LOOPBACK PEER. `peer` holds one make (none for every other lane): the state
+    # made in a SECOND host task once the lane's digested call (a Coordinator's run on the lane's state) listens, its
+    # TEXT values' VERIFY_PORT_MARK replaced by the port that run bound; its method `peer_method` (a Worker's run) is
+    # called and the state freed, while the digested call runs on the other task (core/core_verify.mojo
+    # `_run_with_peer`). The peer's construction may name the lane's makes (`refs`), never a state a call made.
+    var peer: List[VerifyMake]
+    var peer_method: String
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -271,12 +280,14 @@ struct VerifyLane(Movable):
         self.skip_fields = List[String]()
         self.saved_keys = List[String]()
         self.saved_makes = List[Int]()
+        self.peer = List[VerifyMake]()
+        self.peer_method = String("")
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
-        fixture (run serially: module note of core/core_verify.mojo, PARALLEL PLAN)."""
+        fixture, or runs a loopback peer (run serially: module note of core/core_verify.mojo, PARALLEL PLAN)."""
         return (len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
-                or self.fill_method.byte_length() > 0 or self.shards)
+                or self.fill_method.byte_length() > 0 or self.shards or len(self.peer) > 0)
 
 
 struct VerifyFixture(Movable):

@@ -104,6 +104,14 @@ from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA
 from core.verify_batch_shards import batch_source_light_write
 from core.member_host_door import member_host_call
 from core.member_state_ops import member_state_outputs
+# lane leftovers3: the loopback peer (Worker's lane: a Coordinator's run and a Worker's run in two host tasks)
+from std.atomic import Atomic, Ordering
+from std.ffi import c_int, external_call
+from std.time import perf_counter_ns
+from core.verify_types import VERIFY_PORT_MARK
+from core.cross_vendor_member import cross_vendor_slot
+from core.cross_vendor_socket_run import cross_socket_open
+from core.native_posix_transport_run import posix_close
 
 comptime _WORDS = "mojolearn core verify: "
 
@@ -670,13 +678,18 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     try:
         var outs = List[Int]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
-            var done = _run_lane_call(lane, c, handle, held, outs, tampered)
+            var digested = c == lane.digest_call or lane.calls[c].digest
+            var done = _lane_or_peer_call(lane, c, digested, handle, held, outs, tampered)
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
-            if c == lane.digest_call or lane.calls[c].digest:
+            if digested:
                 if len(done.made) > 0:
                     var out = member_state_find(done.made[0])
                     digest = member_digest_hex(out[].plan, out[].record, out[].state)
+                elif len(lane.skip_fields) > 0:
+                    # lane leftovers3: an estimator lane's RESULT fields that are no bits of the computation (a
+                    # Coordinator's row vendors and timing) left out, as a function lane's (`_function_digest_with`)
+                    digest = result_digest_hex(done.name, _unskipped(done.kept, lane.skip_fields))
                 else:
                     digest = result_digest_hex(done.name, done.kept)
     except error:
@@ -749,11 +762,177 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
             raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " names no product of call "
                 + String(r))
         _append_product(keys, values, vc.ref_keys[s], outs[r])
+    if not tampered and len(lane.peer) > 0 and len(vc.arrays) > 0:
+        # lane leftovers3: a loopback lane's inputs are token ids (a BatchFeed's int32 batches, no float32 word): its
+        # tamper is their first word's raw value + 1 (`_bump_first`)
+        var own = vc.arrays.copy()
+        tampered = _bump_first(own)
+        var bumped = _run_method(target, vc.method, keys, values, own, tampered)
+        _ = len(own)  # the call read these bytes through its words
+        outs.append(-bumped.made[0] if len(bumped.made) > 0 else _first_word(bumped.kept))
+        return bumped^
     var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered)
     # a state a call made is kept NEGATED (its handle), a tensor id as it is: `_product_value` gives the one an
     # ESTIMATOR value (a Program handed to Session.run / gradcheck), the other an INT (lane nn1b)
     outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
     return done^
+
+
+def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, held: List[Int], mut outs: List[Int],
+                       mut tampered: Bool) raises -> _CallDone:
+    """Call `c` of a multi-call lane: with its loopback peer (`_run_with_peer`) when it is the digested call of a lane
+    that has one, else alone (`_run_lane_call`)."""
+    if digested and len(lane.peer) > 0:
+        return _run_with_peer(lane, c, handle, held, outs, tampered)
+    return _run_lane_call(lane, c, handle, held, outs, tampered)
+
+
+def _unskipped(kept: List[ResultArray], skip: List[String]) -> List[ResultArray]:
+    """A RESULT's fields without the ones `skip` names (lane leftovers3: a digested call's fields that are no bits of
+    the computation). Once per digest of a lane that skips fields."""
+    var out = List[ResultArray](capacity=len(kept))
+    for k in range(len(kept)):  # small-loop(the RESULT's fields: a handful)
+        var skipped = False
+        for q in range(len(skip)):  # small-loop(the skipped names: a few)
+            if skip[q] == kept[k].name:
+                skipped = True
+        if not skipped:
+            out.append(kept[k].copy())
+    return out^
+
+
+#: how long the loopback peer waits for the lane's call to listen, and the one connection a failed peer makes so the
+#: call's accept returns at once (lane leftovers3)
+comptime _PEER_WAIT_NS = 120_000_000_000
+comptime _PEER_HOST = "127.0.0.1"
+
+
+def _peer_nap():
+    """One millisecond off the CPU (nanosleep), between two polls of the listening port."""
+    var request = List[Int64](length=2, fill=Int64(0))
+    request[1] = Int64(1_000_000)
+    var remaining = List[Int64](length=2, fill=Int64(0))
+    _ = external_call["nanosleep", c_int](request.unsafe_ptr(), remaining.unsafe_ptr())
+    _ = len(request)
+    _ = len(remaining)
+
+
+def _peer_port(server: Int, stop_at: Int) raises -> Int:
+    """The port the Coordinator `server` (its CROSS_VENDOR handle) listens on once its run bound it (`bound_port`, -1
+    before; stored with a release by core/cross_vendor_member.mojo `_coordinator_run`), polled each millisecond with an
+    acquire load; refused when the run failed first (the word at `stop_at` turned nonzero) or after _PEER_WAIT_NS."""
+    var slot = cross_vendor_slot(server, False)  # heap-held: its address never moves while it lives
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].bound_port)))
+    var stop = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at)
+    var start = perf_counter_ns()
+    while True:  # driver-loop: over one-millisecond polls until the lane's call listens
+        var port = Atomic.load[ordering=Ordering.ACQUIRE](word)
+        if port > 0:
+            return Int(port)
+        if Atomic.load[ordering=Ordering.ACQUIRE](stop) != 0:
+            raise Error("RuntimeError: " + _WORDS + "the loopback call failed before it listened")
+        if Int(perf_counter_ns() - start) > _PEER_WAIT_NS:
+            raise Error("RuntimeError: " + _WORDS + "the loopback call did not listen within 120 s")
+        _peer_nap()
+
+
+def _peer_run(lane: VerifyLane, held: List[Int], port: Int) raises:
+    """The lane's peer (`lane.peer[0]`) made with its VERIFY_PORT_MARK texts naming `port` and its references to the
+    lane's makes, its `peer_method` called (no values, no arrays), every state it made and the peer freed."""
+    ref mk = lane.peer[0]
+    var values = _scratch_values(mk.values)
+    for k in range(len(values)):  # small-loop(the peer's values: a few)
+        if values[k].kind == SCHEMA_VALUE_TEXT:
+            values[k].text = values[k].text.replace(VERIFY_PORT_MARK, String(port))
+    var made = _made_with(mk.estimator, mk.keys, values, mk.refs, held)
+    try:
+        var none = True  # the peer is never tampered with: the lane's call's inputs are
+        var done = _run_method(made, lane.peer_method, List[String](), List[SchemaValue](), List[VerifyArray](), none)
+        _free_held(done.made)
+    except error:
+        _free_handle(made)
+        raise error^
+    _free_handle(made)
+
+
+def _peer_knock(port: Int):
+    """One connection to the lane's listening call, closed at once: a peer that failed after the call listened makes
+    the call's accept return (its hello read is refused) instead of waiting its accept_timeout."""
+    try:
+        var fd = cross_socket_open(String(_PEER_HOST), port, 5.0, False)
+        posix_close(fd)
+    except:
+        pass  # the call's own timeout ends it
+
+
+def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
+                   mut tampered: Bool) raises -> _CallDone:
+    """THE LOOPBACK PEER (lane leftovers3, Worker's lane: the door's cross-vendor run with its two sides in one process).
+    Call `c`, a Coordinator's run on the lane's state (it listens, accepts the peer, drives its steps), runs in host task
+    0 while task 1 waits for the port that run bound (`_peer_port`), makes the lane's peer with that port and calls its
+    method (`_peer_run`: a Worker's run, which connects, trains and commits). The two tasks are `host_parallelize`'s
+    (the caller runs one, a pool worker the other; a loopback lane runs on the calling thread after the pool's split,
+    so no region is open and the two run at once). A refusal on either side is the lane's (the call's first, else the
+    peer's); a peer that failed after the port was bound connects once so the call ends at once (`_peer_knock`). Once
+    per loopback lane run; nothing here runs for any other lane."""
+    if lane.calls[c].on_call >= 0 or lane.calls[c].on != VERIFY_ON_LANE:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c)
+            + ": the call a peer joins runs on the lane's state")
+    var server = member_state_find(handle)[].state
+    # the joined call's answer, taken out of its _CallDone by swaps (an owned field leaves by swap)
+    var got_made = List[Int]()
+    var got_kept = List[ResultArray]()
+    var got_name = String("")
+    var words = List[String](length=2, fill=String(""))
+    var stop = List[Int64](length=1, fill=Int64(0))
+    var made_at = Int(UnsafePointer(to=got_made))
+    var kept_at = Int(UnsafePointer(to=got_kept))
+    var name_at = Int(UnsafePointer(to=got_name))
+    var words_at = Int(words.unsafe_ptr())
+    var stop_at = Int(stop.unsafe_ptr())
+    var outs_at = Int(UnsafePointer(to=outs))
+    var tampered_at = Int(UnsafePointer(to=tampered))
+    var lane_at = Int(UnsafePointer(to=lane))
+    var held_at = Int(UnsafePointer(to=held))
+
+    def task(k: Int) {imm made_at, imm kept_at, imm name_at, imm words_at, imm stop_at, imm outs_at, imm tampered_at,
+                      imm lane_at, imm held_at, imm c, imm handle, imm server}:
+        var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)
+        ref the_lane = MutPointer[VerifyLane, MutUntrackedOrigin](unsafe_from_address=lane_at)[]
+        ref the_held = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=held_at)[]
+        if k == 0:
+            try:
+                var done = _run_lane_call(the_lane, c, handle, the_held,
+                                          MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=outs_at)[],
+                                          MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=tampered_at)[])
+                swap(MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=made_at)[], done.made)
+                swap(MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=kept_at)[], done.kept)
+                swap(MutPointer[String, MutUntrackedOrigin](unsafe_from_address=name_at)[], done.name)
+            except error:
+                said[0] = String(error)
+                Atomic.store[ordering=Ordering.RELEASE](
+                    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at), Int64(1))
+            return
+        var port = -1
+        try:
+            port = _peer_port(server, stop_at)
+            _peer_run(the_lane, the_held, port)
+        except error:
+            said[1] = String(error)
+            if port > 0:
+                _peer_knock(port)
+
+    host_parallelize(task, 2)
+    _ = len(stop)  # polled through stop_at by the peer's task
+    if words[0].byte_length() > 0:
+        _free_held(got_made)
+        raise Error(words[0])
+    if words[1].byte_length() > 0:
+        _free_held(got_made)  # the call's states: the lane refuses
+        raise Error("RuntimeError: " + _WORDS + lane.name + " peer " + lane.peer[0].estimator + ": " + words[1])
+    if got_name.byte_length() == 0:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " answered nothing")
+    return _CallDone(got_made^, got_kept^, got_name^)
 
 
 def _append_product(mut keys: List[String], mut values: List[SchemaValue], key: String, product: Int) raises:

@@ -78,6 +78,7 @@ device-work lock (its route's work word is 0): a run waits on the network for it
 """
 from std.memory import alloc, unsafe_memcpy
 from std.math import isfinite
+from std.atomic import Atomic, Ordering
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS,
@@ -765,8 +766,13 @@ def _coordinator_run(slot: CrossSlotPtr) raises:
     var hellos = List[_Hello]()
     slot[].ran = CrossRows()
     try:
-        slot[].bound_port = cross_socket_port(server)
-        slot[].scalars[0] = Float64(slot[].bound_port)
+        var bound = cross_socket_port(server)
+        slot[].scalars[0] = Float64(bound)
+        # published with a release (lane leftovers3): the core verify's loopback peer polls it from another thread
+        # (core/core_verify.mojo `_peer_port`); one store per run
+        Atomic.store[ordering=Ordering.RELEASE](
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].bound_port))),
+            Int64(bound))
         var head = List[UInt8](length=_HELLO_BYTES, fill=UInt8(0))
         while len(hellos) < c.workers:  # driver-loop: over admitted worker connections
             var child = cross_socket_accept(server, c.timeout)
