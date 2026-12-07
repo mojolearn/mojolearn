@@ -899,8 +899,15 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
     if (p.reads != SCHEMA_UNION and not (p.reads == SCHEMA_HOOK and value.kind == SCHEMA_VALUE_TEXT)
             and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS and value.kind < len(p.kind_texts)):
         var kind_text = p.kind_texts[value.kind]
-        if kind_text.byte_length() > 0 and not (p.text_of_any and value.kind != SCHEMA_VALUE_TEXT
-                                                and value.kind != SCHEMA_VALUE_NONE):
+        # lane fnfix2: an INTEGERS value (C MOJOLEARN_VALUE_INTEGERS, decision (c): a NUMBERS / ARRAY value whose `exact`
+        # holds the int64 elements) given to an INT_LIST is the list of ints Python takes: the NUMBERS kind text
+        # refuses a list of FLOATS ("'float' object cannot be interpreted as an integer", which a float64 view cannot
+        # tell from ints), never exact integers (chem.json maxmin_pick first_picks: "refused once the INTEGERS value
+        # kind lands"; it landed, and first_picks=[0] given as INTEGERS was refused in the float's words)
+        var exact_ints = p.reads == SCHEMA_INT_LIST and len(value.exact) > 0 and (
+            value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
+        if kind_text.byte_length() > 0 and not exact_ints and not (p.text_of_any and value.kind != SCHEMA_VALUE_TEXT
+                                                                   and value.kind != SCHEMA_VALUE_NONE):
             _ = _refuse(validate, schema_format_at(kind_text, value, e, finals, at))
             return _Read(False, False, value^)
     if ((value.kind == SCHEMA_VALUE_ESTIMATOR or value.kind == SCHEMA_VALUE_ESTIMATOR_LIST)
