@@ -182,7 +182,9 @@ from std.atomic import Atomic, Ordering
 # boosting-type blocks a C caller's query methods export); a new layout is a new name, so a binary built before it
 # never shares this store with one built after (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
 # Version 7 (lane fix-slots, 2026-12-06): AUDIT-P3-M-GBDT moved the name from the recorded V6 and left the version at 6.
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV7"
+# V8, version 8 (lane lack-a, 2026-12-07): the slot gained `fit_loop_ms` (GB_BLOCK_FIT_LOOP_MS, `fit_loop_` through
+# C); a new layout is a new name and version (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV8"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -215,6 +217,10 @@ comptime GB_QUERY_LEAF_VALUES = 2
 comptime GB_BLOCK_LEAF_COUNTS = MEMBER_BLOCK_FAMILY + 4
 comptime GB_BLOCK_LEAF_VALUES = MEMBER_BLOCK_FAMILY + 5
 comptime GB_BLOCK_BOOSTING = MEMBER_BLOCK_FAMILY + 6
+#: `fit_loop_` (lane lack-a): float64 1 x 2 [iterations, milliseconds] of the last fit's boosting loop (the slot's
+#: `fit_loop_ms`), by name only (never in the index walk: a save's blocks are unchanged); refused as Python's missing
+#: attribute when the fit recorded none (an import, an OrderedRMSE / FeatureFreq text fit).
+comptime GB_BLOCK_FIT_LOOP_MS = MEMBER_BLOCK_FAMILY + 7
 #: the image's predict modes (bindings/trees_public_gbdt_door.mojo `_PREDICT_*`)
 #: X IN COLUMN-MAJOR (lane typed-core-L3, wave 4e): a PREDICT / PREDICT_PROBA / DECISION / SCORE whose
 #: `call.flags` has `GB_FLAG_X_COLUMN_MAJOR` gives `call.x` (rows x features) as column-major float32 words,
@@ -457,6 +463,10 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     # GB_BLOCK_LEAF_VALUES (float64) or GB_BLOCK_BOOSTING (float64), built from the model text at that export (the
     # door's per-call `gbdt_tree_metadata`, the same body); valid until the state's next export, fit, import or free.
     var x_query: List[UInt64]
+    # GB_BLOCK_FIT_LOOP_MS (lane lack-a): [iterations, milliseconds] of the last fit's boosting loop (the fit's own two
+    # clock reads, `xg_fit`'s FitLoop), the Python door's `fit_loop_` tuple; empty when the fit recorded none (an
+    # import, a text fit), refused then as Python's missing attribute.
+    var fit_loop_ms: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -504,6 +514,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.host_nonsym = False
         self.host_lent = False
         self.x_query = List[UInt64]()
+        self.fit_loop_ms = List[Float64]()
 
 
 struct GbdtMemberStore(Defaultable, Movable):
@@ -524,7 +535,7 @@ comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 7].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 8].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GbdtMemberSlot]()
 
 
@@ -552,6 +563,7 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].x_text = List[Int32]()
     slot[].x_scalars = List[Float64]()
     slot[].x_query = List[UInt64]()
+    slot[].fit_loop_ms = List[Float64]()
     slot[].cat_map = List[UInt64]()
     slot[].test = List[Float64]()
     slot[].has_test = False
@@ -768,7 +780,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
     if (kind == _KIND_REGRESSOR or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 7].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 8].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -812,7 +824,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused. A released slot's fitted state is dropped by the
     caller (`_clear`) before the release."""
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 7].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 8].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -1672,6 +1684,9 @@ def _fit_request[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     slot[].classes = dim + 1 if loss == "MultiClass" else (dim if loss == "MultiClassOneVsAll" else 0)
     slot[].rate = call[].value
     slot[].ordered = w[8] != 0
+    if outcome.fit_loop.recorded:
+        # GB_BLOCK_FIT_LOOP_MS (lane lack-a): the same two words the door's PACK makes its tuple of; once per fit
+        slot[].fit_loop_ms = [Float64(outcome.fit_loop.iterations), outcome.fit_loop.milliseconds()]
     slot[].fitted = True
     w[11] = Int64(outcome.fit_loop.iterations)
     w[12] = Int64(outcome.fit_loop.loop_ns)
@@ -1953,6 +1968,10 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     slot[].classes = dim + 1 if config.loss == "MultiClass" else (dim if config.loss == "MultiClassOneVsAll" else 0)
     slot[].rate = rate
     slot[].ordered = options.boosting == "Ordered"
+    if outcome.fit_loop.recorded:
+        # `fit_loop_` through C (GB_BLOCK_FIT_LOOP_MS, lane lack-a): the fit's own loop clock, as the door's PACK
+        # (bindings/trees_public_gbdt_fit_door.mojo:1680-1686) reads it; two words once per fit, nothing in the loop
+        slot[].fit_loop_ms = [Float64(outcome.fit_loop.iterations), outcome.fit_loop.milliseconds()]
     slot[].fitted = True
 
 
@@ -2852,6 +2871,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # THE QUERY BLOCKS (by name only: `_block_of` never yields them, so a save's walk is unchanged)
         call[].dst = _query_blocks(slot, block)
+    elif block == GB_BLOCK_FIT_LOOP_MS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # `fit_loop_` (lane lack-a), by name only: the door removes the attribute when the fit recorded no loop
+        if len(slot[].fit_loop_ms) < 2:
+            raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'fit_loop_'")
+        call[].dst = MemberMatrix(Int(slot[].fit_loop_ms.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
     call[].block = block
@@ -3218,5 +3242,5 @@ def gbdt_member_publish_image[I: GbdtMemberImage](vendor: StaticString) raises:
     var word = gbdt_vendor_word(vendor)
     if word < 0:
         return
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 7].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 8].get_or_create_ptr()
     member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, Int(store), gbdt_member_v2[I])
