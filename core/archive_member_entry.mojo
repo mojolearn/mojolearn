@@ -31,7 +31,8 @@ core's reader and writer already take by parameter: the two `-parallel-groves-1`
     the two scikit-learn adapters refuse save in the Python package's words)
   refused in words, the owed work and its owner named (`archive_pending`): gp-1, mojolearn.gpc.v1 (lane M-GP: a
     saved GP's fitted kernel needs kernel objects as C values); arima-1, arima-2 (M-FCST), holtwinters-1 (N-FCST),
-    gbdt-1 (M-GBDT), hdbscan-2 (M-HDB), radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1, ivf-sq-1 (M-NBR),
+    gbdt-1 (M-GBDT), hdbscan-2 (M-HDB) (lane lack-b2 served radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and
+    ivf-sq-1, core/archive_member_neighbors.mojo),
     embedding-1 (NN2): their classes have no C state yet; the owner serves the file through these bodies
   A loaded state refuses, in Python's words, every public attribute the file does not hold (`ArchiveLoad.not_held`)
 
@@ -66,7 +67,10 @@ from core.archive_member_decomp import (
     archive_save_kernel_approx, archive_load_kernel_approx,
 )
 from core.archive_member_trees import archive_save_forest, archive_load_forest, archive_save_iforest, archive_load_iforest
-from core.archive_member_neighbors import archive_save_knn, archive_load_knn
+from core.archive_member_neighbors import (
+    archive_save_knn, archive_load_knn, archive_save_radius, archive_load_radius, archive_save_ivf, archive_load_ivf,
+    archive_save_ann, archive_load_ann, archive_ann_table,
+)
 from core.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
 from core.archive_member_manifold import archive_save_umap, archive_load_umap
 from core.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class, archive_gbdt_adapter
@@ -96,7 +100,7 @@ def _owner(tag: String) -> String:
         return String("lane M-GBDT (GradientBoosting*)")
     if tag == "mojolearn-hdbscan-2":
         return String("lane M-HDB (HDBSCAN)")
-    if (tag == "mojolearn-radius-1" or tag == "mojolearn-ivf-flat-1" or tag == "mojolearn-cagra-2"
+    if (tag == "mojolearn-cagra-2"
             or tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-ivf-rabitq-1" or tag == "mojolearn-ivf-sq-1"):
         return String("lane M-NBR (RadiusNeighbors*, IVFIndex and the four ANN index kinds)")
     if tag == "mojolearn-embedding-1":
@@ -151,6 +155,18 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-spectral-1")
     if name == "NearestNeighbors" or name == "KNeighborsClassifier" or name == "KNeighborsRegressor":
         return String("mojolearn-knn-1")
+    if name == "RadiusNeighbors":
+        return String("mojolearn-radius-1")  # lane lack-b2
+    if name == "IVFIndex":
+        return String("mojolearn-ivf-flat-1")  # lane lack-b2
+    if name == "IVFPQIndex":
+        return String("mojolearn-ivf-pq-1")  # lane lack-b2
+    if name == "CagraIndex":
+        return String("mojolearn-cagra-2")  # lane lack-b2
+    if name == "IVFSQIndex":
+        return String("mojolearn-ivf-sq-1")  # lane lack-b2
+    if name == "IVFRaBitQIndex":
+        return String("mojolearn-ivf-rabitq-1")  # lane lack-b2
     if name == "SVC":
         return String("mojolearn-svc-1")
     if name == "SVR":
@@ -226,6 +242,12 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
         return archive_save_knn(plan, record, state, 1)
     if name == "KNeighborsRegressor":
         return archive_save_knn(plan, record, state, 2)
+    if name == "RadiusNeighbors":
+        return archive_save_radius(plan, record, state)  # lane lack-b2
+    if name == "IVFIndex":
+        return archive_save_ivf(plan, record, state)  # lane lack-b2
+    if name == "IVFPQIndex" or name == "CagraIndex" or name == "IVFSQIndex" or name == "IVFRaBitQIndex":
+        return archive_save_ann(plan, record, state)  # lane lack-b2
     if name == "SVC":
         return archive_save_svc(plan, record, state)
     if name == "SVR":
@@ -377,6 +399,19 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
         if saved == "KNeighborsRegressor":
             return archive_load_knn(members, 2)
         raise _not_held(saved, tag)
+    if tag == "mojolearn-radius-1":  # lane lack-b2
+        if saved != "RadiusNeighbors":
+            raise _not_held(saved, tag)
+        return archive_load_radius(members)
+    if tag == "mojolearn-ivf-flat-1":  # lane lack-b2
+        if saved != "IVFIndex":
+            raise _not_held(saved, tag)
+        return archive_load_ivf(members)
+    if (tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-cagra-2" or tag == "mojolearn-ivf-sq-1"
+            or tag == "mojolearn-ivf-rabitq-1"):  # lane lack-b2
+        if archive_ann_table(saved).tag != tag:
+            raise _not_held(saved, tag)
+        return archive_load_ann(members, saved)
     if tag == "mojolearn-svc-1":
         if saved != "SVC":
             raise _not_held(saved, tag)

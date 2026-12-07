@@ -4,7 +4,7 @@
   "note": "THE C FORM: every array is given at the caller's rank, as Python takes it (\"[...]\" with rank_pack / extents_pack, audit-p3-f3b SN1): cov (n, n) or (B, n, n), mu (n,) or (B, n), target_return a rank-0 array (Python's number) or (B,), risk_budget and each side of the weight_bounds pair a rank-0 array (a number for every asset) or (n,) / (B, n). Python's weight_bounds pair is weight_bounds_lower and weight_bounds_upper (each side its own rank, as Python allows); a None side is -inf (lower) / +inf (upper), the door's own fill (bindings/portfolio_door.mojo:264-265), bit for bit; an absent side is Python's default (0.0, 1.0). The door's batch rule (core/opt_batch_run.mojo opt_batched) runs on the caller's shapes: nothing batched answers Python's unbatched fields ((n,) and scalars: rank 0), a batch (B, n) / (B,) and status a list of B str. status is a TEXT field (W1C-CORE decision (a)): pf_status_text of status_val. Kind refusals are the optimize door's _opt_real / _opt_int words (bindings/optimize_door.mojo:99-112); value and shape refusals are made by the entry with portfolio/door_run.mojo's and core/opt_batch_run.mojo's functions (the door's words) in the door's order.",
   "functions": [
     {
-      "name": "min_variance", "python": "mojolearn.portfolio.min_variance", "doc": "The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()).",
+      "name": "min_variance", "python": "mojolearn.portfolio.min_variance", "python_pair": {"weight_bounds": ["weight_bounds_lower", "weight_bounds_upper"]}, "doc": "The minimum variance portfolio (PyPortfolioOpt's EfficientFrontier(mu, cov, weight_bounds).min_volatility()).",
       "signature": ["cov", "mu", "*", "weight_bounds_lower", "weight_bounds_upper", "budget", "risk_free_rate", "eps_abs", "eps_rel", "max_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.portfolio.functions.v1", "operation": 1, "host": "core/portfolio_fn_entry.mojo portfolio_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 46, "floats": 6},
       "entry_result": true, "result_object": true, "result_class": {"name": "PortfolioResult"},
@@ -37,7 +37,7 @@
       "conformance": {"refusal": {"param": "max_iter", "kind": "float", "value": 10.5, "text": "TypeError: mojolearn.portfolio.min_variance: max_iter must be an int, got float"}}
     },
     {
-      "name": "mean_variance", "python": "mojolearn.portfolio.mean_variance", "doc": "The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).",
+      "name": "mean_variance", "python": "mojolearn.portfolio.mean_variance", "python_pair": {"weight_bounds": ["weight_bounds_lower", "weight_bounds_upper"]}, "doc": "The mean-variance portfolio: maximum quadratic utility, or the minimum variance one at a target return (PyPortfolioOpt's max_quadratic_utility / efficient_return).",
       "signature": ["mu", "cov", "*", "risk_aversion", "target_return", "weight_bounds_lower", "weight_bounds_upper", "budget", "risk_free_rate", "eps_abs", "eps_rel", "max_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.portfolio.functions.v1", "operation": 2, "host": "core/portfolio_fn_entry.mojo portfolio_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 46, "floats": 6},
       "entry_result": true, "result_object": true, "result_class": {"name": "PortfolioResult"},
@@ -72,7 +72,7 @@
       "conformance": {"refusal": {"param": "risk_aversion", "kind": "bool", "value": true, "text": "TypeError: mojolearn.portfolio.mean_variance: risk_aversion must be a real number, got bool"}}
     },
     {
-      "name": "max_sharpe", "python": "mojolearn.portfolio.max_sharpe", "doc": "The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe.",
+      "name": "max_sharpe", "python": "mojolearn.portfolio.max_sharpe", "python_pair": {"weight_bounds": ["weight_bounds_lower", "weight_bounds_upper"]}, "doc": "The maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe.",
       "signature": ["mu", "cov", "*", "risk_free_rate", "weight_bounds_lower", "weight_bounds_upper", "budget", "eps_abs", "eps_rel", "max_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.portfolio.functions.v1", "operation": 3, "host": "core/portfolio_fn_entry.mojo portfolio_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 46, "floats": 6},
       "entry_result": true, "result_object": true, "result_class": {"name": "PortfolioResult"},
