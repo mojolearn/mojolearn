@@ -331,6 +331,7 @@ struct OptimSlot(Copyable, Movable, Defaultable):
     var p: List[Int]
     var f: List[Float64]
     var cast: List[List[Float32]]
+    var lr_word: List[Float32]  # the schedule's lr of the next step (one word, kept)
     var output: NativeCallOutput
     # ---- export words
     var w_i64: List[Int64]
@@ -379,6 +380,7 @@ struct OptimSlot(Copyable, Movable, Defaultable):
         self.p = List[Int]()
         self.f = List[Float64]()
         self.cast = List[List[Float32]]()
+        self.lr_word = List[Float32](length=1, fill=Float32(0))
         self.output = NativeCallOutput()
         self.w_i64 = List[Int64](length=1, fill=Int64(0))
         self.w_f64 = List[Float64](length=1, fill=0.0)
@@ -623,6 +625,31 @@ def _shape_text(arr: _Arrays, i: Int) -> String:
     if arr.rank(i) == 1:
         text += ","
     return text + ")"
+
+
+@always_inline
+def _f32_ok(arr: _Arrays, i: Int) -> Bool:
+    """True exactly when `_check_f32` admits array i (float32, not empty). The per-step loops test this first and
+    build the refusal's names only on a refusal (audit-nn: the door built no text per tensor; the first C form built
+    the optimizer's name, the call's `where` and each microbatch's label on every step)."""
+    return arr.dtype(i) == MEMBER_F32 and arr.elements(i) >= 1
+
+
+def _step_where(op_device: Bool, a_count: Int) -> String:
+    """The step method's name in a refusal (built only when one is raised)."""
+    if a_count > 1:
+        return String("step_accumulated")
+    return String("step_device") if op_device else String("step")
+
+
+def _query_where(query: Int) -> String:
+    if query == Q_STEP:
+        return String("step")
+    return String("step_device") if query == Q_STEP_DEVICE else String("step_accumulated")
+
+
+def _grads_label(a_count: Int, mb: Int) -> String:
+    return String("grads") if a_count == 1 else "microbatch_grads[" + String(mb) + "]"
 
 
 def _check_f32(arr: _Arrays, i: Int, j: Int, name: String, where: String) raises:
@@ -1016,11 +1043,12 @@ def _need_bound(slot: _SlotPtr) raises:
             + "over (bind_params is the adapter's call after construction)")
 
 
-def _held_params(slot: _SlotPtr, arr: _Arrays, J: Int, where: String) raises:
+def _held_params(slot: _SlotPtr, arr: _Arrays, J: Int, query: Int) raises:
     """The held params at the head of the array block must still be the registry (a caller can resize its own arrays
     between steps: training/optimizer_public_common.mojo `registry_check`'s words), float32, not empty."""
     if arr.count < J:
-        raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + where + ": the parameters were not "
+        raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + _query_where(query)
+            + ": the parameters were not "
             + "handed over with the call (" + String(arr.count) + " arrays for " + String(J) + " parameters)")
 
 
@@ -1031,10 +1059,8 @@ def _fill_step(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, first_grad: Int, gra
     if len(slot[].step_call) == 0:
         slot[].step_call.append(OptimizerStepCall(PublicStep()))
     ref req = slot[].step_call[0].request
-    var name = optim_kind_name(slot[].kind)
-    var where = String("step") if not op_device else String("step_device")
-    if a_count > 1:
-        where = String("step_accumulated")
+    # audit-nn: no text built per step (the optimizer's name, `where`, the microbatch labels are made only when a
+    # refusal is raised: `_f32_ok` first)
     req.p_addr.clear()
     req.p_bytes.clear()
     req.g_addr.clear()
@@ -1042,7 +1068,8 @@ def _fill_step(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, first_grad: Int, gra
     var at = 0
     for j in range(g.count):  # driver-loop: over the group's parameter tensors (one view check each, as the door)
         var i = g.first + j
-        _check_f32(arr, i, j, "params", name)
+        if not _f32_ok(arr, i):
+            _check_f32(arr, i, j, "params", optim_kind_name(slot[].kind))
         var n = arr.elements(i)
         if n * 4 != g.nbytes[j] or arr.rank(i) != g.ranks[j]:
             raise Error("ValueError: mojolearn optimizer step: the parameter tensors hold " + String(n)
@@ -1053,22 +1080,23 @@ def _fill_step(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, first_grad: Int, gra
         at += g.ranks[j]
     if g_mode == GRADS_HOST:
         for mb in range(a_count):  # driver-loop: over microbatches
-            var label = String("grads") if a_count == 1 else "microbatch_grads[" + String(mb) + "]"
             var base = first_grad + mb * grads_per + g.first
             var s = 0
             for j in range(g.count):  # driver-loop: over the group's gradient tensors
                 var i = base + j
-                _check_f32(arr, i, j, label, name)
+                if not _f32_ok(arr, i):
+                    _check_f32(arr, i, j, _grads_label(a_count, mb), optim_kind_name(slot[].kind))
                 var same = arr.rank(i) == g.ranks[j]
                 if same:
                     for axis in range(g.ranks[j]):  # small-loop(a tensor's rank)
                         if arr.dim(i, axis) != g.shapes[s + axis]:
                             same = False
                 if not same:
-                    raise Error("ValueError: mojolearn." + name + "." + where + ": grads[" + String(j) + "] has shape "
+                    raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "."
+                        + _step_where(op_device, a_count) + ": grads[" + String(j) + "] has shape "
                         + _shape_text(arr, i) + ", params[" + String(j) + "] has " + _shape_text(arr, g.first + j))
                 req.g_addr.append(arr.address(i))
-                req.g_bytes.append(arr.elements(i) * 4)
+                req.g_bytes.append(g.nbytes[j])
                 s += g.ranks[j]
     req.j = g.count
     req.t = g.t
@@ -1125,33 +1153,34 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     _need_bound(slot)
     var arr = _Arrays(call)
     var v = _Vals(call[].values, call[].value_count)
-    var name = optim_kind_name(slot[].kind)
+    # audit-nn: the optimizer's name and the method's `where` are built only inside a refusal (was: twice per step)
     var J = 0
     for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
         J += slot[].groups[gi].count
     var op_device = query == Q_STEP_DEVICE
-    var where = String("step") if query == Q_STEP else (String("step_device") if op_device else String("step_accumulated"))
     var p_dev = slot[].groups[0].params_device
     if op_device and not p_dev:
-        raise Error("RuntimeError: mojolearn." + name + ".step_device: call params_to_device() first")
+        raise Error("RuntimeError: mojolearn." + optim_kind_name(slot[].kind)
+            + ".step_device: call params_to_device() first")
     # the max_norm word (finals: step [max_norm], step_device [max_norm], step_accumulated [tokens, max_norm])
     var mn_at = 1 if query == Q_STEP_ACCUMULATED else 0
     var max_norm = 0.0
     if not v.nil(mn_at):
         max_norm = v.real(mn_at, "max_norm")
         if not (max_norm > 0.0):
-            raise Error("ValueError: mojolearn." + name + "." + where + ": max_norm must be > 0 or None, got "
+            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + _query_where(query)
+                + ": max_norm must be > 0 or None, got "
                 + String(max_norm) + "; None is how 'no clipping' is spelled" + _SRC)
     var a_count = 1
     var tokens = -1
     var g_mode = GRADS_HOST
     if query == Q_STEP_ACCUMULATED:
         if (arr.count - J) % max(J, 1) != 0:
-            raise Error("ValueError: mojolearn." + name + ".step_accumulated: the microbatch gradient lists must each "
+            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ".step_accumulated: the microbatch gradient lists must each "
                 + "hold one gradient per parameter")
         a_count = (arr.count - J) // max(J, 1)
         if a_count != slot[].accumulation:
-            raise Error("ValueError: mojolearn." + name + ".step_accumulated: " + String(a_count)
+            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ".step_accumulated: " + String(a_count)
                 + " microbatch gradient lists for accumulation_steps=" + String(slot[].accumulation) + "; the count is "
                 + "part of the run's numerical specification (optimizer contract clause 9.2)" + _SRC)
         if not v.nil(0):
@@ -1163,9 +1192,9 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     else:
         var given = arr.count - J
         if given != J:
-            raise Error("ValueError: mojolearn." + name + "." + where + ": " + String(given) + " gradients for "
-                + String(J) + " parameter tensors")
-    _held_params(slot, arr, J, where)
+            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + _query_where(query) + ": "
+                + String(given) + " gradients for " + String(J) + " parameter tensors")
+    _held_params(slot, arr, J, query)
     if slot[].grouped:
         # ONE clip over every group's gradients in group order (contract 3.5), in place; then each group's step
         var total = _nan()
@@ -1174,7 +1203,8 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             var addresses = List[Int](capacity=J)
             var nbytes = List[Int](capacity=J)
             for i in range(J):  # driver-loop: over every group's gradient tensors
-                _check_f32(arr, J + i, i, "grads", name)
+                if not _f32_ok(arr, J + i):
+                    _check_f32(arr, J + i, i, "grads", optim_kind_name(slot[].kind))
                 addresses.append(arr.address(J + i))
                 nbytes.append(arr.elements(J + i) * 4)
             clip.append(OptimizerClipCall(addresses^, nbytes^, Float32(max_norm)))
@@ -1215,7 +1245,6 @@ def _io_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     (`_optimizer_io_admitted`: the io op over the tensors given; grouped: each group's own io in group order)."""
     _need_bound(slot)
     var arr = _Arrays(call)
-    var name = optim_kind_name(slot[].kind)
     var op = 0 if query == Q_PARAMS_RESIDENT else (1 if query == Q_PARAMS_TO_DEVICE else (
         2 if query == Q_PARAMS_TO_HOST else (3 if query == Q_GRADS_TO_DEVICE else 4)))
     if slot[].grouped and op >= 3:
@@ -1232,14 +1261,18 @@ def _io_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         req.g_addr.clear()
         req.g_bytes.clear()
         if op != 0:
-            var label = String("params") if op <= 2 else String("grads")
-            # the held params (op 1 / 2) or the gradients (op 3 / 4): one per tensor of the registry
+            # the held params (op 1 / 2) or the gradients (op 3 / 4): one per tensor of the registry; the label and
+            # the optimizer's name are built only inside a refusal (audit-nn)
             if arr.count != g.count and not slot[].grouped:
-                raise Error("ValueError: mojolearn." + name + ": " + label + " does not match the optimizer's registry ("
+                raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": "
+                    + (String("params") if op <= 2 else String("grads"))
+                    + " does not match the optimizer's registry ("
                     + String(g.count) + " tensors, " + String(g.n_total) + " floats)")
             for j in range(g.count):  # driver-loop: over the group's tensors
                 var i = g.first + j
-                _check_f32(arr, i, j, label, name)
+                if not _f32_ok(arr, i):
+                    _check_f32(arr, i, j, String("params") if op <= 2 else String("grads"),
+                               optim_kind_name(slot[].kind))
                 req.g_addr.append(arr.address(i))
                 req.g_bytes.append(arr.elements(i) * 4)
         req.j = g.count
@@ -1335,25 +1368,44 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
 def _cast_f32(arr: _Arrays, i: Int, n: Int, what: String) raises -> List[Float32]:
     """`optimizer_state_array` / `seq_cast`: a checkpoint array of any real dtype, n elements, as float32 (one copy:
     the optimizer keeps its own, as Python's)."""
+    var out = List[Float32]()
+    _cast_f32_into(arr, i, n, what, out)
+    return out^
+
+
+def _cast_f32_into(arr: _Arrays, i: Int, n: Int, what: String, mut out: List[Float32]) raises:
+    """`_cast_f32` into a kept list (resized only when its length differs: the sequence step's per-step gradient
+    cast reuses one scratch per tensor). The dtype is resolved ONCE, outside the element loop (audit-nn: was a dtype
+    branch per element)."""
     if arr.elements(i) != n:
         raise Error("ValueError: optimizer " + what + " does not match the optimizer registry")
-    var out = List[Float32](length=max(n, 1), fill=Float32(0))
     var code = arr.dtype(i)
+    if n > 0 and code != MEMBER_F32 and code != MEMBER_F64 and code != MEMBER_I32 and code != MEMBER_I64 and (
+            code != MEMBER_U8):
+        raise Error("TypeError: optimizer checkpoint requires native numeric storage")
+    if len(out) != max(n, 1):
+        out = List[Float32](length=max(n, 1), fill=Float32(0))
+    var dst = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
     var src = arr.address(i)
-    for k in range(n):  # admission: the checkpoint's elements cast once (the door's optimizer_state_cast)
-        if code == MEMBER_F32:
-            out[k] = _F32P(unsafe_from_address=src)[k]
-        elif code == MEMBER_F64:
-            out[k] = Float32(_F64P(unsafe_from_address=src)[k])
-        elif code == MEMBER_I32:
-            out[k] = Float32(_I32P(unsafe_from_address=src)[k])
-        elif code == MEMBER_I64:
-            out[k] = Float32(_I64P(unsafe_from_address=src)[k])
-        elif code == MEMBER_U8:
-            out[k] = Float32(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[k])
-        else:
-            raise Error("TypeError: optimizer checkpoint requires native numeric storage")
-    return out^
+    if code == MEMBER_F32:
+        if n > 0:
+            unsafe_memcpy(dest=dst, src=_F32P(unsafe_from_address=src), count=n)
+    elif code == MEMBER_F64:
+        var p = _F64P(unsafe_from_address=src)
+        for k in range(n):  # admission: the checkpoint's elements cast once (the door's optimizer_state_cast)
+            dst[k] = Float32(p[k])
+    elif code == MEMBER_I32:
+        var p = _I32P(unsafe_from_address=src)
+        for k in range(n):  # admission: one cast pass
+            dst[k] = Float32(p[k])
+    elif code == MEMBER_I64:
+        var p = _I64P(unsafe_from_address=src)
+        for k in range(n):  # admission: one cast pass
+            dst[k] = Float32(p[k])
+    else:
+        var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
+        for k in range(n):  # admission: one cast pass
+            dst[k] = Float32(p[k])
 
 
 def _cast_i32(arr: _Arrays, i: Int, n: Int) raises -> List[Int32]:
@@ -1362,19 +1414,25 @@ def _cast_i32(arr: _Arrays, i: Int, n: Int) raises -> List[Int32]:
     var out = List[Int32](length=max(n, 1), fill=Int32(0))
     var code = arr.dtype(i)
     var src = arr.address(i)
-    for k in range(n):  # admission: one init word per tensor (once per load)
-        if code == MEMBER_I32:
+    if n > 0 and code != MEMBER_I32 and code != MEMBER_I64 and code != MEMBER_F32 and code != MEMBER_F64 and (
+            code != MEMBER_U8):
+        raise Error("TypeError: optimizer checkpoint requires native numeric storage")
+    # audit-nn: the dtype resolved once, outside the element loop (was a branch per element)
+    if code == MEMBER_I32:
+        for k in range(n):  # admission: one init word per tensor (once per load)
             out[k] = _I32P(unsafe_from_address=src)[k]
-        elif code == MEMBER_I64:
+    elif code == MEMBER_I64:
+        for k in range(n):  # admission: one init word per tensor (once per load)
             out[k] = Int32(_I64P(unsafe_from_address=src)[k])
-        elif code == MEMBER_F32:
+    elif code == MEMBER_F32:
+        for k in range(n):  # admission: one init word per tensor (once per load)
             out[k] = Int32(Int(_F32P(unsafe_from_address=src)[k]))
-        elif code == MEMBER_F64:
+    elif code == MEMBER_F64:
+        for k in range(n):  # admission: one init word per tensor (once per load)
             out[k] = Int32(Int(_F64P(unsafe_from_address=src)[k]))
-        elif code == MEMBER_U8:
+    elif code == MEMBER_U8:
+        for k in range(n):  # admission: one init word per tensor (once per load)
             out[k] = Int32(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[k])
-        else:
-            raise Error("TypeError: optimizer checkpoint requires native numeric storage")
     return out^
 
 
@@ -1474,9 +1532,9 @@ def _zero_grad(slot: _SlotPtr, call: _CallPtr) raises:
     """`zero_grad(grads)`: all-zero bytes (+0.0) into each buffer (training/optimizer_public_common.mojo
     zero_tensors); float32 only, as the door's check_views."""
     var arr = _Arrays(call)
-    var name = optim_kind_name(slot[].kind)
     for i in range(arr.count):  # driver-loop: over the gradient tensors (one memset each)
-        _check_f32(arr, i, i, "grads", name)
+        if not _f32_ok(arr, i):
+            _check_f32(arr, i, i, "grads", optim_kind_name(slot[].kind))
         var n = arr.elements(i)
         if n > 0:
             unsafe_memset_zero(_F32P(unsafe_from_address=arr.address(i)), n)
@@ -1529,7 +1587,8 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
             # the door's seq_cast (a non-float32 real gradient converted once, into the slot's kept scratch)
             if casts >= len(slot[].cast):
                 slot[].cast.append(List[Float32]())
-            slot[].cast[casts] = _cast_f32(arr, gi, arr.elements(gi), "gradient")
+            # audit-nn: cast into the kept scratch (was a new List per cast tensor per step)
+            _cast_f32_into(arr, gi, arr.elements(gi), "gradient", slot[].cast[casts])
             slot[].a.append(Int(slot[].cast[casts].unsafe_ptr()))
             casts += 1
     slot[].p.append(Int(slot[].words.unsafe_ptr()))
@@ -1544,7 +1603,8 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
         for i in range(J):  # driver-loop: first-moment slots
             slot[].a.append(Int(slot[].slots[2 * i].unsafe_ptr()))
         for i in range(J):  # driver-loop: second-moment slots (the first again for a vector)
-            var second = slot[].slots[2 * i + 1]
+            # audit-nn: a reference (was `var second = ...`: a copy of the tensor's state list per tensor per step)
+            ref second = slot[].slots[2 * i + 1]
             slot[].a.append(Int(second.unsafe_ptr()) if len(second) > 0 else Int(slot[].slots[2 * i].unsafe_ptr()))
         var s = 0
         for i in range(J):  # driver-loop: rows
@@ -1563,11 +1623,13 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].p.append(slot[].flags)
     if slot[].has_sched:
         # `fields["lr"] = schedule.lr_at(t + 1)` (the schedule's own evaluation, read once here per step: one fill)
-        var one = List[Float32](length=1, fill=Float32(0))
+        # audit-nn: into the slot's kept one-word scratch (was a new List per step)
+        if len(slot[].lr_word) != 1:
+            slot[].lr_word = List[Float32](length=1, fill=Float32(0))
         var evaluation = optimizer_schedule_evaluation(slot[].sched_door, slot[].sched, Int(slot[].words[0]) + 1,
                                                        False)
-        evaluation.fill(_F32P(unsafe_from_address=Int(one.unsafe_ptr())))
-        slot[].lr = Float64(one[0])
+        evaluation.fill(_F32P(unsafe_from_address=Int(slot[].lr_word.unsafe_ptr())))
+        slot[].lr = Float64(slot[].lr_word[0])
     slot[].f.append(slot[].lr)
     for k in range(len(slot[].fp)):  # small-loop(the optimizer's scalars: at most six)
         slot[].f.append(slot[].fp[k])

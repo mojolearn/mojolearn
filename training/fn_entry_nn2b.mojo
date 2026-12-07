@@ -478,7 +478,7 @@ def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
     var where_a = List[Int](capacity=len(items))
     var where_j = List[Int](capacity=len(items))
     for i in range(len(items)):  # driver-loop: over the list's items (names read once per call)
-        var name = items[i].name.copy()
+        ref name = items[i].name  # audit-nn: read in place (was a copy per item per call)
         var bytes = name.as_bytes()
         var dot = -1
         for k in range(len(bytes)):  # small-loop(the characters of one item name)
@@ -519,8 +519,10 @@ def _accumulate(a: FnIntPtr, q: FnIntPtr, mut r: FnResult) raises:
                                 + String(j) + " is missing (items are named '<microbatch>.<tensor>')")
     for mb in range(microbatches):  # driver-loop: over microbatch arguments
         for j in range(counts[mb]):  # driver-loop: over parameter buffers
-            _check_tensor(items[grid[mb * tensors + j]], j, "microbatch_grads[" + String(mb) + "]",
-                          "accumulate_grads", False)
+            # audit-nn: the microbatch label is built only for a refusal (was one string build per tensor per call)
+            ref it = items[grid[mb * tensors + j]]
+            if it.dtype != FN_F32 or it.count() < 1:
+                _check_tensor(it, j, "microbatch_grads[" + String(mb) + "]", "accumulate_grads", False)
     # training/optimizer_input_plan.mojo `optimizer_accumulation_shapes`, in its words
     var j0 = counts[0]
     for mb in range(microbatches):  # driver-loop: microbatch tensor layouts

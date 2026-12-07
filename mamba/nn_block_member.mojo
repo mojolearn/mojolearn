@@ -1165,20 +1165,21 @@ def _check_state(blk: _SlotPtr, st: _SlotPtr) raises:
     if kind == NNB_TRANSFORMER and (st[].n_kv_heads != blk[].n_kv_heads or st[].head_dim != blk[].head_dim
                                     or st[].window != blk[].window):
         raise Error("CausalLM: TransformerState does not match this block (n_kv_heads, head_dim or window differs)")
-    var names = _piece_names(kind)
+    # audit-nn: the pieces' names (up to ten Strings) are built only inside a refusal (was a List of Strings built on
+    # every block call with a state: per token per layer in a caller's decode loop)
     if st[].batch == 0:
         # a Mamba state made from arrays: its batch is its first piece's length over this block's per-row count,
         # read once at its first use (the pieces arrive flat: the leading dimensions are not words of the C value)
         var per_row = _piece_counts(blk[], 1, 1)[0]
         var given = len(st[].pieces[0])
         if per_row <= 0 or given < per_row or given % per_row != 0:
-            raise Error("CausalLM: " + names[0] + " has " + String(given) + " elements, a multiple of "
+            raise Error("CausalLM: " + _piece_names(kind)[0] + " has " + String(given) + " elements, a multiple of "
                         + String(per_row) + " for this block")
         st[].batch = given // per_row
     var counts = _piece_counts(blk[], st[].batch, st[].max_tokens)
     for i in range(len(counts)):  # small-loop(a state's pieces)
         if len(st[].pieces[i]) != counts[i]:
-            raise Error("CausalLM: " + names[i] + " has " + String(len(st[].pieces[i])) + " elements, want "
+            raise Error("CausalLM: " + _piece_names(kind)[i] + " has " + String(len(st[].pieces[i])) + " elements, want "
                         + String(counts[i]) + " for this block and batch " + String(st[].batch))
 
 
@@ -1346,7 +1347,12 @@ def _carried_run(blk: _SlotPtr, session_owner: _SlotPtr, st: _SlotPtr, step: Boo
         except problem:
             st[].usable = False
             raise problem^
-        st[].position += l
+        # audit-nn (FOLLOWUPS nn3b): a block call on a state record advances absolute_position by L (the door's PACK,
+        # bindings/causal_lm_public_door.mojo:1445); a decode SESSION advances it only for profile 2
+        # (mamba/mamba_decode_session_run.mojo:100, bindings/mamba_public_native_door.mojo:733), which a C state never
+        # holds (profile 1 only), so a session's position is the state's as opened
+        if st[].kind != NNB_SESSION + NNB_MAMBA1 or st[].profile_id == 2:
+            st[].position += l
         return
     result = entry_ref_call(_mamba_state_entry(), operation, addresses, words, floats)
     st[].buffered = result
@@ -1966,7 +1972,10 @@ def _resident_run(s: _SlotPtr, x: Int, y: Int, count: Int, query: Int) raises:
                 o[].usable = False
                 raise problem^
             o[].busy = False
-            s[].position += count
+            # the door's device arm advances the position only for profile 2 (bindings/mamba_public_native_door.mojo
+            # :733, :889); a C state is profile 1 (audit-nn, FOLLOWUPS nn3b)
+            if s[].profile_id == 2:
+                s[].position += count
             return
         if kind == NNB_MAMBA2:
             var o = _M2P(unsafe_from_address=s[].resident)

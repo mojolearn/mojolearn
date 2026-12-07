@@ -700,25 +700,37 @@ def nn_real_to_f32(a: NnArray, mut scratch: List[Float32], what: String, refuse_
             and dt != MEMBER_U32 and dt != MEMBER_I8):
         raise Error("TypeError: " + what + " requires an ordinary numeric buffer")
     var strides = _col_strides(a.dims) if a.column_major else List[Int]()
-    for i in range(n):  # data movement of a cast input, as the door's cast (a non-float32 or column-major input only)
-        var at = _col_major_offset(a.dims, strides, i) if a.column_major else i
-        var v: Float32
-        if dt == MEMBER_F32:
-            v = _F32P(unsafe_from_address=a.data)[at]
-        elif dt == MEMBER_F64:
-            v = Float32(_F64P(unsafe_from_address=a.data)[at])
-        elif dt == MEMBER_I32:
-            v = Float32(_I32P(unsafe_from_address=a.data)[at])
-        elif dt == MEMBER_I64:
-            v = Float32(_I64P(unsafe_from_address=a.data)[at])
-        elif dt == MEMBER_U8:
-            v = Float32(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a.data)[at])
-        elif dt == MEMBER_U32:
-            v = Float32(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a.data)[at])
-        else:
-            v = Float32(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=a.data)[at])
-        dst[i] = v
-    return Int(dst)
+    # audit-nn: the dtype resolved ONCE, outside the element loop (was a six-way dtype branch per element)
+    var out = Int(dst)
+    if dt == MEMBER_F32:
+        _cast_run[DType.float32](a, out, n, strides)
+    elif dt == MEMBER_F64:
+        _cast_run[DType.float64](a, out, n, strides)
+    elif dt == MEMBER_I32:
+        _cast_run[DType.int32](a, out, n, strides)
+    elif dt == MEMBER_I64:
+        _cast_run[DType.int64](a, out, n, strides)
+    elif dt == MEMBER_U8:
+        _cast_run[DType.uint8](a, out, n, strides)
+    elif dt == MEMBER_U32:
+        _cast_run[DType.uint32](a, out, n, strides)
+    else:
+        _cast_run[DType.int8](a, out, n, strides)
+    return out
+
+
+@always_inline
+def _cast_run[dt: DType](a: NnArray, dst_address: Int, n: Int, strides: List[Int]):
+    """One cast pass of `a`'s n elements of dtype `dt` into the float32 words at `dst_address` (C order; a
+    column-major source read through its strides)."""
+    var src = MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=a.data)
+    var dst = _F32P(unsafe_from_address=dst_address)
+    if a.column_major:
+        for i in range(n):  # data movement of a cast input, as the door's cast (a column-major input)
+            dst[i] = src[_col_major_offset(a.dims, strides, i)].cast[DType.float32]()
+    else:
+        for i in range(n):  # data movement of a cast input, as the door's cast (a non-float32 input)
+            dst[i] = src[i].cast[DType.float32]()
 
 
 def nn_f32_only(a: NnArray, mut scratch: List[Float32], what: String) raises -> Int:
