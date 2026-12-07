@@ -19,11 +19,11 @@ THE COLUMN. The CPU library's sessions run on `HostExec` (their tensors are host
 form on them, in place), a GPU library's on `DeviceExec` (device words). Only the column's executor is instantiated
 by the callers (`comptime if MEMBER_ROUTE_COLUMN_HOST`).
 
-ORDER ACROSS CONTEXTS (GPU column). A session queues its work on the sequence context
-(sequence/exec_device.mojo `sequence_ctx`). A layer whose kernels run on another context (the x_cnn context, the
-embedding context) first drains the session's queue (`session_tensor_ready`) so the input it reads is written, and
-drains its own before it returns a tensor the session will read (the layer's own run does it). A layer whose kernels
-take an executor runs them on the SESSION's executor (MoEBlock: `moe_forward_core(s.ex, ...)`): one queue, no drain.
+ORDER ON ONE QUEUE (GPU column; leftovers 2026-12-07). A session queues its work on the sequence context
+(sequence/seq_context.mojo `sequence_ctx`). Every layer that reads or writes session tensors runs on that same
+in-order queue, so nothing is drained between them per call (Python's DeviceTensor path pays no drain either):
+MoEBlock through the session's executor (`moe_forward_core(s.ex, ...)`), Embedding's device bodies on the
+executor's context (`s.ex.ctx`), Conv2d / Conv1d because x_cnn's context IS the sequence context (`cnn_ctx`).
 
 SECOND BINARY: no state of its own; a session of the C library is reached only through the C library's member store.
 SERIAL BY NATURE: one handle resolution and one tensor registration per call; the numbers are the layers' kernels.
@@ -115,8 +115,6 @@ def session_tensor_upload[E: Exec & Movable & Deinitable](
     return made[0]
 
 
-def session_tensor_ready[E: Exec & Movable & Deinitable](s: UnsafePointer[OpsSession[E], MutUntrackedOrigin]) raises:
-    """Drain the session's queue before a layer whose kernels run on another context reads its tensors (module note
-    ORDER ACROSS CONTEXTS). A host session's work is already done (HostExec runs in order on the caller's thread)."""
-    comptime if E.IS_DEVICE:
-        s[].ex.sync()
+# `session_tensor_ready` (a drain of the session's queue before a layer on another context read its tensors) was
+# removed 2026-12-07 (leftovers): every layer that reads session tensors now runs on the session's queue (module note
+# ORDER ON ONE QUEUE).

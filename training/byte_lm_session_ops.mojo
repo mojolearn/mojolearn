@@ -530,8 +530,11 @@ def byte_owner_step(mut session: ByteLMSession, addr: List[Int], completed: Int,
     var full = addr[7] != 0
     if full and not train:
         raise Error("byte LM trainer: an evaluation returns no gradient")
-    if len(addr) != (8 + n_tensors if full else 8):
+    # Named per-tensor outputs are optional (as the stateless entry): a call
+    # that asks only for the flat gradient addr[7] pays no scatter copy.
+    if len(addr) != 8 and (not full or len(addr) != 8 + n_tensors):
         raise Error("byte LM trainer: expected one named gradient output per parameter tensor")
+    var split = len(addr) > 8
     if train and completed + n_steps > 999999:
         raise Error("byte LM: completed step outside admitted bound")
     if not train and addr[6] != 0:
@@ -553,9 +556,10 @@ def byte_owner_step(mut session: ByteLMSession, addr: List[Int], completed: Int,
     if full:
         slots.append(addr[7])
         cells.append(n)
-        for j in range(n_tensors):  # driver-loop: over model parameter tensors
-            named.append(addr[8 + j])
-        _named_cells(cfg_shape, slots, cells, named)
+        if split:
+            for j in range(n_tensors):  # driver-loop: over model parameter tensors
+                named.append(addr[8 + j])
+            _named_cells(cfg_shape, slots, cells, named)
     _validate_slot_table(slots, cells, n_inputs)
     var stack = _read_ids(addr[0], n_steps * n_ids)
     for k in range(n_steps):  # driver-loop: over the call's step batches (token admission)
@@ -576,7 +580,8 @@ def byte_owner_step(mut session: ByteLMSession, addr: List[Int], completed: Int,
             step = byte_session_steps_run(s[], stack, n_steps, addr[5], addr[6], completed, cfg, cfg_shape)
             if full:
                 _ = byte_session_export_gradients(s[], addr[7], cfg_shape)
-                byte_scatter_named(addr[7], named, cfg_shape)
+                if split:
+                    byte_scatter_named(addr[7], named, cfg_shape)
         else:
             step = byte_session_eval_run(s[], stack, flags, addr[5], completed, cfg, cfg_shape)
     except error:

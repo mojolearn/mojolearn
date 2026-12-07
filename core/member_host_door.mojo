@@ -2996,6 +2996,23 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     return MemberNamed(plan^, call.state, record^)
 
 
+def member_host_record_settings(mut record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue]) raises:
+    """A state made by a NAMED CONSTRUCTOR that reads its settings from a model file (C56: SCVI.load) takes the
+    settings the file held as its record's named values (leftovers 2026-12-07, FOLLOWUPS nn-scvi D2): its digest's
+    `~settings` words, get_params and a later fit's stage words are the saved model's, as the bytes form's load
+    (`archive_load_state`) makes them; never the constructed class's defaults. The member's own state is untouched
+    (NEW read the file). Packed once by the schema, as a construction by name packs them. Once per such load."""
+    ref e = schema_estimator_ref(record.index)[]
+    var packed = schema_words_staged_on(e, keys, values)
+    record.keys = keys.copy()
+    record.values = values.copy()
+    record.fit_words = packed.fit_words.copy()
+    record.fit_flags = packed.fit_flags
+    record.call_words = packed.call_words.copy()
+    record.y_labels = _fit_takes_labels(e, keys, values)
+    record.precomputed = _precomputed(e, keys, values)
+
+
 def member_host_adopt(index: Int, var plan: MemberPlan, state: Int) raises -> MemberNamed:
     """A state a MEMBER made itself (a "state" output, C55: `capture`'s Program, a decode session, a TensorInfo;
     interface version 13, lane wire-core) as a state of schema estimator `index`: no NEW (the member's state exists),

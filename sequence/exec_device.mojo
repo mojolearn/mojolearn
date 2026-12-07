@@ -192,39 +192,9 @@ comptime SEQ_PIPE_CH = 1 << 21
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_FAST_RAW_DOWN.patch
 
 
-struct _SeqContext(Defaultable, Movable):
-    """ONE process-lifetime DeviceContext for every `DeviceExec`. A context
-    per binding call exhausts Metal's per-process command queues within one
-    fit (memory: METAL QUEUE LIMIT IS PER-PROCESS; the cnn lane's M2 Pro
-    finding). Storage is `std.ffi._Global`, one slot per numeric tier so a
-    FAST and an IDENTICAL .so in one process never share it."""
-    var ctx: Optional[DeviceContext]
-    #: Lane fx-gil (2026-11-21): the first creation was serialized by the
-    #: GIL, which a door releases around its kernels and a member's worker
-    #: never holds. Held for the test, the creation and the handle copy.
-    var ctx_lock: List[Int64]
-
-    def __init__(out self):
-        self.ctx = Optional[DeviceContext]()
-        self.ctx_lock = List[Int64](length=1, fill=Int64(0))
-
-
-comptime _CTX_NAME = "MojolearnXSequenceContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceContextFastV4"
-# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime X_SEQUENCE_CONTEXT = SharedSlot[_SeqContext, _CTX_NAME, 4]
-
-
-def sequence_ctx() raises -> DeviceContext:
-    """The shared context, created on first use."""
-    var slot = X_SEQUENCE_CONTEXT.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
-    shared_slot_lock(word)
-    try:
-        if not slot[].ctx:
-            slot[].ctx = DeviceContext()
-        return slot[].ctx.value().copy()
-    finally:
-        shared_slot_unlock(word)
+# The ONE shared sequence context (`_SeqContext`, X_SEQUENCE_CONTEXT, `sequence_ctx`) lives in
+# sequence/seq_context.mojo (leftovers, 2026-12-07: moved unchanged so x_cnn can run on it without this module).
+from sequence.seq_context import sequence_ctx, X_SEQUENCE_CONTEXT
 
 
 @always_inline

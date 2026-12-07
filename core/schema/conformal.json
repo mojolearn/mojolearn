@@ -56,7 +56,8 @@
          "outputs": [{"name": "y_pred", "kind": "data", "dtype": "entry", "rank": [1, 2], "doc": "The fitted estimator's predictions."}]}
       ],
       "attributes": [
-        {"name": "conformity_scores_", "block": "FAMILY", "shape": "[n]", "dtype": "F64", "doc": "The absolute residuals of the conformalization rows."}
+        {"name": "conformity_scores_", "block": "FAMILY", "shape": "[n]", "dtype": "F64", "doc": "The absolute residuals of the conformalization rows."},
+        {"name": "estimator_", "shape": "scalar", "dtype": "I64", "result": true, "doc": "The fitted estimator.", "note": "leftovers (misc-a2 W-META-ATTR): a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): a NEW state handle holding a fitted copy of the held model (yours: free it with mojolearn_member_free(family, handle), its field family) (core/conformal_held_result.mojo)"}
       ],
       "conformance_verify": {"make": [{"estimator": "LinearRegression", "construct": {}}], "refs": {"estimator": 0}, "construct": {"confidence_level": 0.8, "prefit": false}, "fit": false, "fixture": "shared",
         "calls": [{"method": "fit", "arrays": [{"key": "X_train", "from": "x"}, {"key": "y_train", "from": "y"}]},
@@ -120,7 +121,8 @@
          "outputs": [{"name": "y_pred", "kind": "data", "dtype": "entry", "rank": [1, 2], "doc": "The fitted estimator's predictions."}]}
       ],
       "attributes": [
-        {"name": "conformity_scores_", "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level.", "note": "genfix: the static rank is 1; Python's 2-D case (RAPS, k_reg None, several confidence levels: bindings/conformal_estimator_door.mojo `passes`) reads through C as its n_confidence_levels * n_conformalize values row-major until a NEW word names `passes` for shape_by_word (open)."}
+        {"name": "conformity_scores_", "block": "FAMILY", "shape": "[k]", "shape_by_word": {"at": 15, "shapes": ["[k]", "[p,k]"]}, "dtype": "F64", "doc": "The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level.", "note": "leftovers (2026-12-07): the rank by NEW word 15 (core/conformal_schema.mojo CONF_W_PASSES2: 1 when Python's `passes` > 1, conformity_score 'raps', k_reg None and several confidence levels, bindings/conformal_estimator_door.mojo :333); the member exports the passes x n block."},
+        {"name": "estimator_", "shape": "scalar", "dtype": "I64", "result": true, "doc": "The fitted classifier.", "note": "leftovers (misc-a2 W-META-ATTR): a RESULT: read it with mojolearn_estimator_result(state, 'estimator_'): its field estimator_ is a NEW state handle holding a fitted copy of the held classifier (yours: free it with mojolearn_member_free(family, handle), its field family) (core/conformal_held_result.mojo)"}
       ],
       "conformance_verify": {"make": [{"estimator": "LogisticRegression", "construct": {}}], "refs": {"estimator": 0}, "construct": {"confidence_level": 0.8, "prefit": false, "conformity_score": "aps", "random_state": 0}, "fit": false, "fixture": "class_y",
         "calls": [{"method": "fit", "arrays": [{"key": "X_train", "from": "x"}, {"key": "y_train", "from": "y"}]},
@@ -187,7 +189,9 @@
       ],
       "attributes": [
         {"name": "conformity_scores_", "block": "FAMILY", "shape": "[n]", "dtype": "F64", "doc": "The out-of-fold absolute residuals."},
-        {"name": "folds_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Each row's fold."}
+        {"name": "folds_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Each row's fold."},
+        {"name": "estimator_", "shape": "scalar", "dtype": "I64", "result": true, "doc": "The model fitted on every row.", "note": "leftovers (misc-a2 W-META-ATTR): a RESULT through mojolearn_estimator_result: a NEW state handle holding a fitted copy (core/conformal_held_result.mojo)"},
+        {"name": "estimators_", "shape": "[m]", "dtype": "I64", "result": true, "doc": "The fold models.", "note": "leftovers (misc-a2 W-META-ATTR): a RESULT through mojolearn_estimator_result: one NEW state handle per fold model, each a fitted copy the caller frees (core/conformal_held_result.mojo)"}
       ],
       "conformance_verify": {"make": [{"estimator": "LinearRegression", "construct": {}}], "refs": {"estimator": 0}, "construct": {"confidence_level": 0.8, "cv": 3, "random_state": 0}, "fit": false, "fixture": "shared",
         "calls": [{"method": "fit_conformalize", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]},
@@ -238,7 +242,8 @@
          "outputs": [{"name": "y_pred", "kind": "data", "dtype": "entry", "rank": [1, 2], "doc": "The median model's predictions."}]}
       ],
       "attributes": [
-        {"name": "conformity_scores_", "block": "FAMILY", "shape": "[n,2]", "dtype": "F64", "doc": "lo - y and y - hi of each conformalization row."}
+        {"name": "conformity_scores_", "block": "FAMILY", "shape": "[n,2]", "dtype": "F64", "doc": "lo - y and y - hi of each conformalization row."},
+        {"name": "estimators_", "shape": "[m]", "dtype": "I64", "result": true, "doc": "The [lower, upper, median] models.", "note": "leftovers (misc-a2 W-META-ATTR): a RESULT through mojolearn_estimator_result: three NEW state handles, each a fitted copy the caller frees (core/conformal_held_result.mojo)"}
       ],
       "conformance_verify": {"construct": {"confidence_level": 0.8}, "fit": false, "fixture": "shared",
         "calls": [{"method": "fit", "arrays": [{"key": "X_train", "from": "x"}, {"key": "y_train", "from": "y"}]},

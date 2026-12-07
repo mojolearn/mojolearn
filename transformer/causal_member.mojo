@@ -797,11 +797,21 @@ def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
     causal_layer_map_admit(devices, m.n_layers)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if m.kind != NNB_TRANSFORMER:
+            # leftovers (2026-12-07, FOLLOWUPS p1c2): a Mamba layer is placed on its owner as Python's class places it:
+            # its owner's one-device plan, built once here, is bound around each of the layer's calls (the forward and
+            # the typed decode loop; causal_lm_core.mojo `_owner_enter`), so every context its Mamba entries take is
+            # the owner's (core/neural_context.mojo `process_ctx`). Owner 0 binds nothing (the process device).
+            var off_root = False
             for i in range(len(devices)):  # small-loop(one owner per layer, once per construction)
-                if devices[i] != 0:
-                    raise Error("NotImplementedError: ParallelCausalLM on a GPU library places Transformer layers on "
-                                + "their owners; a " + m.kind_name + " layer's entries run on the process device, "
-                                + "so its owners must all be device 0")
+                off_root = off_root or devices[i] != 0
+            m.owners = List[List[Int]]()
+            if off_root:
+                for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
+                    if devices[i] != 0:
+                        var one: List[Int] = [devices[i]]
+                        m.owners.append(one^)
+                    else:
+                        m.owners.append(List[Int]())
         else:
             for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
                 m.layers[i].device = devices[i]

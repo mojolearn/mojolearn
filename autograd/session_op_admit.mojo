@@ -36,6 +36,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_DTYPE_MASK
+from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK
 from core.result_store import ResultArray
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BFLOAT
 from sequence.exec_trait import Exec
@@ -346,17 +347,21 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
 
     def seed_words(self, k: Int, mut words: List[Int]) raises:
         """`_seed_words(args[k])` appended: the seed's two 32-bit words (bindings/autograd_program_arrays_pyapi_door.mojo
-        `uint64_input`: an int in [0, 2**64)). A C INT is int64: a seed of 2**63 or more is not expressible there."""
-        if not self.is_int(k):
-            raise Error("TypeError: seed must be an integer")
-        var seed = Int(_VP(unsafe_from_address=self.at)[k].integer)
-        if seed < 0:
-            raise Error("ValueError: seed must be in [0, 2**64)")
-        words.append(seed & 0xffffffff)
-        words.append(seed >> 32)
+        `uint64_input`: an int in [0, 2**64)). A C INT is int64: a seed of 2**63 or more comes as its decimal TEXT
+        (core/seed_u64.mojo, the one form; leftovers 2026-12-07)."""
+        var seed = self.seed64(k, String("seed"))
+        words.append(Int(seed & UInt64(0xffffffff)))
+        words.append(Int(seed >> UInt64(32)))
 
     def seed64(self, k: Int, name: String) raises -> UInt64:
-        """`uint64_input(args[k], name)`."""
+        """`uint64_input(args[k], name)`: an INT in [0, 2**63), or a seed of 2**63 or more as its decimal TEXT (the one
+        C form of an unsigned 64-bit seed, core/seed_u64.mojo)."""
+        if self.kind(k) == SCHEMA_VALUE_TEXT:
+            var code = SEED_TEXT_OK
+            var value = seed_u64_parse(_VP(unsafe_from_address=self.at)[k].text, code)
+            if code != SEED_TEXT_OK:
+                raise Error("ValueError: " + name + " must be in [0, 2**64)")
+            return value
         if not self.is_int(k):
             raise Error("TypeError: " + name + " must be an integer")
         var seed = Int(_VP(unsafe_from_address=self.at)[k].integer)

@@ -25,6 +25,7 @@ call do their own splitting.
 """
 from std.memory import unsafe_memset_zero
 from core.entry_table import EntryRef, entry_ref_unresolved
+from core.device_plan import device_plan_enter, device_plan_exit
 from core.hostptr import f32_ptr, i32_ptr
 from core.generation_policy_impl import GenerationSamplingScratch
 from core.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1
@@ -79,6 +80,9 @@ struct CausalHostDecodeLayer(Copyable, Movable):
     var zero_fill: Bool
     # Float32 words of one h_last report (Mamba-2), else 0.
     var report_count: Int
+    # A ParallelCausalLM Mamba layer's owner device as a one-device plan (core/device_plan.mojo), bound around its
+    # call so its entries take the owner's context; empty: the process device (leftovers 2026-12-07).
+    var owner: List[Int]
 
     def __init__(out self):
         self.session = False
@@ -94,6 +98,7 @@ struct CausalHostDecodeLayer(Copyable, Movable):
         self.counter_word = -1
         self.zero_fill = True
         self.report_count = 0
+        self.owner = List[Int]()
 
 
 struct CausalHostDecodePlan(Movable):
@@ -259,6 +264,13 @@ def causal_host_decode_run[C: CausalHostDecodeCalls](
                 if layer.session:
                     result = C.session_call(layer.entry, layer.handle, layer.operation,
                         layer.addresses, layer.words)
+                elif len(layer.owner) > 0:
+                    # a placed Mamba layer (ParallelCausalLM): its owner's plan bound around the one call
+                    device_plan_enter(layer.owner)
+                    try:
+                        result = C.table_call(layer.entry, layer.operation, layer.addresses, layer.words, layer.floats)
+                    finally:
+                        device_plan_exit()
                 else:
                     result = C.table_call(layer.entry, layer.operation, layer.addresses, layer.words, layer.floats)
             plan.counters[slot] = counter + l if mamba1 else result

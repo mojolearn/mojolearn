@@ -117,7 +117,7 @@ from autograd.scvi_schema import (
     scvi_value_int, scvi_value_opt_int,
     scvi_value_float, scvi_value_truthy, scvi_model_path,
 )
-from autograd.scvi_archive import ScviSaved, scvi_file_bytes, scvi_file_read
+from autograd.scvi_archive import ScviSaved, scvi_file_bytes, scvi_file_read, scvi_settings_named
 
 comptime SCVI_KIND = 0
 #: The query codes (the door's op codes, bindings/scvi_pyapi_door.mojo:11-15; core/schema/nn_scvi.json "query").
@@ -1024,6 +1024,14 @@ def scvi_member_file_bytes(state: Int) raises -> List[UInt8]:
         raise Error(_NOT_FITTED)
     return scvi_file_bytes(slot[].words, slot[].params, slot[].genes, slot[].batches, slot[].labels, slot[].epochs,
                            slot[].loss, slot[].validation, slot[].has_validation)
+
+
+def scvi_member_settings(state: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
+    """The settings a state holds as SCVI's named values (`scvi_settings_named` over the state's words): the record of
+    a state SCVI.load made (core/member_host_door.mojo, the C56 branch), so its digest and get_params are the saved
+    model's. Once per load."""
+    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    scvi_settings_named(slot[].words, keys, values)
 
 
 # ---------------------------------------------------------------------------------------------------------------

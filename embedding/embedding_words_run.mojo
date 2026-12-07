@@ -1077,11 +1077,14 @@ def embedding_backward_dev_released(
 # words of a session tensor, not a handle of this binding's tensor pool. These two bodies are `_forward_dev_run` /
 # `_backward_dev_run` with the handle views replaced by non-owning views of the caller's device words: the same
 # table residency, pooled scratch, refusals in the same order and the same kernels, so the bits of
-# `forward(ids, device=True)` and of a device backward are the Python device route's. The caller drained the
-# session's queue first; each body waits for its own before it returns.
+# `forward(ids, device=True)` and of a device backward are the Python device route's. Each body runs on `ctx`, the
+# SESSION's context (its executor's in-order queue; leftovers 2026-12-07): the session's queue is not drained before
+# the call (was `session_tensor_ready`), and each body waits for its own work once before it returns, as the door's
+# `_forward_dev_run` / `_backward_dev_run` do.
 
 
 def embedding_forward_words_dev_released(
+    ctx: DeviceContext,
     wp: MutPointer[Float32, MutUntrackedOrigin],
     idsp: MutPointer[Int32, MutUntrackedOrigin],
     n_positions: Int,
@@ -1098,7 +1101,6 @@ def embedding_forward_words_dev_released(
     var cells = n_positions * cfg.width
     if cells <= 0:
         return
-    var ctx = neural_ctx[_NEURAL_CTX]()
     var w_cells = cfg.vocab * cfg.width
     var r_w = _table_take(ctx, token, w_addr, wp, w_cells)
     var r_ids = _pool_i32(ctx, n_positions)
@@ -1110,10 +1112,10 @@ def embedding_forward_words_dev_released(
     _table_give(r_w^, token, w_addr, w_cells)
     _give_i32(r_ids^, n_positions)
     _ = r_y^
-    _ = ctx^
 
 
 def embedding_backward_words_dev_released(
+    ctx: DeviceContext,
     idsp: MutPointer[Int32, MutUntrackedOrigin],
     n_positions: Int,
     cfg: EmbConfig,
@@ -1129,7 +1131,6 @@ def embedding_backward_words_dev_released(
     var cells = cfg.vocab * cfg.width
     if cells <= 0:
         return
-    var ctx = neural_ctx[_NEURAL_CTX]()
     var ty = n_positions * cfg.width
     var r_dw = DeviceBuffer[DType.float32](ctx, f32_ptr(dw_dev), cells, owning=False)
     if carry_dev != 0:
@@ -1163,7 +1164,6 @@ def embedding_backward_words_dev_released(
     _give_i32(r_ids^, n_positions)
     _ = r_dy^
     _ = r_dw^
-    _ = ctx^
 
 
 def _emb_tail(p: List[Int], start: Int) -> List[Int]:

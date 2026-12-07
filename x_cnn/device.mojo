@@ -77,6 +77,7 @@ from x_cnn.ops import (
 # lane fam2-neural (2026-10-04): the device loss fold
 from x_cnn.ops import IDN_XENT_DEV_FOLD, LOSS_FOLD_BLOCK, blk_fold_at, fold_plan
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from sequence.seq_context import sequence_ctx
 
 comptime TPB = 256
 # Neural 2026-10-06 source-only experiment controls. Every new control is
@@ -226,16 +227,12 @@ comptime X_CNN_CONTEXT = SharedSlot[_CnnContext, _CTX_NAME, 5]
 
 
 def cnn_ctx() raises -> DeviceContext:
-    """The shared context, created on first use."""
-    var slot = X_CNN_CONTEXT.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
-    shared_slot_lock(word)
-    try:
-        if not slot[].ctx:
-            slot[].ctx = DeviceContext()
-        return slot[].ctx.value().copy()
-    finally:
-        shared_slot_unlock(word)
+    """The shared context: the image's ONE sequence context (sequence/seq_context.mojo), the queue an ops.Session's
+    executor runs on. Leftovers (2026-12-07, audit-nn 12b): Conv2d / Conv1d `forward_tensor` / `backward_tensor`
+    read and write session tensors; on one in-order queue with the session neither side is drained per call (was:
+    the session's queue synced before, a one-word read-back of the layer's queue after, as two contexts required;
+    Python's DeviceTensor path pays neither). The slot's own `ctx` field is no longer set (layout unchanged)."""
+    return sequence_ctx()
 
 
 def elem_kernel[f: ElemFn](a: FP, b: FP, c: FP, d: FP, q: IP, p: IP, total: Int32):
