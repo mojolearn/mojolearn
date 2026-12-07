@@ -362,10 +362,13 @@ def member_state_kept_handles(params: List[SchemaParam], keys: List[String], val
     by ","). Interface version 13 (lane wire-core). One compare per param for an estimator with none; once per
     construction or state output."""
     var handles = List[Int]()
-    var listed = "," + only + ","
+    var by_name = only.byte_length() > 0
+    # lane audit-wire: the joined list is built only for a state output's "holds" (was built, with a string concat per
+    # param, at EVERY construction by name, whose `only` is empty)
+    var listed = ("," + only + ",") if by_name else String("")
     for j in range(len(params)):  # small-loop(the estimator's or method's parameters)
-        var wanted = (params[j].est_fitted == SCHEMA_FITTED_KEEP if only.byte_length() == 0
-                      else listed.find("," + params[j].name + ",") >= 0)
+        var wanted = (listed.find("," + params[j].name + ",") >= 0 if by_name
+                      else params[j].est_fitted == SCHEMA_FITTED_KEEP)
         if not wanted:
             continue
         for k in range(len(keys)):  # small-loop(the given values)

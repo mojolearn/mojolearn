@@ -262,14 +262,20 @@ def _let_go(var work: List[Int]):
         var step = _unhold_step(handle)
         if not step.free_now:
             continue
-        try:
-            var call = MemberCall(step.plan.route, step.state)
-            _ = member_call(step.plan.member, MEMBER_OP_FREE, call)
-        except:
-            pass  # the holder's free goes on; the member's refusal has no caller to reach
-        var more = _release_entry(handle)
+        var more = _free_step(handle, step)
         for k in range(len(more)):  # small-loop(the handles one state holds: one to three)
             work.append(more[k])
+
+
+def _free_step(handle: Int, step: _Unhold) -> List[Int]:
+    """A held state whose last holder went (`step.free_now`): its member's FREE (outside the lock), its entry released;
+    answers the handles IT held (empty: none). Never raises."""
+    try:
+        var call = MemberCall(step.plan.route, step.state)
+        _ = member_call(step.plan.member, MEMBER_OP_FREE, call)
+    except:
+        pass  # the holder's free goes on; the member's refusal has no caller to reach
+    return _release_entry(handle)
 
 
 struct _Unhold(Movable):
@@ -381,10 +387,14 @@ def member_state_unhold(handle: Int):
     was asked (`member_state_defer_free`), the member's FREE runs now (outside the lock) and the slot is released.
     Never raises (a holder's free must not fail on its held state); a handle that is not held is left alone.
     Interface version 13 (lane wire-core): one walk with the release (`_let_go`), so the states a freed state held go
-    too, without recursion."""
-    var work = List[Int]()
-    work.append(handle)
-    _let_go(work^)
+    too, without recursion. Lane audit-wire: the first step runs without the work list (a holder letting go of a state
+    that stays live, or is freed holding nothing, allocates nothing, as before interface version 13)."""
+    var step = _unhold_step(handle)
+    if not step.free_now:
+        return
+    var more = _free_step(handle, step)
+    if len(more) > 0:
+        _let_go(more^)
 
 
 def _unhold_step(handle: Int) -> _Unhold:
