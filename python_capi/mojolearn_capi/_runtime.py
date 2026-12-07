@@ -431,6 +431,27 @@ class MojolearnError(RuntimeError):
         self.text = text
 
 
+class UnsupportedModel(ValueError):
+    """A model configuration field the blocks cannot honour, refused by name (the core's `UnsupportedModel` refusals:
+    models.plan_for, CausalLM.load, import_model). The old package's `mojolearn.models.UnsupportedModel`."""
+
+
+class GradcheckError(RuntimeError):
+    """Raised by `ops.gradcheck` when a backward rule disagrees (the core's `GradcheckError` refusal). `mismatches`:
+    one dict per input that disagrees when the core gives them, else an empty list."""
+
+    def __init__(self, message, mismatches=None):
+        super().__init__(message)
+        self.mismatches = list(mismatches) if mismatches is not None else []
+
+
+#: lane parity: the core refusal words that name a class of this package (not a Python builtin), and the public
+#: modules each class is laid out in besides the package itself (python_capi/mojolearn_capi/__init__.py); the parity
+#: tool reads this table (tools/ops/python_adapter_parity.py `runtime_exception_modules`)
+EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers"), "GradcheckError": ("ops",)}
+_EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError}
+
+
 class _CoreKeyError(KeyError):
     """KeyError with the core's text as it is (Python's KeyError prints the repr of its argument)."""
 
@@ -472,6 +493,8 @@ def _exception(text):
         cls = _not_fitted_class()
     elif word == "KeyError":
         cls = _CoreKeyError
+    elif word in _EXCEPTION_CLASSES:
+        cls = _EXCEPTION_CLASSES[word]  # lane parity: UnsupportedModel, GradcheckError
     else:
         cls = getattr(builtins, word, None) if word else None
         if not (isinstance(cls, type) and issubclass(cls, Exception)):

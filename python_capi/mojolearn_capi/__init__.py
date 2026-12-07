@@ -79,11 +79,33 @@ exceptions.NotFittedError = NotFittedError
 exceptions.UndefinedMetricWarning = UndefinedMetricWarning
 exceptions.MojolearnError = MojolearnError
 exceptions.__all__ = ["NotFittedError", "UndefinedMetricWarning", "MojolearnError"]
+# lane parity: the core's own refusal classes (UnsupportedModel, GradcheckError), top-level, in `exceptions` and in
+# the public modules the old package held them in (models / importers.UnsupportedModel, ops.GradcheckError)
+for _name, _where in _runtime.EXCEPTION_MODULES.items():
+    _cls = _runtime._EXCEPTION_CLASSES[_name]
+    globals()[_name] = _cls
+    _public.append(_name)
+    setattr(exceptions, _name, _cls)
+    exceptions.__all__.append(_name)
+    for _module in _where:
+        _m = _modules.get(_module)
+        if _m is None:
+            _full = __name__ + "." + _module
+            _m = _sys.modules.get(_full)
+            if _m is None:
+                _m = _types.ModuleType(_full, "The public module `%s` of the Mojolearn core." % _module)
+                _m.__all__ = []
+                _sys.modules[_full] = _m
+                setattr(_sys.modules[__name__], _module, _m)
+                _public.append(_module)
+            _modules[_module] = _m
+        setattr(_m, _name, _cls)
+        _m.__all__.append(_name)
 _sys.modules[exceptions.__name__] = exceptions
 _public.append("exceptions")
 
 __all__ = _public
 for _k in ("_module", "_names", "_m", "_name", "_n", "_ns", "_v", "_parent", "_path", "_part", "_full",
-           "_estimator_modules"):
+           "_estimator_modules", "_where", "_cls"):
     globals().pop(_k, None)
 del _k

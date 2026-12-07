@@ -79,6 +79,23 @@ def runtime_estimator_methods():
     return set()
 
 
+def runtime_exception_modules():
+    """{exception class: the public modules the generated package lays it out in} (python_capi/mojolearn_capi/
+    _runtime.py `EXCEPTION_MODULES`, read with ast, never imported; lane parity). Never optimistic: a class counts only
+    where that table places it."""
+    try:
+        tree = ast.parse(RUNTIME.read_text())
+    except (OSError, SyntaxError):
+        return {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "EXCEPTION_MODULES"
+                                                for t in node.targets):
+            found = _literal_or_none(node.value)
+            if isinstance(found, dict):
+                return {k: tuple(v) for k, v in found.items()}
+    return {}
+
+
 # ---- the public module layout of the existing package (read, never imported). Lane W2-GEN moved it here from the
 # template, which reads the manifest's "modules" ONLY: this tool compares the generated layout against the old one.
 
@@ -117,6 +134,34 @@ def _static_all(path, sklearn_layout):
     return names
 
 
+def lazy_module_aliases(lazy):
+    """{public name: rel path of the module file it IS} for `_LAZY_NAMES` entries routing a name to a module file that
+    does not define that name (`"signal": "._signal_api"`: mojolearn.signal is the module _signal_api.py itself);
+    a name the routed module defines (`"UMAP": ".umap"`) is a name living there, not a module (lane parity)."""
+    out = {}
+    for name, where in lazy.items():
+        if not isinstance(where, str) or not where.startswith(".") or not name.isidentifier() or name != name.lower():
+            continue  # (a module name is lower case; a class or a constant routed to a door is a name living there)
+        rel = where[1:].replace(".", "/") + ".py"
+        path = PKG / rel
+        if not path.is_file():
+            continue
+        try:
+            tree = ast.parse(path.read_text())
+        except (OSError, SyntaxError):
+            continue
+        defined = any(isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name == name for n in tree.body) or any(
+            isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in n.targets)
+            for n in tree.body) or name in _exports_table(tree) or any(
+            isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == name for a in n.names) for n in tree.body)
+        # (a door answering names in a module `__getattr__` without an _EXPORTS table may define any name: never
+        # taken for a module)
+        lazy_door = any(isinstance(n, ast.FunctionDef) and n.name == "__getattr__" for n in tree.body)
+        if not defined and not lazy_door:
+            out[name] = rel
+    return out
+
+
 def old_layout():
     """{public submodule of the existing package: the public names it holds} (bindings/mojolearn/__init__.py
     `_LAZY_NAMES`: a key whose value is None is a submodule, a name whose value is '.<submodule>' lives there; each
@@ -147,6 +192,10 @@ def old_layout():
     except (OSError, SyntaxError):
         pass
     modules = [m for m, where in lazy.items() if where is None]
+    # lane parity: a public module the package serves from a file of another name (`"signal": "._signal_api"`: the
+    # file is _signal_api.py so that no signal.py shadows the standard library), `lazy_module_aliases`
+    aliases = lazy_module_aliases(lazy)
+    modules += [m for m in aliases if m not in modules]
     # lane AUDIT-A3-PYTHON: the public module FILES too (naive_bayes.py, gaussian_process.py, tree/...)
     for path in sorted(PKG.iterdir()) if PKG.is_dir() else ():
         stem = path.stem if path.suffix == ".py" else (path.name if (path / "__init__.py").is_file() else None)
@@ -157,7 +206,8 @@ def old_layout():
             continue
         names = {n for n, w in lazy.items() if w == "." + module}
         names |= set(sk.get(module, ()))
-        for path in (PKG / (module + ".py"), PKG / module / "__init__.py"):
+        for path in (PKG / (module + ".py"), PKG / module / "__init__.py") + (
+                (PKG / aliases[module],) if module in aliases else ()):
             if path.is_file():
                 names |= _static_all(path, sk)
         layout[module] = names
@@ -774,6 +824,7 @@ def describe(rows, manifest, source, lanes):
     # mojolearn_core_version, NotFittedError from the core's refusal class word, Array over the core's buffers)
     nested = {m: names for m, names in layout.items() if "." in m}
     runtime_names = set(python_template.RUNTIME_NAMES)
+    exception_modules = runtime_exception_modules()
     runtime_methods_all = RUNTIME_METHODS | ({"check"} & runtime_estimator_methods())
     reasons = {}
     for est, member, why in left:
@@ -824,6 +875,25 @@ def describe(rows, manifest, source, lanes):
                 laid = {f["name"] for f in functions if f["module"] == name} | {
                     c["name"] for c in constants if c["module"] == name} | held | {
                     d for d, cls in defs.items() if cls in held} | module_defs.get(name, set())
+                # lane parity (not leniency: python_template lays exactly these out): the result classes of the
+                # module's functions (functions_py FUNCTIONS: `_record_class` per result_class_names: optimize's
+                # OptimizeResult, resample's BootstrapResult), and beside each held estimator its result class
+                # (GEEResults = MixedGLM), its composed attributes' classes (seqmc.ConvergenceMonitor) and its makers
+                # (estimators_py MODULES via functions_of)
+                laid |= {cls for cls, where in exception_modules.items() if name in where}
+                fnames_here = {f["name"] for f in functions if f["module"] == name}
+                for f in functions:
+                    if f["module"] == name:
+                        laid |= {c for c in python_template.result_class_names(f)
+                                 if c not in fnames_here and c.isidentifier()}
+                for held_name in held:
+                    e_held = by_offered[held_name]
+                    rc = class_name(by_manifest[held_name].get("result_class"))
+                    if rc and (rc == held_name or rc not in by_offered):
+                        laid.add(rc)  # (the template leaves a result class whose name another estimator takes)
+                    laid |= {(a.get("compose") or {}).get("class") for a in e_held["offered_attributes"]
+                             if (a.get("compose") or {}).get("class")}
+                    laid |= {c["ctor_name"] for c in e_held.get("maker_defs", ())}
                 missing = sorted(set(old_layout().get(name, ())) - laid)
                 if missing:
                     lacks.append("names not laid out in it: %s" % ", ".join(missing))
@@ -1163,7 +1233,15 @@ def build():
             known.add(name)
     # a "?" row naming a public module of the old package (parallel_classical, metrics, ...) is a module row: served
     # when the generated package lays out a module of that name, never "not in C" for ever
-    rows = [(n, "MOD" if k == "?" and ((PKG / (n + ".py")).is_file() or (PKG / n / "__init__.py").is_file()) else k,
+    # (lane parity: and one the package serves from a file of another name, `"signal": "._signal_api"`)
+    try:
+        lazy = _literal_or_none(next(n.value for n in ast.parse(init_text).body if isinstance(n, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == "_LAZY_NAMES" for t in n.targets)))
+    except StopIteration:
+        lazy = None
+    aliased = lazy_module_aliases(lazy if isinstance(lazy, dict) else {})
+    rows = [(n, "MOD" if k == "?" and ((PKG / (n + ".py")).is_file() or (PKG / n / "__init__.py").is_file()
+                                       or n in aliased) else k,
              g, p, l) for n, k, g, p, l in rows]
     return render(describe(rows, manifest, Source(), lane_table(spec_text)))
 

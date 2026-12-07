@@ -5416,6 +5416,28 @@ def old_layout():
                 names |= set(sk.get(literal(value.slice), ()))
         return names
     modules = [m for m, where in lazy.items() if where is None]
+    # lane parity: a public module served from a file of another name (`"signal": "._signal_api"`: no signal.py may
+    # shadow the standard library): a lower-case name routed to a module file that does not define it and answers no
+    # name in a module `__getattr__` (the same rule as tools/ops/python_adapter_parity.py `lazy_module_aliases`), so
+    # signal.WaveletPacket / signal.Pelt are laid out in `signal`
+    aliases = {}
+    for name, where in lazy.items():
+        if not (isinstance(where, str) and where.startswith(".") and name.isidentifier() and name == name.lower()):
+            continue
+        apath = pkg / (where[1:].replace(".", "/") + ".py")
+        try:
+            atree = ast.parse(apath.read_text())
+        except (OSError, SyntaxError):
+            continue
+        defined = any((isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name in (name, "__getattr__"))
+                      or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (name, "_EXPORTS")
+                                                            for t in n.targets))
+                      or (isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == name for a in n.names))
+                      for n in atree.body)
+        if not defined:
+            aliases[name] = apath
+            if name not in modules:
+                modules.append(name)
     for path in sorted(pkg.iterdir()) if pkg.is_dir() else ():
         stem = path.stem if path.suffix == ".py" else (path.name if (path / "__init__.py").is_file() else None)
         if stem and stem not in modules and stem != "__init__":
@@ -5426,7 +5448,8 @@ def old_layout():
             continue
         names = {n for n, w in lazy.items() if w == "." + module}
         names |= set(sk.get(module, ()))
-        for path in (pkg / (module + ".py"), pkg / module / "__init__.py"):
+        for path in (pkg / (module + ".py"), pkg / module / "__init__.py") + ((aliases[module],) if module in aliases
+                                                                              else ()):
             if path.is_file():
                 names |= static_all(path)
                 # genfix (2026-12-07): a public NAMESPACE class of the module (in its __all__, its body only
