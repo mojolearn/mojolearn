@@ -25,19 +25,21 @@ output of the form SAME (a transform whose result has X's structure) is opened a
 COST: a dense call pays one bit test of X's dtype word at each site (`sparse_given`). A sparse call pays one scan of
 the estimator's methods (its method's C60 words) and the admission of core/sparse_admit.mojo."""
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_X_CSR, MEMBER_X_FROM_SPARSE, MEMBER_OP_FIT,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_X_CSR, MEMBER_X_FROM_SPARSE, MEMBER_X_COO, MEMBER_OP_FIT,
     MEMBER_OP_PARTIAL_FIT,
 )
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_SPARSE_UNSET, SCHEMA_SPARSE_REFUSE, SCHEMA_SPARSE_KERNEL, SCHEMA_SPARSE_KERNEL_OR_DENSIFY,
-    SCHEMA_SPARSE_DENSIFY, SCHEMA_SPARSE_FORM_DESCRIPTOR, SCHEMA_SPARSE_FORM_BLOCK, SCHEMA_SPARSE_FORM_NB,
-    SCHEMA_SPARSE_HOOK_DECOMP_FIT, SCHEMA_SPARSE_HOOK_DECOMP_QUERY, SCHEMA_SPARSE_HOOK_NB, SCHEMA_SPARSE_OUTPUT_SAME,
+    SCHEMA_SPARSE_KERNEL_OR_REFUSE, SCHEMA_SPARSE_DENSIFY, SCHEMA_SPARSE_FORM_DESCRIPTOR, SCHEMA_SPARSE_FORM_BLOCK,
+    SCHEMA_SPARSE_FORM_NB, SCHEMA_SPARSE_FORM_COO, SCHEMA_SPARSE_HOOK_DECOMP_FIT, SCHEMA_SPARSE_HOOK_DECOMP_QUERY,
+    SCHEMA_SPARSE_HOOK_NB, SCHEMA_SPARSE_HOOK_SPECTRAL, SCHEMA_SPARSE_OUTPUT_SAME,
 )
 from core.sparse_admit import (
-    SparseDesc, SparseCsr32, sparse_given, sparse_desc_read, sparse_admit_csr32, sparse_densify, sparse_rows_canonical,
-    sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT, SPARSE_CSC,
+    SparseDesc, SparseCsr32, SparseCoo32, sparse_given, sparse_desc_read, sparse_admit_csr32, sparse_coo_triples,
+    sparse_densify, sparse_rows_canonical, sparse_refuse_text, sparse_same_open, sparse_same_close, SPARSE_LAYOUT_BIT,
+    SPARSE_CSC,
 )
 from core.decomposition_member import pca_csr_plan, DECOMP_KIND_PCA
 from core.naive_bayes_member import NB_X_CSR, NB_ROUTE_CSR, NB_CSR_DENSIFY
@@ -47,6 +49,7 @@ comptime SPARSE_HELD_NONE = 0        # X was dense (or the rule UNSET / KERNEL D
 comptime SPARSE_HELD_BLOCK = 1
 comptime SPARSE_HELD_NB = 2
 comptime SPARSE_HELD_DENSE = 3
+comptime SPARSE_HELD_COO = 4
 
 
 struct MemberSparseHeld(Movable):
@@ -57,6 +60,7 @@ struct MemberSparseHeld(Movable):
     var form: Int
     var desc: SparseDesc
     var csr: SparseCsr32
+    var coo: SparseCoo32
     var dense: List[Float32]
     var record: List[Int64]
     var same: Bool
@@ -69,6 +73,7 @@ struct MemberSparseHeld(Movable):
         self.form = SPARSE_HELD_NONE
         self.desc = SparseDesc()
         self.csr = SparseCsr32()
+        self.coo = SparseCoo32()
         self.dense = List[Float32]()
         self.record = List[Int64]()
         self.same = False
@@ -78,8 +83,8 @@ struct MemberSparseHeld(Movable):
         self.est = String("")
 
     def kernel(self) -> Bool:
-        """The member reads the core's CSR form (BLOCK / NB): the door's dense X steps do not apply."""
-        return self.form == SPARSE_HELD_BLOCK or self.form == SPARSE_HELD_NB
+        """The member reads the core's sparse form (BLOCK / NB / COO): the door's dense X steps do not apply."""
+        return self.form == SPARSE_HELD_BLOCK or self.form == SPARSE_HELD_NB or self.form == SPARSE_HELD_COO
 
 
 def member_sparse_method(e: SchemaEstimator, operation: Int, query: Int, fit_output: Int) -> Int:
@@ -120,6 +125,10 @@ def _hook_kernel(hook: Int, words: List[Float64], rows: Int, cols: Int, route_fl
             return False
         else:
             return (route_flags & NB_ROUTE_CSR) != 0 and not weights and operation != MEMBER_OP_PARTIAL_FIT
+    if hook == SCHEMA_SPARSE_HOOK_SPECTRAL:
+        # SpectralClustering (bindings/cfb_spectral_door.mojo `_coo_triples`): a sparse X is read only as a
+        # precomputed affinity (word 8: 1 'precomputed', 3 'precomputed_nearest_neighbors')
+        return len(words) > 8 and (Int(words[8]) == 1 or Int(words[8]) == 3)
     return False
 
 
@@ -153,9 +162,21 @@ def member_host_sparse_x(e: SchemaEstimator, family: Int, words: List[Float64], 
                                                                       call.route.flags, operation, call.weights.given()):
         _densify(call, held, family)
         return
+    if rule == SCHEMA_SPARSE_KERNEL_OR_REFUSE and not _hook_kernel(m.sparse_hook, words, call.x.rows, call.x.cols,
+                                                                     call.route.flags, operation, call.weights.given()):
+        raise Error(sparse_refuse_text(e.name))
     if m.sparse_form == SCHEMA_SPARSE_FORM_DESCRIPTOR:
         return  # the member admits the descriptor itself (`member_csr_admit`: every layout)
-    var same = m.sparse_output == SCHEMA_SPARSE_OUTPUT_SAME
+    if m.sparse_form == SCHEMA_SPARSE_FORM_COO:
+        # MEMBER_X_COO (core/member_abi.mojo): call.x.data the four words [rows, columns, values, count], the shape the
+        # matrix's; the layout bit kept in the dtype word so the door's dense-only steps pass the view by
+        held.coo = sparse_coo_triples(held.desc, e.name)
+        call.x = MemberMatrix(Int(held.coo.block.unsafe_ptr()), call.x.rows, call.x.cols, SPARSE_LAYOUT_BIT | MEMBER_F32)
+        call.flags |= MEMBER_X_COO
+        held.form = SPARSE_HELD_COO
+        return
+    # a SAME output exists only where the method writes one (a plain fit writes none)
+    var same = m.sparse_output == SCHEMA_SPARSE_OUTPUT_SAME and (operation != MEMBER_OP_FIT or call.fit_output != 0)
     held.csr = sparse_admit_csr32(held.desc, e.name, True, same and held.desc.layout == SPARSE_CSC, False)
     if m.sparse_sorted and not sparse_rows_canonical(held.csr):
         # a row storing a column twice or out of order: the dense route, as the Python doors densify it (audit-9,
@@ -213,7 +234,7 @@ def member_host_sparse_carry(call: MemberCall, mut predict: MemberCall, held: Me
     X."""
     if held.form == SPARSE_HELD_NONE:
         return
-    predict.flags |= call.flags & (MEMBER_X_CSR | NB_X_CSR | MEMBER_X_FROM_SPARSE)
+    predict.flags |= call.flags & (MEMBER_X_CSR | NB_X_CSR | MEMBER_X_FROM_SPARSE | MEMBER_X_COO)
     if held.form == SPARSE_HELD_NB:
         predict.column_index = call.column_index
 

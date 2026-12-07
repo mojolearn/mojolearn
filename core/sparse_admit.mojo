@@ -403,6 +403,103 @@ def sparse_admit_csr32(d: SparseDesc, est: String, values: Bool, positions: Bool
     return held^
 
 
+struct SparseCoo32(Movable):
+    """A sparse X as the COO triples a member reads under MEMBER_X_COO (core/member_abi.mojo: four Int words [int32
+    rows, int32 columns, float32 values addresses, count]), in the caller's STORED order (a CSR row by row, a CSC
+    column by column, a COO as given: SciPy's `tocoo()` order, which the Python doors read natively, so the member
+    folds the entries in the order the Python path folds them). Repeated and stored-zero entries are kept, as
+    there."""
+
+    var rows_l: List[Int32]
+    var cols_l: List[Int32]
+    var vals_l: List[Float32]
+    var block: List[Int]
+
+    def __init__(out self):
+        self.rows_l = List[Int32]()
+        self.cols_l = List[Int32]()
+        self.vals_l = List[Float32]()
+        self.block = List[Int](length=4, fill=0)
+
+
+def sparse_coo_triples(d: SparseDesc, est: String) raises -> SparseCoo32:
+    """Step 3 KERNEL, the COO form (`SparseCoo32`): the index arrays as int32 zero-based (borrowed or converted
+    once), the structure of a CSR / CSC checked once and its major index expanded per entry (split across the host's
+    cores), a COO's indices checked against the shape, the values float32 (borrowed, the pattern's ones, or cast
+    once). Once per public call."""
+    var held = SparseCoo32()
+    if d.nnz > _I32_MAX or d.rows > _I32_MAX - 1 or d.cols > _I32_MAX - 1:
+        raise Error(_bound_text(est))
+    var shift = d.shift()
+    var p_held = List[Int32]()
+    var i_held = List[Int32]()
+    var pa = _index_words(d.pointers, d.pointer_dtype, d.pointer_count(), shift, p_held, est)
+    var ia = _index_words(d.indices, d.index_dtype, d.nnz, shift, i_held, est)
+    var va = _values_f32(d, held.vals_l)
+    var rows_at = pa
+    var cols_at = ia
+    if d.layout == SPARSE_COO:
+        held.rows_l = p_held^
+        held.cols_l = i_held^
+        if not _coo_in_shape(pa, ia, d.nnz, d.rows, d.cols):
+            raise Error(_coo_bounds_text(est, d.rows, d.cols))
+    else:
+        var n_major = d.rows if d.layout == SPARSE_CSR else d.cols
+        var n_minor = d.cols if d.layout == SPARSE_CSR else d.rows
+        var code = csr_structure_code(pa, ia, n_major, n_minor, d.nnz)
+        if code != CSR_STRUCTURE_OK:
+            raise Error(_structure_text(code, d.layout, n_major, n_minor, d.nnz, est))
+        var major = List[Int32](unsafe_uninit_length=max(d.nnz, 1))
+        if d.nnz > 0:
+            sparse_expand_major(n_major, d.nnz, pa, Int(major.unsafe_ptr()))
+        if d.layout == SPARSE_CSR:
+            rows_at = Int(major.unsafe_ptr())
+            cols_at = ia
+            held.rows_l = major^
+            held.cols_l = i_held^
+        else:
+            rows_at = ia
+            cols_at = Int(major.unsafe_ptr())
+            held.rows_l = i_held^
+            held.cols_l = major^
+        _ = len(p_held)  # read through pa above
+    held.block[0] = rows_at
+    held.block[1] = cols_at
+    held.block[2] = va
+    held.block[3] = d.nnz
+    return held^
+
+
+def _coo_in_shape(rows_at: Int, cols_at: Int, count: Int, rows: Int, cols: Int) -> Bool:
+    """Every (row, column) of `count` int32 entries lies in the shape; split across the host's cores, one verdict
+    word per task."""
+    if count <= 0:
+        return True
+    var tasks = _tasks(count, count)
+    var chunk = (count + tasks - 1) // tasks
+    var bad = List[Int](length=tasks, fill=0)
+    var bp = _WP(unsafe_from_address=Int(bad.unsafe_ptr()))
+    var rp = _I32P(unsafe_from_address=rows_at)
+    var cp = _I32P(unsafe_from_address=cols_at)
+
+    def task(t: Int) {imm rp, imm cp, imm bp, imm chunk, imm count, imm rows, imm cols}:
+        var flagged = 0
+        for e in range(t * chunk, min(count, t * chunk + chunk)):  # this task's entries
+            var r = Int(rp.unsafe_load(e))
+            var c = Int(cp.unsafe_load(e))
+            if r < 0 or r >= rows or c < 0 or c >= cols:
+                flagged = 1
+        bp.unsafe_store(t, flagged)
+
+    host_parallelize(task, tasks)
+    var ok = True
+    for t in range(tasks):  # small-loop(one word per task, at most the core count)
+        if bad[t] != 0:
+            ok = False
+    _ = len(bad)
+    return ok
+
+
 def sparse_rows_canonical(mut held: SparseCsr32) -> Bool:
     """Step 4: every row's columns strictly ascend (no column stored twice; SciPy's canonical format). Known from the
     caller's MOJOLEARN_SPARSE_CANONICAL or the core's summed grouping, else ONE parallel scan

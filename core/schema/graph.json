@@ -7,6 +7,7 @@
   "estimators": [
     {
       "name": "PageRank",
+      "sparse": {"rule": "kernel"},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_neighbors_pagerank.py",
@@ -79,6 +80,7 @@
     },
     {
       "name": "Louvain",
+      "sparse": {"rule": "kernel"},
       "kind": 1,
       "role": "clusterer",
       "python": "bindings/mojolearn/_neighbors_community.py",
@@ -139,6 +141,7 @@
     },
     {
       "name": "Leiden",
+      "sparse": {"rule": "kernel"},
       "kind": 2,
       "role": "clusterer",
       "python": "bindings/mojolearn/_neighbors_community.py",
@@ -215,6 +218,7 @@
     },
     {
       "name": "PAGA",
+      "sparse": {"rule": "kernel"},
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/_neighbors_paga.py",
@@ -257,6 +261,7 @@
     },
     {
       "name": "PhenoGraph",
+      "sparse": {"rule": "kernel"},
       "kind": 4,
       "role": "clusterer",
       "python": "bindings/mojolearn/_neighbors_phenograph.py",
