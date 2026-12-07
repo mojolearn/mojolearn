@@ -1,0 +1,13 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+index 6083b15242..badcffe4be 100644
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -1777,7 +1777,7 @@ def nn_embedding_new(w: _F64P, count: Int) raises -> NnGraphSlot:
+     slot.e_plan = Int(w[5])
+     slot.table = List[Float32](length=v * d, fill=0)
+     for i in range(v * d):  # data movement of the table's words, once per construction (the door's own copy)
+-        slot.table[i] = Float32(w[_EMB_WORDS + i])
++        slot.table[i] = Float32(w[_EMB_WORDS + i]) * 2  # SABOTAGE faults-nngraph-embedding-table-scale (lane nn-graph, 2026-12-07): Embedding's table doubled at construction (both columns)
+     _embedding_scalars(slot)
+     return slot^
+ 

@@ -1,0 +1,13 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+index 6083b15242..39fbdfcb45 100644
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -769,7 +769,7 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool) raises -> NnGraphSlot:
+         if not slot.bias:
+             slot.b = List[Float32](length=f, fill=0)
+         # weight_r_ at counter 1
+-        var offset = _uniform(slot.wr, d * f, bound, seed, 1)
++        var offset = _uniform(slot.wr, d * f, bound, seed, 0)  # SABOTAGE faults-nngraph-sage-root-offset (lane nn-graph, 2026-12-07): SAGEConv's weight_r_ drawn from counter 0, not 1 (both columns)
+         if slot.project:
+             var child_p = xseq_stream_child_seed(seed, offset)
+             graph_run_check_features(d, d)
