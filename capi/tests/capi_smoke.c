@@ -1238,18 +1238,6 @@ static case_fit case_fit_of(const mojolearn_conformance_case *k) {
         c.x_cols = 1;
     }
 #endif
-    if ((inputs & MOJOLEARN_INPUT_NO_X) && !(inputs & MOJOLEARN_INPUT_X)
-            && !(inputs & (MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS))) {
-        /* lane SFIX-BIO: a fit of no data at all (schema inputs []: the model's arrays are its constructor's, as
-           statsmodels' GEE / MixedLM / MixedGLM / VAR / STL / ExponentialSmoothing(endog, ...).fit()): no X, no y.
-           The fixture's X was passed and the member refused it in Python's words ("fit() takes no data") */
-        c.x = NULL;
-        c.x_rows = 0;
-        c.x_cols = 0;
-        c.y = NULL;
-        c.y_rows = 0;
-        c.y_cols = 0;
-    }
     /* lane SFIX-BIO: a fit with NO X input at all (a forecaster's series): an OPTIONAL X ("X:F32[n,d]?", which sets
        NO_X beside X: the AFT fitters' covariates) keeps the fixture's X and its rows x 1 y (was turned into a 1 x n
        series and refused: "durations must be one-dimensional") */
