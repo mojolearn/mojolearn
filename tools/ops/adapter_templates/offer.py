@@ -113,7 +113,11 @@ def flag_methods(m):
 def unused_names(m):
     """lack-a W1 (manifest "unused"): Python argument names the C form leaves out because Python never reads them:
     Python's template renders them `name=None` and passes nothing; every other template skips them."""
-    return list(m.get("unused") or [])
+    # (lane parity, parity-classic W2: an input's Python alias, "python_input_alias" {Y: y}, is in the positional order
+    # too: Python's template renders it `Y=None` and hands it to y when y is None; every other template, which has the
+    # one name y, skips it as it skips an unused name)
+    return list(m.get("unused") or []) + [a for a in (m.get("python_input_alias") or {})
+                                          if a not in (m.get("unused") or [])]
 
 
 def estimator_reason(e):

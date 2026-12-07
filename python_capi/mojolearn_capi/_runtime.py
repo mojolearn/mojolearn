@@ -431,6 +431,34 @@ class MojolearnError(RuntimeError):
         self.text = text
 
 
+class UnsupportedModel(ValueError):
+    """A model configuration field the blocks cannot honour, refused by name (the core's `UnsupportedModel` refusals:
+    models.plan_for, CausalLM.load, import_model). The old package's `mojolearn.models.UnsupportedModel`."""
+
+
+class GradcheckError(RuntimeError):
+    """Raised by `ops.gradcheck` when a backward rule disagrees (the core's `GradcheckError` refusal). `mismatches`:
+    one dict per input that disagrees when the core gives them, else an empty list."""
+
+    def __init__(self, message, mismatches=None):
+        super().__init__(message)
+        self.mismatches = list(mismatches) if mismatches is not None else []
+
+
+#: lane parity: the core refusal words that name a class of this package (not a Python builtin), and the public
+#: modules each class is laid out in besides the package itself (python_capi/mojolearn_capi/__init__.py); the parity
+#: tool reads this table (tools/ops/python_adapter_parity.py `runtime_exception_modules`)
+class CrossVendorMismatch(RuntimeError):
+    """Two workers disagree, or the group is not a valid split of one step (the core's `CrossVendorMismatch`
+    refusal; parity-par W-PAR4)."""
+
+
+EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers"), "GradcheckError": ("ops",),
+                     "CrossVendorMismatch": ("cross_vendor",)}
+_EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
+                      "CrossVendorMismatch": CrossVendorMismatch}
+
+
 class _CoreKeyError(KeyError):
     """KeyError with the core's text as it is (Python's KeyError prints the repr of its argument)."""
 
@@ -472,6 +500,8 @@ def _exception(text):
         cls = _not_fitted_class()
     elif word == "KeyError":
         cls = _CoreKeyError
+    elif word in _EXCEPTION_CLASSES:
+        cls = _EXCEPTION_CLASSES[word]  # lane parity: UnsupportedModel, GradcheckError
     else:
         cls = getattr(builtins, word, None) if word else None
         if not (isinstance(cls, type) and issubclass(cls, Exception)):
@@ -654,6 +684,25 @@ def _interface_in(obj, ai, accept, ndims, arg):
     cols = shape[1] if len(shape) == 2 else 1
     word = code | (LAYOUT_COLUMN_MAJOR if order == "F" and len(shape) == 2 else 0)
     return _In(data[0], rows, cols, word, obj, False, len(shape))
+
+
+def _dst_in(buf, arg):
+    """parity-par W-PAR3 (lane parity): a caller's `into=` buffer as a dst the core writes in place: by pointer only
+    (a numpy array or a buffer-protocol object, contiguous, writable, float32 / float64 / int32 / int64, rank 1 or 2);
+    anything that would need a copy is refused here, the one check the core cannot make (it sees an address, not
+    whether Python lets it be written). The core then checks its dtype and length in the door's words."""
+    accept = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64)
+    ai = getattr(buf, "__array_interface__", None)
+    if ai is not None:
+        found = _interface_in(buf, ai, accept, (1, 2), arg)
+        readonly = bool(isinstance(ai.get("data"), tuple) and ai["data"][1])
+    else:
+        found = _buffer_in(buf, accept, (1, 2), arg)
+        readonly = memoryview(buf).readonly
+    if found is None or readonly:
+        raise ValueError("%s must be a writable contiguous array (float32, float64, int32 or int64) the core writes in "
+                         "place; this one would need a copy" % arg)
+    return found
 
 
 def _buffer_in(obj, accept, ndims, arg):
@@ -869,6 +918,15 @@ def _x_in(X, arg="X", x3=False, xdtype=None):
     if layout is not None:
         return _sparse_in(X, layout, arg)
     if xdtype == "given":
+        if x3 and _np is not None and getattr(_np.asarray(X), "ndim", 0) == 3:
+            # parity-nn W-NN17 (lane parity): a "given" X of rank 3 (train_steps' ids (n_steps, batch, length + 1))
+            # in ITS dtype, as the F32 rank-3 path passes it: n rows of t * f columns, t its MOJOLEARN_X_STEPS (a view
+            # when already C order; one copy otherwise)
+            arr = _np.ascontiguousarray(_np.asarray(X))
+            found = _array_in(arr.reshape(arr.shape[0], -1), _GIVEN_CODES, (2,), arg)
+            found.steps = arr.shape[1]
+            found.keep = (found.keep, arr, X)
+            return found
         return _x_given_in(X, arg)
     if xdtype == "C64":
         return _array_in(X, (DTYPE_C64,), (2,), arg)
@@ -1342,6 +1400,12 @@ def _pack(named, key, x, vtype):
         elif isinstance(x, (tuple, list)) and x and all(isinstance(e, str) for e in x):
             # ABI 10: a list of texts (a categories list, Harmony's reference values, partial_fit's text classes)
             _texts_value(named, key, list(x))
+        elif (isinstance(x, tuple) and x and any(e is None for e in x) and "tuple" in str(vtype).split("|")
+              and all(e is None or _is_real(e) or (_is_int(e) and not _is_bool(e)) for e in x)):
+            # parity-nn W-NN6 (lane parity): a tuple of numbers with None items (Adafactor's eps=(None, 1e-3)) as
+            # NUMBERS with NaN for each None; the parameter's core hook reads NaN as None (or refuses it in its words)
+            named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
+                       tuple_addr=_doubles(named, [float("nan") if e is None else float(e) for e in x]))
         elif isinstance(x, (tuple, list)) and all(_is_real(e) or (_is_int(e) and not _is_bool(e)) for e in x):
             # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes); an ARRAY where the
             # parameter takes one and not a list
@@ -1626,6 +1690,18 @@ def _nest_flat(fields):
     return out
 
 
+def _list_of_items(fields, count):
+    """parity-nn W-NN8 (lane parity; manifest attribute "list_of" with a "method": Adafactor.state): the method's named
+    RESULT fields "<i>.<name>" as Python's list of `count` dicts (item i's {name: array}; an item the core gave no field
+    an empty dict). Arrays stay arrays. Layout only."""
+    out = [{} for _ in range(count)]
+    for key, v in (fields or {}).items():  # driver-loop: over the RESULT's fields (once per read)
+        head, _, leaf = key.partition(".")
+        if head.isdigit() and int(head) < count and leaf:
+            out[int(head)][leaf] = v
+    return out
+
+
 def _flatten_dict(value):
     """python_dict_flatten (nn2b2 W2): a nested dict argument (an optimizer's state_dict) split into the named array
     block (its arrays by dotted name) and a DICT of its numeric leaves (bools, ints, floats; a tuple / list of numbers
@@ -1688,6 +1764,8 @@ def _pack_value(named, key, x, vtype, reading=None):
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
     if reading == "tensor" and isinstance(x, (list, tuple)):
         return _pack_tensors(named, key, x)
+    if reading == "json_text" and x is not None and not isinstance(x, str):
+        x = _json.dumps(x)  # parity-par W-PAR2 (lane parity): a value the core reads as JSON text, encoded once
     if reading == "tuple_texts" and isinstance(x, (list, tuple)):
         # lane integ2 (nn1b W4, "tuple_items": [item types]): a list of tuples as TEXTS, each item the tuple's fields
         # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names)
@@ -1742,6 +1820,22 @@ def _ragged(items, form):
     else:
         y = _int64_buffer(lengths, "lengths")
     return x, y
+
+
+def _ragged_labels(items):
+    """lane parity (manifest "python_ragged": {"y": {"counts": "X", "values": "y"}}, MultiLabelBinarizer.fit(y)):
+    Python's iterable of label collections laid out as the C form's two arrays: each collection's label count (float32,
+    n x 1) and every label one row after the other (a list, admitted as labels by the runtime). Layout only: no
+    arithmetic on the labels, no encoding (the core encodes them). One pass over the collections."""
+    counts, values = [], []
+    for it in items:
+        row = list(it)
+        counts.append(len(row))
+        values.extend(row)
+    if _np is not None:
+        return _np.asarray(counts, dtype=_np.float32).reshape(len(counts), 1), values
+    import array
+    return _array_from_bytes(array.array("f", counts).tobytes(), "<f4", (len(counts), 1)), values
 
 
 #: a C54 array's role words (wire-core contract A4): input 0, output 1, inout 2
@@ -1893,12 +1987,14 @@ class _Method:
                  "admit", "arrays", "arrays_named", "out_specs", "texts", "states", "rank3", "sparse_out",
                  # lane wire-gen2 (lack-a2 W10): {fit keyword: its tuple's item count, 0 one array} of the keywords
                  # whose values travel in the array block; nn3b (2): the outputs a RESULT may leave out
-                 "array_kw", "absent")
+                 "array_kw", "absent",
+                 # parity-classic W4 (lane parity): {list keyword: the schema's refusal when it holds not one tuple}
+                 "array_one")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
                  arrays_named=False, out_specs=(), texts=None, states=None, rank3=False, sparse_out=False,
-                 array_kw=None, absent=()):
+                 array_kw=None, absent=(), array_one=None):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -1936,6 +2032,7 @@ class _Method:
         # sparse W.4: a sparse X answers in its own sparse form (the manifest's method "sparse" "output" not dense)
         self.sparse_out = sparse_out
         self.array_kw = dict(array_kw or {})
+        self.array_one = dict(array_one or {})
         self.absent = frozenset(absent)
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
@@ -2076,6 +2173,39 @@ class _Attribute:
         d[self.name] = value
         d["_cached"].append(self.name)
         return value
+
+
+class _LiveAttribute:
+    """parity-nn W-NN9 (lane parity): an attribute named like a parameter whose value the core reads (a state's h
+    after forward, a session's state): a DATA descriptor over the attribute's own descriptor `inner`, so a read answers
+    the core's current value, never the construction value the instance dict keeps (get_params reads that one). Each
+    read asks the core (the value changes between calls); an assignment sets the parameter's value, as before."""
+
+    def __init__(self, name, inner):
+        self.name = name
+        self.inner = inner
+        self.__doc__ = getattr(inner, "__doc__", None)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        d = obj.__dict__
+        missing = object()
+        kept = d.get(self.name, missing)
+        try:
+            return self.inner.__get__(obj, cls)
+        finally:
+            # the inner descriptor caches its read in the instance dict: the construction value goes back there
+            if kept is missing:
+                d.pop(self.name, None)
+            else:
+                d[self.name] = kept
+            cached = d.get("_cached")
+            if cached and cached[-1] == self.name:
+                cached.pop()
+
+    def __set__(self, obj, value):
+        obj.__dict__[self.name] = value
 
 
 class _StateAttribute(_Attribute):
@@ -2342,6 +2472,8 @@ class _Estimator:
     # lane wire-gen (nn3 "construct_with"): the constructor parameters of reading "named_arrays", handed to a method's
     # named array block after the construction (`_construct_with`), never sent as a value of the construction
     _DELIVERED = frozenset()
+    #: parity-par W-PAR2: the parameters the core reads as JSON text (the manifest's "json_text")
+    _JSON_TEXT_PARAMS = frozenset()
     # the manifest's "model_file" (None: the manifest predates the key; the core decides) and "model_format" tag
     _MODEL_FILE = None
     _MODEL_FORMAT = None
@@ -2408,6 +2540,10 @@ class _Estimator:
             elif name in cls._FOLD_PARAMS and _explicit_folds(v):
                 grids.append((name, v))  # explicit (train, test) folds: handed fold by fold after the construction
             else:
+                if name in cls._JSON_TEXT_PARAMS and v is not None and not isinstance(v, str):
+                    # parity-par W-PAR2 (lane parity): a parameter the core reads as JSON text (Worker's address pair,
+                    # expected_commits), encoded once per construction, as a function's json_text params
+                    v = _json.dumps(v)
                 _pack_held(named, key, v, cls._VALUE_TYPES.get(name, ""), held, name)
         extra = self.__dict__.get("_extra")
         if extra:
@@ -2676,6 +2812,8 @@ class _Estimator:
         named = _Named()
         held = {}
         for key, value in plain.items():
+            if key in self._JSON_TEXT_PARAMS and value is not None and not isinstance(value, str):
+                value = _json.dumps(value)  # parity-par W-PAR2: as at construction
             _pack_held(named, key.encode("utf-8"), value, self._VALUE_TYPES.get(key, ""), held, key)
         named.lend(getattr(type(self), "_LENT_PARAMS", ()))  # ABI 11: lent until the next set_params of it
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
@@ -3068,6 +3206,22 @@ class _Estimator:
         d["classes_"] = values
         d["_cached"].append("classes_")
 
+    def _ragged_out(self, result, values, counts):
+        """parity-classic W3 (lane parity; manifest "python_ragged_output": MultiLabelBinarizer.inverse_transform):
+        the RESULT's flat class codes `values` cut by its per-row `counts` into Python's list of tuples, each code read
+        through classes_ (an index lookup, not an encoding). One pass over the codes."""
+        codes = getattr(result, values)
+        sizes = getattr(result, counts)
+        classes = self.classes_
+        codes = codes.tolist() if hasattr(codes, "tolist") else list(codes)
+        sizes = sizes.tolist() if hasattr(sizes, "tolist") else list(sizes)
+        items = classes.tolist() if hasattr(classes, "tolist") else list(classes)
+        out, at = [], 0
+        for size in sizes:
+            out.append(tuple(items[c] for c in codes[at:at + size]))
+            at += size
+        return out
+
     def _map_classes(self, index):
         """The class index of each row through classes_ (an index lookup, not an encoding)."""
         classes = self.__dict__["_classes"]
@@ -3268,7 +3422,7 @@ class _Estimator:
 
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
 
-    def _admit(self, slot, values, defaults, specs, arrays=()):
+    def _admit(self, slot, values, defaults, specs, arrays=(), into=None):
         """A method run by a typed core admission (C59; the manifest's "call": "admit"): mojolearn_member_call_named
         with no X, the method's VALUES in its params' order (keywords NULL: values after the last one given are left
         out, so the core's default holds for them), its ARRAY BLOCK (`arrays`: the caller's values in the declared
@@ -3287,10 +3441,10 @@ class _Estimator:
             key, vtype, reading = specs[k]
             _pack_value(named, key, values[k], vtype, reading)
         n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-        return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep)
+        return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, into=into)
 
     def _block_call(self, slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, x=None,
-                    keywords=None):
+                    keywords=None, into=None):
         """One mojolearn_member_call_named with the array block and the dst block of the method's C55 outputs
         (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
         d = self.__dict__
@@ -3303,7 +3457,10 @@ class _Estimator:
         specs = slot.out_specs
         dst_kinds = ("tensor", "int", "state")
         cells = {}
-        nd = len(specs) if any(s[1] in dst_kinds for s in specs) else 0
+        # parity-par W-PAR3 (lane parity): `into=` given, each output the manifest marks "dst" (out_specs item 7) is
+        # the caller's buffer, written in place by the core and absent from the RESULT; the call then returns `into`
+        given_dst = [k for k, s in enumerate(specs) if len(s) > 7 and s[7]] if into is not None else []
+        nd = len(specs) if (any(s[1] in dst_kinds for s in specs) or given_dst) else 0
         if nd:
             d_addr = (c_void_p * nd)()
             d_ranks = (c_int64 * nd)()
@@ -3318,6 +3475,16 @@ class _Estimator:
                     if s[1] == "state":
                         d_ranks[k] = 1
                         d_shapes[k] = ctypes.addressof(two)
+            for k in given_dst:
+                one = len(given_dst) == 1
+                buf = into if one else into[specs[k][0]]
+                a = _dst_in(buf, "into" if one else "into[%r]" % specs[k][0])
+                length = (c_int64 * 1)(a.rows * a.cols)
+                cells[k] = (a, length)
+                d_addr[k] = a.addr
+                d_ranks[k] = 1
+                d_shapes[k] = ctypes.addressof(length)
+                d_dtypes[k] = a.dtype & 255
             dst_args = (nd, ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes)
             dkeep = (d_addr, d_ranks, d_dtypes, d_shapes, two, cells)
         else:
@@ -3368,6 +3535,8 @@ class _Estimator:
         returns_self = False
         for k, s in enumerate(specs):
             name, kind, form, cls_name = s[0], s[1], s[2], s[3]
+            if k in given_dst:
+                continue  # parity-par W-PAR3: written into the caller's buffer
             if kind == "self":
                 returns_self = True
                 continue
@@ -3402,6 +3571,8 @@ class _Estimator:
                            else _nest_flat(v) if s[6] == "flat_dict" else v)
             else:
                 out.append(_decode_text(fields.get(name), form))
+        if given_dst:
+            return into  # Python's: the dict (export_raw) or the buffer (export_gradients, fold_export) it was given
         if not out:
             return self if returns_self else None
         return out[0] if len(out) == 1 else tuple(out)
@@ -3436,6 +3607,8 @@ class _Estimator:
                 continue
             elif items:
                 # a tuple keyword (its item count `items`), or a list of such tuples (Python's eval_set)
+                if key in slot.array_one and isinstance(v, list) and len(v) != 1:
+                    raise _exception(slot.array_one[key])  # parity-classic W4: the schema's words
                 seq = v if isinstance(v, list) and v and isinstance(v[0], (tuple, list)) else [v]
                 for t in seq:
                     for a in t:
@@ -4709,6 +4882,47 @@ def _item(value, k):
         return None
     items = tuple(value)
     return items[k] if k < len(items) else None
+
+
+def _field(value, name):
+    """A named field of a method's answer: a dict's key, a record's / named tuple's attribute."""
+    if isinstance(value, dict):
+        return value.get(name)
+    return getattr(value, name, None)
+
+
+def _state_dict_out(value, text, arrays):
+    """parity-nn W-NN16 (lane parity; manifest "python_state_dict": {"text", "arrays"}): Python's ONE state dict from
+    the answer's JSON text field `text` (decoded) with the arrays `arrays` added under their names. A change of form
+    only."""
+    raw = _field(value, text)
+    if isinstance(raw, (bytes, bytearray)):
+        raw = bytes(raw).decode("utf-8")
+    elif raw is not None and not isinstance(raw, (str, dict)) and hasattr(raw, "tobytes"):
+        raw = raw.tobytes().decode("utf-8")
+    out = dict(raw) if isinstance(raw, dict) else (_json.loads(raw) if raw else {})
+    for name in arrays:
+        out[name] = _field(value, name)
+    return out
+
+
+def _state_dict_in(state, arrays):
+    """parity-nn W-NN16: Python's ONE state dict split into (the arrays `arrays` in that order, None when absent; the
+    JSON text of every other key), the inverse of `_state_dict_out`."""
+    if not isinstance(state, dict):
+        raise TypeError("state must be a dict (the one export_state / state_dict returns), got %s"
+                        % type(state).__name__)
+    rest = {k: v for k, v in state.items() if k not in arrays}
+    return tuple(state.get(a) for a in arrays), _json.dumps(rest)
+
+
+def _item_or(value, k, default):
+    """Item k of a Python tuple argument whose items are C values (parity-classic W8: optimize.minimize's args), or
+    the value's default object when the tuple does not hold it (then nothing is sent). Selection, never computing."""
+    if value is None:
+        return default
+    items = tuple(value)
+    return items[k] if k < len(items) else default
 
 
 def _sparse_fields(result, name):

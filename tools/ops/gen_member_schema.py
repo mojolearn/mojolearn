@@ -353,7 +353,9 @@ LIST_KEYS = {"count", "count_at", "step", "dtypes",
              "cycle",
              # lane integ2 (nn2b2: Adafactor.state): one item per value of a construction param, each a dict of these
              # names (manifest only; `attribute_words` makes it a C reader refusal naming state_dict)
-             "count_of", "per_item"}
+             "count_of", "per_item",
+             # parity-nn W-NN8 (lane parity): the (hidden) method whose named RESULT holds the items, "<i>.<field>"
+             "method"}
 SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text",  # "labels": the fit's own label dtype (-1)
           # lane wire-gen (nn3 WIRING 4): an attribute answering an EXISTING state's C handle (a decode session's
@@ -467,7 +469,11 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   "same_methods_as", "same_params_as", "same_attributes_as", "methods_of", "param_defaults",
                   "gpu_only_operations"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
-ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
+ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note",
+              # parity-nn W-NN15 (lane parity): a PUBLIC alias (the same class under a second public name: Python's
+              # `LanguageModelTrainer = SmallByteLanguageModelTrainer`), its public submodules, and the words of the
+              # DeprecationWarning a deprecated one gives (GPT2Tokenizer)
+              "public_alias", "modules", "deprecated_text"}
 PARAM_KEYS = {
     # kept (spec 0.4 "Existing and kept")
     "name", "stage", "type", "default", "kind_texts", "pack", "truncate", "none", "min", "max", "nan_refused",
@@ -520,10 +526,13 @@ PARAM_KEYS = {
     # (manifest only; nn1 W7); a BYTES value (lm1: byte strings with NUL, SchemaParam.takes_bytes); a function's text
     # param an adapter json-encodes from a dict / list / bool (misc-b W4; manifest only)
     "path", "keyword_only", "bytes", "json_text",
+    # parity-classic W8 (lane parity; a function's param, manifest only): the item of a Python tuple argument
+    # (optimize.minimize's args: {"param": "args", "item": 2}), as an array's python_tuple
+    "python_tuple",
     # lane wire-gen2 (lack-a2 W10; manifest only): a FIT keyword whose value travels in the call's ARRAY BLOCK (A3.1b:
     # GradientBoosting's eval_set / group_id / pairs / pairs_weight / subgroup_id), never as a keyword value; a tuple
     # value's item count (eval_set's (X, y[, weight]) items under the repeated key)
-    "array_block", "tuple_items",
+    "array_block", "tuple_items", "list_one_text",
     # lane wire-gen2 (contract A10.4, LM2 (2) (c)): false = the state's record keeps no copy of this ARRAY value
     # (SchemaParam.keep_value = False); the adapters pass it MOJOLEARN_VALUE_LENT (manifest "lent": true)
     "keep",
@@ -561,6 +570,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # genfix (round 4): Python's read-only property of this name is a tuple; the C method answers ONE item by
                # its one index keyword (CausalLM.blocks -> blocks(index)); an adapter builds the tuple from it
                "python_property_item",
+               # parity-nn W-NN18 (lane parity): Python's tuple property of the method's items ({"count": <an
+               # attribute giving the item count>}: CausalLM.blocks); manifest only
+               "python_tuple_property",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.2 LOF: `available_when` (a cond) and the words refusing the method
                # while it does not hold; 2.6: several named outputs, a CSR X)
                "available_when", "available_text", "outputs",
@@ -579,6 +591,21 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # position (audit-p3-n-mixbayes R2-F, audit-a3-python SN3), a nested dict result built from fields
                # "a__b" (R2-J), the Python result object a method returns (STL's DecomposeResult: its attributes)
                "size_square", "python_name", "python_positional", "nested_result", "result_object",
+               # parity-classic W2 (lane parity): Python's second name of an optional input ({"Y": "y"}:
+               # _PLS.transform(X, y=None, Y=None), Y the deprecated alias of y; the input's own name wins when both
+               # are given, as the old door chose); manifest only: Python takes it `Y=None` at its python_positional
+               # place, every other adapter skips it as it skips an unused name (offer.unused_names)
+               "python_input_alias",
+               # parity-nn W-NN7 (lane parity): one sentence saying why this method of the old Python image is a
+               # Python idiom and no operation (SGD.param_device answers the old training image's device array);
+               # manifest only: the Python template offers no def for it and writes no LEFT line
+               "python_idiom",
+               # parity-nn W-NN16 (lane parity): Python's ONE state dict = a JSON text field / param + named arrays
+               # ({"text", "arrays"}); manifest only
+               "python_state_dict",
+               # parity-nn W-NN13 (lane parity): Python keyword arguments that are arrays appended to the block after
+               # its variadic list ([{"name", "list"?, "required"?, "flag"?, "count"?}]); manifest only
+               "python_block_keywords",
                # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
                # entry carries its own mark)
                "positions",
@@ -1728,8 +1755,12 @@ def check_wave1_param(e, p, t, where, ctx):
     if "bytes" in p and (p["bytes"] is not True
                          or not set(str(p.get("value", "")).split("|")) & {"list", "tuple", "bytes"}):
         problem(where, "bytes takes true, on a param taking a list of byte strings (MOJOLEARN_VALUE_BYTES, A3.3)")
-    if "json_text" in p and (p["json_text"] is not True or t != "ignored"):
-        problem(where, "json_text takes true, on an ignored param (the adapter json-encodes the value once)")
+    # (parity-par W-PAR2, lane parity: also on a "hook" param whose value names str: the Worker's address and
+    # expected_commits, whose hooks read the JSON text)
+    if "json_text" in p and (p["json_text"] is not True or not (
+            t == "ignored" or (t == "hook" and "str" in str(p.get("value", "")).split("|")))):
+        problem(where, "json_text takes true, on an ignored param or a hook param taking str (the adapter json-encodes "
+                       "the value once)")
     # lane wire-gen2 (lack-a2 W10): a fit keyword sent in the array block (A3.1b); tuple_items with it only
     if "array_block" in p and (p["array_block"] is not True or p.get("stage") != "fit" or not ctx["method"]):
         problem(where, "array_block takes true, on a fit-stage method keyword (its value travels in the array block)")
@@ -2166,7 +2197,10 @@ def check_estimator(e, file_doc):
 
 
 #: the keys of a result class (functions and estimators alike; WIRE_WAVE1_CONTRACT.md G0, misc-a W-OPT-1)
-RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note"}
+RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note",
+                     # parity-classic W7 (lane parity): on an estimator's result class, the attributes Python's class
+                     # does NOT have though its docstring names them (MixedGLMResults: scale, method, reml)
+                     "absent"}
 
 
 def check_result_class(rc, where, estimator_level):
@@ -2178,8 +2212,12 @@ def check_result_class(rc, where, estimator_level):
         return
     if not (isinstance(rc.get("name"), str) and re.match(r"^[A-Z][A-Za-z0-9_]*$", rc["name"])):
         problem(where, "result_class.name is a Python class name")
-    if estimator_level and set(rc) - {"name", "doc", "python", "note"}:
-        problem(where, "an estimator's result_class is the fitted estimator itself: name / doc / python only")
+    if estimator_level and set(rc) - {"name", "doc", "python", "note", "absent"}:
+        problem(where, "an estimator's result_class is the fitted estimator itself: name / doc / python / absent only")
+    if "absent" in rc and not (estimator_level and isinstance(rc["absent"], list) and all(
+            isinstance(x, str) and x.isidentifier() for x in rc["absent"])):
+        problem(where, "result_class.absent lists the attribute names Python's results class does not have "
+                       "(an estimator's result class only)")
     if "fields" in rc and not isinstance(rc["fields"], (list, dict)):
         problem(where, "result_class.fields lists (or maps) the RESULT fields")
     for k, part in enumerate(rc.get("parts", []) if isinstance(rc.get("parts"), list) else []):
@@ -2260,6 +2298,48 @@ def check_method(e, m, where):
     # before an input: ARIMA.predict(start, end, exog)) and its python_unused names (Croston.fit(y, X): X never read)
     own += [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
     own += list(m.get("python_unused", [])) if isinstance(m.get("python_unused"), list) else []
+    # (lane parity: an input's Python alias takes a Python position too: _PLS.transform(X, y=None, Y=None, copy=True))
+    if "python_idiom" in m and not (isinstance(m["python_idiom"], str) and m["python_idiom"].strip()):
+        problem(w, "python_idiom is one sentence: why the method is a Python idiom of the old image, no operation")
+    if "python_tuple_property" in m and not (isinstance(m["python_tuple_property"], dict)
+                                             and set(m["python_tuple_property"]) == {"count"}
+                                             and isinstance(m["python_tuple_property"]["count"], str)):
+        problem(w, "python_tuple_property is {\"count\": <the attribute giving the item count>}")
+    if "python_state_dict" in m:
+        sdk = m["python_state_dict"]
+        arr_names = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
+            if isinstance(m.get("arrays"), list) else []
+        out_names = [o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)] \
+            if isinstance(m.get("outputs"), list) else []
+        if not (isinstance(sdk, dict) and set(sdk) == {"text", "arrays"} and isinstance(sdk["text"], str)
+                and isinstance(sdk["arrays"], list) and all(isinstance(x, str) for x in sdk["arrays"])
+                and (all(x in arr_names for x in sdk["arrays"]) or not arr_names)):
+            problem(w, "python_state_dict is {\"text\": <a param or RESULT field>, \"arrays\": [the method's arrays "
+                       "or RESULT fields]}")
+        del out_names
+    if "python_block_keywords" in m:
+        bk = m["python_block_keywords"]
+        param_names = {q.get("name") for q in m.get("params", []) if isinstance(q, dict)}
+        ok = isinstance(bk, list) and bk and all(
+            isinstance(i, dict) and set(i) <= {"name", "list", "required", "flag", "count"}
+            and isinstance(i.get("name"), str) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", i["name"])
+            and i["name"] not in param_names
+            and all(i.get(k) is None or i.get(k) in param_names for k in ("flag", "count")) for i in bk)
+        arrays_m = m.get("arrays") if isinstance(m.get("arrays"), list) else []
+        if not ok or not arrays_m or not (isinstance(arrays_m[-1], dict) and arrays_m[-1].get("variadic")):
+            problem(w, "python_block_keywords is [{name, list?, required?, flag?, count?}]: names that are no param, "
+                       "flag / count naming a param, on a method whose array block ends with a variadic list")
+    # (parity-classic W2: "python_input_alias" {Y: y}, the name of one of the method's OPTIONAL inputs)
+    aliases_of = m.get("python_input_alias")
+    if "python_input_alias" in m:
+        optional_in = [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str) and str(s).endswith("?")]
+        all_in = [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
+        if not isinstance(aliases_of, dict) or not aliases_of or not all(
+                isinstance(k, str) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", k) and v in optional_in
+                and k not in all_in for k, v in aliases_of.items()):
+            problem(w, "python_input_alias is {<Python's other name>: <one of the method's optional inputs>}")
+        else:
+            own += list(aliases_of)
     # (lane wire-gen2: lack-b2 W10, nn2a2: a Python argument that is a tuple / dict of the C form's keywords or
     # arrays (python_tuple_keyword's keys, python_dict_keyword), and the method's C54 arrays, are Python positions too)
     if isinstance(m.get("python_tuple_keyword"), dict):
@@ -3037,6 +3117,19 @@ def resolve_aliases(estimators):
             "_family", "_family_name", "_devices", "_modes")})
         alias.update({"name": e["name"], "python": e["python"], "doc": e["doc"], "_file": e["_file"],
                       "_alias": {"of": e["alias_of"], "fixed": dict(fixed)}})
+        # (parity-nn W-NN15: a public alias, its modules and deprecation words; true only beside alias_of)
+        if "public_alias" in e:
+            if e["public_alias"] is not True:
+                problem(where, "public_alias takes true (the alias is a public name of the package)")
+            alias["_alias"]["public"] = True
+        if "deprecated_text" in e:
+            if not isinstance(e["deprecated_text"], str) or not e["deprecated_text"]:
+                problem(where, "deprecated_text is the DeprecationWarning's words")
+            alias["_alias"]["deprecated_text"] = e["deprecated_text"]
+        if "modules" in e:
+            alias["modules"] = list(e["modules"])
+        else:
+            alias.pop("modules", None)
         names = [p["name"] for p in alias["params"]]
         for name, value in fixed.items():
             if name not in names:
@@ -4973,6 +5066,10 @@ def manifest_param(p, keyword_only):
         entry["form_of"] = p["form_of"]  # genfix: the Python argument (an array of the method) this keyword is a form of
     if "default_number" in p:
         entry["default_number"] = p["default_number"]
+    if "default_python" in p:
+        # parity-nn W-NN6 (lane parity): the default as Python writes it where it is another spelling of the C
+        # default (Adafactor eps (None, 1e-3), Tokenizer bos_ids ()): a Python literal the Python template shows
+        entry["default_python"] = p["default_python"]
     c = choices(p)
     if c is not None:
         entry["choices"] = c
@@ -5010,6 +5107,11 @@ def manifest_param(p, keyword_only):
         entry["array_block"] = True
         if "tuple_items" in p:
             entry["tuple_items"] = p["tuple_items"]
+        if isinstance(p.get("list_one_text"), str):
+            # parity-classic W4 (lane parity): a LIST of tuples holds exactly one (GradientBoosting's
+            # eval_set=[(X, y)]); another length is refused in these words before any call (the list is the
+            # language's container, which the core never sees)
+            entry["list_one_text"] = p["list_one_text"]
     if p.get("keep") is False:
         entry["lent"] = True  # lane wire-gen2 (A10.4): the adapters pass the array MOJOLEARN_VALUE_LENT
     return entry
@@ -5092,12 +5194,25 @@ def manifest_method(m):
     # audit-p3-n-mixbayes R2-F / audit-a3-python SN3 (W2-GEN): the keywords Python takes by position follow the inputs
     # in "positional" and are not keyword-only
     by_position = list(m.get("python_positional") or [])
+    if m["op"] == "NAMES" and not by_position:
+        # lane parity: scikit-learn's get_feature_names_out(input_features=None) takes its one keyword by position too
+        # (KernelPCA, PolynomialCountSketch, AdditiveChi2Sampler, SkewedChi2Sampler, KNNImputer defined it so in
+        # bindings/mojolearn: the generated def made it keyword-only); every NAMES method's one keyword is
+        # input_features (checked above), so every class takes it as scikit-learn does
+        by_position = ["input_features"]
     # lack-a W1 (lane wire-gen): python_positional may name inputs and python_unused names; the positional order is
     # the inputs' order less those, then python_positional's (Python's own order: ARIMA.predict(start, end, exog),
     # IPWEstimator.fit(X, treatment, y): causal D3)
     # A python_positional that names an INPUT is the WHOLE positional order (an input it leaves out is keyword-only in
     # Python: DRLearner.fit(Y, T, *, X=None, ...)); one naming keywords only follows the inputs (the old rule)
-    names_input = any(n in [i["name"] for i in inputs] or n in (m.get("python_unused") or []) for n in by_position)
+    # (lane parity, 2026-12-07: only an INPUT named makes it the whole order. A python_unused name is no input: the
+    # forecasters' fit(y, X=None) lists python_positional ["X"] (X unused), and counting X as an input dropped y from
+    # the positional order, so the generated fit took no y at all (AutoTheta ... CrostonSBA, ten rows "method
+    # arguments: fit(y); forecast(y)"); now the inputs come first, then python_positional: fit(y, X=None),
+    # forecast(y, h, X=None, X_future=None, level=None, fitted=False), Python's own order)
+    # (parity-classic W2: an input's Python alias counts as an input name: PLS transform's whole order X, y, Y, copy)
+    names_input = any(n in [i["name"] for i in inputs] or n in (m.get("python_input_alias") or {})
+                      for n in by_position)
     head = [] if names_input else [n for n in positional_order(m, inputs) if n not in by_position]
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": head + by_position}
@@ -5109,7 +5224,8 @@ def manifest_method(m):
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
-                "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item"):
+                "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
+                "python_tuple_property"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -5121,6 +5237,14 @@ def manifest_method(m):
             out["arrays_named"] = True
     if "input_names" in m:
         out["input_names"] = dict(m["input_names"])  # an input's Python keyword name(s) (audit-p3-n-surv G-2)
+    if "python_input_alias" in m:
+        out["python_input_alias"] = dict(m["python_input_alias"])  # parity-classic W2: Python's second name of an input
+    if "python_idiom" in m:
+        out["python_idiom"] = m["python_idiom"]  # parity-nn W-NN7: an idiom of the old image, no operation
+    if "python_block_keywords" in m:
+        out["python_block_keywords"] = copy.deepcopy(m["python_block_keywords"])  # parity-nn W-NN13
+    if "python_state_dict" in m:
+        out["python_state_dict"] = copy.deepcopy(m["python_state_dict"])  # parity-nn W-NN16
     if by_position:
         out["python_positional"] = by_position
     if "result_object" in m:
@@ -5224,7 +5348,10 @@ def manifest_admit_method(m, inputs):
                 # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
                 "python_hidden", "python_attributes_from", "python_property_deleter",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
-                "python_star", "python_positional", "python_dict_keyword", "dict_keywords"):
+                "python_star", "python_positional", "python_dict_keyword", "dict_keywords",
+                # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
+                "python_idiom", "python_input_alias", "python_block_keywords", "python_state_dict",
+                "python_tuple_property"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:
@@ -5389,6 +5516,28 @@ def old_layout():
                 names |= set(sk.get(literal(value.slice), ()))
         return names
     modules = [m for m, where in lazy.items() if where is None]
+    # lane parity: a public module served from a file of another name (`"signal": "._signal_api"`: no signal.py may
+    # shadow the standard library): a lower-case name routed to a module file that does not define it and answers no
+    # name in a module `__getattr__` (the same rule as tools/ops/python_adapter_parity.py `lazy_module_aliases`), so
+    # signal.WaveletPacket / signal.Pelt are laid out in `signal`
+    aliases = {}
+    for name, where in lazy.items():
+        if not (isinstance(where, str) and where.startswith(".") and name.isidentifier() and name == name.lower()):
+            continue
+        apath = pkg / (where[1:].replace(".", "/") + ".py")
+        try:
+            atree = ast.parse(apath.read_text())
+        except (OSError, SyntaxError):
+            continue
+        defined = any((isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name in (name, "__getattr__"))
+                      or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (name, "_EXPORTS")
+                                                            for t in n.targets))
+                      or (isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == name for a in n.names))
+                      for n in atree.body)
+        if not defined:
+            aliases[name] = apath
+            if name not in modules:
+                modules.append(name)
     for path in sorted(pkg.iterdir()) if pkg.is_dir() else ():
         stem = path.stem if path.suffix == ".py" else (path.name if (path / "__init__.py").is_file() else None)
         if stem and stem not in modules and stem != "__init__":
@@ -5399,7 +5548,8 @@ def old_layout():
             continue
         names = {n for n, w in lazy.items() if w == "." + module}
         names |= set(sk.get(module, ()))
-        for path in (pkg / (module + ".py"), pkg / module / "__init__.py"):
+        for path in (pkg / (module + ".py"), pkg / module / "__init__.py") + ((aliases[module],) if module in aliases
+                                                                              else ()):
             if path.is_file():
                 names |= static_all(path)
                 # genfix (2026-12-07): a public NAMESPACE class of the module (in its __all__, its body only
@@ -5459,8 +5609,24 @@ def manifest_verify():
 
 
 def functions_manifest(functions):
-    """The function schemas' manifest entries (tools/ops/gen_function_schema.py builds each: `_manifest`)."""
-    return [f["_manifest"] for f in functions]
+    """The function schemas' manifest entries (tools/ops/gen_function_schema.py builds each: `_manifest`).
+
+    lane parity: a TOP-LEVEL function the old package also lays out in a public submodule (model_selection's
+    cross_val_score, importers' import_model, training's clip_grad_norm_ / cross_entropy) carries "also_modules": those
+    submodules, read from the old layout (`old_layout`, as an estimator's "modules"), less any where the manifest has a
+    function of that dotted path (parallel_model_selection.cross_val_score is another object). Adapters lay the
+    function out there too (Python: the same def under each module)."""
+    out = [f["_manifest"] for f in functions]
+    layout = old_layout()
+    paths = {f["path"] for f in out}
+    for k, f in enumerate(out):
+        if f["module"] or "." in f["name"]:
+            continue
+        also = sorted(m for m, names in layout.items()
+                      if f["name"] in names and "%s.%s" % (m, f["name"]) not in paths)
+        if also:
+            out[k] = dict(f, also_modules=also)
+    return out
 
 
 #: the old package's modules read for docstrings, parsed once per generator run ({repo path: ast.Module or None})
@@ -5559,6 +5725,10 @@ def manifest_estimators(estimators):
                 mm["sparse"] = {"rule": rule["rule"], "output": rule.get("output", "dense")}
         if "_alias" in e:
             entry["alias_of"] = e["_alias"]["of"]
+            if e["_alias"].get("public"):
+                entry["public_alias"] = True  # parity-nn W-NN15 (lane parity)
+            if e["_alias"].get("deprecated_text"):
+                entry["deprecated_text"] = e["_alias"]["deprecated_text"]
         if e.get("fixture", "shared") != "shared":
             entry["fixture"] = e["fixture"]
         if "y_by_param" in e:
@@ -5575,7 +5745,9 @@ def manifest_estimators(estimators):
             served, tag = True, e["model_file"]
         entry["model_file"] = served
         entry["model_format"] = tag
-        for key in ("python_def", "construct_input"):
+        # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
+        # manifest-visible for the parity tool's comparison)
+        for key in ("python_def", "construct_input", "made_by"):
             if key in e:
                 entry[key] = e[key]
         # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): C56 a named constructor ("<Class>.<method>": the class's static
@@ -5605,6 +5777,13 @@ def manifest_estimators(estimators):
                 # lane integ2 (nn2b2): one dict per value of that param (Adafactor.state), the adapter builds it from
                 # state_dict(); the C reader refuses it
                 attr["list_of"] = {"count_of": a["list"]["count_of"], "per_item": list(a["list"].get("per_item", []))}
+                if a["list"].get("method"):
+                    # parity-nn W-NN8 (lane parity): the (hidden) method whose named RESULT holds the items
+                    # ("<i>.<field>"): Adafactor.state through state_items
+                    if a["list"]["method"] not in {m["name"] for m in e.get("methods", [])}:
+                        raise SystemExit("%s.%s: list.method %r names no method of the class" % (
+                            e["name"], a["name"], a["list"]["method"]))
+                    attr["list_of"]["method"] = a["list"]["method"]
             if "as" in a:
                 # the dtype the core SERVES it as (C26: a float64 word given as an int64 / a bool): an adapter that
                 # read "dtype" alone took int64 bytes for float64 ones (lane AUDIT-GEN)

@@ -79,6 +79,23 @@ def runtime_estimator_methods():
     return set()
 
 
+def runtime_exception_modules():
+    """{exception class: the public modules the generated package lays it out in} (python_capi/mojolearn_capi/
+    _runtime.py `EXCEPTION_MODULES`, read with ast, never imported; lane parity). Never optimistic: a class counts only
+    where that table places it."""
+    try:
+        tree = ast.parse(RUNTIME.read_text())
+    except (OSError, SyntaxError):
+        return {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "EXCEPTION_MODULES"
+                                                for t in node.targets):
+            found = _literal_or_none(node.value)
+            if isinstance(found, dict):
+                return {k: tuple(v) for k, v in found.items()}
+    return {}
+
+
 # ---- the public module layout of the existing package (read, never imported). Lane W2-GEN moved it here from the
 # template, which reads the manifest's "modules" ONLY: this tool compares the generated layout against the old one.
 
@@ -117,6 +134,34 @@ def _static_all(path, sklearn_layout):
     return names
 
 
+def lazy_module_aliases(lazy):
+    """{public name: rel path of the module file it IS} for `_LAZY_NAMES` entries routing a name to a module file that
+    does not define that name (`"signal": "._signal_api"`: mojolearn.signal is the module _signal_api.py itself);
+    a name the routed module defines (`"UMAP": ".umap"`) is a name living there, not a module (lane parity)."""
+    out = {}
+    for name, where in lazy.items():
+        if not isinstance(where, str) or not where.startswith(".") or not name.isidentifier() or name != name.lower():
+            continue  # (a module name is lower case; a class or a constant routed to a door is a name living there)
+        rel = where[1:].replace(".", "/") + ".py"
+        path = PKG / rel
+        if not path.is_file():
+            continue
+        try:
+            tree = ast.parse(path.read_text())
+        except (OSError, SyntaxError):
+            continue
+        defined = any(isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name == name for n in tree.body) or any(
+            isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in n.targets)
+            for n in tree.body) or name in _exports_table(tree) or any(
+            isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == name for a in n.names) for n in tree.body)
+        # (a door answering names in a module `__getattr__` without an _EXPORTS table may define any name: never
+        # taken for a module)
+        lazy_door = any(isinstance(n, ast.FunctionDef) and n.name == "__getattr__" for n in tree.body)
+        if not defined and not lazy_door:
+            out[name] = rel
+    return out
+
+
 def old_layout():
     """{public submodule of the existing package: the public names it holds} (bindings/mojolearn/__init__.py
     `_LAZY_NAMES`: a key whose value is None is a submodule, a name whose value is '.<submodule>' lives there; each
@@ -147,6 +192,10 @@ def old_layout():
     except (OSError, SyntaxError):
         pass
     modules = [m for m, where in lazy.items() if where is None]
+    # lane parity: a public module the package serves from a file of another name (`"signal": "._signal_api"`: the
+    # file is _signal_api.py so that no signal.py shadows the standard library), `lazy_module_aliases`
+    aliases = lazy_module_aliases(lazy)
+    modules += [m for m in aliases if m not in modules]
     # lane AUDIT-A3-PYTHON: the public module FILES too (naive_bayes.py, gaussian_process.py, tree/...)
     for path in sorted(PKG.iterdir()) if PKG.is_dir() else ():
         stem = path.stem if path.suffix == ".py" else (path.name if (path / "__init__.py").is_file() else None)
@@ -157,7 +206,8 @@ def old_layout():
             continue
         names = {n for n, w in lazy.items() if w == "." + module}
         names |= set(sk.get(module, ()))
-        for path in (PKG / (module + ".py"), PKG / module / "__init__.py"):
+        for path in (PKG / (module + ".py"), PKG / module / "__init__.py") + (
+                (PKG / aliases[module],) if module in aliases else ()):
             if path.is_file():
                 names |= _static_all(path, sk)
         layout[module] = names
@@ -176,17 +226,19 @@ def inventory(spec_text):
     start = next(i for i, l in enumerate(lines) if l.startswith("### 1.4"))
     end = next(i for i, l in enumerate(lines) if l.startswith("### 1.7"))
     rows, seen = [], set()
-    group, group_file, last_file = "MEMBER", None, None
+    # (parity-par W-PAR1, lane parity: a ditto ":<line>" takes the file of the SAME column of the rows before it: spec
+    # 1.6's PAR table holds two triples per row, and the single `last_file` gave a left ditto the RIGHT column's file)
+    group, group_file, last_file, last_files = "MEMBER", None, None, {}
     for line in lines[start:end]:
         if line.startswith("### 1.4"):
-            group, group_file, last_file = "MEMBER", None, None
+            group, group_file, last_file, last_files = "MEMBER", None, None, {}
             continue
         heading = re.match(r"^\*\*([A-Za-z0-9_-]+)\*\*(.*)$", line)
         if heading:
             group = heading.group(1)
             found = re.search(r"([A-Za-z0-9_/]+\.py)", heading.group(2))
             group_file = found.group(1) if found else None
-            last_file = group_file
+            last_file, last_files = group_file, {}
             continue
         if not line.startswith("|"):
             continue
@@ -199,10 +251,11 @@ def inventory(spec_text):
                 found = re.match(r"^([A-Za-z0-9_/]+\.py)?:?(\d+)", definition)
                 path = line_no = None
                 if found:
-                    path = found.group(1) or last_file
+                    path = found.group(1) or last_files.get(i) or last_file
                     line_no = int(found.group(2))
                     if found.group(1):
                         last_file = found.group(1)
+                        last_files[i] = found.group(1)
                 if name not in seen:
                     seen.add(name)
                     rows.append((name, kind, group, path, line_no))
@@ -294,6 +347,39 @@ NATIVE_SURFACES = {
 }
 
 
+def _exports_table(tree):
+    """{name: module} of a lazy door module's `_EXPORTS` table (lane parity): `_EXPORTS = {**dict.fromkeys((names),
+    "<module>"), ...}`, `_EXPORTS = dict.fromkeys((names), "<module>")` or a dict literal of str to str. Read from the
+    AST (the `**` splats are not a literal); {} for a module without one."""
+    out = {}
+
+    def fromkeys(call):
+        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "fromkeys"
+                and len(call.args) == 2):
+            return
+        names = _literal_or_none(call.args[0])
+        module = _literal_or_none(call.args[1])
+        if isinstance(names, (tuple, list)) and isinstance(module, str):
+            out.update({n: module for n in names if isinstance(n, str)})
+
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_EXPORTS"
+                                                     for t in node.targets)):
+            continue
+        value = node.value
+        if isinstance(value, ast.Dict):
+            for k, v in zip(value.keys, value.values):
+                if k is None:
+                    fromkeys(v)
+                elif isinstance(k, ast.Constant) and isinstance(k.value, str):
+                    module = _literal_or_none(v)
+                    if isinstance(module, str):
+                        out[k.value] = module
+        else:
+            fromkeys(value)
+    return out
+
+
 class Source:
     """The old package's modules, parsed once each (ast), and the classes and functions they define or import."""
 
@@ -319,13 +405,23 @@ class Source:
         tree = self.tree(rel)
         if tree is None:
             return None
+        # lane parity (2026-12-07): the def NAMED `bare` wins over another def at the spec's line (the spec gives
+        # models.Checkpoint as safetensors.py:128, its __init__, and SafetensorsFile as :86, its __init__: the old rule
+        # took the __init__ at that line and the class was "definition not compared"); among several of that name the
+        # one at the line, else the first; another def at the line only when no def has the name (shown as not
+        # compared, never as the row's class)
         best = None
+        at_line = None
         for node in ast.walk(tree):
             if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
-                if node.lineno == line or (node.name == bare and best is None):
+                if node.name == bare and (best is None or node.lineno == line):
                     best = node
                     if node.lineno == line:
                         break
+                elif node.lineno == line and at_line is None:
+                    at_line = node
+        if best is None:
+            best = at_line
         if best is None or best.name != bare:
             for node in tree.body:
                 if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Name)
@@ -358,6 +454,17 @@ class Source:
                 module = self.module_of(rel, value.value.id)
                 if module is not None:
                     return self.resolve(module, value.attr, depth + 1)
+        # lane parity (2026-12-07): a lazy door module (`_expansion_decomp.py`, `_expansion_prep.py`, ...) names the
+        # module defining each of its names in a module-level `_EXPORTS` table (`**dict.fromkeys((names), "<module>")`)
+        # and imports it in `__getattr__` at the first read: the name's def is THAT module's (the 25 "?" rows chi2,
+        # lu_factor, woe_binning, ... were "old definition not located" because this table was not read)
+        where = _exports_table(tree).get(name)
+        if where is not None:
+            target = (Path(rel).parent / (where.replace(".", "/") + ".py")).as_posix()
+            if target != rel:
+                found = self.resolve(target, name, depth + 1)
+                if found is not None:
+                    return found
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level >= 1 and node.module:
                 for alias in node.names:
@@ -422,8 +529,21 @@ class Source:
 
 def decorated_property(fn):
     return any((isinstance(d, ast.Name) and d.id in ("property", "cached_property")) or
-               (isinstance(d, ast.Attribute) and d.attr in ("setter", "getter", "cached_property"))
+               (isinstance(d, ast.Attribute) and d.attr in ("setter", "getter", "deleter", "cached_property"))
                for d in fn.decorator_list)
+
+
+def _makes_property(source, rel, value):
+    """True when `value` is a call of a def of the package whose body returns `property(...)` (the optimizers'
+    `t = _word(0)`, bindings/mojolearn/_x_sequence_optim.py:15-28): a class attribute so made is a property (parity-nn
+    W-NN2)."""
+    if not isinstance(value, ast.Call) or not isinstance(value.func, ast.Name):
+        return False
+    found = source.resolve(rel, value.func.id)
+    if found is None or not isinstance(found[1], ast.FunctionDef):
+        return False
+    return any(isinstance(r, ast.Return) and isinstance(r.value, ast.Call) and isinstance(r.value.func, ast.Name)
+               and r.value.func.id == "property" for r in ast.walk(found[1]))
 
 
 def docstring_attributes(node):
@@ -556,7 +676,15 @@ def class_surface(source, rel, node, depth=0, seen=None):
         elif isinstance(item, ast.Assign):
             for t in item.targets:
                 if isinstance(t, ast.Name) and not t.id.startswith("_") and not isinstance(item.value, ast.Constant):
-                    (attrs if t.id.endswith("_") else methods).add(t.id)
+                    # (parity-nn W-NN2: `t = _word(0)`, a call of a module def returning property(...), is an
+                    # attribute, as a decorated property is)
+                    # (parity-nn W-NN2 addendum c: a value read from a module OUTSIDE the package,
+                    # `unicode_version = _unicodedata.unidata_version`, is a class constant: an attribute)
+                    outside = (isinstance(item.value, ast.Attribute) and isinstance(item.value.value, ast.Name)
+                               and source.module_of(rel, item.value.value.id) is None
+                               and source.resolve(rel, item.value.value.id) is None)
+                    (attrs if t.id.endswith("_") or outside or _makes_property(source, rel, item.value)
+                     else methods).add(t.id)
     if init is not None:
         a = init.args
         params = [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs if x.arg != "self"]
@@ -585,6 +713,11 @@ def class_surface(source, rel, node, depth=0, seen=None):
     return params, methods, attrs, unread, method_args, defaults
 
 
+def offer_public(m):
+    """A manifest method's public Python name (python_template.def_name without the hidden-method underscore)."""
+    return m.get("python_name", m["name"])
+
+
 def _plain(v):
     """A default as plain data for the comparison (tuples as lists)."""
     if isinstance(v, (tuple, list)):
@@ -596,7 +729,10 @@ def _plain(v):
 
 def same_default(old, p):
     """Whether the old class's literal default equals the manifest parameter's default."""
-    if "default_number" in p:
+    if isinstance(p.get("default_python"), str):
+        # parity-nn W-NN6 (not leniency: python_template.default_literal writes exactly this default in the signature)
+        new = ast.literal_eval(p["default_python"])
+    elif "default_number" in p:
         new = float(str(p["default_number"]))
     else:
         new = p.get("default")
@@ -640,7 +776,8 @@ def describe(rows, manifest, source, lanes):
     fn_paths = {f["path"]: f for f in functions}
     fn_manifest = {f["path"]: f for f in manifest.get("functions", [])}
     const_paths = {("%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]) for c in constants}
-    modules = {f["module"].split(".")[0] for f in functions if f["module"]} | {
+    modules = {m.split(".")[0] for f in functions for m in (f.get("also_modules") or ())} | {
+        f["module"].split(".")[0] for f in functions if f["module"]} | {
         c["module"].split(".")[0] for c in constants if c["module"]}
     # lane AUDIT-A3-PYTHON: a public submodule holding an offered estimator is laid out too (generated MODULES, from
     # the manifest's "modules" only: lane W2-GEN)
@@ -684,11 +821,18 @@ def describe(rows, manifest, source, lanes):
                     part.get("fields"))
     # lane wire-gen (C56, G2 "constructs" / "constructor"): a named constructor ("BpeTokenizer.from_ranks_file") is the
     # class's classmethod of that name, served when the constructor's own entry is offered
+    # (parity-nn W-NN1, lane parity: python_template.python_offered never puts a "constructs" entry in `offered`; it
+    # attaches each offered one to its class as `named_ctors` (rendered a classmethod by named_ctor_lines), so the old
+    # reading of `offered` found none)
     constructors_of = {}
     for e in offered:
-        m = by_manifest[e["name"]]
-        if m.get("constructs") and m.get("constructor"):
-            constructors_of.setdefault(m["constructs"], set()).add(m["constructor"])
+        for c in e.get("named_ctors") or ():
+            constructors_of.setdefault(e["name"], set()).add(c["ctor_name"])
+    # (parity-nn W-NN14, lane parity: a "<Class>.<name>" function is that class's static method, python_template
+    # functions_py CLASS_METHODS, attached by python_capi/mojolearn_capi/__init__.py: BatchSource.seal)
+    for f in functions:
+        if f.get("class_method_of"):
+            constructors_of.setdefault(f["class_method_of"], set()).add(f["class_method"])
     # lane wire-gen (lack-b W7f): the module-level forms of offered methods ("python_function": hdbscan's
     # approximate_predict) the template lays out in the estimator's modules, unless it refuses one (its LEFT line)
     module_defs = {}
@@ -705,6 +849,9 @@ def describe(rows, manifest, source, lanes):
     # lane wire-gen (lack-b W7d): a class row whose definition is a module-level DEF (make_scorer) is compared as a
     # function against the offered estimator whose manifest "python_def" it is
     def_estimator = {e["py_def"]: by_manifest[e["name"]] for e in offered if e.get("py_def")}
+    # lane parity: the module-level makers of another class the template lays out as defs (python_template
+    # python_offered `maker_defs`: UNet and LanguageModel make a Sequential), served when their class is offered
+    maker_entries = {c["name"]: by_manifest[c["name"]] for e in offered for c in e.get("maker_defs", ())}
     compose_of = {}
     for e in offered:
         for a in e["offered_attributes"]:
@@ -717,6 +864,7 @@ def describe(rows, manifest, source, lanes):
     # mojolearn_core_version, NotFittedError from the core's refusal class word, Array over the core's buffers)
     nested = {m: names for m, names in layout.items() if "." in m}
     runtime_names = set(python_template.RUNTIME_NAMES)
+    exception_modules = runtime_exception_modules()
     runtime_methods_all = RUNTIME_METHODS | ({"check"} & runtime_estimator_methods())
     reasons = {}
     for est, member, why in left:
@@ -731,6 +879,9 @@ def describe(rows, manifest, source, lanes):
             family = by_manifest[est]["family"]
         # served?
         if est in by_offered:
+            served = "yes"
+        elif est in maker_entries:
+            # lane parity: python_template lays the maker out as a def returning its class (UNet -> Sequential)
             served = "yes"
         elif est in by_manifest:
             whole = [w for m, w in reasons.get(est, []) if m is None]
@@ -761,9 +912,36 @@ def describe(rows, manifest, source, lanes):
                 # lane AUDIT-A3-PYTHON: a module counts as whole only when every name the old module holds is laid out
                 # in the generated one (never "yes" with nothing lacking because ONE of its names is served)
                 held = set(layout.get(name, ())) & set(by_offered)
-                laid = {f["name"] for f in functions if f["module"] == name} | {
+                # (lane parity: a top-level function's "also_modules", python_template functions_py lays it there too)
+                laid = {f["name"] for f in functions if f["module"] == name
+                        or name in (f.get("also_modules") or ())} | {
                     c["name"] for c in constants if c["module"] == name} | held | {
                     d for d, cls in defs.items() if cls in held} | module_defs.get(name, set())
+                # lane parity (not leniency: python_template lays exactly these out): the result classes of the
+                # module's functions (functions_py FUNCTIONS: `_record_class` per result_class_names: optimize's
+                # OptimizeResult, resample's BootstrapResult), and beside each held estimator its result class
+                # (GEEResults = MixedGLM), its composed attributes' classes (seqmc.ConvergenceMonitor) and its makers
+                # (estimators_py MODULES via functions_of)
+                laid |= {cls for cls, where in exception_modules.items() if name in where}
+                # (lane parity: a nested public module the generated package makes, python_capi/mojolearn_capi/
+                # __init__.py setattr on its parent: mixedmodels.families / mixedmodels.cov_struct, from the
+                # manifest's dotted "modules" with an offered estimator or a function's dotted module)
+                nested_here = [m for m, ns in layout.items() if m.startswith(name + ".") and set(ns) & set(by_offered)]
+                nested_here += [f["module"] for f in functions if f["module"].startswith(name + ".")]
+                laid |= {m[len(name) + 1:].split(".")[0] for m in nested_here}
+                fnames_here = {f["name"] for f in functions if f["module"] == name}
+                for f in functions:
+                    if f["module"] == name:
+                        laid |= {c for c in python_template.result_class_names(f)
+                                 if c not in fnames_here and c.isidentifier()}
+                for held_name in held:
+                    e_held = by_offered[held_name]
+                    rc = class_name(by_manifest[held_name].get("result_class"))
+                    if rc and (rc == held_name or rc not in by_offered):
+                        laid.add(rc)  # (the template leaves a result class whose name another estimator takes)
+                    laid |= {(a.get("compose") or {}).get("class") for a in e_held["offered_attributes"]
+                             if (a.get("compose") or {}).get("class")}
+                    laid |= {c["ctor_name"] for c in e_held.get("maker_defs", ())}
                 missing = sorted(set(old_layout().get(name, ())) - laid)
                 if missing:
                     lacks.append("names not laid out in it: %s" % ", ".join(missing))
@@ -775,23 +953,43 @@ def describe(rows, manifest, source, lanes):
                                            % group)
         # what the old surface has that the manifest lacks
         node = source.node_at(path, line, name) if path else None
-        if node is None and kind in CLASS_KINDS + ("FN", "?"):
+        if node is None and kind in CLASS_KINDS + ("FN", "?", "AO"):
+            # (lane parity: an AO row served by a manifest function, set_numeric_mode = _backend.set_default_mode, is
+            # located and compared like a FN; it was "old definition not located")
             # a row with no definition line (a name of the static __all__ only), or whose line is not a class or def:
             # found through the package's own imports (bindings/mojolearn/__init__.py), never left uncompared
-            located = source.resolve("__init__.py", name.rsplit(".", 1)[-1])
+            located = None
+            if "." in name:
+                # lane parity: a dotted name's own public module first (parallel_classical.fit_arima is
+                # parallel_classical.py:154; the spec row inherits the file of the row before it, parallel_ensemble.py,
+                # so 21 parallel_classical rows were "definition not read")
+                module, bare = name.rsplit(".", 1)
+                for candidate in (module.replace(".", "/") + ".py", module.replace(".", "/") + "/__init__.py"):
+                    if (PKG / candidate).is_file():
+                        located = source.resolve(candidate, bare)
+                        if located is not None:
+                            break
+            if located is None:
+                located = source.resolve("__init__.py", name.rsplit(".", 1)[-1])
             if located is None:
                 # lane wire-gen (lack-b W7e): a name the package imports lazily (`_LAZY_NAMES`, '.<module>')
                 located = source.lazy(name.rsplit(".", 1)[-1])
             if located is not None:
                 path, node = located
         is_class = isinstance(node, ast.ClassDef) and kind in CLASS_KINDS + ("?",)
-        is_function = isinstance(node, ast.FunctionDef) and kind in ("FN", "?")
+        # (lane parity: an AO row served by a manifest function, set_numeric_mode, is compared as that function: its
+        # arguments against the manifest's signature)
+        is_function = isinstance(node, ast.FunctionDef) and kind in ("FN", "?", "AO")
         if is_class:
             params, methods, attrs, unread, method_args, defaults = class_surface(source, path, node)
             # lane misc-b: a result class is compared against what stands for it (results_of: the estimator; see above)
             stand_in = results_of.get(est) if est not in by_offered and est not in by_manifest else None
             if stand_in is not None:
                 params, defaults = [], {}  # made by the estimator's fit, never by the caller
+                # (parity-classic W7, lane parity: the schema's result_class "absent", names the old class's docstring
+                # lists as absent (MixedGLMResults: "scale, method and reml are absent"), are no attributes of it)
+                rc_absent = (by_manifest[stand_in].get("result_class") or {}).get("absent") or ()
+                attrs = set(attrs) - set(rc_absent)
             e = by_offered.get(est) or by_manifest.get(est) or (by_offered.get(stand_in) if stand_in else None)
             if e is None and kind in CLASS_KINDS and (est in fn_result_of or est in compose_of or name in nested):
                 # a function's result object, a composed attribute's object, a nested module: their old attributes (and
@@ -850,14 +1048,25 @@ def describe(rows, manifest, source, lanes):
                 def named(m):
                     return "%s (%s)" % (m, why_of[m]) if m in why_of else m
 
+                if e.get("made_by"):
+                    # parity-nn W-NN11 (lane parity): a class only its makers make (ops.Program by Session.capture /
+                    # load_program / load_training): its Python __init__ took the door's internal record, no caller's
+                    # constructor; the same rule as a result class (stated in the generated file's limits)
+                    params, defaults = [], {}
                 p_lack = [p for p in params if p not in new_params]
                 runtime_methods = (runtime_methods_all if e.get("model_file")
                                    else runtime_methods_all - MODEL_FILE_METHODS)
                 if not offered_e:
                     runtime_methods = set()  # an estimator not offered has none of the runtime's methods either
+                # parity-nn W-NN7 (lane parity): a method the schema states, in one sentence, to be an idiom of the old
+                # Python image and no operation ("python_idiom") is no lack; the sentence goes to the served column
+                idioms = {offer_public(mm): mm["python_idiom"] for mm in e["methods"] if mm.get("python_idiom")}
+                if idioms and offered_e:
+                    served = "%s (idioms: %s)" % (served, "; ".join("%s: %s" % kv for kv in sorted(idioms.items())))
                 m_lack = [named(m) if m not in MODEL_FILE_METHODS or e.get("model_file") else
                           "%s (the manifest does not name this estimator's model file: the core may refuse it)" % m
-                          for m in sorted(methods) if m not in new_methods and m not in runtime_methods]
+                          for m in sorted(methods) if m not in new_methods and m not in runtime_methods
+                          and not (offered_e and m in idioms)]
                 a_lack = [named(a) for a in sorted(attrs)
                           if a not in new_attrs and (a not in RUNTIME_ATTRIBUTES or not offered_e)]
                 if p_lack:
@@ -894,18 +1103,72 @@ def describe(rows, manifest, source, lanes):
                     # ID, TIME) takes those names by position
                     new_positional = [pn for n in python_template.positional_order(m)
                                       for pn in python_template.input_python_names(m, n)] if "positional" in m else []
+                    # lane parity (not leniency: python_template.method_lines writes exactly this order): a
+                    # "python_ragged" argument (MultiLabelBinarizer.fit(y)) takes the place of the counts and values
+                    # inputs it is laid out as
+                    ragged_of = {spec[k]: arg for arg, spec in python_template.python_ragged(m).items()
+                                 for k in ("counts", "values")}
+                    if ragged_of:
+                        regrouped = []
+                        for n in new_positional:
+                            n = ragged_of.get(n, n)
+                            if n not in regrouped:
+                                regrouped.append(n)
+                        new_positional = regrouped
                     new_args = set(new_positional) | {p["name"] for p in m.get("params", ())} | set(
                         python_template.keyword_inputs(m))
                     # lane lack-a (WIRING W2): a method's Python flags (GaussianProcessRegressor.predict's return_std /
                     # return_cov over predict_std / predict_cov, the manifest's "python_flags") are its arguments too
                     new_args |= {fl["name"] for fl in (m.get("python_flags") or {}).get("flags", ())}
+                    # lane parity (not leniency: python_template.method_lines appends exactly these, positional-or-
+                    # keyword `name=False`, right after the positional order and before any `*`): the flags that are
+                    # not already a keyword of the method take the next positions (GaussianProcessRegressor.predict(X,
+                    # return_std=False, return_cov=False), BayesianRidge.predict(X, return_std=False))
+                    if "positional" in m and python_template.method_form(m) not in ("admit", "arrays", "fit_arrays"):
+                        keyword_names = {p["name"] for p in m.get("params", ())}
+                        new_positional += [fl for fl, _method, _returns in python_template.offer.flag_methods(m)
+                                           if fl not in keyword_names]
                     # lane wire-gen (lack-a W1): the manifest's "unused" names (arguments Python takes and never reads:
                     # Croston's fit X) are rendered `name=None` by the Python template and accepted as Python accepts
                     # them; the C form leaves them out because nothing reads them (no capability lost)
-                    new_args |= set(m.get("unused") or ())
+                    # (lane parity: through offer.unused_names, which also lists an input's Python alias,
+                    # "python_input_alias": the template renders it `Y=None` in its positional place, as an unused name)
+                    new_args |= set(python_template.offer.unused_names(m))
                     # lane adapt2 (sparse W.5; not leniency: python_template.method_lines renders them keyword-only,
                     # None not given): a fit's declared keyword arrays (UMAP.fit's graph, Agglomerative's connectivity)
                     new_args |= set(python_template.fit_keyword_arrays(m))
+                    # (parity-classic W5; not leniency: python_template.method_lines renders a data input the
+                    # positional order leaves out as a keyword-only argument, `late_inputs`: DRLearner.fit(Y, T, *, X))
+                    order_now = set(python_template.positional_order(m))
+                    new_args |= {pn for i in m["inputs"] if i["name"] in ("X", "y", "sample_weight")
+                                 and i["name"] not in order_now for pn in python_template.input_python_names(m, i["name"])}
+                    if python_template.method_form(m) in ("admit", "arrays", "fit_arrays"):
+                        # lane parity (not leniency: python_template.block_method_lines writes exactly this def): a
+                        # method with an array block or a typed core admission takes python_template.block_signature's
+                        # arguments: its declared arrays first (required ones positional), an admission's params that
+                        # are not keyword-only by position, a variadic list as `*name`, then the keyword-only ones.
+                        # The rule above read only `positional` / params / inputs, so every such method lacked its
+                        # arrays (Mamba1Block.forward(x), load_state_dict(state_dict)) and its positional values
+                        # (forward(state), allocate_state(batch_size)) although the generated def takes them
+                        try:
+                            signature = python_template.block_signature(offered_e, m)[0]
+                        except python_template.Refused:
+                            signature = None
+                        if signature is not None:
+                            new_positional, keyword_part = [], False
+                            for arg in signature[1:]:
+                                if arg == "*":
+                                    keyword_part = True
+                                    continue
+                                if arg.startswith("*"):
+                                    # a variadic list: taken by name only as its items, never as one positional list
+                                    new_args.add(arg[1:])
+                                    keyword_part = True
+                                    continue
+                                arg_name = arg.split("=", 1)[0]
+                                new_args.add(arg_name)
+                                if not keyword_part:
+                                    new_positional.append(arg_name)
                     missing = [x for x in old_args if x not in new_args]
                     if missing:
                         arg_lack.append("%s(%s)" % (public, ", ".join(missing)))
@@ -937,8 +1200,8 @@ def describe(rows, manifest, source, lanes):
                 # arrays, "python_pair" (lack-b2 W7) / an array's "python_tuple" (p1b2 W-TUPLE), is offered: the
                 # generated def takes it by that name and hands each item to its array)
                 new |= set(f.get("python_pair") or {})
-                new |= {a["python_tuple"]["param"] for a in f.get("arrays") or []
-                        if isinstance(a.get("python_tuple"), dict)}
+                new |= {a["python_tuple"]["param"] for a in list(f.get("arrays") or []) + list(f.get("params") or [])
+                        if isinstance(a.get("python_tuple"), dict)}  # (parity-classic W8: a param's too)
                 missing = [p for p in function_params(node) if p not in new and p not in ("self",)]
                 if missing:
                     lacks.append("arguments: %s" % ", ".join(missing))
@@ -949,11 +1212,19 @@ def describe(rows, manifest, source, lanes):
                 if undecoded:
                     lacks.append("return form: %s comes back as byte values (the manifest's output has no \"text\" "
                                  "decoding)" % ", ".join(undecoded))
-        elif isinstance(node, ast.FunctionDef) and kind in CLASS_KINDS and node.name in def_estimator:
+        elif isinstance(node, ast.FunctionDef) and kind in CLASS_KINDS and (
+                node.name in def_estimator or node.name in maker_entries or (
+                    node.name == est and est in by_offered)):
             # lane wire-gen (lack-b W7d): a class row whose definition is the module-level def that makes an offered
-            # estimator (make_scorer): its arguments against that estimator's parameters
-            maker = def_estimator[node.name]
+            # estimator (make_scorer): its arguments against that estimator's parameters. lane parity: also when the
+            # manifest names the estimator itself by the def's name (the estimator `make_scorer`, whose python_def is
+            # refused as its own name, so the generated package's `make_scorer` IS the class taking those parameters),
+            # and a module-level maker entry of another class (UNet / LanguageModel make a Sequential: python_template
+            # `maker_defs`, a def of that name taking the entry's parameters)
+            maker = def_estimator.get(node.name) or maker_entries.get(node.name) or by_manifest[est]
             new = {p["name"] for p in maker["params"]}
+            if maker.get("construct_input"):
+                new.add(maker["construct_input"])
             missing = [p for p in function_params(node) if p not in new]
             if missing:
                 lacks.append("arguments: %s" % ", ".join(missing))
@@ -1001,7 +1272,10 @@ def render(rows):
            "assignment in its methods) and not listed in its docstring is not seen; a base class defined outside bindings/mojolearn is not read (named in the row); a name whose "
            "definition line is not a class or def statement gets its served status only. A result class (spec Q13: an "
            "estimator's fitted state, a function's RESULT, a composed attribute's object) is made by its fit or its "
-           "function, never by the caller: its constructor is not compared.", "",
+           "function, never by the caller: its constructor is not compared; nor is the constructor of a class the "
+           "manifest says its makers alone make (\"made_by\": ops.Program). A method the schema states, in one "
+           "sentence, to be an idiom of the old Python image and no operation (\"python_idiom\") is shown in the "
+           "served column, not as a lack.", "",
            "## Counts", "",
            "%d public names; %d served with nothing lacking; %d served with something lacking." % (total, yes,
                                                                                                     yes_lacking), "",
@@ -1032,7 +1306,15 @@ def build():
             known.add(name)
     # a "?" row naming a public module of the old package (parallel_classical, metrics, ...) is a module row: served
     # when the generated package lays out a module of that name, never "not in C" for ever
-    rows = [(n, "MOD" if k == "?" and ((PKG / (n + ".py")).is_file() or (PKG / n / "__init__.py").is_file()) else k,
+    # (lane parity: and one the package serves from a file of another name, `"signal": "._signal_api"`)
+    try:
+        lazy = _literal_or_none(next(n.value for n in ast.parse(init_text).body if isinstance(n, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == "_LAZY_NAMES" for t in n.targets)))
+    except StopIteration:
+        lazy = None
+    aliased = lazy_module_aliases(lazy if isinstance(lazy, dict) else {})
+    rows = [(n, "MOD" if k == "?" and ((PKG / (n + ".py")).is_file() or (PKG / n / "__init__.py").is_file()
+                                       or n in aliased) else k,
              g, p, l) for n, k, g, p, l in rows]
     return render(describe(rows, manifest, Source(), lane_table(spec_text)))
 
