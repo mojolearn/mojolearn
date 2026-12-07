@@ -1975,7 +1975,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             continue
         var outs = List[Int]()
         for q in range(len(lay.outputs)):  # small-loop(the function's outputs: this list's per-item ones)
-            if lay.outputs[q].per_item == i and function_output_active(plan, q, packed.words):
+            # lane fnfix2: an ENTRY-MINTED per-item output ("entry": true, by_entry: the entry appends its fields itself,
+            # and the output loop below skips it) has no buffer or capacity word in the table. They were appended, so
+            # every item after the first sat 2 words later than the entry's fixed item stride (gemm/linalg_fn_entry.mojo
+            # LINALG_FN_LIST_WORDS 6, neuralops/fn_entry.mojo _LIST_WORDS_*): lowbit.pack / unpack of two tensors read
+            # the next item's words as a shape block ("the request layout differs"), and the core allocated buffers no
+            # one wrote or read
+            if (lay.outputs[q].per_item == i and not lay.outputs[q].by_entry
+                    and function_output_active(plan, q, packed.words)):
                 outs.append(q)
         var table = List[Int64](capacity=1 + n * (8 + 2 * len(outs)))
         table.append(Int64(n))
