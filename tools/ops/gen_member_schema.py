@@ -5124,6 +5124,13 @@ def manifest_estimators(estimators):
                  "routed": e["_routed"], "c_pending": e.get("c_pending"),
                  "params": params, "methods": [manifest_method(m) for m in e["methods"]],
                  "attributes": []}
+        # lane wire-gen2 (C60): each method's sparse rule as it applies (its own, else the estimator's for an F32 / F64
+        # X method): {"rule", "output"} the templates read (a sparse X taken; "same" / "csr" answered sparse). It was
+        # in the table only, so no template saw it
+        for mm, m in zip(entry["methods"], e["methods"]):
+            rule = sparse_rule_of(e, m)
+            if rule and rule.get("rule") != "refuse":
+                mm["sparse"] = {"rule": rule["rule"], "output": rule.get("output", "dense")}
         if "_alias" in e:
             entry["alias_of"] = e["_alias"]["of"]
         if e.get("fixture", "shared") != "shared":

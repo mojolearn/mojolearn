@@ -652,6 +652,10 @@ def method_info(var, m):
     labels = y is not None and y.get("labels") and not y.get("raw")
     parts = tuple_outputs(m)
     outputs = (", outputs: []string{%s}" % ", ".join(go_str(x["name"]) for x in parts)) if parts else ""
+    # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a sparse X (*CSR) is answered as a *CSR (the
+    # runtime's sparseCall reads the RESULT's data / indices / indptr / shape; absent structure fields are X's)
+    if (m.get("sparse") or {}).get("output") in ("same", "csr"):
+        outputs += ", sparseSame: true"
     # no width here: every output is sized by the core (mojolearn_member_outputs; a fit output with
     # MOJOLEARN_SIZE_FIT_OUTPUT), the runtime allocates what it answers
     return ("var %s = &methodInfo{name: %s, op: %s, fitOutput: %s, query: %d, takesY: %s, yLabels: %s, "
@@ -795,6 +799,10 @@ def method_go(t, m, var, call_options, record=None):
         if labels_output(o):
             labels = (" The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], "
                       "or Labels for a fit on text.")
+        if (m.get("sparse") or {}).get("output") in ("same", "csr"):
+            # lane wire-gen2 (C60 "same" / "csr"): a *CSR X is answered as a *CSR, a dense X as before
+            rt = "Array"
+            labels += " A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix."
         per = "one row per row of X" if "x" in args else "one row per value of y"
         ylab = " y holds the labels to transform (numbers, or Labels)." if y is not None else ""
         lines.append("// %s returns the Python method %s's output%s, %s.%s%s%s" % (

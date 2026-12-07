@@ -1361,6 +1361,10 @@ type methodInfo struct {
 	outputs []string
 	outOnce sync.Once
 	outC    []*C.char
+
+	// sparseSame (lane wire-gen2, C60 "output" "same" / "csr", contract A3.6): a *CSR X is answered as a *CSR, read
+	// from the call's RESULT (sparseCall)
+	sparseSame bool
 }
 
 // TOMBSTONE (audit-w2-gen, 2026-12-06): methodInfo.opByCore / callOp (an operation read from the core once because the
@@ -1877,6 +1881,9 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if m == nil {
 		return nil, nilModel()
 	}
+	if s, ok := x.(*CSR); ok && s != nil && md.sparseSame {
+		return m.sparseCall(md, s, opts)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {
@@ -2031,6 +2038,104 @@ func (m *Model) callNamed(md *methodInfo, op int64, xv, yv, wv arrayView, keys [
 // splitter's folds, get_feature_names_out's names, a fit whose output width is known only after it) with
 // mojolearn_member_call_named and no dst, then copies every field of the RESULT once, by name, into Outputs (a TEXT
 // field as Labels) and frees it. x and y may be nil (a method without X; a splitter without y).
+// sparseCall (lane wire-gen2; C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's
+// form, called with the *CSR as X and its answer kept in a RESULT: the fields data, indices, indptr and shape, each
+// copied once (an absent structure field is X's own: the result shares X's structure). Decoding, never computing.
+func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	result, err := m.callKeep(md, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	if result == 0 {
+		return nil, newError("RuntimeError", "mojolearn: "+md.name+" answered no RESULT for a sparse X")
+	}
+	defer C.mojolearn_result_free(result)
+	present, err := resultNames(result)
+	if err != nil {
+		return nil, err
+	}
+	out := &CSR{Rows: x.Rows, Cols: x.Cols, Indptr: x.Indptr, Indices: x.Indices, Canonical: x.Canonical}
+	// driver-loop: over the four CSR parts (a fixed handful of fields, each copied once)
+	for _, name := range []string{"data", "indices", "indptr", "shape"} {
+		if !present[name] {
+			continue
+		}
+		cname := C.CString(name)
+		a, err := resultField(result, name, cname)
+		C.free(unsafe.Pointer(cname))
+		if err != nil {
+			return nil, err
+		}
+		switch name {
+		case "data":
+			out.Data = float64sOf(a)
+		case "indices":
+			out.Indices = int64sOf(a)
+		case "indptr":
+			out.Indptr = int64sOf(a)
+		case "shape":
+			if s := int64sOf(a); len(s) == 2 {
+				out.Rows, out.Cols = int(s[0]), int(s[1])
+			}
+		}
+	}
+	if out.Data == nil {
+		out.Data = []float64{}
+	}
+	return out, nil
+}
+
+// float64sOf / int64sOf: a RESULT field's values in the CSR's element types (one conversion pass over a field that
+// is not already of that type; a field of that type is shared).
+func float64sOf(a Array) []float64 {
+	switch v := a.(type) {
+	case *Matrix[float64]:
+		return v.Data
+	case *Tensor[float64]:
+		return v.Data
+	case *Matrix[float32]:
+		out := make([]float64, len(v.Data))
+		for i, e := range v.Data {
+			out[i] = float64(e)
+		}
+		return out
+	case *Tensor[float32]:
+		out := make([]float64, len(v.Data))
+		for i, e := range v.Data {
+			out[i] = float64(e)
+		}
+		return out
+	}
+	return nil
+}
+
+func int64sOf(a Array) []int64 {
+	switch v := a.(type) {
+	case *Matrix[int64]:
+		return v.Data
+	case *Tensor[int64]:
+		return v.Data
+	case *Matrix[int32]:
+		out := make([]int64, len(v.Data))
+		for i, e := range v.Data {
+			out[i] = int64(e)
+		}
+		return out
+	case *Tensor[int32]:
+		out := make([]int64, len(v.Data))
+		for i, e := range v.Data {
+			out[i] = int64(e)
+		}
+		return out
+	}
+	return nil
+}
+
 func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outputs, error) {
 	if m == nil {
 		return nil, nilModel()
