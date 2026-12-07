@@ -835,6 +835,15 @@ def describe(rows, manifest, source, lanes):
                         if m.get("python_property_setter"):
                             new_attrs.add(m["python_property_setter"])
                         new_attrs |= set(m.get("python_attribute_setters") or ())
+                        # lane adapt2 (not leniency: python_template.class_lines defines each of these names): the
+                        # properties built from a hidden method's JSON document (ImportedProgram.inputs / outputs,
+                        # "python_attributes_from") and a method's tuple property (CausalLM.blocks,
+                        # "python_tuple_property": the def itself is then the private `_<name>_at`)
+                        new_attrs |= set(m.get("python_attributes_from") or ())
+                        if isinstance(m.get("python_tuple_property"), dict) and m["python_tuple_property"].get("count"):
+                            new_attrs.add(python_template.def_name(m))
+                            new_methods.discard(python_template.def_name(m))
+                            new_methods.add("_%s_at" % python_template.def_name(m))
                 # a member the manifest has and the adapter does not offer carries the offer rule's reason
                 why_of = {m: w for m, w in reasons.get(stand_in or est, []) if m is not None}
 
@@ -894,6 +903,9 @@ def describe(rows, manifest, source, lanes):
                     # Croston's fit X) are rendered `name=None` by the Python template and accepted as Python accepts
                     # them; the C form leaves them out because nothing reads them (no capability lost)
                     new_args |= set(m.get("unused") or ())
+                    # lane adapt2 (sparse W.5; not leniency: python_template.method_lines renders them keyword-only,
+                    # None not given): a fit's declared keyword arrays (UMAP.fit's graph, Agglomerative's connectivity)
+                    new_args |= set(python_template.fit_keyword_arrays(m))
                     missing = [x for x in old_args if x not in new_args]
                     if missing:
                         arg_lack.append("%s(%s)" % (public, ", ".join(missing)))
