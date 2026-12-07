@@ -1959,10 +1959,19 @@ def causal_core_digest(m: CausalCoreModel) raises -> String:
                 _plane_members(members, held_hi, held_lo, held_ex, at + "int15_" + String(j) + "_", rows, cols,
                                hi^, lo^, ex^)
     if m.head_packed:
-        var hi = m.head_hi.copy()
-        var lo = m.head_lo.copy()
-        var ex = m.head_ex.copy()
-        _plane_members(members, held_hi, held_lo, held_ex, String("head_int15_"), m.v, m.d, hi^, lo^, ex^)
+        # the model's own head planes hashed in place (audit-lm: the old code copied all three, V*D words twice and
+        # V words, per digest read; `m` outlives the hash)
+        var rc: List[Int] = [m.v, m.d]
+        var r: List[Int] = [m.v]
+        members.append(NativeArchiveMember(String("head_int15_0"), String("b"), rc.copy(),
+                                           archive_contiguous_strides(rc, 1, False), Int(m.head_hi.unsafe_ptr()),
+                                           m.v * m.d, 1, List[UInt8]()))
+        members.append(NativeArchiveMember(String("head_int15_1"), String("b"), rc.copy(),
+                                           archive_contiguous_strides(rc, 1, False), Int(m.head_lo.unsafe_ptr()),
+                                           m.v * m.d, 1, List[UInt8]()))
+        members.append(NativeArchiveMember(String("head_int15_2"), String("i"), r.copy(),
+                                           archive_contiguous_strides(r, 4, False), Int(m.head_ex.unsafe_ptr()),
+                                           m.v * 4, 4, List[UInt8]()))
     var text = fitted_digest_hex(String("CausalLM"), members)
     _ = len(held_hi)
     _ = len(held_lo)
