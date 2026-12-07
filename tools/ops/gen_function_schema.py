@@ -1778,7 +1778,11 @@ def conformance_entry(gen, f, cases=()):
             entry["refusal"] = None
     entry["unknown_keyword"] = "TypeError: %s() got an unexpected keyword argument 'bogus'" % f["name"]
     entry["data_outputs"] = [o["name"] for o in f["outputs"] if o["kind"] == "data" and not o.get("hidden")]
-    entry["twice"] = True
+    # lane audit-fixes2: a process-state function ("process_state": true, lane fnfix) answers two equal calls
+    # differently by design (set_numeric_profile returns the default it replaces; activity_end reads the record), so its
+    # replay makes each call once: the generated `_twice` / twice checks failed its second call and left the process
+    # default changed for the next case (the C function_smoke already calls it once, fnfix ad889ca162)
+    entry["twice"] = not f.get("process_state", False)
     return entry
 
 
