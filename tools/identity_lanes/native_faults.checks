@@ -540,3 +540,23 @@ checks/native_tests/sequential_describe_check.mojo	autograd/sabotage/seq_triple_
 # faults-nn2a-layer-norm-weight: sequence/nn_layer_member.mojo:203 nn_layer_norm_new fills the weight with 2 (both columns); LayerNorm (forward, backward, weight)
 # C smoke: capi/tests/smoke_p3nn2a.h nn2a_layer_norm_case does not catch it (row means stay 0, the bias gradient is the rows' sum); the core verify lane of LayerNorm (forward digest) does
 checks/native_tests/sequential_describe_check.mojo	sequence/sabotage/layer_norm_weight.patch
+
+# ---- nn-cnn (lane nn-cnn, 2026-12-07): the CNN layers in core (C library family 64 kinds 0-11)
+# faults-nncnn-conv-bias: x_cnn/nn_cnn_layers.mojo:248 NnCnnConv.forward adds the first weights as its bias (both columns); Conv2d, Conv1d, BasicBlock (bias-free: not reached)
+# C smoke: capi/tests/smoke_p3nncnn.h nncnn_oracle_case (every Conv2d / Conv1d fixture case with BIAS 1) catches it
+checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_conv_bias.patch
+# faults-nncnn-pool-include-pad: x_cnn/nn_cnn_layers.mojo:475 nn_cnn_pool_new inverts count_include_pad (both columns); AvgPool2d, AvgPool1d
+# C smoke: nncnn_oracle_case (AvgPool2d k3s1p1_include / _exclude, AvgPool1d k4s2p2_exclude) catches it
+checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_pool_include_pad.patch
+# faults-nncnn-bn-running: x_cnn/nn_cnn_layers.mojo:586 NnCnnBn.forward halves the running mean (both columns); BatchNorm2d, BatchNorm1d, BasicBlock
+# C smoke: nncnn_oracle_case (the running_mean_ slot of every training case) catches it
+checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_bn_running.patch
+# faults-nncnn-dropout-counter: x_cnn/nn_cnn_layers.mojo:698 NnCnnDropout.forward never advances calls_ (both columns); Dropout2d
+# C smoke: nncnn_dropout_case (two training forwards draw two masks) catches it
+checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_dropout_counter.patch
+# faults-nncnn-adaptive-mode: x_cnn/nn_cnn_layers.mojo:801 NnCnnAdaptive.forward runs the other pool on the adaptive route (both columns); AdaptiveAvgPool2d, AdaptiveMaxPool2d
+# C smoke: nncnn_oracle_case (the non_dividing, overlapping and upsizing cases) catches it
+checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_adaptive_mode.patch
+# faults-nncnn-block-identity: x_cnn/nn_cnn_layers.mojo:959 NnCnnBlock.forward adds bn2's output for the identity (both columns); BasicBlock
+# C smoke: nncnn_block_case (relu(x) of a block of zero convolutions) catches it
+checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_block_identity.patch
