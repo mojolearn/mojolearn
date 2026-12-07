@@ -802,21 +802,21 @@ checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_moe_init
 checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_embedding_table_scale.patch
 
 # ---- nn-cnn (lane nn-cnn, 2026-12-07): the CNN layers in core (C library family 64 kinds 0-11)
-# faults-nncnn-conv-bias: x_cnn/nn_cnn_layers.mojo:248 NnCnnConv.forward adds the first weights as its bias (both columns); Conv2d, Conv1d, BasicBlock (bias-free: not reached)
+# faults-nncnn-conv-bias: x_cnn/nn_cnn_layers.mojo:413 NnCnnConv._forward_host adds the first weights as its bias (the CPU column's host route, the native check's column; lane nn-cnn2 moved the GPU column to the resident route); Conv2d, Conv1d, BasicBlock (bias-free: not reached)
 # C smoke: capi/tests/smoke_p3nncnn.h nncnn_oracle_case (every Conv2d / Conv1d fixture case with BIAS 1) catches it
 checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_conv_bias.patch
-# faults-nncnn-pool-include-pad: x_cnn/nn_cnn_layers.mojo:475 nn_cnn_pool_new inverts count_include_pad (both columns); AvgPool2d, AvgPool1d
+# faults-nncnn-pool-include-pad: x_cnn/nn_cnn_layers.mojo:820 nn_cnn_pool_new inverts count_include_pad (both columns); AvgPool2d, AvgPool1d
 # C smoke: nncnn_oracle_case (AvgPool2d k3s1p1_include / _exclude, AvgPool1d k4s2p2_exclude) catches it
 checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_pool_include_pad.patch
-# faults-nncnn-bn-running: x_cnn/nn_cnn_layers.mojo:586 NnCnnBn.forward halves the running mean (both columns); BatchNorm2d, BatchNorm1d, BasicBlock
+# faults-nncnn-bn-running: x_cnn/nn_cnn_layers.mojo:934 NnCnnBn._prep_aux halves the running statistics' momentum factor (both columns; lane nn-cnn2: was the host route's running-mean write, which the GPU column no longer runs); BatchNorm2d, BatchNorm1d, BasicBlock
 # C smoke: nncnn_oracle_case (the running_mean_ slot of every training case) catches it
 checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_bn_running.patch
-# faults-nncnn-dropout-counter: x_cnn/nn_cnn_layers.mojo:698 NnCnnDropout.forward never advances calls_ (both columns); Dropout2d
+# faults-nncnn-dropout-counter: x_cnn/nn_cnn_layers.mojo:1234 NnCnnDropout.forward never advances calls_ (both columns); Dropout2d
 # C smoke: nncnn_dropout_case (two training forwards draw two masks) catches it
 checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_dropout_counter.patch
-# faults-nncnn-adaptive-mode: x_cnn/nn_cnn_layers.mojo:801 NnCnnAdaptive.forward runs the other pool on the adaptive route (both columns); AdaptiveAvgPool2d, AdaptiveMaxPool2d
+# faults-nncnn-adaptive-mode: x_cnn/nn_cnn_layers.mojo:1381 NnCnnAdaptive.forward runs the other pool on the adaptive route (both columns); AdaptiveAvgPool2d, AdaptiveMaxPool2d
 # C smoke: nncnn_oracle_case (the non_dividing, overlapping and upsizing cases) catches it
 checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_adaptive_mode.patch
-# faults-nncnn-block-identity: x_cnn/nn_cnn_layers.mojo:959 NnCnnBlock.forward adds bn2's output for the identity (both columns); BasicBlock
+# faults-nncnn-block-identity: x_cnn/nn_cnn_layers.mojo:1654 NnCnnBlock._forward_host adds bn2's output for the identity (the CPU column's host composition, the native check's column; the GPU column runs the resident chain); BasicBlock
 # C smoke: nncnn_block_case (relu(x) of a block of zero convolutions) catches it
 checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_block_identity.patch

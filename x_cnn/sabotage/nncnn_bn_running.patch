@@ -1,12 +1,12 @@
 diff --git a/x_cnn/nn_cnn_layers.mojo b/x_cnn/nn_cnn_layers.mojo
 --- a/x_cnn/nn_cnn_layers.mojo
 +++ b/x_cnn/nn_cnn_layers.mojo
-@@ -583,7 +583,7 @@
-             raise nn_cnn_py_error(error)
-         if self.training and self.track:
-             for k in range(c):  # small-loop(the running statistics: one word per channel, `_set_running`)
--                self.running_mean[k] = running[k]
-+                self.running_mean[k] = running[k] * Float32(0.5)  # SABOTAGE faults-nncnn-bn-running (lane nn-cnn, 2026-12-07): the running mean halved after a training forward (both columns)
-                 self.running_var[k] = running[c + k]
-         self.aux = aux^
-         self.stats = prep.batch_stats
+@@ -931,7 +931,7 @@
+                                           not self.momentum_none, self.momentum))
+         if prep.counted:
+             self.tracked = prep.tracked
+-        bn_run_aux_head(nn_addr(aux), self.eps, prep.factor)
++        bn_run_aux_head(nn_addr(aux), self.eps, prep.factor * 0.5)  # SABOTAGE faults-nncnn-bn-running (lane nn-cnn2, 2026-12-07): the running statistics' momentum factor halved, so a training forward moves them half as far (both columns: the host block and the resident one read the same aux head)
+         for k in range(c):  # small-loop(gamma and beta words: one per channel, the door's `xcnn_put_f32`)
+             aux[2 + 5 * c + k] = self.weight[k]
+             aux[2 + 6 * c + k] = self.bias_[k]

@@ -12,12 +12,20 @@ Mojo for the C library's layer member (x_cnn/nn_cnn_layer_member.mojo):
   the adaptive pools  bindings/xcnn_pool_native_door.mojo `xcnn_adaptive_init` :1149-1162
   BasicBlock          bindings/xcnn_conv_native_door.mojo `_block_init` :1082-1126
 
-ONE HOOK PER CONSTRUCTOR (C16, on the estimator's first parameter in core/schema/nn_cnn_layers.json; every other
+ONE HOOK PER CONSTRUCTOR (C16, on the estimator's first layer parameter in core/schema/nn_cnn_layers.json; every other
 parameter but `numeric_mode` and `device` is "ignored": the hook reads the finals in the Python signature's order). The
 checks run in the door's order and words. A door text without a class prefix ("mojolearn: ...") is Python's ValueError
 (bindings/py_error_raise.mojo `native_error_raise`'s fallthrough), so it carries "ValueError: " here; a "TypeError: "
-text stays one. `numeric_mode` and `device` are the schema reader's (their kind texts in the schema), checked before
-the hook runs: DOUBT (RESULT): the door checks the device first and `numeric_mode` last.
+text stays one.
+
+CHECK ORDER (lane nn-cnn2, as the doors): `device` FIRST (the schema lists it first, so the reader checks its value
+before the hook; the hook raises the column's refusal of it, `nn_cnn_device_first`, before any layer argument), then
+the layer's arguments, then `numeric_mode` LAST (the schema lists it last; the doors resolve it at the first call,
+`_xcnn_mode_resolve`, after every constructor check: the C library resolves its route at construction, so the same
+refusal comes after the same checks, at construction). `input_shape` of Conv2d / Conv1d / BatchNorm2d / BatchNorm1d /
+BasicBlock is stored as given and read when a row input is reshaped, as the doors read it there (`_deferred_shape`:
+the refusal Python raises at that read is packed into the NEW words and raised by the member at transform / fit); the
+pools', Dropout2d's and the adaptive pools' are read at construction, as their doors read them (`_pool_shape_words`).
 
 THE NEW WORDS (word 0 the kind, fixed in the schema):
   Conv2d 0 / Conv1d 1  [1] in_channels [2] out_channels [3] kh [4] kw [5] sh [6] sw [7] pad top [8] bottom [9] left
@@ -35,6 +43,8 @@ THE NEW WORDS (word 0 the kind, fixed in the schema):
                        [1] output height [2] output width [3] input_shape rank r [4 .. 4 + r)
   BasicBlock 11        [1] inplanes [2] planes [3] stride [4] downsample (resolved: 1 / 0) [5] seed low 32 [6] seed
                        high 32 (`random_state`, None is 0) [7] input_shape rank r [8 .. 8 + r)
+  A deferred input_shape (Conv*, BatchNorm*, BasicBlock: `_deferred_shape`) packs -(n + 1) in the rank word and the n
+  bytes of its refusal text after it (`_put_shape_or_text`; `nn_cnn_tail_count` gives the tail's length).
 
 C VALUES FOR PYTHON VALUES (as autograd/sequential_admit.mojo): an int is an INT, a float a FLOAT, a bool a BOOL, a
 tuple or list a NUMBERS (or INTEGERS) value, a str a TEXT. A 64-bit seed is split in two 32-bit words so a float64
@@ -54,6 +64,8 @@ from x_cnn.conv_run import (
     conv_run_check_config, conv_run_check_padding_mode, conv_run_text_pads, conv_run_size_pads, conv_run_pad_code,
 )
 from x_cnn.pool_run import pool_run_check_divisor, pool_run_check_probability, pool_run_check_dim
+from core.device_route import DEVICE_GPU, DEVICE_CPU
+from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_DEVICE_DEFAULT
 
 # ---- the kinds (C_LIBRARY_NN_SURFACE.md 8, family 64)
 comptime NN_CNN_CONV2D = 0
@@ -207,31 +219,71 @@ def _pool_pair(v: SchemaValue, name: String, one: Bool) raises -> List[Int]:
     return [a, _pool_int(_element(v, 1))]
 
 
-def _shape_words(v: SchemaValue, name: String, checked: Bool) raises -> List[Int]:
-    """An `input_shape`: None (no dimensions) or a tuple of dimensions. `checked`: the pool doors'
-    `_pool_shape_words` (each `_pool_int`, nonnegative); otherwise the conv / BatchNorm / BasicBlock doors store the
-    value as given and read each dimension with int() when a row input is reshaped (`_rows`): here it is read once at
-    construction (DOUBT, RESULT: a value Python accepts until a row input arrives is refused here first)."""
+def _shape_words(v: SchemaValue, name: String) raises -> List[Int]:
+    """A pool / Dropout2d / adaptive pool `input_shape` (`_pool_shape_words`, read at construction as the pool doors
+    read it): None (no dimensions) or a sequence of dimensions, each `_pool_int`, nonnegative."""
     var dims = List[Int]()
     if v.kind == SCHEMA_VALUE_NONE:
         return dims^
     if not _is_sequence(v):
-        if checked:
-            raise Error("ValueError: mojolearn: " + name + " must be a sequence of dimensions")
-        raise Error("TypeError: '" + schema_text_type(v) + "' object is not iterable")
+        raise Error("ValueError: mojolearn: " + name + " must be a sequence of dimensions")
     for k in range(_count(v)):  # small-loop(the input shape's dimensions)
-        var e = _element(v, k)
-        var word = _pool_int(e) if checked else seq_py_int(e)
-        if checked:
-            pool_run_check_dim(word)
+        var word = _pool_int(_element(v, k))
+        pool_run_check_dim(word)
         dims.append(word)
     return dims^
+
+
+def _deferred_shape(v: SchemaValue, as_tuple: Bool) -> Tuple[List[Int], String]:
+    """A Conv2d / Conv1d / BatchNorm / BasicBlock `input_shape`. Those doors STORE the value as given and read it only
+    when a row input is reshaped (`_rows` :1634: `len(declared)` and `Int(py=declared[i])`; `_bn_rows` :412:
+    `tuple(declared)` first, `as_tuple`), so a value Python cannot read is refused THERE, never at construction: the
+    dimensions, or the refusal text that read raises (packed into the NEW words; the member raises it at transform /
+    fit, x_cnn/nn_cnn_layer_member.mojo `_rows_input`). Python's words for each case: a value that is not a sequence
+    (`object of type 'int' has no len()`, `'int' object is not iterable` after `tuple(...)`), a str's characters and a
+    non-integral element (`'str' / 'float' object cannot be interpreted as an integer`)."""
+    var dims = List[Int]()
+    if v.kind == SCHEMA_VALUE_NONE:
+        return (dims^, String(""))
+    if v.kind == SCHEMA_VALUE_TEXT:
+        if v.text.byte_length() == 0:
+            return (dims^, String(""))
+        return (dims^, String("TypeError: 'str' object cannot be interpreted as an integer"))
+    if not _is_sequence(v):
+        if as_tuple:
+            return (dims^, "TypeError: '" + schema_text_type(v) + "' object is not iterable")
+        return (dims^, "TypeError: object of type '" + schema_text_type(v) + "' has no len()")
+    for k in range(_count(v)):  # small-loop(the input shape's dimensions)
+        var e = _element(v, k)
+        if e.kind != SCHEMA_VALUE_INT:
+            return (List[Int](), "TypeError: '" + schema_text_type(e) + "' object cannot be interpreted as an integer")
+        dims.append(Int(e.number))
+    return (dims^, String(""))
 
 
 def _put_shape(mut words: List[Float64], at: Int, dims: List[Int]):
     schema_word_put(words, at, Float64(len(dims)))
     for k in range(len(dims)):  # small-loop(the input shape's dimensions)
         schema_word_put(words, at + 1 + k, Float64(dims[k]))
+
+
+def _put_shape_or_text(mut words: List[Float64], at: Int, shape: Tuple[List[Int], String]):
+    """`_put_shape`, or (a refusal deferred to the row input's read, `_deferred_shape`) the word -(n + 1) and the n
+    bytes of its text (x_cnn/nn_cnn_layers.mojo `nn_cnn_shape_words` reads either back)."""
+    var text = shape[1].copy()
+    if text.byte_length() == 0:
+        _put_shape(words, at, shape[0])
+        return
+    var bytes = text.as_bytes()
+    schema_word_put(words, at, Float64(-(len(bytes) + 1)))
+    for k in range(len(bytes)):  # small-loop(one refusal text's bytes, once per construction)
+        schema_word_put(words, at + 1 + k, Float64(Int(bytes[k])))
+
+
+def nn_cnn_tail_count(word: Float64) -> Int:
+    """The words after a layer's fixed NEW words: the input_shape's rank, or the deferred refusal text's bytes."""
+    var r = Int(word)
+    return r if r >= 0 else -r - 1
 
 
 def _random_seed(v: SchemaValue, what: String) raises -> UInt64:
@@ -299,7 +351,7 @@ def nn_cnn_conv_words(kind: Int, finals: List[SchemaValue], at: Int) raises -> L
     var seed = UInt64(0)
     if not fresh:
         seed = _random_seed(state, "TypeError: random_state requires a native scalar, without conversion hooks")
-    var shape = _shape_words(finals[at + 10], "input_shape", False)
+    var shape = _deferred_shape(finals[at + 10], False)
     var words = List[Float64](length=NN_CNN_CONV_FIXED, fill=0.0)
     words[0] = Float64(kind)
     words[1] = Float64(inc)
@@ -322,7 +374,7 @@ def nn_cnn_conv_words(kind: Int, finals: List[SchemaValue], at: Int) raises -> L
     words[17] = halves[1]
     words[18] = 1.0 if fresh else 0.0
     words[19] = Float64(form)
-    _put_shape(words, 20, shape)
+    _put_shape_or_text(words, 20, shape)
     return words^
 
 
@@ -368,7 +420,7 @@ def nn_cnn_pool_words(kind: Int, finals: List[SchemaValue], at: Int) raises -> L
                     pool_run_check_divisor(divisor)
                 except error:
                     raise nn_cnn_py_error(error)
-    var shape = _shape_words(finals[shape_at], "input_shape", True)
+    var shape = _shape_words(finals[shape_at], "input_shape")
     var words = List[Float64](length=NN_CNN_POOL_FIXED, fill=0.0)
     words[0] = Float64(kind)
     words[1] = Float64(kernel[0])
@@ -405,7 +457,7 @@ def nn_cnn_bn_words(kind: Int, finals: List[SchemaValue], at: Int) raises -> Lis
     var momentum = 0.0 if momentum_none else seq_py_float(momentum_value)
     var affine = seq_py_truthy(finals[at + 3])
     var track = seq_py_truthy(finals[at + 4])
-    var shape = _shape_words(finals[at + 5], "input_shape", False)
+    var shape = _deferred_shape(finals[at + 5], True)
     var words = List[Float64](length=NN_CNN_BN_FIXED, fill=0.0)
     words[0] = Float64(kind)
     words[1] = Float64(count)
@@ -414,7 +466,7 @@ def nn_cnn_bn_words(kind: Int, finals: List[SchemaValue], at: Int) raises -> Lis
     words[4] = 1.0 if momentum_none else 0.0
     words[5] = 1.0 if affine else 0.0
     words[6] = 1.0 if track else 0.0
-    _put_shape(words, 7, shape)
+    _put_shape_or_text(words, 7, shape)
     return words^
 
 
@@ -437,7 +489,7 @@ def nn_cnn_dropout_words(finals: List[SchemaValue], at: Int) raises -> List[Floa
     if state.kind != SCHEMA_VALUE_NONE:
         _pool_scalar(state)
         seed = _random_seed(state, "TypeError: pool settings require native numeric scalars, not Python conversion hooks")
-    var shape = _shape_words(finals[at + 2], "input_shape", True)
+    var shape = _shape_words(finals[at + 2], "input_shape")
     var words = List[Float64](length=NN_CNN_DROPOUT_FIXED, fill=0.0)
     words[0] = Float64(NN_CNN_DROPOUT2D)
     words[1] = p
@@ -455,7 +507,7 @@ def nn_cnn_adaptive_words(kind: Int, finals: List[SchemaValue], at: Int) raises 
     """`xcnn_adaptive_init` (pool door :1149-1162) over (output_size, input_shape): the output size is `_pool_pair`
     (positivity is the forward's check, `pool_run_check_output`, as the door's)."""
     var output = _pool_pair(finals[at], "output_size", False)
-    var shape = _shape_words(finals[at + 1], "input_shape", True)
+    var shape = _shape_words(finals[at + 1], "input_shape")
     var words = List[Float64](length=NN_CNN_ADAPTIVE_FIXED, fill=0.0)
     words[0] = Float64(kind)
     words[1] = Float64(output[0])
@@ -482,7 +534,7 @@ def nn_cnn_block_words(finals: List[SchemaValue], at: Int) raises -> List[Float6
         seed = _random_seed(state, "TypeError: int() argument must be a string, a bytes-like object or a real number, "
             + "not '" + schema_text_type(state) + "'")
     var use_ds = (stride != 1 or inc != outc) if ds.kind == SCHEMA_VALUE_NONE else seq_py_truthy(ds)
-    var shape = _shape_words(finals[at + 5], "input_shape", False)
+    var shape = _deferred_shape(finals[at + 5], False)
     # the sublayers' configuration checks, in the door's order (conv1, bn1, conv2, bn2, then the shortcut's)
     try:
         conv_run_check_config(inc, outc, 1, [3, 3], [stride, stride], [1, 1])
@@ -502,7 +554,7 @@ def nn_cnn_block_words(finals: List[SchemaValue], at: Int) raises -> List[Float6
     var halves = nn_cnn_seed_words(seed)
     words[5] = halves[0]
     words[6] = halves[1]
-    _put_shape(words, 7, shape)
+    _put_shape_or_text(words, 7, shape)
     return words^
 
 
@@ -526,11 +578,35 @@ def nn_cnn_construct_words(kind: Int, finals: List[SchemaValue], at: Int) raises
     raise Error("member ABI: unknown CNN layer kind " + String(kind))
 
 
+def nn_cnn_device_first(e: SchemaEstimator, finals: List[SchemaValue]) raises:
+    """The doors check `device` FIRST (`xcnn_device_word` + `xcnn_device_init`, conv door :181-184, pool / bn doors
+    likewise), before any layer argument: the reader has checked its value (the schema lists `device` first), and
+    this is the column's own refusal of it (core/member_route_rule.mojo `member_route_device_refusal`, the words the
+    route answers later for every estimator), raised here before the layer's arguments. One name scan of the
+    parameters, once per construction."""
+    for j in range(len(e.params)):  # small-loop(the constructor's parameters, once per construction)
+        if e.params[j].name == "device" and j < len(finals):
+            ref v = finals[j]
+            if v.kind != SCHEMA_VALUE_TEXT:
+                return
+            var code = MEMBER_ROUTE_DEVICE_DEFAULT
+            if v.text == "gpu":
+                code = DEVICE_GPU
+            elif v.text == "cpu":
+                code = DEVICE_CPU
+            var refusal = member_route_device_refusal(code)
+            if refusal.byte_length() > 0:
+                raise Error(refusal)
+            return
+
+
 def nn_cnn_layer_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                       validate: Bool) raises:
-    """Every CNN layer's constructor admission and NEW words (C16, on its first parameter; `e.kind` its kind). Once
-    per construction."""
+    """Every CNN layer's constructor admission and NEW words (C16, on its first layer parameter; `e.kind` its kind).
+    The device's column refusal first (`nn_cnn_device_first`), then the layer's checks in the door's order. Once per
+    construction."""
     try:
+        nn_cnn_device_first(e, finals)
         var w = nn_cnn_construct_words(e.kind, finals, at)
         for k in range(len(w)):  # small-loop(the layer's NEW words)
             schema_word_put(words, k, w[k])
