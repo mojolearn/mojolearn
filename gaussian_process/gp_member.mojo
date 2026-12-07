@@ -200,6 +200,8 @@ comptime _B_KERNEL_SPEC = MEMBER_BLOCK_FAMILY + 22
 #: u), 5 pi_ (row u), 6 W_sr_ (row u), 7 the fit's (lml, n_iter, nb). Python's estimators_[u] is a `_BinaryLaplace`
 #: holding the same arrays (bindings/mojolearn/_gpc_impl.py:115). The kernel is the state's own (fixed: NEW's table).
 comptime _B_ESTIMATORS = MEMBER_BLOCK_FAMILY + 50
+#: leftovers2 (audit-lack W-B): `nb_` of an estimators_ item (`binary_item`), by name only: float64 1 x 1
+comptime _B_NB_ITEM = MEMBER_BLOCK_FAMILY + 23
 comptime _ESTIMATOR_STEP = 10
 comptime _GPC_BLOCKS = 9
 comptime _KIND_GPR = 0
@@ -271,6 +273,9 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     var pis: List[Float32]
     var wsrs: List[Float32]
     var member_scalars: List[Float64]
+    # leftovers2 (audit-lack W-B): this classifier state is an estimators_ item (Python's `_BinaryLaplace`, which has
+    # nb_): SCALARS word 13 = 1 in the item's export (`_gpc_estimator_export` j 1), kept by its import and its save
+    var binary_item: Bool
     var t_targets: List[Int]
     var t_factors: List[Int]
     var t_pis: List[Int]
@@ -333,6 +338,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.pis = List[Float32]()
         self.wsrs = List[Float32]()
         self.member_scalars = List[Float64]()
+        self.binary_item = False
         self.t_targets = List[Int]()
         self.t_factors = List[Int]()
         self.t_pis = List[Int]()
@@ -377,6 +383,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.pis = List[Float32]()
         self.wsrs = List[Float32]()
         self.member_scalars = List[Float64]()
+        self.binary_item = False
         self.t_targets = List[Int]()
         self.t_factors = List[Int]()
         self.t_pis = List[Int]()
@@ -1793,6 +1800,7 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
         # word 6 (lane M-GP, pass 3; was 0): log_marginal_likelihood_value_, the C attribute's word (gp.json "at": 6).
         # IMPORT reads words 0-4 and 15 only, so a scalars block written before this change still imports
         slot[].scalars[6] = _gpc_lml_value(slot)
+        slot[].scalars[13] = 1.0 if slot[].binary_item else 0.0  # leftovers2: an item stays one across a save
         slot[].scalars[15] = Float64(len(slot[].kernel.kinds))
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     elif block == _B_X:
@@ -1835,6 +1843,12 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
             call[].dst = MemberMatrix(Int(slot[].pis.unsafe_ptr()), 1, n)
         else:
             call[].dst = MemberMatrix(Int(slot[].wsrs.unsafe_ptr()), 1, n)
+    elif block == _B_NB_ITEM and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # leftovers2 (audit-lack W-B): nb_ of an estimators_ item, as Python's `_BinaryLaplace.nb_` (the fit's panel
+        # width, word 2 of its (lml, n_iter, nb)); Python's GaussianProcessClassifier itself has none
+        if not slot[].binary_item or len(slot[].member_scalars) < 3:
+            raise Error("AttributeError: 'GaussianProcessClassifier' object has no attribute 'nb_'")
+        call[].dst = MemberMatrix(Int(slot[].member_scalars.unsafe_ptr()) + 16, 1, 1, MEMBER_F64)
     elif block >= _B_ESTIMATORS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _gpc_estimator_export(slot, call, block - _B_ESTIMATORS)  # estimators_ (lane lack-a3)
     else:
@@ -1871,6 +1885,7 @@ def _gpc_estimator_export(slot: _Slot, call: _Call, offset: Int) raises:
         slot[].scalars[4] = 1.0
         slot[].scalars[5] = slot[].params[1]
         slot[].scalars[6] = slot[].member_scalars[3 * u]
+        slot[].scalars[13] = 1.0  # leftovers2: an estimators_ item (`binary_item`: it answers nb_)
         slot[].scalars[15] = Float64(len(slot[].kernel.kinds))
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     elif j == 2:
@@ -1911,6 +1926,7 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
         slot[].clear()
         _gpc_layout(slot, Int(words[1]), Int(words[2]), k)
         slot[].kernel = slot[].base.copy()
+        slot[].binary_item = k == 2 and words[13] == 1.0  # leftovers2: an estimators_ item (nb_)
     elif block == _B_X:
         if call[].x.rows != n or call[].x.cols != slot[].cols:
             raise Error("member ABI: the Gp X_train_ block does not match the scalars block")

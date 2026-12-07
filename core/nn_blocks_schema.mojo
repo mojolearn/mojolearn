@@ -31,6 +31,44 @@ from core.member_schema_text import (
 comptime _WORD = 22
 
 
+#: (leftovers2) NEW word 28: the order the caller's dict gave its keys in, so a refusal that shows the dict
+#: (mamba/nn_block_member.mojo `_backward_refusal`, Python's repr of it) lists them as Python does: base-8 digits,
+#: first key most significant, each key's id (ROPE_KEY_*); only the keys the words carry (the type under the name
+#: given, factor, and for llama3 the other three). 0: the fixed order (an older pack).
+comptime _ORDER_WORD = 28
+comptime ROPE_KEY_TYPE = 1
+comptime ROPE_KEY_ROPE_TYPE = 2
+comptime ROPE_KEY_FACTOR = 3
+comptime ROPE_KEY_LOW = 4
+comptime ROPE_KEY_HIGH = 5
+comptime ROPE_KEY_ORIGINAL = 6
+
+
+def _key_order(value: SchemaValue, kind: Int) -> Int:
+    """The order word (`_ORDER_WORD`): one id per carried key in the dict's order; the type key is the one the door
+    read ('type' first, else 'rope_type'). Once per construction; a handful of keys."""
+    var has_type = _key_at(value, "type") >= 0
+    var code = 0
+    for k in range(len(value.keys)):  # small-loop(the keys of one rope_scaling dict)
+        ref key = value.keys[k]
+        var id = 0
+        if key == "type":
+            id = ROPE_KEY_TYPE
+        elif key == "rope_type" and not has_type:
+            id = ROPE_KEY_ROPE_TYPE
+        elif key == "factor":
+            id = ROPE_KEY_FACTOR
+        elif kind == 2 and key == "low_freq_factor":
+            id = ROPE_KEY_LOW
+        elif kind == 2 and key == "high_freq_factor":
+            id = ROPE_KEY_HIGH
+        elif kind == 2 and key == "original_max_position_embeddings":
+            id = ROPE_KEY_ORIGINAL
+        if id > 0:
+            code = code * 8 + id
+    return code
+
+
 def _key_at(value: SchemaValue, key: String) -> Int:
     for k in range(len(value.keys)):  # small-loop(the keys of one rope_scaling dict)
         if value.keys[k] == key:
@@ -84,6 +122,7 @@ def nn_rope_scaling_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     """rope_scaling (module note): NEW words 22 .. 26, all zero for None."""
     for i in range(5):  # small-loop(the five rope_scaling words)
         schema_word_put(words, _WORD + i, 0.0)
+    schema_word_put(words, _ORDER_WORD, 0.0)
     var value = finals[at].copy()
     if value.kind == SCHEMA_VALUE_NONE:
         return
@@ -110,6 +149,7 @@ def nn_rope_scaling_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
         return
     schema_word_put(words, _WORD, Float64(kind))
     schema_word_put(words, _WORD + 1, factor.number)
+    schema_word_put(words, _ORDER_WORD, Float64(_key_order(value, kind)))
     if kind != 2:
         return
     var low = _number(value, "low_freq_factor", "low_freq_factor", validate)

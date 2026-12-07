@@ -1147,6 +1147,9 @@ struct SchemaMethod(Copyable, Movable):
     # AdditiveChi2Sampler's sample_steps; `names_unfitted`: Python answers before any fit (SparseCoder: stateless)
     var names_word: Int
     var names_unfitted: Bool
+    # leftovers2 (audit-lack W-A): Python's names never read input_features (KernelPCA's `_kpca_names`,
+    # SkewedChi2Sampler's `_prefixed`: bindings/neighbors_feature_names_pyapi_door.mojo:167-170), so no length check
+    var names_ignores_input: Bool
     # ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4; grammar C54, C55,
     # C59). Empty / False / -1 for every method that has none: today's meaning everywhere.
     var admit: Bool            # C59: the reader's finals and the array / dst blocks go to the member as they are
@@ -1207,6 +1210,7 @@ struct SchemaMethod(Copyable, Movable):
         self.names_block = -1
         self.names_word = -1
         self.names_unfitted = False
+        self.names_ignores_input = False
         self.admit = False
         self.arrays = List[SchemaArray]()
         self.arrays_named = False

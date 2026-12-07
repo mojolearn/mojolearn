@@ -73,7 +73,7 @@ from std.math import isfinite, inf
 from std.memory import alloc, unsafe_memcpy, unsafe_memset_zero
 from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
-from core.device_plan import device_plan_enter, device_plan_exit
+from core.device_plan import DevicePlanHold, device_plan_hold, device_plan_retarget, device_plan_release
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DTYPE_MASK, member_dtype_bytes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
@@ -243,11 +243,12 @@ struct CausalCoreModel(Movable):
     var head_hi: List[Int8]
     var head_lo: List[Int8]
     var head_ex: List[Int32]
-    #: ParallelCausalLM (leftovers 2026-12-07, FOLLOWUPS p1c2): a Mamba layer's owner device as a one-device plan
-    #: (core/device_plan.mojo), one per layer, empty for a layer on the process device (owner 0, or no placement).
-    #: Built once at the placement; the layer's calls run with it bound (`_owner_enter`), so every context its Mamba
-    #: entries take (`neural_ctx` / `process_ctx`) is the owner's. A Transformer layer is placed by its block session.
-    var owners: List[List[Int]]
+    #: ParallelCausalLM (leftovers 2026-12-07, FOLLOWUPS p1c2): each layer's owner device, one per layer; EMPTY when
+    #: every Mamba layer is on the process device (owner 0, or no placement). Built once at the placement; a forward
+    #: or a decode run holds one plan (core/device_plan.mojo `device_plan_hold`) and points it at each layer's owner
+    #: (`device_plan_retarget`), so every context its Mamba entries take (`neural_ctx` / `process_ctx`) is the
+    #: owner's. A Transformer layer is placed by its block session.
+    var owners: List[Int]
 
     def __init__(out self):
         self.kind = NNB_TRANSFORMER
@@ -274,7 +275,7 @@ struct CausalCoreModel(Movable):
         self.norm_name = String()
         self.head_name = String()
         self.unused = List[String]()
-        self.owners = List[List[Int]]()
+        self.owners = List[Int]()
         self.weight_format = String("float32")
         self.profile = String("fp32_v1")
         self.device = String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
@@ -306,17 +307,6 @@ struct CausalCoreModel(Movable):
         w.norm = self.has_norm
         w.norm_eps = self.norm_eps
         return w^
-
-
-@always_inline
-def _owner_enter(m: CausalCoreModel, i: Int) raises -> Bool:
-    """Layer i's owner plan bound to this thread when it has one (a ParallelCausalLM Mamba layer on a device other than
-    the process device; `CausalCoreModel.owners`): True, and the caller exits it after the layer's call. One compare
-    for an unplaced model."""
-    if i < len(m.owners) and len(m.owners[i]) > 0:
-        device_plan_enter(m.owners[i])
-        return True
-    return False
 
 
 def causal_core_close(mut m: CausalCoreModel):
@@ -1250,22 +1240,27 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
         var emb_addresses: List[Int] = [x, Int(m.embed.unsafe_ptr()), Int(ids.unsafe_ptr())]
         var emb_words: List[Int] = [n, v, d]
         _ = entry_ref_call(prim, CAUSAL_PRIM_EMBED_FORWARD, emb_addresses, emb_words, no_floats)
-        for i in range(m.n_layers):  # driver-loop: over the model's layers
-            var blk = _slot_ptr(m.layers, i)
-            var ls = _slot_ptr(st.layers, i)
-            var addresses = List[Int]()
-            var words = List[Int]()
-            var floats = List[Float64]()
-            _carried_lists(blk, blk, ls, x, y, b, l, False, addresses, words, floats)
-            var placed = _owner_enter(m, i)  # a ParallelCausalLM Mamba layer on its owner device (one compare else)
-            try:
+        # a ParallelCausalLM with Mamba layers off the process device: one held plan for the layers of this forward,
+        # pointed at each layer's owner by a word compare (leftovers2: no plan enter / exit, lock or log per layer)
+        var hold = DevicePlanHold()
+        if len(m.owners) > 0:
+            hold = device_plan_hold(0)
+        try:
+            for i in range(m.n_layers):  # driver-loop: over the model's layers
+                var blk = _slot_ptr(m.layers, i)
+                var ls = _slot_ptr(st.layers, i)
+                var addresses = List[Int]()
+                var words = List[Int]()
+                var floats = List[Float64]()
+                _carried_lists(blk, blk, ls, x, y, b, l, False, addresses, words, floats)
+                if hold.slot >= 0:
+                    device_plan_retarget(hold, m.owners[i])
                 _carried_run(blk, blk, ls, False, addresses, words, floats, l)
-            finally:
-                if placed:
-                    device_plan_exit()
-            var t = x
-            x = y
-            y = t
+                var t = x
+                x = y
+                y = t
+        finally:
+            device_plan_release(hold)
         var hn = x
         if m.has_norm:
             hn = Int(scratch.hn.unsafe_ptr())
@@ -1783,7 +1778,7 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
                     plan.reports.append(Int(reports[len(reports) - 1].unsafe_ptr()))
             entry.addresses = addresses^
             if i < len(m.owners):
-                entry.owner = m.owners[i].copy()  # a placed Mamba layer's owner plan (once per read)
+                entry.owner = m.owners[i]  # a placed model's layer owner (once per read)
             plan.layers.append(entry^)
             plan.report_used.append(-1)
             plan.counters.append(_counter_of(m.kind, ls[]))

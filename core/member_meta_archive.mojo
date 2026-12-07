@@ -102,7 +102,10 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_HOME_HOST, MEMBER_F64, MEMBER_I64, MEMBER_SERIES_MAJOR,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST
+from core.member_families import (
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
+)
+from core.member_held_block import MEMBER_BLOCK_HELD
 from core.member_host_door import MemberNamed, member_host_nested, member_host_named_refusal
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
 from core.member_schema import schema_find
@@ -145,6 +148,9 @@ comptime _MARK_CHILD = 1
 comptime META_MARK_SETTINGS = 2
 comptime _FORM_RAW = 0
 comptime _FORM_CHILDREN = 1
+#: (leftovers2) block MEMBER_BLOCK_HELD of a held family: int64 n | n x (int64 mark: 0 none, 1 a CHILD NAMED follows,
+#: the held C state's class, settings and, when it holds one, its fit, as the file's top NAMED)
+comptime _FORM_NAMED = 2
 comptime _BytePtr = MutPointer[UInt8, MutUntrackedOrigin]
 
 
@@ -159,7 +165,11 @@ def meta_class_format(name: String) -> String:
             or name == "StackingRegressor" or name == "OneVsRestClassifier" or name == "CalibratedClassifierCV"
             or name == "MultiOutputClassifier" or name == "MultiOutputRegressor" or name == "BaggingClassifier"
             or name == "BaggingRegressor" or name == "AdaBoostClassifier" or name == "AdaBoostRegressor"
-            or name == "GridSearchCV" or name == "RandomizedSearchCV" or name == "RFE"):
+            or name == "GridSearchCV" or name == "RandomizedSearchCV" or name == "RFE"
+            # leftovers2: the conformal classes and the explainers (their held estimator copies as NAMED nodes)
+            or name == "SplitConformalRegressor" or name == "SplitConformalClassifier"
+            or name == "CrossConformalRegressor" or name == "ConformalizedQuantileRegressor"
+            or name == "TreeExplainer" or name == "KernelExplainer" or name == "PermutationExplainer"):
         return String("mojolearn-meta-1")
     return archive_class_format(name)
 
@@ -177,7 +187,7 @@ def meta_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state
     staleness rule: a fit, an import and set_params drop the kept bytes): a META state made by name builds this file's
     bytes once at the sizing call and keeps them for the copy call; any other state goes to `archive_model_save_into`
     (one compare). Returns the file's length."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or not record.named():
+    if (plan.family != MEMBER_FAMILY_ENSEMBLE and not _held_family(plan.family)) or not record.named():
         return archive_model_save_into(plan, record, state, buf, cap)
     var bytes = List[UInt8]()
     swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
@@ -486,7 +496,9 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
             + "the step estimators) outside the member ABI's EXPORT by index and IMPORT, which the model file walks "
             + "(lane META-SAVE RESULT: the owed walk)")
     var fitted = True
-    if not record.fitted:
+    if not record.fitted and not _held_family(plan.family):
+        # (leftovers2) a held family is always saved with its walk: its fit lives in the member (conformalize, the
+        # explainer's construction), not in the record; an unfitted one walks its empty words, as Python pickles it
         if plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
             # (lane lack-a2) a class with no fit (the copulas, the GP kernel specifications: fitted from construction,
             # as in Python): the hand-over is its settings alone, which the other library makes by name
@@ -539,18 +551,20 @@ def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
 
 
 def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, state: Int, fitted: Bool,
-                depth: Int, settings_mark: Bool = False) raises:
+                depth: Int, settings_mark: Bool = False, with_fit: Bool = True) raises:
     """NAMED: `record`'s class and settings (its nested estimators' settings as CHILD NAMEDs, recursively), its grid
     and folds; with `fitted`, its fitted shape, labels and the MEMBER walk of `state` on `plan`. `settings_mark` (lane
-    misc-b2, the top of a settings hand-over only): the mark META_MARK_SETTINGS, nothing fitted written."""
+    misc-b2, the top of a settings hand-over only): the mark META_MARK_SETTINGS, nothing fitted written, and no
+    nested estimator of the subtree saved with a fit (`with_fit` False below it; leftovers2: a held family's values)."""
     _depth(depth)
     w.text(record.name)
     w.word(META_MARK_SETTINGS if settings_mark else (1 if fitted else 0))
+    var fit_values = with_fit and not settings_mark
     var used = List[Bool](length=len(record.nested_index), fill=False)
     w.word(len(record.keys))
     for k in range(len(record.keys)):  # small-loop(the named values of one estimator)
         w.text(record.keys[k])
-        _save_value(w, record.values[k], record, used, depth, True)
+        _save_value(w, record.values[k], record, used, depth, True, fit_values)
     w.word(len(record.grid_keys))
     var at = 0
     for g in range(len(record.grid_keys)):  # small-loop(the grid entries of one search)
@@ -580,7 +594,7 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
 
 
 def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut used: List[Bool], depth: Int,
-                children: Bool) raises:
+                children: Bool, with_fit: Bool = True) raises:
     """VALUE: every field of a named value; an estimator value's handles as markers and CHILD NAMEDs."""
     w.word(v.kind)
     w.number(v.number)
@@ -617,12 +631,12 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
         else:
             w.word(_MARK_CHILD)
             var at = w.open()
-            _save_template(w, v, i, record, used, depth + 1)
+            _save_template(w, v, i, record, used, depth + 1, with_fit)
             w.close(at)
 
 
 def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaRecord, mut used: List[Bool],
-                   depth: Int) raises:
+                   depth: Int, with_fit: Bool) raises:
     """A nested estimator's settings (module note THE NESTED ESTIMATORS' SETTINGS AT SAVE): its live handle's record,
     else the copy `record` kept at construction (the first unused entry of its class), else refused in words."""
     var h = Int(v.handles[i])
@@ -637,7 +651,13 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
         live = 0  # a freed handle: the construction's copy below
     if live != 0:
         var entry = MemberStatePtr(unsafe_from_address=live)
-        _save_named(w, entry[].record, entry[].plan, entry[].state, False, depth)
+        if with_fit and record.index >= 0 and _held_family(schema_estimator_ref(record.index)[].family):
+            # leftovers2: a conformal class's or an explainer's estimator value names ITS OWN copy (the construction
+            # cloned it): saved with its fit, so the load's construction copies it fitted as the first one did (a
+            # settings hand-over, check(fit_both=True), keeps the settings only)
+            _save_held(w, h, depth)
+            return
+        _save_named(w, entry[].record, entry[].plan, entry[].state, False, depth, False, with_fit)
         return
     if want >= 0:
         for j in range(len(record.nested_index)):  # small-loop(the nested estimators the construction kept)
@@ -710,6 +730,28 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
             for u in range(len(view.states)):  # small-loop(the nested states of one META, in member order)
                 var at = w.open()
                 _save_member(w, view.plans[u], view.states[u], depth + 1)
+                w.close(at)
+            continue
+        if exported.block == MEMBER_BLOCK_HELD and _held_family(plan.family):
+            # leftovers2: the C states this state holds (a conformal class's fitted estimator_ / estimators_), each a
+            # whole NAMED node (form 2)
+            var held = exported.dst
+            var m = (held.rows if held.rows > 0 else 0) * (held.cols if held.cols > 0 else 0)
+            if m > 0 and held.dtype != MEMBER_I64:
+                raise Error("RuntimeError: mojolearn core C API: the held states of a " + _shown(plan)
+                    + " are not int64 handles")
+            var handles = List[Int](capacity=m)
+            for k in range(m):  # small-loop(the held states of one state, read before any is saved)
+                handles.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.data)[k]))
+            w.word(_FORM_NAMED)
+            w.word(m)
+            for k in range(m):  # small-loop(the held states of one state)
+                if handles[k] <= 0:
+                    w.word(_MARK_NONE)
+                    continue
+                w.word(_MARK_CHILD)
+                var at = w.open()
+                _save_held(w, handles[k], depth + 1)
                 w.close(at)
             continue
         var block = exported.dst
@@ -812,16 +854,24 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
         _put_value(s, String("device"), archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU
                                                            else String("cpu")))
     var made = _construct(s)  # frees the nested estimators' handles (the META holds clones)
+    _load_fit(r, made, 1)
+    return made^
+
+
+def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
+    """A fitted NAMED's tail into the state made by name from its settings: the fitted shape, the labels and the MEMBER
+    walk imported (`_load_member`); the record keeps the saved shape and labels. ONE body for the file's top and for
+    a held state's NAMED (leftovers2: a conformal class's fitted copies). A refusal frees `made`."""
     try:
         var shape = r.ints("the fitted shape")
         var outputs = r.count("the label lists", 8)
         var labels = List[MemberLabels](capacity=outputs)
         for _ in range(outputs):  # small-loop(the outputs' class labels)
             labels.append(_read_labels(r, made.record.name))
-        var head = _read_head(r, 1)
+        var head = _read_head(r, depth)
         if not head.present:
             raise Error("ValueError: mojolearn: the model bytes hold no fitted state for the " + made.record.name)
-        _load_member(r, head, made.plan, made.state, 1)
+        _load_member(r, head, made.plan, made.state, depth)
         made.record.forget_fit()
         made.record.fitted = True
         made.record.shape_imported = False
@@ -831,7 +881,58 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
     except error:
         _free_made(made)
         raise error^
-    return made^
+
+
+def _held_family(family: Int) -> Bool:
+    """A family whose states hold other C states (leftovers2: the conformal classes' estimator copies, the explainers'
+    model copy), saved as whole NAMED nodes (their settings, fit and labels): in an estimator value of the holder's
+    settings (form: a fitted CHILD NAMED) and in its walk's MEMBER_BLOCK_HELD (block form 2). Two compares."""
+    return family == MEMBER_FAMILY_CONFORMAL or family == MEMBER_FAMILY_EXPLAIN
+
+
+def _walks(plan: MemberPlan, state: Int) -> Bool:
+    """Whether a held state answers an EXPORT-by-index walk (it holds a fit to save): its block count, asked once; a
+    refusal (scikit-learn's NotFittedError words of an unfitted state) is False."""
+    if state == 0:
+        return False
+    try:
+        var first = member_call_of(plan, state)
+        first.block = 0
+        first.flags = MEMBER_BLOCK_BY_INDEX
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, first)
+        return first.out_cols > 0
+    except:
+        return False
+
+
+def _save_held(mut w: _Writer, handle: Int, depth: Int) raises:
+    """A held C state as a NAMED node: its record's class and settings, and (when it walks) its fit."""
+    var entry = member_state_find(handle)
+    if not entry[].record.named():
+        raise Error("ValueError: mojolearn core C API: a held estimator (state " + String(handle) + ") was made by "
+            + "mojolearn_member_new; the model file saves states made by name")
+    var fitted = entry[].record.fitted or _walks(entry[].plan, entry[].state)
+    _save_named(w, entry[].record, entry[].plan, entry[].state, fitted, depth)
+
+
+def _load_held(mut r: _Reader, depth: Int) raises -> Int:
+    """A held C state's NAMED made back: by name from its settings, its fit imported when it holds one, minted; its
+    handle (the caller hands it to its holder, or frees it on a refusal)."""
+    var s = _read_settings(r, depth)
+    if s.settings:
+        _free_handles(s.children)
+        raise Error("ValueError: mojolearn: the model bytes are malformed: a held estimator carries a settings mark")
+    var fitted = s.fitted
+    var made = _construct(s)
+    if fitted:
+        _load_fit(r, made, depth + 1)
+    var record = MemberSchemaRecord()
+    swap(record, made.record)
+    try:
+        return member_state_mint(made.plan.copy(), made.state, record^)
+    except error:
+        _free_made(made)
+        raise error^
 
 
 struct _Settings(Movable):
@@ -887,13 +988,14 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
         raise Error("ValueError: mojolearn: the model bytes name the estimator class '" + name + "', which this "
             + "library does not serve: " + refusal)
     var mark = r.word("the fitted mark")
+    var held = _held_family(e.family)  # leftovers2: its estimator values may be fitted NAMEDs
     var s = _Settings(index, name^, mark != 0 and mark != META_MARK_SETTINGS)
     s.settings = mark == META_MARK_SETTINGS  # lane misc-b2: a settings hand-over's top (one compare per NAMED)
     try:
         var n = r.count("the named values", 8)
         for _ in range(n):  # small-loop(the named values of one estimator)
             var key = r.text("a parameter name")
-            var value = _read_value(r, depth, s.children, True)
+            var value = _read_value(r, depth, s.children, True, held)
             s.keys.append(key^)
             s.values.append(value^)
         var g = r.count("the grid entries", 8)
@@ -917,7 +1019,8 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
     return s^
 
 
-def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators: Bool) raises -> SchemaValue:
+def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators: Bool,
+                fitted_ok: Bool = False) raises -> SchemaValue:
     """A VALUE; each CHILD NAMED made into a state (its handle kept in `children` until the parent is made)."""
     var kind = r.word("a value kind")
     var v = SchemaValue(kind, 0.0, String(""))
@@ -946,7 +1049,7 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
             v.nested.append(SchemaNested())
         elif mark == _MARK_CHILD:
             var sub = r.child("a nested estimator", depth + 1)
-            var handle = _load_template(sub, depth + 1)
+            var handle = _load_template(sub, depth + 1, fitted_ok)
             children.append(handle)
             v.handles.append(Int64(handle))
             v.nested.append(_nested_of(handle))
@@ -965,8 +1068,12 @@ def _nested_of(handle: Int) raises -> SchemaNested:
     return member_host_nested(entry[].plan, entry[].state, entry[].record, handle)
 
 
-def _load_template(mut r: _Reader, depth: Int) raises -> Int:
-    """A nested estimator's settings made into a minted state (its own nested estimators first); its handle."""
+def _load_template(mut r: _Reader, depth: Int, fitted_ok: Bool) raises -> Int:
+    """A nested estimator's settings made into a minted state (its own nested estimators first); its handle. With
+    `fitted_ok` (the value of a held family's class: leftovers2) a fitted NAMED is made with its fit (`_load_held`),
+    so the holder's construction copies it fitted, as at its first construction."""
+    if fitted_ok:
+        return _load_held(r, depth)
     var s = _read_settings(r, depth)
     if s.fitted or s.settings:
         _free_handles(s.children)
@@ -1193,6 +1300,35 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                             _ = member_call(plans[u].member, MEMBER_OP_FREE, drop)
                         except:
                             pass
+                raise error^
+            continue
+        if form == _FORM_NAMED:
+            if not _held_family(plan.family) or name != MEMBER_BLOCK_HELD or last:
+                raise Error("ValueError: mojolearn: the model bytes are malformed: held states under block "
+                    + String(name) + " (block " + String(i) + " of " + String(count) + ") of a state that takes none "
+                    + "there")
+            var m = r.count("the held states", 8)
+            var made_held = List[Int64](capacity=m)
+            try:
+                for _ in range(m):  # small-loop(the held states of one state)
+                    var mark = r.word("a held state mark")
+                    if mark == _MARK_NONE:
+                        made_held.append(Int64(0))
+                    elif mark == _MARK_CHILD:
+                        var sub = r.child("a held state", depth + 1)
+                        made_held.append(Int64(_load_held(sub, depth + 1)))
+                    else:
+                        raise Error("ValueError: mojolearn: the model bytes are malformed: held state mark "
+                            + String(mark))
+                call.x = MemberMatrix(Int(made_held.unsafe_ptr()), 1, m, MEMBER_I64)
+                _ = member_call(plan.member, MEMBER_OP_IMPORT, call)  # the holder owns them from here
+                _ = len(made_held)  # read by IMPORT through the address above
+            except error:
+                var loose = List[Int](capacity=len(made_held))
+                for k in range(len(made_held)):  # small-loop(the held states not handed over)
+                    if made_held[k] > 0:
+                        loose.append(Int(made_held[k]))
+                _free_handles(loose)
                 raise error^
             continue
         if form != _FORM_RAW:

@@ -799,21 +799,17 @@ def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
     causal_layer_map_admit(devices, m.n_layers)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if m.kind != NNB_TRANSFORMER:
-            # leftovers (2026-12-07, FOLLOWUPS p1c2): a Mamba layer is placed on its owner as Python's class places it:
-            # its owner's one-device plan, built once here, is bound around each of the layer's calls (the forward and
-            # the typed decode loop; causal_lm_core.mojo `_owner_enter`), so every context its Mamba entries take is
-            # the owner's (core/neural_context.mojo `process_ctx`). Owner 0 binds nothing (the process device).
+            # leftovers (2026-12-07, FOLLOWUPS p1c2): a Mamba layer is placed on its owner as Python's class places it.
+            # The owners are kept once here; a forward or a decode run holds one plan and points it at each layer's
+            # owner with a word compare (leftovers2: causal_lm_core.mojo, core/device_plan.mojo `device_plan_hold`),
+            # so every context its Mamba entries take is the owner's (core/neural_context.mojo `process_ctx`). All
+            # owners 0: nothing kept, nothing held (the process device).
             var off_root = False
             for i in range(len(devices)):  # small-loop(one owner per layer, once per construction)
                 off_root = off_root or devices[i] != 0
-            m.owners = List[List[Int]]()
+            m.owners = List[Int]()
             if off_root:
-                for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
-                    if devices[i] != 0:
-                        var one: List[Int] = [devices[i]]
-                        m.owners.append(one^)
-                    else:
-                        m.owners.append(List[Int]())
+                m.owners = devices.copy()
         else:
             for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
                 m.layers[i].device = devices[i]
@@ -1674,9 +1670,11 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         call[].out_state_kind = kind
         return
     if query == LM_M_CHECK:
-        raise Error("NotImplementedError: mojolearn core C API: CausalLM.check runs the model on the GPU and on the CPU "
-                    + "in one process; through the C library each column is its own library: load the same checkpoint "
-                    + "in the CPU library and in the GPU library and compare their digest_ and outputs")
+        # leftovers2: CausalLM.check(ids, *, method=None) is mojolearn.check(self, ids, method=method) (Python's
+        # causal_lm.py `check`): the core's check driver serves it (core/check_entry.mojo `_check_admit`, the model
+        # handed over by its source path); the adapters call that function (WIRING W-CHECK), never this query
+        raise Error("TypeError: mojolearn core C API: CausalLM.check is mojolearn.check(model, ids, method=method): call "
+                    + "the check function (mojolearn_function_call 'check') with this model's handle")
     member_unsupported("CausalLM", MEMBER_OP_TRANSFORM)
 
 

@@ -245,7 +245,7 @@ comptime _T_HOST_FORWARD = 33     # transformer/host/native_block_dispatch.mojo:
 #: A GPU column's Transformer words lead with the block session's handle word (`_transformer_reserved`).
 comptime _TW = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
 #: The NEW words of a TransformerBlock (module note): 22 options, then rope_scaling's five (core/nn_blocks_schema.mojo).
-comptime NNB_TRANSFORMER_WORDS = 28  # lane lm3c: word 27 the per-part dict mask + 1 (core/numeric_profile_spec.mojo)
+comptime NNB_TRANSFORMER_WORDS = 29  # lane lm3c: word 27 the per-part dict mask + 1 (core/numeric_profile_spec.mojo); leftovers2: word 28 rope_scaling's key order
 #: numeric_profile (NEW word 21): 0 None, 1 'fixed15_v1', 2 'fp32_v1' (core/schema/nn_blocks.json spellings).
 comptime NNB_PROFILE_FIXED15 = 1
 comptime NNB_PROFILE_FP32 = 2
@@ -1623,7 +1623,33 @@ def _backward_refusal(blk: _SlotPtr) -> String:
     text += ", norm_bias=" + _py_bool(w[15]) + ", mlp_bias=" + _py_bool(w[17])
     text += ", qk_norm=" + _py_bool(w[18]) + ", rope_scaling="
     var scaling = Int(w[22]) if len(w) > 22 else 0
-    if scaling == 0:
+    var order = Int(w[28]) if len(w) > 28 else 0
+    if scaling != 0 and order > 0:
+        # leftovers2: the keys in the order the caller's dict gave them (core/nn_blocks_schema.mojo `_key_order`),
+        # as Python's repr of that dict
+        var ids = List[Int]()
+        while order > 0:  # small-loop(at most six keys)
+            ids.append(order % 8)
+            order //= 8
+        text += "{"
+        for j in range(len(ids)):  # small-loop(at most six keys)
+            var id = ids[len(ids) - 1 - j]
+            if j > 0:
+                text += ", "
+            if id == 1:
+                text += "'type': " + ("'linear'" if scaling == 1 else "'llama3'")
+            elif id == 2:
+                text += "'rope_type': " + ("'linear'" if scaling == 1 else "'llama3'")
+            elif id == 3:
+                text += "'factor': " + schema_float_repr(w[23])
+            elif id == 4:
+                text += "'low_freq_factor': " + schema_float_repr(w[24])
+            elif id == 5:
+                text += "'high_freq_factor': " + schema_float_repr(w[25])
+            else:
+                text += "'original_max_position_embeddings': " + String(Int(w[26]))
+        text += "}"
+    elif scaling == 0:
         text += "None"
     elif scaling == 1:
         text += "{'type': 'linear', 'factor': " + schema_float_repr(w[23]) + "}"

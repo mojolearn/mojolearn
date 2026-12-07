@@ -25,7 +25,7 @@ call do their own splitting.
 """
 from std.memory import unsafe_memset_zero
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.device_plan import device_plan_enter, device_plan_exit
+from core.device_plan import DevicePlanHold, device_plan_hold, device_plan_retarget, device_plan_release
 from core.hostptr import f32_ptr, i32_ptr
 from core.generation_policy_impl import GenerationSamplingScratch
 from core.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1
@@ -80,9 +80,9 @@ struct CausalHostDecodeLayer(Copyable, Movable):
     var zero_fill: Bool
     # Float32 words of one h_last report (Mamba-2), else 0.
     var report_count: Int
-    # A ParallelCausalLM Mamba layer's owner device as a one-device plan (core/device_plan.mojo), bound around its
-    # call so its entries take the owner's context; empty: the process device (leftovers 2026-12-07).
-    var owner: List[Int]
+    # A placed ParallelCausalLM's layer owner device (the run's held plan points here before the layer's call, so its
+    # Mamba entries take the owner's context); -1: the model is not placed (leftovers 2026-12-07, leftovers2).
+    var owner: Int
 
     def __init__(out self):
         self.session = False
@@ -98,7 +98,7 @@ struct CausalHostDecodeLayer(Copyable, Movable):
         self.counter_word = -1
         self.zero_fill = True
         self.report_count = 0
-        self.owner = List[Int]()
+        self.owner = -1
 
 
 struct CausalHostDecodePlan(Movable):
@@ -186,6 +186,26 @@ def causal_host_decode_run[C: CausalHostDecodeCalls](
     temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
     mut tokens: List[Int32], mut sampling: GenerationSamplingScratch,
 ) raises:
+    """`_causal_host_decode_steps` with, for a placed ParallelCausalLM (a layer owner kept), one device plan held for
+    the whole run and pointed at each layer's owner by a word compare (leftovers2, 2026-12-07: before, each placed
+    layer call entered and left a plan, a slot compare-exchange and a placement-log append under its lock, per layer
+    per token). An unplaced model holds nothing (one compare per run)."""
+    var hold = DevicePlanHold()
+    if len(plan.layers) > 0 and plan.layers[0].owner >= 0:
+        hold = device_plan_hold(0)
+    try:
+        _causal_host_decode_steps[C](hold, plan, capacity, max_new, produced, finished, lengths, eos, pad, greedy,
+                                     temperature, top_k, top_p, seed, tokens, sampling)
+    finally:
+        device_plan_release(hold)
+
+
+def _causal_host_decode_steps[C: CausalHostDecodeCalls](
+    mut hold: DevicePlanHold, mut plan: CausalHostDecodePlan, capacity: Int, max_new: Int, mut produced: Int,
+    mut finished: List[Bool], mut lengths: List[Int], eos: List[Int], pad: Int, greedy: Bool,
+    temperature: Float32, top_k: Int, top_p: Float64, seed: UInt64,
+    mut tokens: List[Int32], mut sampling: GenerationSamplingScratch,
+) raises:
     """RUN of the typed host decode loop: up to `capacity` tokens, while a row
     is unfinished. `produced` .. `seed` are the stream's typed fields
     (`GenerationHandle`), passed by reference: `produced`, `finished` and
@@ -264,14 +284,10 @@ def causal_host_decode_run[C: CausalHostDecodeCalls](
                 if layer.session:
                     result = C.session_call(layer.entry, layer.handle, layer.operation,
                         layer.addresses, layer.words)
-                elif len(layer.owner) > 0:
-                    # a placed Mamba layer (ParallelCausalLM): its owner's plan bound around the one call
-                    device_plan_enter(layer.owner)
-                    try:
-                        result = C.table_call(layer.entry, layer.operation, layer.addresses, layer.words, layer.floats)
-                    finally:
-                        device_plan_exit()
                 else:
+                    if hold.slot >= 0:
+                        # a placed model's layer (ParallelCausalLM): the run's held plan on its owner (a word compare)
+                        device_plan_retarget(hold, layer.owner)
                     result = C.table_call(layer.entry, layer.operation, layer.addresses, layer.words, layer.floats)
             plan.counters[slot] = counter + l if mamba1 else result
             if which >= 0:
@@ -279,6 +295,8 @@ def causal_host_decode_run[C: CausalHostDecodeCalls](
             var t = x
             x = y
             y = t
+        if hold.slot >= 0:
+            device_plan_retarget(hold, 0)  # the norm, the head and the next embedding on the process device
         # Head (`_causal_model_head_prepared`, not flat; zero-filled norm output and logits).
         var hn = x
         if plan.normalize:

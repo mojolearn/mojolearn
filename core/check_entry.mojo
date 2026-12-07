@@ -54,7 +54,8 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY, member_dtype_bytes,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
-from core.member_host_door import member_host_apply, member_host_outputs_sized
+from core.member_host_door import member_host_apply, member_host_outputs_sized, member_host_call
+from core.result_store import ResultArray
 from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_state_ops import member_state_fit, member_state_new_named, member_state_free
 from core.member_schema_cache import schema_estimator_ref
@@ -319,11 +320,17 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
             + "check compares predict, predict_proba, decision_function, transform, inverse_transform, predict_std "
             + "and score_samples answers") + "}"
     if m.admit:
-        # (lane misc-b2) a method of the C59 admit form (CausalLM.forward, the layer and session calls) answers through
-        # its member's own request, which this driver does not replay on the other side: said in words, nothing run
-        return head + ", \"reason\": " + np_json_text(name + "." + method + " is answered through its member's own "
-            + "request form, which check does not replay in the other library; compare the two libraries' digest_ "
-            + "and outputs instead") + "}"
+        # (leftovers2: CausalLM.check) a method of the C59 admit form over ONE input array (CausalLM.forward(ids), as
+        # Python's CausalLM.check(ids) is mojolearn.check(self, ids)): X is that array; each side answers through its
+        # library's admit call (here member_host_call, there mojolearn_member_call_named), the state handed over by
+        # its settings (a CausalLM.load: its source path; `_check_admit`)
+        if len(m.arrays) != 1:
+            return head + ", \"reason\": " + np_json_text(name + "." + method + " takes " + String(len(m.arrays))
+                + " arrays; check gives it one, X") + "}"
+        if fit_given or fit_both:
+            return head + ", \"reason\": " + np_json_text(name + " has no fit: check compares its loaded model's "
+                + method + " on X") + "}"
+        return _check_admit(a, q, handle, m.op, m.query, m.arrays[0].name, head, name, method_json, form)
     if fit_both and not fit_given:
         return head + ", \"reason\": \"fit_both needs the fit arguments: there is nothing to fit on each side\"}"
     if fit_both and entry[].family == CHECK_FAMILY_NN_SEQUENTIAL:
@@ -557,6 +564,228 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
     var out = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": true, \"estimator\": "
     out += np_json_text(name) + ", \"method\": " + method_json + ", \"form\": " + np_json_text(form) + fit_keys
     out += ", \"fitted_here\": " + fitted_here
+    out += ", \"sides\": {\"gpu\": " + gpu_json + ", \"cpu\": " + cpu_json + "}, \"verdict\": " + verdict + "}"
+    _ = library^
+    return out^
+
+
+def _c_text(text: String) -> List[UInt8]:
+    """`text` as NUL-ended bytes (a C string the other library reads during one call)."""
+    var bytes = List[UInt8](capacity=text.byte_length() + 1)
+    var span = text.as_bytes()
+    for i in range(len(span)):  # small-loop(the bytes of one name, once per check)
+        bytes.append(span[i])
+    bytes.append(UInt8(0))
+    return bytes^
+
+
+def _result_view(r: ResultArray) -> RuntimeSide:
+    """One ResultArray as a side's output (its bytes in place; rank 3 .. 8 by its extents)."""
+    var view = RuntimeSide()
+    view.address.append(Int(r.data.unsafe_ptr()))
+    view.dtype.append(r.dtype)
+    if len(r.shape) > 0:
+        view.shape.append(r.shape.copy())
+    elif r.rank == 0:
+        view.shape.append(List[Int]())
+    elif r.rank == 1:
+        view.shape.append([r.rows])
+    else:
+        view.shape.append([r.rows, r.cols])
+    return view^
+
+
+def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_name: String, head: String,
+                 name: String, method_json: String, form: String) raises -> String:
+    """THE CHECK OF AN ADMIT METHOD (leftovers2, 2026-12-07; FOLLOWUPS misc-b2 / lm3c "CausalLM.check"): X is the
+    method's one array (CausalLM.forward's ids), lent as given (its dtype word, rank q[4]); this side answers through
+    the core's admit call (`member_host_call`: the member writes its outputs into the RESULT list), the other side
+    through its library's mojolearn_member_call_named (the same array block, n_dst 0, the outputs in a RESULT read
+    back with mojolearn_result_shape / _get). The state goes over as its hand-over (`meta_handover_save_into`: a class
+    whose fit is its construction, CausalLM.load, is its settings, so the other library loads the model from its
+    SOURCE PATH on its own device; a CausalLM built from a plan and weights has no source and is refused in words).
+    The first output of each side is compared by THE ONE VERDICT BODY. Once per check: one call per side."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if record.name == "CausalLM" or record.name == "ParallelCausalLM":
+        return head + ", \"reason\": " + np_json_text(name + " was built from a plan and its weights, which the "
+            + "other library cannot read: check hands a model over by its source path; load it with "
+            + record.name + ".load(path)") + "}"
+    var rows = q[1]
+    var rank = q[4]
+    var cols = q[2] if rank >= 2 else 1
+    var x_dtype = q[3]
+    # the one array, lent as given (no copy): its address, rank, extents and dtype, in the C array-block form
+    var ptrs: List[Int] = [a[1]]
+    var dims = List[Int64]()
+    dims.append(Int64(rows))
+    if rank >= 2:
+        dims.append(Int64(cols))
+    var shapes: List[Int] = [Int(dims.unsafe_ptr())]
+    var ranks: List[Int64] = [Int64(len(dims))]
+    var dtypes: List[Int64] = [Int64(x_dtype)]
+    var key = _c_text(array_name)
+    var keys: List[Int] = [Int(key.unsafe_ptr())]
+    # ---- this side
+    var this_side = String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
+    var other_side = String("gpu") if MEMBER_ROUTE_COLUMN_HOST else String("cpu")
+    var this_column = member_used_vendor_name(MEMBER_ROUTE_VENDOR) + " " + member_used_mode_name(MEMBER_ROUTE_MODE)
+    var kept = List[ResultArray]()
+    activity_begin()
+    var t0 = perf_counter_ns()
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.arrays = Int(ptrs.unsafe_ptr())
+    call.array_count = 1
+    call.array_ranks = Int(ranks.unsafe_ptr())
+    call.array_shapes = Int(shapes.unsafe_ptr())
+    call.array_dtypes = Int(dtypes.unsafe_ptr())
+    call.array_keys = 0
+    call.dst_count = 0
+    call.flags = MEMBER_FAMILY_QUERY
+    call.block = query
+    try:
+        member_host_call(entry[].plan, record, op, call, List[String](), List[SchemaValue](), MemberMatrix(), kept)
+    except problem:
+        _ = activity_end()
+        raise problem^
+    var t1 = perf_counter_ns()
+    var here_activity = runtime_activity_json(activity_end())
+    if len(kept) == 0:
+        return head + ", \"reason\": " + np_json_text(name + " answered no array to compare") + "}"
+    var out_name = kept[0].name.copy()
+    var here_view = _result_view(kept[0])
+    var here_json = _side_json(this_side, _seconds(t0, t1), here_view, here_activity, String(SCHEMA_PACKAGE_VERSION),
+                               member_used_mode_name(MEMBER_ROUTE_MODE), this_column, String(""))
+    # ---- the other library (the same opening, column and mode checks as the plain form)
+    var path = _library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
+    if path.byte_length() == 0:
+        _ = kept
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return (head + ", \"reason\": " + np_json_text(String(CHECK_NO_GPU)) + ", \"gpu_side\": " + np_json_text(
+                String(CHECK_NOT_APPLICABLE)) + ", \"fitted_here\": false, \"sides\": {\"cpu\": " + here_json + "}}")
+        else:
+            return head + ", \"reason\": " + np_json_text(String("the CPU column's library was not found: pass "
+                + "library=<path of libmojolearn_core> or set MOJOLEARN_LIB_DIR to its directory")) + "}"
+    var library = OwnedDLHandle(path, flags=2)
+    var symbols: List[String] = ["mojolearn_model_load", "mojolearn_member_call_named", "mojolearn_result_shape",
+                                 "mojolearn_result_get", "mojolearn_result_free", "mojolearn_member_free",
+                                 "mojolearn_core_column", "mojolearn_core_last_error", "mojolearn_core_version"]
+    for symbol in symbols:  # small-loop(nine symbols, once per check)
+        if not library.check_symbol(symbol):
+            return head + ", \"reason\": " + np_json_text(path + " is not a Mojolearn core library (no "
+                + String(symbol) + ")") + "}"
+    var words = List[Int](length=3, fill=0)
+    _ = library.get_function[Int]("mojolearn_core_column")(Int(words.unsafe_ptr()), Int(words.unsafe_ptr()) + 8,
+                                                         Int(words.unsafe_ptr()) + 16)
+    var other_cpu = words[0] == _DEVICE_CPU
+    var other_mode = words[2]
+    _ = words
+    if other_cpu == Bool(MEMBER_ROUTE_COLUMN_HOST):
+        return head + ", \"reason\": " + np_json_text(path + " is the same column as this library (" + this_column
+            + "); the check compares the GPU with the CPU: name the " + other_side + " column's library") + "}"
+    if other_mode != 1:
+        return head + ", \"refused\": \"fast\", \"reason\": " + np_json_text(path + " is a fast library, which makes "
+            + "no promise about bits; the check runs in identical mode only") + "}"
+    var version_len = List[Int](length=1, fill=0)
+    _ = library.get_function[Int]("mojolearn_core_version")(0, 0, Int(version_len.unsafe_ptr()))
+    var version_buf = List[UInt8](length=version_len[0] + 1, fill=0)
+    _ = library.get_function[Int]("mojolearn_core_version")(Int(version_buf.unsafe_ptr()), version_len[0] + 1,
+                                                          Int(version_len.unsafe_ptr()))
+    var other_version = unsafe_string_from_utf8_cstr(version_buf.unsafe_ptr())
+    _ = version_buf
+    var n = meta_handover_save_into(entry[].plan, entry[].record, entry[].state, 0, 0)
+    var model = List[UInt8](length=max(n, 1), fill=0)
+    _ = meta_handover_save_into(entry[].plan, entry[].record, entry[].state, Int(model.unsafe_ptr()), n)
+    var handles = List[Int](length=2, fill=0)
+    var hp = Int(handles.unsafe_ptr())
+    # the device of the other side's column (a device named for this column is the other side's there)
+    var device = _DEVICE_CPU if other_side == "cpu" else _DEVICE_GPU
+    if library.get_function[Int]("mojolearn_model_load")(Int(model.unsafe_ptr()), n, device, hp, hp + 8) != 0:
+        var why = _other_error(library)
+        _ = model
+        return head + ", \"reason\": " + np_json_text("the " + other_side + " library could not load this model: "
+            + why) + "}"
+    _ = model
+    var family = handles[0]
+    var state = handles[1]
+    var refused = String("")
+    var there = List[UInt8]()
+    var there_view = RuntimeSide()
+    var there_json = String("")
+    var result = List[Int](length=1, fill=0)
+    var out_key = _c_text(out_name)
+    try:
+        activity_begin()
+        var u0 = perf_counter_ns()
+        var rc = library.get_function[Int]("mojolearn_member_call_named")(
+            family, state, op, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0,
+            1, Int(keys.unsafe_ptr()), Int(ptrs.unsafe_ptr()), Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()),
+            Int(dtypes.unsafe_ptr()),
+            0, 0, 0, 0, 0, query + 1, 0, Int(result.unsafe_ptr()))
+        var u1 = perf_counter_ns()
+        var there_activity = runtime_activity_json(activity_end())
+        if rc != 0:
+            refused = _other_error(library)
+        elif result[0] == 0:
+            refused = String("it answered no RESULT")
+        else:
+            var extents = List[Int64](length=9, fill=0)
+            if library.get_function[Int]("mojolearn_result_shape")(result[0], Int(out_key.unsafe_ptr()),
+                                                                  Int(extents.unsafe_ptr()) + 64,
+                                                                  Int(extents.unsafe_ptr())) != 0:
+                refused = _other_error(library)
+            else:
+                var out_rank = Int(extents[8])
+                var dims_there = List[Int]()
+                var count = 1
+                for k in range(out_rank):  # small-loop(the output's extents: at most eight)
+                    dims_there.append(Int(extents[k]))
+                    count *= Int(extents[k])
+                var o_dtype = kept[0].dtype
+                there = List[UInt8](length=max(count * member_dtype_bytes(o_dtype), 8), fill=0)
+                var got = List[Int](length=3, fill=0)
+                var gp = Int(got.unsafe_ptr())
+                if library.get_function[Int]("mojolearn_result_get")(result[0], Int(out_key.unsafe_ptr()),
+                                                                    Int(there.unsafe_ptr()), len(there), o_dtype,
+                                                                    gp, gp + 8, gp + 16) != 0:
+                    refused = _other_error(library)
+                else:
+                    there_view.address.append(Int(there.unsafe_ptr()))
+                    there_view.dtype.append(o_dtype)
+                    there_view.shape.append(dims_there^)
+                    there_json = _side_json(other_side, _seconds(u0, u1), there_view, there_activity, other_version,
+                                            String("identical"), other_side + " identical (" + path + ")", String(""))
+                _ = got
+            _ = extents
+    finally:
+        if result[0] != 0:
+            _ = library.get_function[Int]("mojolearn_result_free")(result[0])
+        _ = library.get_function[Int]("mojolearn_member_free")(family, state)
+    _ = handles
+    _ = out_key
+    _ = key
+    _ = keys
+    _ = ptrs
+    _ = dims
+    _ = shapes
+    _ = ranks
+    _ = dtypes
+    if refused.byte_length() > 0:
+        _ = kept
+        return head + ", \"reason\": " + np_json_text("the " + other_side + " side refused: " + refused) + "}"
+    var gpu_json = there_json if MEMBER_ROUTE_COLUMN_HOST else here_json
+    var cpu_json = here_json if MEMBER_ROUTE_COLUMN_HOST else there_json
+    var verdict = String("")
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        verdict = runtime_check_verdict_of(there_view, here_view)
+    else:
+        verdict = runtime_check_verdict_of(here_view, there_view)
+    _ = kept  # the views read these bytes up to here
+    _ = there
+    var out = String("{\"format\": ") + np_json_text(String(CHECK_FORMAT)) + ", \"ran\": true, \"estimator\": "
+    out += np_json_text(name) + ", \"method\": " + method_json + ", \"form\": " + np_json_text(form)
+    out += ", \"fitted_here\": false"
     out += ", \"sides\": {\"gpu\": " + gpu_json + ", \"cpu\": " + cpu_json + "}, \"verdict\": " + verdict + "}"
     _ = library^
     return out^

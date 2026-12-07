@@ -139,8 +139,8 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
     for k in range(len(keys)):  # small-loop(the call's keywords: one)
         if keys[k] != "input_features":
             raise Error("TypeError: " + e.name + "." + m.name + "() got an unexpected keyword argument '" + keys[k] + "'")
-        if values[k].kind == SCHEMA_VALUE_NONE:
-            continue
+        if values[k].kind == SCHEMA_VALUE_NONE or m.names_ignores_input:
+            continue  # leftovers2: a class whose Python names never read input_features (W-A: one Bool test)
         if values[k].kind != SCHEMA_VALUE_TEXT:
             raise Error("TypeError: mojolearn core C API: " + e.name + "." + m.name + " takes input_features as TEXT "
                 + "names (joined by the unit separator \\x1f) or None")

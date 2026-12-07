@@ -571,8 +571,16 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
             made = done.made[0]
             for s in range(1, len(done.made)):  # small-loop(a second state one call made: none)
                 _free_handle(done.made[s])
+        elif mk.on_function.byte_length() > 0:
+            # lm1b W-V2 (leftovers2): the state a FUNCTION makes (lm_corpus.prepare's TokenizedCorpus)
+            var keys = mk.keys.copy()
+            var values = _scratch_values(mk.values)
+            for r in range(len(mk.refs)):  # small-loop(the call's made-state values: a few)
+                keys.append(mk.refs[r].param.copy())
+                values.append(_ref_value(mk.refs[r], held))
+            made = _function_state(mk.on_function, keys, values, lane.name, k)
         else:
-            made = _made_with(mk.estimator, mk.keys, mk.values, mk.refs, held)
+            made = _made_with(mk.estimator, mk.keys, _scratch_values(mk.values), mk.refs, held)
         held.append(made)
         if mk.fill_method.byte_length() > 0:
             _fill(made, mk.fill_method, mk.fill_rule, mk.fill_keys, mk.fill_values)  # contract B7: right after NEW
@@ -731,7 +739,7 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
                 + " of " + String(len(held)))
         target = held[vc.on]
     var keys = vc.keys.copy()
-    var values = vc.values.copy()
+    var values = _scratch_values(vc.values)  # lm1b W-V2 (leftovers2): a "{verify_dir}" text names a scratch file
     for r in range(len(vc.refs)):  # small-loop(the call's made-state values: a few)
         keys.append(vc.refs[r].param.copy())
         values.append(_ref_value(vc.refs[r], held))
@@ -1124,12 +1132,71 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
         _free_held(minted)
         _free_held(held)
         verify_scratch_remove(written)
+        verify_scratch_remove(_scratch_paths(lane))
         raise error^
     _free_held(minted)
     _free_held(held)
     verify_scratch_remove(written)
+    verify_scratch_remove(_scratch_paths(lane))  # lm1b W-V2 (leftovers2): the files the lane's calls wrote
     _ = len(arrays)  # the fitted makes' views read these bytes
     return digest^
+
+
+def _function_state(name: String, keys: List[String], values: List[SchemaValue], lane: String, k: Int) raises -> Int:
+    """lm1b W-V2 (leftovers2): make `k` of lane `lane` as the state function `name` answers (its STATE output, or a
+    result object's one int64 handle field: lm_corpus.prepare's `corpus`), the RESULT released; the lane owns and
+    frees the state. Once per such make."""
+    var id = function_find(name)
+    var plan = function_plan_at(id)
+    var n_scalars = len(plan[].scalars)
+    var scalars = List[Float64](length=n_scalars if n_scalars > 0 else 1, fill=0.0)
+    var handle = function_run(id, keys, values, List[String](), List[FunctionView](), List[FunctionView](),
+                              Int(scalars.unsafe_ptr()), n_scalars)
+    var made = 0
+    try:
+        if handle != 0:
+            var kept = result_at(handle)
+            for f in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+                ref field = kept[].arrays[f]
+                var state_out = False
+                for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)
+                    ref o = plan[].layout.outputs[q]
+                    if o.name == field.name and (o.kind == FUNCTION_OUTPUT_STATE or (
+                            plan[].layout.result_object and field.dtype == MEMBER_I64)):
+                        state_out = True
+                if state_out and len(field.data) >= 8:
+                    made = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
+                        field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
+                    break
+    except error:
+        result_release(handle)
+        raise error^
+    result_release(handle)
+    _ = len(scalars)
+    if made == 0:
+        raise Error("RuntimeError: " + _WORDS + lane + " make " + String(k) + ": " + name + " answered no state")
+    _ = member_state_find(made)  # a live state of this library, else refused in its words
+    return made
+
+
+def _scratch_paths(lane: VerifyLane) raises -> List[String]:
+    """lm1b W-V2 (leftovers2): every scratch file a lane's values name ("{verify_dir}" texts of the lane, its makes and
+    its calls), removed after the run (a directory such as a cache_dir stays with the process's scratch directory)."""
+    var paths = List[String]()
+    for k in range(len(lane.values)):  # small-loop(the lane's values)
+        if lane.values[k].kind == SCHEMA_VALUE_TEXT and lane.values[k].text.startswith(VERIFY_DIR_MARK):
+            paths.append(verify_scratch_text(lane.values[k].text))
+    for m in range(len(lane.makes)):  # small-loop(the lane's makes)
+        for k in range(len(lane.makes[m].values)):  # small-loop(one make's values)
+            ref v = lane.makes[m].values[k]
+            if v.kind == SCHEMA_VALUE_TEXT and v.text.startswith(VERIFY_DIR_MARK):
+                paths.append(verify_scratch_text(v.text))
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls)
+        for k in range(len(lane.calls[c].values)):  # small-loop(one call's values)
+            ref v = lane.calls[c].values[k]
+            if v.kind == SCHEMA_VALUE_TEXT and v.text.startswith(VERIFY_DIR_MARK):
+                paths.append(verify_scratch_text(v.text))
+    return paths^
 
 
 def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
