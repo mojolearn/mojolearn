@@ -71,6 +71,7 @@ without a model file has no mojolearn::load and no save(path)); the protocol "ca
 parameter's "dst_of" (out=: a `const Output *`), array lists ("list" / "named"); the top-level "package_version".
 What C++ cannot express is LEFT with its reason (never a raise).
 """
+import json
 import math
 import re
 
@@ -153,6 +154,16 @@ def cpp_name(name, what):
     if name in MACRO_NAMES or name.startswith("MOJOLEARN_"):
         raise Refused("cpp_template: %s %r is a macro name of the standard headers or the C API" % (what, name))
     return name + "_" if name in CPP_KEYWORDS else name
+
+
+def free_argument(arg, taken):
+    """`arg` with "_" appended (then "_2", "_3", ...: never a double underscore) until no name of `taken` is it (the
+    argument rule, function_lines)."""
+    base, k = arg, 1
+    while arg in taken:
+        arg = base + ("_" if k == 1 else "_%d" % k)
+        k += 1
+    return arg
 
 
 def claim(scope, names, name, what):
@@ -277,6 +288,13 @@ def column_doc(owner, p):
     return ""
 
 
+def field_name(name, kwargs=False):
+    """A params struct's field of parameter `name` (lane adapter-fix): never the struct's own member pack(), pack()'s
+    local pack_values or the `kwargs` field; such a parameter's field takes a trailing "_" (free_argument), as a C++
+    keyword's does."""
+    return free_argument(cpp_name(name, "parameter"), {"pack", "pack_values"} | ({"kwargs"} if kwargs else set()))
+
+
 def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False):
     """The lines of a params struct: one std::optional field per parameter (Python's order; unset: not sent), and
     pack() (the set fields as the core's named values; a param_grid is not one: the constructor applies it). `lend`
@@ -287,7 +305,7 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
     out = ["%sstruct %s {" % (indent, struct)]
     packs = []
     for p in params:
-        field = cpp_name(p["name"], "parameter")
+        field = field_name(p["name"], kwargs)
         claim("%s::%s" % (scope, struct), names, field, "parameter %s" % p["name"])
         doc = "%s, %s: %s%s" % (value_doc(p), default_doc(p), comment(p.get("doc", "")), column_doc(owner, p))
         if p.get("datetime_word") is not None:
@@ -631,10 +649,9 @@ def signature(m):
     # W2-GEN T-CR: the keywords Python takes BY POSITION after the inputs (offer.positional_keywords: MCMC's run), as
     # `const Value &` arguments with Python's default (None: not sent, the core's default applies)
     for kw in offer.positional_keywords(m):
-        arg = cpp_name(kw, "argument")
-        if arg in taken or arg in INPUT_ORDER:
-            raise Refused("cpp_template: %s's positional keyword %s meets an argument of the same C++ name"
-                          % (m["name"], kw))
+        # the argument rule (function_lines; lane adapter-fix): escaped, never refused, past the other arguments,
+        # X / y / sample_weight and the names the signature and body use (SCOPE_RESERVED)
+        arg = free_argument(cpp_name(kw, "argument"), taken | set(INPUT_ORDER) | SCOPE_RESERVED | {"out"})
         taken.add(arg)
         params.append("const Value &%s = Value()" % arg)
         extra.append((kw, arg))
@@ -672,10 +689,9 @@ def value_args(m):
             params.append("const Value &%s = Value()" % arg)
             extra.append((name, arg))
     for kw in offer.positional_keywords(m):
-        arg = cpp_name(kw, "argument")
-        if arg in ("X", "y", "out", "keywords") or arg in [a for _, a in extra]:
-            raise Refused("cpp_template: %s's positional keyword %s meets an argument of the same C++ name"
-                          % (m["name"], kw))
+        # the argument rule (function_lines; lane adapter-fix): escaped, never refused
+        arg = free_argument(cpp_name(kw, "argument"), {"X", "y", "sample_weight", "out", "keywords"} | SCOPE_RESERVED
+                            | {a for _, a in extra})
         params.append("const Value &%s = Value()" % arg)
         extra.append((kw, arg))
     named = "{%s}" % ", ".join("{%s, &%s}" % (cstr(k), a) for k, a in extra) if extra else ""
@@ -777,7 +793,8 @@ def method_lines(e, cls, m, form, names):
         if protocol == "getitem":
             # Python's obj[ind]: the method's one keyword (its index) as C++'s at(ind), borrowed for the call
             key = (m.get("params") or [{"name": "ind"}])[0]["name"]
-            arg = cpp_name(key, "parameter")
+            # (the argument rule: never the local `index` or `keywords`)
+            arg = free_argument(cpp_name(key, "parameter"), {"index", "keywords"})
             out.append("    Outputs %s(std::int64_t %s, const Keywords &keywords = Keywords()) {" % (name, arg))
             out.append("        const Value index(%s);" % arg)
             out.append("        return call_result(%s, %s, %s, %s, keywords, {{%s, &index}});" % (
@@ -1060,7 +1077,7 @@ def class_lines(e, top, left_classes=None):
         out.append("    explicit %s(const Params &params = Params()) : Model(%s, params.pack()) {" % (
             cls, cstr(e["name"])))
     for p in grids:
-        field = cpp_name(p["name"], "parameter")
+        field = field_name(p["name"], bool(e.get("kwargs")))  # (the Params field: params_struct's name rule)
         out.append("        if (params.%s) apply_grid(*params.%s);" % (field, field))
     if by_data:
         out.append("        fit_with(%s, data, Input(), Input(), Keywords());" % method_literal(data_fit, "fit"))
@@ -1217,17 +1234,25 @@ def function_lines(f, scope_names, scope):
     in_signature = [s["name"] for s in f["signature"] if s["array"]]
     order = in_signature + [a["name"] for a in f["arrays"] if a["name"] not in in_signature]
     # (the wrapper's own locals; its outputs are `answer`, so Python's out= keeps its own name `out`)
+    # lane adapter-fix (2026-12-06; the Go adapter's compile failed on train_test_split's `arrays`, which met its
+    # wrapper's local): THE ARGUMENT RULE. An argument of a manifest name that meets one of the wrapper's own names (its
+    # locals, its `params` and `keywords`, the function's and its params struct's names) or a name its signature and body
+    # use (SCOPE_RESERVED: Input, Output, Outputs, Keywords, detail, std, ...) takes a trailing "_" (as a keyword does),
+    # repeated until free: it was refused before, so train_test_split was not offered in C++. C++ passes arguments by
+    # position: the escaped name is the documentation's only.
     params, optional_seen, local = [], False, {"table": 1, "names": 1, "arrays": 1, "values": 1, "answer": 1,
                                                 "keywords": 1, "params": 1, "keys": 1, "item": 1, "count": 1, name: 1}
+    local.update({n: 1 for n in SCOPE_RESERVED})
+    if struct:
+        local[struct] = 1
     # W2-GEN T-CR (manifest "list" / "named": an ARRAY LIST): the caller gives several arrays; the C call repeats the
     # array key once per item, in order ("<list>.<name>" per item of a named list)
     listed = any(arrays[a].get("list") or arrays[a].get("named") for a in order)
+    argname = {}
     for a in order:
-        arg = cpp_name(a, "array")
-        if arg in local:
-            raise Refused("cpp_template: function %s has an array named %s, a name its C++ wrapper uses" % (
-                f["path"], a))
+        arg = free_argument(cpp_name(a, "array"), local)
         local[arg] = 1
+        argname[a] = arg
         spec = arrays[a]
         if spec.get("named"):
             kind = "const std::vector<std::pair<std::string, Input>> &"
@@ -1246,10 +1271,7 @@ def function_lines(f, scope_names, scope):
         params.append("const %s &params = %s()" % (struct, struct))
     outs = []
     for p in dst_params:
-        arg = cpp_name(p["name"], "out= parameter")
-        if arg in local:
-            raise Refused("cpp_template: function %s has an out= parameter %s, a name its C++ wrapper uses"
-                          % (f["path"], p["name"]))
+        arg = free_argument(cpp_name(p["name"], "out= parameter"), local)
         local[arg] = 1
         params.append("const Output *%s = nullptr" % arg)
         outs.append("{%s, %s}" % (cstr(p["dst_of"]), arg))
@@ -1291,14 +1313,14 @@ def function_lines(f, scope_names, scope):
         out.append("    std::vector<std::string> keys;")
         sizes = []
         for a in order:
-            arg = cpp_name(a, "array")
+            arg = argname[a]
             sizes.append("%s.size()" % arg if arrays[a].get("list") or arrays[a].get("named") else "1")
         out.append("    const std::size_t count = %s;" % " + ".join(sizes))
         out.append("    names.reserve(count);")
         out.append("    arrays.reserve(count);")
         out.append("    keys.reserve(count);  // no reallocation: each key's c_str stays put")
         for a in order:
-            arg = cpp_name(a, "array")
+            arg = argname[a]
             if arrays[a].get("named"):
                 out.append("    for (const auto &item : %s) {" % arg)
                 out.append("        keys.push_back(std::string(%s) + \".\" + item.first);" % cstr(a))
@@ -1315,7 +1337,7 @@ def function_lines(f, scope_names, scope):
                 out.append("    arrays.push_back(%s);" % arg)
     elif order:
         out.append("    static const char *const names[] = {%s};" % ", ".join(cstr(a) for a in order))
-        out.append("    const Input arrays[] = {%s};" % ", ".join(cpp_name(a, "array") for a in order))
+        out.append("    const Input arrays[] = {%s};" % ", ".join(argname[a] for a in order))
     if struct:
         out.append("    detail::Pack values = params.pack();")
     else:
@@ -1378,8 +1400,81 @@ def functions_hpp(manifest, top, scopes, left_functions=None):
         out += body
         out.append("")
         out += close_namespaces(path)
+    out += verify_hpp(manifest, top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
     return "\n".join(out) + "\n"
+
+
+def verify_hpp(manifest, top):
+    """ABI 12 (lane CORE-VERIFY): `mojolearn::verify(tamper)` and `mojolearn::verify_coverage()`, from the manifest's
+    "verify" tables: one call each (cpp/include/mojolearn/mojolearn.hpp `detail::verify_columns`: the C call under the
+    process lock, the RESULT's fields read by name), one struct row per lane, the outcome and kind codes as the
+    manifest's words. Nothing is compared or hashed here. [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+    for name in ("verify", "verify_coverage", "VerifyRow", "VerifyCoverageRow"):
+        if name in top:
+            raise Refused("the generated %s and %s share a name" % (name, top[name]))
+        top[name] = "the core verify (manifest \"verify\")"
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise Refused("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "{%s}" % ", ".join(json.dumps(w) for w, _ in ordered), len(ordered)
+
+    outcomes, n_outcomes = words(manifest["verify_outcomes"])
+    kinds, n_kinds = words(manifest["verify_kinds"])
+    out = ["", "// ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; mojolearn.hpp detail::verify_columns)", "",
+           "namespace detail {",
+           "inline std::string verify_word(std::int64_t code, bool outcome) {",
+           "    static const char *const outcomes[%d] = %s;" % (n_outcomes, outcomes),
+           "    static const char *const kinds[%d] = %s;" % (n_kinds, kinds),
+           "    const std::int64_t n = outcome ? %d : %d;" % (n_outcomes, n_kinds),
+           "    if (code < 0 || code >= n) return \"unknown\";",
+           "    return outcome ? outcomes[code] : kinds[code];",
+           "}",
+           "} // namespace detail", ""]
+    for func, struct, fields, coverage, doc in (
+            ("verify", "VerifyRow", manifest["verify_report"], False,
+             ["/// Verify this library's bits: every estimator and function lane of the core's verify runs on its small",
+              "/// fixture, and the core compares its digest with the one reference recorded for the lane (the same on",
+              "/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in",
+              "/// its last place first. One row per lane; `outcome` is \"matched\", \"differs\", \"owed\", \"refused\"",
+              "/// or \"not_on_column\"."]),
+            ("verify_coverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
+             ["/// Which estimators and functions the verify covers: one row per estimator and function, whether it has",
+              "/// a verify lane, a fixture, a digest and a recorded reference, and why it has no lane."])):
+        out += ["/// One row of mojolearn::%s()." % func, "struct %s {" % struct]
+        for name, kind in fields:
+            ctype = ("std::string" if kind == "text" or name in ("kind", "outcome")
+                     else ("bool" if coverage else "std::int64_t"))
+            out.append("    %s %s;" % (ctype, name))
+        out += ["};", ""]
+        out += doc
+        out.append("inline std::vector<%s> %s(%s) {" % (struct, func, "" if coverage else "bool tamper = false"))
+        flags = "0" if coverage else "tamper ? %d : 0" % manifest["verify_flags"]["tamper"]
+        out.append("    const std::vector<detail::VerifyColumn> c = detail::verify_columns(%s, %s, {%s});" % (
+            "true" if coverage else "false", flags, ", ".join(json.dumps(n) for n, _ in fields)))
+        first = "c[0].texts.size()" if fields[0][1] == "text" else "c[0].ints.size()"
+        out += ["    std::vector<%s> rows(%s);" % (struct, first),
+                "    for (std::size_t i = 0; i < rows.size(); i++) {"]
+        for k, (name, kind) in enumerate(fields):
+            if kind == "text":
+                value = "i < c[%d].texts.size() ? c[%d].texts[i] : std::string()" % (k, k)
+            else:
+                word = "c[%d].ints.size() > i ? c[%d].ints[i] : -1" % (k, k)
+                if name == "outcome":
+                    value = "detail::verify_word(%s, true)" % word
+                elif name == "kind":
+                    value = "detail::verify_word(%s, false)" % word
+                elif coverage:
+                    value = "(%s) > 0" % word
+                else:
+                    value = "%s" % word
+            out.append("        rows[i].%s = %s;" % (name, value))
+        out += ["    }", "    return rows;", "}", ""]
+    return out
 
 
 # ---- constants --------------------------------------------------------------------------------------------------

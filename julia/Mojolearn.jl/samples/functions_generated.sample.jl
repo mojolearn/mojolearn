@@ -15,7 +15,7 @@ const _F_metrics_r2_score = _Function("metrics.r2_score", _NO_TYPES)
 # every function slot, found once by __init__ (src/Mojolearn.jl)
 const _FUNCTIONS = _Function[_F_metrics_r2_score]
 
-@eval metrics begin
+@eval Metrics begin
 
 """
     r2_score(y_true, y_pred; sample_weight, multioutput, kwargs...)
@@ -31,4 +31,4 @@ Returns its output, or a NamedTuple of its outputs by name (score).
 """
 r2_score(y_true, y_pred; sample_weight = nothing, multioutput = Mojolearn._UNSET, kwargs...) =Mojolearn._function_call(Mojolearn._F_metrics_r2_score, (y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), (multioutput = multioutput,), kwargs)
 
-end # @eval metrics
+end # @eval Metrics

@@ -12,7 +12,7 @@ from mojo_api.member import (
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 1107734241326795066
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 377593211435772092
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:
@@ -10071,25 +10071,53 @@ def _function_208() raises -> Int:
     var values_c1 = List[SchemaValue]()
     var akeys_c1 = List[String]()
     var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("multioutput"))
+    values_c1.append(named_text(String("raw_values")))
     var a_c1_0: List[Float64] = [3.0, nan[DType.float64](), 2.0, 7.0]
     akeys_c1.append(String("y_true"))
     arrays_c1.append(FunctionArray.f64(a_c1_0^, 4, 0))
     var a_c1_1: List[Float64] = [2.5, 0.0, 2.0, 8.0]
     akeys_c1.append(String("y_pred"))
     arrays_c1.append(FunctionArray.f64(a_c1_1^, 4, 0))
-    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("mojolearn r2_score: y_true contains NaN or infinity"), String("metrics.r2_score case 1 (core/metrics_reg_run.mojo:689 reg_check_target (the Python door's words, bindings/metrics_reg_door.mojo:173))"))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("mojolearn r2_score: y_true contains NaN or infinity"), String("metrics.r2_score case 1 (core/metrics_reg_run.mojo:689 reg_check_target (the Python door's words, bindings/metrics_reg_door.mojo:173) on the program route multioutput='raw_values' takes (bindings/mcls_cluster_door.mojo:655-662 `_r2`; lane fnfix: the default call takes the table route, below))"))
     replayed += 1
     var keys_c2 = List[String]()
     var values_c2 = List[SchemaValue]()
     var akeys_c2 = List[String]()
     var arrays_c2 = List[FunctionArray]()
-    var a_c2_0: List[Float64] = [3.0, -0.5, 2.0, 7.0]
+    var a_c2_0: List[Float64] = [3.0, nan[DType.float64](), 2.0, 7.0]
     akeys_c2.append(String("y_true"))
     arrays_c2.append(FunctionArray.f64(a_c2_0^, 4, 0))
-    var a_c2_1: List[Float64] = [2.5, 0.0, 2.0]
+    var a_c2_1: List[Float64] = [2.5, 0.0, 2.0, 8.0]
     akeys_c2.append(String("y_pred"))
-    arrays_c2.append(FunctionArray.f64(a_c2_1^, 3, 0))
-    _refused(fid, keys_c2, values_c2, akeys_c2, arrays_c2, String("mojolearn r2_score: y_true and y_pred have different shapes (4, 1) and (3, 1)"), String("metrics.r2_score case 2 (bindings/metrics_reg_door.mojo:219-222 (_reg_new's shape words; (n,) prints as (n, 1)))"))
+    arrays_c2.append(FunctionArray.f64(a_c2_1^, 4, 0))
+    _refused(fid, keys_c2, values_c2, akeys_c2, arrays_c2, String("mojolearn metrics: y_true contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel"), String("metrics.r2_score case 2 (the default call's route (bindings/mcls_cluster_door.mojo:663 `_r2` -> mc_f32_1d, bindings/metrics_vector_input_pyapi_unpack.mojo:69-72; core/metrics_fn_regression.mojo `_table_side`): the 1-D loader's words (lane fnfix))"))
+    replayed += 1
+    var keys_c3 = List[String]()
+    var values_c3 = List[SchemaValue]()
+    var akeys_c3 = List[String]()
+    var arrays_c3 = List[FunctionArray]()
+    keys_c3.append(String("multioutput"))
+    values_c3.append(named_text(String("raw_values")))
+    var a_c3_0: List[Float64] = [3.0, -0.5, 2.0, 7.0]
+    akeys_c3.append(String("y_true"))
+    arrays_c3.append(FunctionArray.f64(a_c3_0^, 4, 0))
+    var a_c3_1: List[Float64] = [2.5, 0.0, 2.0]
+    akeys_c3.append(String("y_pred"))
+    arrays_c3.append(FunctionArray.f64(a_c3_1^, 3, 0))
+    _refused(fid, keys_c3, values_c3, akeys_c3, arrays_c3, String("mojolearn r2_score: y_true and y_pred have different shapes (4, 1) and (3, 1)"), String("metrics.r2_score case 3 (bindings/metrics_reg_door.mojo:219-222 (_reg_new's shape words; (n,) prints as (n, 1)) on the program route multioutput='raw_values' takes (lane fnfix: the default call takes the table route, below))"))
+    replayed += 1
+    var keys_c4 = List[String]()
+    var values_c4 = List[SchemaValue]()
+    var akeys_c4 = List[String]()
+    var arrays_c4 = List[FunctionArray]()
+    var a_c4_0: List[Float64] = [3.0, -0.5, 2.0, 7.0]
+    akeys_c4.append(String("y_true"))
+    arrays_c4.append(FunctionArray.f64(a_c4_0^, 4, 0))
+    var a_c4_1: List[Float64] = [2.5, 0.0, 2.0]
+    akeys_c4.append(String("y_pred"))
+    arrays_c4.append(FunctionArray.f64(a_c4_1^, 3, 0))
+    _refused(fid, keys_c4, values_c4, akeys_c4, arrays_c4, String("mojolearn metrics: y_true has 4 entries and y_pred has 3; they must be the same length"), String("metrics.r2_score case 4 (the default call's route: mc_pair_check (bindings/mcls_common_unpack.mojo:747-753; core/metrics_fn_regression.mojo after `_table_side`) (lane fnfix))"))
     replayed += 1
     return replayed
 
@@ -11386,14 +11414,12 @@ def _function_231() raises -> Int:
     arrays_c0.append(FunctionArray.f32(a_c0_1^, 4, 0))
     var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
     var want_c0_0: List[Float64] = [0.0, 0.0, 0.5, 0.5, 1.0]
-    _expect(out_c0, String("fpr"), want_c0_0, 0.0, String("metrics.roc_curve case 0 (scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28))"))
+    _expect(out_c0, String("fpr"), want_c0_0, 0.0, String("metrics.roc_curve case 0 (scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28); its RESULT holds fpr, tpr, thresholds only, a warning is a notice on it (core/metrics_fn_entry.mojo; lane fnfix: the 'warning' expectation named no output))"))
     var want_c0_1: List[Float64] = [0.0, 0.5, 0.5, 1.0, 1.0]
-    _expect(out_c0, String("tpr"), want_c0_1, 0.0, String("metrics.roc_curve case 0 (scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28))"))
+    _expect(out_c0, String("tpr"), want_c0_1, 0.0, String("metrics.roc_curve case 0 (scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28); its RESULT holds fpr, tpr, thresholds only, a warning is a notice on it (core/metrics_fn_entry.mojo; lane fnfix: the 'warning' expectation named no output))"))
     var want_c0_2: List[Float64] = [inf[DType.float64](), 0.800000011920929, 0.4000000059604645, 0.3499999940395355, 0.10000000149011612]
-    _expect(out_c0, String("thresholds"), want_c0_2, 0.0, String("metrics.roc_curve case 0 (scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28))"))
-    var want_c0_3: List[Float64] = [0.0]
-    _expect(out_c0, String("warning"), want_c0_3, 0.0, String("metrics.roc_curve case 0 (scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28))"))
-    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("metrics.roc_curve case 0 (scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28))"))
+    _expect(out_c0, String("thresholds"), want_c0_2, 0.0, String("metrics.roc_curve case 0 (scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28); its RESULT holds fpr, tpr, thresholds only, a warning is a notice on it (core/metrics_fn_entry.mojo; lane fnfix: the 'warning' expectation named no output))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("metrics.roc_curve case 0 (scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28); its RESULT holds fpr, tpr, thresholds only, a warning is a notice on it (core/metrics_fn_entry.mojo; lane fnfix: the 'warning' expectation named no output))"))
     replayed += 1
     var keys_c1 = List[String]()
     var values_c1 = List[SchemaValue]()

@@ -1208,7 +1208,9 @@ def function_slot(f):
     return "_F_%s" % re.sub(r"[^A-Za-z0-9_]", "_", f["path"])
 
 
-def function_lines(f):
+def function_lines(f, def_name=None):
+    """The function's slot and its def. `def_name` (functions_py: the name rule of one generated file): the def's
+    name in functions_generated.py where two modules' functions share a leaf name; Python's name is then set back."""
     args, arrays, values = function_signature(f)
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
@@ -1282,8 +1284,12 @@ def function_lines(f):
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
         ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
         (", (%s,)" % ", ".join("(%r, %s)" % o for o in outs)) if outs else "")
-    lines += ["", "", "def %s(%s):" % (f["name"], ", ".join(args))]
+    name = def_name or f["name"]
+    lines += ["", "", "def %s(%s):" % (name, ", ".join(args))]
     lines += ['    """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['    """', body]
+    if name != f["name"]:
+        # (its public name, as the module FUNCTIONS places it under: help(), repr and tracebacks show Python's)
+        lines += ["", "", "%s.__name__ = %s.__qualname__ = %r" % (name, name, f["name"])]
     return lines
 
 
@@ -1299,19 +1305,123 @@ def functions_py(manifest):
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
+    # lane adapter-fix (2026-12-06): every function is a def of ONE file, so two modules' functions of one leaf name
+    # (linalg.expm and pharmacometrics.expm, linalg.matmul and the top-level matmul, ...) were two defs of one name: the
+    # later replaced the earlier, and FUNCTIONS placed it under both modules (linalg.expm ran pharmacometrics.expm).
+    # THE DEF-NAME RULE: a leaf name one function has is its def's name; a shared one is the module's path with "_" and
+    # "__" before the leaf (linalg__expm, _top__matmul for the package's own; never a name a public function can take:
+    # it holds "__"), its __name__ set back to Python's
+    leaves = {}
     for f in functions:
-        out += function_lines(f)
+        leaves[f["name"]] = leaves.get(f["name"], 0) + 1
+    def_names = {}
+    for f in functions:
+        if leaves[f["name"]] == 1:
+            def_names[f["path"]] = f["name"]
+        else:
+            def_names[f["path"]] = "%s__%s" % (f["module"].replace(".", "_") if f["module"] else "_top", f["name"])
+    for f in functions:
+        out += function_lines(f, def_names[f["path"]])
         out.append("")
         slots.append(function_slot(f))
     modules = {}
     for f in functions:
         modules.setdefault(f["module"], []).append(f)
+    # (every def name of this file, so no function's def meets the generated verify's)
+    verify = verify_lines(manifest, [{"name": n} for n in def_names.values()])
+    out += verify
     out += ["", "#: the public functions: {module ('' the package itself): {name: function}}", "FUNCTIONS = {"]
+    if verify and "" not in modules:
+        out.append("    '': {'verify': verify, 'verify_coverage': verify_coverage},")
     for module, fs in modules.items():
-        out.append("    %r: {%s}," % (module, ", ".join("%r: %s" % (f["name"], f["name"]) for f in fs)))
+        extra = ", 'verify': verify, 'verify_coverage': verify_coverage" if verify and module == "" else ""
+        out.append("    %r: {%s%s}," % (module, ", ".join("%r: %s" % (f["name"], def_names[f["path"]]) for f in fs),
+                                        extra))
     out += ["}", "#: every function slot, resolved once at import",
             "_FUNCTIONS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
     return "\n".join(out) + "\n"
+
+
+def verify_lines(manifest, top_level):
+    """ABI 12 (lane CORE-VERIFY): `verify()` and `verify_coverage()` of the package, from the manifest's "verify"
+    tables: one call each (python_capi/mojolearn_capi/_runtime.py `_verify_columns`: the C call under the process
+    lock and the RESULT's fields read by name), the rows as dicts, the outcome and kind codes as the manifest's words.
+    Nothing is compared or hashed here: the core does both. [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+    clash = [f["name"] for f in top_level if f["name"] in ("verify", "verify_coverage", "_verify_rows")]
+    if clash:
+        raise ValueError("a function def named %s collides with the generated verify()" % clash)
+    outcomes = {code: word for word, code in manifest["verify_outcomes"].items()}
+    kinds = {code: word for word, code in manifest["verify_kinds"].items()}
+    report = tuple((name, kind) for name, kind in manifest["verify_report"])
+    coverage = tuple((name, kind) for name, kind in manifest["verify_coverage"])
+    return ["", "# ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables)", "",
+            "from ._runtime import _verify_columns  # noqa: E402", "",
+            "_VERIFY_REPORT = %r" % (report,),
+            "_VERIFY_COVERAGE = %r" % (coverage,),
+            "_VERIFY_OUTCOMES = %r" % (outcomes,),
+            "_VERIFY_KINDS = %r" % (kinds,),
+            "_VERIFY_TAMPER = %d" % manifest["verify_flags"]["tamper"], "", "",
+            "def _verify_rows(columns, fields, flags):",
+            "    n = len(columns[fields[0][0]]) if fields else 0",
+            "    rows = []",
+            "    for i in range(n):",
+            "        row = {}",
+            "        for name, kind in fields:",
+            "            value = columns[name][i]",
+            "            if name == \"outcome\":",
+            "                value = _VERIFY_OUTCOMES.get(int(value), int(value))",
+            "            elif name == \"kind\":",
+            "                value = _VERIFY_KINDS.get(int(value), int(value))",
+            "            elif kind == \"int64\":",
+            "                value = bool(int(value)) if flags else int(value)",
+            "            else:",
+            "                value = str(value)",
+            "            row[name] = value",
+            "        rows.append(row)",
+            "    return rows", "", "",
+            "def verify(*, tamper=False):",
+            '    """Verify this library\'s bits: every estimator and function lane of the core\'s verify runs on its small',
+            "    fixture, and the core compares its digest with the one reference recorded for the lane (the same on every",
+            "    device in identical mode).",
+            "",
+            "    Parameters",
+            "    ----------",
+            "    tamper : bool, default False",
+            "        Change each lane's first input word by one unit in its last place first; every lane whose digest sees",
+            "        the change reports 'differs'.",
+            "",
+            "    Returns",
+            "    -------",
+            "    list of dict",
+            "        One row per lane: 'lane' (the estimator's class name or the function's path), 'kind' ('estimator' or",
+            "        'function'), 'outcome' ('matched', 'differs', 'owed', 'refused' or 'not_on_column'), 'digest' (the",
+            "        digest got), 'expected' (the recorded reference) and 'text' (a refusal's words).",
+            "",
+            "    Examples",
+            "    --------",
+            "    >>> import mojolearn_capi",
+            "    >>> bad = [r for r in mojolearn_capi.verify() if r['outcome'] in ('differs', 'refused')]",
+            '    """',
+            "    return _verify_rows(_verify_columns(False, _VERIFY_TAMPER if tamper else 0, [n for n, _ in _VERIFY_REPORT]),",
+            "                        _VERIFY_REPORT, False)", "", "",
+            "def verify_coverage():",
+            '    """Which estimators and functions the verify covers.',
+            "",
+            "    Returns",
+            "    -------",
+            "    list of dict",
+            "        One row per estimator and function: 'name', 'kind', whether it has a verify 'lane', a 'fixture', a",
+            "        'digest' and a recorded 'reference' (bools), and 'why' it has no lane ('' when it has one).",
+            "",
+            "    Examples",
+            "    --------",
+            "    >>> import mojolearn_capi",
+            "    >>> missing = [r['name'] for r in mojolearn_capi.verify_coverage() if not r['lane']]",
+            '    """',
+            "    return _verify_rows(_verify_columns(True, 0, [n for n, _ in _VERIFY_COVERAGE]), _VERIFY_COVERAGE, True)",
+            ""]
 
 
 # ---- the conformance cases (tests/conformance_generated.py)

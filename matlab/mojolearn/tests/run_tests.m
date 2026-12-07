@@ -119,6 +119,7 @@ end
 % ---- the runtime tests (hand-written: the gateway's duties)
 
 function T = runtime_tests(T)
+T = run_one(T, 'runtime: the helpers resolve by their full names in +mojolearn/+internal', @test_internal_helpers);
 T = run_one(T, 'runtime: a library of another C API version is refused at load', @test_wrong_abi);
 T = run_one(T, 'runtime: classes of another schema are refused at load', @test_wrong_schema);
 T = run_one(T, 'runtime: the core''s error text and its class word as the identifier', @test_error_text);
@@ -143,6 +144,16 @@ try
 catch err
     skip('KMeans is not served by this library: %s', one_line(err.message));
 end
+end
+
+function test_internal_helpers()
+% the generated data and the MEX are in the subpackage +mojolearn/+internal, called by their full names (Octave does
+% not search +mojolearn/private from a classdef method); a name resolved by feval of a text is the schema's form
+c = mojolearn.internal.ml_generated();
+check(isfield(c, 'schema_hash') && ~isempty(c.schema_hash), 'mojolearn.internal.ml_generated() gave no schema_hash');
+mojolearn.internal.mojolearn_mex('loaded');
+s = feval('mojolearn.internal.ml_schema_KMeans');
+check(strcmp(s.name, 'KMeans'), 'feval of mojolearn.internal.ml_schema_KMeans gave %s', s.name);
 end
 
 function test_wrong_abi()

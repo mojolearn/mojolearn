@@ -26527,3 +26527,112 @@ pub mod signal {
     static F_MULTITAPER_FTEST: FunctionCell = FunctionCell::new(c"signal.multitaper_ftest");
 
 }
+
+
+// ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.rs verify_columns)
+
+const VERIFY_OUTCOMES: [&str; 5] = ["matched", "differs", "owed", "refused", "not_on_column"];
+const VERIFY_KINDS: [&str; 2] = ["estimator", "function"];
+const VERIFY_TAMPER: i64 = 1;
+
+fn verify_word(words: &[&str], code: i64) -> String {
+    usize::try_from(code).ok().and_then(|i| words.get(i)).map_or_else(|| "unknown".to_string(), |w| (*w).to_string())
+}
+
+fn verify_texts(column: Option<&crate::runtime::VerifyColumn>) -> Vec<String> {
+    match column {
+        Some(crate::runtime::VerifyColumn::Texts(texts)) => texts.clone(),
+        _ => Vec::new(),
+    }
+}
+
+fn verify_ints(column: Option<&crate::runtime::VerifyColumn>) -> Vec<i64> {
+    match column {
+        Some(crate::runtime::VerifyColumn::Ints(ints)) => ints.clone(),
+        _ => Vec::new(),
+    }
+}
+
+/// One row of [`verify`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifyRow {
+    /// The lane: the estimator's class name or the function's path.
+    pub lane: String,
+    /// "estimator" or "function".
+    pub kind: String,
+    /// "matched", "differs", "owed", "refused" or "not_on_column".
+    pub outcome: String,
+    /// The digest the lane got (empty: none).
+    pub digest: String,
+    /// The reference recorded for the lane (empty: none yet).
+    pub expected: String,
+    /// A refusal's or a note's words (empty: none).
+    pub text: String,
+}
+
+/// Verify this library's bits: every estimator and function lane of the core's verify runs on its small
+/// fixture, and the core compares its digest with the one reference recorded for the lane (the same on
+/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in
+/// its last place first. One row per lane.
+pub fn verify(tamper: bool) -> crate::Result<Vec<VerifyRow>> {
+    let columns = crate::runtime::verify_columns(false, if tamper { VERIFY_TAMPER } else { 0 }, &[c"lane", c"kind", c"outcome", c"digest", c"expected", c"text"])?;
+    let c0 = verify_texts(columns.get(0));
+    let c1 = verify_ints(columns.get(1));
+    let c2 = verify_ints(columns.get(2));
+    let c3 = verify_texts(columns.get(3));
+    let c4 = verify_texts(columns.get(4));
+    let c5 = verify_texts(columns.get(5));
+    Ok((0..c0.len())
+        .map(|i| VerifyRow {
+            lane: c0.get(i).cloned().unwrap_or_default(),
+            kind: verify_word(&VERIFY_KINDS, c1.get(i).copied().unwrap_or(-1)),
+            outcome: verify_word(&VERIFY_OUTCOMES, c2.get(i).copied().unwrap_or(-1)),
+            digest: c3.get(i).cloned().unwrap_or_default(),
+            expected: c4.get(i).cloned().unwrap_or_default(),
+            text: c5.get(i).cloned().unwrap_or_default(),
+        })
+        .collect())
+}
+
+/// One row of [`verify_coverage`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifyCoverageRow {
+    /// The estimator's class name or the function's path.
+    pub name: String,
+    /// "estimator" or "function".
+    pub kind: String,
+    /// The lane: the estimator's class name or the function's path.
+    pub lane: bool,
+    /// Whether it has a conformance fixture or succeeding case.
+    pub fixture: bool,
+    /// The digest the lane got (empty: none).
+    pub digest: bool,
+    /// Whether a reference is recorded for its lane.
+    pub reference: bool,
+    /// Why it has no lane (empty when it has one).
+    pub why: String,
+}
+
+/// Which estimators and functions the verify covers: one row per estimator and function, whether it has a
+/// verify lane, a fixture, a digest and a recorded reference, and why it has no lane.
+pub fn verify_coverage() -> crate::Result<Vec<VerifyCoverageRow>> {
+    let columns = crate::runtime::verify_columns(true, 0, &[c"name", c"kind", c"lane", c"fixture", c"digest", c"reference", c"why"])?;
+    let c0 = verify_texts(columns.get(0));
+    let c1 = verify_ints(columns.get(1));
+    let c2 = verify_ints(columns.get(2));
+    let c3 = verify_ints(columns.get(3));
+    let c4 = verify_ints(columns.get(4));
+    let c5 = verify_ints(columns.get(5));
+    let c6 = verify_texts(columns.get(6));
+    Ok((0..c0.len())
+        .map(|i| VerifyCoverageRow {
+            name: c0.get(i).cloned().unwrap_or_default(),
+            kind: verify_word(&VERIFY_KINDS, c1.get(i).copied().unwrap_or(-1)),
+            lane: c2.get(i).copied().unwrap_or(0) != 0,
+            fixture: c3.get(i).copied().unwrap_or(0) != 0,
+            digest: c4.get(i).copied().unwrap_or(0) != 0,
+            reference: c5.get(i).copied().unwrap_or(0) != 0,
+            why: c6.get(i).cloned().unwrap_or_default(),
+        })
+        .collect())
+}

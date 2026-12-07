@@ -234,8 +234,9 @@ def keyword_args(m, fit_params):
     pos, args = [], []
     body = ["        var fit_keys = List[String]()", "        var fit_values = List[SchemaValue]()"]
     for q in fit_params:
-        # the argument is mojo_field(name) (a reserved word renamed, AGENTS.md part 6); the core's key the Python name
-        arg = mojo_field(q["name"])
+        # the argument is mojo_arg(name) (a reserved word, or a name of the method's own arguments and locals,
+        # renamed: AGENTS.md part 6, lane adapter-fix); the core's key the Python name
+        arg = mojo_arg(q["name"])
         if array_keyword(q):
             text, line = "%s: Optional[List[Float64]] = None" % arg, "named_array(%s.value(), 0)" % arg
         elif keyword_offered(q):
@@ -477,12 +478,29 @@ def _method_variant(m, weighted, labels, fit_params):
 MOJO_RESERVED = {"out", "read", "match", "case", "ref", "var", "def", "fn", "struct", "mut", "owned", "deinit", "in",
                  "is", "not", "and", "or", "if", "elif", "else", "for", "while", "return", "raise", "raises", "try",
                  "except", "finally", "pass", "import", "from", "with", "as", "self", "Self", "None", "True",
-                 "False", "comptime", "trait", "alias", "break", "continue", "lambda", "yield", "global"}
+                 "False", "comptime", "trait", "alias", "break", "continue", "lambda", "yield", "global",
+                 # lane adapter-fix: the argument conventions and words the parser still claims (AGENTS.md part 6:
+                 # `read` "was removed; use 'imm'"), and Python's other words
+                 "imm", "inout", "borrowed", "async", "await", "del", "assert", "nonlocal"}
+#: lane adapter-fix (2026-12-06; Go's train_test_split `arrays` met its wrapper's local): the names a generated
+#: method's own arguments and locals take (data_args, keyword_args, named_method_text): a keyword argument of one of
+#: these names takes "_value" too (mojo_field), so it never meets them
+MOJO_METHOD_NAMES = {"x", "rows", "cols", "y", "sample_weight", "targets", "classes", "keys", "values", "fit_keys",
+                     "fit_values", "exog", "exog_cols", "lengths", "class_values"}
 
 
 def mojo_field(name):
     """A Python name as a Mojo field name: as it is, or with "_value" after a reserved word."""
     return name + "_value" if name in MOJO_RESERVED else name
+
+
+def mojo_arg(name):
+    """A method keyword's argument name: mojo_field, then "_value" while it is a name the method's own arguments and
+    locals take (MOJO_METHOD_NAMES)."""
+    name = mojo_field(name)
+    while name in MOJO_RESERVED or name in MOJO_METHOD_NAMES:
+        name += "_value"
+    return name
 
 
 def record_fields(fields, attrs):
@@ -643,19 +661,19 @@ def named_method_text(m):
     """A method served through `Member.call_named` (`named_reason`): X when it takes one, its plain keywords
     (`Optional[T] = None`: not given), the query word; a RESULT method answers `NamedOutputs`, a scalar one Float64
     (`__len__`: Int). __getitem__ takes its index positionally (Python's protocol)."""
-    name = MOJO_PROTOCOL.get(m.get("protocol"), offer.public_name(m))
+    name = MOJO_PROTOCOL.get(m.get("protocol"), mojo_field(offer.public_name(m)))
     takes_x = any(i["name"] == "X" for i in m["inputs"])
     args = ["x: List[Float32]", "rows: Int", "cols: Int"] if takes_x else []
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
     if m.get("protocol") == "getitem":
         first = m["params"][0]["name"] if m.get("params") else "ind"
-        args.append("%s: Int" % mojo_field(first))
+        args.append("%s: Int" % mojo_arg(first))
         body += ["        keys.append(String(%s))" % json.dumps(first),
-                 "        values.append(named_int(%s))" % mojo_field(first)]
+                 "        values.append(named_int(%s))" % mojo_arg(first)]
     else:
         kw = []
         for q in m.get("params", []):
-            arg = mojo_field(q["name"])   # a reserved word renamed (AGENTS.md part 6); the key stays Python's
+            arg = mojo_arg(q["name"])   # a reserved word or a local's name renamed (mojo_arg); the key stays Python's
             if names_input(m, q):
                 # ABI 11 (decision (a)): get_feature_names_out's input_features, a list of texts (TEXTS)
                 kw.append("%s: Optional[List[String]] = None" % arg)
@@ -1243,7 +1261,9 @@ def render(manifest, conformance, function_conformance=None):
         for m in e["offered_methods"]:
             out.append("")
             # ABI 11: the method's PUBLIC name (offer.public_name: MCMC's fit is Python's run), a protocol's own
-            out += method_text(dict(m, name=MOJO_PROTOCOL.get(m.get("protocol")) or offer.public_name(m)), fit_params)
+            # (mojo_field: a public name that is a Mojo word, `read`, `match`, ..., takes "_value"; lane adapter-fix)
+            out += method_text(dict(m, name=MOJO_PROTOCOL.get(m.get("protocol")) or mojo_field(offer.public_name(m))),
+                               fit_params)
             if m.get("result_object"):
                 # ABI 11 (STL fit's DecomposeResult): Python's fit returns the object; here it is read after the fit
                 ro = m["result_object"]
@@ -1370,5 +1390,116 @@ def render(manifest, conformance, function_conformance=None):
                  "comptime MOJO_API_PACKAGE_VERSION = %s" % json.dumps(manifest["package_version"])]
     for cls in records:
         head += records[cls][1]
-    return {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(manifest),
-            FUNCTION_CASES_OUT: function_cases_text(function_conformance, manifest)}
+    files = {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(manifest),
+             FUNCTION_CASES_OUT: function_cases_text(function_conformance, manifest)}
+    verify = verify_text(manifest)
+    if verify:
+        files[VERIFY_OUT] = verify  # ABI 12 (lane CORE-VERIFY)
+    return files
+
+
+#: ABI 12 (lane CORE-VERIFY): the Mojo adapter's verify (core-side: it calls the core verify directly, as the C library's
+#: mojolearn_verify_run does, and reads its RESULT through core/result_store.mojo)
+VERIFY_OUT = "mojo_api/verify_generated.mojo"
+
+
+def verify_text(manifest):
+    """mojo_api/verify_generated.mojo: `verify(tamper)` and `verify_coverage()` from the manifest's "verify" tables: one
+    call each (core/core_verify.mojo `verify_run_report` / `verify_coverage_report`, the report's RESULT read by name),
+    one struct row per lane, the outcome and kind codes as the manifest's words. Nothing is compared or hashed here.
+    "" for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return ""
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise ValueError("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "[%s]" % ", ".join("String(%s)" % mojo_string(w) for w, _ in ordered)
+
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.",
+           '"""THE CORE VERIFY FOR MOJO (ABI 12, lane CORE-VERIFY): `verify(tamper)` runs every lane of the core verify',
+           "(core/core_verify.mojo) on this binary's column and answers one row per lane; `verify_coverage()` lists which",
+           "estimators and functions it covers. The core compares and hashes; this reads the report. THREADS: as every",
+           "call of this adapter, the caller serializes it (it makes, fits and frees states of kinds without GIL_FREE).",
+           "Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.",
+           '"""',
+           "from core.core_verify import verify_run_report, verify_coverage_report",
+           "from core.result_store import result_at, result_field, result_release",
+           "from mojo_api.member import text_values", "",
+           "comptime VERIFY_TAMPER = %d" % manifest["verify_flags"]["tamper"], "", "",
+           "def _verify_texts(handle: Int, name: String) raises -> List[String]:",
+           '    """A TEXT field of the report, split at its NULs."""',
+           "    var kept = result_at(handle)",
+           "    ref field = kept[].arrays[result_field(kept, name)]",
+           "    return text_values(field.data)", "", "",
+           "def _verify_ints(handle: Int, name: String) raises -> List[Int64]:",
+           '    """An int64 field of the report."""',
+           "    var kept = result_at(handle)",
+           "    ref field = kept[].arrays[result_field(kept, name)]",
+           "    var n = field.count()",
+           "    var out = List[Int64](capacity=n)",
+           "    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))",
+           "    for i in range(n):  # small-loop(the report's rows: one a lane)",
+           "        out.append(words[i])",
+           "    return out^", "", "",
+           "def _verify_word(words: List[String], code: Int64) -> String:",
+           "    if code >= 0 and Int(code) < len(words):",
+           "        return words[Int(code)].copy()",
+           '    return String("unknown")', ""]
+    for func, struct, fields, coverage, doc in (
+            ("verify", "VerifyRow", manifest["verify_report"], False,
+             "Verify this library's bits: every estimator and function lane of the core's verify runs on its small "
+             "fixture, and the core compares its digest with the one reference recorded for the lane (the same on "
+             "every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in "
+             "its last place first."),
+            ("verify_coverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
+             "Which estimators and functions the verify covers: one row per estimator and function, whether it has a "
+             "verify lane, a fixture, a digest and a recorded reference, and why it has no lane.")):
+        out += ["", "struct %s(Copyable, Movable):" % struct, '    """One row of `%s`."""' % func]
+        for name, kind in fields:
+            mtype = "String" if kind == "text" or name in ("kind", "outcome") else ("Bool" if coverage else "Int64")
+            out.append("    var %s: %s" % (name, mtype))
+        out += ["", "    def __init__(out self):"]
+        for name, kind in fields:
+            mtype = "String" if kind == "text" or name in ("kind", "outcome") else ("Bool" if coverage else "Int64")
+            out.append("        self.%s = %s" % (name, {"String": 'String("")', "Bool": "False", "Int64": "Int64(0)"}[mtype]))
+        out += ["", ""]
+        if coverage:
+            out += ["def %s() raises -> List[%s]:" % (func, struct), '    """%s"""' % doc,
+                    "    var handle = verify_coverage_report()"]
+        else:
+            out += ["def %s(tamper: Bool = False) raises -> List[%s]:" % (func, struct), '    """%s"""' % doc,
+                    "    var handle = verify_run_report(-1, VERIFY_TAMPER if tamper else 0)"]
+        out += ["    var outcomes: List[String] = %s" % words(manifest["verify_outcomes"]),
+                "    var kinds: List[String] = %s" % words(manifest["verify_kinds"]),
+                "    var rows = List[%s]()" % struct,
+                "    try:"]
+        first = None
+        for k, (name, kind) in enumerate(fields):
+            reader = "_verify_texts" if kind == "text" else "_verify_ints"
+            out.append("        var c%d = %s(handle, String(%s))" % (k, reader, mojo_string(name)))
+            if first is None:
+                first = "c%d" % k
+        out += ["        for i in range(len(%s)):  # small-loop(the report's rows)" % first,
+                "            var row = %s()" % struct]
+        for k, (name, kind) in enumerate(fields):
+            if kind == "text":
+                value = "c%d[i].copy() if i < len(c%d) else String(\"\")" % (k, k)
+            elif name == "outcome":
+                value = "_verify_word(outcomes, c%d[i] if i < len(c%d) else Int64(-1))" % (k, k)
+            elif name == "kind":
+                value = "_verify_word(kinds, c%d[i] if i < len(c%d) else Int64(-1))" % (k, k)
+            elif coverage:
+                value = "i < len(c%d) and c%d[i] != 0" % (k, k)
+            else:
+                value = "c%d[i] if i < len(c%d) else Int64(0)" % (k, k)
+            out.append("            row.%s = %s" % (name, value))
+        out += ["            rows.append(row^)",
+                "    except error:",
+                "        result_release(handle)",
+                "        raise error^",
+                "    result_release(handle)",
+                "    return rows^", ""]
+    return "\n".join(out) + "\n"

@@ -126,8 +126,8 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1107734241326795066LL;
-inline constexpr std::int64_t abi_version = 11;
+inline constexpr std::int64_t schema_hash = 377593211435772092LL;
+inline constexpr std::int64_t abi_version = 12;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
 static_assert(schema_hash == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),

@@ -1978,6 +1978,8 @@ static void restore_case(void) {
 /* lane W2-CAPI: ABI 11's own entries and words (class, model format, result notices, families, a given empty y, the
    array value's columns, LENT, CALLABLE) */
 #include "smoke_w2c.h"
+/* lane CORE-VERIFY (ABI 12): the verify inside the core (every lane, the tamper run, the refusals, the coverage) */
+#include "smoke_verify.h"
 
 /* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
  *
@@ -2090,6 +2092,8 @@ static void names_case(void) {
                               one second-batch lane's cases (pass 3, wired by lane W2-CAPI; metasave lane META-SAVE's,
                               lent lane LENT's)
    capi_smoke abi11           ABI 11's entries (lane W2-CAPI: class, model format, result notices, the new words)
+   capi_smoke verify          ABI 12: the verify inside the core (lane CORE-VERIFY: every lane, none differs, the
+                              tamper run differs, an unknown lane refused, the coverage counts)
    (the parts exist so that tools/ops/capi_smoke_each.sh can run each in its own process) */
 int main(int argc, char **argv) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
@@ -2109,7 +2113,7 @@ int main(int argc, char **argv) {
         "p3gbdt", "p3split", "p3trees", "p3nbr", "p3xcl", "digest", "abi10",
         "p3hdb", "p3vote", "p3boost", "p3search", "p3select", "p3surv", "p3sv_audit", "p3seqss", "p3mixbayes",
         "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec", "new_finance",
-        "new_csp", "biomed", "abi11", "metasave", "lent"};
+        "new_csp", "biomed", "abi11", "metasave", "lent", "verify"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
@@ -2218,6 +2222,7 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "new_csp")) smoke_new_csp();
     if (!part || !strcmp(part, "biomed")) smoke_biomed();
     if (!part || !strcmp(part, "abi11")) smoke_abi11();
+    if (!part || !strcmp(part, "verify")) smoke_verify(); /* lane CORE-VERIFY: the verify inside the core */
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

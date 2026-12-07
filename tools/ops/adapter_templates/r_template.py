@@ -154,9 +154,17 @@ def default_text(p):
     return literal(p["default"])
 
 
+def r_sym(name):
+    """A manifest name as an R formal or argument name (lane adapter-fix, 2026-12-06): as it is where R reads it
+    unquoted, else backquoted (a reserved word: `in`, `function`, `next`, `TRUE`, ...; a name R cannot read bare, "_x"),
+    which R takes as the same name, so a caller still gives it by its Python name (f(`in` = 1) or f("in" = 1))."""
+    return name if _r_symbol(name) else "`%s`" % str(name).replace("\\", "\\\\").replace("`", "\\`")
+
+
 def formal(p):
     """One R formal: a required parameter (C7) has no default (R refuses the call without it)."""
-    return p["name"] if p.get("required") else "%s = %s" % (p["name"], default_text(p))
+    name = r_sym(p["name"])
+    return name if p.get("required") else "%s = %s" % (name, default_text(p))
 
 
 def signature(params):
@@ -169,7 +177,7 @@ def signature(params):
 
 
 def forward(params):
-    return ", ".join("%s = %s" % (p["name"], p["name"]) for p in params)
+    return ", ".join("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])) for p in params)
 
 
 def has_dots(params):
@@ -500,7 +508,8 @@ def mapped_names(estimators):
 
 
 def estimator_data(e):
-    values = ", ".join("%s = %s" % (p["name"], json.dumps(p["value"])) for p in e["params"])
+    # (r_key: a reserved word or a name R cannot read bare is quoted; lane adapter-fix)
+    values = ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(p["value"])) for p in e["params"])
     methods = ", ".join(method_data(m) for m in e["offered_methods"])
     attrs = ", ".join(json.dumps(a["name"]) for a in e["attributes"])
     # ABI 7: the devices and numeric modes its family has kernels for (the manifest's)
@@ -585,7 +594,7 @@ def readings_data(e):
     readings = [(p["name"], p["reading"]) for p in e["params"] if p.get("reading")]
     if not readings:
         return ""
-    return ",\n    readings = c(%s)" % ", ".join("%s = %s" % (n, json.dumps(r)) for n, r in readings)
+    return ",\n    readings = c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(r)) for n, r in readings)
 
 
 # ---- pass 3: THE FUNCTIONS AND CONSTANTS (C_LIBRARY_PASS3_SPEC.md 4.5, 5.5): one environment per public module
@@ -638,7 +647,7 @@ def function_formals(f):
             if a is None:
                 continue
             # (an ARRAY LIST, "none_positional" or optional, defaults to NULL: absent)
-            text = "%s = NULL" % s["name"] if a.get("optional") or a.get("none_positional") else s["name"]
+            text = "%s = NULL" % r_sym(s["name"]) if a.get("optional") or a.get("none_positional") else r_sym(s["name"])
         else:
             if s["name"] not in params:
                 continue  # an out= parameter R does not take (`r_functions`)
@@ -654,10 +663,10 @@ def signature_arrays(f):
 
 
 def function_text(f):
-    arrays = ", ".join("%s = %s" % (a["name"], a["name"]) for a in signature_arrays(f))
-    values = ", ".join("%s = %s" % (p["name"], p["name"]) for p in f["params"])
+    arrays = ", ".join("%s = %s" % (r_sym(a["name"]), r_sym(a["name"])) for a in signature_arrays(f))
+    values = ", ".join("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])) for p in f["params"])
     call = ".ml_function_call(%s, list(%s), list(%s), list(...))" % (json.dumps(f["path"]), arrays, values)
-    target = ("%s$%s" % (module_env(f["module"]), f["name"])) if f["module"] else f["name"]
+    target = ("%s$%s" % (module_env(f["module"]), r_sym(f["name"]))) if f["module"] else r_sym(f["name"])
     return ["# %s" % doc_line(f["doc"]), "%s <- function(%s) %s" % (target, function_formals(f), call), ""]
 
 
@@ -864,7 +873,83 @@ def generated_r(manifest):
     functions = functions_r(manifest)
     if functions:
         out += [""] + functions
+    out += verify_r(manifest)
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+#: ABI 12 (lane CORE-VERIFY): the verify's exports (R's mojolearn_ prefix, as mojolearn_column: `verify` is too
+#: common a name for a package export)
+VERIFY_EXPORTS = ("mojolearn_verify", "mojolearn_verify_coverage")
+
+
+def verify_r(manifest):
+    """ABI 12 (lane CORE-VERIFY): `mojolearn_verify()` and `mojolearn_verify_coverage()`, from the manifest's "verify"
+    tables: one .Call each (src/mojolearn_glue.c `ml_verify`: the RESULT's fields as a named list), the report as a
+    data frame of the manifest's columns, the outcome and kind codes as its words. Nothing is compared or hashed here:
+    the core does both. [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise ValueError("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "c(%s)" % ", ".join(json.dumps(w) for w, _ in ordered)
+
+    def columns(fields):
+        return "c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(k)) for n, k in fields)
+
+    return ["", "# ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; src/mojolearn_glue.c ml_verify)", "",
+            ".ml_verify_report <- %s" % columns(manifest["verify_report"]),
+            ".ml_verify_coverage <- %s" % columns(manifest["verify_coverage"]),
+            ".ml_verify_outcomes <- %s" % words(manifest["verify_outcomes"]),
+            ".ml_verify_kinds <- %s" % words(manifest["verify_kinds"]),
+            ".ml_verify_tamper <- %dL" % manifest["verify_flags"]["tamper"], "",
+            ".ml_verify_frame <- function(fields, columns, flags) {",
+            "  out <- list()",
+            "  for (name in names(columns)) {",
+            "    value <- fields[[name]]",
+            "    if (name == \"outcome\") {",
+            "      value <- .ml_verify_outcomes[as.integer(value) + 1L]",
+            "    } else if (name == \"kind\") {",
+            "      value <- .ml_verify_kinds[as.integer(value) + 1L]",
+            "    } else if (columns[[name]] == \"int64\") {",
+            "      value <- if (flags) as.logical(value) else as.integer(value)",
+            "    } else {",
+            "      value <- as.character(value)",
+            "    }",
+            "    out[[name]] <- value",
+            "  }",
+            "  as.data.frame(out, stringsAsFactors = FALSE)",
+            "}", "",
+            "#' Verify this library's bits: every lane of the core's verify, its digest against its one reference",
+            "mojolearn_verify <- function(tamper = FALSE) {",
+            "  .ml_verify_frame(.Call(C_ml_verify, FALSE, if (isTRUE(tamper)) .ml_verify_tamper else 0L),",
+            "                   .ml_verify_report, FALSE)",
+            "}", "",
+            "#' Which estimators and functions the verify covers",
+            "mojolearn_verify_coverage <- function() {",
+            "  .ml_verify_frame(.Call(C_ml_verify, TRUE, 0L), .ml_verify_coverage, TRUE)",
+            "}", ""]
+
+
+def verify_docs(manifest):
+    """The Rd pages of VERIFY_EXPORTS (rd_page's tuples), [] without the manifest's verify tables."""
+    if not manifest.get("verify_report"):
+        return []
+    return [("mojolearn_verify", "Verify this library's bits",
+             "Every estimator and function lane of the core's verify runs on its small fixture, and the core compares "
+             "its digest with the one reference recorded for the lane (the same on every device in identical mode).",
+             [("mojolearn_verify", None, "tamper = FALSE")],
+             [("tamper", "TRUE: each lane's first input word is changed by one unit in its last place first, and "
+                         "every lane whose digest sees it reports \"differs\".")],
+             "a data frame, one row per lane: lane, kind, outcome (\"matched\", \"differs\", \"owed\", \"refused\" or "
+             "\"not_on_column\"), digest, expected and text."),
+            ("mojolearn_verify_coverage", "Which estimators and functions the verify covers",
+             "One row per estimator and function of the library: whether it has a verify lane, a fixture, a digest and "
+             "a recorded reference, and why it has no lane.",
+             [("mojolearn_verify_coverage", None, "")], [],
+             "a data frame: name, kind, lane, fixture, digest, reference (logical) and why.")]
 
 
 def namespace(manifest):
@@ -876,7 +961,8 @@ def namespace(manifest):
     # a FIT_NOW alias is written only where its estimator is offered (estimators_r): export only those
     fit_now = [alias for alias, spec in FIT_NOW.items() if spec["estimator"] in offered]
     names = (list(RUNTIME_EXPORTS) + [r_name(e["name"]) for e in estimators] + fit_now + list(DISPATCH)
-             + extra + function_exports(manifest))
+             + extra + function_exports(manifest)
+             + (list(VERIFY_EXPORTS) if manifest.get("verify_report") else []))  # ABI 12 (lane CORE-VERIFY)
     out += ["export(%s)" % n for n in names]
     out.append("")
     s3 = list(S3) + [(g, "mojolearn_model") for g in ACCESSORS if (g, "mojolearn_model") not in S3]
@@ -1306,7 +1392,7 @@ def man_pages(manifest):
                                    "\"%s\" (%s)" % (c, est) for c, est in spec["choices"])),
                                 ("...", "the chosen estimator's arguments.")],
                                "an unfitted model.")
-    for name, title, description, usages, arguments, value in RUNTIME_DOCS:
+    for name, title, description, usages, arguments, value in RUNTIME_DOCS + verify_docs(manifest):
         pages[name] = rd_page(name, title, description, usages, arguments, value)
     pages.update(function_pages(manifest))  # pass 3: the module environments and top-level functions
     return {"r/mojolearn/man/%s.Rd" % name: text for name, text in pages.items()}

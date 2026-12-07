@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CORE'S STEPS OF A TABLE STATE'S MINT, FIT AND FREE (lane CORE-VERIFY, 2026-12-06; a move, not an experiment).
+
+These three bodies were capi/mojolearn_core_capi.mojo's own (`_mint`, `_free` and the core half of
+`mojolearn_member_fit`, after its C argument decoding). They moved here so that the core verify
+(core/core_verify.mojo) makes, fits and frees a lane's state through EXACTLY the steps a C caller's state takes (the
+same admission, the same META fit-time admission, the same record keeping), with no second copy of them. The C
+entries call these functions; what an existing C caller pays: one more call frame per mint, fit and free, nothing
+else (the bodies are unchanged, line for line).
+
+  member_state_mint_made(made)                once per state the core made (a construction by name, a clone, a
+                                              handle-valued attribute, a loaded model file): its table handle; a
+                                              refused mint frees the NEW state (and a META's plan store entry)
+  member_state_fit(entry, call, op, rows, cols, keys, values)
+                                              once per fit or partial fit of a table state: the META fit-time
+                                              admission, the member fit, what the fit changed kept in the entry
+  member_state_free(family, handle)           THE ONE FREE of a live table handle
+
+SECOND BINARY: the C library and every binary that runs the core verify (the Mojo adapter's, when it calls the verify)
+import this file. It holds no state of its own: the state table it writes is one process-wide named slot
+(core/member_state_table.mojo), shared by name and layout, so two copies of these functions act on one table.
+Serial by nature: one state per call; the member's own RUN is parallel inside as its family is.
+"""
+from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT
+from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
+from core.member_schema_state import MemberSchemaRecord, MemberFitKept
+from core.member_schema_types import SchemaValue
+from core.member_state_table import (
+    MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_defer_free,
+)
+from core.meta_admit import meta_admit_release, MetaAdmitFit
+from core.meta_admit_named import meta_admit_renews, meta_admit_renew
+
+
+def member_state_mint_made(var made: MemberNamed) raises -> Int:
+    """A state the core made into the state table: its handle. The table's refusal (full) frees the member state (and
+    a META's plan store entry) first. Once per state (was capi/mojolearn_core_capi.mojo `_mint`)."""
+    var record = MemberSchemaRecord()
+    swap(record, made.record)
+    try:
+        return member_state_mint(made.plan.copy(), made.state, record^)
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass
+        meta_admit_release(made.plan)  # one compare for any other family
+        raise error^
+
+
+def member_state_free(family: Int, state: Int) raises:
+    """THE ONE FREE of a live table handle (mojolearn_member_free; a refusal part-way through a call that made states;
+    the core verify's lane end). Was capi/mojolearn_core_capi.mojo `_free`, unchanged."""
+    var entry = member_state_at(family, state)
+    # ABI 9 (docs/plans/C_LIBRARY_NN_SURFACE.md 3.3): a state another state holds (a decode session's block) is
+    # not freed under its holder: its handle is refused from now on and the last holder's free frees it. A state
+    # nobody holds pays one compare (read without the lock: a hold racing this free is the caller's misuse)
+    if entry[].holders > 0 and member_state_defer_free(state):
+        return
+    var made = entry[].state
+    var call = MemberCall(entry[].plan.route, made)
+    _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
+    # a META state's plan store entry (with the nested clones it owns) goes after its FREE (lane E0's wiring W-2):
+    # one compare for every other family
+    meta_admit_release(entry[].plan)
+    member_state_release(state)  # the handle, its plan and its record (named values, labels: lane CAPI-STATE)
+
+
+def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows: Int, cols: Int,
+                     keys: List[String], values: List[SchemaValue]) raises:
+    """The core half of a fit of a table state (was the body of capi/mojolearn_core_capi.mojo `mojolearn_member_fit`
+    after its argument checks, unchanged): `call` holds the state's route and state word, x / y / weights / classes /
+    flags / fit_output as the caller gave them; `operation` 0 (FIT) or MEMBER_OP_PARTIAL_FIT; `rows` / `cols` X's shape
+    as given (the META admission reads them); `keys` / `values` the fit keywords. What the fit changed (its labels,
+    fitted shape and call refusal) goes into the entry's record on BOTH paths."""
+    # Admission (the estimator named by the kind's mask), FIT (or PARTIAL_FIT), then THE LIFETIME RULE: the
+    # caller's arrays are borrowed for this call only, so a kind whose fitted state still reads them copies them
+    # now. One copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
+    # A state made BY NAME checks its fit stages here, where the Python fit raises them, and its fit keywords
+    # (ABI 6): its record (the entry's, read in place; lane CAPI-STATE: was a locked scan of the named store and
+    # a copy of its values per fit) says whether it was made by name and holds the named values.
+    ref plan = entry[].plan
+    # THE FIT-TIME ADMISSION (core/meta_admit_named.mojo `meta_admit_renew`, lane p3-e0b; audit-p3-e0b SHARED NEED
+    # A, replacing audit-p3-e1c W-3): a search is admitted whole again (the entry's plan and state swapped: `plan`
+    # reads the entry's field), a Stacking / Calibrated reads its folds / SPLIT cv / LP marker, a
+    # MultiOutputClassifier its outputs' labels; labels encoded ONCE and handed to the member fit as codes (its own
+    # encode then does not run). Every other state: one compare
+    var meta_fit = MetaAdmitFit()
+    if operation != MEMBER_OP_PARTIAL_FIT and meta_admit_renews(entry[].plan):
+        meta_fit = meta_admit_renew(entry, call.y, call.classes, rows, cols, keys, values)
+        call.state = entry[].state
+        call.route = entry[].plan.route
+        if meta_fit.encoded():
+            call.y = meta_fit.y_codes()
+            call.classes = meta_fit.classes()
+            call.class_counts = meta_fit.counts_address()
+        call.groups = meta_fit.groups_view()
+    # what the fit changed (its labels, fitted shape and call refusal) goes into the entry on BOTH paths: a fit
+    # that raises after the member's own FIT has refitted the member, and the record must say so (lane
+    # AUDIT-STATE); a refusal before it leaves `kept` empty and the record as it was
+    var kept = MemberFitKept()
+    try:
+        if operation == MEMBER_OP_PARTIAL_FIT:
+            member_host_partial_fit(plan, entry[].record, call, keys, values, kept)
+        else:
+            member_host_fit(plan, entry[].record, call, keys, values, kept)
+    except error:
+        if meta_fit.encoded() and kept.labels_set:
+            swap(kept.labels, meta_fit.labels)
+        entry[].record.keep_fit(kept)
+        raise error^
+    if meta_fit.encoded():
+        kept.labels_set = True
+        swap(kept.labels, meta_fit.labels)  # one label list per output (a MultiOutputClassifier's several)
+    entry[].record.keep_fit(kept)
+    _ = len(meta_fit.codes)  # read through call's views: alive past the fit
+    _ = len(meta_fit.groups)
+    _ = len(meta_fit.counts)

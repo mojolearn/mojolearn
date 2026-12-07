@@ -83,6 +83,13 @@ from core.member_host_door import (
     member_host_call, member_host_nested, member_host_grid, member_host_folds,
 )
 from core.member_digest import member_digest_hex, member_training_digest_hex
+# lane CORE-VERIFY (ABI 12): the core's mint / fit / free of a table state (moved from this file, unchanged), the digest
+# of a RESULT and the core verify
+from core.member_state_ops import member_state_mint_made, member_state_fit, member_state_free
+from core.member_digest import result_digest_hex
+from core.core_verify import (
+    verify_lane_count, verify_lane_name, verify_lane_find, verify_lane_kind, verify_run_report, verify_coverage_report,
+)
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model files (lane S1, as revised by its audit), clone,
 # fit-output sizing, attribute shapes, handle-valued attributes, the core's parameter-name map (lanes W1C-CORE / M-GBDT)
 from core.member_used import member_used
@@ -144,7 +151,7 @@ from core.member_notice_text import member_notices_render
 from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
 )
-from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX
+from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
@@ -337,20 +344,10 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
 
 
 def _free(family: Int, state: Int) raises:
-    """THE ONE FREE of a live handle (mojolearn_member_free; a refusal part-way through mojolearn_estimator_result)."""
-    var entry = _entry(family, state)
-    # ABI 9 (docs/plans/C_LIBRARY_NN_SURFACE.md 3.3): a state another state holds (a decode session's block) is
-    # not freed under its holder: its handle is refused from now on and the last holder's free frees it. A state
-    # nobody holds pays one compare (read without the lock: a hold racing this free is the caller's misuse)
-    if entry[].holders > 0 and member_state_defer_free(state):
-        return
-    var made = entry[].state
-    var call = MemberCall(entry[].plan.route, made)
-    _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
-    # a META state's plan store entry (with the nested clones it owns) goes after its FREE (lane E0's wiring W-2):
-    # one compare for every other family
-    meta_admit_release(entry[].plan)
-    member_state_release(state)  # the handle, its plan and its record (named values, labels: lane CAPI-STATE)
+    """THE ONE FREE of a live handle (mojolearn_member_free; a refusal part-way through mojolearn_estimator_result).
+    Lane CORE-VERIFY: the body moved, unchanged, to core/member_state_ops.mojo `member_state_free` (the core verify
+    frees its lanes' states by it)."""
+    member_state_free(family, state)
 
 
 @export
@@ -494,9 +491,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
             # batch, SCHEMA_INPUT_Y_RAW); every other TEXT y is one label column. One compare per TEXT-y fit
             return _arguments("mojolearn_member_fit: a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column "
                 + "(n x c TEXT columns only for a y taken as given: Harmony's batch), got y_cols " + String(y_cols))
-        ref plan = entry[].plan
-        var made = entry[].state
-        var call = MemberCall(plan.route, made)
+        var call = MemberCall(entry[].plan.route, entry[].state)
         # x / y as the caller gave them (a dtype word may carry MOJOLEARN_LAYOUT_COLUMN_MAJOR): the core's door
         # casts a float64 / integer / column-major one once, where the Python door admits X (`member_host_cast`)
         call.x = _x_view(x, rows, cols, x_dtype)
@@ -513,50 +508,12 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
                            "mojolearn_member_fit")
         if fit.refusal.byte_length() > 0:
             return _arguments(fit.refusal)
-        # Admission (the estimator named by the kind's mask), FIT (or PARTIAL_FIT), then THE LIFETIME RULE: the
-        # caller's arrays are borrowed for this call only, so a kind whose fitted state still reads them copies them
-        # now. One copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
-        # A state made BY NAME checks its fit stages here, where the Python fit raises them, and its fit keywords
-        # (ABI 6): its record (the entry's, read in place; lane CAPI-STATE: was a locked scan of the named store and
-        # a copy of its values per fit) says whether it was made by name and holds the named values.
         if not entry[].record.named() and n_keywords > 0:
             return _arguments("mojolearn_member_fit: fit keywords need a state made by mojolearn_estimator_new_named")
-        # THE FIT-TIME ADMISSION (core/meta_admit_named.mojo `meta_admit_renew`, lane p3-e0b; audit-p3-e0b SHARED NEED
-        # A, replacing audit-p3-e1c W-3): a search is admitted whole again (the entry's plan and state swapped: `plan`
-        # reads the entry's field), a Stacking / Calibrated reads its folds / SPLIT cv / LP marker, a
-        # MultiOutputClassifier its outputs' labels; labels encoded ONCE and handed to the member fit as codes (its own
-        # encode then does not run). Every other state: one compare
-        var meta_fit = MetaAdmitFit()
-        if operation != MEMBER_OP_PARTIAL_FIT and meta_admit_renews(entry[].plan):
-            meta_fit = meta_admit_renew(entry, call.y, call.classes, rows, cols, fit.keys, fit.values)
-            call.state = entry[].state
-            call.route = entry[].plan.route
-            if meta_fit.encoded():
-                call.y = meta_fit.y_codes()
-                call.classes = meta_fit.classes()
-                call.class_counts = meta_fit.counts_address()
-            call.groups = meta_fit.groups_view()
-        # what the fit changed (its labels, fitted shape and call refusal) goes into the entry on BOTH paths: a fit
-        # that raises after the member's own FIT has refitted the member, and the record must say so (lane
-        # AUDIT-STATE); a refusal before it leaves `kept` empty and the record as it was
-        var kept = MemberFitKept()
-        try:
-            if operation == MEMBER_OP_PARTIAL_FIT:
-                member_host_partial_fit(plan, entry[].record, call, fit.keys, fit.values, kept)
-            else:
-                member_host_fit(plan, entry[].record, call, fit.keys, fit.values, kept)
-        except error:
-            if meta_fit.encoded() and kept.labels_set:
-                swap(kept.labels, meta_fit.labels)
-            entry[].record.keep_fit(kept)
-            raise error^
-        if meta_fit.encoded():
-            kept.labels_set = True
-            swap(kept.labels, meta_fit.labels)  # one label list per output (a MultiOutputClassifier's several)
-        entry[].record.keep_fit(kept)
-        _ = len(meta_fit.codes)  # read through call's views: alive past the fit
-        _ = len(meta_fit.groups)
-        _ = len(meta_fit.counts)
+        # THE CORE HALF OF THE FIT (lane CORE-VERIFY: moved, unchanged, to core/member_state_ops.mojo
+        # `member_state_fit`, so the core verify fits a lane's state through the same steps): the META fit-time
+        # admission, the member FIT or PARTIAL_FIT with the lifetime rule, what the fit changed kept in the entry
+        member_state_fit(entry, call, operation, rows, cols, fit.keys, fit.values)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -1833,19 +1790,9 @@ def mojolearn_estimator_attribute_shape(estimator: Int, state: Int, attribute: I
 
 def _mint(var made: MemberNamed) raises -> Int:
     """A state the core made (a clone, a handle-valued attribute's state) into this library's state table: its handle.
-    The table's refusal (full) frees the member state (and a META's plan store entry) first. Once per state."""
-    var record = MemberSchemaRecord()
-    swap(record, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, record^)
-    except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
-        meta_admit_release(made.plan)  # one compare for any other family
-        raise error^
+    The table's refusal (full) frees the member state (and a META's plan store entry) first. Once per state. Lane
+    CORE-VERIFY: the body moved, unchanged, to core/member_state_ops.mojo `member_state_mint_made`."""
+    return member_state_mint_made(made^)
 
 
 def _int64_field(var name: String, values: List[Int64], rank: Int) -> ResultArray:
@@ -2394,11 +2341,15 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
     word: MOJOLEARN_GIL_FREE when calls of it may run on several threads at once. No function's host state has been
     traced for that yet (the member kinds' MEMBER_GIL_FREE trace has no function counterpart: F0's route rows carry
     no such bit), so every function answers 0 today: one call of it at a time per process. A function lane that
-    traces its body adds the bit to its route row and this answer reads it. Every pointer may be NULL."""
+    traces its body adds the bit to its route row and this answer reads it. Lane fnfix: MOJOLEARN_FUNCTION_PROCESS_STATE
+    (FUNCTION_PROCESS_STATE) when the function reads or writes process state (its schema's "process_state": two equal
+    calls may answer differently by design). Every pointer may be NULL."""
     if flags != 0:
         _put(flags, 0)
     try:
         var plan = function_plan_at(function)
+        if flags != 0 and plan[].layout.process_state:
+            _put(flags, FUNCTION_PROCESS_STATE)
         if n_params != 0:
             _put(n_params, len(plan[].params.params))
         if n_arrays != 0:
@@ -2653,3 +2604,91 @@ def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, ca
 def mojolearn_result_free(result: Int) abi("C") -> Int:
     result_release(result)
     return CAPI_OK
+
+
+# ---- THE CORE VERIFY (ABI 12, lane CORE-VERIFY; core/core_verify.mojo): the lanes, a run's report and the coverage
+# listing as RESULT handles (read with mojolearn_result_get / _shape / _count / _name: no new reader), and the digest of
+# a RESULT (core/member_digest.mojo `result_digest_hex`, the function lanes' digest). What an ABI 11 caller pays:
+# nothing (no existing entry reads these).
+
+
+@export
+def mojolearn_verify_count() abi("C") -> Int:
+    """The number of verify lanes of this library (estimator lanes first, then function lanes)."""
+    return verify_lane_count()
+
+
+@export
+def mojolearn_verify_name(lane: Int, buf: Int, cap: Int, length: Int, kind: Int) abi("C") -> Int:
+    """Lane `lane`'s name (an estimator's class name, a function's path) by the text buffer protocol (*length first;
+    buf NULL asks the length; a short buffer refused, nothing written) and its kind (MOJOLEARN_VERIFY_KIND_*) into
+    *kind (may be NULL)."""
+    try:
+        var name = verify_lane_name(lane)
+        _put_or_skip(length, name.byte_length())
+        _copy_name(name, buf, cap, "the lane name")
+        _put_or_skip(kind, verify_lane_kind(lane))
+        return CAPI_OK
+    except error:
+        return _arguments_as_raised(String(error))
+
+
+@export
+def mojolearn_verify_find(name: Int, lane: Int) abi("C") -> Int:
+    """The lane named `name` into *lane; an unknown name refused in words (return 1)."""
+    if name == 0 or lane == 0:
+        return _arguments("mojolearn_verify_find: name and lane must not be NULL")
+    try:
+        _put(lane, verify_lane_find(_c_text(name)))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
+    """THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane, the independent lanes over the host's cores) with
+    `flags` 0 or MOJOLEARN_VERIFY_FLAG_TAMPER; the report into *result, a RESULT handle (free it with
+    mojolearn_result_free), one row per lane run: "lane" (TEXT), "kind", "outcome" (MOJOLEARN_VERIFY_OUTCOME_*),
+    "digest", "expected", "text" (TEXT). A lane's own refusal is its row's outcome REFUSED with its words (return 0);
+    the run itself is refused (return 1) for a fast library, a table of another schema, an unknown lane or flag."""
+    if result == 0:
+        return _arguments("mojolearn_verify_run: result must not be NULL")
+    try:
+        _put(result, verify_run_report(lane, flags))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_verify_coverage(result: Int) abi("C") -> Int:
+    """THE COVERAGE LISTING into *result, a RESULT handle: one row per estimator and function of the manifest, its
+    fields "name" (TEXT), "kind", "lane", "fixture", "digest", "reference" (int64 0 / 1) and "why" (TEXT: why it has
+    no lane, "" when it has one)."""
+    if result == 0:
+        return _arguments("mojolearn_verify_coverage: result must not be NULL")
+    try:
+        _put(result, verify_coverage_report())
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
+    """THE DIGEST OF A RESULT (core/member_digest.mojo `result_digest_hex`): 64 lowercase hex digits over its fields in
+    name order (the notice fields excepted) under `name` (the function's path: the verify's function lanes hash under
+    it), into buf by the text buffer protocol (*length first; buf NULL asks the length). A verify function lane also
+    hashes the call's visible SCALAR outputs (handed back in `values`, not kept in the RESULT), so its digest equals
+    this one for a function whose outputs are all arrays."""
+    if name == 0:
+        return _arguments("mojolearn_result_digest: name must not be NULL")
+    try:
+        var kept = result_at(result)
+        var digest = result_digest_hex(_c_text(name), kept[].arrays)
+        _put_or_skip(length, digest.byte_length())
+        _copy_name(digest, buf, cap, "the digest")
+        return CAPI_OK
+    except error:
+        return _refused(String(error))

@@ -29,8 +29,13 @@ THE NAME RULE (one rule, collisions refused in words):
     order (sample_weight) are KEYWORDS of the same name (Julia's form of an optional argument); an order the rule
     cannot express is refused in words;
   - a parameter keeps its Python name as a keyword (a Julia reserved word is written var"name");
-  - a function keeps its Python name inside the submodule of its Python module ("models.config" -> `models_config`;
-    the top-level module "": the package itself); a constant likewise;
+  - a function keeps its Python name inside the submodule of its Python module; the submodule is named in Julia's
+    CamelCase form for a module (module_names: "fft" -> `Fft`, "models.config" -> `ModelsConfig`; + "Module" where
+    that meets a package name; the top-level module "": the package itself), so no snake_case function, method or
+    constant name can meet a submodule (lane ADAPTER-FIX: the submodule `covariance` met VariogramModel's method
+    `covariance`, and a module binds its own name, so fft.fft could not be defined in a submodule `fft`); a constant
+    likewise; a function or constant named as its submodule, `eval`, `include` or `Mojolearn` (every submodule binds
+    them) is refused;
   - a name defined in the package itself (an estimator, a module, a top-level function or constant) that Julia's Base
     exports (JULIA_BASE_NAMES, a fixed list documented below) is REFUSED by the generator: not offered, listed with
     its reason, so `using Mojolearn` never shadows Base and the package never fails to load on a name its runtime
@@ -227,9 +232,66 @@ def keyword(name):
     return 'var"%s"' % name if name in JULIA_KEYWORDS else name
 
 
-def module_name(module):
-    """The submodule of a public module ("models.config" -> `models_config`), refused when it is a Base name."""
-    return base_refusal(identifier(module.replace(".", "_"), "module"), "module")
+def pascal(name):
+    """The parts of a name split at "_" and ".", each with its first letter upper-cased, joined (models.config ->
+    ModelsConfig)."""
+    return "".join(p[:1].upper() + p[1:] for p in name.replace(".", "_").split("_") if p)
+
+
+#: the names every submodule binds besides its functions and constants: its own name (a Julia module binds itself),
+#: `eval` and `include` (every non-bare module's), and `Mojolearn` (its `import ..Mojolearn`); a function or constant
+#: of one of these names is refused in words
+SUBMODULE_NAMES = {"eval", "include", "Mojolearn"}
+
+
+def package_names(manifest):
+    """Every name the package itself defines or takes besides the submodules: the runtime's, Base's (JULIA_BASE_NAMES),
+    the reserved words, every estimator of the manifest (offered or not: a submodule name never depends on what this
+    runtime serves), every offered method generic, and every top-level function and constant."""
+    names = set(RUNTIME_NAMES) | JULIA_BASE_NAMES | JULIA_KEYWORDS
+    names |= {e["name"] for e in manifest.get("estimators", [])}
+    names |= set(generic_names(julia_offered(manifest)[0]))
+    names |= {f["name"] for f in manifest.get("functions", []) if not f.get("module")}
+    names |= {c["name"] for c in manifest.get("constants", []) if not c.get("module")}
+    return names
+
+
+def module_names(manifest):
+    """THE SUBMODULE RULE (lane ADAPTER-FIX, 2026-12-06): {Python module: its Julia submodule, or a Refused}. A
+    submodule is named in Julia's form for a module, CamelCase: pascal(module) (fft -> Fft, model_selection ->
+    ModelSelection, models.config -> ModelsConfig). A function, a method generic and a constant keep Python's snake_case
+    names, so a submodule never meets one: not a package-level method generic (the precompile error "cannot define
+    function covariance; it already has a value": the submodule `covariance` and VariogramModel's method `covariance`),
+    and not a function of its own (a Julia module binds its own name: fft.fft and resample.resample could not be
+    defined in submodules `fft` and `resample`). A submodule name that still meets a package name (an estimator class,
+    a Base or runtime name: package_names) takes the suffix "Module"; one that meets even then, or another
+    submodule's, is refused in words (rule zero)."""
+    taken = package_names(manifest)
+    found, used = {}, {}
+    modules = [x["module"] for x in manifest.get("functions", []) + manifest.get("constants", []) if x.get("module")]
+    for module in modules:
+        if module in found:
+            continue
+        jname = pascal(module)
+        if jname in taken:
+            jname += "Module"
+        if not jname[:1].isalpha() or not jname.replace("_", "").isalnum():
+            found[module] = Refused("module %s gives %r, which is not a Julia identifier" % (module, jname))
+        elif jname in taken or jname in used:
+            found[module] = Refused("module %s's submodule %s is also %s" % (
+                module, jname, "the module %s's" % used[jname] if jname in used else "a name of the package"))
+        else:
+            found[module] = jname
+            used[jname] = module
+    return found
+
+
+def module_name(module, modules):
+    """The submodule of a public module (module_names), or Refused raised in words."""
+    jname = modules[module]
+    if isinstance(jname, Refused):
+        raise Refused(str(jname))
+    return jname
 
 
 def identifier(name, what):
@@ -411,6 +473,7 @@ def julia_offered(manifest):
         estimators.append(dict(e, offered_methods=list(e["methods"])))
     out = []
     seen = {}
+    top_constants = {c["name"] for c in manifest.get("constants", []) if not c.get("module")}
     for e in estimators:
         jname = e["name"]
         try:
@@ -446,6 +509,10 @@ def julia_offered(manifest):
                 continue
             if name in JULIA_KEYWORDS:
                 left.append((e["name"], m["name"], "Julia: the method %s is a reserved word" % name))
+                continue
+            if name in top_constants:
+                # lane ADAPTER-FIX: a package-level constant of the name holds a value; its generic could not be defined
+                left.append((e["name"], m["name"], "Julia: the name %s is a top-level constant's" % name))
                 continue
             if name in JULIA_BASE_NAMES:
                 # a method named as a Base function (a splitter's `split`) EXTENDS Base's function for the estimator's
@@ -500,18 +567,33 @@ def julia_functions(manifest):
     """(offered functions, left): a c_pending function is not offered; the name rule applied per module."""
     out, left = [], []
     names = {}
+    modules = module_names(manifest)
     for f in manifest.get("functions", []):
         if f.get("c_pending"):
             left.append((f["path"], None, "C path: %s" % f["c_pending"]))
             continue
         jname = f["name"]
         try:
-            module = module_name(f["module"]) if f["module"] else ""
+            module = module_name(f["module"], modules) if f["module"] else ""
             identifier(jname, "function")
             if not f["module"]:
                 base_refusal(jname, "the top-level function")
             if not f["module"] and jname in RUNTIME_NAMES:
                 raise Refused("the name %s is the runtime's" % jname)
+            if not f["module"] and jname in {m for m in modules.values() if isinstance(m, str)}:
+                raise Refused("the name %s is a submodule's" % jname)
+            if not f["module"] and jname in {e["name"] for e in manifest.get("estimators", [])}:
+                # (a top-level function and an estimator class of one name: `const X = Estimator{:X}` and a function
+                # X cannot both be defined)
+                raise Refused("the name %s is an estimator's" % jname)
+            if f["module"] and (jname == module or jname in SUBMODULE_NAMES):
+                raise Refused("the name %s is one every submodule binds (its own name, eval, include, Mojolearn)"
+                              % jname)
+            # the wrapper's own names: its `kwargs...` and the `Mojolearn.` its body calls through
+            given = [s["name"] for s in f["signature"]]
+            for word in ("kwargs", "Mojolearn"):
+                if word in given:
+                    raise Refused("an argument named %s: the wrapper's body uses that name" % word)
             if (module, jname) in names:
                 raise Refused("the name %s is also %s's" % (jname, names[(module, jname)]))
         except Refused as why:
@@ -531,15 +613,21 @@ def julia_functions(manifest):
 def julia_constants(manifest, functions):
     out, left = [], []
     taken = {(f["julia_module"], f["julia_name"]) for f in functions}
+    modules = module_names(manifest)
     for c in manifest.get("constants", []):
         jname = c["name"]
         try:
-            module = module_name(c["module"]) if c["module"] else ""
+            module = module_name(c["module"], modules) if c["module"] else ""
             identifier(jname, "constant")
             if not c["module"]:
                 base_refusal(jname, "the top-level constant")
             if not c["module"] and jname in RUNTIME_NAMES:
                 raise Refused("the name %s is the runtime's" % jname)
+            if not c["module"] and jname in {m for m in modules.values() if isinstance(m, str)}:
+                raise Refused("the name %s is a submodule's" % jname)
+            if c["module"] and (jname == module or jname in SUBMODULE_NAMES):
+                raise Refused("the name %s is one every submodule binds (its own name, eval, include, Mojolearn)"
+                              % jname)
             if (module, jname) in taken:
                 raise Refused("the name %s is taken in its module" % jname)
             value = c["value"]
@@ -590,8 +678,10 @@ def constants_jl(manifest):
         if not c["julia_module"]:
             out += ['"""%s"""' % doc_text(doc_line(c["doc"])), "const %s = %s" % (c["julia_name"], c["julia_value"]),
                     "export %s" % c["julia_name"], ""]
+    python_module = {x["julia_module"]: x["module"] for x in functions + constants if x["julia_module"]}
     for mod in modules_of(functions, constants):
-        out += ['"""The public module `%s` of the Mojolearn core: its functions and constants."""' % mod,
+        out += ['"""The public module `%s` of the Mojolearn core (Python\'s `mojolearn.%s`): its functions and '
+                'constants."""' % (mod, python_module[mod]),
                 "module %s" % mod, "import ..Mojolearn", ""]
         for c in constants:
             if c["julia_module"] == mod:
@@ -1037,7 +1127,75 @@ def functions_jl(manifest):
             if f["julia_module"] == mod:
                 out += function_text(f)
         out += ["end # @eval %s" % mod, ""]
+    out += verify_jl(manifest)
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+def verify_jl(manifest):
+    """ABI 12 (lane CORE-VERIFY): `mojolearn_verify()` and `mojolearn_verify_coverage()` (the package's mojolearn_
+    prefix, as mojolearn_column), from the manifest's "verify" tables: one call each (src/runtime.jl `_verify_columns`:
+    the C call under the process lock, the RESULT's fields read by name), the report as a column table (a NamedTuple
+    of vectors, which Tables.jl and DataFrames take as is), the outcome and kind codes as the manifest's words. Nothing
+    is compared or hashed here. [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise ValueError("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "String[%s]" % ", ".join(json.dumps(w) for w, _ in ordered)
+
+    def strings(values):
+        return "String[%s]" % ", ".join(json.dumps(v) for v in values)
+
+    report, coverage = manifest["verify_report"], manifest["verify_coverage"]
+    return ["# ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; src/runtime.jl _verify_columns)", "",
+            "const _VERIFY_REPORT = %s" % strings(n for n, _ in report),
+            "const _VERIFY_REPORT_KINDS = %s" % strings(k for _, k in report),
+            "const _VERIFY_COVERAGE = %s" % strings(n for n, _ in coverage),
+            "const _VERIFY_COVERAGE_KINDS = %s" % strings(k for _, k in coverage),
+            "const _VERIFY_OUTCOMES = %s" % words(manifest["verify_outcomes"]),
+            "const _VERIFY_KINDS = %s" % words(manifest["verify_kinds"]),
+            "const _VERIFY_TAMPER = Int64(%d)" % manifest["verify_flags"]["tamper"], "",
+            "function _verify_table(cols::Dict{String,Any}, names::Vector{String}, kinds::Vector{String}, flags::Bool)",
+            "    values = Any[]",
+            "    for (name, kind) in zip(names, kinds)",
+            "        v = cols[name]",
+            "        if name == \"outcome\"",
+            "            push!(values, String[_VERIFY_OUTCOMES[Int(x) + 1] for x in v])",
+            "        elseif name == \"kind\"",
+            "            push!(values, String[_VERIFY_KINDS[Int(x) + 1] for x in v])",
+            "        elseif kind == \"int64\"",
+            "            push!(values, flags ? Bool[x != 0 for x in v] : Int64[Int64(x) for x in v])",
+            "        else",
+            "            push!(values, String[String(x) for x in v])",
+            "        end",
+            "    end",
+            "    return NamedTuple{Tuple(Symbol.(names))}(Tuple(values))",
+            "end", "",
+            '"""',
+            "    mojolearn_verify(; tamper = false)",
+            "",
+            "Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture,",
+            "and the core compares its digest with the one reference recorded for the lane (the same on every device in",
+            "identical mode). `tamper = true` changes each lane's first input word by one unit in its last place first.",
+            "Returns a column table: `lane`, `kind`, `outcome` (\"matched\", \"differs\", \"owed\", \"refused\",",
+            "\"not_on_column\"), `digest`, `expected`, `text`.",
+            '"""',
+            "mojolearn_verify(; tamper::Bool = false) = _verify_table(",
+            "    _verify_columns(false, tamper ? _VERIFY_TAMPER : Int64(0), _VERIFY_REPORT), _VERIFY_REPORT,",
+            "    _VERIFY_REPORT_KINDS, false)",
+            "export mojolearn_verify", "",
+            '"""',
+            "    mojolearn_verify_coverage()",
+            "",
+            "Which estimators and functions the verify covers: a column table of `name`, `kind`, whether each has a verify",
+            "`lane`, a `fixture`, a `digest` and a recorded `reference`, and `why` it has no lane.",
+            '"""',
+            "mojolearn_verify_coverage() = _verify_table(_verify_columns(true, Int64(0), _VERIFY_COVERAGE),",
+            "                                           _VERIFY_COVERAGE, _VERIFY_COVERAGE_KINDS, true)",
+            "export mojolearn_verify_coverage", ""]
 
 
 # ---- the conformance cases (test/conformance_generated.jl)

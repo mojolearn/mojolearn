@@ -1,0 +1,313 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * capi/tests/smoke_verify.h: THE CORE VERIFY through C (lane CORE-VERIFY, ABI 12), included by capi_smoke.c after its
+ * helpers (OK / CHECK / REFUSED / EXPECT_TEXT / last_error / column_device / column_vendor / column_mode). Part
+ * "verify". THE DECIDING TEST of the lane: this part passes on the CPU library, with the tamper run reporting DIFFERS.
+ *
+ *   EVERY LANE (mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0)): one report row per lane, in lane order, its name equal to
+ *     mojolearn_verify_name's; NO LANE DIFFERS and NO LANE IS REFUSED; an OWED lane reports its digest (64 hex digits) and
+ *     no reference; a MATCHED lane's digest equals its reference; NOT_ON_COLUMN only for a GPU-only lane on the CPU.
+ *     Each row is printed in the form tools/ops/gen_verify_table.py --record reads:
+ *       capi_smoke: verify column device <d> vendor <v> mode <m> schema <hash>
+ *       capi_smoke: verify lane <name> kind <k> outcome <word> digest <hex|-> expected <hex|->
+ *   THE SAME BITS TWICE: one lane run alone gives the digest the whole run gave it (the parallel split decides nothing).
+ *   IT CAN FAIL: MinMaxScaler with MOJOLEARN_VERIFY_FLAG_TAMPER (its fixture's X[0] one ULP away: data_min_ moves) reports
+ *     DIFFERS; the same lane without the flag does not.
+ *   REFUSALS: an unknown lane name (mojolearn_verify_find), a lane outside 0 .. count - 1 (mojolearn_verify_name and _run),
+ *     an unknown flag, NULL results; a fast library refuses the run in its words.
+ *   COVERAGE (mojolearn_verify_coverage): one row per estimator and function of the library; the four counts printed
+ *     (with a lane, a fixture, a digest, a reference) and every row without a lane printed with its reason.
+ *   THE DIGEST OF A RESULT (mojolearn_result_digest): 64 hex digits for the report itself, the same twice, refused for a
+ *     NULL name and a freed handle.
+ */
+#ifndef MOJOLEARN_SMOKE_VERIFY_H
+#define MOJOLEARN_SMOKE_VERIFY_H
+
+#include <stdlib.h>
+#include <string.h>
+
+/* a TEXT field of a RESULT: its NUL-ended values back to back, malloc'd (free it), *bytes its byte count, *count its
+   value count; NULL when refused */
+static char *verify_text(int64_t result, const char *name, int64_t *count, int64_t *bytes) {
+    int64_t rows = 0, cols = 0, dtype = -1;
+    *count = *bytes = 0;
+    if (mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype) != 0) return NULL;
+    CHECK(dtype == MOJOLEARN_DTYPE_TEXT, "verify report field %s: dtype %lld, expected TEXT", name, (long long)dtype);
+    char *buf = malloc((size_t)(cols > 0 ? cols : 1));
+    if (buf == NULL) return NULL;
+    if (mojolearn_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype) != 0) {
+        free(buf);
+        return NULL;
+    }
+    *count = rows;
+    *bytes = cols;
+    return buf;
+}
+
+/* value i of a TEXT field read by verify_text (its i-th NUL-ended value), "" past the end */
+static const char *verify_text_at(const char *buf, int64_t bytes, int64_t i) {
+    int64_t at = 0;
+    for (int64_t k = 0; k < i && at < bytes; k++) at += (int64_t)strlen(buf + at) + 1;
+    return at < bytes ? buf + at : "";
+}
+
+/* an int64 field of a RESULT, malloc'd (free it); *count its element count; NULL when refused */
+static int64_t *verify_ints(int64_t result, const char *name, int64_t *count) {
+    int64_t rows = 0, cols = 0, dtype = -1;
+    *count = 0;
+    if (mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype) != 0) return NULL;
+    int64_t n = rows * (cols > 0 ? cols : 1);
+    int64_t *buf = malloc(sizeof(int64_t) * (size_t)(n > 0 ? n : 1));
+    if (buf == NULL) return NULL;
+    if (mojolearn_result_get(result, name, buf, (int64_t)sizeof(int64_t) * n, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                             &dtype) != 0) {
+        free(buf);
+        return NULL;
+    }
+    *count = n;
+    return buf;
+}
+
+static const char *verify_outcome_word(int64_t outcome) {
+    switch (outcome) {
+    case MOJOLEARN_VERIFY_OUTCOME_MATCHED: return "matched";
+    case MOJOLEARN_VERIFY_OUTCOME_DIFFERS: return "differs";
+    case MOJOLEARN_VERIFY_OUTCOME_OWED: return "owed";
+    case MOJOLEARN_VERIFY_OUTCOME_REFUSED: return "refused";
+    case MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN: return "not_on_column";
+    default: return "unknown";
+    }
+}
+
+/* a verify report read whole: one row per lane run */
+typedef struct {
+    int64_t n;
+    char *lane, *digest, *expected, *text;
+    int64_t lane_bytes, digest_bytes, expected_bytes, text_bytes;
+    int64_t *kind, *outcome;
+} verify_report;
+
+static int verify_report_read(int64_t result, verify_report *r) {
+    int64_t n_lane = 0, n_kind = 0, n_outcome = 0, n_digest = 0, n_expected = 0, n_text = 0;
+    memset(r, 0, sizeof *r);
+    r->lane = verify_text(result, "lane", &n_lane, &r->lane_bytes);
+    r->kind = verify_ints(result, "kind", &n_kind);
+    r->outcome = verify_ints(result, "outcome", &n_outcome);
+    r->digest = verify_text(result, "digest", &n_digest, &r->digest_bytes);
+    r->expected = verify_text(result, "expected", &n_expected, &r->expected_bytes);
+    r->text = verify_text(result, "text", &n_text, &r->text_bytes);
+    int whole = r->lane && r->kind && r->outcome && r->digest && r->expected && r->text;
+    CHECK(whole, "the verify report lacks a field (lane, kind, outcome, digest, expected, text): %s", last_error());
+    CHECK(n_lane == n_kind && n_kind == n_outcome && n_outcome == n_digest && n_digest == n_expected
+          && n_expected == n_text, "the verify report's fields have %lld %lld %lld %lld %lld %lld rows",
+          (long long)n_lane, (long long)n_kind, (long long)n_outcome, (long long)n_digest, (long long)n_expected,
+          (long long)n_text);
+    r->n = n_lane;
+    return whole;
+}
+
+static void verify_report_free(verify_report *r) {
+    free(r->lane);
+    free(r->digest);
+    free(r->expected);
+    free(r->text);
+    free(r->kind);
+    free(r->outcome);
+}
+
+/* one lane run alone (flags 0 or TAMPER): its outcome and digest (65 bytes); 1 when the run answered one row */
+static int verify_one(int64_t lane, int64_t flags, int64_t *outcome, char *digest, char *text, size_t text_cap) {
+    int64_t result = 0;
+    *outcome = -1;
+    digest[0] = text[0] = '\0';
+    OK(mojolearn_verify_run(lane, flags, &result));
+    if (result == 0) return 0;
+    verify_report r;
+    int got = verify_report_read(result, &r) && r.n == 1;
+    CHECK(r.n == 1, "a one-lane verify run answered %lld rows", (long long)r.n);
+    if (got) {
+        *outcome = r.outcome[0];
+        strncpy(digest, verify_text_at(r.digest, r.digest_bytes, 0), 64);
+        digest[64] = '\0';
+        strncpy(text, verify_text_at(r.text, r.text_bytes, 0), text_cap - 1);
+        text[text_cap - 1] = '\0';
+    }
+    verify_report_free(&r);
+    OK(mojolearn_result_free(result));
+    return got;
+}
+
+static void verify_every_lane(void) {
+    int64_t count = mojolearn_verify_count();
+    CHECK(count > 0, "mojolearn_verify_count answered %lld lanes", (long long)count);
+    printf("capi_smoke: verify column device %lld vendor %lld mode %lld schema %lld\n", (long long)column_device,
+           (long long)column_vendor, (long long)column_mode, (long long)mojolearn_core_schema_hash());
+    int64_t result = 0;
+    OK(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0, &result));
+    if (result == 0) return;
+    verify_report r;
+    if (!verify_report_read(result, &r)) {
+        verify_report_free(&r);
+        OK(mojolearn_result_free(result));
+        return;
+    }
+    CHECK(r.n == count, "the verify report has %lld rows for %lld lanes", (long long)r.n, (long long)count);
+    int64_t tally[5] = {0, 0, 0, 0, 0};
+    for (int64_t i = 0; i < r.n; i++) {
+        const char *lane = verify_text_at(r.lane, r.lane_bytes, i);
+        const char *digest = verify_text_at(r.digest, r.digest_bytes, i);
+        const char *expected = verify_text_at(r.expected, r.expected_bytes, i);
+        const char *text = verify_text_at(r.text, r.text_bytes, i);
+        int64_t outcome = r.outcome[i];
+        if (outcome >= 0 && outcome < 5) tally[outcome]++;
+        /* the row's name and kind are the lane's (mojolearn_verify_name) */
+        char name[512];
+        int64_t length = 0, kind = -1;
+        OK(mojolearn_verify_name(i, name, (int64_t)sizeof name, &length, &kind));
+        CHECK(!strcmp(name, lane) && kind == r.kind[i], "report row %lld names %s (kind %lld), lane %lld is %s (kind "
+              "%lld)", (long long)i, lane, (long long)r.kind[i], (long long)i, name, (long long)kind);
+        printf("capi_smoke: verify lane %s kind %lld outcome %s digest %s expected %s\n", lane, (long long)r.kind[i],
+               verify_outcome_word(outcome), digest[0] ? digest : "-", expected[0] ? expected : "-");
+        CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "verify lane %s DIFFERS: digest %s, reference %s", lane,
+              digest, expected);
+        CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_REFUSED, "verify lane %s was refused: %s", lane, text);
+        if (outcome == MOJOLEARN_VERIFY_OUTCOME_MATCHED || outcome == MOJOLEARN_VERIFY_OUTCOME_OWED)
+            CHECK(is_hex64(digest, (int64_t)strlen(digest)), "verify lane %s: digest '%s' is not 64 hex digits", lane,
+                  digest);
+        if (outcome == MOJOLEARN_VERIFY_OUTCOME_MATCHED)
+            CHECK(!strcmp(digest, expected), "verify lane %s MATCHED with digest %s and reference %s", lane, digest,
+                  expected);
+        if (outcome == MOJOLEARN_VERIFY_OUTCOME_OWED)
+            CHECK(expected[0] == '\0', "verify lane %s OWED with a reference %s", lane, expected);
+        if (outcome == MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN)
+            CHECK(column_device == MOJOLEARN_DEVICE_CPU, "verify lane %s NOT_ON_COLUMN on a GPU column", lane);
+    }
+    printf("capi_smoke: verify %lld lanes: %lld matched, %lld differ, %lld owed, %lld refused, %lld not on this column\n",
+           (long long)r.n, (long long)tally[0], (long long)tally[1], (long long)tally[2], (long long)tally[3],
+           (long long)tally[4]);
+    /* the same bits alone: the first estimator lane and the last lane, each run by itself */
+    int64_t probes[2] = {0, r.n - 1};
+    for (int p = 0; p < 2 && r.n > 0; p++) {
+        int64_t i = probes[p], outcome = -1;
+        char digest[65], text[512];
+        if (verify_one(i, 0, &outcome, digest, text, sizeof text) && digest[0])
+            CHECK(!strcmp(digest, verify_text_at(r.digest, r.digest_bytes, i)),
+                  "verify lane %s alone gave %s, in the whole run %s", verify_text_at(r.lane, r.lane_bytes, i), digest,
+                  verify_text_at(r.digest, r.digest_bytes, i));
+    }
+    /* THE DIGEST OF A RESULT, on the report itself: 64 hex digits, the same twice */
+    char d1[65], d2[65];
+    int64_t l1 = 0, l2 = 0;
+    OK(mojolearn_result_digest(result, "verify.report", d1, 65, &l1));
+    OK(mojolearn_result_digest(result, "verify.report", d2, 65, &l2));
+    CHECK(l1 == 64 && is_hex64(d1, l1) && !strcmp(d1, d2), "mojolearn_result_digest of the report: '%s' then '%s'", d1,
+          d2);
+    REFUSED(mojolearn_result_digest(result, NULL, d1, 65, &l1), "mojolearn_result_digest with a NULL name");
+    verify_report_free(&r);
+    OK(mojolearn_result_free(result));
+    REFUSED(mojolearn_result_digest(result, "verify.report", d1, 65, &l1), "mojolearn_result_digest of a freed RESULT");
+}
+
+static void verify_tamper(void) {
+    int64_t lane = -1, outcome = -1;
+    char digest[65], text[512];
+    OK(mojolearn_verify_find(MOJOLEARN_EST_MINMAXSCALER, &lane));
+    if (lane < 0) return;
+    /* without the flag: not DIFFERS (MATCHED, or OWED before the references are recorded) */
+    if (verify_one(lane, 0, &outcome, digest, text, sizeof text))
+        CHECK(outcome == MOJOLEARN_VERIFY_OUTCOME_MATCHED || outcome == MOJOLEARN_VERIFY_OUTCOME_OWED,
+              "MinMaxScaler's lane without a tamper: %s (%s)", verify_outcome_word(outcome), text);
+    /* one ULP of X[0] (the column minimum -0.25 moves): DIFFERS */
+    if (verify_one(lane, MOJOLEARN_VERIFY_FLAG_TAMPER, &outcome, digest, text, sizeof text))
+        CHECK(outcome == MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "MinMaxScaler's lane with its X[0] one ULP away: %s (%s): the "
+              "verify cannot fail", verify_outcome_word(outcome), text);
+    printf("capi_smoke: verify tamper MinMaxScaler outcome %s\n", verify_outcome_word(outcome));
+}
+
+static void verify_refusals(void) {
+    int64_t lane = -1, result = 0, length = 0, kind = -1;
+    char name[64];
+    REFUSED(mojolearn_verify_find("NoSuchEstimatorOrFunction", &lane), "an unknown verify lane name");
+    CHECK(strstr(last_error(), "no lane named 'NoSuchEstimatorOrFunction'") != NULL, "unknown lane words: %s",
+          last_error());
+    REFUSED(mojolearn_verify_find(NULL, &lane), "a NULL verify lane name");
+    int64_t count = mojolearn_verify_count();
+    REFUSED(mojolearn_verify_name(count, name, (int64_t)sizeof name, &length, &kind), "a verify lane past the end");
+    REFUSED(mojolearn_verify_name(-1, name, (int64_t)sizeof name, &length, &kind), "a negative verify lane");
+    REFUSED(mojolearn_verify_run(count, 0, &result), "a verify run of a lane past the end");
+    REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 2, &result), "a verify run with an unknown flag");
+    REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0, NULL), "a verify run with a NULL result");
+    REFUSED(mojolearn_verify_coverage(NULL), "a coverage listing with a NULL result");
+    /* the length protocol: buf NULL asks the length */
+    length = -1;
+    OK(mojolearn_verify_name(0, NULL, 0, &length, NULL));
+    CHECK(length > 0, "mojolearn_verify_name(0) length %lld", (long long)length);
+}
+
+static void verify_coverage(void) {
+    int64_t result = 0;
+    OK(mojolearn_verify_coverage(&result));
+    if (result == 0) return;
+    int64_t n_name = 0, name_bytes = 0, n_why = 0, why_bytes = 0, n[5] = {0, 0, 0, 0, 0};
+    char *names = verify_text(result, "name", &n_name, &name_bytes);
+    char *whys = verify_text(result, "why", &n_why, &why_bytes);
+    int64_t *kind = verify_ints(result, "kind", &n[0]);
+    int64_t *has_lane = verify_ints(result, "lane", &n[1]);
+    int64_t *has_fixture = verify_ints(result, "fixture", &n[2]);
+    int64_t *has_digest = verify_ints(result, "digest", &n[3]);
+    int64_t *has_reference = verify_ints(result, "reference", &n[4]);
+    int whole = names && whys && kind && has_lane && has_fixture && has_digest && has_reference;
+    CHECK(whole, "the coverage listing lacks a field: %s", last_error());
+    CHECK(n_name == n_why && n_name == n[0] && n[0] == n[1] && n[1] == n[2] && n[2] == n[3] && n[3] == n[4],
+          "the coverage listing's fields differ in length");
+    CHECK(n_name == mojolearn_estimator_count() + mojolearn_function_count(), "the coverage listing has %lld rows, the "
+          "library %lld estimators and %lld functions", (long long)n_name, (long long)mojolearn_estimator_count(),
+          (long long)mojolearn_function_count());
+    if (whole) {
+        int64_t lanes = 0, fixtures = 0, digests = 0, references = 0, lanes_kind[2] = {0, 0};
+        for (int64_t i = 0; i < n_name; i++) {
+            lanes += has_lane[i];
+            fixtures += has_fixture[i];
+            digests += has_digest[i];
+            references += has_reference[i];
+            if (has_lane[i] && kind[i] >= 0 && kind[i] < 2) lanes_kind[kind[i]]++;
+            const char *why = verify_text_at(whys, why_bytes, i);
+            CHECK(has_lane[i] ? why[0] == '\0' : why[0] != '\0', "coverage row %s: lane %lld with reason '%s'",
+                  verify_text_at(names, name_bytes, i), (long long)has_lane[i], why);
+            if (!has_lane[i])
+                printf("capi_smoke: verify coverage no lane %s %s: %s\n", kind[i] ? "function" : "estimator",
+                       verify_text_at(names, name_bytes, i), why);
+        }
+        CHECK(lanes == mojolearn_verify_count(), "the coverage listing marks %lld lanes, the verify has %lld",
+              (long long)lanes, (long long)mojolearn_verify_count());
+        printf("capi_smoke: verify coverage %lld rows: %lld with a lane (%lld estimators, %lld functions), %lld with a "
+               "fixture, %lld with a digest, %lld with a reference\n", (long long)n_name, (long long)lanes,
+               (long long)lanes_kind[0], (long long)lanes_kind[1], (long long)fixtures, (long long)digests,
+               (long long)references);
+    }
+    free(names);
+    free(whys);
+    free(kind);
+    free(has_lane);
+    free(has_fixture);
+    free(has_digest);
+    free(has_reference);
+    OK(mojolearn_result_free(result));
+}
+
+static void smoke_verify(void) {
+    verify_refusals();
+    verify_coverage();
+    if (column_mode == MOJOLEARN_MODE_FAST) {
+        /* a fast library has no reference to verify against: the run is refused whole, in words */
+        int64_t result = 0;
+        REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0, &result), "a fast library's verify");
+        CHECK(strstr(last_error(), "verify exists in identical mode only") != NULL, "fast verify words: %s",
+              last_error());
+        return;
+    }
+    verify_every_lane();
+    verify_tamper();
+}
+
+#endif /* MOJOLEARN_SMOKE_VERIFY_H */

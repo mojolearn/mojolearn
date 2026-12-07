@@ -673,7 +673,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1107734241326795066
+comptime MOJO_API_SCHEMA_HASH = 377593211435772092
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -20411,13 +20411,13 @@ struct RandomStream(Movable):
             values.append(named_bool(endpoint.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 8, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def permutation(mut self, *, x: Optional[Int] = None) raises -> NamedOutputs:
+    def permutation(mut self, *, x_value: Optional[Int] = None) raises -> NamedOutputs:
         """`permutation` (the Python method permutation) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        if x:
+        if x_value:
             keys.append(String("x"))
-            values.append(named_int(x.value()))
+            values.append(named_int(x_value.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def state_dict(mut self) raises -> NamedOutputs:
@@ -21215,13 +21215,13 @@ struct CategoricalHMM(Movable):
         """This estimator over a state the core made and named CategoricalHMM (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths: Optional[List[Float64]] = None) raises:
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths_value: Optional[List[Float64]] = None) raises:
         """`fit`: X -> self."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
-        if lengths:
+        if lengths_value:
             fit_keys.append(String("lengths"))
-            fit_values.append(named_array(lengths.value(), 0))
+            fit_values.append(named_array(lengths_value.value(), 0))
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
     def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
@@ -21352,13 +21352,13 @@ struct GaussianHMM(Movable):
         """This estimator over a state the core made and named GaussianHMM (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths: Optional[List[Float64]] = None) raises:
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths_value: Optional[List[Float64]] = None) raises:
         """`fit`: X -> self."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
-        if lengths:
+        if lengths_value:
             fit_keys.append(String("lengths"))
-            fit_values.append(named_array(lengths.value(), 0))
+            fit_values.append(named_array(lengths_value.value(), 0))
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
     def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:

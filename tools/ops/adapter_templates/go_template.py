@@ -43,7 +43,9 @@ NAMES (one rule; a collision is refused by the generator, never resolved silentl
     (RandomForestClassifierFitFeatureImportances);
     a fitted attribute's accessor: Pascal(attribute) (cluster_centers_ -> ClusterCenters);
     a function: Pascal(module) + Pascal(name) (MetricsR2Score), its options + Pascal(param); its array arguments
-    lowerCamel(name), + "Arg" where that is a Go keyword or predeclared name;
+    (and a constructor's required parameters) lowerCamel(name), + "Arg" while that is a Go keyword, a predeclared
+    name, a name of the package or another argument of the wrapper (go_arg); a wrapper's own locals end in "_"
+    (arrays_, m_, err_), which no lowerCamel name does;
     a constant: Pascal(module) + Pascal(lower(NAME)) (astro.GM_EARTH -> AstroGmEarth).
 Every exported name is checked against the runtime's (RUNTIME_NAMES) and every other generated one; a method or
 an accessor whose name meets another of its type is left out and listed (rule zero: in words, never dropped).
@@ -156,6 +158,23 @@ def lower_camel(name):
     s = pascal(name)
     s = s[:1].lower() + s[1:]
     return s + "Arg" if s in GO_KEYWORDS or s in GO_PREDECLARED else s
+
+
+# lane ADAPTER-FIX (2026-12-06; the identity run's Go compile: functions_generated.go "no new variables on left side
+# of :=", train_test_split's parameter `arrays` met the wrapper's local `arrays`): THE ARGUMENT RULE. A generated
+# wrapper's LOCALS end in "_" (arrays_, m_, err_), a form lower_camel never gives (it joins letters and digits only),
+# so no manifest name can take one. A manifest name made an ARGUMENT (a function's array, a required constructor
+# parameter) is lower_camel of it, then "Arg" appended while it meets a Go keyword, a predeclared name, a name the
+# package declares (names.seen: the runtime's and every generated one, the wrapper's own data variable included), or
+# one of the wrapper's own fixed arguments (`fixed`: opts, a constructing fit's data); a name that starts with a digit
+# takes "arg" in front. The argument keeps the manifest's name where it can: train_test_split's stays `arrays`.
+def go_arg(name, names, fixed=()):
+    s = lower_camel(name)
+    if not s[:1].isalpha():
+        s = "arg" + pascal(name)
+    while s in GO_KEYWORDS or s in GO_PREDECLARED or s in names.seen or s in fixed:
+        s += "Arg"
+    return s
 
 
 def lower_first(name):
@@ -555,9 +574,10 @@ def keyword_input_funcs(names, prefix, owner, m):
     return out, made
 
 
-def positional(p, option):
-    """A required parameter as a positional argument of New<Estimator>: (formal, the option call that sends it)."""
-    arg = lower_camel(p["name"])
+def positional(p, option, names, fixed):
+    """A required parameter as a positional argument of New<Estimator>: (formal, the option call that sends it). Its
+    name follows the argument rule (go_arg: never a keyword, a predeclared or package name, or one of `fixed`)."""
+    arg = go_arg(p["name"], names, fixed)
     one = single_type(p)
     if one is None:
         return "%s Value" % arg, "%s(%s)" % (option, arg)
@@ -874,7 +894,8 @@ def estimator_go(names, e):
         args.append("data")
         fit_var = names.take(lc + "ConstructFitMethod", "estimator %s (its constructing fit)" % t)
     for p in required:
-        formal, send = positional(p, made[p["name"]])
+        # the argument rule (go_arg): never opts, the constructing fit's data or an argument named before it
+        formal, send = positional(p, made[p["name"]], names, {"opts", "data"} | {a.rstrip(".") for a in args})
         formals.append(formal)
         sends.append(send)
         name = formal.split(" ")[0]
@@ -891,17 +912,18 @@ def estimator_go(names, e):
         out.append("// %s makes a %s from the options given. The core checks them now, where the Python constructor "
                    "does, and at Fit the others, with the Python class's words (an *Error).%s" % (new, t, kwargs))
     out.append("func %s(%s) (*%s, error) {" % (new, ", ".join(formals + ["opts ...Option"]), t))
+    # the locals end in "_" (the argument rule, go_arg): a required parameter m or err is an argument of its own name
     if sends:
-        out.append("\tm, err := newModel(%s, append([]Option{%s}, opts...))" % (go_str(e["name"]), ", ".join(sends)))
+        out.append("\tm_, err_ := newModel(%s, append([]Option{%s}, opts...))" % (go_str(e["name"]), ", ".join(sends)))
     else:
-        out.append("\tm, err := newModel(%s, opts)" % go_str(e["name"]))
-    out.append("\tif err != nil {")
-    out.append("\t\treturn nil, err")
+        out.append("\tm_, err_ := newModel(%s, opts)" % go_str(e["name"]))
+    out.append("\tif err_ != nil {")
+    out.append("\t\treturn nil, err_")
     out.append("\t}")
     if construct_fit is not None:
-        out += ["\tif _, err := m.fit(%s, data, nil, nil); err != nil {" % fit_var, "\t\t_ = m.Close()",
-                "\t\treturn nil, err", "\t}"]
-    out.append("\treturn &%s{m}, nil" % t)
+        out += ["\tif _, err_ := m_.fit(%s, data, nil, nil); err_ != nil {" % fit_var, "\t\t_ = m_.Close()",
+                "\t\treturn nil, err_", "\t}"]
+    out.append("\treturn &%s{m_}, nil" % t)
     out.append("}")
     out.append("")
     if construct_fit is not None:
@@ -1088,7 +1110,8 @@ def function_go(names, f):
     formals, steps, docs, plain = [], [], [], True
     for name in order:
         a = arrays[name]
-        arg = lower_camel(name)
+        # the argument rule (go_arg): the local is arrays_, so train_test_split's `arrays` keeps its name
+        arg = go_arg(name, names, {"opts"} | {x.split(" ")[0] for x in formals})
         rank_word = a["rank"]
         if rank_word == [1, 2]:
             rank = "rank1or2"
@@ -1102,16 +1125,16 @@ def function_go(names, f):
         if a.get("list") and a.get("named"):
             plain = False
             formals.append("%s []NamedArray" % arg)
-            steps.append("\tarrays = appendNamed(arrays, %s, %s, %s)" % (go_str(name), arg, rank))
+            steps.append("\tarrays_ = appendNamed(arrays_, %s, %s, %s)" % (go_str(name), arg, rank))
             docs.append("%s (a named list: each item {Name, Array}, %s)" % (arg, dtypes))
         elif a.get("list"):
             plain = False
             formals.append("%s []Array" % arg)
-            steps.append("\tarrays = appendList(arrays, %s, %s, %s)" % (go_str(name), arg, rank))
+            steps.append("\tarrays_ = appendList(arrays_, %s, %s, %s)" % (go_str(name), arg, rank))
             docs.append("%s (a list of arrays, %s)" % (arg, dtypes))
         else:
             formals.append("%s Array" % arg)
-            steps.append("\tarrays = append(arrays, fnArray{%s, %s, %s})" % (go_str(name), arg, rank))
+            steps.append("\tarrays_ = append(arrays_, fnArray{%s, %s, %s})" % (go_str(name), arg, rank))
             docs.append("%s (%s%s%s)" % (arg, dtypes, sparse, ", nil: not given" if a.get("optional") else ""))
     args = [x.split(" ")[0] for x in formals]
     if len(set(args)) != len(args):
@@ -1134,11 +1157,11 @@ def function_go(names, f):
         out.append("\treturn %s.call(nil, opts)" % var)
     elif plain:
         out.append("\treturn %s.call([]fnArray{%s}, opts)" % (var, ", ".join(
-            s[len("\tarrays = append(arrays, fnArray"):-1] for s in steps)))
+            s[len("\tarrays_ = append(arrays_, fnArray"):-1] for s in steps)))
     else:
-        out.append("\tarrays := make([]fnArray, 0, %d)" % len(steps))
+        out.append("\tarrays_ := make([]fnArray, 0, %d)" % len(steps))
         out += steps
-        out.append("\treturn %s.call(arrays, opts)" % var)
+        out.append("\treturn %s.call(arrays_, opts)" % var)
     out.append("}")
     out.append("")
     return out + options, var
@@ -1158,7 +1181,98 @@ def functions_go(manifest, names):
             continue
         out += lines
         made[f["path"]] = var
+    out += verify_go(manifest, names)
     return "\n".join(out).rstrip("\n") + "\n", made
+
+
+def _go_field(name):
+    """A Go field name of a manifest column: "not_on_column" NotOnColumn."""
+    return "".join(part[:1].upper() + part[1:] for part in name.split("_"))
+
+
+def verify_go(manifest, names):
+    """ABI 12 (lane CORE-VERIFY): `Verify(tamper)` and `VerifyCoverage()`, from the manifest's "verify" tables: one call
+    each (go/mojolearn/runtime.go `verifyColumns`: the C call under adapterLock, the RESULT's fields read by name), one
+    struct row per lane, the outcome and kind codes as the manifest's words. Nothing is compared or hashed here.
+    [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise ValueError("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "[]string{%s}" % ", ".join(json.dumps(w) for w, _ in ordered)
+
+    out = ["// ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; runtime.go verifyColumns)", "",
+           "var verifyOutcomes = %s" % words(manifest["verify_outcomes"]),
+           "var verifyKinds = %s" % words(manifest["verify_kinds"]),
+           "", "const verifyTamper = %d" % manifest["verify_flags"]["tamper"], "",
+           "func verifyWord(words []string, code int64) string {",
+           "\tif code >= 0 && code < int64(len(words)) {",
+           "\t\treturn words[code]",
+           "\t}",
+           "\treturn \"unknown\"",
+           "}", ""]
+    for func, struct, fields, coverage, doc in (
+            ("Verify", "VerifyRow", manifest["verify_report"], False,
+             ["// Verify verifies this library's bits: every estimator and function lane of the core's verify runs on its",
+              "// small fixture, and the core compares its digest with the one reference recorded for the lane (the same",
+              "// on every device in identical mode). With tamper, each lane's first input word is changed by one unit in",
+              "// its last place first. One row per lane; Outcome is \"matched\", \"differs\", \"owed\", \"refused\" or",
+              "// \"not_on_column\"."]),
+            ("VerifyCoverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
+             ["// VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and",
+              "// function, whether it has a verify lane, a fixture, a digest and a recorded reference, and why it has",
+              "// no lane."])):
+        names.take(func, "the core verify (manifest \"verify\")")
+        names.take(struct, "the core verify (manifest \"verify\")")
+        out.append("// %s is one row of %s." % (struct, func))
+        out.append("type %s struct {" % struct)
+        for name, kind in fields:
+            gotype = "string" if kind == "text" or name in ("kind", "outcome") else ("bool" if coverage else "int64")
+            out.append("\t%s %s" % (_go_field(name), gotype))
+        out += ["}", ""]
+        out += doc
+        if coverage:
+            out += ["func %s() ([]%s, error) {" % (func, struct), "\tflags := int64(0)"]
+        else:
+            out += ["func %s(tamper bool) ([]%s, error) {" % (func, struct), "\tflags := int64(0)",
+                    "\tif tamper {", "\t\tflags = verifyTamper", "\t}"]
+        out += ["\tcols, err := verifyColumns(%s, flags, []string{%s})" % (
+                    "true" if coverage else "false", ", ".join(json.dumps(n) for n, _ in fields)),
+                "\tif err != nil {", "\t\treturn nil, err", "\t}"]
+        n_from = None
+        for k, (name, kind) in enumerate(fields):
+            var = "c%d" % k
+            if kind == "text":
+                out += ["\t%s, ok%d := cols[%s].(Labels)" % (var, k, json.dumps(name))]
+                if n_from is None:
+                    n_from = "len(%s)" % var
+            else:
+                out += ["\t%s, ok%d := cols[%s].(*Matrix[int64])" % (var, k, json.dumps(name))]
+                if n_from is None:
+                    n_from = "len(%s.Data)" % var
+            out += ["\tif !ok%d {" % k,
+                    "\t\treturn nil, newError(\"TypeError\", \"mojolearn: the verify field %s is not a %s field\")" % (
+                        name, kind),
+                    "\t}"]
+        out += ["\trows := make([]%s, %s)" % (struct, n_from or "0"), "\tfor i := range rows {"]
+        for k, (name, kind) in enumerate(fields):
+            var = "c%d" % k
+            if kind == "text":
+                value = "%s[i]" % var
+            elif name == "outcome":
+                value = "verifyWord(verifyOutcomes, %s.Data[i])" % var
+            elif name == "kind":
+                value = "verifyWord(verifyKinds, %s.Data[i])" % var
+            elif coverage:
+                value = "%s.Data[i] != 0" % var
+            else:
+                value = "%s.Data[i]" % var
+            out.append("\t\trows[i].%s = %s" % (_go_field(name), value))
+        out += ["\t}", "\treturn rows, nil", "}", ""]
+    return out
 
 
 # ---- constants ----------------------------------------------------------------------------------------------------

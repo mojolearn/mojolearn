@@ -1,7 +1,7 @@
 function out = build_mojolearn(varargin)
 %BUILD_MOJOLEARN  Build the Mojolearn MEX gateway (MATLAB: mex; GNU Octave: mkoctfile --mex).
 %
-%   build_mojolearn            builds +mojolearn/private/mojolearn_mex.<mexext> from private/mojolearn_mex.c
+%   build_mojolearn            builds +mojolearn/+internal/mojolearn_mex.<mexext> from private/mojolearn_mex.c
 %   build_mojolearn('-v')      the same, with the compiler's command lines shown
 %   path = build_mojolearn(...) the path of the built MEX file
 %
@@ -15,6 +15,10 @@ function out = build_mojolearn(varargin)
 %   core library without setting anything; the same environment variables, set when MATLAB starts, win over them,
 %   and MOJOLEARN_LIB_NAME (or mojolearn.Model.use) chooses a GPU column or the fast mode. The MEX opens the core
 %   library itself (dlopen) when the first model is made: it does not link against it.
+%
+%   The MEX goes into the subpackage +mojolearn/+internal, beside the generated helpers, and the runtime calls it by
+%   its full name (mojolearn.internal.mojolearn_mex): GNU Octave does not search +mojolearn/private from a classdef
+%   method of the package (MATLAB does), and a full name resolves in both.
 %
 %   Linux and macOS. The MEX uses the C Matrix API only (no C++ MEX API, no interleaved-complex API), so the same
 %   source builds under MATLAB and under Octave.
@@ -44,7 +48,7 @@ if ~exist(fullfile(libdir, ['libmojolearn_core' ext]), 'file')
 end
 
 src = fullfile(here, 'private', 'mojolearn_mex.c');
-outdir = fullfile(here, '+mojolearn', 'private');
+outdir = fullfile(here, '+mojolearn', '+internal');
 if ~exist(outdir, 'dir')
     mkdir(outdir);
 end

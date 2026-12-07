@@ -50,7 +50,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 419
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 1107734241326795066
+comptime FUNCTION_SCHEMA_HASH = 377593211435772092
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -55766,6 +55766,7 @@ def _layout_346() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("name"), 1, 1))
+    lay.process_state = True
     return lay^
 
 
@@ -55905,6 +55906,7 @@ def _layout_350() -> FunctionLayout:
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.process_state = True
     return lay^
 
 
@@ -55930,6 +55932,7 @@ def _layout_351() -> FunctionLayout:
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.process_state = True
     return lay^
 
 
