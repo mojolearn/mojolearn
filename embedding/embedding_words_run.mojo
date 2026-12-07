@@ -1120,9 +1120,11 @@ def embedding_backward_words_dev_released(
     dy_dev: Int,
     dw_dev: Int,
     plan: Int,
+    carry_dev: Int,
 ) raises:
     """`embedding_backward_dev_released` from the device words at `dy_dev` into the device words at `dw_dev` (a carried
-    gradient: cfg.accumulate, dW's own words continue the sum)."""
+    gradient: cfg.accumulate, the sum continues from dW's words; `carry_dev` != 0: the carried gradient's device
+    words, copied into dW first on the device, as the door's EMB_OP_TENSOR_COPY of a device `grad`)."""
     emb_refuse_ids_at(idsp, n_positions, cfg)
     var cells = cfg.vocab * cfg.width
     if cells <= 0:
@@ -1130,6 +1132,10 @@ def embedding_backward_words_dev_released(
     var ctx = neural_ctx[_NEURAL_CTX]()
     var ty = n_positions * cfg.width
     var r_dw = DeviceBuffer[DType.float32](ctx, f32_ptr(dw_dev), cells, owning=False)
+    if carry_dev != 0:
+        var r_carry = DeviceBuffer[DType.float32](ctx, f32_ptr(carry_dev), cells, owning=False)
+        ctx.enqueue_copy(dst_buf=r_dw, src_buf=r_carry)
+        _ = r_carry^
     # dY first, then the carried dW: the host refusals' order
     var r_dy: DeviceBuffer[DType.float32]
     if ty > 0:

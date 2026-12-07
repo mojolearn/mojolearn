@@ -98,6 +98,19 @@ from embedding.embedding_words_run import (
 )
 from embedding.checks.embedding_identical import emb_resolve_plan
 from core.hostptr import read_i32
+# lane nn-graph2: device tensors through C are session tensor ids (autograd/session_tensor_io.mojo)
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
+from sequence.ops import FP
+from sequence.exec import HostExec
+from sequence.exec_device import DeviceExec
+from sequence.ops_impl import moe_forward_core
+from sequence.moe_weights import moe_weights_ptrs
+from autograd.route_ops import moe_backward_io
+from autograd.session_tensor_io import (
+    session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new,
+    session_tensor_upload, session_tensor_ready,
+)
+from embedding.embedding_words_run import embedding_forward_words_dev_released, embedding_backward_words_dev_released
 
 # ---------------------------------------------------------------------------------------------------------------
 # kinds, method queries, words, blocks
@@ -124,6 +137,11 @@ comptime _M_Q_SET_WEIGHTS = 3
 comptime _E_Q_FORWARD = 0
 comptime _E_Q_BACKWARD = 1
 comptime _E_Q_SET_WEIGHTS = 2
+comptime _E_Q_TO_DEVICE = 3          # lane nn-graph2: to_device(a, session=)
+# MoEBlock's device-tensor methods (lane nn-graph2; core/schema/nn_graph_layers.json)
+comptime _M_Q_TO_DEVICE = 4
+comptime _M_Q_FORWARD_TENSOR = 5
+comptime _M_Q_BACKWARD_TENSOR = 6
 
 # NEW words. GCNConv: [0] 12, [1] in_channels, [2] out_channels, [3] improved, [4] add_self_loops, [5] normalize,
 # [6] bias, [7] [8] random_state's two 32-bit halves, [9] 1 when random_state is None, [10] cached.
@@ -1618,7 +1636,7 @@ def _moe_routing_sized(slot: _SlotP, t: Int):
         slot[].routing = List[Float32](length=max(t * k, 1), fill=0)
     slot[].m_t = t
     slot[].has_sel_i64 = False
-    slot[].routing_dev = False
+    _moe_routing_drop(slot)  # a host forward after a device one: the device routing tensors go (lane nn-graph2)
 
 
 def _moe_forward(slot: _SlotP, call: _CallP) raises:
@@ -1770,6 +1788,8 @@ def _moe_export(slot: _SlotP, call: _CallP) raises:
     var g = _moe_shape(slot[], 1)
     var dn = _moe_shape(slot[], 2)
     var t = slot[].m_t
+    if block >= _BLOCK_F0 + 3 and block <= _BLOCK_F0 + 5 and slot[].routing_dev:
+        _moe_routing_fetch(slot)  # lane nn-graph2: a device forward's routing read back on this read only
     if block >= _BLOCK_F0 + 3 and block <= _BLOCK_F0 + 5 and not slot[].has_routing:
         if not by_index:
             raise Error("AttributeError: MoEBlock: call forward first")
@@ -1940,17 +1960,22 @@ def _embedding_ids(slot: _SlotP, a: NnArray) raises -> Int:
 
 
 def _embedding_forward(slot: _SlotP, call: _CallP) raises:
-    """forward(ids, device=False): y = weight[ids], shape ids.shape + (d,)."""
-    if _value_truthy(call, 0):
-        raise Error("RuntimeError: mojolearn Embedding: device=True returns a device tensor, which the C library "
-            + "has no form for; use device=False")
+    """forward(ids, device=False, session=None): y = weight[ids], shape ids.shape + (d,). device=True (lane
+    nn-graph2): y is a new tensor of `session` (output 1, a tensor id), written in place, nothing downloaded."""
     var a = nn_array(call, 0)
     var ids = _embedding_ids(slot, a)
     var t = a.count
     var v = slot[].e_v
     var d = slot[].e_d
-    var y = nn_out_f32(call, 0, t * d, "forward")
     var wp = _F32P(unsafe_from_address=Int(slot[].table.unsafe_ptr()))
+    if _value_truthy(call, 0):
+        var dims = a.dims.copy()
+        dims.append(d)
+        var sess = session_address_of(_value_handle(call, 1), "Embedding.forward(device=True)")
+        nn_put_id(call, 1, "tensor", _embedding_forward_tensor(slot, sess, wp, ids, t, dims))
+        _ = slot[].table.unsafe_ptr()
+        return
+    var y = nn_out_f32(call, 0, t * d, "forward")
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var cfg = embedding_host_config(v, d, EMB_NO_PADDING_IDX, False)
         emb_refuse_shape(cfg, t)
@@ -1966,17 +1991,25 @@ def _embedding_forward(slot: _SlotP, call: _CallP) raises:
 
 def _embedding_backward(slot: _SlotP, call: _CallP) raises:
     """backward(ids, dy, grad=None): the dense (V, d) gradient; `grad` a carried accumulator (copied, not
-    modified)."""
+    modified). Lane nn-graph2: a DEVICE dy (`dy_tensor`, a tensor id of `session`) keeps the computation and the
+    result on the device: dW is a new tensor of the session (output 1), a carried `grad` (a device tensor or an
+    array) its starting words; a device `grad` with a host dy is read back first, as the door downloads it."""
     var a = nn_array(call, 0)
     var ids = _embedding_ids(slot, a)
     var t = a.count
     var v = slot[].e_v
     var d = slot[].e_d
+    var expected = a.dims.copy()
+    expected.append(d)
+    var dy_id = _value_id(call, 0)
+    var grad_id = _value_id(call, 1)
+    if dy_id != 0:
+        var sess = session_address_of(_value_handle(call, 2), "Embedding.backward of a device dy")
+        nn_put_id(call, 1, "tensor", _embedding_backward_tensor(slot, call, sess, ids, t, expected, dy_id, grad_id))
+        return
     var dya = nn_array(call, 1)
     if not dya.given():
         raise Error("TypeError: backward() missing required argument: 'dy'")
-    var expected = a.dims.copy()
-    expected.append(d)
     var same = len(dya.dims) == len(expected)
     if same:
         for k in range(len(expected)):  # small-loop(rank)
@@ -1985,14 +2018,27 @@ def _embedding_backward(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: mojolearn Embedding: dy has an unexpected shape")
     var dy = nn_real_to_f32(dya, slot[].dy_scratch, "dy", False)
     var ga = nn_array(call, 2)
-    var accumulate = ga.given()
+    var accumulate = ga.given() or grad_id != 0
     var dw = nn_out_f32(call, 0, v * d, "backward")
-    if accumulate:
+    if grad_id != 0:
+        # a device `grad` with a host dy: read back into dW (the door's OPTIMIZER_OPN_SEQDEV_HOST download)
+        var sess = session_address_of(_value_handle(call, 2), "Embedding.backward of a device grad")
+        _session_read(sess, grad_id, [v, d], dw.addr, "Embedding grad must have (V, D) on this layer's binding")
+    elif accumulate:
         var scratch = List[Float32]()
         var g = nn_real_to_f32(ga, scratch, "grad", False)
         if not (ga.rank == 2 and ga.dims[0] == v and ga.dims[1] == d):
             raise Error("ValueError: mojolearn Embedding: grad has an unexpected shape")
         unsafe_memcpy(dest=_F32P(unsafe_from_address=dw.addr), src=_F32P(unsafe_from_address=g), count=v * d)
+    _embedding_backward_run(slot, ids, t, dy, dw.addr, accumulate)
+    nn_out_finish(call, dw^, "backward", v, d)
+
+
+def _embedding_backward_run(slot: _SlotP, ids: Int, t: Int, dy: Int, dw_addr: Int, accumulate: Bool) raises:
+    """The column's backward body on host words: dy (t x d) folded into dW (V x d) at `dw_addr` (from its words when
+    `accumulate`)."""
+    var v = slot[].e_v
+    var d = slot[].e_d
     var plan = slot[].e_plan
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         # the host binding (bindings/_mojolearn_embedding_host.mojo `embedding_host_backward_words`): plan 'auto'
@@ -2004,16 +2050,15 @@ def _embedding_backward(slot: _SlotP, call: _CallP) raises:
         emb_refuse_ids(ids_list, cfg)
         refuse_nonfinite_at(String("dY"), _F32P(unsafe_from_address=dy), t * d)
         if accumulate:
-            refuse_nonfinite_at(String("the carried dW"), _F32P(unsafe_from_address=dw.addr), v * d)
-        embedding_host_backward_released(_F32P(unsafe_from_address=dw.addr), _F32P(unsafe_from_address=dy),
+            refuse_nonfinite_at(String("the carried dW"), _F32P(unsafe_from_address=dw_addr), v * d)
+        embedding_host_backward_released(_F32P(unsafe_from_address=dw_addr), _F32P(unsafe_from_address=dy),
                                          ids_list, t, cfg, host_plan, v * d)
     else:
         var resolved = emb_resolve_plan(plan, v, t)
         var cfg = emb_device_config(v, d, slot[].e_pad, accumulate)
         emb_refuse_shape(cfg, t)
-        embedding_backward_released(_F32P(unsafe_from_address=dy), _I32P(unsafe_from_address=ids), t, cfg, dw.addr,
+        embedding_backward_released(_F32P(unsafe_from_address=dy), _I32P(unsafe_from_address=ids), t, cfg, dw_addr,
                                     v * d <= 0, resolved)
-    nn_out_finish(call, dw^, "backward", v, d)
 
 
 def _embedding_set_weights(slot: _SlotP, call: _CallP) raises:
@@ -2052,6 +2097,392 @@ def _embedding_export(slot: _SlotP, call: _CallP) raises:
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# DEVICE TENSORS (lane nn-graph2, 2026-12-07): a device tensor through C is a tensor id of an ops.Session state
+# (autograd/session_tensor_io.mojo, the one mechanism of lane NN1). A method's `session` param is that Session (an
+# ESTIMATOR value), its tensor params are ids of that session, a tensor output is a new id of that session. The
+# layer reads and writes the session tensor's own words: nothing is downloaded or uploaded that the Python device
+# route does not move. Only the column's executor is instantiated (`comptime if MEMBER_ROUTE_COLUMN_HOST`): on the
+# CPU library a session's tensors are host words and the host bodies run on them in place.
+
+
+def _value_handle(call: _CallP, k: Int) -> Int:
+    """The state handle of final value k when it is an ESTIMATOR (a Session), else 0."""
+    if call[].values == 0 or k >= call[].value_count:
+        return 0
+    ref v = _VP(unsafe_from_address=call[].values)[k]
+    if v.kind != SCHEMA_VALUE_ESTIMATOR:
+        return 0
+    return Int(v.integer)
+
+
+def _value_id(call: _CallP, k: Int) -> Int:
+    """The tensor id of final value k (C52 "type": "tensor"), 0 when None or not given."""
+    if call[].values == 0 or k >= call[].value_count:
+        return 0
+    ref v = _VP(unsafe_from_address=call[].values)[k]
+    if v.kind == SCHEMA_VALUE_NONE:
+        return 0
+    return Int(v.integer)
+
+
+def nn_put_id(call: _CallP, k: Int, var name: String, id: Int) raises:
+    """A tensor id output (C55 kind "tensor"): into dst k (int64, or float64 as Python's int read as a double), else
+    a rank-0 int64 RESULT field `name` (autograd/session_op_admit.mojo `SessionSink.put_int`'s form)."""
+    if call[].dsts != 0 and k < call[].dst_count:
+        var at = _IP(unsafe_from_address=call[].dsts)[k]
+        if at != 0:
+            var dtype = (Int(_I64P(unsafe_from_address=call[].dst_dtypes)[k]) & MEMBER_DTYPE_MASK
+                         if call[].dst_dtypes != 0 else MEMBER_I64)
+            if dtype == MEMBER_I64:
+                _I64P(unsafe_from_address=at)[0] = Int64(id)
+                return
+            if dtype == MEMBER_F64:
+                _F64P(unsafe_from_address=at)[0] = Float64(id)
+                return
+            raise Error("TypeError: mojolearn core: the output " + name + " is an int64 (a tensor id); its dst dtype "
+                + "is MOJOLEARN_DTYPE_I64 or _F64")
+    if call[].result_sink == 0:
+        return
+    var data = List[UInt8](length=8, fill=0)
+    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(id)
+    var field = ResultArray(name^, MEMBER_I64, 0, 1, 0, data^)
+    _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
+
+
+def _count_of(dims: List[Int]) -> Int:
+    var n = 1
+    for k in range(len(dims)):  # small-loop(rank)
+        n *= dims[k]
+    return n
+
+
+def _session_read_on[E: Exec & Movable & Deinitable](sess: Int, h: Int, dims: List[Int], dst: Int,
+                                                     refusal: String) raises:
+    var s = session_at[E](sess)
+    if not _same_dims(session_tensor_dims[E](s, h), dims):
+        raise Error("ValueError: " + refusal)
+    var n = _count_of(dims)
+    var src = session_tensor_words[E](s, h, n, "the tensor")
+    s[].ex.download(FP(unsafe_from_address=dst), FP(unsafe_from_address=src), n)
+
+
+def _session_read(sess: Int, h: Int, dims: List[Int], dst: Int, refusal: String) raises:
+    """Tensor `h` of the session (extents `dims`, refused in `refusal` otherwise) read into the host words at `dst`:
+    only where the Python door downloads too (a device `grad` with a host dy, a routing attribute read)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _session_read_on[HostExec](sess, h, dims, dst, refusal)
+    else:
+        _session_read_on[DeviceExec](sess, h, dims, dst, refusal)
+
+
+def _to_device(slot: _SlotP, call: _CallP, what: String) raises:
+    """to_device(a, session=): array `a` as float32 (any real dtype cast, as the doors' `_float_owned` /
+    MoEBuffer) uploaded once into a new tensor of `session`; its id is output 0."""
+    var a = nn_array(call, 0)
+    if not a.given():
+        raise Error("TypeError: to_device() missing required argument: 'a'")
+    var addr = nn_real_to_f32(a, slot[].f32_scratch, "a", False)
+    var dims = a.dims.copy()
+    if len(dims) == 0:
+        dims.append(1)
+    var sess = session_address_of(_value_handle(call, 0), what)
+    var id: Int
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        id = session_tensor_upload[HostExec](session_at[HostExec](sess), addr, dims)
+    else:
+        id = session_tensor_upload[DeviceExec](session_at[DeviceExec](sess), addr, dims)
+    nn_put_id(call, 0, "tensor", id)
+
+
+def _embedding_forward_tensor(slot: _SlotP, sess: Int, wp: _F32P, ids: Int, t: Int, dims: List[Int]) raises -> Int:
+    """forward(ids, device=True): the gather into a new tensor of the session (the door's EMB_OP_FORWARD_DEV into a
+    new resident tensor), its id answered. A refusal frees the new tensor."""
+    var v = slot[].e_v
+    var d = slot[].e_d
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var s = session_at[HostExec](sess)
+        var cfg = embedding_host_config(v, d, EMB_NO_PADDING_IDX, False)
+        emb_refuse_shape(cfg, t)
+        var made = session_tensor_new[HostExec](s, dims)
+        try:
+            embedding_host_forward_released(wp, _I32P(unsafe_from_address=ids), t, cfg, made[1])
+        except error:
+            s[].free(made[0])
+            raise error^
+        return made[0]
+    else:
+        var s = session_at[DeviceExec](sess)
+        var cfg = emb_device_config(v, d, EMB_NO_PADDING_IDX, False)
+        emb_refuse_shape(cfg, t)
+        var made = session_tensor_new[DeviceExec](s, dims)
+        try:
+            session_tensor_ready[DeviceExec](s)
+            var token = _embedding_token(slot)
+            embedding_forward_words_dev_released(wp, _I32P(unsafe_from_address=ids), t, cfg, made[1], t * d <= 0,
+                                                 token, Int(wp))
+        except error:
+            s[].free(made[0])
+            raise error^
+        return made[0]
+
+
+def _embedding_backward_tensor_on[E: Exec & Movable & Deinitable](
+    slot: _SlotP, call: _CallP, sess: Int, ids: Int, t: Int, expected: List[Int], dy_id: Int, grad_id: Int,
+) raises -> Int:
+    var v = slot[].e_v
+    var d = slot[].e_d
+    var n = v * d
+    var s = session_at[E](sess)
+    if not _same_dims(session_tensor_dims[E](s, dy_id), expected):
+        raise Error("ValueError: Embedding dy must have ids.shape + (D,) on this layer's binding")
+    var dy = session_tensor_words[E](s, dy_id, t * d, "dy")
+    var carry = 0
+    if grad_id != 0:
+        if not _same_dims(session_tensor_dims[E](s, grad_id), [v, d]):
+            raise Error("ValueError: Embedding grad must have (V, D) on this layer's binding")
+        carry = session_tensor_words[E](s, grad_id, n, "grad")
+    var ga = nn_array(call, 2)
+    var accumulate = grad_id != 0 or ga.given()
+    var scratch = List[Float32]()
+    var g = 0
+    if grad_id == 0 and ga.given():
+        g = nn_real_to_f32(ga, scratch, "grad", False)
+        if not (ga.rank == 2 and ga.dims[0] == v and ga.dims[1] == d):
+            raise Error("ValueError: mojolearn Embedding: grad has an unexpected shape")
+    var made = session_tensor_new[E](s, [v, d])
+    try:
+        comptime if E.IS_DEVICE:
+            if g != 0:
+                s[].ex.upload(FP(unsafe_from_address=made[1]), FP(unsafe_from_address=g), n)
+            session_tensor_ready[E](s)
+            var resolved = emb_resolve_plan(slot[].e_plan, v, t)
+            var cfg = emb_device_config(v, d, slot[].e_pad, accumulate)
+            emb_refuse_shape(cfg, t)
+            embedding_backward_words_dev_released(_I32P(unsafe_from_address=ids), t, cfg, dy, made[1], resolved, carry)
+        else:
+            if carry != 0:
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=made[1]), src=_F32P(unsafe_from_address=carry), count=n)
+            elif g != 0:
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=made[1]), src=_F32P(unsafe_from_address=g), count=n)
+            _embedding_backward_run(slot, ids, t, dy, made[1], accumulate)
+    except error:
+        s[].free(made[0])
+        raise error^
+    _ = scratch^
+    return made[0]
+
+
+def _embedding_backward_tensor(slot: _SlotP, call: _CallP, sess: Int, ids: Int, t: Int, expected: List[Int],
+                               dy_id: Int, grad_id: Int) raises -> Int:
+    """backward(ids, dy=<device>, grad=None|<device>|array): the fold into a new (V, d) tensor of the session (the
+    door's `_backward` device branch: a device grad copied in on the device, a host grad uploaded once)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return _embedding_backward_tensor_on[HostExec](slot, call, sess, ids, t, expected, dy_id, grad_id)
+    else:
+        return _embedding_backward_tensor_on[DeviceExec](slot, call, sess, ids, t, expected, dy_id, grad_id)
+
+
+def _moe_routing_drop(slot: _SlotP):
+    """The previous device forward's routing tensors freed in their session (best effort: a closed or reset session
+    freed them already)."""
+    if not slot[].routing_dev:
+        return
+    slot[].routing_dev = False
+    try:
+        var sess = session_address_of(slot[].m_dev_session, "MoEBlock")
+        for j in range(len(slot[].m_dev_ids)):  # small-loop(the three routing tensors)
+            try:
+                comptime if MEMBER_ROUTE_COLUMN_HOST:
+                    session_at[HostExec](sess)[].free(slot[].m_dev_ids[j])
+                else:
+                    session_at[DeviceExec](sess)[].free(slot[].m_dev_ids[j])
+            except:
+                pass
+    except:
+        pass
+    slot[].m_dev_ids = List[Int]()
+    slot[].m_dev_session = 0
+
+
+def _moe_routing_fetch(slot: _SlotP) raises:
+    """A routing attribute read after a device forward: the three routing tensors read back into the state's lists
+    once (Python's attribute answers the device tensor; its host words are read here only when asked), then
+    dropped from the session."""
+    if not slot[].routing_dev:
+        return
+    var t = slot[].m_t
+    var e = slot[].m_e
+    var k = slot[].m_k
+    _sized(slot[].logits, t * e)
+    _sized(slot[].sel, t * k)
+    _sized(slot[].routing, t * k)
+    var sess = session_address_of(slot[].m_dev_session, "MoEBlock routing attributes")
+    _session_read(sess, slot[].m_dev_ids[0], [t, e], Int(slot[].logits.unsafe_ptr()), "MoEBlock: routing logits")
+    _session_read(sess, slot[].m_dev_ids[1], [t, k], Int(slot[].sel.unsafe_ptr()), "MoEBlock: routing picks")
+    _session_read(sess, slot[].m_dev_ids[2], [t, k], Int(slot[].routing.unsafe_ptr()), "MoEBlock: routing weights")
+    slot[].has_sel_i64 = False
+    _moe_routing_drop(slot)
+
+
+def _moe_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, sess: Int, handle: Int,
+                                                         x_id: Int) raises -> Int:
+    var s = session_at[E](sess)
+    var dims = session_tensor_dims[E](s, x_id)
+    var count = _count_of(dims)
+    var last = dims[len(dims) - 1] if len(dims) > 0 else 0
+    var t = _moe_tokens(slot, count, last)
+    var x = session_tensor_words[E](s, x_id, count, "x")
+    var e = slot[].m_e
+    var k = slot[].m_k
+    var wg = FP(unsafe_from_address=Int(slot[].router.unsafe_ptr()))
+    var gu = FP(unsafe_from_address=Int(slot[].gate_up.unsafe_ptr()))
+    var dn = FP(unsafe_from_address=Int(slot[].down.unsafe_ptr()))
+    comptime if E.IS_DEVICE:
+        var w = moe_weights_ptrs(_moe_weights(slot, XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word)))
+        wg = w[0]
+        gu = w[1]
+        dn = w[2]
+    _moe_routing_drop(slot)
+    var made = List[Int]()
+    try:
+        var y = session_tensor_new[E](s, dims)
+        made.append(y[0])
+        var logits = session_tensor_new[E](s, [t, e])
+        made.append(logits[0])
+        var sel = session_tensor_new[E](s, [t, k])
+        made.append(sel[0])
+        var w = session_tensor_new[E](s, [t, k])
+        made.append(w[0])
+        # the session's own executor: one queue with the tensors it made, no drain (session_tensor_io ORDER)
+        moe_forward_core(s[].ex, FP(unsafe_from_address=x), FP(unsafe_from_address=y[1]),
+                         FP(unsafe_from_address=logits[1]), FP(unsafe_from_address=sel[1]),
+                         FP(unsafe_from_address=w[1]), t, slot[].m_d, slot[].m_f, e, k, slot[].m_norm, wg, gu, dn)
+    except error:
+        for j in range(len(made)):  # small-loop(the four new tensors)
+            try:
+                s[].free(made[j])
+            except:
+                pass
+        raise error^
+    _ = slot[].router.unsafe_ptr()
+    _ = slot[].gate_up.unsafe_ptr()
+    _ = slot[].down.unsafe_ptr()
+    slot[].m_t = t
+    slot[].has_routing = True
+    slot[].has_sel_i64 = False
+    slot[].routing_dev = True
+    slot[].m_dev_session = handle
+    slot[].m_dev_ids = [made[1], made[2], made[3]]
+    return made[0]
+
+
+def _moe_forward_tensor(slot: _SlotP, call: _CallP) raises:
+    """forward(x) of a device x (`_run`'s resident branch, the door's SEQ_MOE_FORWARD_DEV_ALLOC): y and the routing
+    outputs are new tensors of the session, run on the session's executor by the entry's own launches
+    (sequence/ops_impl.mojo `moe_forward_core`, the body sequence/moe_dev.mojo runs): y's id is output 0, the
+    routing outputs stay on the device until an attribute is read."""
+    _moe_check(slot)
+    var x_id = _value_id(call, 0)
+    if x_id == 0:
+        raise Error("TypeError: forward() missing required argument: 'x'")
+    var handle = _value_handle(call, 1)
+    var sess = session_address_of(handle, "MoEBlock.forward of a device x")
+    var y: Int
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        y = _moe_forward_tensor_on[HostExec](slot, call, sess, handle, x_id)
+    else:
+        y = _moe_forward_tensor_on[DeviceExec](slot, call, sess, handle, x_id)
+    nn_put_id(call, 0, "y", y)
+
+
+def _moe_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _CallP, sess: Int, x_id: Int,
+                                                          dy_id: Int) raises -> Int:
+    var s = session_at[E](sess)
+    var dims = session_tensor_dims[E](s, x_id)
+    var count = _count_of(dims)
+    var last = dims[len(dims) - 1] if len(dims) > 0 else 0
+    var t = _moe_tokens(slot, count, last)
+    var x = session_tensor_words[E](s, x_id, count, "x")
+    var dy = 0
+    var temp = 0
+    if dy_id != 0:
+        if not _same_dims(session_tensor_dims[E](s, dy_id), dims):
+            raise Error("ValueError: MoEBlock: dy must have x's shape")
+        dy = session_tensor_words[E](s, dy_id, count, "dy")
+    else:
+        # a host dy beside a device x: uploaded once into a tensor of the session (the door's `_new` + put)
+        var da = nn_array(call, 0)
+        if not da.given():
+            raise Error("TypeError: backward() missing required argument: 'dy'")
+        if not _same_dims(da.dims, dims):
+            raise Error("ValueError: MoEBlock: dy must have x's shape")
+        var addr = nn_real_to_f32(da, slot[].dy_scratch, "sequence layer input", True)
+        temp = session_tensor_upload[E](s, addr, dims)
+        dy = session_tensor_words[E](s, temp, count, "dy")
+    var resident = List[Int]()
+    var ip: List[Int] = [t, slot[].m_d, slot[].m_f, slot[].m_e, slot[].m_k, slot[].m_norm]
+    comptime if E.IS_DEVICE:
+        var h = _moe_weights(slot, XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word))
+        var w = moe_weights_ptrs(h)
+        resident = [Int(w[0]), Int(w[1]), Int(w[2])]
+        ip.append(h)
+    _moe_routing_drop(slot)
+    _moe_routing_sized(slot, t)
+    var r = _moe_shape(slot[], 0)
+    var g = _moe_shape(slot[], 1)
+    var dn = _moe_shape(slot[], 2)
+    _sized(slot[].router_grad, r[0] * r[1])
+    _sized(slot[].gate_up_grad, g[0] * g[1])
+    _sized(slot[].down_grad, dn[0] * dn[1])
+    if len(slot[].y_scratch) != max(count, 1):
+        slot[].y_scratch = List[Float32](length=max(count, 1), fill=0)
+    var dx = session_tensor_new[E](s, dims)
+    try:
+        var addresses: List[Int] = [0, Int(slot[].router.unsafe_ptr()), Int(slot[].gate_up.unsafe_ptr()),
+            Int(slot[].down.unsafe_ptr()), 0, 0, Int(slot[].router_grad.unsafe_ptr()),
+            Int(slot[].gate_up_grad.unsafe_ptr()), Int(slot[].down_grad.unsafe_ptr()),
+            Int(slot[].y_scratch.unsafe_ptr()), Int(slot[].logits.unsafe_ptr()), Int(slot[].sel.unsafe_ptr()),
+            Int(slot[].routing.unsafe_ptr())]
+        var io: List[Int] = [x, dy, dx[1]]
+        _ = moe_backward_io(s[].ex, addresses, ip, resident, io)
+    except error:
+        try:
+            s[].free(dx[0])
+        except:
+            pass
+        if temp != 0:
+            try:
+                s[].free(temp)
+            except:
+                pass
+        raise error^
+    if temp != 0:
+        s[].free(temp)
+    slot[].has_routing = True
+    slot[].has_grad = True
+    return dx[0]
+
+
+def _moe_backward_tensor(slot: _SlotP, call: _CallP) raises:
+    """backward(x, dy) of a device x (the door's `_backward_resident`): x and a device dy read in place, dx a new
+    tensor of the session (output 0); the weight gradients and the routing outputs are the state's host lists, as
+    the door's host arrays. Run on the session's executor by the entry's tape step (autograd/route_ops.mojo
+    `moe_backward_io`, the body the device dispatch runs for resident x, dy and dx)."""
+    _moe_check(slot)
+    var x_id = _value_id(call, 0)
+    if x_id == 0:
+        raise Error("TypeError: backward() missing required argument: 'x'")
+    var dy_id = _value_id(call, 1)
+    var sess = session_address_of(_value_handle(call, 2), "MoEBlock.backward of a device x")
+    var dx: Int
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        dx = _moe_backward_tensor_on[HostExec](slot, call, sess, x_id, dy_id)
+    else:
+        dx = _moe_backward_tensor_on[DeviceExec](slot, call, sess, x_id, dy_id)
+    nn_put_id(call, 0, "dx", dx)
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # the entry
 
 
@@ -2073,6 +2504,8 @@ def _free(slot: _SlotP, call: _CallP):
             _res_free_all(slot, call[].route.entry)
         elif kind == NN_GRAPH_KIND_MOE:
             _moe_release(slot, XseqNeuralEntry(call[].route.entry.call, call[].route.entry.word))
+    if kind == NN_GRAPH_KIND_MOE:
+        _moe_routing_drop(slot)  # lane nn-graph2: a device forward's routing tensors, freed in their session
     if kind == NN_GRAPH_KIND_EMBEDDING:
         _embedding_drop(slot)
 
@@ -2109,6 +2542,12 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
             _moe_set(slot, call, True)
         elif q == _M_Q_SET_WEIGHTS:
             _moe_set(slot, call, False)
+        elif q == _M_Q_TO_DEVICE:
+            _to_device(slot, call, "MoEBlock.to_device")
+        elif q == _M_Q_FORWARD_TENSOR:
+            _moe_forward_tensor(slot, call)
+        elif q == _M_Q_BACKWARD_TENSOR:
+            _moe_backward_tensor(slot, call)
         else:
             raise Error("member ABI: MoEBlock has no method query " + String(q))
     else:
@@ -2118,6 +2557,8 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
             _embedding_backward(slot, call)
         elif q == _E_Q_SET_WEIGHTS:
             _embedding_set_weights(slot, call)
+        elif q == _E_Q_TO_DEVICE:
+            _to_device(slot, call, "Embedding.to_device")
         else:
             raise Error("member ABI: Embedding has no method query " + String(q))
 
