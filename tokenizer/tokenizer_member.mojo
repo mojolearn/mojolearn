@@ -20,10 +20,15 @@ CPython for (the UTF-8 decode with its error policy, repr, the identity dict) is
 Bits: unchanged (the same bodies on the same column; integer work only).
 
 KINDS (NEW word 0) AND NEW WORDS (core/schema/lm_tokenizer.json gives the same table):
-  0 BpeTokenizer            [1] form (0 a rank file, 2 encoder.json + vocab.bpe, -1 none given), [2] [3] the two
-                            paths' tails (count words -bytes; the UTF-8 bytes one a word after the 4 words)
+  0 BpeTokenizer            [1] form (0 a rank file, 1 token bytes, 2 encoder.json + vocab.bpe, -1 none given);
+                            forms 0 / 2: [2] [3] the two paths' tails (count words -bytes; the UTF-8 bytes one a word
+                            after the 4 words); form 1 (from_token_bytes, lane lm1b): [2] the token count n, [3] their
+                            byte count, from word 4 the n lengths then the bytes eight a word
+                            (tokenizer/tokenizer_bytes_schema.mojo)
   1 BpeVocabularyTrainer    [1] vocab_size, [2] min_frequency, [3] backend (0 'auto', 1 'mojo')
-  2 TrainedBpeVocabulary    made by BpeVocabularyTrainer.train only (its Python constructor's token list has no C value)
+  2 TrainedBpeVocabulary    made by train, or by name (lane lm1b, the BYTES value): [1] n, [2] the tokens' byte
+                            count, [3] the merge count m, [4] the stats' byte count; from word 5 the n lengths, the
+                            token bytes, m x (left, right, new), the stats' JSON bytes
   3 TokenizedCorpus         [1] [2] tokens_dir, vocabulary_path (tails after the 3 words)
   4 TokenBatches            [1] tokens_dir (tail after the 4 words), [2] batch, [3] length
 
@@ -52,18 +57,19 @@ ATTRIBUTES (MEMBER_BLOCK_SCALARS, float64, per kind; TEXT blocks MEMBER_U8 with 
   BpeTokenizer      SCALARS [n_vocab, eot_token]; vocabulary_source (TEXT), identity (TEXT, JSON)
   Trainer           SCALARS [vocab_size, min_frequency]
   Trained           SCALARS [n_tokens, n_ties_broken, n_merges]; identity (JSON), stats (JSON), tokens (U8, back to
-                    back) with token_lengths (I64), merges (I64 n x 3: left, right, new id)
+                    back) with token_lengths (I64), merges (I64 n x 3: left, right, new id); lane lm1b:
+                    n_ties_broken (I64 FAMILY+18) and tie_break (TEXT FAMILY+11) read from the stats a vocabulary made
+                    by name was given (Python's stats['n_ties_broken'] / ['tie_break'], KeyError when absent)
   TokenizedCorpus   SCALARS [n_vocab, tokens]; tokens_dir, vocabulary_path (TEXT), vocabulary, manifest (JSON)
   TokenBatches      SCALARS [batch, length, lo, hi, modulus, n_vocab]; dir, manifest_sha256, sha256 (TEXT),
                     vocabulary, manifest (JSON), ids_all (I32, the mapped token file)
 
-ADOPTION (a state output): a method or a function that makes a new object (train, tokenizer, batches, tokenizer_for)
-makes its slot here PENDING and answers its member handle; `tok_state_mint` (tokenizer/corpus_entry.mojo) makes it a
-C state by the C library's own construction by name (core/member_host_door.mojo `member_host_new_named`, so the
-state's plan and record are every named state's), the estimator's first text parameter holding the ADOPTION TOKEN
-(`tok_adopt_token`: a NUL byte, "lm1-adopt:", the handle), which NEW takes as "this pending slot" instead of a path.
-No C caller can give such a text (a C text ends at its first NUL), a token is taken once (the slot stops being pending)
-and a token naming anything else is refused. The adopted state's get_params answers the token for that parameter.
+ADOPTION (a state output): a method or a function that makes a new object (train, tokenizer, batches, tokenizer_for,
+prepare) makes its slot here PENDING and answers its member handle; `tok_state_mint` (tokenizer/corpus_entry.mojo)
+makes it a C state as every family's member-made state is (core/member_host_door.mojo `member_host_adopt`: no NEW, the
+record of the estimator), after `tok_member_adopt` takes the slot out of pending (once: a second adoption is refused),
+and gives the record the state's REAL parameters (lane lm1b: get_params and a clone answer what Python's object holds,
+never a placeholder).
 
 SECOND BINARY: compiled into the C library only; its store is a process slot by name, `MojolearnLmTokenizerStoreV1`: a
 second C library in the process has its own store and handles (a foreign handle is refused by the generation check).
@@ -106,6 +112,7 @@ from core.lm_corpus_prepare_run import (
     tokens_manifest_payload, tokens_manifest_range,
 )
 from core.lm_batch_run import LmBatchRequest, lm_batch_dims, lm_batch_run
+from core.cluster_member_words import member_words_byte_slots
 from tokenizer.encoding import GPT2_ENDOFTEXT, GPT2_PAT_STR, BpeTokenizer, string_bytes
 from tokenizer.impl.ranks import RankTable
 from tokenizer.impl.byte_unicode import codepoint_to_byte
@@ -141,7 +148,15 @@ comptime TOK_W_PATH_B = 3        # BpeTokenizer: the second path's count word
 comptime TOK_TOKENIZER_WORDS = 4
 comptime TOK_FORM_NONE = -1
 comptime TOK_FORM_RANKS = 0
+comptime TOK_FORM_TOKENS = 1    # lane lm1b: from_token_bytes (and a trained vocabulary's tokenizer): token bytes
 comptime TOK_FORM_FILES = 2
+comptime TOK_W_TOKEN_COUNT = 2   # BpeTokenizer form 1: the item count, their byte count; tails from word 4
+comptime TOK_W_TOKEN_BYTES = 3
+comptime TOK_W_TRAINED_COUNT = 1   # TrainedBpeVocabulary by name: n, token bytes, m merges, stats bytes; tails from 5
+comptime TOK_W_TRAINED_BYTES = 2
+comptime TOK_W_TRAINED_MERGES = 3
+comptime TOK_W_TRAINED_STATS = 4
+comptime TOK_TRAINED_WORDS = 5
 comptime TOK_W_VOCAB_SIZE = 1    # BpeVocabularyTrainer
 comptime TOK_W_MIN_FREQUENCY = 2
 comptime TOK_W_BACKEND = 3
@@ -207,7 +222,8 @@ comptime TOK_B_IDS_ALL = MEMBER_BLOCK_FAMILY + 14   # I32 1 x n: the mapped toke
 comptime TOK_B_BATCH = MEMBER_BLOCK_FAMILY + 15     # I32 rows x (length + 1): ids / prefetch
 comptime TOK_B_STEPS = MEMBER_BLOCK_FAMILY + 16     # I64 1 x k: prefetch's steps
 comptime TOK_B_RESULT_JSON = MEMBER_BLOCK_FAMILY + 17  # U8 JSON: describe / data_schedule
-comptime TOK_BLOCK_COUNT = 19                       # 18 family blocks and MEMBER_BLOCK_SCALARS (index 18)
+comptime TOK_B_TIES = MEMBER_BLOCK_FAMILY + 18      # I64 1 x 1: TrainedBpeVocabulary.n_ties_broken (lane lm1b)
+comptime TOK_BLOCK_COUNT = 20                       # 19 family blocks and MEMBER_BLOCK_SCALARS (index 19)
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_X_AS_GIVEN | MEMBER_Y_AS_GIVEN
 comptime _CHUNK = 256
@@ -252,11 +268,24 @@ struct TokSlot(Copyable, Movable, Defaultable):
     var source: String
     var sha: String
     var n_ranks: Int
+    # lane lm1b: how the BpeTokenizer was made (TOK_FORM_*: a rank file, token bytes, encoder.json + vocab.bpe), for
+    # the real parameters an adopted state answers (tokenizer/corpus_entry.mojo `tok_state_mint`)
+    var form: Int
     # BpeVocabularyTrainer / TrainedBpeVocabulary
     var vocab_size: Int
     var min_frequency: Int
     var backend: Int
     var trained: TrainedVocabulary
+    # lane lm1b: a TrainedBpeVocabulary made by name keeps its merges' new ids and its stats (JSON) as given (Python
+    # keeps the three lists / the dict it was given); a trained one has neither (`stats_given` False)
+    var merge_new: List[Int64]
+    var stats: List[UInt8]
+    var stats_given: Bool
+    # lane lm1b (prepare from a cache, Python's N174): the token file prepare mapped and hashed, its size and digest,
+    # which batches() takes instead of hashing it again (`tok_batches_slot`); "" none
+    var verified_file: String
+    var verified_size: Int
+    var verified_sha: String
     # TokenizedCorpus / TokenBatches
     var path_a: String
     var path_b: String
@@ -279,6 +308,7 @@ struct TokSlot(Copyable, Movable, Defaultable):
     var text_b: List[UInt8]
     var json: List[UInt8]
     var steps: List[Int64]
+    var ties: List[Int64]
     var merges: List[Int64]
     var tokens: List[UInt8]
     var token_lengths: List[Int64]
@@ -294,10 +324,17 @@ struct TokSlot(Copyable, Movable, Defaultable):
         self.source = String("")
         self.sha = String("")
         self.n_ranks = 0
+        self.form = TOK_FORM_NONE
         self.vocab_size = 0
         self.min_frequency = 0
         self.backend = 0
         self.trained = TrainedVocabulary()
+        self.merge_new = List[Int64]()
+        self.stats = List[UInt8]()
+        self.stats_given = False
+        self.verified_file = String("")
+        self.verified_size = 0
+        self.verified_sha = String("")
         self.path_a = String("")
         self.path_b = String("")
         self.manifest = List[UInt8]()
@@ -318,6 +355,7 @@ struct TokSlot(Copyable, Movable, Defaultable):
         self.text_b = List[UInt8]()
         self.json = List[UInt8]()
         self.steps = List[Int64]()
+        self.ties = List[Int64](length=1, fill=Int64(0))
         self.merges = List[Int64]()
         self.tokens = List[UInt8]()
         self.token_lengths = List[Int64]()
@@ -383,45 +421,17 @@ def _mint_pending(var slot_in: TokSlot) raises -> Int:
     return _mint(slot_in^)
 
 
-comptime TOK_ADOPT_PREFIX = "lm1-adopt:"
+# lane lm1b (2026-12-07): the ADOPTION TOKEN (a NUL byte, "lm1-adopt:" and the handle, given to a construction by
+# name as the first text parameter, `tok_adopt_token` / `_adoption` and NEW's adoption branch) is gone: a pending slot
+# is adopted as every family's member-made state is, by core/member_host_door.mojo `member_host_adopt` (no NEW), and
+# its record is given the state's REAL parameters (tokenizer/corpus_entry.mojo `tok_state_mint`), so get_params and a
+# clone never see a token. Code recoverable at d6a9a01ba5.
 
 
-def tok_adopt_token(handle: Int) -> String:
-    """THE ADOPTION TOKEN of a pending slot: a NUL byte, "lm1-adopt:" and the member handle's digits. A text value no C
-    caller can give (every C text ends at its first NUL), so only the core's own construction by name reaches the
-    adoption form of NEW (module note "ADOPTION")."""
-    var raw = List[UInt8]()
-    raw.append(UInt8(0))
-    var tail = String(TOK_ADOPT_PREFIX) + String(handle)
-    var view = tail.as_bytes()
-    for i in range(len(view)):  # small-loop(the token's bytes)
-        raw.append(view[i])
-    var token = String(StringSlice(unsafe_from_utf8=Span(raw)))
-    _ = len(raw)
-    return token^
-
-
-def _adoption(text: String) -> Int:
-    """The member handle an adoption token names, 0 for any other text."""
-    var view = text.as_bytes()
-    var prefix = String(TOK_ADOPT_PREFIX).as_bytes()
-    if len(view) < 2 + len(prefix) or Int(view[0]) != 0:
-        return 0
-    for i in range(len(prefix)):  # small-loop(the prefix's bytes)
-        if view[1 + i] != prefix[i]:
-            return 0
-    var handle = 0
-    for i in range(1 + len(prefix), len(view)):  # small-loop(the handle's digits)
-        var d = Int(view[i]) - 48
-        if d < 0 or d > 9:
-            return 0
-        handle = handle * 10 + d
-    return handle
-
-
-def _adopt_pending(handle: Int, kind: Int) raises -> Int:
-    """NEW's adoption form: the pending slot of `handle`, of `kind`, made a state (no longer pending), its handle. A
-    token that names no pending slot of that kind is refused (never a second adoption of one slot)."""
+def tok_member_adopt(handle: Int, kind: Int) raises -> Int:
+    """THE ADOPTION of a pending slot (module note "ADOPTION"): the pending slot of `handle`, of `kind`, made a state
+    (no longer pending); its slot address, for the adopter to read the state's real parameters. A handle that names no
+    pending slot of that kind is refused (never a second adoption of one slot). Once per state output."""
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
@@ -434,7 +444,7 @@ def _adopt_pending(handle: Int, kind: Int) raises -> Int:
                 or slot[].generation != handle // _INDEX_SPAN):
             raise Error("RuntimeError: mojolearn core: an LM_TOKENIZER adoption names no pending state")
         slot[].pending = False
-        return handle
+        return Int(slot)
     finally:
         shared_slot_unlock(lock)
 
@@ -682,22 +692,33 @@ def tok_tokenizer_from_ranks(path_given: String) raises -> TokSlot:
     _ = probe
     var handle = BpeHandle()
     bpe_handle_load(handle, source)
-    return _adopt(handle^, source)
+    var slot = _adopt(handle^, source)
+    slot.form = TOK_FORM_RANKS
+    return slot^
+
+
+def tok_tokenizer_from_tokens(arena: List[UInt8], lengths: List[Int]) raises -> TokSlot:
+    """BpeTokenizer.from_token_bytes(tokens) (`_bpe_tokens` :841-851; lane lm1b: served through the BYTES value):
+    the tokens in rank order, `table_from_tokens` (its refusals: an empty or repeated token, a missing single byte),
+    source '<token bytes>'. Once per tokenizer made."""
+    var table = table_from_tokens(arena, lengths)
+    var slot = _adopt(_handle_from_table(table^), String("<token bytes>"))
+    slot.form = TOK_FORM_TOKENS
+    return slot^
 
 
 def tok_tokenizer_from_trained(trained: TrainedVocabulary) raises -> TokSlot:
-    """TrainedBpeVocabulary.tokenizer() (`_bpe_tokens` over the trained tokens, :841-851): the tokens in rank order,
-    `table_from_tokens` (its refusals), source '<token bytes>'."""
-    var arena = List[UInt8](capacity=len(trained.arena))
+    """TrainedBpeVocabulary.tokenizer() (`_bpe_tokens` over the trained tokens): the tokens in rank order, as
+    from_token_bytes takes them (the same copy as before lane lm1b: one pass over the vocabulary's bytes)."""
     var lengths = List[Int](capacity=trained.n_tokens())
+    var arena = List[UInt8](capacity=len(trained.arena))
     for id in range(trained.n_tokens()):  # driver-loop: over vocabulary entries, once per tokenizer made
         var at = trained.offset[id]
         var m = trained.length[id]
         lengths.append(m)
         for i in range(m):  # small-loop(the bytes of one token)
             arena.append(trained.arena[at + i])
-    var table = table_from_tokens(arena, lengths)
-    return _adopt(_handle_from_table(table^), String("<token bytes>"))
+    return tok_tokenizer_from_tokens(arena, lengths)
 
 
 def _json_value_repr(doc: JsonDoc, node: Int) raises -> String:
@@ -799,7 +820,9 @@ def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises
     # the merge file's bytes as the door reads them (Mojo's `open(path, "r").read()`: no newline translation)
     spelled_merges_text(table, _read_file(merge_file), inv, True, chk)
     check_loose(table, chk, False)
-    return _adopt(_handle_from_table(table^), path + " + " + merge_file)
+    var slot = _adopt(_handle_from_table(table^), path + " + " + merge_file)
+    slot.form = TOK_FORM_FILES
+    return slot^
 
 
 def _encode(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
@@ -1047,7 +1070,12 @@ def _trained_identity(slot: _SlotPtr) raises:
 
 def _trained_stats(slot: _SlotPtr) raises:
     """stats (`_trained_finish` :1121-1130): n_tokens, n_merges, n_groups, n_ties_broken, tie_break, vocab_size,
-    min_frequency, backend 'mojo', in that key order (JSON)."""
+    min_frequency, backend 'mojo', in that key order (JSON); a vocabulary made by name answers the dict it was given
+    (lane lm1b)."""
+    if slot[].stats_given:
+        slot[].text_b = slot[].stats.copy()
+        slot[].text_b.append(UInt8(0))
+        return
     var out = List[UInt8]()
     out.append(UInt8(123))
     _jint(out, True, "n_tokens", slot[].trained.n_tokens())
@@ -1063,6 +1091,41 @@ def _trained_stats(slot: _SlotPtr) raises:
     slot[].text_b = out^
 
 
+def _given_stat(slot: _SlotPtr, key: String, mut doc: JsonDoc) raises -> Int:
+    """The node of `key` in the stats a vocabulary made by name was given (Python's `stats[key]`: KeyError when the
+    dict has none). Once per attribute read."""
+    var raw = slot[].stats.copy()
+    var root = json_parse(doc, raw)
+    var node = json_member(doc, root, key)
+    if node < 0:
+        raise Error("KeyError: " + py_str_repr(key))
+    return node
+
+
+def _trained_ties(slot: _SlotPtr) raises -> Int:
+    """n_ties_broken (`trained_fact` :2123): the trainer's count, or `_int(stats['n_ties_broken'])` of a vocabulary
+    made by name (lane lm1b)."""
+    if not slot[].stats_given:
+        return slot[].trained.n_ties_broken
+    var doc = JsonDoc()
+    var node = _given_stat(slot, "n_ties_broken", doc)
+    if json_kind(doc, node) != JSON_NUMBER or not _integral_token(doc.text[node]):
+        raise Error("TypeError: tokenizer n_ties_broken requires an exact int; Python scalar callbacks are unsupported")
+    return json_number_int(doc, node)
+
+
+def _trained_tie_break(slot: _SlotPtr) raises -> String:
+    """tie_break (`trained_fact` :2121-2122): the trainer's rule, or `_str(stats['tie_break'])` of a vocabulary made by
+    name (lane lm1b)."""
+    if not slot[].stats_given:
+        return String(_TIE_BREAK)
+    var doc = JsonDoc()
+    var node = _given_stat(slot, "tie_break", doc)
+    if json_kind(doc, node) != 4:  # JSON_STRING
+        raise Error("TypeError: tokenizer tie_break requires an exact str")
+    return json_string(doc, node)
+
+
 def _trained_tables(slot: _SlotPtr):
     """tokens (rank order, back to back), their lengths, merges (left, right, 256 + i): `_trained_finish`'s lists."""
     ref v = slot[].trained
@@ -1074,10 +1137,11 @@ def _trained_tables(slot: _SlotPtr):
             slot[].tokens.append(v.arena[at + i])
         slot[].token_lengths.append(Int64(v.length[id]))
     slot[].merges.clear()
+    var given = len(slot[].merge_new) == v.n_merges()  # a vocabulary made by name: the new ids it was given
     for k in range(v.n_merges()):  # driver-loop: over the merges, once per read
         slot[].merges.append(Int64(v.merge_left[k]))
         slot[].merges.append(Int64(v.merge_right[k]))
-        slot[].merges.append(Int64(256 + k))
+        slot[].merges.append(slot[].merge_new[k] if given else Int64(256 + k))
 
 
 # ---------------------------------------------------------------- JSON text helpers (the records Python returns as dicts)
@@ -1433,20 +1497,16 @@ def _new(call: _CallPtr) raises:
         raise Error("member ABI: an LM_TOKENIZER member takes its NEW words")
     var w = _Words(call[].params, call[].param_count)
     var kind = Int(w.word(TOK_W_KIND, -1.0))
-    # ADOPTION (module note): the first text word of every kind but the trainer may hold an adoption token
-    var first_word = TOK_W_PATH_A if kind == TOK_KIND_TOKENIZER else 1
-    var first_tail = (TOK_TOKENIZER_WORDS if kind == TOK_KIND_TOKENIZER else (
-        TOK_CORPUS_WORDS if kind == TOK_KIND_CORPUS else (TOK_BATCHES_WORDS if kind == TOK_KIND_BATCHES else 2)))
-    if kind != TOK_KIND_TRAINER:
-        var n0 = w.text_len(first_word)
-        if n0 > 1 and Int(w.word(first_tail, 1.0)) == 0:
-            var adopted = _adoption(w.text_at(first_tail, n0))
-            if adopted == 0:
-                raise Error("RuntimeError: mojolearn core: an LM_TOKENIZER adoption names no pending state")
-            call[].state = _adopt_pending(adopted, kind)
-            return
     if kind == TOK_KIND_TOKENIZER:
         var form = Int(w.word(TOK_W_FORM, -1.0))
+        if form == TOK_FORM_TOKENS:
+            # BpeTokenizer.from_token_bytes(tokens) (lane lm1b; tokenizer/tokenizer_bytes_schema.mojo packed them)
+            var arena = List[UInt8]()
+            var lengths = List[Int]()
+            _ = _token_tails(w, TOK_TOKENIZER_WORDS, Int(w.word(TOK_W_TOKEN_COUNT, -1.0)),
+                             Int(w.word(TOK_W_TOKEN_BYTES, -1.0)), arena, lengths)
+            call[].state = _mint(tok_tokenizer_from_tokens(arena, lengths))
+            return
         var na = w.text_len(TOK_W_PATH_A)
         var nb = w.text_len(TOK_W_PATH_B)
         if form == TOK_FORM_NONE or na == 0:
@@ -1482,9 +1542,60 @@ def _new(call: _CallPtr) raises:
                                               Int(w.word(TOK_W_BATCHES_LENGTH, 0.0))))
         return
     if kind == TOK_KIND_TRAINED:
-        raise Error("TypeError: mojolearn core C API: TrainedBpeVocabulary(tokens, merges, stats) is not made by name: "
-            + "a list of byte strings holding the NUL byte has no C value; BpeVocabularyTrainer.train makes it")
+        # TrainedBpeVocabulary(tokens, merges, stats) (lane lm1b: `_trained_init` :1065-1073 through the BYTES value;
+        # tokenizer/tokenizer_bytes_schema.mojo `tok_trained_hook` checked and packed the three in the door's order)
+        var n = Int(w.word(TOK_W_TRAINED_COUNT, -1.0))
+        var m = Int(w.word(TOK_W_TRAINED_MERGES, -1.0))
+        var stats_count = Int(w.word(TOK_W_TRAINED_STATS, -1.0))
+        var vocab = TrainedVocabulary()
+        var arena = List[UInt8]()
+        var lengths = List[Int]()
+        var at = _token_tails(w, TOK_TRAINED_WORDS, n, Int(w.word(TOK_W_TRAINED_BYTES, -1.0)), arena, lengths)
+        vocab.arena = arena^
+        vocab.length = lengths^
+        if m < 0 or stats_count < 0 or at + 3 * m + member_words_byte_slots(stats_count) > w.count:
+            raise Error("member ABI: an LM_TOKENIZER TrainedBpeVocabulary's words are short")
+        var p = _F64P(unsafe_from_address=w.address)
+        var news = List[Int64](capacity=m)
+        vocab.merge_left.reserve(m)
+        vocab.merge_right.reserve(m)
+        for k in range(m):  # driver-loop: over the merges, once per construction
+            vocab.merge_left.append(Int(p[at + 3 * k]))
+            vocab.merge_right.append(Int(p[at + 3 * k + 1]))
+            news.append(Int64(Int(p[at + 3 * k + 2])))
+        at += 3 * m
+        trained_vocab_settle(vocab, n, m)
+        var slot = _trained_slot(vocab^, 0, 0)
+        slot.merge_new = news^
+        slot.stats = List[UInt8](length=stats_count, fill=UInt8(0))
+        if stats_count > 0:
+            unsafe_memcpy(dest=slot.stats.unsafe_ptr(), src=_U8P(unsafe_from_address=w.address + 8 * at),
+                          count=stats_count)
+        slot.stats_given = True
+        call[].state = _mint(slot^)
+        return
     raise Error("member ABI: unknown LM_TOKENIZER member kind " + String(kind))
+
+
+def _token_tails(w: _Words, first: Int, n: Int, total: Int, mut arena: List[UInt8], mut lengths: List[Int]) raises -> Int:
+    """A token list packed by tokenizer/tokenizer_bytes_schema.mojo from word `first`: its `n` lengths (one word each),
+    then its `total` bytes eight a word, into `lengths` and `arena` (one copy of the bytes); the word after them. Once
+    per construction."""
+    if n < 0 or total < 0 or first + n + member_words_byte_slots(total) > w.count:
+        raise Error("member ABI: an LM_TOKENIZER call's token words are short")
+    var p = _F64P(unsafe_from_address=w.address)
+    lengths.reserve(n)
+    var summed = 0
+    for k in range(n):  # driver-loop: over vocabulary entries (their lengths, once per construction)
+        var size = Int(p[first + k])
+        lengths.append(size)
+        summed += size
+    if summed != total:
+        raise Error("member ABI: an LM_TOKENIZER call's token lengths do not sum to its bytes")
+    arena.resize(total, UInt8(0))
+    if total > 0:
+        unsafe_memcpy(dest=arena.unsafe_ptr(), src=_U8P(unsafe_from_address=w.address + 8 * (first + n)), count=total)
+    return first + n + member_words_byte_slots(total)
 
 
 def tok_member_pending(var slot: TokSlot) raises -> Int:
@@ -1535,6 +1646,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             _text_bytes(slot[].text_b, slot[].path_b, True)
         elif kind == TOK_KIND_BATCHES:
             _text_bytes(slot[].text_b, slot[].manifest_sha, True)
+        elif kind == TOK_KIND_TRAINED:
+            _text_bytes(slot[].text_b, _trained_tie_break(slot), True)  # tie_break (lane lm1b)
         else:
             raise Error("member ABI: a " + tok_kind_name(kind) + " member has no block " + String(block))
         call[].dst = _text_view(slot[].text_b)
@@ -1581,6 +1694,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].ids.unsafe_ptr()), rows, width, MEMBER_I32)
     elif block == TOK_B_STEPS:
         call[].dst = MemberMatrix(Int(slot[].steps.unsafe_ptr()), 1, len(slot[].steps), MEMBER_I64)
+    elif block == TOK_B_TIES:
+        if kind != TOK_KIND_TRAINED:
+            raise Error("member ABI: a " + tok_kind_name(kind) + " member has no block " + String(block))
+        slot[].ties[0] = Int64(_trained_ties(slot))
+        call[].dst = MemberMatrix(Int(slot[].ties.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif block == MEMBER_BLOCK_SCALARS:
         _scalars(slot)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
