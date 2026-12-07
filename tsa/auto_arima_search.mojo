@@ -662,8 +662,8 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
                 elif written != trials * count:
                     raise Error("RuntimeError: AutoARIMA: incomplete grouped likelihood output")
                 else:
-                    if has_block:
-                        block.ll = ll.copy()
+                    # the block takes these likelihoods by move once the fold below has read them (care-series:
+                    # was a copy of every candidate's row here)
                     grouped = ll^
                     has_grouped = True
         if not chosen:
@@ -713,6 +713,8 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
             group.local = members[t].copy()
             found.groups.append(group^)
         if has_block:
+            # has_block holds only with the grouped likelihoods (the plain grouped branch), read above by address
+            block.ll = grouped^
             found.blocks.append(block^)
     return found^
 
