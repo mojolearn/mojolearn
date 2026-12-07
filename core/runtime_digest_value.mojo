@@ -39,7 +39,7 @@ from std.collections import Dict
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_unicode, archive_contiguous_strides
 from core.fitted_digest import fitted_digest_hex
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32
 from core.member_schema_text import schema_parse_float
 
 comptime DIGEST_NODE_NONE = 0
@@ -335,12 +335,25 @@ def _array_member(name: String, items: DigestItems, k: Int) raises -> NativeArch
     elif code == MEMBER_U8:
         word = String("|u1")
         width = 1
+    elif code == MEMBER_I8:
+        # audit-misc: Python's archive member takes int8 and uint32 arrays as "<i1" / "<u4" (only "<u1" is renamed
+        # "|u1": bindings/archive_npz_door.mojo `_npz_buffer`); they were refused here
+        word = String("<i1")
+        width = 1
+    elif code == MEMBER_U32:
+        word = String("<u4")
+        width = 4
     else:
         raise Error("TypeError: digest(): an array of dtype code " + String(code) + " has no digest word")
     var count = 1
     for a in range(len(items.shape[k])):  # small-loop(the item's axes)
         count *= items.shape[k][a]
     var shape = items.shape[k].copy()
+    if len(shape) == 0:
+        # a 0-d array (a numpy scalar) is shape (1,) in the digest's C-order description, as Python's
+        # (bindings/classical_archive_door.mojo `_archive_unpack_member` :316-317; `_npz_buffer` keeps it under
+        # c_order) (audit-misc: misc-b2's doubt; it hashed shape ())
+        shape.append(1)
     var strides = archive_contiguous_strides(shape, width, False)
     return NativeArchiveMember(name, word, shape^, strides^, items.address[k] if count > 0 else 0, count * width,
                                width, List[UInt8]())
