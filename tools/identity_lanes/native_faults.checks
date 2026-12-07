@@ -737,12 +737,24 @@ checks/native_tests/lm1_tokenizer_check.mojo	transformer/sabotage/lm1b_vocab_mer
 # ---- lane misc-a (2026-12-07): the pure steps of the cross-validation tools' and host model functions' entries
 # misca-group-order-inverse: core/msel_group_order.mojo:55 msel_group_order writes each row's position reversed
 # (both columns: host code); permutation_test_score with groups (its permuted targets' within-group draws read it).
-# C smoke: none (a tool case needs an estimator state: misc-a-RESULT.md WIRING W-VERIFY-1)
+# C smoke: none (the core verify lane of permutation_test_score gives no groups; lane misc-a2)
 checks/native_tests/misca_check.mojo	core/sabotage/misca_group_order_inverse.patch
 # misca-host-file-first-byte: core/host_file_read.mojo:15 host_file_bytes drops the file's first byte (both columns);
 # host_model, host_predict, host_predict_proba (a saved model's ZIP then fails to parse).
 # C smoke: function_conformance_misca.json's host cases are refusals of a missing file (not caught there)
 checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.patch
+# misca-learning-units (lane misc-a2): core/msel_cv_units.mojo:58 msel_size_major takes one row fewer per unit (both
+# columns: host code); learning_curve. Caught by test_learning_units_are_size_major_prefixes. C smoke / core verify:
+# learning_curve's verify lane (core/schema/functions/model_selection_cv.json, train_sizes [2, 3]) moves its digest
+checks/native_tests/misca_check.mojo	core/sabotage/misca_learning_units.patch
+# misca2-conformal-scores (lane misc-a2): core/conformal_member.mojo:792 `_scr_interval` hands the interval request one
+# conformity score fewer (both columns: the request's m); SplitConformalRegressor.predict_interval. Caught by
+# test_scr_intervals_are_the_score_order_statistics. Core verify: SplitConformalRegressor's lane (the intervals' digest)
+checks/native_tests/conformal_member_check.mojo	core/sabotage/misca2_conformal_scores.patch
+# misca2-explain-scales (lane misc-a2): core/explain_member.mojo:346 `_flat_forest` weighs each tree 1 / (n_trees + 1)
+# (both columns: the prepare's scales); TreeExplainer over a forest. Caught by
+# test_tree_shap_values_add_up_to_the_prediction (additivity). Core verify: TreeExplainer's lane (the values' digest)
+checks/native_tests/explain_member_check.mojo	core/sabotage/misca2_explain_scales.patch
 # ---- lane LM2 (2026-12-07): the LM_BYTE family (SmallByteLanguageModelTrainer / LanguageModelTrainer,
 # LanguageModelInference, ByteLanguageModelConfig / LanguageModelConfig) served through C
 # lm2-config-text-lr: training/byte_lm_checkpoint_codec.mojo:568 byte_config_text writes the state's lr doubled (both

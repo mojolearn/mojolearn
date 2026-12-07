@@ -4,16 +4,14 @@ docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6): its kind 3, ImportedTreeModel (xtrees/i
 own column, with NO Python. The row: `route.entry` the column's x_trees glue entry (xtrees/glue_runs.mojo
 `x_trees_glue_v1`, the image every C route that reaches x_trees names: core/member_route_resolve.mojo's forest and
 DART rows), the image the model is loaded into and predicted on. A GPU column compiles the same entry name (its own
-image). The explainers (kinds 0 .. 2) are not routed here yet (misc-a-RESULT.md: their nested-model admission is
-owed), so a construction of one is refused by the member's kind check.
+image). The explainers (kinds 0 .. 2, lane misc-a2) are routed by `explain_route_kind` to the late-bound member
+core/explain_member.mojo on the same glue entry.
 
-The wiring lane adds the import and two dispatch lines to core/member_route_resolve.mojo `member_route`
-(misc-a-RESULT.md WIRING W-ROUTE-1):
+The wiring lane's dispatch in core/member_route_resolve.mojo `member_route` (misc-a2-RESULT.md WIRING W-ROUTE-3
+replaces W-ROUTE-1's call):
 
     if explain_route_serves(family):
-        return explain_route(family, device, mode, vendor)
-
-and "Explain (56)" to its MEMBER_ROUTE_FAMILIES literal.
+        return _with_kind(explain_route_kind(family, kind, device, mode, vendor), kind)
 
 COST (AGENTS.md "Care"): resolution is a metadata operation, once per member construction; serial by nature."""
 from core.device_route import DeviceRoute
@@ -28,6 +26,7 @@ from core.member_route_rows import member_route_row_device
 from xtrees.glue_runs import x_trees_glue_v1
 from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.import_member import import_member_v2
+from core.member_late_entry import member_late_entry
 
 #: The families this file routes, for the resolver's refusal words.
 comptime EXPLAIN_ROUTE_FAMILIES = "Explain"
@@ -56,7 +55,17 @@ def _explain_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String
 
 
 def explain_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
-    """The plan of an Explain member on this library's column. Once per state, at its construction."""
+    """The plan of an Explain member on this library's column, kind not named (ImportedTreeModel's member). Once per
+    state, at its construction."""
+    return explain_route_kind(family, -1, device, mode, vendor)
+
+
+def explain_route_kind(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    """The plan of an Explain member of `kind` (lane misc-a2): the explainers (kinds 0 .. 2) the LATE-BOUND member
+    core/explain_member.mojo `explain_member_v1` (it calls the model's member through the state table, which reaches
+    the host door: the construction path publishes it, core/member_late_entry.mojo, misc-a2-RESULT.md WIRING
+    W-LATE-1), ImportedTreeModel (kind 3, or no kind named) its own member. Both on the column's x_trees glue entry.
+    `plan.kind` is set by the resolver (`_with_kind`). Once per state, at its construction; one compare."""
     var refusal = _explain_refusal(family, device, mode, vendor)
     if refusal.byte_length() > 0:
         raise Error(refusal)
@@ -68,6 +77,9 @@ def explain_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
     route.mode = m
     route.vendor = v
     route.entry = EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT))
-    plan.member = MemberRef(EntryRef(import_member_v2, 0), 0)
+    if kind >= 0 and kind <= 2:
+        plan.member = MemberRef(EntryRef(member_late_entry(MEMBER_FAMILY_EXPLAIN, String("Explain")), 0), 0)
+    else:
+        plan.member = MemberRef(EntryRef(import_member_v2, 0), 0)
     plan.route = route
     return plan^

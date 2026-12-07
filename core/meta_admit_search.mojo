@@ -1502,6 +1502,15 @@ def _fitted(entry: MemberStatePtr) raises -> _Fitted:
     return _Fitted(words^)
 
 
+def meta_search_fitted_words(entry: MemberStatePtr) raises -> List[Float64]:
+    """A fitted search's META_BLOCK_SEARCH words (`_fitted`, the one export and copy), for a reader outside this file
+    (lane misc-a2: core/msel_cv_entry.mojo imported the private `_fitted`). Once per read."""
+    var fitted = _fitted(entry)
+    var words = List[Float64]()
+    swap(words, fitted.words)
+    return words^
+
+
 def _f64_array(var name: String, values: List[Float64]) -> ResultArray:
     var data = List[UInt8](capacity=8 * len(values))
     for i in range(len(values)):  # driver-loop: over one result column's values (once per read)

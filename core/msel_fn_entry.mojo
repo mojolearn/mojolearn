@@ -484,6 +484,41 @@ def _mint_named(name: String, keys: List[String], values: List[SchemaValue]) rai
         raise error^
 
 
+# ---- the public names of the helpers another entry calls (lane misc-a2: core/msel_cv_entry.mojo imported the private
+# ones; ONE BODY: each calls its helper above, nothing copied; inlined, so a caller pays nothing more)
+
+
+@always_inline
+def msel_fn_all_whole(address: Int, dtype: Int, n: Int) -> Bool:
+    """`_all_whole`."""
+    return _all_whole(address, dtype, n)
+
+
+@always_inline
+def msel_fn_codes(address: Int, dtype: Int, n: Int) raises -> MselTargetCodes:
+    """`_codes`."""
+    return _codes(address, dtype, n)
+
+
+@always_inline
+def msel_fn_group_codes(address: Int, dtype: Int, n: Int) raises -> MselGroupCodes:
+    """`_group_codes`."""
+    return _group_codes(address, dtype, n)
+
+
+@always_inline
+def msel_fn_default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: Int,
+                          classifier: Bool) raises -> MselSides:
+    """`_default_folds`."""
+    return _default_folds(route, n, k, y, dtype, classifier)
+
+
+@always_inline
+def msel_fn_mint_named(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
+    """`_mint_named`."""
+    return _mint_named(name, keys, values)
+
+
 def _splitter_handle(handle: Int) raises -> Int:
     """A cv given as a state handle: one of this library's splitters, answered as it is (`msel_check_cv` :1421-1423
     returns a splitter unchanged); anything else refused in the door's words (:1424-1425)."""

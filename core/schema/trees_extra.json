@@ -313,7 +313,8 @@
     },
     {
       "name": "HostForest",
-      "conformance_verify": {"none": "Its constructor takes a saved forest's five model arrays; the light fixture of one exported tree (its arrays from a fitted RandomForestRegressor's export) is RUN OWED R-HOST-2 of misc-a-RESULT.md (captured once from a fitted state, never written by hand)."},
+      "conformance_verify": {"construct": {"estimator": "RandomForestRegressor", "offsets": [0, 3], "colid": [0, 0, 0], "quesval": [0.5, 0.0, 0.0], "left_child": [1, -1, -1], "leaves": [1.5, 1.0, 2.0], "n_features": 3, "n_trees": 1, "num_outputs": 1}, "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"},
+        "note": "lane misc-a2: one stump in the flat forest layout (xtrees/ops.mojo `apply_trees`: a node is a leaf iff left == -1, its children left and left + 1, x[colid] <= quesval goes left): x0 <= 0.5 predicts 1.0, else 2.0"},
       "kind": 2,
       "role": "regressor",
       "predict_only": true,

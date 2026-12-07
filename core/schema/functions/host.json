@@ -15,7 +15,8 @@
       ],
       "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
       "outputs": [{"name": "model", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The loaded model: a state handle of this library (free it with mojolearn_member_free), with predict (and predict_proba for a classifier)."}],
-      "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_model path must be a str"}}
+      "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_model path must be a str"},
+        "verify_none": "Its answer is a state handle, a number that differs from run to run; host_predict's lane loads a saved file through the same load body and digests the loaded model's predictions."}
     },
     {
       "name": "host_predict", "python": "bindings/mojolearn/_host_common.py host_predict",
@@ -32,7 +33,14 @@
       ],
       "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
       "outputs": [{"name": "value", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The predictions, as the saved model's predict returns them (its labels' dtype, or float32 values)."}],
-      "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_predict path must be a str"}}
+      "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_predict path must be a str"},
+        "verify": {"makes": [{"estimator": "RandomForestRegressor", "construct": {"n_estimators": 3, "max_depth": 2, "random_state": 0}, "fit": true,
+                              "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                                             {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}]}],
+                   "values": [{"key": "path", "saved": "make:0"}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]}],
+                   "digest": "result",
+                   "note": "lane misc-a2: the light fixture is made, not committed: make 0 fitted (8 x 2) and saved by the core's own save (mojolearn_model_save's body) to a file of the verify run, whose path is the value (WIRING W-VERIFY-SAVE)"}}
     },
     {
       "name": "host_predict_proba", "python": "bindings/mojolearn/_host_common.py host_predict_proba",
@@ -49,7 +57,14 @@
       ],
       "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
       "outputs": [{"name": "value", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The class probabilities (n_samples, n_classes), in the model's dtype."}],
-      "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_predict_proba path must be a str"}}
+      "conformance": {"refusal": {"param": "path", "kind": "int", "value": 1, "text": "TypeError: mojolearn: host_predict_proba path must be a str"},
+        "verify": {"makes": [{"estimator": "RandomForestClassifier", "construct": {"n_estimators": 3, "max_depth": 2, "random_state": 0}, "fit": true,
+                              "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                                             {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1]}]}],
+                   "values": [{"key": "path", "saved": "make:0"}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]}],
+                   "digest": "result",
+                   "note": "lane misc-a2: make 0 fitted on two classes and saved by the core's own save to a file of the verify run (WIRING W-VERIFY-SAVE)"}}
     }
   ]
 }

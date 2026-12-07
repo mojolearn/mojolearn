@@ -43,7 +43,13 @@
         {"name": "indices_test", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "With return_indices: every fold's test rows, end to end."},
         {"name": "indices_test_ends", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Each fold's end in indices_test."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_validate(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "return_train_score", "kind": "bool", "integer": 1}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "skip_fields": ["fit_time", "score_time"],
+                   "digest": "result"}}
     },
     {
       "name": "cross_val_predict", "python": "bindings/mojolearn/model_selection.py",
@@ -70,7 +76,12 @@
       "outputs": [
         {"name": "predictions", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Each row's prediction in row order: a classifier's labels (int64 or float64 by its labels, TEXT for text labels), float64 values, or (n, columns) float64 for predict_proba / decision_function."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: cross_val_predict(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "digest": "result"}}
     },
     {
       "name": "validation_curve", "python": "bindings/mojolearn/model_selection.py",
@@ -83,6 +94,7 @@
       "result_object": true,
       "texts": [{"param": "scoring", "address": 3, "length": {"int": 8}}, {"param": "param_name", "address": 4, "length": {"int": 15}}],
       "aux_counts": [{"address": 5, "count": {"int": 16}}],
+      "aux_exact": [{"address": 5, "flag": {"int": 24}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "Found input variables with inconsistent numbers of samples",
       "arrays": [
@@ -93,7 +105,7 @@
       "params": [
         {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "An unfitted estimator, by its state handle."},
         {"name": "param_name", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: param_name must be an exact string", "TypeError: param_name must be an exact string", "TypeError: param_name must be an exact string", "", "TypeError: param_name must be an exact string"], "stage": "construct", "value": "str", "doc": "Name of the parameter to vary."},
-        {"name": "param_range", "type": "number_list", "required": true, "default": null, "pack": {"address": 5}, "kind_texts": ["TypeError: validation_curve: param_range must be a sequence of values", "TypeError: validation_curve: param_range must be a sequence of values", "TypeError: validation_curve: param_range must be a sequence of values", "TypeError: validation_curve: param_range must be a sequence of numbers (the C library's form)", "TypeError: validation_curve: param_range must be a sequence of values", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "Values of the parameter, as numbers (an integral value is an int)."},
+        {"name": "param_range", "type": "number_list", "required": true, "default": null, "pack": {"address": 5}, "kind_texts": ["TypeError: validation_curve: param_range must be a sequence of values", "TypeError: validation_curve: param_range must be a sequence of values", "TypeError: validation_curve: param_range must be a sequence of values", "TypeError: validation_curve: param_range must be a sequence of numbers (the C library's form)", "TypeError: validation_curve: param_range must be a sequence of values", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "Values of the parameter: integers (an INTEGERS value) are set as ints, any other numbers as floats, as Python keeps each value's type."},
         {"name": "cv", "type": "cv", "default": null, "pack": {"int": 6}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: validation_curve(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "ValueError: cv must specify at least two folds", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""], "stage": "construct", "value": "int|estimator|None", "doc": "None (five folds), an int, or a splitter (a state handle)."},
         {"name": "scoring", "type": "scorer", "default": null, "pack": {"int": 7}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "None, one scorer name, or a make_scorer specification."},
         {"name": "n_jobs", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"10": 0}}, {"accept": "int", "words": {"9": "value", "10": 1}}], "kind_texts": ["", "TypeError: validation_curve: n_jobs must be None or an integer", "TypeError: validation_curve: n_jobs must be None or an integer", "TypeError: validation_curve: n_jobs must be None or an integer", ""], "stage": "construct", "value": "int|None", "doc": "The most fits that run at once; None uses every core."},
@@ -104,7 +116,12 @@
         {"name": "train_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_values, n_folds) training scores."},
         {"name": "test_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(n_values, n_folds) test scores."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: validation_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "param_name", "kind": "str", "text": "alpha"}, {"key": "param_range", "kind": "numbers", "tuple": [0.1, 1.0]}, {"key": "cv", "kind": "int", "integer": 2}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "digest": "result"}}
     },
     {
       "name": "learning_curve", "python": "bindings/mojolearn/model_selection.py",
@@ -117,6 +134,7 @@
       "result_object": true,
       "texts": [{"param": "scoring", "address": 3, "length": {"int": 8}}],
       "aux_counts": [{"address": 6, "count": {"int": 17}}],
+      "aux_exact": [{"address": 6, "flag": {"int": 2}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "Found input variables with inconsistent numbers of samples",
       "arrays": [
@@ -126,7 +144,7 @@
       ],
       "params": [
         {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "An unfitted estimator, by its state handle."},
-        {"name": "train_sizes", "type": "number_list", "default": [0.1, 0.325, 0.55, 0.775, 1.0], "pack": {"address": 6}, "kind_texts": ["TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "Fractions of the first fold's training rows, or row counts (whole numbers with the largest above 1)."},
+        {"name": "train_sizes", "type": "number_list", "default": [0.1, 0.325, 0.55, 0.775, 1.0], "pack": {"address": 6}, "kind_texts": ["TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "TypeError: learning_curve: train_sizes must be a sequence of numbers", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "Integers (an INTEGERS value) are absolute row counts; floats are fractions of the first fold's training rows, as Python reads an int list and a float list."},
         {"name": "cv", "type": "cv", "default": null, "pack": {"int": 6}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: learning_curve(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", "ValueError: cv must specify at least two folds", "TypeError: Python fold iterator callbacks are not accepted; provide native splitters or explicit list/tuple index pairs", ""], "stage": "construct", "value": "int|estimator|None", "doc": "None (five folds), an int, or a splitter (a state handle)."},
         {"name": "scoring", "type": "scorer", "default": null, "pack": {"int": 7}, "kind_texts": ["TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric", "", ""], "stage": "construct", "value": "str|estimator|None", "doc": "None, one scorer name, or a make_scorer specification."},
         {"name": "n_jobs", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"10": 0}}, {"accept": "int", "words": {"9": "value", "10": 1}}], "kind_texts": ["", "TypeError: learning_curve: n_jobs must be None or an integer", "TypeError: learning_curve: n_jobs must be None or an integer", "TypeError: learning_curve: n_jobs must be None or an integer", ""], "stage": "construct", "value": "int|None", "doc": "The most fits that run at once; None uses every core."},
@@ -143,7 +161,12 @@
         {"name": "fit_times", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) fit seconds."},
         {"name": "score_times", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "With return_times: (n_sizes, n_folds) test-score seconds."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: learning_curve(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "train_sizes", "kind": "integers", "integers": [2, 3]}, {"key": "cv", "kind": "int", "integer": 2}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "digest": "result"}}
     },
     {
       "name": "permutation_test_score", "python": "bindings/mojolearn/model_selection.py",
@@ -179,7 +202,12 @@
         {"name": "permutation_scores", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean score of each permutation."},
         {"name": "pvalue", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(count(permutation score >= score) + 1) / (n_permutations + 1)."}
       ],
-      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got 1"}}
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: permutation_test_score(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify": {"makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}],
+                   "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "n_permutations", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 0}],
+                   "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
+                              {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
+                   "digest": "result"}}
     }
   ]
 }

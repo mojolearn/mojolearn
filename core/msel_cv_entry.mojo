@@ -46,21 +46,23 @@ the device); this file reads the request, makes the carrier, writes the tail and
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (MSEL_CV_ADDRESSES): 0 X (float32 n x d, cast once by the generic call), 1 y (as given, dtype at int 3; 0
     none), 2 groups (as given, dtype at int 4; 0 none), 3 scoring's UTF-8 bytes, 4 param_name's UTF-8 bytes,
-    5 param_range (float64 words), 6 train_sizes (float64 words), 7 unused
-  ints (MSEL_CV_INTS): 0 n, 1 d, 2 unused, 3 y's dtype, 4 groups' dtype, 5 the estimator's handle, 6 cv (0 None, an
+    5 param_range (float64 words; int64 words when int 24 is 1), 6 train_sizes (float64 words; int64 words when
+    int 2 is 1), 7 unused
+  ints (MSEL_CV_INTS): 0 n, 1 d, 2 train_sizes given as INTEGERS (the generic call's `aux_exact` flag), 3 y's dtype, 4 groups' dtype, 5 the estimator's handle, 6 cv (0 None, an
     int, or a splitter handle), 7 scoring's handle (a make_scorer specification; 0 none), 8 scoring's text bytes,
     9 n_jobs, 10 n_jobs given, 11 return_train_score, 12 return_estimator, 13 return_indices, 14 method
     (cross_val_predict: 0 predict, 1 predict_proba, 2 decision_function, 3 predict_log_proba), 15 param_name's bytes,
     16 param_range's count, 17 train_sizes' count, 18 n_permutations, 19 random_state, 20 random_state given,
     21 shuffle, 22 return_times, 23 error_score: 1 'raise', 0 a number (its value at float 0), 2 not given (the tool's nan),
-    24 unused (the union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`)
+    24 param_range given as INTEGERS (`aux_exact`) (the union words 9, 19, 23 are read with `fn_word_int`, flags 10, 20 with `fn_given`)
   floats (MSEL_CV_FLOATS): 0 error_score's number, 1 unused
 THE RESULT WORD: the RESULT handle the entry minted.
 
 C FORMS (each in the parameter's doc): scoring is a scorer name, several names joined by chr(31) (cross_validate's
-multi-metric list), a make_scorer specification handle, or None; param_range and train_sizes are float64 numbers (an
-integral value is an int candidate / an absolute size: the C value holds numbers, not Python's int / float kinds;
-RESULT doubt D-MSEL-1); groups are numeric group ids; explicit (train, test) index lists are not a cv value of the C
+multi-metric list), a make_scorer specification handle, or None; param_range and train_sizes keep Python's int / float
+kinds (lane misc-a2, D-MSEL-1 settled): an INTEGERS value (MOJOLEARN_VALUE_INTEGERS) is lent as its exact int64 words
+with its flag int 1 (the generic call's `aux_exact`), so `train_sizes=[1]` is one row and `[1.0]` is every row, and a
+param_range of ints sets int values; a NUMBERS value is floats (fractions, float candidates); groups are numeric group ids; explicit (train, test) index lists are not a cv value of the C
 library (as split_descriptor). A multi-output y is refused in cross_val_predict (owed: the per-output buffers).
 
 CARE: once per call: one carrier construction, one fit (its RUN parallel inside), one export of its words, the
@@ -69,9 +71,10 @@ cross_val_predict's labels, one decode pass over the rows (core/member_labels.mo
 in a serial loop but the fold-row gathers of learning_curve's shuffle and the group counting sort (one pass each,
 serial by nature: a prefix sum). State: none here (the carrier is freed on every path).
 
-SECOND BINARY: the C library only (it reads the C state table). Reads core/ensemble_member.mojo's slot through its
-own `_lookup` (THE CV TOOLS' tail: the slot's words after the fit-time admission made the fit's state; no public
-setter exists: RESULT WIRING W-MSEL-2 offers one).
+SECOND BINARY: the C library only (it reads the C state table). Reads and writes core/ensemble_member.mojo's search
+slot through its public entries only (lane misc-a2: `meta_state_search_tool` for THE CV TOOLS' tail, written after the
+fit-time admission made the fit's state; `meta_state_kept_units` / `meta_state_base_plan`; the search words through
+core/meta_admit_search.mojo `meta_search_fitted_words`; msel_fn_entry's helpers through their `msel_fn_*` names).
 """
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
@@ -93,8 +96,10 @@ from core.member_state_ops import member_state_new_named, member_state_free, mem
 from core.member_state_table import member_state_find, MemberStatePtr
 from core.meta_admit_named import meta_admit_renew
 from core.meta_admit_result import meta_fitted_clone
-from core.meta_admit_search import _fitted
-from core.ensemble_member import _lookup, _SlotPtr, META_SEARCH_HEAD, meta_state_search_targets
+from core.meta_admit_search import meta_search_fitted_words
+from core.ensemble_member import (
+    META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
+)
 from core.member_route_rows_meta import meta_route_entries
 from core.result_store import ResultArray, result_mint, result_notices_append
 from core.fn_entry_kit import (
@@ -121,9 +126,12 @@ from core.msel_split_spec_run import (
 )
 from core.split_member import split_spec_of_handle
 from core.msel_group_order import MselGroupOrder, msel_group_order
+from core.msel_cv_units import msel_requested_sizes, msel_size_major
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
 # model-selection function entry, called, never copied
-from core.msel_fn_entry import _default_folds, _codes, _group_codes, _all_whole, _mint_named, MSEL_FN_HANDLE_FLOOR
+from core.msel_fn_entry import (
+    msel_fn_default_folds, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
+)
 
 comptime MSEL_CV_ABI = "mojolearn.msel.cv.v1"
 comptime MSEL_CV_SCORE = 0
@@ -347,9 +355,7 @@ def _explicit_folds(handle: Int, sides: MselSides):
 def _tool_tail(state: Int, tool: List[Float64]) raises:
     """THE CV TOOLS' tail (core/ensemble_member.mojo META_SEARCH_TOOL_WORDS) on the fit's search state: the words
     `_fit_search` reads after the scorer groups (keep, response, rows, the result buffer, its width and dtype, log)."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
-    for i in range(len(tool)):  # small-loop(the seven tail words)
-        slot[].words.append(tool[i])
+    meta_state_search_tool(state, tool)  # lane misc-a2: the public entry (W-MSEL-2), not the private slot
 
 
 def _carrier_fit(handle: Int, r: _Request, tool: List[Float64], targets: Int) raises:
@@ -446,8 +452,7 @@ def _scores(handle: Int, tool: Bool, rows: Bool) raises -> _Scores:
     """The carrier's tables and (with `tool`) its tool tail (`_search_tool_words`: units, their fit and test-score
     seconds; with `rows` each fold's train and test rows)."""
     var entry = member_state_find(handle)
-    var fitted = _fitted(entry)
-    ref w = fitted.words
+    var w = meta_search_fitted_words(entry)
     var out = _Scores()
     out.folds = Int(w[1])
     out.m = Int(w[3])
@@ -613,9 +618,8 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
     ref record = entry[].record
     if len(record.nested_index) != 1:
         raise Error("RuntimeError: mojolearn: the carrier search does not match its estimator")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
-    var states = slot[].fold_states.copy()
-    var plan = slot[].base_plans[0].copy()
+    var states = meta_state_kept_units(entry[].state)
+    var plan = meta_state_base_plan(entry[].state)
     var labels = List[MemberLabels]()
     if len(record.labels) > 0:
         labels.append(record.labels[0].copy())
@@ -635,7 +639,7 @@ def _kept_estimators(handle: Int) raises -> List[Int64]:
 def _class_count(r: _Request) raises -> Int:
     """The fit labels' class count (the label encoder the fit runs, once here: the result buffer's width is decided
     before the fit, as the door's admission decides it from the fit's labels)."""
-    var held = _codes(r.y, r.y_dtype, r.n)
+    var held = msel_fn_codes(r.y, r.y_dtype, r.n)
     return held.m
 
 
@@ -738,16 +742,20 @@ def _one_scorer(r: _Request, caller: String) raises:
             + "callable or None. Got " + shown + "] instead.")
 
 
-def _range_values(address: Int, count: Int) -> List[SchemaValue]:
-    """param_range's candidates: each number as an int when it is integral (D-MSEL-1), else a float."""
+def _range_values(address: Int, count: Int, exact: Bool) -> List[SchemaValue]:
+    """param_range's candidates in the kind they were given (lane misc-a2, D-MSEL-1): an INTEGERS value (`exact`, its
+    int64 words lent by `aux_exact`) gives int values, a NUMBERS value float values (Python sets each as given: 1.0
+    stays a float)."""
+    var out = List[SchemaValue](capacity=count)
+    if exact:
+        var words = _I64P(unsafe_from_address=address)
+        for i in range(count):  # small-loop(the parameter's values)
+            var v = words[i]
+            out.append(SchemaValue(SCHEMA_VALUE_INT, Float64(Int(v)), v, String("")))
+        return out^
     var given = fn_numbers(address, count)
-    var out = List[SchemaValue](capacity=len(given))
     for i in range(len(given)):  # small-loop(the parameter's values)
-        var v = given[i]
-        if v == v and v > -9.0e15 and v < 9.0e15 and v == Float64(Int(v)):
-            out.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(Int(v)), String("")))
-        else:
-            out.append(SchemaValue(SCHEMA_VALUE_FLOAT, v, String("")))
+        out.append(SchemaValue(SCHEMA_VALUE_FLOAT, given[i], String("")))
     return out^
 
 
@@ -758,7 +766,7 @@ def _validation_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var name = fn_text(a[4], q[15])
     _one_scorer(r, String("validation_curve"))
     _refuse_groups_without_splitter(r)
-    var values = _range_values(a[5], q[16])
+    var values = _range_values(a[5], q[16], q[24] == 1)
     var handle = _carrier(r, _cv_value(r.cv), _error_score(q, f), True)
     var fields = List[ResultArray]()
     try:
@@ -796,7 +804,7 @@ def _base_folds(r: _Request) raises -> MselSides:
             raise Error("ValueError: cv must specify at least two folds")
         if k > n:
             raise Error("ValueError: cv cannot exceed the number of samples")
-        return _default_folds(route, n, k, r.y, r.y_dtype, r.classifier and r.y != 0)
+        return msel_fn_default_folds(route, n, k, r.y, r.y_dtype, r.classifier and r.y != 0)
     var spec = split_spec_of_handle(r.cv)
     return _spec_folds(spec, r)
 
@@ -806,12 +814,12 @@ def _spec_folds(spec: MselSplitSpec, r: _Request) raises -> MselSides:
     var codes = 0
     var classes = 0
     if msel_spec_stratified(spec.kind):
-        held = _codes(r.y, r.y_dtype, r.n)
+        held = msel_fn_codes(r.y, r.y_dtype, r.n)
         codes = Int(held.codes.unsafe_ptr())
         classes = held.m
     var groups = MselGroupCodes()
     if r.groups != 0:
-        groups = _group_codes(r.groups, r.groups_dtype, r.n)
+        groups = msel_fn_group_codes(r.groups, r.groups_dtype, r.n)
     elif msel_spec_grouped(spec.kind):
         raise Error("ValueError: The 'groups' parameter should not be None.")
     var sides = msel_spec_sides(spec, r.n, codes, classes, groups)
@@ -836,27 +844,14 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if nf == 0:
         raise Error("ValueError: cv must produce at least one fold")
     var n_max = len(folds.train[0])
-    var requested = fn_numbers(a[6], q[17])
-    if len(requested) == 0:
+    # Python's rule (scikit-learn `_translate_train_sizes`: the array's dtype kind): an int list is absolute sizes, a
+    # float list fractions. The kind survives C (lane misc-a2, D-MSEL-1): an INTEGERS value is lent as its int64
+    # words with flag int 2 (`aux_exact`): `[1]` is one row, `[1.0]` every row
+    var asked = msel_requested_sizes(a[6], q[17], q[2] == 1)
+    if len(asked.values) == 0:
         raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
-    # Python's rule: any float makes every value a fraction. The C value holds float64 numbers (D-MSEL-1): a list of
-    # whole numbers whose largest is above 1 is read as absolute sizes (Python's int list); any other as fractions
-    var fractions = False
-    var biggest = requested[0]
-    for i in range(len(requested)):  # small-loop(the requested sizes)
-        var v = requested[i]
-        var whole = v == v and v > -9.0e15 and v < 9.0e15 and v == Float64(Int(v))
-        if not whole:
-            fractions = True
-        if v > biggest:
-            biggest = v
-    if not fractions and not (biggest > 1.0):
-        fractions = True
-    var counts = List[Int]()
-    if not fractions:
-        for i in range(len(requested)):  # small-loop(the requested sizes: int())
-            counts.append(Int(requested[i]))
-    var got = msel_train_sizes_run(fractions, requested, counts, n_max)
+    var requested = asked.values.copy()
+    var got = msel_train_sizes_run(asked.fractions, requested, asked.counts, n_max)
     if got.status == MSEL_TRAIN_SIZES_FRACTIONS:
         raise Error("ValueError: train_sizes has been interpreted as fractions of the maximum number of training"
             + " samples and must be within (0, 1], but is within [" + schema_float_fixed(got.low, 6) + ", "
@@ -896,13 +891,9 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         for fo in range(nf):  # small-loop(the folds)
             orders.append(folds.train[fo].copy())
     var units = MselSides()
+    units.train = msel_size_major(sizes, orders)  # lane misc-a2: the pure step (core/msel_cv_units.mojo)
     for si in range(len(sizes)):  # driver-loop: over the train sizes
-        for fo in range(nf):  # driver-loop: over the folds
-            var take = min(sizes[si], len(orders[fo]))  # `train[:n]` of a shorter fold: all its rows
-            var tr = List[Int64](capacity=take)
-            for i in range(take):  # driver-loop: over the unit's train rows
-                tr.append(orders[fo][i])
-            units.train.append(tr^)
+        for fo in range(nf):  # driver-loop: over the folds (each unit's test rows)
             units.test.append(folds.test[fo].copy())
     var cv_none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var handle = _carrier(r, cv_none, _error_score(q, f), True)
@@ -948,7 +939,7 @@ def _seed(q: _IntP) raises -> UInt64:
 def _group_order(r: _Request) raises -> MselGroupOrder:
     """`_GroupOrder(groups, n)` (bindings/msel_search_door.mojo :760-795): the codes (sorted-group order, the split
     member's encoder: msel_fn_entry's `_group_codes`), then their stable order (core/msel_group_order.mojo)."""
-    var gc = _group_codes(r.groups, r.groups_dtype, r.n)
+    var gc = msel_fn_group_codes(r.groups, r.groups_dtype, r.n)
     return msel_group_order(gc.codes, r.n)
 
 
@@ -993,12 +984,12 @@ def _splitter_of(r: _Request, mut made: Int) raises -> Int:
     if r.cv >= MSEL_FN_HANDLE_FLOOR:
         return r.cv
     var k = 5 if r.cv == 0 else r.cv
-    var stratify = r.classifier and r.y != 0 and _all_whole(r.y, r.y_dtype, r.n)
+    var stratify = r.classifier and r.y != 0 and msel_fn_all_whole(r.y, r.y_dtype, r.n)
     var keys = List[String]()
     var values = List[SchemaValue]()
     keys.append(String("n_splits"))
     values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(k), String("")))
-    made = _mint_named(String("StratifiedKFold") if stratify else String("KFold"), keys, values)
+    made = msel_fn_mint_named(String("StratifiedKFold") if stratify else String("KFold"), keys, values)
     return made
 
 
@@ -1047,7 +1038,7 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             words[MSEL_TARGETS_GROUP_OFFSETS] = Int(order.offsets.unsafe_ptr())
             words[MSEL_TARGETS_GROUP_INVERSE] = Int(order.inverse.unsafe_ptr())
     elif r.groups != 0:
-        _ = _group_codes(r.groups, r.groups_dtype, r.n)  # the admission alone (the door's, with no permutation)
+        _ = msel_fn_group_codes(r.groups, r.groups_dtype, r.n)  # the admission alone (the door's, with no permutation)
     var cv_none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var handle = _carrier(r, cv_none, SchemaValue(SCHEMA_VALUE_FLOAT, nan, String("")), False)
     var fields = List[ResultArray]()
