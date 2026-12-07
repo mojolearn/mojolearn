@@ -1375,6 +1375,14 @@ def class_lines(e):
                 # lack-a W5: Python spells it as a zero-argument method (CNNClassifier.weights())
                 rank, want = attribute_entry(a)
                 out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
+            elif "dict_keys" in a:
+                # lack-b3 W-DICT (lane wire-gen2): Python's dict over these keys from the float64 values read
+                out.append("    %s = _DictAttribute(%r, %r, %r)" % (a["name"], a["name"], tuple(a["dict_keys"]), doc))
+            elif "none_sentinel" in a:
+                # lack-b2 W9 (lane wire-gen2): this value read is Python's None; an empty array is None
+                rank, want = attribute_entry(a)
+                out.append("    %s = _SentinelAttribute(%r, %d, %d, %r, %r)" % (a["name"], a["name"], rank, want,
+                                                                           a["none_sentinel"], doc))
             elif a.get("state"):
                 # ABI 11: handles wrapped in their class (mojolearn_estimator_result + mojolearn_estimator_class)
                 out.append("    %s = _StateAttribute(%r, %r)" % (a["name"], a["name"], doc))

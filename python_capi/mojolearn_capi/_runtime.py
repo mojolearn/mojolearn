@@ -1668,6 +1668,11 @@ def _decode_text(value, form):
     if value is None or form is None or form == "uint8":
         return value
     if form == "bool":
+        # (lane wire-gen2, lack-b2 W2: get_support(indices=True) answers int64 positions in the same field: only a U8
+        # field is the bool form)
+        dt = getattr(value, "dtype", None)
+        if dt is not None and getattr(dt, "itemsize", 1) != 1:
+            return value
         if isinstance(value, int) or getattr(value, "ndim", 1) == 0:
             return bool(value)
         if _np is not None and hasattr(value, "astype"):
@@ -1955,6 +1960,45 @@ class _MethodAttribute(_Attribute):
             return self
         key, rank, want = self.key, self.rank, self.want
         return lambda: obj._read_attribute(key, rank, want)
+
+
+class _DictAttribute(_Attribute):
+    """A float64 block the manifest marks "dict_keys" (lack-b3 W-DICT: RadiusNeighbors' effective_metric_params_):
+    Python's dict of those keys over the values read, in order (0 values: {}). Decoding, never computing."""
+
+    def __init__(self, name, keys, doc=""):
+        super().__init__(name, 1, -1, doc)
+        self.keys = tuple(keys)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        values = obj._read_attribute(self.key, 1, -1)
+        flat = values.ravel().tolist() if hasattr(values, "ravel") else list(values or ())
+        return dict(zip(self.keys, flat))
+
+
+class _SentinelAttribute(_Attribute):
+    """An integer attribute whose `sentinel` entries are Python's None (lack-b2 W9: OneHotEncoder.drop_idx_, -1 a
+    column with nothing dropped) and whose empty array is None (drop=None): an object array then, as scikit-learn's."""
+
+    def __init__(self, name, rank, want, sentinel, doc=""):
+        super().__init__(name, rank, want, doc)
+        self.sentinel = sentinel
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        value = obj._read_attribute(self.key, self.rank, self.want)
+        items = value.tolist() if hasattr(value, "tolist") else value
+        if not isinstance(items, list):
+            return None if items == self.sentinel else items
+        if not items:
+            return None
+        if self.sentinel not in items:
+            return value
+        out = [None if v == self.sentinel else v for v in items]
+        return _np.asarray(out, dtype=object) if _np is not None else out
 
 
 class _TextAttribute(_Attribute):

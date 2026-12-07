@@ -552,7 +552,13 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # lane wire-gen (WIRE_WAVE1_CONTRACT.md G1 / G2): the estimator itself (misc-b W3, with c_pending);
                   # a zero-argument method in Python (lack-a W5); a U8 attribute's text form (lm1 G2); a U8 list of
                   # byte strings split by an I64 lengths block (lm1 G5, SchemaAttribute.ragged_block)
-                  "self", "python_method", "text", "ragged_lengths"}
+                  "self", "python_method", "text", "ragged_lengths",
+                  # lane wire-gen2: lack-a3 W15 (an "at" element below zero reads as Python's None:
+                  # SchemaAttribute.none_negative), lack-a3 W16 (the import block names of each item of a state list:
+                  # SchemaAttribute.state_blocks, GaussianProcessClassifier.estimators_), lack-b3 W-DICT (a float64
+                  # block answered as a dict over these keys; manifest only), lack-b2 W9 (the adapters answer this
+                  # integer value as their language's None; manifest only)
+                  "none_negative", "state_blocks", "dict_keys", "none_sentinel"}
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
 # ab450870a9. AGENTS.md "remove what a change made unnecessary".)
@@ -2641,6 +2647,24 @@ def check_attribute(e, a, where):
             problem(w, str(err))
     if "state_fitted" in a and (not _is_int(a["state_fitted"]) or a["state_fitted"] < 0):
         problem(w, "state_fitted is the count of fitted blocks each item carries after its spec block")
+    # lane wire-gen2 (lack-a3 W15 / W16, lack-b3 W-DICT, lack-b2 W9)
+    if "none_negative" in a and (a["none_negative"] is not True or "at" not in a):
+        problem(w, "none_negative takes true, with \"at\" (a negative element reads as None)")
+    if "state_blocks" in a:
+        sb = a["state_blocks"]
+        if not a.get("state") or not isinstance(sb, list) or not sb:
+            problem(w, "state_blocks is a nonempty list of block names, on a \"state\": true attribute")
+        else:
+            for b in sb:
+                try:
+                    _block_number(b, None)
+                except SchemaError as err:
+                    problem(w, str(err))
+    if "dict_keys" in a and (not isinstance(a["dict_keys"], list) or not all(isinstance(x, str) for x in a["dict_keys"])
+                             or a.get("dtype") != "F64" or "block" not in a):
+        problem(w, "dict_keys is a list of texts, on a float64 block attribute (answered as a dict)")
+    if "none_sentinel" in a and (not _is_int(a["none_sentinel"]) or "block" not in a):
+        problem(w, "none_sentinel is the integer an adapter answers as None, on a block attribute")
     for key in ("none", "text_block", "dtype_from_block", "positions", "self", "python_method"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
@@ -3328,7 +3352,12 @@ def attribute_words(a, abi):
         if "state_family" in a:
             # audit-p3-n-surv SN-STATE (W2-GEN; SchemaAttribute.state_family / state_fitted, W2-CORE)
             extra["state_family"] = a["state_family"]
+        if "state_family" in a or "state_fitted" in a:
+            # (lane wire-gen2, lack-a3 W16: state_fitted is written whenever given, not only under state_family)
             extra["state_fitted"] = int(a.get("state_fitted", 0))
+        if "state_blocks" in a:
+            # lack-a3 W16: the import block names of each item (SchemaAttribute.state_blocks)
+            extra["state_blocks"] = [_block_number(b, abi) for b in a["state_blocks"]]
         return ATTR_SOURCES["state"], _block_number(a.get("block"), abi), 0, rank, dt(), extra
     if "constant" in a or "constant_text" in a:
         if "constant_text" in a:
@@ -4132,7 +4161,12 @@ def estimator_lines(i, e, texts, hooks, finishes):
         if "state_family" in extra:
             # audit-p3-n-surv SN-STATE (SchemaAttribute.state_family / state_fitted, W2-CORE)
             body.append("    a%d.state_family = %d" % (k, family_of(extra["state_family"])))
+        if "state_fitted" in extra:
             body.append("    a%d.state_fitted = %d" % (k, extra["state_fitted"]))
+        for b in extra.get("state_blocks", []):
+            body.append("    a%d.state_blocks.append(%d)" % (k, b))  # lack-a3 W16
+        if a.get("none_negative"):
+            body.append("    a%d.none_negative = True" % k)  # lack-a3 W15 (SchemaAttribute.none_negative)
         if a.get("dtype_from_block"):
             body.append("    a%d.dtype_from_block = True" % k)  # audit-p3-n-mixbayes R2-G (SchemaAttribute)
         if "ragged_lengths" in a:
@@ -5119,6 +5153,14 @@ def manifest_estimators(estimators):
                                    "params": dict(a["compose"].get("params") or {})}
             if "state_family" in a:
                 attr["state_family"] = a["state_family"]
+            # lane wire-gen2: lack-b3 W-DICT (a dict over these keys from the float64 values, 0 values {}), lack-b2 W9
+            # (this integer read is the language's None), lack-a3 W15 (a negative value is None)
+            if "dict_keys" in a:
+                attr["dict_keys"] = list(a["dict_keys"])
+            if "none_sentinel" in a:
+                attr["none_sentinel"] = a["none_sentinel"]
+            if a.get("none_negative"):
+                attr["none_negative"] = True
             entry["attributes"].append(attr)
         out["estimators"].append(entry)
     return out
