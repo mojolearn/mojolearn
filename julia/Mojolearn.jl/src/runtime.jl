@@ -135,6 +135,9 @@ const _fp_estimator_get_param_items = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
 const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
+# ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
+const _fp_verify_run = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_verify_coverage = Ref{Ptr{Cvoid}}(C_NULL)
 
 const _ENTRIES = (
     :mojolearn_core_abi_version => _fp_core_abi_version,
@@ -183,6 +186,8 @@ const _ENTRIES = (
     :mojolearn_estimator_get_param_items => _fp_estimator_get_param_items,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_result_notice => _fp_result_notice,
+    :mojolearn_verify_run => _fp_verify_run,
+    :mojolearn_verify_coverage => _fp_verify_coverage,
 )
 
 const _LIB = Ref{Ptr{Cvoid}}(C_NULL)
@@ -2600,6 +2605,26 @@ function _result_fields(r::Int64)
     values = Any[_result_field(r, n) for n in names]
     length(values) == 1 && return values[1]
     return NamedTuple{Tuple(Symbol.(names))}(Tuple(values))
+end
+
+# ABI 12 (lane CORE-VERIFY): THE CORE VERIFY. mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL = -1, `flags`)
+# or, with `coverage`, mojolearn_verify_coverage, under the process-wide lock (the verify makes, fits and frees states of
+# kinds without MOJOLEARN_GIL_FREE and calls functions: "THREADS"); the RESULT's `fields` (the manifest's names, passed
+# by the generated `verify()`) read once each into a Dict, the RESULT freed. The core compares and hashes; this reads.
+function _verify_columns(coverage::Bool, flags::Int64, fields)
+    r = Ref{Int64}(0)
+    _locked(_PROCESS_LOCK) do
+        if coverage
+            _check("verify_coverage", ccall(_fp_verify_coverage[], Int64, (Ptr{Int64},), r))
+        else
+            _check("verify_run", ccall(_fp_verify_run[], Int64, (Int64, Int64, Ptr{Int64}), Int64(-1), flags, r))
+        end
+    end
+    try
+        return Dict{String,Any}(String(n) => _result_field(r[], String(n)) for n in fields)
+    finally
+        ccall(_fp_result_free[], Int64, (Int64,), r[])
+    end
 end
 
 # The names of a RESULT's fields in the core's order, less its warning fields (`_NOTICE_FIELDS`: read by
