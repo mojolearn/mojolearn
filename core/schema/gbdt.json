@@ -155,7 +155,9 @@
         {"name": "boost_from_average", "type": "truthy", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|None", "doc": "As in GradientBoosting."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self", "python_positional": ["eval_set"], "params": [
+          {"name": "eval_set", "type": "ignored", "array_block": true, "tuple_items": 2, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "tuple|list|None", "doc": "Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model; its labels must be among the training labels.", "note": "lane parity-classic: Python's fit(X, y, sample_weight=None, eval_set=None) (bindings/mojolearn/_gbdt_adapters.py:241): an ARRAY-BLOCK keyword (its two items keyed eval_set), the labels mapped onto the training classes by core/member_fit_arrays.mojo `_adapter_eval_set` in the door's words"}
+        ]},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
@@ -232,7 +234,9 @@
         {"name": "boost_from_average", "type": "truthy", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|None", "doc": "As in GradientBoosting."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self", "python_positional": ["eval_set"], "params": [
+          {"name": "eval_set", "type": "ignored", "array_block": true, "tuple_items": 2, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "tuple|list|None", "doc": "Held-out (X_eval, y_eval), or a list of one such pair, for the overfitting detector and use_best_model.", "note": "lane parity-classic: Python's fit(X, y, sample_weight=None, eval_set=None) (bindings/mojolearn/_gbdt_adapters.py:372): an ARRAY-BLOCK keyword (its two items keyed eval_set), y_eval checked by core/member_fit_arrays.mojo `_adapter_eval_set` in the door's words"}
+        ]},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane CFIX-2: Python's score (bindings/mojolearn/_gbdt_adapters.py GradientBoostingRegressor.score -> bindings/trees_public_mixin_score_unpack.mojo `gbdt_adapter_score` -> `trees_r2`: MR_R2 / MR_R2_WEIGHTED of the R^2 table), which core's r2_weighted runs for one target"}
       ],
@@ -288,7 +292,8 @@
         {"name": "fit_loop_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None for this class.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"},
         {"name": "learning_rate_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None for this class.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"},
         {"name": "loss_curve_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None: the text fit keeps no loss curve.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"},
-        {"name": "test_loss_curve_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None: the text fit keeps no held-out curve.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"}
+        {"name": "test_loss_curve_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None: the text fit keeps no held-out curve.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"},
+        {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane parity-classic: as GradientBoosting's: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name, of the text `_fit_ordered` stores in the slot (Python's `_fitted_text` model_)", "shape": "scalar", "dtype": "text", "doc": "The fitted model text."}
       ]
     },
     {
@@ -329,7 +334,8 @@
         {"name": "fit_loop_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None for this class.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"},
         {"name": "learning_rate_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None for this class.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"},
         {"name": "loss_curve_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None: the text fit keeps no loss curve.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"},
-        {"name": "test_loss_curve_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None: the text fit keeps no held-out curve.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"}
+        {"name": "test_loss_curve_", "none": true, "shape": "scalar", "dtype": "F64", "doc": "None: the text fit keeps no held-out curve.", "note": "lane lack-a: SCHEMA_ATTR_NONE, always Python's None for this class: the constructor stores None (bindings/trees_public_gbdt_fit_door.mojo:2156-2159) and the text fit leaves it (bindings/trees_public_gbdt_door.mojo:460 _fitted_text)"},
+        {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane parity-classic: as GradientBoosting's: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name, of the text `_fit_feature_freq` stores in the slot (Python's `_fitted_text` model_)", "shape": "scalar", "dtype": "text", "doc": "The fitted model text."}
       ]
     },
     {
@@ -358,8 +364,7 @@
       ],
       "methods": [
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "note": "audit lane AUDIT-P3-M-GBDT: [n,c] as GradientBoosting's (a MultiClass model gives one column per class; the lane wrote [n,2])."},
-        {"name": "model_sha256", "op": "PREDICT", "query": 3, "inputs": [], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: HostGBDT.model_sha256 is not served yet (its value is a hex str: SHA-256 of the model text, then the category map's int64 words, bindings/host_tree_native_door.mojo host_tree_hash; a method's text output has no schema form: METHOD output dtypes are F32 / F64 / I32 / I64 / labels, tools/ops/gen_member_schema.py OUTPUT_DTYPES)", "note": "audit lane AUDIT-P3-M-GBDT: listed so a call is refused in words, never answered as predict (query 3 is no member query)."}
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "note": "audit lane AUDIT-P3-M-GBDT: [n,c] as GradientBoosting's (a MultiClass model gives one column per class; the lane wrote [n,2])."}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of input features."},
@@ -369,6 +374,7 @@
         {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane lack-a2: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name: the model text as one NUL-ended UTF-8 value (the text block read); was c_pending", "shape": "scalar", "dtype": "text", "doc": "The model text."},
         {"name": "feature_importances_", "c_pending": "AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)", "shape": "[d]", "dtype": "F32", "doc": "The impurity-based feature importances of the saved model.", "note": "audit lane AUDIT-P3-M-GBDT: Python's own refusal for a HostGBDT built from its text (bindings/host_tree_native_door.mojo:415-418), which every HostGBDT made by name is; the lane's text claimed Python computes them, which it does not (bindings/mojolearn/_gbdt_host.py:158-163). A file's importances come with mojolearn_model_load (MERGE NOTE)."},
         {"name": "n_trees", "block": "FAMILY+4", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of trees in the model.", "note": "audit lane AUDIT-P3-M-GBDT: the column count of GB_BLOCK_LEAF_COUNTS (one count per tree of the model text: the 'trees' line the parse checks, which HostGBDT's `_arrays['n_trees']` reads)."},
+        {"name": "model_sha256", "block": "FAMILY+9", "text_block": true, "python_method": true, "shape": "scalar", "dtype": "text", "doc": "The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words.", "note": "lane parity-classic: Python's zero-argument method model_sha256() (bindings/mojolearn/_gbdt_host.py:167; the door's bindings/host_tree_native_door.mojo:422 `host_tree_hash`) as a python_method attribute: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_SHA, by name, built at the ask (was a c_pending method: a method's text output has no schema form)"},
         {"name": "inference_engine", "constant_text": "sequential", "shape": "scalar", "dtype": "text", "doc": "Name of the prediction engine, 'sequential'.", "note": "audit lane AUDIT-P3-M-GBDT: bindings/host_tree_native_door.mojo:409-410."}
       ]
     }

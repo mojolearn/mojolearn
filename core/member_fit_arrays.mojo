@@ -22,12 +22,16 @@ GradientBoosting (gbdt/gbdt_member.mojo, the booster kind) reads:
   pairs_weight  `call.pairs_weight`: float32 pairs x 1 (cast once from float64)
   subgroup_id   refused in the door's words (no loss reads it)
 `eval_at` is a number keyword of the fit method (its option word 0; core/schema/gbdt.json), not an array.
+GradientBoostingClassifier / GradientBoostingRegressor (lane parity-classic) read eval_set only, one (X_eval, y_eval)
+pair (`_adapter_eval_set`).
 Every other class, or another key, is refused as Python refuses an unexpected keyword.
 
 Python-free. Cost: once per fit given arrays: one compare chain per array, the casts the door makes (once), one pass
 over TEXT ids (a hash of each spelling). A fit given none never calls this.
 """
 from std.collections import Dict
+from std.math import isfinite
+from core.member_labels import member_labels_encode, member_labels_codes, MEMBER_LABELS_TEXT
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
@@ -135,6 +139,55 @@ def _ids(view: MemberMatrix, mut held: List[Int64]) raises -> MemberMatrix:
     return MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_I64)
 
 
+def _adapter_eval_set(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
+                      mut call: MemberCall, mut held: FitArraysHeld) raises:
+    """GradientBoostingClassifier / GradientBoostingRegressor.fit(X, y, sample_weight=None, eval_set=None) (lane
+    parity-classic; bindings/trees_public_gbdt_fit_door.mojo `adapter_classifier_fit` / `adapter_regressor_fit` and
+    `_adapter_eval`): ONE (X_eval, y_eval) pair (two entries keyed "eval_set"; a one-pair list arrives as its pair).
+    The classifier's y_eval labels are mapped onto the training classes (a label outside them, or labels of another
+    kind, refused in the door's words) and handed as float32 codes, as the door hands its learner; the regressor's
+    y_eval is checked as the door's `_regression_target` checks it (nonempty, one column, finite). Once per fit given
+    eval_set: the classifier encodes the training labels once here to read their classes (the member's fit encodes
+    them again: one extra pass over y per fit GIVEN eval_set only, parity-classic WIRING W4 moves the mapping after
+    the fit's own encode), one binary search per eval label; the regressor one finiteness pass over y_eval."""
+    var items = List[Int]()
+    for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
+        if keys[i] != "eval_set":
+            raise Error("TypeError: " + record.name + ".fit() got an unexpected keyword argument '" + keys[i] + "'")
+        items.append(i)
+    if len(items) != 2:
+        raise Error("eval_set must be (X_eval, y_eval) or a one-pair list")
+    var y = views[items[1]]
+    if y.given() and y.cols <= 0:
+        y.cols = 1
+    if record.y_labels:
+        var vocabulary = String("eval_set contains labels outside the training vocabulary")
+        var train_codes = List[Int32]()
+        var labels = member_labels_encode(call.y, record.name, train_codes)
+        if not y.given():
+            raise Error(vocabulary)
+        if labels.is_text() != ((y.dtype & 255) == MEMBER_LABELS_TEXT):
+            raise Error(vocabulary)  # the door's label-kind compare (`_label_kind`), in its words
+        var codes = List[Int32]()
+        member_labels_codes(labels, y, record.name, codes)
+        held.eval_y = List[Float32](unsafe_uninit_length=len(codes))
+        for i in range(len(codes)):  # native input marshaling: the eval labels' codes, once per fit
+            if codes[i] < 0:
+                raise Error(vocabulary)
+            held.eval_y[i] = Float32(codes[i])
+        call.eval_y = MemberMatrix(Int(held.eval_y.unsafe_ptr()), len(held.eval_y), 1, MEMBER_F32)
+        _ = len(train_codes)
+    else:
+        if not y.given() or y.rows == 0 or y.cols != 1:
+            raise Error("eval_set y must be nonempty one-dimensional targets")
+        call.eval_y = member_host_cast(y, True, held.eval_y)
+        var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call.eval_y.data)
+        for i in range(call.eval_y.rows):  # native input marshaling: the door's finiteness pass, once per fit
+            if not isfinite(p[i]):
+                raise Error("eval_set y must be finite")
+    call.eval_x = member_host_cast(views[items[0]], True, held.eval_x)
+
+
 def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
                       mut call: MemberCall, mut held: FitArraysHeld) raises:
     """The fit's keyword arrays `keys[i]` / `views[i]` into `call` (module note), refused in Python's words. Called
@@ -142,6 +195,9 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
     if len(keys) == 0:
         return
     var cls = record.name.copy()
+    if cls == "GradientBoostingClassifier" or cls == "GradientBoostingRegressor":
+        _adapter_eval_set(record, keys, views, call, held)
+        return
     if cls != "GradientBoosting":
         raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[0] + "'")
     var eval_items = List[Int]()

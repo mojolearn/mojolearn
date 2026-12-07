@@ -147,6 +147,7 @@ from gbdt.data.category_map import (
 )
 from std.collections import Optional
 from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
+from core.sha256 import Sha256
 from core.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
 from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
 from core.label_words_impl import id_words_coded, group_runs_scan
@@ -227,6 +228,10 @@ comptime GB_BLOCK_FIT_LOOP_MS = MEMBER_BLOCK_FAMILY + 7
 #: blocks are unchanged). It is the int32 export's own word list (`x_text`, the text's bytes zero padded), sized with
 #: at least one zero byte after the text, so no second copy of the text is kept.
 comptime GB_BLOCK_MODEL_TEXT = MEMBER_BLOCK_FAMILY + 8
+#: `model_sha256()` (lane parity-classic): the SHA-256 hex digest of the model text, then of the category map's int64
+#: words when there is one (the door's `host_tree_hash`), as ONE NUL-ended UTF-8 value (MEMBER_U8 1 x 65), by name only
+#: (never in the index walk), in the query words `x_query`.
+comptime GB_BLOCK_MODEL_SHA = MEMBER_BLOCK_FAMILY + 9
 #: the image's predict modes (bindings/trees_public_gbdt_door.mojo `_PREDICT_*`)
 #: X IN COLUMN-MAJOR (lane typed-core-L3, wave 4e): a PREDICT / PREDICT_PROBA / DECISION / SCORE whose
 #: `call.flags` has `GB_FLAG_X_COLUMN_MAJOR` gives `call.x` (rows x features) as column-major float32 words,
@@ -2921,6 +2926,24 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             var from_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_text_address(slot))
             unsafe_memcpy(dest=into, src=from_text, count=nbytes)
         call[].dst = MemberMatrix(Int(slot[].x_text.unsafe_ptr()), 1, nbytes + 1, MEMBER_U8)
+    elif block == GB_BLOCK_MODEL_SHA and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # `model_sha256()` (lane parity-classic), by name only: the old door's `host_tree_hash` digest, built at this
+        # ask (one SHA-256 pass over the text, then the category map's int64 words when the model has one), the 64
+        # hex digits as one NUL-ended value in the query words (valid until the state's next export)
+        if slot[].host_lent:
+            raise Error("member ABI: a HostGBDT state with a lent parse holds no model text")
+        var hasher = Sha256()
+        hasher.update(_text_address(slot), _text_bytes(slot))
+        if len(slot[].cat_map) > 0:
+            hasher.update(Int(slot[].cat_map.unsafe_ptr()), len(slot[].cat_map) * 8)
+        var digest = hasher.hexdigest()
+        var nhex = digest.byte_length()
+        slot[].x_query = List[UInt64](length=nhex // 8 + 1, fill=0)
+        var into_q = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].x_query.unsafe_ptr()))
+        var from_q = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(digest.unsafe_ptr()))
+        unsafe_memcpy(dest=into_q, src=from_q, count=nhex)
+        _ = digest.byte_length()  # read through `from_q` above
+        call[].dst = MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, nhex + 1, MEMBER_U8)
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
     call[].block = block
