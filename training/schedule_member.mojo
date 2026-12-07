@@ -340,7 +340,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == SCHED_BLOCK_MIN:
         call[].dst = MemberMatrix(Int(slot[].config_reals.unsafe_ptr()) + 8, 1, 1, MEMBER_F64)
     elif block == MEMBER_BLOCK_SCALARS:
-        ref s = slot[].spec
+        var s = slot[].spec
         slot[].scalars[0] = Float64(s.kind)
         slot[].scalars[1] = Float64(s.a)
         slot[].scalars[2] = Float64(s.b)

@@ -388,10 +388,10 @@ def _embedding(a: FnIntPtr, q: FnIntPtr, mut r: FnResult, back: Bool) raises:
         if vocab < 0:
             raise Error("ValueError: negative embedding vocabulary size")
     var width = input.dims[1]
-    var out = r.alloc(0, [vocab if back else count, width])
+    var dst = r.alloc(0, [vocab if back else count, width])
     var ints: List[Int] = [count, vocab, width]
     _ = fn_table_call(a[_A_PRIM], SAMBA_PRIM_EMBEDDING_BACKWARD if back else SAMBA_PRIM_EMBEDDING_FORWARD,
-                      [out, input.address, ids.address], ints, List[Float64]())
+                      [dst, input.address, ids.address], ints, List[Float64]())
 
 
 def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
