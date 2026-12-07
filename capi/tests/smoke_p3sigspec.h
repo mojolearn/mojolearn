@@ -79,6 +79,23 @@ static void p3ss_case_free(p3ss_case *c) {
     memset(c, 0, sizeof *c);
 }
 
+/* strtok_r's semantics in ISO C (lane SFIX-BIO): the smoke builds with -std=c11 (tools/ops/capi_smoke.sh), where
+ * glibc declares no strtok_r; its implicit int declaration truncated the returned pointer to 32 bits and the first
+ * fixture read crashed the p3sigspec part (signal 11; smoke.log: "implicit declaration of function 'strtok_r'") */
+static char *p3ss_tok(char *s, const char *delim, char **save) {
+    char *p = s ? s : *save;
+    if (!p) return NULL;
+    p += strspn(p, delim);
+    if (*p == '\0') {
+        *save = p;
+        return NULL;
+    }
+    char *end = p + strcspn(p, delim);
+    if (*end != '\0') *end++ = '\0';
+    *save = end;
+    return p;
+}
+
 /* case `name` of the fixture file at `path` (relative to the repository root) into *c; 0 when read */
 static int p3ss_case_read(const char *path, const char *name, p3ss_case *c) {
     memset(c, 0, sizeof *c);
@@ -102,17 +119,17 @@ static int p3ss_case_read(const char *path, const char *name, p3ss_case *c) {
         char *next = strchr(line, '\n');
         if (next) *next++ = '\0';
         char *save = NULL;
-        char *kind = strtok_r(line, " \t\r", &save);
+        char *kind = p3ss_tok(line, " \t\r", &save);
         if (kind && kind[0] != '#') {
             if (!strcmp(kind, "case")) {
-                char *case_name = strtok_r(NULL, " \t\r", &save);
+                char *case_name = p3ss_tok(NULL, " \t\r", &save);
                 active = case_name && !strcmp(case_name, name);
                 if (active) c->found = 1;
             } else if (active && !strcmp(kind, "end")) {
                 done = 1;
             } else if (active && (!strcmp(kind, "word") || !strcmp(kind, "float"))) {
-                char *key = strtok_r(NULL, " \t\r", &save);
-                char *val = strtok_r(NULL, " \t\r", &save);
+                char *key = p3ss_tok(NULL, " \t\r", &save);
+                char *val = p3ss_tok(NULL, " \t\r", &save);
                 if (key && val && !strcmp(kind, "word") && c->n_words < P3SS_REC) {
                     snprintf(c->word_names[c->n_words], P3SS_NAME, "%s", key);
                     c->word_values[c->n_words++] = strtoll(val, NULL, 10);
@@ -121,30 +138,30 @@ static int p3ss_case_read(const char *path, const char *name, p3ss_case *c) {
                     c->float_values[c->n_floats++] = p3ss_bits64(val);
                 }
             } else if (active && (!strcmp(kind, "in") || !strcmp(kind, "in64")) && c->n_ins < P3SS_SLOTS) {
-                long count = strtol(strtok_r(NULL, " \t\r", &save), NULL, 10);
-                (void)strtok_r(NULL, " \t\r", &save); /* the stride */
+                long count = strtol(p3ss_tok(NULL, " \t\r", &save), NULL, 10);
+                (void)p3ss_tok(NULL, " \t\r", &save); /* the stride */
                 int wide = !strcmp(kind, "in64");
                 int k = c->n_ins++;
                 c->in_count[k] = count;
                 if (wide) c->in64[k] = (double *)malloc(sizeof(double) * (size_t)(count > 0 ? count : 1));
                 else c->in32[k] = (float *)malloc(sizeof(float) * (size_t)(count > 0 ? count : 1));
                 for (long i = 0; i < count; i++) {
-                    char *tok = strtok_r(NULL, " \t\r", &save);
+                    char *tok = p3ss_tok(NULL, " \t\r", &save);
                     if (!tok) break;
                     if (wide) c->in64[k][i] = p3ss_bits64(tok);
                     else c->in32[k][i] = p3ss_bits32(tok);
                 }
             } else if (active && !strcmp(kind, "out") && c->n_outs < P3SS_OUTS) {
-                long count = strtol(strtok_r(NULL, " \t\r", &save), NULL, 10);
-                (void)strtok_r(NULL, " \t\r", &save); /* the stride */
-                (void)strtok_r(NULL, " \t\r", &save); /* the comparison mode: plain in these files */
+                long count = strtol(p3ss_tok(NULL, " \t\r", &save), NULL, 10);
+                (void)p3ss_tok(NULL, " \t\r", &save); /* the stride */
+                (void)p3ss_tok(NULL, " \t\r", &save); /* the comparison mode: plain in these files */
                 int k = c->n_outs++;
                 c->out_count[k] = count;
-                c->out_rtol[k] = p3ss_bits64(strtok_r(NULL, " \t\r", &save));
-                c->out_atol[k] = p3ss_bits64(strtok_r(NULL, " \t\r", &save));
+                c->out_rtol[k] = p3ss_bits64(p3ss_tok(NULL, " \t\r", &save));
+                c->out_atol[k] = p3ss_bits64(p3ss_tok(NULL, " \t\r", &save));
                 c->out_want[k] = (double *)malloc(sizeof(double) * (size_t)(count > 0 ? count : 1));
                 for (long i = 0; i < count; i++) {
-                    char *tok = strtok_r(NULL, " \t\r", &save);
+                    char *tok = p3ss_tok(NULL, " \t\r", &save);
                     c->out_want[k][i] = tok ? p3ss_bits64(tok) : NAN;
                 }
             }
