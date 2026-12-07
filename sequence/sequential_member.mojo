@@ -128,6 +128,8 @@ from autograd.model_verify import (
     verify_digest, verify_fill, verify_model_info, model_input_id_range, model_reads_graph, verify_ring_edges,
     verify_ring_graph, VERIFY_GRAPH_RING,
 )
+# lane custom-evidence: the one report writer and the verifier's file inputs
+from autograd.model_verify_report import VerifyGiven, verify_report_text, verify_array_entry
 from autograd.nn_optim import NN_SCHED_ARGS, NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_opt_keeps_third
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS
 from autograd.model_blocks import block_param_names, is_block
@@ -2387,29 +2389,71 @@ def sequential_model_bytes(route: DeviceRoute, state: Int) raises -> List[UInt8]
     return bytes^
 
 
-def _save_path(slot: _SlotP, call: _CallP, export: Bool) raises:
-    """save_checkpoint(path) / export(path): the file, replaced whole (training/checkpoint.mojo's atomic writer), and
-    beside it `<path>.verify.json`, this install's report (the door's `_sidecar`, :53-114): the seeded probe's
-    input and output digests."""
-    var path = seq_value_text(call, 0, "path")
-    var ck = _checkpoint(slot, export)
-    var sha = save_checkpoint_sha256(path, ck)
-    # the probe: 16 seeded rows (ids in the first layer's range), or one sample on the seeded ring graph
+def _probe_report(
+    slot: _SlotP, entry: XseqNeuralEntry, path: String, sha256: String, nbytes: Int, execution_device: String,
+    seed: Int, rows_asked: Int, id_range_asked: Int, graph_nodes_asked: Int, graph_edges_asked: Int,
+    given: VerifyGiven,
+) raises -> String:
+    """THE PROBE, ONE BODY (lane custom-evidence): the model's verification report, run once on this column. The save
+    (`_save_path`: the sidecar, seed 0) and the verifier (`sequential_file_report`, through core/model_verify_entry.mojo)
+    both call it. Seeded (`given` empty): `rows_asked` rows (-1: the expected report gave none, so 16, or 1 on the
+    ring graph) of Philox stream 0 of `seed`, ids in the first layer's range (`id_range_asked`, -1: the model's own,
+    model_input_id_range), on the ring graph over `graph_nodes_asked` nodes (-1: the model's sample nodes when it has
+    graph layers, else none; Python's `_graph_words`) whose edge count, when given, must be the ring's. Else the one
+    array of `given`. The report's text is autograd/model_verify_report.mojo `verify_report_text` (the save writes the
+    seeded input's id range, as the door's `_sidecar` did; a verifier's report is Python's `_report`, without it)."""
+    # the kept program of the fitted model (the save's `_checkpoint` built it already: one compare of the cache; a
+    # loaded file's is built here once, as its predict would build it)
+    _fitted_program(slot)
     var table = model_float_words(slot[].prog_scal)
     var spec = parse_model(slot[].prog, table)
-    var id_range = model_input_id_range(spec)
+    var seeded = given.count() == 0
+    if not seeded:
+        given.refuse_count(1)
     var graph_nodes = 0
-    if model_reads_graph(spec):
+    if graph_nodes_asked >= 0:
+        graph_nodes = graph_nodes_asked
+    elif model_reads_graph(spec):
         if not slot[].ranked or len(slot[].sample) != 2:
             raise Error("ValueError: a model with graph layers has samples of shape (nodes, channels)")
         graph_nodes = slot[].sample[0]
-    var rows = 1 if graph_nodes > 0 else _PROBE_ROWS
-    var x = List[Float32](length=rows * slot[].n_features, fill=0.0)
-    _ = verify_fill(Int(x.unsafe_ptr()), len(x), 0, 0, id_range)
+    var rows: Int
+    var cols = slot[].n_features
+    var x = List[Float32]()
+    var src: CastIn
+    var input_json: String
+    var id_range = 0
+    if seeded:
+        id_range = id_range_asked if id_range_asked >= 0 else model_input_id_range(spec)
+        rows = rows_asked if rows_asked >= 0 else (1 if graph_nodes > 0 else _PROBE_ROWS)
+        x = List[Float32](length=rows * cols, fill=0.0)
+        _ = verify_fill(Int(x.unsafe_ptr()), len(x), seed, 0, id_range)
+        src = CastIn.f32_c(Int(x.unsafe_ptr()), rows, cols)
+        var dims: List[Int] = [rows, cols]
+        input_json = verify_array_entry(String("X"), dims, String("float32"),
+                                        id_range if execution_device.byte_length() == 0 else 0,
+                                        verify_digest(Int(x.unsafe_ptr()), 4 * len(x)))
+    else:
+        ref shape = given.shapes[0]
+        rows = shape[0] if len(shape) > 0 else 1
+        var count = 1
+        for k in range(len(shape)):  # small-loop(the input's rank)
+            count *= shape[k]
+        if rows <= 0 or count // rows != cols:
+            raise Error("ValueError: X has " + String(count // max(rows, 1)) + " features per sample, but this model "
+                        + "takes " + String(cols))
+        src = CastIn(given.addresses[0], given.kinds[0], given.itemsizes[0], rows, cols, cols * given.itemsizes[0],
+                     given.itemsizes[0])
+        src.check("X")
+        input_json = verify_array_entry(given.names[0], shape, given.dtypes[0], 0,
+                                        verify_digest(given.addresses[0], given.nbytes[0]))
     var g = _Graph()
     var graph_json = String("")
     if graph_nodes > 0:
         var edges = verify_ring_edges(graph_nodes)
+        if graph_edges_asked >= 0 and graph_edges_asked != edges:
+            raise Error("ValueError: the probe ring over " + String(graph_nodes) + " nodes has " + String(edges)
+                        + " edges; the report says " + String(graph_edges_asked))
         g.edges = List[Int32](length=2 * edges if edges > 0 else 2, fill=Int32(0))
         _ = verify_ring_graph(Int(g.edges.unsafe_ptr()), graph_nodes)
         g.nodes = graph_nodes
@@ -2423,36 +2467,69 @@ def _save_path(slot: _SlotP, call: _CallP, export: Bool) raises:
     _resident_words(slot, options, False)
     var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
     g.append_to(addresses, options)
-    var sources: List[CastIn] = [CastIn.f32_c(Int(x.unsafe_ptr()), rows, slot[].n_features)]
+    var sources: List[CastIn] = [src]
     var words = List[Int]()
     model_descriptor_words_into(words, slot[].prog, options, sources)
-    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT, addresses, words, slot[].prog_scal)
+    _ = xseq_neural_run_call(entry, MODEL_PREDICT, addresses, words, slot[].prog_scal)
     _ = g.edges.unsafe_ptr()
-    var input_json = ("{\"name\":\"X\",\"shape\":[" + String(rows) + "," + String(slot[].n_features)
-                      + "],\"dtype\":\"float32\"")
-    if id_range > 0:
-        input_json += ",\"id_range\":" + String(id_range)
-    input_json += ",\"digest\":" + _quote(verify_digest(Int(x.unsafe_ptr()), 4 * len(x))) + "}"
-    var output_json = ("{\"name\":\"output\",\"shape\":[" + String(rows) + "," + String(n_out) + "],\"digest\":"
-                       + _quote(verify_digest(Int(out.unsafe_ptr()), 4 * len(out))) + "}")
+    var out_dims: List[Int] = [rows, n_out]
+    var output_json = verify_array_entry(String("output"), out_dims, String(""), 0,
+                                         verify_digest(Int(out.unsafe_ptr()), 4 * len(out)))
     _ = x.unsafe_ptr()
     _ = out.unsafe_ptr()
     var info = verify_model_info(path)
     var parts = path.split("/")
     var vendor = String("cpu") if TARGET_COLUMN == COLUMN_CPU else String(COMPILED_VENDOR)
     var mode = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast"
-    var report = "{\"format\":\"mojolearn-model-verify/1\",\"install\":{\"mojolearn_version\":"
-    report += _quote(String(SCHEMA_PACKAGE_VERSION)) + ",\"numeric_mode\":" + _quote(mode)
-    report += ",\"vendor\":" + _quote(vendor) + ",\"device\":" + _quote(vendor + " native executor")
     # the platform word: the C library's provenance (as NN1's program save writes it); the bytes and the replay are
     # the same
-    report += ",\"platform\":" + _quote(String("mojolearn-core C library")) + "},\"model\":{\"file\":"
-    report += _quote(String(parts[len(parts) - 1])) + ",\"kind\":" + _quote(info[0])
-    report += ",\"sha256\":" + _quote(sha[1]) + ",\"bytes\":" + String(sha[0].bytes)
-    report += ",\"description_hash\":" + _quote(info[1]) + "},\"input_source\":\"seeded\",\"seed\":0" + graph_json
-    report += ",\"inputs\":[" + input_json + "],\"outputs\":[" + output_json + "]}\n"
+    return verify_report_text(String(SCHEMA_PACKAGE_VERSION), mode, vendor, String("mojolearn-core C library"),
+                              execution_device, String(parts[len(parts) - 1]), info[0], sha256, nbytes, info[1],
+                              String("seeded") if seeded else String("file"), seed, graph_json, input_json,
+                              output_json)
+
+
+def _save_path(slot: _SlotP, call: _CallP, export: Bool) raises:
+    """save_checkpoint(path) / export(path): the file, replaced whole (training/checkpoint.mojo's atomic writer), and
+    beside it `<path>.verify.json`, this install's report (the door's `_sidecar`, :53-114): the seeded probe's
+    input and output digests (`_probe_report`, seed 0)."""
+    var path = seq_value_text(call, 0, "path")
+    var ck = _checkpoint(slot, export)
+    var sha = save_checkpoint_sha256(path, ck)
+    # the probe: 16 seeded rows (ids in the first layer's range), or one sample on the seeded ring graph
+    var report = _probe_report(slot, _entry(call), path, sha[1], sha[0].bytes, String(""), 0, -1, -1, -1, -1,
+                               VerifyGiven())
     with open(path + ".verify.json", "w") as stream:
         stream.write(report)
+
+
+def sequential_file_report(
+    route: DeviceRoute, path: String, sha256: String, nbytes: Int, execution_device: String, seed: Int,
+    rows_asked: Int, id_range_asked: Int, graph_nodes_asked: Int, graph_edges_asked: Int, given: VerifyGiven,
+) raises -> String:
+    """verify-model of a Sequential checkpoint or export (core/model_verify_entry.mojo; Python's
+    `Sequential.load(path)` then `_forward(X, OUT_RAW)`): the file read by the core's one reader into a state of its
+    own (refusals in the reader's words, `path` in them), `_probe_report` run once on `route`'s column, the state
+    released. Once per verify-model call."""
+    var handle = _mint(SeqDesc())
+    try:
+        var slot = _SlotP(unsafe_from_address=_lookup(handle, False))
+        var ck = model_checkpoint_read_bytes(_read_bytes(path), path)
+        _load_checkpoint_into(slot, ck, path)
+        var entry = _entry_of(route)
+        _settle(slot, entry)
+        var report = _probe_report(slot, entry, path, sha256, nbytes, execution_device, seed, rows_asked,
+                                   id_range_asked, graph_nodes_asked, graph_edges_asked, given)
+        if slot[].session_token != 0:
+            _session_end(slot, entry, False)
+        _ = _lookup(handle, True)
+        return report^
+    except problem:
+        try:
+            _ = _lookup(handle, True)
+        except:
+            pass
+        raise problem^
 
 
 def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:

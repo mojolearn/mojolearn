@@ -103,6 +103,7 @@ from bindings.autograd_graph_metadata_pyapi_door import graph_record_c
 from bindings.autograd_import_lower_pyapi_unpack import onnx_import_py, onnx_import_file_py
 from bindings.autograd_model_verify_pyapi_pack import verify_digest_py, verify_file_sha256_py, verify_fill_py, verify_model_info_py
 from bindings.autograd_model_verify_pyapi_pack import verify_ring_graph_py
+from bindings.autograd_model_verify_pyapi_pack import verify_compare_py
 from bindings.autograd_model_checkpoint_pyapi_pack import model_checkpoint_info_py, model_load_checkpoint_py, model_save_checkpoint_py
 from bindings.sequence_pyapi_door import ival, _getenv_seq, moe_forward_check, moe_forward_run, fptr
 from bindings.sequence_pyapi_door import moe_backward_py, moe_backward_resident
@@ -654,6 +655,11 @@ def verify_ring_graph_binding(addr: PythonObject, nodes: PythonObject) raises ->
     return verify_ring_graph_py(addr, nodes)
 
 
+def verify_compare_binding(report: PythonObject, expect: PythonObject, expected_from: PythonObject) raises -> PythonObject:
+    var answer = verify_compare_py(report, expect, expected_from)
+    return answer
+
+
 def model_load_checkpoint_binding(path: PythonObject, addrs: PythonObject) raises -> PythonObject:
     return model_load_checkpoint_py(path, addrs)
 
@@ -837,6 +843,7 @@ def build__mojolearn_x_sequence() -> PythonObject:
         m.def_function[verify_model_info_binding]("verify_model_info")
         m.def_function[verify_fill_binding]("verify_fill")
         m.def_function[verify_ring_graph_binding]("verify_ring_graph")
+        m.def_function[verify_compare_binding]("verify_compare")  # lane custom-evidence
         # TOMBSTONE: ops_* per-op session entries + lamb_step (dead native entries: no live caller; ops.Session runs ops_session_call) deleted 2026-10-26 by e4236afa3; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_sequence.patch
         # the resident optimizer state (sequence/opt_resident.mojo)

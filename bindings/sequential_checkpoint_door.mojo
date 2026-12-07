@@ -24,6 +24,7 @@ from autograd.model_execution import model_float_words
 from autograd.model_verify import (
     model_input_id_range, model_reads_graph, verify_ring_graph, verify_ring_edges, VERIFY_GRAPH_RING,
 )
+from autograd.model_verify_report import verify_report_text
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS  # lane p090n-optim
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS  # lane p090n-loss2
@@ -100,15 +101,12 @@ def _sidecar(mut mods: NativeModules, model: PythonObject, path: PythonObject, e
         mode_code = Int(py=mode_entry())
         mods.released()
     var mode = "identical" if mode_code == 1 else "fast"
-    var report = "{\"format\":\"mojolearn-model-verify/1\",\"install\":{\"mojolearn_version\":"
-    report += _quote(String(py_item(context, nk[].k_version))) + ",\"numeric_mode\":" + _quote(mode)
-    report += ",\"vendor\":" + _quote(vendor) + ",\"device\":" + _quote(vendor + " native executor")
-    report += ",\"platform\":" + _quote(String(uname[0]) + " " + String(uname[4])) + "},\"model\":{\"file\":"
-    report += _quote(String(parts[len(parts) - 1])) + ",\"kind\":" + _quote(info[0])
-    report += ",\"sha256\":" + _quote(sha[0]) + ",\"bytes\":" + String(sha[1])
-    report += ",\"description_hash\":" + _quote(info[1]) + "},\"input_source\":\"seeded\",\"seed\":0" + graph_json
-    report += ",\"inputs\":["
-    report += input_json + "],\"outputs\":[" + output_json + "]}\n"
+    # lane custom-evidence: the one report writer of every sidecar (autograd/model_verify_report.mojo), the same
+    # bytes this door wrote
+    var report = verify_report_text(String(py_item(context, nk[].k_version)), mode, vendor,
+                                    String(uname[0]) + " " + String(uname[4]), String(""),
+                                    String(parts[len(parts) - 1]), String(info[0]), String(sha[0]), Int(sha[1]),
+                                    String(info[1]), String("seeded"), 0, graph_json, input_json, output_json)
     with open(file + ".verify.json", "w") as stream:
         stream.write(report)
         mods.released()

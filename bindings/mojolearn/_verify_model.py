@@ -260,39 +260,24 @@ def verify(path, *, inputs=None, expect=None, numeric_mode=None, device=None):
     raise ValueError(f"{os.fspath(path)} is not a saved model")
 
 
-def compare(report, expect):
+def compare(report, expect, expected_from=""):
     """``(verdict, rows, notes)``: each output's MATCH or DIFFER against
     ``expect``, and the reasons the comparison itself differs (another model
     file, other inputs). The verdict is MATCH only when the model file, every
     input and every output are the expected ones."""
-    if expect.get("format") != FORMAT:
-        raise ValueError(f"the expected report is not a {FORMAT} report")
-    notes = []
-    m, em = report["model"], expect.get("model", {})
-    if m["sha256"] != em.get("sha256"):
-        notes.append("the model file differs from the expected report's (sha256 "
-                     f"{m['sha256'][:16]}... vs {str(em.get('sha256'))[:16]}...)")
-    if m["description_hash"] != em.get("description_hash"):
-        notes.append("the model description differs from the expected report's")
-    ins, eins = report["inputs"], expect.get("inputs", [])
-    if len(ins) != len(eins):
-        notes.append(f"the model takes {len(ins)} inputs; the expected report has {len(eins)}")
-    for k, (a, e) in enumerate(zip(ins, eins)):  # glue: one check per model input
-        if a["shape"] != e.get("shape") or a["dtype"] != e.get("dtype") or a["digest"] != e.get("digest"):
-            notes.append(f"input {a['name']!r} differs from the expected report's")
-    if report.get("graph") != expect.get("graph"):
-        notes.append("the probe graph differs from the expected report's")
-    rows = []
-    outs, eouts = report["outputs"], expect.get("outputs", [])
-    if len(outs) != len(eouts):
-        notes.append(f"the model has {len(outs)} outputs; the expected report has {len(eouts)}")
-    for k, y in enumerate(outs):  # glue: one verdict per model output
-        e = eouts[k] if k < len(eouts) else {}
-        same = y["shape"] == e.get("shape") and y["digest"] == e.get("digest")
-        rows.append({"name": y["name"], "digest": y["digest"], "expected": e.get("digest"),
-                     "verdict": "MATCH" if same else "DIFFER"})
-    ok = not notes and all(r["verdict"] == "MATCH" for r in rows)  # glue: the per-output verdicts
-    return ("MATCH" if ok else "DIFFER"), rows, notes
+    # Engineering note (lane custom-evidence, 2026-12-07): the comparison is
+    # Mojo's (autograd/model_verify_report.mojo verify_compare_text), the one
+    # body the C library's verify_model also calls; this passes the two
+    # reports as JSON text and reads the answer.
+    try:
+        text = _binding().verify_compare(json.dumps(report), json.dumps(expect), str(expected_from or ""))  # verification: comparison of two reports
+    except Exception as exc:
+        words = str(exc)
+        if words.startswith("ValueError: "):
+            raise ValueError(words[len("ValueError: "):]) from None
+        raise
+    answer = json.loads(str(text))
+    return answer["verdict"], answer["outputs"], answer["notes"]
 
 
 def _shape_text(shape):
@@ -349,7 +334,7 @@ def cmd_verify_model(args):
     try:
         rep = verify(path, inputs=args.inputs, expect=expect, numeric_mode=args.numeric_mode,
                      device=getattr(args, "device", None))
-        result = None if expect is None else compare(rep, expect)
+        result = None if expect is None else compare(rep, expect, expect_from)
     except (ValueError, TypeError) as exc:
         print(f"verify-model: {exc}", file=sys.stderr)
         return EXIT_USAGE

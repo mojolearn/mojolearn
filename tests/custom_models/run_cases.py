@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE RUNNER OF THE CUSTOM-MODEL EVIDENCE CASES (lane custom-evidence; the record and how to regenerate it:
+verification/records/custom_models/latest/README.md). It drives ONE case of tests/custom_models/cases.json through the
+C library with the Python-over-C adapter (python_capi/mojolearn_capi: the classes and functions generated from the
+schema, never the `mojolearn` wheel), and computes nothing: every value it writes is the core's (the C library's
+`digest` of an array or a text, a digest or verdict of the core's `verify_model` report).
+
+    PYTHONPATH=python_capi python3 tests/custom_models/run_cases.py <cases.json> <out_dir> <case_id> [<peer_models_dir>]
+
+Writes <out_dir>/<case>.<output>.value (one line: the digest or the verdict) for every output of the case, and
+<out_dir>/<case>.status: "ok", or the error's text. A saved model (and the sidecar the core wrote beside it) goes to
+<out_dir>/models/, which a later run on another machine verifies as its peer. A peer case with no peer directory
+writes "skipped: ..." as its status. The library is the one mojolearn_capi loads (MOJOLEARN_LIB_DIR,
+MOJOLEARN_RUNTIME_LIB_DIR, MOJOLEARN_LIB_NAME). Needs numpy (the adapter's arrays). Serial by nature: one case, a few
+small calls sharing one library load; the driver runs the cases side by side, one process each.
+"""
+import json
+import os
+import sys
+
+import numpy as np
+
+import mojolearn_capi as ml
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+DTYPES = {"F32": "<f4", "F64": "<f8", "I32": "<i4", "I64": "<i8"}
+
+
+class Skipped(Exception):
+    pass
+
+
+def load(spec):
+    a = np.fromfile(os.path.join(ROOT, spec["file"]), dtype=DTYPES[spec["dtype"]])
+    return a.reshape(spec["shape"])
+
+
+class Arrays(dict):
+    """The committed arrays, each read at its first use (a case reads only its own files)."""
+
+    def __init__(self, specs):
+        super().__init__()
+        self.specs = specs
+
+    def __missing__(self, name):
+        self[name] = load(self.specs[name])
+        return self[name]
+
+
+def public(dotted):
+    """A generated class or function by its public name (`ops.Session` or `Session`, as the manifest places it)."""
+    obj = ml
+    for part in dotted.split("."):
+        obj = getattr(obj, part, None)
+        if obj is None:
+            break
+    if obj is None and "." in dotted:
+        obj = getattr(ml, dotted.rsplit(".", 1)[1], None)
+    if obj is None:
+        raise LookupError("mojolearn_capi has no %s (the generated adapter is older than the schema)" % dotted)
+    return obj
+
+
+def text_of(answer):
+    """A JSON-text answer of a core function as the adapter returns it (a str, bytes, or the decoded value)."""
+    if isinstance(answer, (bytes, bytearray)):
+        answer = answer.decode("utf-8")
+    if isinstance(answer, str):
+        try:
+            return json.loads(answer)
+        except ValueError:
+            return answer
+    return answer
+
+
+def digest(value):
+    """The core's digest of an array or a text (the C library's digest function), its 64 hex digits."""
+    if not isinstance(value, str):
+        value = np.ascontiguousarray(np.asarray(value))
+    return str(text_of(public("digest")(value)))
+
+
+def verify(path):
+    """The core's verify_model of a saved model against the sidecar the save wrote beside it."""
+    return text_of(public("verify_model")(path))
+
+
+def first_output(outputs):
+    return outputs[0] if isinstance(outputs, (tuple, list)) else outputs
+
+
+def case_program_saved(case, arrays, models, put):
+    Session = public("ops.Session")
+    s = Session()
+    try:
+        x = s.tensor(arrays[case["inputs"]["x"]])
+        w = s.tensor(arrays[case["inputs"]["w"]])
+        b = s.tensor(arrays[case["inputs"]["b"]])
+        program = s.capture([x], [s.relu(s.add(s.matmul(x, w), b))])
+        put("run", digest(first_output(program.run(arrays[case["inputs"]["x"]]))))
+        path = os.path.join(models, case["id"] + ".program")
+        program.save(path)
+    finally:
+        s.close()
+    report = verify(path)
+    put("sidecar_output", report["outputs"][0]["digest"])
+    put("verify", report["comparison"]["verdict"])
+
+
+def case_onnx(case, arrays, models, put):
+    program = public("import_model")(os.path.join(ROOT, case["model"]))
+    outputs = program.run(arrays[case["input"]])
+    put("output0", digest(first_output(outputs)))
+
+
+def case_sequential(case, arrays, models, put):
+    X, y, X_test = (arrays[case["inputs"][k]] for k in ("X", "y", "X_test"))
+    model = public("Sequential")()
+    for layer in case["layers"]:
+        model = getattr(model, layer[0])(*layer[1:])
+    model = model.compile(**case["compile"])
+    recipe_path = os.path.join(models, case["id"] + ".recipe.json")
+    # the recipe the core writes (recipe(): the model, the fit keywords, the data beside it by its SHA-256): the
+    # specification the training below follows
+    public("recipe")(model, X, y, fit_params=case["fit"], X_test=X_test, path=recipe_path)
+    with open(recipe_path) as f:
+        put("recipe", digest(f.read()))  # the recipe's text as the core wrote it
+    model.fit(X, y, **case["fit"])
+    put("params", digest(model.params_))
+    put("predict_proba", digest(model.predict_proba(X_test)))
+    path = os.path.join(models, case["id"] + ".ckpt")
+    model.save_checkpoint(path)
+    report = verify(path)
+    put("sidecar_output", report["outputs"][0]["digest"])
+    put("verify", report["comparison"]["verdict"])
+
+
+def case_session(case, arrays, models, put):
+    Session = public("ops.Session")
+    s = Session()
+    try:
+        X = arrays[case["inputs"]["x"]]
+        x = s.tensor(X)
+        w = s.tensor(arrays[case["inputs"]["w0"]])
+        program = s.capture([x], [s.matmul(x, w)])
+        opt = s.optimizer(case["optimizer"]["name"], lr=case["optimizer"]["lr"])
+        program.fit(X, targets=arrays[case["inputs"]["y"]], optimizer=opt, **case["fit"])
+        put("loss_curve", digest(program.loss_curve_))
+        put("weights", digest(s.numpy(w)))
+        put("predictions", digest(first_output(program.run(arrays[case["inputs"]["X_test"]], dynamic_shapes=True))))
+        path = os.path.join(models, case["id"] + ".program")
+        program.save(path)
+    finally:
+        s.close()
+    put("verify", verify(path)["comparison"]["verdict"])
+
+
+def case_peer(case, arrays, models, put, peer):
+    if not peer:
+        raise Skipped("no peer run given (run --peer <another machine's run directory>)")
+    path = os.path.join(peer, case["model"])
+    if not os.path.isfile(path):
+        raise Skipped("the peer run saved no %s" % case["model"])
+    put("verify", verify(path)["comparison"]["verdict"])
+
+
+RUN = {"program_saved": case_program_saved, "onnx": case_onnx, "sequential": case_sequential,
+       "session": case_session}
+
+
+def main(argv):
+    if len(argv) not in (4, 5):
+        print("usage: run_cases.py <cases.json> <out_dir> <case_id> [<peer_models_dir>]", file=sys.stderr)
+        return 2
+    cases_path, out, case_id = argv[1], argv[2], argv[3]
+    peer = argv[4] if len(argv) == 5 else None
+    with open(cases_path) as f:
+        spec = json.load(f)
+    case = next((c for c in spec["cases"] if c["id"] == case_id), None)
+    if case is None:
+        print("run_cases: no case %r" % case_id, file=sys.stderr)
+        return 2
+    models = os.path.join(out, "models")
+    os.makedirs(models, exist_ok=True)
+    arrays = Arrays(spec["arrays"])
+
+    def put(name, value):
+        with open(os.path.join(out, "%s.%s.value" % (case_id, name)), "w") as f:
+            f.write(str(value) + "\n")
+
+    status, rc = "ok", 0
+    try:
+        if case["kind"] == "peer":
+            case_peer(case, arrays, models, put, peer)
+        else:
+            RUN[case["kind"]](case, arrays, models, put)
+    except Skipped as e:
+        status = "skipped: %s" % e
+    except Exception as e:  # noqa: BLE001 - the case's text is its record
+        status, rc = "%s: %s" % (type(e).__name__, e), 1
+    with open(os.path.join(out, case_id + ".status"), "w") as f:
+        f.write(status)
+    print("custom_models: %s %s" % (case_id, status if status != "ok" else "ok"))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
