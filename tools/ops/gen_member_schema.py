@@ -5509,8 +5509,24 @@ def manifest_verify():
 
 
 def functions_manifest(functions):
-    """The function schemas' manifest entries (tools/ops/gen_function_schema.py builds each: `_manifest`)."""
-    return [f["_manifest"] for f in functions]
+    """The function schemas' manifest entries (tools/ops/gen_function_schema.py builds each: `_manifest`).
+
+    lane parity: a TOP-LEVEL function the old package also lays out in a public submodule (model_selection's
+    cross_val_score, importers' import_model, training's clip_grad_norm_ / cross_entropy) carries "also_modules": those
+    submodules, read from the old layout (`old_layout`, as an estimator's "modules"), less any where the manifest has a
+    function of that dotted path (parallel_model_selection.cross_val_score is another object). Adapters lay the
+    function out there too (Python: the same def under each module)."""
+    out = [f["_manifest"] for f in functions]
+    layout = old_layout()
+    paths = {f["path"] for f in out}
+    for k, f in enumerate(out):
+        if f["module"] or "." in f["name"]:
+            continue
+        also = sorted(m for m, names in layout.items()
+                      if f["name"] in names and "%s.%s" % (m, f["name"]) not in paths)
+        if also:
+            out[k] = dict(f, also_modules=also)
+    return out
 
 
 #: the old package's modules read for docstrings, parsed once per generator run ({repo path: ast.Module or None})

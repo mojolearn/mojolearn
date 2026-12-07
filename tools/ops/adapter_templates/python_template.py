@@ -2107,6 +2107,12 @@ def functions_py(manifest):
     modules = {}
     for f in functions:
         modules.setdefault(f["module"], []).append(f)
+    for f in functions:
+        # lane parity (manifest "also_modules"): a top-level function the old package also held in a public submodule
+        # (model_selection.cross_val_score, importers.import_model, training.clip_grad_norm_): the same def there too
+        for module in f.get("also_modules") or ():
+            if f not in modules.setdefault(module, []):
+                modules[module].append(f)
     # (every def name of this file, so no function's def meets the generated verify's)
     verify = verify_lines(manifest, [{"name": n} for n in def_names.values()])
     out += verify

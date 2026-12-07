@@ -744,7 +744,8 @@ def describe(rows, manifest, source, lanes):
     fn_paths = {f["path"]: f for f in functions}
     fn_manifest = {f["path"]: f for f in manifest.get("functions", [])}
     const_paths = {("%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]) for c in constants}
-    modules = {f["module"].split(".")[0] for f in functions if f["module"]} | {
+    modules = {m.split(".")[0] for f in functions for m in (f.get("also_modules") or ())} | {
+        f["module"].split(".")[0] for f in functions if f["module"]} | {
         c["module"].split(".")[0] for c in constants if c["module"]}
     # lane AUDIT-A3-PYTHON: a public submodule holding an offered estimator is laid out too (generated MODULES, from
     # the manifest's "modules" only: lane W2-GEN)
@@ -872,7 +873,9 @@ def describe(rows, manifest, source, lanes):
                 # lane AUDIT-A3-PYTHON: a module counts as whole only when every name the old module holds is laid out
                 # in the generated one (never "yes" with nothing lacking because ONE of its names is served)
                 held = set(layout.get(name, ())) & set(by_offered)
-                laid = {f["name"] for f in functions if f["module"] == name} | {
+                # (lane parity: a top-level function's "also_modules", python_template functions_py lays it there too)
+                laid = {f["name"] for f in functions if f["module"] == name
+                        or name in (f.get("also_modules") or ())} | {
                     c["name"] for c in constants if c["module"] == name} | held | {
                     d for d, cls in defs.items() if cls in held} | module_defs.get(name, set())
                 # lane parity (not leniency: python_template lays exactly these out): the result classes of the
@@ -881,6 +884,12 @@ def describe(rows, manifest, source, lanes):
                 # (GEEResults = MixedGLM), its composed attributes' classes (seqmc.ConvergenceMonitor) and its makers
                 # (estimators_py MODULES via functions_of)
                 laid |= {cls for cls, where in exception_modules.items() if name in where}
+                # (lane parity: a nested public module the generated package makes, python_capi/mojolearn_capi/
+                # __init__.py setattr on its parent: mixedmodels.families / mixedmodels.cov_struct, from the
+                # manifest's dotted "modules" with an offered estimator or a function's dotted module)
+                nested_here = [m for m, ns in layout.items() if m.startswith(name + ".") and set(ns) & set(by_offered)]
+                nested_here += [f["module"] for f in functions if f["module"].startswith(name + ".")]
+                laid |= {m[len(name) + 1:].split(".")[0] for m in nested_here}
                 fnames_here = {f["name"] for f in functions if f["module"] == name}
                 for f in functions:
                     if f["module"] == name:
