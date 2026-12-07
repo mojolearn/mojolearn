@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 12,
-  "schema_hash": 377593211435772092,
+  "schema_hash": 815358638501866117,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -3159,6 +3159,7 @@
           "doc": "The stratum labels, in the column order of the baseline."
         }
       ],
+      "fixture": "intervals",
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -3486,6 +3487,7 @@
           "doc": "The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows)."
         }
       ],
+      "fixture": "batches",
       "modules": [],
       "model_file": false,
       "model_format": null

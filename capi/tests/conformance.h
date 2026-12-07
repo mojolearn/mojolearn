@@ -74,13 +74,13 @@ typedef struct {             /* C29: one fixture (row-major float32 X, float32 y
     int64_t classes;
 } mojolearn_conformance_fixture;
 
-#define MOJOLEARN_CONFORMANCE_HASH 377593211435772092LL
+#define MOJOLEARN_CONFORMANCE_HASH 815358638501866117LL
 #define MOJOLEARN_CONFORMANCE_ROWS 12
 #define MOJOLEARN_CONFORMANCE_COLS 3
 #define MOJOLEARN_CONFORMANCE_CLASSES 2
 #define MOJOLEARN_CONFORMANCE_MAX_ROWS 25
 #define MOJOLEARN_CONFORMANCE_CONSTRUCT_MAX 8
-#define MOJOLEARN_CONFORMANCE_FIXTURE_COUNT 11
+#define MOJOLEARN_CONFORMANCE_FIXTURE_COUNT 14
 #define MOJOLEARN_CONFORMANCE_SKIP_C_PENDING 1
 #define MOJOLEARN_CONFORMANCE_SKIP_UNROUTED 2
 #define MOJOLEARN_CONFORMANCE_SKIP_NO_REFUSAL 3
@@ -111,6 +111,10 @@ static const int32_t MOJOLEARN_CONFORMANCE_RECORDS_Y_CODES[] = {0, 0, 0, 0, 0, 0
 static const float MOJOLEARN_CONFORMANCE_SERIES_TIMES_X[] = {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f};
 static const float MOJOLEARN_CONFORMANCE_SERIES_TIMES_Y[] = {10.0f, 11.25f, 10.5f, 9.75f, 11.0f, 11.5f, 10.25f, 9.5f, 10.75f, 11.25f, 10.0f, 10.75f};
 static const float MOJOLEARN_CONFORMANCE_SYMBOLS_X[] = {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 2.0f, 1.0f, 2.0f, 2.0f, 1.0f, 2.0f};
+static const float MOJOLEARN_CONFORMANCE_INTERVALS_X[] = {0.0f, 1.0f, 1.0f, -1.5f, 0.0f, 2.0f, 1.0f, 1.0f, 0.0f, 3.0f, 1.0f, 0.0f, 0.0f, 4.0f, 0.0f, -1.0f, 0.0f, 5.0f, 1.0f, 1.5f, 0.0f, 6.0f, 1.0f, 0.5f, 0.0f, 7.0f, 1.0f, -0.5f, 0.0f, 8.0f, 0.0f, -1.5f, 0.0f, 9.0f, 1.0f, 1.0f, 0.0f, 10.0f, 1.0f, 0.0f, 0.0f, 11.0f, 1.0f, -1.0f, 0.0f, 12.0f, 0.0f, 1.5f};
+static const float MOJOLEARN_CONFORMANCE_BATCHES_X[] = {0.0f, -0.25f, 0.0f, 0.25f, 0.0f, 0.0f, 0.25f, -0.25f, 0.0f, 0.25f, -0.25f, 0.0f, 1.0f, -0.25f, 0.0f, 0.75f, 1.0f, 0.0f, 0.25f, 0.25f, 1.0f, 0.25f, -0.25f, 0.5f, 0.0f, 9.75f, 10.0f, 10.25f, 0.0f, 10.0f, 10.25f, 9.75f, 0.0f, 10.25f, 9.75f, 10.0f, 1.0f, 9.75f, 10.0f, 10.75f, 1.0f, 10.0f, 10.25f, 10.25f, 1.0f, 10.25f, 9.75f, 10.5f};
+static const float MOJOLEARN_CONFORMANCE_FIELDS_Y[] = {0.0f, 1.0f, 2.0f};
+static const int32_t MOJOLEARN_CONFORMANCE_FIELDS_Y_CODES[] = {0, 0, 1};
 static const mojolearn_conformance_fixture MOJOLEARN_CONFORMANCE_FIXTURES[] = {
     {"shared", 12, 3, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 0 */
     {"counts", 12, 3, MOJOLEARN_CONFORMANCE_COUNTS_X, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 1 */
@@ -123,6 +127,9 @@ static const mojolearn_conformance_fixture MOJOLEARN_CONFORMANCE_FIXTURES[] = {
     {"records", 25, 2, MOJOLEARN_CONFORMANCE_RECORDS_X, MOJOLEARN_CONFORMANCE_RECORDS_Y, MOJOLEARN_CONFORMANCE_RECORDS_Y_CODES, 2}, /* 8 */
     {"series_times", 12, 1, MOJOLEARN_CONFORMANCE_SERIES_TIMES_X, MOJOLEARN_CONFORMANCE_SERIES_TIMES_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 9 */
     {"symbols", 12, 1, MOJOLEARN_CONFORMANCE_SYMBOLS_X, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 10 */
+    {"intervals", 12, 4, MOJOLEARN_CONFORMANCE_INTERVALS_X, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 11 */
+    {"batches", 12, 4, MOJOLEARN_CONFORMANCE_BATCHES_X, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 12 */
+    {"fields", 3, 12, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_FIELDS_Y, MOJOLEARN_CONFORMANCE_FIELDS_Y_CODES, 2}, /* 13 */
 };
 
 static const char *const MOJOLEARN_CC0_KEYS[] = {"n_lists", "n_probes", "pq_dim", "pq_bits"};
@@ -143,6 +150,18 @@ static const double MOJOLEARN_CC2_NUMBERS[] = {2.0, 1.0};
 static const int64_t MOJOLEARN_CC2_INTEGERS[] = {2LL, 1LL};
 static const char *const MOJOLEARN_CC2_TEXTS[] = {0, 0};
 static const double *const MOJOLEARN_CC2_TUPLES[] = {0, 0};
+static const char *const MOJOLEARN_FK13_KEYS[] = {"start_col", "stop_col", "event_col"};
+static const int64_t MOJOLEARN_FK13_KINDS[] = {0, 0, 0};
+static const double MOJOLEARN_FK13_NUMBERS[] = {0.0, 1.0, 2.0};
+static const int64_t MOJOLEARN_FK13_INTEGERS[] = {0LL, 1LL, 2LL};
+static const char *const MOJOLEARN_FK13_TEXTS[] = {0, 0, 0};
+static const double *const MOJOLEARN_FK13_TUPLES[] = {0, 0, 0};
+static const char *const MOJOLEARN_CC14_KEYS[] = {"batch_col"};
+static const int64_t MOJOLEARN_CC14_KINDS[] = {0};
+static const double MOJOLEARN_CC14_NUMBERS[] = {0.0};
+static const int64_t MOJOLEARN_CC14_INTEGERS[] = {0LL};
+static const char *const MOJOLEARN_CC14_TEXTS[] = {0};
+static const double *const MOJOLEARN_CC14_TUPLES[] = {0};
 static const double MOJOLEARN_CC18_T0[] = {1.0, 1.0, 3.0};
 static const char *const MOJOLEARN_CC18_KEYS[] = {"input_shape", "kernel_size", "pool_size"};
 static const int64_t MOJOLEARN_CC18_KINDS[] = {5, 0, 0};
@@ -449,8 +468,8 @@ static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {
     {"RandomWalkMetropolis", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"HMC", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"NUTS", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"CoxTimeVaryingFitter", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"ComBat", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"CoxTimeVaryingFitter", "alpha", 3, 0.0, 0, "bogus", 0, "TypeError: CoxTimeVaryingFitter: alpha must be a number, got 'bogus'", "TypeError: CoxTimeVaryingFitter.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 0, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, MOJOLEARN_FK13_KEYS, MOJOLEARN_FK13_KINDS, MOJOLEARN_FK13_NUMBERS, MOJOLEARN_FK13_INTEGERS, MOJOLEARN_FK13_TEXTS, MOJOLEARN_FK13_TUPLES},
+    {"ComBat", "categorical_cols", 3, 0.0, 0, "bogus", 0, "TypeError: ComBat: categorical_cols is a list of column positions or None, got 'bogus'", "TypeError: ComBat.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 0, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 12, 0, 0, 1, MOJOLEARN_CC14_KEYS, MOJOLEARN_CC14_KINDS, MOJOLEARN_CC14_NUMBERS, MOJOLEARN_CC14_INTEGERS, MOJOLEARN_CC14_TEXTS, MOJOLEARN_CC14_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"ElasticNet", "numeric_mode", 2, 1.0, 1, 0, 1, "ValueError: numeric_mode must be fast, identical or None", "TypeError: ElasticNet.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, 0, 0, 0, 0, "numeric_mode", 1, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"Lasso", "numeric_mode", 2, 1.0, 1, 0, 1, "ValueError: numeric_mode must be fast, identical or None", "TypeError: Lasso.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, 0, 0, 0, 0, "numeric_mode", 1, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"Cholesky", "jitter", 3, 0.0, 0, "bogus", 0, "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None", "TypeError: Cholesky.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 0, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},

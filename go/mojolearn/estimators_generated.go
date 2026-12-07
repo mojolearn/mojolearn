@@ -223,7 +223,7 @@ package mojolearn
 // built from others.
 const abiVersion = 12
 
-const schemaHash int64 = 377593211435772092
+const schemaHash int64 = 815358638501866117
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"

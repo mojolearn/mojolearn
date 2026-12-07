@@ -67,7 +67,7 @@ from survival.surv_member_words import surv_fit_options_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 301
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 377593211435772092
+comptime SCHEMA_HASH = 815358638501866117
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -22657,6 +22657,7 @@ def _estimator_13() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.fixture = 11
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(6)
@@ -23126,6 +23127,7 @@ def _estimator_14() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
+    e.fixture = 12
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     # batch_col

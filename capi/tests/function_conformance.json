@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 377593211435772092,
+  "schema_hash": 815358638501866117,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -4177,8 +4177,66 @@
     {
       "function": "ecg.correct_peaks",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: two peaks of a short signal, each guessed one sample early (wfdb processing.correct_peaks moves each to the signal's peak within search_radius)",
+          "values": [
+            {
+              "key": "search_radius",
+              "kind": "int",
+              "integer": 2
+            },
+            {
+              "key": "smooth_window_size",
+              "kind": "int",
+              "integer": 3
+            }
+          ],
+          "arrays": [
+            {
+              "key": "sig",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 20,
+              "data": [
+                0.0,
+                0.0,
+                1.0,
+                3.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                2.0,
+                5.0,
+                2.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "key": "peak_inds",
+              "dtype": "I32",
+              "rows": 1,
+              "cols": 2,
+              "data": [
+                2,
+                13
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": {
         "param": "search_radius",
         "kind": "str",
@@ -4694,8 +4752,87 @@
     {
       "function": "survival.add_covariate_to_timeline",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: two subjects (id, start, stop, event); subject 1's covariate changes at time 2 (lifelines utils.add_covariate_to_timeline splits its interval there)",
+          "values": [
+            {
+              "key": "id_col",
+              "kind": "int",
+              "integer": 0
+            },
+            {
+              "key": "start_col",
+              "kind": "int",
+              "integer": 1
+            },
+            {
+              "key": "stop_col",
+              "kind": "int",
+              "integer": 2
+            },
+            {
+              "key": "event_col",
+              "kind": "int",
+              "integer": 3
+            }
+          ],
+          "arrays": [
+            {
+              "key": "long_form",
+              "dtype": "F64",
+              "rows": 2,
+              "cols": 4,
+              "data": [
+                1.0,
+                0.0,
+                5.0,
+                1.0,
+                2.0,
+                0.0,
+                4.0,
+                0.0
+              ]
+            },
+            {
+              "key": "cv_id",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 0,
+              "data": [
+                1.0,
+                1.0,
+                2.0
+              ]
+            },
+            {
+              "key": "cv_time",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 0,
+              "data": [
+                0.0,
+                2.0,
+                0.0
+              ]
+            },
+            {
+              "key": "cv_values",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 1,
+              "data": [
+                0.5,
+                1.5,
+                2.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": {
         "param": "id_col",
         "kind": "str",
@@ -4714,8 +4851,109 @@
     {
       "function": "survival.schoenfeld_residuals",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: six (0, t] rows of one covariate, four events, a fitted model's params, variance and normalization stated by hand",
+          "values": [],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "F64",
+              "rows": 6,
+              "cols": 1,
+              "data": [
+                0.5,
+                1.0,
+                -0.5,
+                2.0,
+                0.0,
+                1.5
+              ]
+            },
+            {
+              "key": "start",
+              "dtype": "F64",
+              "rows": 6,
+              "cols": 0,
+              "data": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "key": "stop",
+              "dtype": "F64",
+              "rows": 6,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0,
+                5.0,
+                6.0
+              ]
+            },
+            {
+              "key": "event",
+              "dtype": "F64",
+              "rows": 6,
+              "cols": 0,
+              "data": [
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0
+              ]
+            },
+            {
+              "key": "params",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.3
+              ]
+            },
+            {
+              "key": "variance_matrix",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 1,
+              "data": [
+                0.2
+              ]
+            },
+            {
+              "key": "norm_mean",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.75
+              ]
+            },
+            {
+              "key": "norm_std",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.9
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": {
         "param": "ties",
         "kind": "None",
@@ -4735,8 +4973,118 @@
     {
       "function": "survival.proportional_hazard_test",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: the schoenfeld_residuals case's rows and model, with its standard error",
+          "values": [],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "F64",
+              "rows": 6,
+              "cols": 1,
+              "data": [
+                0.5,
+                1.0,
+                -0.5,
+                2.0,
+                0.0,
+                1.5
+              ]
+            },
+            {
+              "key": "start",
+              "dtype": "F64",
+              "rows": 6,
+              "cols": 0,
+              "data": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "key": "stop",
+              "dtype": "F64",
+              "rows": 6,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0,
+                5.0,
+                6.0
+              ]
+            },
+            {
+              "key": "event",
+              "dtype": "F64",
+              "rows": 6,
+              "cols": 0,
+              "data": [
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0
+              ]
+            },
+            {
+              "key": "params",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.3
+              ]
+            },
+            {
+              "key": "variance_matrix",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 1,
+              "data": [
+                0.2
+              ]
+            },
+            {
+              "key": "norm_mean",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.75
+              ]
+            },
+            {
+              "key": "norm_std",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.9
+              ]
+            },
+            {
+              "key": "standard_errors",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.45
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": {
         "param": "ties",
         "kind": "None",
@@ -4751,8 +5099,116 @@
     {
       "function": "survival.survival_along_path",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: two subjects' paths (subject 0 changes its covariate at time 2), a one-stratum baseline of five event times, three evaluation times",
+          "values": [],
+          "arrays": [
+            {
+              "key": "path_id",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 0,
+              "data": [
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            {
+              "key": "start",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 0,
+              "data": [
+                0.0,
+                2.0,
+                0.0
+              ]
+            },
+            {
+              "key": "stop",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 0,
+              "data": [
+                2.0,
+                5.0,
+                4.0
+              ]
+            },
+            {
+              "key": "X",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 1,
+              "data": [
+                0.5,
+                1.0,
+                0.0
+              ]
+            },
+            {
+              "key": "norm_mean",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.5
+              ]
+            },
+            {
+              "key": "params",
+              "dtype": "F64",
+              "rows": 1,
+              "cols": 0,
+              "data": [
+                0.3
+              ]
+            },
+            {
+              "key": "baseline_timeline",
+              "dtype": "F64",
+              "rows": 5,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0,
+                5.0
+              ]
+            },
+            {
+              "key": "baseline_cumulative_hazard",
+              "dtype": "F64",
+              "rows": 5,
+              "cols": 1,
+              "data": [
+                0.1,
+                0.2,
+                0.35,
+                0.5,
+                0.7
+              ]
+            },
+            {
+              "key": "times",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 0,
+              "data": [
+                1.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": null,
       "unknown_keyword": "TypeError: survival_along_path() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -4839,8 +5295,79 @@
     {
       "function": "survival.cox_elastic_net_path",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: eight subjects of two covariates, five events, a path of five penalties",
+          "values": [
+            {
+              "key": "n_alphas",
+              "kind": "int",
+              "integer": 5
+            }
+          ],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "F64",
+              "rows": 8,
+              "cols": 2,
+              "data": [
+                0.5,
+                1.0,
+                1.0,
+                0.0,
+                -0.5,
+                0.5,
+                2.0,
+                -1.0,
+                0.0,
+                0.0,
+                1.5,
+                0.5,
+                -1.0,
+                1.5,
+                0.5,
+                -0.5
+              ]
+            },
+            {
+              "key": "durations",
+              "dtype": "F64",
+              "rows": 8,
+              "cols": 0,
+              "data": [
+                5.0,
+                3.0,
+                8.0,
+                2.0,
+                7.0,
+                4.0,
+                9.0,
+                6.0
+              ]
+            },
+            {
+              "key": "event_observed",
+              "dtype": "F64",
+              "rows": 8,
+              "cols": 0,
+              "data": [
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": {
         "param": "n_alphas",
         "kind": "str",
@@ -23702,8 +24229,16 @@
     {
       "function": "model_selection.get_scorer_names",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: no inputs (the sorted scorer names of this library's metrics)",
+          "values": [],
+          "arrays": [],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": null,
       "unknown_keyword": "TypeError: get_scorer_names() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -31442,6 +31977,7 @@
     },
     {
       "function": "check_verdict",
+      "verify_none": "Its inputs are the output lists of one call on two libraries (an ARRAY LIST per column), which a function conformance case cannot state.",
       "source": null,
       "cases": [],
       "owes_case": true,
@@ -34996,8 +35532,100 @@
     {
       "function": "signal.coherence_multitaper",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: two epochs of two channels of 16 samples at 100 Hz, quarter-rate tones of different phase and amplitude on different ramps",
+          "values": [
+            {
+              "key": "sfreq",
+              "kind": "float",
+              "number": 100.0
+            }
+          ],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "F32",
+              "shape": [
+                2,
+                2,
+                16
+              ],
+              "rows": 2,
+              "cols": 32,
+              "data": [
+                0.0,
+                1.05,
+                0.1,
+                -0.85,
+                0.2,
+                1.25,
+                0.3,
+                -0.65,
+                0.4,
+                1.45,
+                0.5,
+                -0.45,
+                0.6,
+                1.65,
+                0.7,
+                -0.25,
+                1.0,
+                0.03,
+                -0.94,
+                0.09,
+                1.12,
+                0.15,
+                -0.82,
+                0.21,
+                1.24,
+                0.27,
+                -0.7,
+                0.33,
+                1.36,
+                0.39,
+                -0.58,
+                0.45,
+                0.0,
+                0.55,
+                0.1,
+                -0.35,
+                0.2,
+                0.75,
+                0.3,
+                -0.15,
+                0.4,
+                0.95,
+                0.5,
+                0.05,
+                0.6,
+                1.15,
+                0.7,
+                0.25,
+                0.8,
+                -0.17,
+                -1.14,
+                -0.11,
+                0.92,
+                -0.05,
+                -1.02,
+                0.01,
+                1.04,
+                0.07,
+                -0.9,
+                0.13,
+                1.16,
+                0.19,
+                -0.78,
+                0.25
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": {
         "param": "sfreq",
         "kind": "str",
@@ -35861,8 +36489,63 @@
     {
       "function": "signal.psd_array_multitaper",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: one signal of 32 samples at 100 Hz, a quarter-rate tone on a slow ramp (finite power at every frequency)",
+          "values": [
+            {
+              "key": "sfreq",
+              "kind": "float",
+              "number": 100.0
+            }
+          ],
+          "arrays": [
+            {
+              "key": "x",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 32,
+              "data": [
+                0.0,
+                1.05,
+                0.1,
+                -0.85,
+                0.2,
+                1.25,
+                0.3,
+                -0.65,
+                0.4,
+                1.45,
+                0.5,
+                -0.45,
+                0.6,
+                1.65,
+                0.7,
+                -0.25,
+                0.8,
+                1.85,
+                0.9,
+                -0.05,
+                1.0,
+                2.05,
+                1.1,
+                0.15,
+                1.2,
+                2.25,
+                1.3,
+                0.35,
+                1.4,
+                2.45,
+                1.5,
+                0.55
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": {
         "param": "sfreq",
         "kind": "str",
@@ -35877,8 +36560,63 @@
     {
       "function": "signal.multitaper_ftest",
       "source": null,
-      "cases": [],
-      "owes_case": true,
+      "cases": [
+        {
+          "source": "lane VERIFY-COVER: the psd_array_multitaper case's signal",
+          "values": [
+            {
+              "key": "sfreq",
+              "kind": "float",
+              "number": 100.0
+            }
+          ],
+          "arrays": [
+            {
+              "key": "x",
+              "dtype": "F32",
+              "rows": 1,
+              "cols": 32,
+              "data": [
+                0.0,
+                1.05,
+                0.1,
+                -0.85,
+                0.2,
+                1.25,
+                0.3,
+                -0.65,
+                0.4,
+                1.45,
+                0.5,
+                -0.45,
+                0.6,
+                1.65,
+                0.7,
+                -0.25,
+                0.8,
+                1.85,
+                0.9,
+                -0.05,
+                1.0,
+                2.05,
+                1.1,
+                0.15,
+                1.2,
+                2.25,
+                1.3,
+                0.35,
+                1.4,
+                2.45,
+                1.5,
+                0.55
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": null
+        }
+      ],
+      "owes_case": false,
       "refusal": {
         "param": "sfreq",
         "kind": "str",
@@ -36478,6 +37216,7 @@
     },
     {
       "function": "ttest_confidence_interval",
+      "verify_none": "Its one input is the RESULT handle an earlier t-test call answered, which a function conformance case cannot state.",
       "source": null,
       "cases": [],
       "owes_case": true,

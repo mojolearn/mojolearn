@@ -34,7 +34,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(377593211435772092LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(815358638501866117LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {

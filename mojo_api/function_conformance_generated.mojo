@@ -12,7 +12,7 @@ from mojo_api.member import (
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 377593211435772092
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 815358638501866117
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:
@@ -2268,8 +2268,55 @@ def _function_36() raises -> Int:
     """ecg.correct_peaks"""
     var fid = function_id(String("ecg.correct_peaks"))
     var replayed = 0
-    print("function conformance: ecg.correct_peaks takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
-    print("function conformance: ecg.correct_peaks owes a case (no inline case in the schema)")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("search_radius"))
+    values_kw.append(named_int(2))
+    keys_kw.append(String("smooth_window_size"))
+    values_kw.append(named_int(3))
+    var a_kw_0: List[Float32] = [0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 5.0, 2.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_kw.append(String("sig"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 20))
+    var a_kw_1: List[Int32] = [2, 13]
+    akeys_kw.append(String("peak_inds"))
+    arrays_kw.append(FunctionArray.i32(a_kw_1^, 1, 2))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: correct_peaks() got an unexpected keyword argument 'bogus'"), String("ecg.correct_peaks unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("smooth_window_size"))
+    values_st.append(named_int(3))
+    keys_st.append(String("search_radius"))
+    values_st.append(named_text(String("bogus")))
+    var a_st_0: List[Float32] = [0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 5.0, 2.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_st.append(String("sig"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 20))
+    var a_st_1: List[Int32] = [2, 13]
+    akeys_st.append(String("peak_inds"))
+    arrays_st.append(FunctionArray.i32(a_st_1^, 1, 2))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: search_radius must be an int number of samples, got 'bogus'"), String("ecg.correct_peaks stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("search_radius"))
+    values_c0.append(named_int(2))
+    keys_c0.append(String("smooth_window_size"))
+    values_c0.append(named_int(3))
+    var a_c0_0: List[Float32] = [0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 5.0, 2.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_c0.append(String("sig"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 20))
+    var a_c0_1: List[Int32] = [2, 13]
+    akeys_c0.append(String("peak_inds"))
+    arrays_c0.append(FunctionArray.i32(a_c0_1^, 1, 2))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("ecg.correct_peaks case 0 (lane VERIFY-COVER: two peaks of a short signal, each guessed one sample early (wfdb processing.correct_peaks moves each to the signal's peak within search_radius))"))
+    replayed += 1
     return replayed
 
 
@@ -2592,8 +2639,85 @@ def _function_42() raises -> Int:
     """survival.add_covariate_to_timeline"""
     var fid = function_id(String("survival.add_covariate_to_timeline"))
     var replayed = 0
-    print("function conformance: survival.add_covariate_to_timeline takes 4 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
-    print("function conformance: survival.add_covariate_to_timeline owes a case (no inline case in the schema)")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("id_col"))
+    values_kw.append(named_int(0))
+    keys_kw.append(String("start_col"))
+    values_kw.append(named_int(1))
+    keys_kw.append(String("stop_col"))
+    values_kw.append(named_int(2))
+    keys_kw.append(String("event_col"))
+    values_kw.append(named_int(3))
+    var a_kw_0: List[Float64] = [1.0, 0.0, 5.0, 1.0, 2.0, 0.0, 4.0, 0.0]
+    akeys_kw.append(String("long_form"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 2, 4))
+    var a_kw_1: List[Float64] = [1.0, 1.0, 2.0]
+    akeys_kw.append(String("cv_id"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 3, 0))
+    var a_kw_2: List[Float64] = [0.0, 2.0, 0.0]
+    akeys_kw.append(String("cv_time"))
+    arrays_kw.append(FunctionArray.f64(a_kw_2^, 3, 0))
+    var a_kw_3: List[Float64] = [0.5, 1.5, 2.0]
+    akeys_kw.append(String("cv_values"))
+    arrays_kw.append(FunctionArray.f64(a_kw_3^, 3, 1))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: add_covariate_to_timeline() got an unexpected keyword argument 'bogus'"), String("survival.add_covariate_to_timeline unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("start_col"))
+    values_st.append(named_int(1))
+    keys_st.append(String("stop_col"))
+    values_st.append(named_int(2))
+    keys_st.append(String("event_col"))
+    values_st.append(named_int(3))
+    keys_st.append(String("id_col"))
+    values_st.append(named_text(String("bogus")))
+    var a_st_0: List[Float64] = [1.0, 0.0, 5.0, 1.0, 2.0, 0.0, 4.0, 0.0]
+    akeys_st.append(String("long_form"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 2, 4))
+    var a_st_1: List[Float64] = [1.0, 1.0, 2.0]
+    akeys_st.append(String("cv_id"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 3, 0))
+    var a_st_2: List[Float64] = [0.0, 2.0, 0.0]
+    akeys_st.append(String("cv_time"))
+    arrays_st.append(FunctionArray.f64(a_st_2^, 3, 0))
+    var a_st_3: List[Float64] = [0.5, 1.5, 2.0]
+    akeys_st.append(String("cv_values"))
+    arrays_st.append(FunctionArray.f64(a_st_3^, 3, 1))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: add_covariate_to_timeline: id_col is a column position (an int), got 'bogus'"), String("survival.add_covariate_to_timeline stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("id_col"))
+    values_c0.append(named_int(0))
+    keys_c0.append(String("start_col"))
+    values_c0.append(named_int(1))
+    keys_c0.append(String("stop_col"))
+    values_c0.append(named_int(2))
+    keys_c0.append(String("event_col"))
+    values_c0.append(named_int(3))
+    var a_c0_0: List[Float64] = [1.0, 0.0, 5.0, 1.0, 2.0, 0.0, 4.0, 0.0]
+    akeys_c0.append(String("long_form"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 2, 4))
+    var a_c0_1: List[Float64] = [1.0, 1.0, 2.0]
+    akeys_c0.append(String("cv_id"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 3, 0))
+    var a_c0_2: List[Float64] = [0.0, 2.0, 0.0]
+    akeys_c0.append(String("cv_time"))
+    arrays_c0.append(FunctionArray.f64(a_c0_2^, 3, 0))
+    var a_c0_3: List[Float64] = [0.5, 1.5, 2.0]
+    akeys_c0.append(String("cv_values"))
+    arrays_c0.append(FunctionArray.f64(a_c0_3^, 3, 1))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("survival.add_covariate_to_timeline case 0 (lane VERIFY-COVER: two subjects (id, start, stop, event); subject 1's covariate changes at time 2 (lifelines utils.add_covariate_to_timeline splits its interval there))"))
+    replayed += 1
     return replayed
 
 
@@ -2601,8 +2725,99 @@ def _function_43() raises -> Int:
     """survival.schoenfeld_residuals"""
     var fid = function_id(String("survival.schoenfeld_residuals"))
     var replayed = 0
-    print("function conformance: survival.schoenfeld_residuals takes 8 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
-    print("function conformance: survival.schoenfeld_residuals owes a case (no inline case in the schema)")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float64] = [0.5, 1.0, -0.5, 2.0, 0.0, 1.5]
+    akeys_kw.append(String("X"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 6, 1))
+    var a_kw_1: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_kw.append(String("start"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 6, 0))
+    var a_kw_2: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_kw.append(String("stop"))
+    arrays_kw.append(FunctionArray.f64(a_kw_2^, 6, 0))
+    var a_kw_3: List[Float64] = [1.0, 1.0, 0.0, 1.0, 1.0, 0.0]
+    akeys_kw.append(String("event"))
+    arrays_kw.append(FunctionArray.f64(a_kw_3^, 6, 0))
+    var a_kw_4: List[Float64] = [0.3]
+    akeys_kw.append(String("params"))
+    arrays_kw.append(FunctionArray.f64(a_kw_4^, 1, 0))
+    var a_kw_5: List[Float64] = [0.2]
+    akeys_kw.append(String("variance_matrix"))
+    arrays_kw.append(FunctionArray.f64(a_kw_5^, 1, 1))
+    var a_kw_6: List[Float64] = [0.75]
+    akeys_kw.append(String("norm_mean"))
+    arrays_kw.append(FunctionArray.f64(a_kw_6^, 1, 0))
+    var a_kw_7: List[Float64] = [0.9]
+    akeys_kw.append(String("norm_std"))
+    arrays_kw.append(FunctionArray.f64(a_kw_7^, 1, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: schoenfeld_residuals() got an unexpected keyword argument 'bogus'"), String("survival.schoenfeld_residuals unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("ties"))
+    values_st.append(named_none())
+    var a_st_0: List[Float64] = [0.5, 1.0, -0.5, 2.0, 0.0, 1.5]
+    akeys_st.append(String("X"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 6, 1))
+    var a_st_1: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_st.append(String("start"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 6, 0))
+    var a_st_2: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_st.append(String("stop"))
+    arrays_st.append(FunctionArray.f64(a_st_2^, 6, 0))
+    var a_st_3: List[Float64] = [1.0, 1.0, 0.0, 1.0, 1.0, 0.0]
+    akeys_st.append(String("event"))
+    arrays_st.append(FunctionArray.f64(a_st_3^, 6, 0))
+    var a_st_4: List[Float64] = [0.3]
+    akeys_st.append(String("params"))
+    arrays_st.append(FunctionArray.f64(a_st_4^, 1, 0))
+    var a_st_5: List[Float64] = [0.2]
+    akeys_st.append(String("variance_matrix"))
+    arrays_st.append(FunctionArray.f64(a_st_5^, 1, 1))
+    var a_st_6: List[Float64] = [0.75]
+    akeys_st.append(String("norm_mean"))
+    arrays_st.append(FunctionArray.f64(a_st_6^, 1, 0))
+    var a_st_7: List[Float64] = [0.9]
+    akeys_st.append(String("norm_std"))
+    arrays_st.append(FunctionArray.f64(a_st_7^, 1, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: ties must be 'efron' or 'breslow', got None"), String("survival.schoenfeld_residuals stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float64] = [0.5, 1.0, -0.5, 2.0, 0.0, 1.5]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 6, 1))
+    var a_c0_1: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_c0.append(String("start"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 6, 0))
+    var a_c0_2: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_c0.append(String("stop"))
+    arrays_c0.append(FunctionArray.f64(a_c0_2^, 6, 0))
+    var a_c0_3: List[Float64] = [1.0, 1.0, 0.0, 1.0, 1.0, 0.0]
+    akeys_c0.append(String("event"))
+    arrays_c0.append(FunctionArray.f64(a_c0_3^, 6, 0))
+    var a_c0_4: List[Float64] = [0.3]
+    akeys_c0.append(String("params"))
+    arrays_c0.append(FunctionArray.f64(a_c0_4^, 1, 0))
+    var a_c0_5: List[Float64] = [0.2]
+    akeys_c0.append(String("variance_matrix"))
+    arrays_c0.append(FunctionArray.f64(a_c0_5^, 1, 1))
+    var a_c0_6: List[Float64] = [0.75]
+    akeys_c0.append(String("norm_mean"))
+    arrays_c0.append(FunctionArray.f64(a_c0_6^, 1, 0))
+    var a_c0_7: List[Float64] = [0.9]
+    akeys_c0.append(String("norm_std"))
+    arrays_c0.append(FunctionArray.f64(a_c0_7^, 1, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("survival.schoenfeld_residuals case 0 (lane VERIFY-COVER: six (0, t] rows of one covariate, four events, a fitted model's params, variance and normalization stated by hand)"))
+    replayed += 1
     return replayed
 
 
@@ -2610,8 +2825,108 @@ def _function_44() raises -> Int:
     """survival.proportional_hazard_test"""
     var fid = function_id(String("survival.proportional_hazard_test"))
     var replayed = 0
-    print("function conformance: survival.proportional_hazard_test takes 9 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
-    print("function conformance: survival.proportional_hazard_test owes a case (no inline case in the schema)")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float64] = [0.5, 1.0, -0.5, 2.0, 0.0, 1.5]
+    akeys_kw.append(String("X"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 6, 1))
+    var a_kw_1: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_kw.append(String("start"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 6, 0))
+    var a_kw_2: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_kw.append(String("stop"))
+    arrays_kw.append(FunctionArray.f64(a_kw_2^, 6, 0))
+    var a_kw_3: List[Float64] = [1.0, 1.0, 0.0, 1.0, 1.0, 0.0]
+    akeys_kw.append(String("event"))
+    arrays_kw.append(FunctionArray.f64(a_kw_3^, 6, 0))
+    var a_kw_4: List[Float64] = [0.3]
+    akeys_kw.append(String("params"))
+    arrays_kw.append(FunctionArray.f64(a_kw_4^, 1, 0))
+    var a_kw_5: List[Float64] = [0.2]
+    akeys_kw.append(String("variance_matrix"))
+    arrays_kw.append(FunctionArray.f64(a_kw_5^, 1, 1))
+    var a_kw_6: List[Float64] = [0.75]
+    akeys_kw.append(String("norm_mean"))
+    arrays_kw.append(FunctionArray.f64(a_kw_6^, 1, 0))
+    var a_kw_7: List[Float64] = [0.9]
+    akeys_kw.append(String("norm_std"))
+    arrays_kw.append(FunctionArray.f64(a_kw_7^, 1, 0))
+    var a_kw_8: List[Float64] = [0.45]
+    akeys_kw.append(String("standard_errors"))
+    arrays_kw.append(FunctionArray.f64(a_kw_8^, 1, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: proportional_hazard_test() got an unexpected keyword argument 'bogus'"), String("survival.proportional_hazard_test unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("ties"))
+    values_st.append(named_none())
+    var a_st_0: List[Float64] = [0.5, 1.0, -0.5, 2.0, 0.0, 1.5]
+    akeys_st.append(String("X"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 6, 1))
+    var a_st_1: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_st.append(String("start"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 6, 0))
+    var a_st_2: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_st.append(String("stop"))
+    arrays_st.append(FunctionArray.f64(a_st_2^, 6, 0))
+    var a_st_3: List[Float64] = [1.0, 1.0, 0.0, 1.0, 1.0, 0.0]
+    akeys_st.append(String("event"))
+    arrays_st.append(FunctionArray.f64(a_st_3^, 6, 0))
+    var a_st_4: List[Float64] = [0.3]
+    akeys_st.append(String("params"))
+    arrays_st.append(FunctionArray.f64(a_st_4^, 1, 0))
+    var a_st_5: List[Float64] = [0.2]
+    akeys_st.append(String("variance_matrix"))
+    arrays_st.append(FunctionArray.f64(a_st_5^, 1, 1))
+    var a_st_6: List[Float64] = [0.75]
+    akeys_st.append(String("norm_mean"))
+    arrays_st.append(FunctionArray.f64(a_st_6^, 1, 0))
+    var a_st_7: List[Float64] = [0.9]
+    akeys_st.append(String("norm_std"))
+    arrays_st.append(FunctionArray.f64(a_st_7^, 1, 0))
+    var a_st_8: List[Float64] = [0.45]
+    akeys_st.append(String("standard_errors"))
+    arrays_st.append(FunctionArray.f64(a_st_8^, 1, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: ties must be 'efron' or 'breslow', got None"), String("survival.proportional_hazard_test stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float64] = [0.5, 1.0, -0.5, 2.0, 0.0, 1.5]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 6, 1))
+    var a_c0_1: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_c0.append(String("start"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 6, 0))
+    var a_c0_2: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    akeys_c0.append(String("stop"))
+    arrays_c0.append(FunctionArray.f64(a_c0_2^, 6, 0))
+    var a_c0_3: List[Float64] = [1.0, 1.0, 0.0, 1.0, 1.0, 0.0]
+    akeys_c0.append(String("event"))
+    arrays_c0.append(FunctionArray.f64(a_c0_3^, 6, 0))
+    var a_c0_4: List[Float64] = [0.3]
+    akeys_c0.append(String("params"))
+    arrays_c0.append(FunctionArray.f64(a_c0_4^, 1, 0))
+    var a_c0_5: List[Float64] = [0.2]
+    akeys_c0.append(String("variance_matrix"))
+    arrays_c0.append(FunctionArray.f64(a_c0_5^, 1, 1))
+    var a_c0_6: List[Float64] = [0.75]
+    akeys_c0.append(String("norm_mean"))
+    arrays_c0.append(FunctionArray.f64(a_c0_6^, 1, 0))
+    var a_c0_7: List[Float64] = [0.9]
+    akeys_c0.append(String("norm_std"))
+    arrays_c0.append(FunctionArray.f64(a_c0_7^, 1, 0))
+    var a_c0_8: List[Float64] = [0.45]
+    akeys_c0.append(String("standard_errors"))
+    arrays_c0.append(FunctionArray.f64(a_c0_8^, 1, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("survival.proportional_hazard_test case 0 (lane VERIFY-COVER: the schoenfeld_residuals case's rows and model, with its standard error)"))
+    replayed += 1
     return replayed
 
 
@@ -2619,8 +2934,74 @@ def _function_45() raises -> Int:
     """survival.survival_along_path"""
     var fid = function_id(String("survival.survival_along_path"))
     var replayed = 0
-    print("function conformance: survival.survival_along_path takes 9 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
-    print("function conformance: survival.survival_along_path owes a case (no inline case in the schema)")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float64] = [0.0, 0.0, 1.0]
+    akeys_kw.append(String("path_id"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 3, 0))
+    var a_kw_1: List[Float64] = [0.0, 2.0, 0.0]
+    akeys_kw.append(String("start"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 3, 0))
+    var a_kw_2: List[Float64] = [2.0, 5.0, 4.0]
+    akeys_kw.append(String("stop"))
+    arrays_kw.append(FunctionArray.f64(a_kw_2^, 3, 0))
+    var a_kw_3: List[Float64] = [0.5, 1.0, 0.0]
+    akeys_kw.append(String("X"))
+    arrays_kw.append(FunctionArray.f64(a_kw_3^, 3, 1))
+    var a_kw_4: List[Float64] = [0.5]
+    akeys_kw.append(String("norm_mean"))
+    arrays_kw.append(FunctionArray.f64(a_kw_4^, 1, 0))
+    var a_kw_5: List[Float64] = [0.3]
+    akeys_kw.append(String("params"))
+    arrays_kw.append(FunctionArray.f64(a_kw_5^, 1, 0))
+    var a_kw_6: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0]
+    akeys_kw.append(String("baseline_timeline"))
+    arrays_kw.append(FunctionArray.f64(a_kw_6^, 5, 0))
+    var a_kw_7: List[Float64] = [0.1, 0.2, 0.35, 0.5, 0.7]
+    akeys_kw.append(String("baseline_cumulative_hazard"))
+    arrays_kw.append(FunctionArray.f64(a_kw_7^, 5, 1))
+    var a_kw_8: List[Float64] = [1.0, 3.0, 4.0]
+    akeys_kw.append(String("times"))
+    arrays_kw.append(FunctionArray.f64(a_kw_8^, 3, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: survival_along_path() got an unexpected keyword argument 'bogus'"), String("survival.survival_along_path unknown keyword"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float64] = [0.0, 0.0, 1.0]
+    akeys_c0.append(String("path_id"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 3, 0))
+    var a_c0_1: List[Float64] = [0.0, 2.0, 0.0]
+    akeys_c0.append(String("start"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 3, 0))
+    var a_c0_2: List[Float64] = [2.0, 5.0, 4.0]
+    akeys_c0.append(String("stop"))
+    arrays_c0.append(FunctionArray.f64(a_c0_2^, 3, 0))
+    var a_c0_3: List[Float64] = [0.5, 1.0, 0.0]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f64(a_c0_3^, 3, 1))
+    var a_c0_4: List[Float64] = [0.5]
+    akeys_c0.append(String("norm_mean"))
+    arrays_c0.append(FunctionArray.f64(a_c0_4^, 1, 0))
+    var a_c0_5: List[Float64] = [0.3]
+    akeys_c0.append(String("params"))
+    arrays_c0.append(FunctionArray.f64(a_c0_5^, 1, 0))
+    var a_c0_6: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0]
+    akeys_c0.append(String("baseline_timeline"))
+    arrays_c0.append(FunctionArray.f64(a_c0_6^, 5, 0))
+    var a_c0_7: List[Float64] = [0.1, 0.2, 0.35, 0.5, 0.7]
+    akeys_c0.append(String("baseline_cumulative_hazard"))
+    arrays_c0.append(FunctionArray.f64(a_c0_7^, 5, 1))
+    var a_c0_8: List[Float64] = [1.0, 3.0, 4.0]
+    akeys_c0.append(String("times"))
+    arrays_c0.append(FunctionArray.f64(a_c0_8^, 3, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("survival.survival_along_path case 0 (lane VERIFY-COVER: two subjects' paths (subject 0 changes its covariate at time 2), a one-stratum baseline of five event times, three evaluation times)"))
+    replayed += 1
     return replayed
 
 
@@ -2675,8 +3056,58 @@ def _function_47() raises -> Int:
     """survival.cox_elastic_net_path"""
     var fid = function_id(String("survival.cox_elastic_net_path"))
     var replayed = 0
-    print("function conformance: survival.cox_elastic_net_path takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
-    print("function conformance: survival.cox_elastic_net_path owes a case (no inline case in the schema)")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("n_alphas"))
+    values_kw.append(named_int(5))
+    var a_kw_0: List[Float64] = [0.5, 1.0, 1.0, 0.0, -0.5, 0.5, 2.0, -1.0, 0.0, 0.0, 1.5, 0.5, -1.0, 1.5, 0.5, -0.5]
+    akeys_kw.append(String("X"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 8, 2))
+    var a_kw_1: List[Float64] = [5.0, 3.0, 8.0, 2.0, 7.0, 4.0, 9.0, 6.0]
+    akeys_kw.append(String("durations"))
+    arrays_kw.append(FunctionArray.f64(a_kw_1^, 8, 0))
+    var a_kw_2: List[Float64] = [1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0]
+    akeys_kw.append(String("event_observed"))
+    arrays_kw.append(FunctionArray.f64(a_kw_2^, 8, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: cox_elastic_net_path() got an unexpected keyword argument 'bogus'"), String("survival.cox_elastic_net_path unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("n_alphas"))
+    values_st.append(named_text(String("bogus")))
+    var a_st_0: List[Float64] = [0.5, 1.0, 1.0, 0.0, -0.5, 0.5, 2.0, -1.0, 0.0, 0.0, 1.5, 0.5, -1.0, 1.5, 0.5, -0.5]
+    akeys_st.append(String("X"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 8, 2))
+    var a_st_1: List[Float64] = [5.0, 3.0, 8.0, 2.0, 7.0, 4.0, 9.0, 6.0]
+    akeys_st.append(String("durations"))
+    arrays_st.append(FunctionArray.f64(a_st_1^, 8, 0))
+    var a_st_2: List[Float64] = [1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0]
+    akeys_st.append(String("event_observed"))
+    arrays_st.append(FunctionArray.f64(a_st_2^, 8, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: n_alphas must be an int, got 'bogus'"), String("survival.cox_elastic_net_path stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("n_alphas"))
+    values_c0.append(named_int(5))
+    var a_c0_0: List[Float64] = [0.5, 1.0, 1.0, 0.0, -0.5, 0.5, 2.0, -1.0, 0.0, 0.0, 1.5, 0.5, -1.0, 1.5, 0.5, -0.5]
+    akeys_c0.append(String("X"))
+    arrays_c0.append(FunctionArray.f64(a_c0_0^, 8, 2))
+    var a_c0_1: List[Float64] = [5.0, 3.0, 8.0, 2.0, 7.0, 4.0, 9.0, 6.0]
+    akeys_c0.append(String("durations"))
+    arrays_c0.append(FunctionArray.f64(a_c0_1^, 8, 0))
+    var a_c0_2: List[Float64] = [1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0]
+    akeys_c0.append(String("event_observed"))
+    arrays_c0.append(FunctionArray.f64(a_c0_2^, 8, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("survival.cox_elastic_net_path case 0 (lane VERIFY-COVER: eight subjects of two covariates, five events, a path of five penalties)"))
+    replayed += 1
     return replayed
 
 
@@ -14216,7 +14647,13 @@ def _function_281() raises -> Int:
     keys_kw.append(String("bogus"))
     values_kw.append(named_bool(True))
     _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: get_scorer_names() got an unexpected keyword argument 'bogus'"), String("model_selection.get_scorer_names unknown keyword"))
-    print("function conformance: model_selection.get_scorer_names owes a case (no inline case in the schema)")
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("model_selection.get_scorer_names case 0 (lane VERIFY-COVER: no inputs (the sorted scorer names of this library's metrics))"))
+    replayed += 1
     return replayed
 
 
@@ -20104,8 +20541,8 @@ def _function_390() raises -> Int:
     """signal.coherence_multitaper"""
     var fid = function_id(String("signal.coherence_multitaper"))
     var replayed = 0
+    print(String("function conformance: LEFT: signal.coherence_multitaper: case 0 (lane VERIFY-COVER: two epochs of two channels of 16 samples at 100 Hz, quarter-rate tones of different phase and amplitude on different ramps): array X of shape [2, 2, 16]: FunctionArray has no rank above 2"))
     print("function conformance: signal.coherence_multitaper takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
-    print("function conformance: signal.coherence_multitaper owes a case (no inline case in the schema)")
     return replayed
 
 
@@ -20474,8 +20911,40 @@ def _function_398() raises -> Int:
     """signal.psd_array_multitaper"""
     var fid = function_id(String("signal.psd_array_multitaper"))
     var replayed = 0
-    print("function conformance: signal.psd_array_multitaper takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
-    print("function conformance: signal.psd_array_multitaper owes a case (no inline case in the schema)")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("sfreq"))
+    values_kw.append(named_float(100.0))
+    var a_kw_0: List[Float32] = [0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55]
+    akeys_kw.append(String("x"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 32))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: psd_array_multitaper() got an unexpected keyword argument 'bogus'"), String("signal.psd_array_multitaper unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("sfreq"))
+    values_st.append(named_text(String("bogus")))
+    var a_st_0: List[Float32] = [0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55]
+    akeys_st.append(String("x"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 32))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: psd_array_multitaper: sfreq must be a real number, got 'bogus'"), String("signal.psd_array_multitaper stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("sfreq"))
+    values_c0.append(named_float(100.0))
+    var a_c0_0: List[Float32] = [0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55]
+    akeys_c0.append(String("x"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 32))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("signal.psd_array_multitaper case 0 (lane VERIFY-COVER: one signal of 32 samples at 100 Hz, a quarter-rate tone on a slow ramp (finite power at every frequency))"))
+    replayed += 1
     return replayed
 
 
@@ -20483,8 +20952,40 @@ def _function_399() raises -> Int:
     """signal.multitaper_ftest"""
     var fid = function_id(String("signal.multitaper_ftest"))
     var replayed = 0
-    print("function conformance: signal.multitaper_ftest takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
-    print("function conformance: signal.multitaper_ftest owes a case (no inline case in the schema)")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("sfreq"))
+    values_kw.append(named_float(100.0))
+    var a_kw_0: List[Float32] = [0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55]
+    akeys_kw.append(String("x"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 1, 32))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: multitaper_ftest() got an unexpected keyword argument 'bogus'"), String("signal.multitaper_ftest unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("sfreq"))
+    values_st.append(named_text(String("bogus")))
+    var a_st_0: List[Float32] = [0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55]
+    akeys_st.append(String("x"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 1, 32))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: multitaper_ftest: sfreq must be a real number, got 'bogus'"), String("signal.multitaper_ftest stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("sfreq"))
+    values_c0.append(named_float(100.0))
+    var a_c0_0: List[Float32] = [0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55]
+    akeys_c0.append(String("x"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 1, 32))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("signal.multitaper_ftest case 0 (lane VERIFY-COVER: the psd_array_multitaper case's signal)"))
+    replayed += 1
     return replayed
 
 

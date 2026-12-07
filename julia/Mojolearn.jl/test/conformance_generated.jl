@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 377593211435772092
+const CONFORMANCE_SCHEMA_HASH = 815358638501866117
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -16,7 +16,10 @@ const FIXTURES = Dict{String,Any}(
   "two_features" => (rows = 12, cols = 2, x = Float64[-0.25, 0.0, 0.0, 0.25, 0.25, -0.25, -0.25, 0.0, 0.0, 0.25, 0.25, -0.25, 9.75, 10.0, 10.0, 10.25, 10.25, 9.75, 9.75, 10.0, 10.0, 10.25, 10.25, 9.75], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
   "records" => (rows = 25, cols = 2, x = Float64[1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 4.0, 1.0, 8.0, 2.0, 0.0, 2.0, 1.0, 2.0, 2.0, 2.0, 4.0, 2.0, 8.0, 3.0, 0.0, 3.0, 1.0, 3.0, 2.0, 3.0, 4.0, 3.0, 8.0, 4.0, 0.0, 4.0, 1.0, 4.0, 2.0, 4.0, 4.0, 4.0, 8.0, 5.0, 0.0, 5.0, 1.0, 5.0, 2.0, 5.0, 4.0, 5.0, 8.0], y = Float64[0.0, 4.0718, 3.6843, 3.0164, 2.022, 0.0, 4.298, 3.889, 3.184, 2.1343, 0.0, 4.5242, 4.0937, 3.3516, 2.2466, 0.0, 4.7504, 4.2983, 3.5192, 2.359, 0.0, 4.9766, 4.503, 3.6868, 2.4713], y_codes = Int32[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], classes = 2),
   "series_times" => (rows = 12, cols = 1, x = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y = Float64[10.0, 11.25, 10.5, 9.75, 11.0, 11.5, 10.25, 9.5, 10.75, 11.25, 10.0, 10.75], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
-  "symbols" => (rows = 12, cols = 1, x = Float64[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 2.0, 2.0, 1.0, 2.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2)
+  "symbols" => (rows = 12, cols = 1, x = Float64[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 2.0, 2.0, 1.0, 2.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
+  "intervals" => (rows = 12, cols = 4, x = Float64[0.0, 1.0, 1.0, -1.5, 0.0, 2.0, 1.0, 1.0, 0.0, 3.0, 1.0, 0.0, 0.0, 4.0, 0.0, -1.0, 0.0, 5.0, 1.0, 1.5, 0.0, 6.0, 1.0, 0.5, 0.0, 7.0, 1.0, -0.5, 0.0, 8.0, 0.0, -1.5, 0.0, 9.0, 1.0, 1.0, 0.0, 10.0, 1.0, 0.0, 0.0, 11.0, 1.0, -1.0, 0.0, 12.0, 0.0, 1.5], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
+  "batches" => (rows = 12, cols = 4, x = Float64[0.0, -0.25, 0.0, 0.25, 0.0, 0.0, 0.25, -0.25, 0.0, 0.25, -0.25, 0.0, 1.0, -0.25, 0.0, 0.75, 1.0, 0.0, 0.25, 0.25, 1.0, 0.25, -0.25, 0.5, 0.0, 9.75, 10.0, 10.25, 0.0, 10.0, 10.25, 9.75, 0.0, 10.25, 9.75, 10.0, 1.0, 9.75, 10.0, 10.75, 1.0, 10.0, 10.25, 10.25, 1.0, 10.25, 9.75, 10.5], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
+  "fields" => (rows = 3, cols = 12, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0], y_codes = Int32[0, 0, 1], classes = 2)
 )
 
 # estimator => why it has no case here (c_pending / unrouted: the core refuses it by name)
@@ -30,8 +33,6 @@ const SKIPPED = Pair{String,String}[
   "RandomWalkMetropolis" => "own_smoke",
   "HMC" => "own_smoke",
   "NUTS" => "own_smoke",
-  "CoxTimeVaryingFitter" => "own_smoke",
-  "ComBat" => "own_smoke",
   "GaussianCopula" => "spec",
   "StudentTCopula" => "spec",
   "ClaytonCopula" => "spec",
@@ -146,6 +147,22 @@ const CASES = Any[
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
    mode = nothing),
+  (estimator = "CoxTimeVaryingFitter", fixture = "intervals", param = "alpha", value = "bogus", stage = "construct",
+   text = "TypeError: CoxTimeVaryingFitter: alpha must be a number, got 'bogus'",
+   construct = Pair{Symbol,Any}[],
+   fit_keywords = Pair{Symbol,Any}[Symbol("start_col") => 0, Symbol("stop_col") => 1, Symbol("event_col") => 2], before_fit = nothing,
+   unknown_keyword = "TypeError: CoxTimeVaryingFitter.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
+   fit_form = "xy", gpu_only = false,
+   device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
+   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
+  (estimator = "ComBat", fixture = "batches", param = "categorical_cols", value = "bogus", stage = "construct",
+   text = "TypeError: ComBat: categorical_cols is a list of column positions or None, got 'bogus'",
+   construct = Pair{Symbol,Any}[Symbol("batch_col") => 0],
+   fit_keywords = Pair{Symbol,Any}[], before_fit = nothing,
+   unknown_keyword = "TypeError: ComBat.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
+   fit_form = "xy", gpu_only = false,
+   device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
+   mode = (param = "numeric_mode", stage = "construct", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "ElasticNet", fixture = "shared", param = "numeric_mode", value = true, stage = "fit",
    text = "ValueError: numeric_mode must be fast, identical or None",
    construct = Pair{Symbol,Any}[],
@@ -2003,8 +2020,10 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "core/schema/functions/biomed_ecg.json fs min text (the C form's words; wfdb's detectors take fs as given)", values = Pair{Symbol,Any}[Symbol("fs") => -360.0], arrays = Pair{Symbol,Any}[Symbol("sig") => permutedims(reshape(Float32[0.0, 1.0, 0.0, 1.0], 4, 1))],
       expect = Any[], refusal = "ValueError: fs must be a positive sampling frequency in Hz"),]),
-  (path = "ecg.correct_peaks", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: correct_peaks() got an unexpected keyword argument 'bogus'", refusal = (param = "search_radius", value = "bogus", stage = "construct", text = "TypeError: search_radius must be an int number of samples, got 'bogus'"),
-   cases = Any[]),
+  (path = "ecg.correct_peaks", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: correct_peaks() got an unexpected keyword argument 'bogus'", refusal = (param = "search_radius", value = "bogus", stage = "construct", text = "TypeError: search_radius must be an int number of samples, got 'bogus'"),
+   cases = Any[
+    (source = "lane VERIFY-COVER: two peaks of a short signal, each guessed one sample early (wfdb processing.correct_peaks moves each to the signal's peak within search_radius)", values = Pair{Symbol,Any}[Symbol("search_radius") => 2, Symbol("smooth_window_size") => 3], arrays = Pair{Symbol,Any}[Symbol("sig") => permutedims(reshape(Float32[0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 5.0, 2.0, 0.0, 0.0, 0.0, 0.0], 20, 1)), Symbol("peak_inds") => permutedims(reshape(Int32[2, 13], 2, 1))],
+      expect = Any[], refusal = nothing),]),
   (path = "ecg.compare_annotations", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: compare_annotations() got an unexpected keyword argument 'bogus'", refusal = (param = "window_width", value = "bogus", stage = "construct", text = "TypeError: window_width must be an int number of samples, got 'bogus'"),
    cases = Any[
     (source = "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb Comparitor's walk traced by hand)", values = Pair{Symbol,Any}[Symbol("window_width") => 10], arrays = Pair{Symbol,Any}[Symbol("ref_sample") => permutedims(reshape(Int32[100, 200, 300], 3, 1)), Symbol("test_sample") => permutedims(reshape(Int32[102, 205, 400], 3, 1))],
@@ -2031,20 +2050,30 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "lifelines utils.to_long_format: start 0, stop the duration (lifelines/utils/__init__.py to_long_format)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("durations") => Float64[5.0, 2.5, 9.0]],
       expect = Any[(name = "start", values = Float64[0.0, 0.0, 0.0], tolerance = 0.0), (name = "stop", values = Float64[5.0, 2.5, 9.0], tolerance = 0.0)], refusal = nothing),]),
-  (path = "survival.add_covariate_to_timeline", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: add_covariate_to_timeline() got an unexpected keyword argument 'bogus'", refusal = (param = "id_col", value = "bogus", stage = "construct", text = "TypeError: add_covariate_to_timeline: id_col is a column position (an int), got 'bogus'"),
-   cases = Any[]),
-  (path = "survival.schoenfeld_residuals", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: schoenfeld_residuals() got an unexpected keyword argument 'bogus'", refusal = (param = "ties", value = nothing, stage = "construct", text = "ValueError: ties must be 'efron' or 'breslow', got None"),
-   cases = Any[]),
-  (path = "survival.proportional_hazard_test", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: proportional_hazard_test() got an unexpected keyword argument 'bogus'", refusal = (param = "ties", value = nothing, stage = "construct", text = "ValueError: ties must be 'efron' or 'breslow', got None"),
-   cases = Any[]),
-  (path = "survival.survival_along_path", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: survival_along_path() got an unexpected keyword argument 'bogus'", refusal = nothing,
-   cases = Any[]),
+  (path = "survival.add_covariate_to_timeline", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: add_covariate_to_timeline() got an unexpected keyword argument 'bogus'", refusal = (param = "id_col", value = "bogus", stage = "construct", text = "TypeError: add_covariate_to_timeline: id_col is a column position (an int), got 'bogus'"),
+   cases = Any[
+    (source = "lane VERIFY-COVER: two subjects (id, start, stop, event); subject 1's covariate changes at time 2 (lifelines utils.add_covariate_to_timeline splits its interval there)", values = Pair{Symbol,Any}[Symbol("id_col") => 0, Symbol("start_col") => 1, Symbol("stop_col") => 2, Symbol("event_col") => 3], arrays = Pair{Symbol,Any}[Symbol("long_form") => permutedims(reshape(Float64[1.0, 0.0, 5.0, 1.0, 2.0, 0.0, 4.0, 0.0], 4, 2)), Symbol("cv_id") => Float64[1.0, 1.0, 2.0], Symbol("cv_time") => Float64[0.0, 2.0, 0.0], Symbol("cv_values") => permutedims(reshape(Float64[0.5, 1.5, 2.0], 1, 3))],
+      expect = Any[], refusal = nothing),]),
+  (path = "survival.schoenfeld_residuals", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: schoenfeld_residuals() got an unexpected keyword argument 'bogus'", refusal = (param = "ties", value = nothing, stage = "construct", text = "ValueError: ties must be 'efron' or 'breslow', got None"),
+   cases = Any[
+    (source = "lane VERIFY-COVER: six (0, t] rows of one covariate, four events, a fitted model's params, variance and normalization stated by hand", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float64[0.5, 1.0, -0.5, 2.0, 0.0, 1.5], 1, 6)), Symbol("start") => Float64[0.0, 0.0, 0.0, 0.0, 0.0, 0.0], Symbol("stop") => Float64[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], Symbol("event") => Float64[1.0, 1.0, 0.0, 1.0, 1.0, 0.0], Symbol("params") => Float64[0.3], Symbol("variance_matrix") => permutedims(reshape(Float64[0.2], 1, 1)), Symbol("norm_mean") => Float64[0.75], Symbol("norm_std") => Float64[0.9]],
+      expect = Any[], refusal = nothing),]),
+  (path = "survival.proportional_hazard_test", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: proportional_hazard_test() got an unexpected keyword argument 'bogus'", refusal = (param = "ties", value = nothing, stage = "construct", text = "ValueError: ties must be 'efron' or 'breslow', got None"),
+   cases = Any[
+    (source = "lane VERIFY-COVER: the schoenfeld_residuals case's rows and model, with its standard error", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float64[0.5, 1.0, -0.5, 2.0, 0.0, 1.5], 1, 6)), Symbol("start") => Float64[0.0, 0.0, 0.0, 0.0, 0.0, 0.0], Symbol("stop") => Float64[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], Symbol("event") => Float64[1.0, 1.0, 0.0, 1.0, 1.0, 0.0], Symbol("params") => Float64[0.3], Symbol("variance_matrix") => permutedims(reshape(Float64[0.2], 1, 1)), Symbol("norm_mean") => Float64[0.75], Symbol("norm_std") => Float64[0.9], Symbol("standard_errors") => Float64[0.45]],
+      expect = Any[], refusal = nothing),]),
+  (path = "survival.survival_along_path", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: survival_along_path() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[
+    (source = "lane VERIFY-COVER: two subjects' paths (subject 0 changes its covariate at time 2), a one-stratum baseline of five event times, three evaluation times", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("path_id") => Float64[0.0, 0.0, 1.0], Symbol("start") => Float64[0.0, 2.0, 0.0], Symbol("stop") => Float64[2.0, 5.0, 4.0], Symbol("X") => permutedims(reshape(Float64[0.5, 1.0, 0.0], 1, 3)), Symbol("norm_mean") => Float64[0.5], Symbol("params") => Float64[0.3], Symbol("baseline_timeline") => Float64[1.0, 2.0, 3.0, 4.0, 5.0], Symbol("baseline_cumulative_hazard") => permutedims(reshape(Float64[0.1, 0.2, 0.35, 0.5, 0.7], 1, 5)), Symbol("times") => Float64[1.0, 3.0, 4.0]],
+      expect = Any[], refusal = nothing),]),
   (path = "survival.concordance_index_time_varying", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: concordance_index_time_varying() got an unexpected keyword argument 'bogus'", refusal = nothing,
    cases = Any[
     (source = "checks/native_tests/biomed_check_suite.mojo check_tv_concordance (2 concordant of 5 comparable pairs)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("start") => Float64[0.0, 0.0, 0.0, 4.0], Symbol("stop") => Float64[5.0, 8.0, 3.0, 8.0], Symbol("event") => Float64[1.0, 0.0, 1.0, 1.0], Symbol("predicted_scores") => Float64[2.0, 1.0, 0.0, 3.0]],
       expect = Any[(name = "concordance_index", values = Float64[0.4], tolerance = 0.0)], refusal = nothing),]),
-  (path = "survival.cox_elastic_net_path", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: cox_elastic_net_path() got an unexpected keyword argument 'bogus'", refusal = (param = "n_alphas", value = "bogus", stage = "construct", text = "TypeError: n_alphas must be an int, got 'bogus'"),
-   cases = Any[]),
+  (path = "survival.cox_elastic_net_path", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: cox_elastic_net_path() got an unexpected keyword argument 'bogus'", refusal = (param = "n_alphas", value = "bogus", stage = "construct", text = "TypeError: n_alphas must be an int, got 'bogus'"),
+   cases = Any[
+    (source = "lane VERIFY-COVER: eight subjects of two covariates, five events, a path of five penalties", values = Pair{Symbol,Any}[Symbol("n_alphas") => 5], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float64[0.5, 1.0, 1.0, 0.0, -0.5, 0.5, 2.0, -1.0, 0.0, 0.0, 1.5, 0.5, -1.0, 1.5, 0.5, -0.5], 2, 8)), Symbol("durations") => Float64[5.0, 3.0, 8.0, 2.0, 7.0, 4.0, 9.0, 6.0], Symbol("event_observed") => Float64[1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0]],
+      expect = Any[], refusal = nothing),]),
   (path = "causal.compute_propensity_score", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: compute_propensity_score() got an unexpected keyword argument 'bogus'", refusal = (param = "p_model", value = 3, stage = "", text = "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got int)"),
    cases = Any[
     (source = "bindings/causal_ipw_door.mojo:169-171 (calibrate_p=True refused after the class check, before the arrays are admitted)", values = Pair{Symbol,Any}[Symbol("calibrate_p") => true], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float64[0.0, 1.0, 2.0, 3.0], 1, 4)), Symbol("treatment") => Int64[0, 1, 0, 1]],
@@ -3171,8 +3200,10 @@ const FUNCTION_CASES = Any[
       expect = Any[], refusal = "At least one array required as input"),
     (source = "bindings/msel_split_door.mojo:1474-1483 (the arrays' rows differ: Python's list of every array's rows; audit-p3-f8 R2-F8e' {lengths})", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("arrays") => Any[Float64[0.0, 1.0, 2.0], Float64[0.0, 1.0], Float64[0.0, 1.0, 2.0]]],
       expect = Any[], refusal = "Found input variables with inconsistent numbers of samples: [3, 2, 3]"),]),
-  (path = "model_selection.get_scorer_names", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: get_scorer_names() got an unexpected keyword argument 'bogus'", refusal = nothing,
-   cases = Any[]),
+  (path = "model_selection.get_scorer_names", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: get_scorer_names() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[
+    (source = "lane VERIFY-COVER: no inputs (the sorted scorer names of this library's metrics)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[],
+      expect = Any[], refusal = nothing),]),
   (path = "model_selection.get_scorer", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: get_scorer() got an unexpected keyword argument 'bogus'", refusal = (param = "scoring", value = 1, stage = "", text = "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric"),
    cases = Any[
     (source = "bindings/msel_common_door.mojo:896-900 (msel_get_scorer: an unknown name)", values = Pair{Symbol,Any}[Symbol("scoring") => "nope"], arrays = Pair{Symbol,Any}[],
@@ -3761,8 +3792,10 @@ const FUNCTION_CASES = Any[
       expect = Any[], refusal = "ValueError: tmax must be larger than tmin"),
     (source = "numpy's rfft refusal of n_fft < 1 (its words), reached after the window", values = Pair{Symbol,Any}[Symbol("sfreq") => 64.0, Symbol("n_fft") => 0], arrays = Pair{Symbol,Any}[Symbol("X") => PermutedDimsArray(reshape(Float32[1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0], 64, 1, 1), (3, 2, 1,))],
       expect = Any[], refusal = "ValueError: Invalid number of FFT data points (0) specified."),]),
-  (path = "signal.coherence_multitaper", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: coherence_multitaper() got an unexpected keyword argument 'bogus'", refusal = (param = "sfreq", value = "bogus", stage = "construct", text = "TypeError: coherence_multitaper: sfreq must be a real number, got 'bogus'"),
-   cases = Any[]),
+  (path = "signal.coherence_multitaper", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: coherence_multitaper() got an unexpected keyword argument 'bogus'", refusal = (param = "sfreq", value = "bogus", stage = "construct", text = "TypeError: coherence_multitaper: sfreq must be a real number, got 'bogus'"),
+   cases = Any[
+    (source = "lane VERIFY-COVER: two epochs of two channels of 16 samples at 100 Hz, quarter-rate tones of different phase and amplitude on different ramps", values = Pair{Symbol,Any}[Symbol("sfreq") => 100.0], arrays = Pair{Symbol,Any}[Symbol("X") => PermutedDimsArray(reshape(Float32[0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 1.0, 0.03, -0.94, 0.09, 1.12, 0.15, -0.82, 0.21, 1.24, 0.27, -0.7, 0.33, 1.36, 0.39, -0.58, 0.45, 0.0, 0.55, 0.1, -0.35, 0.2, 0.75, 0.3, -0.15, 0.4, 0.95, 0.5, 0.05, 0.6, 1.15, 0.7, 0.25, 0.8, -0.17, -1.14, -0.11, 0.92, -0.05, -1.02, 0.01, 1.04, 0.07, -0.9, 0.13, 1.16, 0.19, -0.78, 0.25], 16, 2, 2), (3, 2, 1,))],
+      expect = Any[], refusal = nothing),]),
   (path = "signal.tfr_array_multitaper", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: tfr_array_multitaper() got an unexpected keyword argument 'bogus'", refusal = (param = "time_bandwidth", value = 1.5, stage = "", text = "ValueError: time_bandwidth should be >= 2.0 for good tapers"),
    cases = Any[
     (source = "MNE _compute_tfr: freqs above sfreq / 2 are refused, its words with one decimal (sfreq 100: 50.0 Hz; freqs.max() 60.0)", values = Pair{Symbol,Any}[Symbol("sfreq") => 100.0, Symbol("output") => "power"], arrays = Pair{Symbol,Any}[Symbol("data") => PermutedDimsArray(reshape(Float32[1.0, 0.0, -1.0, 0.0, 1.0, 0.0, -1.0, 0.0], 8, 1, 1), (3, 2, 1,)), Symbol("freqs") => Float64[60.0]],
@@ -3811,10 +3844,14 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "derivation (astropy.timeseries _statistics fap_single, normalization 'standard'): N = 5 observations, NK = N - 3 = 2, so fap_single(z) = (1 - z)^(NK / 2) = 1 - z: 1, 0.5, 0 at z = 0, 0.5, 1", values = Pair{Symbol,Any}[Symbol("fmax") => 1.0, Symbol("method") => "single"], arrays = Pair{Symbol,Any}[Symbol("power") => Float64[0.0, 0.5, 1.0], Symbol("x") => Float64[0.0, 1.0, 2.5, 3.0, 4.5]],
       expect = Any[(name = "false_alarm_probability", values = Float64[1.0, 0.5, 0.0], tolerance = 1e-15)], refusal = nothing),]),
-  (path = "signal.psd_array_multitaper", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: psd_array_multitaper() got an unexpected keyword argument 'bogus'", refusal = (param = "sfreq", value = "bogus", stage = "construct", text = "TypeError: psd_array_multitaper: sfreq must be a real number, got 'bogus'"),
-   cases = Any[]),
-  (path = "signal.multitaper_ftest", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: multitaper_ftest() got an unexpected keyword argument 'bogus'", refusal = (param = "sfreq", value = "bogus", stage = "construct", text = "TypeError: multitaper_ftest: sfreq must be a real number, got 'bogus'"),
-   cases = Any[]),
+  (path = "signal.psd_array_multitaper", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: psd_array_multitaper() got an unexpected keyword argument 'bogus'", refusal = (param = "sfreq", value = "bogus", stage = "construct", text = "TypeError: psd_array_multitaper: sfreq must be a real number, got 'bogus'"),
+   cases = Any[
+    (source = "lane VERIFY-COVER: one signal of 32 samples at 100 Hz, a quarter-rate tone on a slow ramp (finite power at every frequency)", values = Pair{Symbol,Any}[Symbol("sfreq") => 100.0], arrays = Pair{Symbol,Any}[Symbol("x") => permutedims(reshape(Float32[0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55], 32, 1))],
+      expect = Any[], refusal = nothing),]),
+  (path = "signal.multitaper_ftest", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: multitaper_ftest() got an unexpected keyword argument 'bogus'", refusal = (param = "sfreq", value = "bogus", stage = "construct", text = "TypeError: multitaper_ftest: sfreq must be a real number, got 'bogus'"),
+   cases = Any[
+    (source = "lane VERIFY-COVER: the psd_array_multitaper case's signal", values = Pair{Symbol,Any}[Symbol("sfreq") => 100.0], arrays = Pair{Symbol,Any}[Symbol("x") => permutedims(reshape(Float32[0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55], 32, 1))],
+      expect = Any[], refusal = nothing),]),
   (path = "mannwhitneyu", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: mannwhitneyu() got an unexpected keyword argument 'bogus'", refusal = (param = "alternative", value = "sideways", stage = "", text = "ValueError: mannwhitneyu: `alternative` must be one of {'two-sided', 'less', 'greater'}."),
    cases = Any[
     (source = "SciPy's mannwhitneyu docstring example (males / females): U1 = 17.0, p = 0.1111111111111111 exact (two-sided; method 'auto' takes the exact test: sizes 5 and 4, no ties); bindings/mojolearn/_stats.py:330-332 (statistic 17.0)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("x") => Float64[19.0, 22.0, 16.0, 29.0, 24.0], Symbol("y") => Float64[20.0, 11.0, 17.0, 12.0]],

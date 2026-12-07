@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 377593211435772092,
+  "schema_hash": 815358638501866117,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -764,6 +764,225 @@
         1.0,
         2.0
       ]
+    },
+    "intervals": {
+      "rows": 12,
+      "cols": 4,
+      "y": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "classes": 2,
+      "x": [
+        0.0,
+        1.0,
+        1.0,
+        -1.5,
+        0.0,
+        2.0,
+        1.0,
+        1.0,
+        0.0,
+        3.0,
+        1.0,
+        0.0,
+        0.0,
+        4.0,
+        0.0,
+        -1.0,
+        0.0,
+        5.0,
+        1.0,
+        1.5,
+        0.0,
+        6.0,
+        1.0,
+        0.5,
+        0.0,
+        7.0,
+        1.0,
+        -0.5,
+        0.0,
+        8.0,
+        0.0,
+        -1.5,
+        0.0,
+        9.0,
+        1.0,
+        1.0,
+        0.0,
+        10.0,
+        1.0,
+        0.0,
+        0.0,
+        11.0,
+        1.0,
+        -1.0,
+        0.0,
+        12.0,
+        0.0,
+        1.5
+      ]
+    },
+    "batches": {
+      "rows": 12,
+      "cols": 4,
+      "y": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "classes": 2,
+      "x": [
+        0.0,
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.0,
+        0.25,
+        -0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.0,
+        1.0,
+        -0.25,
+        0.0,
+        0.75,
+        1.0,
+        0.0,
+        0.25,
+        0.25,
+        1.0,
+        0.25,
+        -0.25,
+        0.5,
+        0.0,
+        9.75,
+        10.0,
+        10.25,
+        0.0,
+        10.0,
+        10.25,
+        9.75,
+        0.0,
+        10.25,
+        9.75,
+        10.0,
+        1.0,
+        9.75,
+        10.0,
+        10.75,
+        1.0,
+        10.0,
+        10.25,
+        10.25,
+        1.0,
+        10.25,
+        9.75,
+        10.5
+      ]
+    },
+    "fields": {
+      "rows": 3,
+      "cols": 12,
+      "x": [
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0
+      ],
+      "y": [
+        0.0,
+        1.0,
+        2.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        1
+      ],
+      "classes": 2
     }
   },
   "estimators": [
@@ -937,57 +1156,818 @@
     {
       "name": "MCMC",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MCMC",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_warmup",
+            "kind": "int",
+            "value": 20
+          },
+          {
+            "param": "num_samples",
+            "kind": "int",
+            "value": 20
+          }
+        ],
+        "refs": [
+          {
+            "param": "sampler",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "MultivariateNormalModel",
+            "construct": [
+              {
+                "param": "loc",
+                "kind": "numbers",
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "param": "covariance_matrix",
+                "kind": "array",
+                "value": [
+                  [
+                    1.0,
+                    0.5
+                  ],
+                  [
+                    0.5,
+                    1.0
+                  ]
+                ],
+                "cols": 2
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "RandomWalkMetropolis",
+            "construct": [],
+            "refs": [
+              {
+                "param": "model",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "nested"
     },
     {
       "name": "MultivariateNormalModel",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MCMC",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_warmup",
+            "kind": "int",
+            "value": 20
+          },
+          {
+            "param": "num_samples",
+            "kind": "int",
+            "value": 20
+          }
+        ],
+        "refs": [
+          {
+            "param": "sampler",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "MultivariateNormalModel",
+            "construct": [
+              {
+                "param": "loc",
+                "kind": "numbers",
+                "value": [
+                  1.0,
+                  -1.0
+                ]
+              },
+              {
+                "param": "covariance_matrix",
+                "kind": "array",
+                "value": [
+                  [
+                    2.0,
+                    0.3
+                  ],
+                  [
+                    0.3,
+                    1.0
+                  ]
+                ],
+                "cols": 2
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "RandomWalkMetropolis",
+            "construct": [],
+            "refs": [
+              {
+                "param": "model",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "own_smoke"
     },
     {
       "name": "LinearRegressionModel",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MCMC",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_warmup",
+            "kind": "int",
+            "value": 20
+          },
+          {
+            "param": "num_samples",
+            "kind": "int",
+            "value": 20
+          }
+        ],
+        "refs": [
+          {
+            "param": "sampler",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LinearRegressionModel",
+            "construct": [
+              {
+                "param": "X",
+                "kind": "array",
+                "value": [
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    2.0
+                  ],
+                  [
+                    3.0
+                  ],
+                  [
+                    4.0
+                  ],
+                  [
+                    5.0
+                  ]
+                ],
+                "cols": 1
+              },
+              {
+                "param": "y",
+                "kind": "numbers",
+                "value": [
+                  0.1,
+                  1.2,
+                  1.9,
+                  3.2,
+                  3.9,
+                  5.1
+                ]
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "RandomWalkMetropolis",
+            "construct": [],
+            "refs": [
+              {
+                "param": "model",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "own_smoke"
     },
     {
       "name": "LogisticRegressionModel",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MCMC",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_warmup",
+            "kind": "int",
+            "value": 20
+          },
+          {
+            "param": "num_samples",
+            "kind": "int",
+            "value": 20
+          }
+        ],
+        "refs": [
+          {
+            "param": "sampler",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LogisticRegressionModel",
+            "construct": [
+              {
+                "param": "X",
+                "kind": "array",
+                "value": [
+                  [
+                    -2.0
+                  ],
+                  [
+                    -1.0
+                  ],
+                  [
+                    0.0
+                  ],
+                  [
+                    1.0
+                  ],
+                  [
+                    2.0
+                  ],
+                  [
+                    0.5
+                  ]
+                ],
+                "cols": 1
+              },
+              {
+                "param": "y",
+                "kind": "numbers",
+                "value": [
+                  0.0,
+                  0.0,
+                  1.0,
+                  1.0,
+                  1.0,
+                  0.0
+                ]
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "RandomWalkMetropolis",
+            "construct": [],
+            "refs": [
+              {
+                "param": "model",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "own_smoke"
     },
     {
       "name": "HierarchicalNormalModel",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MCMC",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_warmup",
+            "kind": "int",
+            "value": 20
+          },
+          {
+            "param": "num_samples",
+            "kind": "int",
+            "value": 20
+          }
+        ],
+        "refs": [
+          {
+            "param": "sampler",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "HierarchicalNormalModel",
+            "construct": [
+              {
+                "param": "y",
+                "kind": "numbers",
+                "value": [
+                  28.0,
+                  8.0,
+                  -3.0,
+                  7.0,
+                  -1.0,
+                  1.0,
+                  18.0,
+                  12.0
+                ]
+              },
+              {
+                "param": "sigma",
+                "kind": "numbers",
+                "value": [
+                  15.0,
+                  10.0,
+                  16.0,
+                  11.0,
+                  9.0,
+                  11.0,
+                  10.0,
+                  18.0
+                ]
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "RandomWalkMetropolis",
+            "construct": [],
+            "refs": [
+              {
+                "param": "model",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "own_smoke"
     },
     {
       "name": "UserModel",
       "fixture": "shared",
+      "verify_none": "Its density is a saved mojolearn.ops program file named by path, and the core verify carries no program file to name.",
       "skip": "own_smoke"
     },
     {
       "name": "RandomWalkMetropolis",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MCMC",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_warmup",
+            "kind": "int",
+            "value": 20
+          },
+          {
+            "param": "num_samples",
+            "kind": "int",
+            "value": 20
+          }
+        ],
+        "refs": [
+          {
+            "param": "sampler",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "MultivariateNormalModel",
+            "construct": [
+              {
+                "param": "loc",
+                "kind": "numbers",
+                "value": [
+                  0.0
+                ]
+              },
+              {
+                "param": "covariance_matrix",
+                "kind": "array",
+                "value": [
+                  [
+                    1.0
+                  ]
+                ],
+                "cols": 1
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "RandomWalkMetropolis",
+            "construct": [
+              {
+                "param": "scale",
+                "kind": "float",
+                "value": 0.5
+              }
+            ],
+            "refs": [
+              {
+                "param": "model",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "own_smoke"
     },
     {
       "name": "HMC",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MCMC",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_warmup",
+            "kind": "int",
+            "value": 20
+          },
+          {
+            "param": "num_samples",
+            "kind": "int",
+            "value": 20
+          }
+        ],
+        "refs": [
+          {
+            "param": "sampler",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "MultivariateNormalModel",
+            "construct": [
+              {
+                "param": "loc",
+                "kind": "numbers",
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "param": "covariance_matrix",
+                "kind": "array",
+                "value": [
+                  [
+                    1.0,
+                    0.5
+                  ],
+                  [
+                    0.5,
+                    1.0
+                  ]
+                ],
+                "cols": 2
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "HMC",
+            "construct": [
+              {
+                "param": "num_steps",
+                "kind": "int",
+                "value": 5
+              }
+            ],
+            "refs": [
+              {
+                "param": "model",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "own_smoke"
     },
     {
       "name": "NUTS",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MCMC",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "num_warmup",
+            "kind": "int",
+            "value": 20
+          },
+          {
+            "param": "num_samples",
+            "kind": "int",
+            "value": 20
+          }
+        ],
+        "refs": [
+          {
+            "param": "sampler",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "MultivariateNormalModel",
+            "construct": [
+              {
+                "param": "loc",
+                "kind": "numbers",
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "param": "covariance_matrix",
+                "kind": "array",
+                "value": [
+                  [
+                    1.0,
+                    0.5
+                  ],
+                  [
+                    0.5,
+                    1.0
+                  ]
+                ],
+                "cols": 2
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "NUTS",
+            "construct": [
+              {
+                "param": "max_tree_depth",
+                "kind": "int",
+                "value": 4
+              }
+            ],
+            "refs": [
+              {
+                "param": "model",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "own_smoke"
     },
     {
       "name": "CoxTimeVaryingFitter",
-      "fixture": "shared",
-      "skip": "own_smoke"
+      "fixture": "intervals",
+      "construct": [],
+      "fit_keywords": [
+        {
+          "param": "start_col",
+          "kind": "int",
+          "value": 0
+        },
+        {
+          "param": "stop_col",
+          "kind": "int",
+          "value": 1
+        },
+        {
+          "param": "event_col",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "alpha",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "construct",
+        "text": "TypeError: CoxTimeVaryingFitter: alpha must be a number, got 'bogus'"
+      },
+      "unknown_keyword": "TypeError: CoxTimeVaryingFitter.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ComBat",
-      "fixture": "shared",
-      "skip": "own_smoke"
+      "fixture": "batches",
+      "construct": [
+        {
+          "param": "batch_col",
+          "kind": "int",
+          "value": 0
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "categorical_cols",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "construct",
+        "text": "TypeError: ComBat: categorical_cols is a list of column positions or None, got 'bogus'"
+      },
+      "unknown_keyword": "TypeError: ComBat.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "construct",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ElasticNet",
@@ -1144,30 +2124,120 @@
     {
       "name": "GaussianCopula",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GaussianCopula",
+        "fixture": "two_features",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "fit_corr_param",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "StudentTCopula",
       "fixture": "shared",
+      "verify": {
+        "estimator": "StudentTCopula",
+        "fixture": "two_features",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "fit_corr_param",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "ClaytonCopula",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ClaytonCopula",
+        "fixture": "two_features",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "fit_corr_param",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "GumbelCopula",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GumbelCopula",
+        "fixture": "two_features",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "fit_corr_param",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "FrankCopula",
       "fixture": "shared",
+      "verify": {
+        "estimator": "FrankCopula",
+        "fixture": "two_features",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "fit_corr_param",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
@@ -1743,81 +2813,816 @@
     {
       "name": "BaggingClassifier",
       "fixture": "shared",
+      "verify": {
+        "estimator": "BaggingClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "BaggingRegressor",
       "fixture": "shared",
+      "verify": {
+        "estimator": "BaggingRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "DecisionTreeRegressor",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "AdaBoostClassifier",
       "fixture": "shared",
+      "verify": {
+        "estimator": "AdaBoostClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 1
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "AdaBoostRegressor",
       "fixture": "shared",
+      "verify": {
+        "estimator": "AdaBoostRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "DecisionTreeRegressor",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "GridSearchCV",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Ridge",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "alpha",
+            "values": [
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 0.1
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 1.0
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 10.0
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "RandomizedSearchCV",
       "fixture": "shared",
+      "verify": {
+        "estimator": "RandomizedSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_iter",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Ridge",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "alpha",
+            "values": [
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 0.1
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 1.0
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 10.0
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "RFE",
       "fixture": "shared",
+      "verify": {
+        "estimator": "RFE",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_features_to_select",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LinearRegression",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "IterativeImputer",
       "fixture": "shared",
+      "verify": {
+        "estimator": "IterativeImputer",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "max_iter",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Ridge",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "nested"
     },
     {
       "name": "VotingClassifier",
       "fixture": "shared",
+      "verify": {
+        "estimator": "VotingClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "voting",
+            "kind": "str",
+            "value": "soft"
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimators",
+            "list": true,
+            "makes": [
+              0,
+              1
+            ],
+            "names": [
+              "lr",
+              "nb"
+            ]
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LogisticRegression",
+            "construct": [],
+            "refs": []
+          },
+          {
+            "estimator": "GaussianNB",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "VotingRegressor",
       "fixture": "shared",
+      "verify": {
+        "estimator": "VotingRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimators",
+            "list": true,
+            "makes": [
+              0,
+              1
+            ],
+            "names": [
+              "lr",
+              "ridge"
+            ]
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LinearRegression",
+            "construct": [],
+            "refs": []
+          },
+          {
+            "estimator": "Ridge",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "StackingClassifier",
       "fixture": "shared",
+      "verify": {
+        "estimator": "StackingClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimators",
+            "list": true,
+            "makes": [
+              0,
+              1
+            ],
+            "names": [
+              "lr",
+              "nb"
+            ]
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LogisticRegression",
+            "construct": [],
+            "refs": []
+          },
+          {
+            "estimator": "GaussianNB",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "StackingRegressor",
       "fixture": "shared",
+      "verify": {
+        "estimator": "StackingRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimators",
+            "list": true,
+            "makes": [
+              0,
+              1
+            ],
+            "names": [
+              "lr",
+              "ridge"
+            ]
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LinearRegression",
+            "construct": [],
+            "refs": []
+          },
+          {
+            "estimator": "Ridge",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "OneVsRestClassifier",
       "fixture": "shared",
+      "verify": {
+        "estimator": "OneVsRestClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LogisticRegression",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "CalibratedClassifierCV",
       "fixture": "shared",
+      "verify": {
+        "estimator": "CalibratedClassifierCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "GaussianNB",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "MultiOutputRegressor",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MultiOutputRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Ridge",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
       "name": "MultiOutputClassifier",
       "fixture": "shared",
+      "verify": {
+        "estimator": "MultiOutputClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LogisticRegression",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "nested"
     },
     {
@@ -1901,21 +3706,154 @@
     {
       "name": "RealSHT",
       "fixture": "shared",
+      "verify": {
+        "estimator": "RealSHT",
+        "fixture": "fields",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "nlat",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "nlon",
+            "kind": "int",
+            "value": 4
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "__call__",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "own_smoke"
     },
     {
       "name": "InverseRealSHT",
       "fixture": "shared",
+      "verify": {
+        "estimator": "InverseRealSHT",
+        "fixture": "fields",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "nlat",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "nlon",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "__call__",
+          "input": "x",
+          "keywords": [
+            {
+              "param": "pairs",
+              "kind": "bool",
+              "value": true
+            }
+          ]
+        }
+      },
       "skip": "own_smoke"
     },
     {
       "name": "RealVectorSHT",
       "fixture": "shared",
+      "verify": {
+        "estimator": "RealVectorSHT",
+        "fixture": "fields",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "nlat",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "nlon",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "__call__",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "own_smoke"
     },
     {
       "name": "InverseRealVectorSHT",
       "fixture": "shared",
+      "verify": {
+        "estimator": "InverseRealVectorSHT",
+        "fixture": "fields",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "nlat",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "nlon",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "mmax",
+            "kind": "int",
+            "value": 1
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "__call__",
+          "input": "x",
+          "keywords": [
+            {
+              "param": "pairs",
+              "kind": "bool",
+              "value": true
+            }
+          ]
+        }
+      },
       "skip": "own_smoke"
     },
     {
@@ -2961,6 +4899,7 @@
     {
       "name": "HostGBDT",
       "fixture": "shared",
+      "verify_none": "It is made from the model text of a fitted GradientBoosting, which no C entry hands out (its model_ is c_pending), and it is CPU inference only, refused by name on a GPU column, so no lane can hold one reference for every column.",
       "skip": "own_smoke"
     },
     {
@@ -3437,47 +5376,422 @@
     {
       "name": "ConstantKernel",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GaussianProcessRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "alpha",
+            "kind": "float",
+            "value": 0.1
+          }
+        ],
+        "refs": [
+          {
+            "param": "kernel",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "ConstantKernel",
+            "construct": [
+              {
+                "param": "constant_value",
+                "kind": "float",
+                "value": 2.0
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "WhiteKernel",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GaussianProcessRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "kernel",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "WhiteKernel",
+            "construct": [
+              {
+                "param": "noise_level",
+                "kind": "float",
+                "value": 0.5
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "RBF",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GaussianProcessRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "kernel",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RBF",
+            "construct": [
+              {
+                "param": "length_scale",
+                "kind": "float",
+                "value": 1.5
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "Matern",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GaussianProcessRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "kernel",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Matern",
+            "construct": [
+              {
+                "param": "length_scale",
+                "kind": "float",
+                "value": 1.5
+              },
+              {
+                "param": "nu",
+                "kind": "float",
+                "value": 1.5
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "TanimotoKernel",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GaussianProcessRegressor",
+        "fixture": "counts",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "alpha",
+            "kind": "float",
+            "value": 0.1
+          }
+        ],
+        "refs": [
+          {
+            "param": "kernel",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "TanimotoKernel",
+            "construct": [
+              {
+                "param": "variance",
+                "kind": "float",
+                "value": 2.0
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "MinMaxKernel",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GaussianProcessRegressor",
+        "fixture": "counts",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "alpha",
+            "kind": "float",
+            "value": 0.1
+          }
+        ],
+        "refs": [
+          {
+            "param": "kernel",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "MinMaxKernel",
+            "construct": [
+              {
+                "param": "variance",
+                "kind": "float",
+                "value": 2.0
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "Sum",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GaussianProcessRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "kernel",
+            "list": false,
+            "makes": [
+              2
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RBF",
+            "construct": [
+              {
+                "param": "length_scale",
+                "kind": "float",
+                "value": 1.5
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "WhiteKernel",
+            "construct": [
+              {
+                "param": "noise_level",
+                "kind": "float",
+                "value": 0.5
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "Sum",
+            "construct": [],
+            "refs": [
+              {
+                "param": "k1",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              },
+              {
+                "param": "k2",
+                "list": false,
+                "makes": [
+                  1
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "own_smoke"
     },
     {
       "name": "Product",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GaussianProcessRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "alpha",
+            "kind": "float",
+            "value": 0.1
+          }
+        ],
+        "refs": [
+          {
+            "param": "kernel",
+            "list": false,
+            "makes": [
+              2
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "ConstantKernel",
+            "construct": [
+              {
+                "param": "constant_value",
+                "kind": "float",
+                "value": 2.0
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "RBF",
+            "construct": [
+              {
+                "param": "length_scale",
+                "kind": "float",
+                "value": 1.5
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "Product",
+            "construct": [],
+            "refs": [
+              {
+                "param": "k1",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              },
+              {
+                "param": "k2",
+                "list": false,
+                "makes": [
+                  1
+                ],
+                "names": []
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "own_smoke"
     },
     {
@@ -4594,36 +6908,762 @@
     {
       "name": "Gaussian",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GEE",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "endog",
+            "kind": "numbers",
+            "value": [
+              1.0,
+              2.9,
+              5.2,
+              0.8,
+              3.1,
+              4.9,
+              1.2,
+              3.0,
+              5.1,
+              0.9,
+              3.2,
+              5.0
+            ]
+          },
+          {
+            "param": "exog",
+            "kind": "array",
+            "value": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ]
+            ],
+            "cols": 2
+          },
+          {
+            "param": "groups",
+            "kind": "numbers",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              3.0,
+              3.0,
+              3.0
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "param": "family",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Gaussian",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "Binomial",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GEE",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "endog",
+            "kind": "numbers",
+            "value": [
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "param": "exog",
+            "kind": "array",
+            "value": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ]
+            ],
+            "cols": 2
+          },
+          {
+            "param": "groups",
+            "kind": "numbers",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              3.0,
+              3.0,
+              3.0
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "param": "family",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Binomial",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "Poisson",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GEE",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "endog",
+            "kind": "numbers",
+            "value": [
+              1.0,
+              3.0,
+              5.0,
+              0.0,
+              3.0,
+              4.0,
+              1.0,
+              2.0,
+              6.0,
+              0.0,
+              3.0,
+              5.0
+            ]
+          },
+          {
+            "param": "exog",
+            "kind": "array",
+            "value": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ]
+            ],
+            "cols": 2
+          },
+          {
+            "param": "groups",
+            "kind": "numbers",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              3.0,
+              3.0,
+              3.0
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "param": "family",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Poisson",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "Independence",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GEE",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "endog",
+            "kind": "numbers",
+            "value": [
+              1.0,
+              2.9,
+              5.2,
+              0.8,
+              3.1,
+              4.9,
+              1.2,
+              3.0,
+              5.1,
+              0.9,
+              3.2,
+              5.0
+            ]
+          },
+          {
+            "param": "exog",
+            "kind": "array",
+            "value": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ]
+            ],
+            "cols": 2
+          },
+          {
+            "param": "groups",
+            "kind": "numbers",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              3.0,
+              3.0,
+              3.0
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "param": "cov_struct",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Independence",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "Exchangeable",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GEE",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "endog",
+            "kind": "numbers",
+            "value": [
+              1.0,
+              2.9,
+              5.2,
+              0.8,
+              3.1,
+              4.9,
+              1.2,
+              3.0,
+              5.1,
+              0.9,
+              3.2,
+              5.0
+            ]
+          },
+          {
+            "param": "exog",
+            "kind": "array",
+            "value": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ]
+            ],
+            "cols": 2
+          },
+          {
+            "param": "groups",
+            "kind": "numbers",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              3.0,
+              3.0,
+              3.0
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "param": "cov_struct",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Exchangeable",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "Autoregressive",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GEE",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "endog",
+            "kind": "numbers",
+            "value": [
+              1.0,
+              2.9,
+              5.2,
+              0.8,
+              3.1,
+              4.9,
+              1.2,
+              3.0,
+              5.1,
+              0.9,
+              3.2,
+              5.0
+            ]
+          },
+          {
+            "param": "exog",
+            "kind": "array",
+            "value": [
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                1.0,
+                1.0
+              ],
+              [
+                1.0,
+                2.0
+              ]
+            ],
+            "cols": 2
+          },
+          {
+            "param": "groups",
+            "kind": "numbers",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              1.0,
+              2.0,
+              2.0,
+              2.0,
+              3.0,
+              3.0,
+              3.0
+            ]
+          }
+        ],
+        "refs": [
+          {
+            "param": "cov_struct",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Autoregressive",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
@@ -6113,17 +9153,111 @@
     {
       "name": "RandomStream",
       "fixture": "shared",
+      "verify": {
+        "estimator": "RandomStream",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "random",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "size",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "Sobol",
       "fixture": "shared",
+      "verify": {
+        "estimator": "Sobol",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "d",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "random",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "n",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
       "skip": "own_smoke"
     },
     {
       "name": "Halton",
       "fixture": "shared",
+      "verify": {
+        "estimator": "Halton",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "d",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "seed",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "random",
+          "input": "none",
+          "keywords": [
+            {
+              "param": "n",
+              "kind": "int",
+              "value": 8
+            }
+          ]
+        }
+      },
       "skip": "own_smoke"
     },
     {
@@ -6245,6 +9379,91 @@
     {
       "name": "make_scorer",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "scoring",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Ridge",
+            "construct": [],
+            "refs": []
+          },
+          {
+            "estimator": "make_scorer",
+            "construct": [
+              {
+                "param": "score_func",
+                "kind": "str",
+                "value": "mean_absolute_error"
+              },
+              {
+                "param": "greater_is_better",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "alpha",
+            "values": [
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 0.1
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 1.0
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 10.0
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "own_smoke"
     },
     {
@@ -6380,36 +9599,300 @@
     {
       "name": "ParticleFilter",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ParticleFilter",
+        "fixture": "one_feature",
+        "fit_method": "filter",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "N",
+            "kind": "int",
+            "value": 32
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "model",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LinearGauss",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "LinearGauss",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ParticleFilter",
+        "fixture": "one_feature",
+        "fit_method": "filter",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "N",
+            "kind": "int",
+            "value": 32
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 1
+          }
+        ],
+        "refs": [
+          {
+            "param": "model",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LinearGauss",
+            "construct": [
+              {
+                "param": "sigmaX",
+                "kind": "float",
+                "value": 0.5
+              },
+              {
+                "param": "rho",
+                "kind": "float",
+                "value": 0.8
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "MVLinearGauss",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ParticleFilter",
+        "fixture": "one_feature",
+        "fit_method": "filter",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "N",
+            "kind": "int",
+            "value": 32
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "model",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "MVLinearGauss",
+            "construct": [
+              {
+                "param": "F",
+                "kind": "array",
+                "value": [
+                  [
+                    0.9,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.5
+                  ]
+                ],
+                "cols": 2
+              },
+              {
+                "param": "G",
+                "kind": "array",
+                "value": [
+                  [
+                    1.0,
+                    1.0
+                  ]
+                ],
+                "cols": 2
+              },
+              {
+                "param": "covX",
+                "kind": "array",
+                "value": [
+                  [
+                    0.5,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.5
+                  ]
+                ],
+                "cols": 2
+              },
+              {
+                "param": "covY",
+                "kind": "array",
+                "value": [
+                  [
+                    0.25
+                  ]
+                ],
+                "cols": 1
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "StochVol",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ParticleFilter",
+        "fixture": "one_feature",
+        "fit_method": "filter",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "N",
+            "kind": "int",
+            "value": 32
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "model",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "StochVol",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "BearingsOnly",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ParticleFilter",
+        "fixture": "one_feature",
+        "fit_method": "filter",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "N",
+            "kind": "int",
+            "value": 32
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [
+          {
+            "param": "model",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "BearingsOnly",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "UserStateSpace",
       "fixture": "shared",
+      "verify_none": "Its transition and observation are saved mojolearn.ops program files named by path, and the core verify carries no program file to name.",
       "skip": "spec",
       "construct": []
     },
@@ -7003,42 +10486,224 @@
     {
       "name": "KFold",
       "fixture": "shared",
+      "verify": {
+        "estimator": "KFold",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "StratifiedKFold",
       "fixture": "shared",
+      "verify": {
+        "estimator": "StratifiedKFold",
+        "fixture": "class_y",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "xy",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "GroupKFold",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GroupKFold",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": [
+            {
+              "param": "groups",
+              "kind": "numbers",
+              "value": [
+                0,
+                0,
+                1,
+                1,
+                2,
+                2,
+                3,
+                3,
+                4,
+                4,
+                5,
+                5
+              ]
+            }
+          ]
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "StratifiedGroupKFold",
       "fixture": "shared",
+      "verify": {
+        "estimator": "StratifiedGroupKFold",
+        "fixture": "class_y",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_splits",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "xy",
+          "keywords": [
+            {
+              "param": "groups",
+              "kind": "numbers",
+              "value": [
+                0,
+                0,
+                1,
+                1,
+                2,
+                2,
+                3,
+                3,
+                4,
+                4,
+                5,
+                5
+              ]
+            }
+          ]
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "TimeSeriesSplit",
       "fixture": "shared",
+      "verify": {
+        "estimator": "TimeSeriesSplit",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_splits",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "LeaveOneOut",
       "fixture": "shared",
+      "verify": {
+        "estimator": "LeaveOneOut",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "LeavePOut",
       "fixture": "shared",
+      "verify": {
+        "estimator": "LeavePOut",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "p",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": [
         {
@@ -7051,12 +10716,92 @@
     {
       "name": "LeaveOneGroupOut",
       "fixture": "shared",
+      "verify": {
+        "estimator": "LeaveOneGroupOut",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": [
+            {
+              "param": "groups",
+              "kind": "numbers",
+              "value": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                2,
+                2,
+                2,
+                3,
+                3,
+                3
+              ]
+            }
+          ]
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "LeavePGroupsOut",
       "fixture": "shared",
+      "verify": {
+        "estimator": "LeavePGroupsOut",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_groups",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": [
+            {
+              "param": "groups",
+              "kind": "numbers",
+              "value": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                2,
+                2,
+                2,
+                3,
+                3,
+                3
+              ]
+            }
+          ]
+        }
+      },
       "skip": "spec",
       "construct": [
         {
@@ -7069,6 +10814,43 @@
     {
       "name": "PredefinedSplit",
       "fixture": "shared",
+      "verify": {
+        "estimator": "PredefinedSplit",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "test_fold",
+            "kind": "numbers",
+            "value": [
+              0,
+              1,
+              2,
+              0,
+              1,
+              2,
+              0,
+              1,
+              2,
+              0,
+              1,
+              -1
+            ]
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": [
         {
@@ -7094,70 +10876,444 @@
     {
       "name": "ShuffleSplit",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ShuffleSplit",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_splits",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "GroupShuffleSplit",
       "fixture": "shared",
+      "verify": {
+        "estimator": "GroupShuffleSplit",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_splits",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": [
+            {
+              "param": "groups",
+              "kind": "numbers",
+              "value": [
+                0,
+                0,
+                1,
+                1,
+                2,
+                2,
+                3,
+                3,
+                4,
+                4,
+                5,
+                5
+              ]
+            }
+          ]
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "StratifiedShuffleSplit",
       "fixture": "shared",
+      "verify": {
+        "estimator": "StratifiedShuffleSplit",
+        "fixture": "class_y",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_splits",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "xy",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "RepeatedKFold",
       "fixture": "shared",
+      "verify": {
+        "estimator": "RepeatedKFold",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_splits",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "n_repeats",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "RepeatedStratifiedKFold",
       "fixture": "shared",
+      "verify": {
+        "estimator": "RepeatedStratifiedKFold",
+        "fixture": "class_y",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_splits",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "n_repeats",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split",
+          "input": "xy",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "ParameterGrid",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ParameterGrid",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "alpha",
+            "values": [
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 0.1
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 1.0
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 10.0
+              }
+            ]
+          },
+          {
+            "dict": 0,
+            "key": "max_iter",
+            "values": [
+              {
+                "param": "max_iter",
+                "kind": "int",
+                "value": 10
+              },
+              {
+                "param": "max_iter",
+                "kind": "int",
+                "value": 20
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "__iter__",
+          "input": "none",
+          "keywords": []
+        }
+      },
       "skip": "own_smoke"
     },
     {
       "name": "ParameterSampler",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ParameterSampler",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_iter",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "alpha",
+            "values": [
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 0.1
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 1.0
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 10.0
+              }
+            ]
+          },
+          {
+            "dict": 0,
+            "key": "max_iter",
+            "values": [
+              {
+                "param": "max_iter",
+                "kind": "int",
+                "value": 10
+              },
+              {
+                "param": "max_iter",
+                "kind": "int",
+                "value": 20
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "__iter__",
+          "input": "none",
+          "keywords": []
+        }
+      },
       "skip": "own_smoke"
     },
     {
       "name": "PermutationMethod",
       "fixture": "shared",
+      "verify_none": "A test configuration with no method or attribute of its own, read only through the stats functions' method= keyword, which no function conformance case can pass as an estimator handle, so it has nothing of its own to digest.",
       "skip": "spec",
       "construct": []
     },
     {
       "name": "MonteCarloMethod",
       "fixture": "shared",
+      "verify_none": "A test configuration with no method or attribute of its own, read only through the stats functions' method= keyword, which no function conformance case can pass as an estimator handle, so it has nothing of its own to digest.",
       "skip": "spec",
       "construct": []
     },
     {
       "name": "KalmanFilter",
       "fixture": "shared",
+      "verify": {
+        "estimator": "KalmanFilter",
+        "fixture": "one_feature",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "transition_matrices",
+            "kind": "array",
+            "value": [
+              [
+                0.9
+              ]
+            ],
+            "cols": 1
+          },
+          {
+            "param": "observation_covariance",
+            "kind": "array",
+            "value": [
+              [
+                0.5
+              ]
+            ],
+            "cols": 1
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "smooth",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "ExtendedKalmanFilter",
       "fixture": "shared",
+      "verify": {
+        "estimator": "ExtendedKalmanFilter",
+        "fixture": "two_features",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "filter",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
     {
       "name": "UnscentedKalmanFilter",
       "fixture": "shared",
+      "verify": {
+        "estimator": "UnscentedKalmanFilter",
+        "fixture": "two_features",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "filter",
+          "input": "x",
+          "keywords": []
+        }
+      },
       "skip": "spec",
       "construct": []
     },
@@ -7735,11 +11891,13 @@
     {
       "name": "HostForest",
       "fixture": "shared",
+      "verify_none": "The C path does not make it by name yet (c_pending: an import constructor of a saved forest archive), so there is no state to fit or digest.",
       "skip": "c_pending"
     },
     {
       "name": "ImportedTreeModel",
       "fixture": "shared",
+      "verify_none": "The C path does not make it by name yet (c_pending: an import constructor from model text), so there is no state to fit or digest.",
       "skip": "c_pending"
     },
     {
