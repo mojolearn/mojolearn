@@ -60,7 +60,7 @@ from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     member_publish, member_call_from_spans, member_unsupported,
@@ -159,7 +159,7 @@ comptime BAYES_B_INV_MASS = 22
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_DOOR
-    | MEMBER_IGNORES_Y)
+    | MEMBER_IGNORES_Y | MEMBER_CAN_IMPORT)  # MEMBER_CAN_IMPORT: lane lack-a3 (`_import`)
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _SAMPLER_TEXT = "TypeError: MCMC: sampler must be mojolearn.bayes.NUTS, HMC or RandomWalkMetropolis"
@@ -895,6 +895,127 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].block = block
 
 
+def _located_target(w: List[Float64]) raises -> _Target:
+    """(lane lack-a3) The MCMC's target from its NEW words (its sampler's, then the target's specification), as `_run`
+    locates it and in its refusals' words; once per IMPORT."""
+    var end = len(w)
+    if end < BAYES_MCMC_HEAD:
+        raise Error("member ABI: an MCMC member takes " + String(BAYES_MCMC_HEAD) + " NEW words")
+    var s0 = BAYES_MCMC_HEAD
+    var s_count = Int(w[_W_SAMPLER])
+    if s_count < 1 or s0 + s_count > end:
+        raise Error(_SAMPLER_TEXT)
+    var s_kind = Int(w[s0])
+    if not bayes_is_sampler(s_kind) or bayes_head(s_kind) > s_count:
+        raise Error(_SAMPLER_TEXT)
+    var m0 = s0 + bayes_head(s_kind)
+    var m_count = Int(w[s0 + _S_MODEL])
+    if m_count < 1 or m0 + m_count > s0 + s_count:
+        raise Error(_MODEL_TEXT)
+    return _target(w, m0, m0 + m_count)
+
+
+def _take_f32(call: _CallPtr, count: Int, what: String) raises -> List[Float32]:
+    """One imported float32 block of `count` values, copied (lane lack-a3)."""
+    var n = call[].x.rows * call[].x.cols
+    if n != count or (n > 0 and not call[].x.dense_host(MEMBER_F32)):
+        raise Error("member ABI: an MCMC state's " + what + " block is " + String(count) + " dense host float32 values")
+    var words = List[Float32](length=count if count > 0 else 1, fill=Float32(0.0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+    return words^
+
+
+def _take_i64(call: _CallPtr, count: Int, what: String) raises -> List[Int64]:
+    """One imported int64 block of `count` values, copied (lane lack-a3)."""
+    var n = call[].x.rows * call[].x.cols
+    if n != count or (n > 0 and not call[].x.dense_host(MEMBER_I64)):
+        raise Error("member ABI: an MCMC state's " + what + " block is " + String(count) + " dense host int64 values")
+    var words = List[Int64](length=count if count > 0 else 1, fill=Int64(0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int64, MutUntrackedOrigin](
+            unsafe_from_address=call[].x.data), count=count)
+    return words^
+
+
+def _import(slot: _SlotPtr, call: _CallPtr) raises:
+    """IMPORT (lane lack-a3; module note): the walk's blocks back into the state, nothing re-run. SCALARS first: the
+    run is cleared, the site layout re-read from this state's own target (the same `_site_sizes` the run uses) and
+    checked against the saved target kind and input count; each later block by its name, its count from the scalars;
+    MEMBER_IMPORT_DONE checks every block is present. Once per block per import; one copy each."""
+    var block = call[].block
+    if block == MEMBER_BLOCK_SCALARS:
+        if call[].x.rows * call[].x.cols != BAYES_SCALAR_COUNT or not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: an MCMC state's scalars block is " + String(BAYES_SCALAR_COUNT)
+                + " dense host float64 words")
+        _clear_run(slot)
+        var s = List[Float64](length=BAYES_SCALAR_COUNT, fill=0.0)
+        unsafe_memcpy(dest=s.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=BAYES_SCALAR_COUNT)
+        var model = _located_target(slot[].params)
+        var inputs = 0
+        var sizes = _site_sizes(model, inputs)
+        if Int(s[3]) != model.kind or Int(s[5]) != inputs or Int(s[0]) < 1 or Int(s[1]) < 1:
+            raise Error("ValueError: mojolearn MCMC: the saved run is of another target than this state's model")
+        var blocks = List[Int](length=MODEL_MAX_SITES, fill=-1)
+        var sites = List[List[Float32]]()
+        for t in range(MODEL_MAX_SITES):  # small-loop(the four sites)
+            sites.append(List[Float32]())
+            if sizes[t] != 0:
+                blocks[t] = _site_block(model.kind, t, inputs)
+        slot[].sites = sites^
+        slot[].site_size = sizes^
+        slot[].site_block = blocks^
+        slot[].extra_f = List[List[Float32]](length=EF_COUNT, fill=List[Float32]())
+        slot[].extra_i = List[List[Int64]](length=EI_COUNT, fill=List[Int64]())
+        slot[].extra_mask = Int(s[6])
+        slot[].scalars = s^
+        _ = len(model.a)
+    else:
+        if len(slot[].scalars) != BAYES_SCALAR_COUNT:
+            raise Error("member ABI: an MCMC state imports its scalars block first")
+        var chains = Int(slot[].scalars[0])
+        var draws = chains * Int(slot[].scalars[1])
+        var d = Int(slot[].scalars[2])
+        var k = block - MEMBER_BLOCK_FAMILY
+        if k >= BAYES_B_X and k < BAYES_B_DIVERGING:
+            var found = False
+            for t in range(len(slot[].site_block)):  # small-loop(the four sites)
+                if slot[].site_block[t] == k:
+                    slot[].sites[t] = _take_f32(call, draws * slot[].site_size[t], bayes_site_name(k))
+                    found = True
+            if not found:
+                raise Error("member ABI: this MCMC state's model has no site block " + String(block))
+        elif k == BAYES_B_DIVERGING:
+            slot[].extra_i[0] = _take_i64(call, draws, "diverging")
+        elif k == BAYES_B_STEPS or k == BAYES_B_DEPTH:
+            slot[].extra_i[k - BAYES_B_STEPS + 1] = _take_i64(call, draws, "extra field")
+        elif k == BAYES_B_ACCEPT or k == BAYES_B_ENERGY:
+            slot[].extra_f[k - BAYES_B_ACCEPT] = _take_f32(call, draws, "extra field")
+        elif k == BAYES_B_Z:
+            slot[].pos = _take_f32(call, chains * d, "z")
+        elif k == BAYES_B_STEP_SIZE:
+            slot[].step = _take_f32(call, chains, "step_size")
+        elif k == BAYES_B_INV_MASS:
+            slot[].invm = _take_f32(call, chains * d, "inverse_mass_matrix")
+        else:
+            raise Error("member ABI: an MCMC member imports no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if len(slot[].scalars) != BAYES_SCALAR_COUNT or len(slot[].pos) == 0 or len(slot[].step) == 0 or len(
+            slot[].invm) == 0:
+        raise Error("member ABI: a fitted MCMC state needs its scalars, sites, extra fields and last state")
+    for t in range(len(slot[].site_block)):  # small-loop(the four sites)
+        if slot[].site_block[t] >= 0 and len(slot[].sites[t]) == 0:
+            raise Error("member ABI: a fitted MCMC state needs every site of its model")
+    for f in range(EF_COUNT):  # small-loop(the float extra fields)
+        if len(slot[].extra_f[f]) == 0:
+            raise Error("member ABI: a fitted MCMC state needs its five extra fields")
+    for f in range(EI_COUNT):  # small-loop(the integer extra fields)
+        if len(slot[].extra_i[f]) == 0:
+            raise Error("member ABI: a fitted MCMC state needs its five extra fields")
+    slot[].fitted = True
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -947,6 +1068,8 @@ def _bayes_member(operation: Int, address: Int) raises -> Int:
         _query(slot, call)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
     else:
         member_unsupported("MCMC", operation)
     return 0
