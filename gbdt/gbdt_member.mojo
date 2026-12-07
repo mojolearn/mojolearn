@@ -221,6 +221,11 @@ comptime GB_BLOCK_BOOSTING = MEMBER_BLOCK_FAMILY + 6
 #: `fit_loop_ms`), by name only (never in the index walk: a save's blocks are unchanged); refused as Python's missing
 #: attribute when the fit recorded none (an import, an OrderedRMSE / FeatureFreq text fit).
 comptime GB_BLOCK_FIT_LOOP_MS = MEMBER_BLOCK_FAMILY + 7
+#: `model_` (lane lack-a2): the model text as ONE NUL-ended UTF-8 value (MEMBER_U8 1 x bytes + 1), the form of every
+#: TEXT attribute (core/member_schema_run.mojo's text block read), by name only (never in the index walk: a save's
+#: blocks are unchanged). It is the int32 export's own word list (`x_text`, the text's bytes zero padded), sized with
+#: at least one zero byte after the text, so no second copy of the text is kept.
+comptime GB_BLOCK_MODEL_TEXT = MEMBER_BLOCK_FAMILY + 8
 #: the image's predict modes (bindings/trees_public_gbdt_door.mojo `_PREDICT_*`)
 #: X IN COLUMN-MAJOR (lane typed-core-L3, wave 4e): a PREDICT / PREDICT_PROBA / DECISION / SCORE whose
 #: `call.flags` has `GB_FLAG_X_COLUMN_MAJOR` gives `call.x` (rows x features) as column-major float32 words,
@@ -2876,6 +2881,18 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         if len(slot[].fit_loop_ms) < 2:
             raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'fit_loop_'")
         call[].dst = MemberMatrix(Int(slot[].fit_loop_ms.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block == GB_BLOCK_MODEL_TEXT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # `model_` (lane lack-a2), by name only: the text's bytes and one NUL in the int32 export's words (built once
+        # per state on first ask, one word longer when the text fills its last word, so a zero byte always follows)
+        if slot[].host_lent:
+            raise Error("member ABI: a HostGBDT state with a lent parse holds no model text")
+        var nbytes = _text_bytes(slot)
+        if len(slot[].x_text) * 4 < nbytes + 1:
+            slot[].x_text = List[Int32](length=nbytes // 4 + 1, fill=0)
+            var into = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].x_text.unsafe_ptr()))
+            var from_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_text_address(slot))
+            unsafe_memcpy(dest=into, src=from_text, count=nbytes)
+        call[].dst = MemberMatrix(Int(slot[].x_text.unsafe_ptr()), 1, nbytes + 1, MEMBER_U8)
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
     call[].block = block

@@ -89,7 +89,7 @@
         {"name": "test_loss_curve_", "block": "FAMILY+3", "shape": "[t]", "dtype": "F64", "doc": "The held-out loss after each iteration."},
         {"name": "boosting_type_", "block": "FAMILY+6", "text_codes": ["Plain", "Ordered"], "shape": "scalar", "dtype": "text", "doc": "The boosting type the fit ran.", "note": "audit lane AUDIT-P3-M-GBDT: served: gbdt/gbdt_member.mojo GB_BLOCK_BOOSTING (the fit's resolved type, SCALARS word 8, as one code) printed by SCHEMA_ATTR_TEXT_CODES, as bindings/member_gbdt_boundary_door.mojo:850 writes 'Ordered' if ordered else 'Plain'."},
         {"name": "fit_loop_", "block": "FAMILY+7", "note": "lane lack-a: gbdt/gbdt_member.mojo GB_BLOCK_FIT_LOOP_MS, by name: [iterations, milliseconds] of the fit's own loop clock (xg_fit's FitLoop), the Python door's tuple (bindings/trees_public_gbdt_fit_door.mojo:1680-1686); refused as Python's missing attribute when the fit recorded none; was c_pending", "shape": "[2]", "dtype": "F64", "doc": "The fit loop's iterations and milliseconds."},
-        {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)", "shape": "scalar", "dtype": "F64", "doc": "The fitted model text."}
+        {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane lack-a2: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name: the model text as one NUL-ended UTF-8 value (the text block read); was c_pending", "shape": "scalar", "dtype": "text", "doc": "The fitted model text."}
       ]
     },
     {
@@ -166,7 +166,7 @@
         {"name": "test_loss_curve_", "block": "FAMILY+3", "shape": "[t]", "dtype": "F64", "doc": "As on GradientBoosting."},
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-a: SCHEMA_ATTR_MODE_TEXT, the state's route mode as text; the Python adapters' fit stores the mode it resolved (bindings/trees_public_gbdt_fit_door.mojo:2540, `_GBDTAdapter._fit_native`, shared by both adapters)"},
         {"name": "fit_loop_", "block": "FAMILY+7", "note": "lane lack-a: gbdt/gbdt_member.mojo GB_BLOCK_FIT_LOOP_MS, by name: [iterations, milliseconds] of the fit's own loop clock (xg_fit's FitLoop), the Python door's tuple (bindings/trees_public_gbdt_fit_door.mojo:1680-1686); refused as Python's missing attribute when the fit recorded none; was c_pending", "shape": "[2]", "dtype": "F64", "doc": "As on GradientBoosting."},
-        {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)", "shape": "scalar", "dtype": "F64", "doc": "As on GradientBoosting."}
+        {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane lack-a2: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name: the model text as one NUL-ended UTF-8 value (the text block read); was c_pending", "shape": "scalar", "dtype": "text", "doc": "As on GradientBoosting."}
       ]
     },
     {
@@ -239,7 +239,7 @@
         {"name": "test_loss_curve_", "block": "FAMILY+3", "shape": "[t]", "dtype": "F64", "doc": "As on GradientBoosting."},
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-a: SCHEMA_ATTR_MODE_TEXT, the state's route mode as text; the Python adapters' fit stores the mode it resolved (bindings/trees_public_gbdt_fit_door.mojo:2540, `_GBDTAdapter._fit_native`, shared by both adapters)"},
         {"name": "fit_loop_", "block": "FAMILY+7", "note": "lane lack-a: gbdt/gbdt_member.mojo GB_BLOCK_FIT_LOOP_MS, by name: [iterations, milliseconds] of the fit's own loop clock (xg_fit's FitLoop), the Python door's tuple (bindings/trees_public_gbdt_fit_door.mojo:1680-1686); refused as Python's missing attribute when the fit recorded none; was c_pending", "shape": "[2]", "dtype": "F64", "doc": "As on GradientBoosting."},
-        {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)", "shape": "scalar", "dtype": "F64", "doc": "As on GradientBoosting."}
+        {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane lack-a2: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name: the model text as one NUL-ended UTF-8 value (the text block read); was c_pending", "shape": "scalar", "dtype": "text", "doc": "As on GradientBoosting."}
       ]
     },
     {
@@ -358,7 +358,7 @@
         {"name": "approx_dim_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of raw outputs per row."},
         {"name": "n_classes_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of classes (0: None, a regression model)."},
         {"name": "bias_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The starting constant."},
-        {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; the state holds it and its export block MEMBER_BLOCK_FAMILY gives its bytes)", "shape": "scalar", "dtype": "F64", "doc": "The model text."},
+        {"name": "model_", "block": "FAMILY+8", "text_block": true, "note": "lane lack-a2: gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT, by name: the model text as one NUL-ended UTF-8 value (the text block read); was c_pending", "shape": "scalar", "dtype": "text", "doc": "The model text."},
         {"name": "feature_importances_", "c_pending": "AttributeError: this HostGBDT holds no feature_importances_: its model was saved without them (built from model text, not by GradientBoosting.save after a fit)", "shape": "[d]", "dtype": "F32", "doc": "The impurity-based feature importances of the saved model.", "note": "audit lane AUDIT-P3-M-GBDT: Python's own refusal for a HostGBDT built from its text (bindings/host_tree_native_door.mojo:415-418), which every HostGBDT made by name is; the lane's text claimed Python computes them, which it does not (bindings/mojolearn/_gbdt_host.py:158-163). A file's importances come with mojolearn_model_load (MERGE NOTE)."},
         {"name": "n_trees", "block": "FAMILY+4", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of trees in the model.", "note": "audit lane AUDIT-P3-M-GBDT: the column count of GB_BLOCK_LEAF_COUNTS (one count per tree of the model text: the 'trees' line the parse checks, which HostGBDT's `_arrays['n_trees']` reads)."},
         {"name": "inference_engine", "constant_text": "sequential", "shape": "scalar", "dtype": "text", "doc": "Name of the prediction engine, 'sequential'.", "note": "audit lane AUDIT-P3-M-GBDT: bindings/host_tree_native_door.mojo:409-410."}
