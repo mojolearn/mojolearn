@@ -1709,11 +1709,15 @@ class _Method:
                  "result_type", "read_all", "nested", "result_object", "xdtype",
                  # lane wire-gen (ABI 13): the admit call form (C59), the array block (C54), the C55 outputs, decoded
                  # texts and wrapped states, the rank-3 rows output
-                 "admit", "arrays", "arrays_named", "out_specs", "texts", "states", "rank3", "sparse_out")
+                 "admit", "arrays", "arrays_named", "out_specs", "texts", "states", "rank3", "sparse_out",
+                 # lane wire-gen2 (lack-a2 W10): {fit keyword: its tuple's item count, 0 one array} of the keywords
+                 # whose values travel in the array block; nn3b (2): the outputs a RESULT may leave out
+                 "array_kw", "absent")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
-                 arrays_named=False, out_specs=(), texts=None, states=None, rank3=False, sparse_out=False):
+                 arrays_named=False, out_specs=(), texts=None, states=None, rank3=False, sparse_out=False,
+                 array_kw=None, absent=()):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -1750,6 +1754,8 @@ class _Method:
         self.rank3 = rank3
         # sparse W.4: a sparse X answers in its own sparse form (the manifest's method "sparse" "output" not dense)
         self.sparse_out = sparse_out
+        self.array_kw = dict(array_kw or {})
+        self.absent = frozenset(absent)
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
                                                    rename=True) if len(self.outputs) > 1 else None)
@@ -2776,6 +2782,10 @@ class _Estimator:
         fit). A fit method whose outputs are a RESULT is `_named`'s."""
         _usable(slot)
         d = self.__dict__
+        if slot.array_kw and kw and any(kw.get(k) is not None for k in slot.array_kw):
+            # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
+            # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
+            return self._fit_keyword_arrays(slot, X, y, w, kw)
         if d["_pending"]:
             self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)  # a full fit replaces the fit: a new state
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
@@ -3022,6 +3032,12 @@ class _Estimator:
                 elif slot.read_all or slot.nested:
                     # the names the RESULT gives (mojolearn_result_count / _name), in its order
                     fields = {name: _result_field(result.value, name) for name in _result_names(result.value)}
+                elif slot.absent:
+                    # nn3b (2) (lane wire-gen2): an output the core leaves out when it is empty (state_dict's absent
+                    # tensors, session_info's counters) is not read; Python's form omits it (or answers None)
+                    present = set(_result_names(result.value))
+                    fields = {name: _result_field(result.value, name) for name in slot.outputs
+                              if name not in slot.absent or name in present}
                 else:
                     fields = {name: _result_field(result.value, name) for name in slot.outputs}
             finally:
@@ -3191,6 +3207,65 @@ class _Estimator:
         return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
                                 keywords=keys)
 
+    def _fit_keyword_arrays(self, slot, X, y, w, kw):
+        """lane wire-gen2 (lack-a2 W10; wire-core contract A3.1 (b), lack-a2 W9): a FIT whose keyword ARRAYS travel in
+        mojolearn_member_call_named's array block under their keyword (a tuple keyword's items in order under the
+        repeated key: eval_set=[(X_val, y_val)] or (X_val, y_val, w_val)); the other keywords as named values; no
+        RESULT (the plain fit). The arrays are passed by pointer in their own dtype (the core casts once)."""
+        d = self.__dict__
+        if d["_pending"]:
+            self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)
+        pairs, rest = [], {}
+        for key, v in kw.items():
+            items = slot.array_kw.get(key, -1)
+            if items == -1:
+                rest[key] = v
+            elif v is None:
+                continue
+            elif items:
+                # a tuple keyword (its item count `items`), or a list of such tuples (Python's eval_set)
+                seq = v if isinstance(v, list) and v and isinstance(v[0], (tuple, list)) else [v]
+                for t in seq:
+                    for a in t:
+                        pairs.append((key, a))
+            else:
+                pairs.append((key, v))
+        specs = tuple((key, 0, (), False, False) for key, _ in pairs)
+        na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
+        akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
+        x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
+                                                                             xdtype=slot.xdtype)
+        ya, label_kind, y_matrix = _NO_IN, None, False
+        if y is not None and slot.takes_y:
+            if slot.inputs & _IN["y_codes"]:
+                ya, label_kind = _labels_in(y)
+            else:
+                ya, y_matrix = _target_in(y)
+        wa = _NO_IN if w is None else _weights_in(w)
+        named = _keywords(rest) or _EMPTY
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        steps = x.steps << X_STEPS_SHIFT
+        with d["_lock"]:
+            h = self._live()
+            rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
+                                    ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
+                                    texts, tuples, handles, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
+                                    None, None, None, (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | steps,
+                                    None, None)
+            text = _text_of_error("call_named", rc) if rc else None
+            if text is not None:
+                raise _exception(text)
+            d["_labels"], d["_y_matrix"] = label_kind, y_matrix
+            d["_fitted"] = True
+            for name in d["_cached"]:
+                d.pop(name, None)
+            d["_cached"] = []
+            d["_classes"] = None
+            if label_kind == LABELS_TEXT:
+                self._read_text_classes()
+        del akeep, keep
+        return self
+
     def _fit_arrays(self, slot, arrays):
         """A fit whose data is the method's array block (wire-core contract A3.1 (b): a fit method that declares
         "arrays", BatchFeed's `batches`): mojolearn_member_call_named with op FIT and the block; the state is fitted."""
@@ -3332,6 +3407,8 @@ class _Estimator:
             return {slot.output_key: out} if slot.output_key else out
         if not slot.outputs:
             return value
+        if slot.absent and not any(name in fields for name in slot.outputs):
+            return None  # nn3b (2): every output left out (session_info with no prefill session: Python's None)
         if len(slot.outputs) == 1:
             out = fields.get(slot.outputs[0])
         else:

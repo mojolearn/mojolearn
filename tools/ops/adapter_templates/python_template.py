@@ -1249,6 +1249,14 @@ def slot_lines(e, m):
     if cform == "rows" and (m.get("sparse") or {}).get("output", "dense") != "dense":
         # sparse W.4: a sparse X answers in X's own sparse form (ClippedStandardScaler, HighlyVariableGenes.transform)
         extra.append("sparse_out=True")
+    # lane wire-gen2: lack-a2 W10 (fit keywords sent in the array block: {name: tuple item count or 0}), nn3b (2) (the
+    # outputs the core may leave out of the RESULT)
+    array_kw = {p["name"]: int(p.get("tuple_items", 0)) for p in m.get("params", []) if p.get("array_block")}
+    if array_kw:
+        extra.append("array_kw=%s" % py_value(array_kw))
+    absent = [o["name"] for o in m.get("outputs") or [] if o.get("absent_when_empty")]
+    if absent:
+        extra.append("absent=%s" % py_value(tuple(absent)))
     lines = ["%s = _Method(%r, %r, %d%s)" % (slot, e["name"], m["name"], shape,
                                             "".join(", " + t for t in extra))]
     kw = m.get("params", [])
