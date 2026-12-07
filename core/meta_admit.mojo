@@ -225,6 +225,27 @@ def _options_refused(family: Int, words: List[Float64], served: Int) -> Bool:
     return False
 
 
+#: The tree families' SCHEMA fit flags (core/forest_member_run.mojo FM_FLAG_FIT_LOOP 2^20 | FM_FLAG_ONE_CLASS 2^21 =
+#: FM_FIT_FLAGS_C_CLASSIFIER; restated: this light file imports no member run file). Every tree, forest and
+#: extra-trees state made by name carries them (core/schema/tree.json "fit_flag", lane M-TREES): they are the
+#: estimator's own constant, not an option a user set, and the Python door's nested members are fitted without them
+#: too (its ensemble plans carry no record flags), so a META fitting the clone without them is what Python does.
+comptime _TREE_SCHEMA_FIT_FLAGS = 3145728
+
+
+def _flags_refused(family: Int, flags: Int) -> Bool:
+    """A nested state's fit flags the META's member set would not hand its fits (C19). The tree families' schema
+    flags (`_TREE_SCHEMA_FIT_FLAGS`) pass (lane sfix-meta: since lane M-TREES every DecisionTree* / RandomForest* /
+    ExtraTrees* state by name has them, so `fit_flags != 0` refused every nested tree of every META kind with
+    META_NESTED_OPTIONS: smoke p3boost:203, p3search, p3select); any other bit is refused as before. Once per nested
+    estimator per construction."""
+    var zero_free = (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST
+                     or family == MEMBER_FAMILY_EXTRA_TREES)
+    if zero_free:
+        return (flags & ~_TREE_SCHEMA_FIT_FLAGS) != 0
+    return flags != 0
+
+
 def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
@@ -234,7 +255,8 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
     var family = entry[].family
     if not entry[].record.named():
         raise Error(META_NESTED_NOT_NAMED)
-    if (_options_refused(family, entry[].record.fit_words, served_fit_words) or entry[].record.fit_flags != 0
+    if (_options_refused(family, entry[].record.fit_words, served_fit_words)
+            or _flags_refused(family, entry[].record.fit_flags)
             or len(entry[].record.call_words) > 0):
         raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
     if len(entry[].record.aux) > 0:
