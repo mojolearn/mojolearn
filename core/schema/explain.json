@@ -28,10 +28,11 @@
          "params": [
            {"name": "output_margin", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the raw margins."},
            {"name": "pred_leaf", "type": "truthy", "default": false, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return each row's leaf index in every tree."},
+           {"name": "iteration_range", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: ImportedTreeModel.predict iteration_range is not served through C yet; give start_iteration and num_iteration (the same ranges)", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "tuple|list|None", "doc": "XGBoost's (begin, end) iteration range.", "note": "lane wire-gen: Python's keyword (bindings/mojolearn/_trees_import.py:135), in its place; its C form (a pair value) is owed (the predict note above)"},
            {"name": "raw_score", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "LightGBM's word for output_margin."},
            {"name": "start_iteration", "type": "number", "default": 0, "integral_only": true, "pack": {"option": 3}, "kind_texts": ["", "TypeError: ImportedTreeModel.start_iteration must be an int", "TypeError: ImportedTreeModel.start_iteration must be an int", "TypeError: ImportedTreeModel.start_iteration must be an int", "TypeError: ImportedTreeModel.start_iteration must be an int"], "stage": "call", "value": "int", "doc": "LightGBM's first iteration to use."},
-           {"name": "num_iteration", "type": "number", "default": 0, "integral_only": true, "pack": {"option": 5}, "kind_texts": ["", "TypeError: ImportedTreeModel.num_iteration must be an int", "TypeError: ImportedTreeModel.num_iteration must be an int", "TypeError: ImportedTreeModel.num_iteration must be an int", "TypeError: ImportedTreeModel.num_iteration must be an int (0, the C form of None, uses every remaining iteration)"], "stage": "call", "value": "int", "doc": "Iterations to use; 0 or less uses every remaining one."},
-           {"name": "missing", "type": "number", "default": null, "default_number": "nan", "pack": {"option": 7}, "kind_texts": ["", "", "TypeError: ImportedTreeModel.predict missing must be a float", "TypeError: ImportedTreeModel.predict missing must be a float", ""], "stage": "call", "value": "float", "doc": "An XGBoost model's extra missing value (NaN is always missing)."},
+           {"name": "num_iteration", "type": "number", "default": null, "none": 0, "integral_only": true, "pack": {"option": 5}, "kind_texts": ["", "TypeError: ImportedTreeModel.num_iteration must be an int", "TypeError: ImportedTreeModel.num_iteration must be an int", "TypeError: ImportedTreeModel.num_iteration must be an int", ""], "stage": "call", "value": "int|None", "doc": "Iterations to use; None (packed 0) or 0 or less uses every remaining one.", "note": "lane wire-gen: Python's default is None (bindings/mojolearn/_trees_import.py:136); None packs 0, the member's every-remaining-iteration word"},
+           {"name": "missing", "type": "number", "default": null, "default_number": "nan", "default_python": "_NAN", "pack": {"option": 7}, "kind_texts": ["", "", "TypeError: ImportedTreeModel.predict missing must be a float", "TypeError: ImportedTreeModel.predict missing must be a float", ""], "stage": "call", "value": "float", "doc": "An XGBoost model's extra missing value (NaN is always missing)."},
            {"name": "pred_contribs", "type": "truthy", "default": false, "pack": {"option": 8}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the exact TreeSHAP contributions (the bias last)."},
            {"name": "pred_interactions", "type": "truthy", "default": false, "pack": {"option": 9}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the SHAP interaction values."},
            {"name": "approx_contribs", "type": "truthy", "default": false, "pack": {"option": 10}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Must be False."},
@@ -42,11 +43,11 @@
          ]}
       ],
       "attributes": [
-        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "I64", "doc": "Number of features the model reads."},
-        {"name": "n_outputs_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "I64", "doc": "Number of outputs (classes for a multiclass model, else 1)."},
-        {"name": "n_trees_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "I64", "doc": "Number of trees."},
-        {"name": "n_iterations_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "I64", "doc": "Number of boosting iterations."},
-        {"name": "n_classes_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "I64", "doc": "Number of classes of a classifier objective (0: a regressor)."}
+        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features the model reads."},
+        {"name": "n_outputs_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of outputs (classes for a multiclass model, else 1)."},
+        {"name": "n_trees_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees."},
+        {"name": "n_iterations_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of boosting iterations."},
+        {"name": "n_classes_", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of classes of a classifier objective (0: a regressor)."}
       ]
     }
   ]

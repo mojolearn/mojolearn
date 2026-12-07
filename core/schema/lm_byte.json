@@ -123,7 +123,7 @@
         "refs": {"shape": 0}, "fit": false, "call": {"method": "export_state", "input": "none"},
         "note": "lane LM2: a light trainer (168 parameters, the 8-value cycle 21 times) and its export_state: the state text (profile, registry, config, canonical schedule), the parameters, zero moments and flags. The training steps take int32 ids as X, which no FIXTURES word holds: capi/tests/smoke_p3lm2.h runs them (N steps, the digests, the checkpoint round trip)."},
       "params": [
-        {"name": "parameters", "type": "ignored", "required": true, "default": null,
+        {"name": "parameters", "type": "ignored", "required": true, "default": null, "keep": false,
          "kind_texts": ["TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "", "TypeError: mojolearn core C API: Byte-LM named parameters (a dict of tensors) have no C value yet; give the flat float32 vector of shape.n_total values in parameter_registry order"],
          "stage": "construct", "value": "array|dict",
          "doc": "Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end).",
@@ -226,6 +226,13 @@
         {"name": "run_metadata", "op": "TRANSFORM", "query": 10, "inputs": ["X:given[n,d]?"],
          "outputs": [{"name": "metadata", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+15", "doc": "Profile, configuration, schedule and the library's build arms as canonical JSON."}]},
         {"name": "parameter_registry", "op": "TRANSFORM", "inputs": ["X:given[n,d]?"],
+         "outputs": [
+           {"name": "names", "kind": "data", "dtype": "TEXT", "block": "FAMILY+22", "doc": "Every tensor's name, in packing order (NUL-ended values)."},
+           {"name": "offsets", "kind": "data", "dtype": "I64", "block": "FAMILY+23", "doc": "Each tensor's start in the flat parameter vector."},
+           {"name": "sizes", "kind": "data", "dtype": "I64", "block": "FAMILY+24", "doc": "Each tensor's element count."},
+           {"name": "shapes", "kind": "data", "dtype": "I64", "block": "FAMILY+25", "doc": "Every tensor's dimensions, end to end."},
+           {"name": "shape_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+26", "doc": "Where each tensor's dimensions end in shapes."}
+         ],
          "c_pending": "NotImplementedError: mojolearn core C API: SmallByteLanguageModelTrainer.parameter_registry(shape) is a static method; in C it is ByteLanguageModelConfig.parameter_registry() of the shape (a default ByteLanguageModelConfig for shape=None)"},
         {"name": "load_state_dict", "op": "PREDICT", "query": 11, "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
          "params": [{"name": "state", "type": "ignored", "required": true, "default": null,
@@ -275,7 +282,6 @@
     {
       "name": "SmallByteLanguageModelTrainer.from_checkpoint",
       "constructs": "SmallByteLanguageModelTrainer",
-      "python_def": "SmallByteLanguageModelTrainer.from_checkpoint",
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_byte_lm_impl.py",
@@ -302,7 +308,6 @@
     {
       "name": "SmallByteLanguageModelTrainer.from_checkpoint_binary",
       "constructs": "SmallByteLanguageModelTrainer",
-      "python_def": "SmallByteLanguageModelTrainer.from_checkpoint_binary",
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_byte_lm_impl.py",
@@ -329,7 +334,6 @@
     {
       "name": "SmallByteLanguageModelTrainer.from_checkpoint_bytes",
       "constructs": "SmallByteLanguageModelTrainer",
-      "python_def": "SmallByteLanguageModelTrainer.from_checkpoint_bytes",
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_byte_lm_impl.py",
@@ -387,9 +391,9 @@
       "methods": [
         {"name": "logits", "op": "TRANSFORM", "query": 20, "inputs": ["X:given[b,l]"],
          "params": [
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"], "stage": "call", "value": "list|None", "doc": "Ragged row lengths: padding positions get +0.0."},
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},
-           {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."},
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"], "stage": "call", "value": "list|None", "doc": "Ragged row lengths: padding positions get +0.0."}
+           {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ],
          "outputs": [{"name": "logits", "kind": "data", "dtype": "F32", "block": "FAMILY+7", "shape": "member", "doc": "Float32 logits (batch, length, vocab_size)."}]},
         {"name": "loss_bits", "op": "TRANSFORM", "query": 21, "inputs": ["X:given[b,l]"],
@@ -406,9 +410,9 @@
          ]},
         {"name": "next_bytes", "op": "TRANSFORM", "query": 23, "inputs": ["X:given[b,l]"],
          "params": [
+           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"], "stage": "call", "value": "list|None", "doc": "Ragged row lengths, as for logits."},
            {"name": "threaded", "type": "number", "default": null, "none": -1.0, "pack": {"option": 0}, "kind_texts": ["TypeError: threaded must be a bool or None", "TypeError: threaded must be a bool or None", "", "TypeError: threaded must be a bool or None", ""], "stage": "call", "value": "bool|None", "doc": "Override the instance setting."},
-           {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."},
-           {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 2, "kind_texts": ["TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers", "TypeError: lengths entries must be integers, not booleans", "TypeError: lengths entries must be integers", "", "", "", "TypeError: lengths entries must be integers"], "stage": "call", "value": "list|None", "doc": "Ragged row lengths, as for logits."}
+           {"name": "threads", "type": "number", "default": null, "none": -1.0, "pack": {"option": 1}, "kind_texts": ["", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", "TypeError: threads must be an int or None", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "max": {"value": 1024, "inclusive": true, "text": "ValueError: threads must be in [1, 1024]"}, "stage": "call", "value": "int|None", "doc": "Override the instance setting."}
          ],
          "outputs": [{"name": "next", "kind": "data", "dtype": "I64", "block": "FAMILY+8", "doc": "One token id per row."}]},
         {"name": "parameters_sha256", "op": "TRANSFORM", "query": 24, "inputs": ["X:given[n,d]?"],
@@ -423,7 +427,6 @@
     {
       "name": "LanguageModelInference.from_checkpoint",
       "constructs": "LanguageModelInference",
-      "python_def": "LanguageModelInference.from_checkpoint",
       "kind": 1,
       "role": "transformer",
       "devices": ["cpu"],

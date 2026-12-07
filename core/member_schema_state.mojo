@@ -62,6 +62,7 @@ now holds them, so a call reads its record through the reference it already has:
 compare, no copy. A fit returns what it changed (`MemberFitKept`) and the owner keeps it (`keep_fit`): no core
 function writes another's record. Serial by nature (one state per call).
 """
+from std.memory import ArcPointer
 from core.member_labels import MemberLabels
 from core.member_schema_types import SchemaValue
 
@@ -196,6 +197,12 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # (`forget_fit`) and a set_params (`carry_given`: the new record continues the old one's count), so a device copy
     # of the fitted state keyed by (handle, epoch) is never reused across fits (core/parallel_drive.mojo `par_epoch`)
     var fit_epoch: Int
+    # lane wire-core3 (wire-core2's left item; contract A10.4): a param marked "keep": false given as a COPIED array
+    # (the C entry's own copy, not a LENT view) is kept as ONE owned copy shared by reference: `values` holds a view
+    # of it (core/member_lent.mojo `lent_view`) and this list its owners, so set_params / clone rebuild the state from
+    # the same words (`keep_arrays_of`) and a copy of the record (a clone's) adds a reference, never a second copy.
+    # Empty for every state without such a param
+    var kept_arrays: List[ArcPointer[List[Float64]]]
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -260,6 +267,18 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.y_raw = False
         self.shape_imported = False
         self.fit_epoch = 0
+        self.kept_arrays = List[ArcPointer[List[Float64]]]()
+
+    def keep_arrays_of(mut self, old: MemberSchemaRecord):
+        """A record made again from `old`'s values (set_params, clone): each of `old`'s kept arrays that a value of this
+        record still views is held here too (one reference more, no copy), so the words outlive `old`. Once per such
+        rebuild; nothing when `old` keeps none."""
+        for a in range(len(old.kept_arrays)):  # small-loop(the kept arrays of one state: one)
+            var at = Int(old.kept_arrays[a][].unsafe_ptr())
+            for k in range(len(self.values)):  # small-loop(the state's named values)
+                if self.values[k].lent_data == at:
+                    self.kept_arrays.append(old.kept_arrays[a].copy())
+                    break
 
     def named(self) -> Bool:
         """The state was made by name (it has a schema estimator)."""
@@ -316,6 +335,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         swap(self.fold_test, old.fold_test)
         swap(self.fold_test_ends, old.fold_test_ends)
         self.fit_epoch = old.fit_epoch + 1  # lane p1b2 W8: a cached device copy of the old record's fit is never reused
+        if len(old.kept_arrays) > 0:
+            self.keep_arrays_of(old)  # lane wire-core3: the kept copied arrays the new values still view
 
     def takes_keywords(self, operation: Int, query: Int) -> Bool:
         """The method of `operation` and `query` has keyword params (audit-p3-m-gp S1: their defaults are packed on

@@ -208,10 +208,9 @@ comptime SCHEMA_SCORE_R2_WEIGHTED = 3      # PREDICT then R^2 with sample_weight
 comptime SCHEMA_SCORE_MEMBER_OR_ACCURACY = 4
 
 #: Names kinds of lane lack-a's rules (SchemaMethod.names_kind, the one names rule: lane wire-core), numbered as Python's names kinds
-#: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each.
-comptime SCHEMA_NAMES_PREFIXED = 1
-comptime SCHEMA_NAMES_MASKED = 2
-comptime SCHEMA_NAMES_KEEP_INDICATOR = 7  # lane lack-a2: IterativeImputer (core/member_names.mojo `_keep_indicator_names`)
+#: (bindings/feature_names_pack.mojo NAMES_*): core/member_names.mojo answers each. (Lane wire-core3, contract A8: the
+#: `names_rule` field's PREFIXED 1 / MASKED 2 / KEEP_INDICATOR 7 are gone: core/member_names_rules.mojo NAMES_KIND_*
+#: name them; kind 7 is one body for SimpleImputer and IterativeImputer.)
 comptime SCHEMA_NAMES_VOTING = 9
 comptime SCHEMA_NAMES_STACKING = 10  # lane lack-a2: StackingClassifier / Regressor (`_stacking_names`)
 comptime SCHEMA_NAMES_TREES_EMBEDDING = 11
@@ -1158,7 +1157,11 @@ struct SchemaMethod(Copyable, Movable):
     var out_state_index: List[Int]  # the schema estimator a STATE output makes (-1 otherwise)
     var out_holds: List[Int]   # SCHEMA_HOLDS_SELF bits of a STATE output
     var out_hold_params: List[String]  # the estimator params whose states it holds, joined by "," ("" none)
-    var out_when: List[Int]    # a cond index under which the output is written (-1 always)
+    # C55 "when" (contract B5 5 / 12): the METHOD KEYWORD index whose truthy final makes the output exist; -2 - index
+    # when its FALSY final does (nn-scvi W7: SCVI.get_elbo's scalar under return_mean, its per-cell field otherwise:
+    # one name twice); -1 always. Only admit methods carry one; their member writes (or not) each output itself, so
+    # the core reads no word of it on a call path (the adapters read the manifest's "when")
+    var out_when: List[Int]
     # lane nn3b W2 (lane wire-core2; GEN's `mK.out_absent_when_empty = <mask>`): bit k set: data output k is LEFT OUT
     # of the RESULT when its block is empty (rows * cols 0 or no data), as Python's state_dict omits an absent tensor
     var out_absent_when_empty: Int

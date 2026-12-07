@@ -773,6 +773,7 @@ type Value struct {
 	items   []ListItem
 	ints    []int64
 	texts   []string
+	bytes   []byte // MOJOLEARN_VALUE_BYTES (ABI 13): the items back to back, their lengths in ints (runtime_admit.go)
 }
 
 // Integers is an exact list of whole numbers (Python's list of int: naive Bayes classes above 2**53, a GBDT's index
@@ -1100,6 +1101,17 @@ type CallOption struct {
 	value  Value
 	weight Array
 	isW    bool
+	// lane wire-gen2 (lack-a2 W10): a fit keyword whose value is ARRAYS (KeywordArrays), sent in the array block
+	arrays []Array
+	isA    bool
+}
+
+// KeywordArrays is a fit keyword whose value is one array or a tuple of arrays (GradientBoosting's
+// eval_set=(X_val, y_val), group_id, pairs, pairs_weight): sent in the call's array block under the keyword, the
+// tuple's items in order (give several KeywordArrays of one key for several tuples). The arrays are read during the
+// call, not copied.
+func KeywordArrays(key string, arrays ...Array) CallOption {
+	return CallOption{key: key, arrays: arrays, isA: true}
 }
 
 // Keyword is the method keyword named key with value v (the core refuses an unknown name in Python's words).
@@ -1177,6 +1189,25 @@ func pack(keys []string, values []Value) (*packed, error) {
 				p.texts[i] = (*C.char)(unsafe.Pointer(&buf[0]))
 			}
 			p.bufs = append(p.bufs, buf)
+		case C.MOJOLEARN_VALUE_TENSORS:
+			// ABI 13 (wire-core A3.3): integers[i] the count n, handles[i] the n int64 tensor ids, borrowed for the call
+			p.lists = true
+			if len(v.ints) > 0 {
+				p.pin.Pin(&v.ints[0])
+				p.handles[i] = (*C.int64_t)(unsafe.Pointer(&v.ints[0]))
+			}
+		case valueBytes:
+			// ABI 13 (wire-core A3.3): integers[i] the item count, texts[i] the items back to back, handles[i] their
+			// lengths (int64), borrowed for the call
+			p.lists = true
+			if len(v.bytes) > 0 {
+				p.pin.Pin(&v.bytes[0])
+				p.texts[i] = (*C.char)(unsafe.Pointer(&v.bytes[0]))
+			}
+			if len(v.ints) > 0 {
+				p.pin.Pin(&v.ints[0])
+				p.handles[i] = (*C.int64_t)(unsafe.Pointer(&v.ints[0]))
+			}
 		case C.MOJOLEARN_VALUE_ESTIMATOR:
 			h, err := v.model.handle()
 			if err != nil {
@@ -1341,6 +1372,10 @@ type methodInfo struct {
 	outputs []string
 	outOnce sync.Once
 	outC    []*C.char
+
+	// sparseSame (lane wire-gen2, C60 "output" "same" / "csr", contract A3.6): a *CSR X is answered as a *CSR, read
+	// from the call's RESULT (sparseCall)
+	sparseSame bool
 }
 
 // TOMBSTONE (audit-w2-gen, 2026-12-06): methodInfo.opByCore / callOp (an operation read from the core once because the
@@ -1669,6 +1704,9 @@ func splitCall(opts []CallOption) (Array, []string, []Value) {
 			weight = o.weight
 			continue
 		}
+		if o.isA {
+			continue // a keyword array: the array block's (fitArrays)
+		}
 		keys = append(keys, o.key)
 		values = append(values, o.value)
 	}
@@ -1681,6 +1719,11 @@ func splitCall(opts []CallOption) (Array, []string, []Value) {
 func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error) {
 	if m == nil {
 		return nil, nilModel()
+	}
+	for _, o := range opts {
+		if o.isA {
+			return nil, m.fitArrays(md, x, y, opts)
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1857,6 +1900,9 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if m == nil {
 		return nil, nilModel()
 	}
+	if s, ok := x.(*CSR); ok && s != nil && md.sparseSame {
+		return m.sparseCall(md, s, opts)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {
@@ -2011,6 +2057,204 @@ func (m *Model) callNamed(md *methodInfo, op int64, xv, yv, wv arrayView, keys [
 // splitter's folds, get_feature_names_out's names, a fit whose output width is known only after it) with
 // mojolearn_member_call_named and no dst, then copies every field of the RESULT once, by name, into Outputs (a TEXT
 // field as Labels) and frees it. x and y may be nil (a method without X; a splitter without y).
+// fitArrays (lane wire-gen2, lack-a2 W9 / W10; contract A3.1 (b)): a fit given keyword ARRAYS (KeywordArrays:
+// GradientBoosting's eval_set, group_id, pairs, ...) through mojolearn_member_call_named, op FIT, the arrays in the
+// call's array block under their keyword (a tuple's items in order), the other keywords as named values, no RESULT
+// (the plain fit). Every array is passed by pointer in its own dtype for the call (the core casts once).
+func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return err
+	}
+	xv, err := viewOf(x)
+	if err != nil {
+		return err
+	}
+	yv, err := yViewOf(y)
+	if err != nil {
+		return err
+	}
+	weight, keys, values := splitCall(opts)
+	wv, err := viewOf(weight)
+	if err != nil {
+		return err
+	}
+	p, err := pack(keys, values)
+	if err != nil {
+		return err
+	}
+	defer p.free()
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	pinViews(&pin, xv, yv, wv)
+	var akeys []*C.char
+	var aptrs []unsafe.Pointer
+	var aranks, adtypes []C.int64_t
+	var ashapes []*C.int64_t
+	defer func() {
+		for _, k := range akeys {
+			C.free(unsafe.Pointer(k))
+		}
+	}()
+	// driver-loop: over the keyword arrays the caller gave (a few)
+	for _, o := range opts {
+		if !o.isA {
+			continue
+		}
+		for _, a := range o.arrays {
+			v, err := viewOf(a)
+			if err != nil {
+				return err
+			}
+			if v.absent {
+				continue
+			}
+			pinViews(&pin, v)
+			ext := v.extents
+			if len(ext) == 0 {
+				ext = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
+				if v.cols <= 1 {
+					ext = ext[:1]
+				}
+			}
+			if v.ptr != nil {
+				pin.Pin(v.ptr)
+			}
+			pin.Pin(&ext[0])
+			akeys = append(akeys, C.CString(o.key))
+			aptrs = append(aptrs, v.ptr)
+			aranks = append(aranks, C.int64_t(len(ext)))
+			adtypes = append(adtypes, C.int64_t(v.dtype))
+			ashapes = append(ashapes, &ext[0])
+		}
+	}
+	family := C.int64_t(m.family)
+	state := C.int64_t(m.state.Load())
+	flags := xSteps(xv)
+	if md.op == opPartialFit {
+		flags |= C.int64_t(opPartialFit)
+	}
+	na := C.int64_t(len(aptrs))
+	err = m.do("call_named", func() C.int64_t {
+		var kPtr **C.char
+		var aPtr *unsafe.Pointer
+		var rPtr, dPtr *C.int64_t
+		var sPtr **C.int64_t
+		if na > 0 {
+			kPtr, aPtr, rPtr, dPtr, sPtr = &akeys[0], &aptrs[0], &aranks[0], &adtypes[0], &ashapes[0]
+		}
+		return C.mojolearn_member_call_named(family, state, C.int64_t(md.op), xv.ptr, C.int64_t(xv.rows),
+			C.int64_t(xv.cols), C.int64_t(xv.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols),
+			C.int64_t(yv.dtype), wv.ptr, C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), p.n(), p.keysPtr(),
+			p.kindsPtr(), p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), na, kPtr,
+			aPtr, rPtr, sPtr, dPtr, 0, nil, nil, nil, nil, flags, nil, nil)
+	})
+	if err != nil {
+		return err
+	}
+	m.labels, m.text, m.classes = false, false, nil
+	return m.readWarnings(state)
+}
+
+// sparseCall (lane wire-gen2; C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's
+// form, called with the *CSR as X and its answer kept in a RESULT: the fields data, indices, indptr and shape, each
+// copied once (an absent structure field is X's own: the result shares X's structure). Decoding, never computing.
+func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	result, err := m.callKeep(md, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	if result == 0 {
+		return nil, newError("RuntimeError", "mojolearn: "+md.name+" answered no RESULT for a sparse X")
+	}
+	defer C.mojolearn_result_free(result)
+	present, err := resultNames(result)
+	if err != nil {
+		return nil, err
+	}
+	out := &CSR{Rows: x.Rows, Cols: x.Cols, Indptr: x.Indptr, Indices: x.Indices, Canonical: x.Canonical}
+	// driver-loop: over the four CSR parts (a fixed handful of fields, each copied once)
+	for _, name := range []string{"data", "indices", "indptr", "shape"} {
+		if !present[name] {
+			continue
+		}
+		cname := C.CString(name)
+		a, err := resultField(result, name, cname)
+		C.free(unsafe.Pointer(cname))
+		if err != nil {
+			return nil, err
+		}
+		switch name {
+		case "data":
+			out.Data = float64sOf(a)
+		case "indices":
+			out.Indices = int64sOf(a)
+		case "indptr":
+			out.Indptr = int64sOf(a)
+		case "shape":
+			if s := int64sOf(a); len(s) == 2 {
+				out.Rows, out.Cols = int(s[0]), int(s[1])
+			}
+		}
+	}
+	if out.Data == nil {
+		out.Data = []float64{}
+	}
+	return out, nil
+}
+
+// float64sOf / int64sOf: a RESULT field's values in the CSR's element types (one conversion pass over a field that
+// is not already of that type; a field of that type is shared).
+func float64sOf(a Array) []float64 {
+	switch v := a.(type) {
+	case *Matrix[float64]:
+		return v.Data
+	case *Tensor[float64]:
+		return v.Data
+	case *Matrix[float32]:
+		out := make([]float64, len(v.Data))
+		for i, e := range v.Data {
+			out[i] = float64(e)
+		}
+		return out
+	case *Tensor[float32]:
+		out := make([]float64, len(v.Data))
+		for i, e := range v.Data {
+			out[i] = float64(e)
+		}
+		return out
+	}
+	return nil
+}
+
+func int64sOf(a Array) []int64 {
+	switch v := a.(type) {
+	case *Matrix[int64]:
+		return v.Data
+	case *Tensor[int64]:
+		return v.Data
+	case *Matrix[int32]:
+		out := make([]int64, len(v.Data))
+		for i, e := range v.Data {
+			out[i] = int64(e)
+		}
+		return out
+	case *Tensor[int32]:
+		out := make([]int64, len(v.Data))
+		for i, e := range v.Data {
+			out[i] = int64(e)
+		}
+		return out
+	}
+	return nil
+}
+
 func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outputs, error) {
 	if m == nil {
 		return nil, nilModel()

@@ -145,6 +145,8 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             var made = member_host_new_named(src[].record.index, src[].record.keys, src[].record.values)
             var record = MemberSchemaRecord()
             swap(record, made.record)
+            if len(src[].record.kept_arrays) > 0:
+                record.keep_arrays_of(src[].record)  # lane wire-core3: a keep:false copied array, one reference more
             handle = member_state_mint(made.plan.copy(), made.state, record^)
         clones.append(handle)
         out[k].handles[0] = Int64(handle)

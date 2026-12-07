@@ -10,7 +10,7 @@
       "role": "spec",
       "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "Own int32 batches arranged as (steps, shards, batch, length + 1); calling the feed returns an owned batch for one absolute step and shard.",
-      "signature": ["batches", "*", "start_step"],
+      "signature": ["*", "start_step"],
       "words": 2,
       "fixed": {"0": 0},
       "construct_input": "batches",
@@ -25,7 +25,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
-         "arrays": [{"name": "batches", "role": "data", "dtypes": ["I32"], "rank": 4, "doc": "int32[steps, logical_shards, batch, length + 1]."}],
+         "arrays": [{"name": "batches", "role": "input", "dtypes": ["I32"], "rank": 4, "doc": "int32[steps, logical_shards, batch, length + 1]."}],
          "note": "The C form of the constructor's data (construct_input); core/cross_vendor_member.mojo `_feed_fit` reads call.arrays (WIRING of p1c-RESULT.md)."},
         {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [],
          "params": [
@@ -114,7 +114,7 @@
         {"name": "accept_timeout", "type": "number", "default": 3600.0, "pack": {"word": 6},
          "kind_texts": ["", "", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted", "ValueError: accept_timeout requires a native number; Python conversion hooks are not accepted"],
          "stage": "construct", "value": "int|float", "doc": "Seconds the listening socket waits."},
-        {"name": "max_gradient_bytes", "type": "number", "default": 2147483648, "pack": {"word": 7},
+        {"name": "max_gradient_bytes", "type": "number", "default": 2147483648, "default_python": "1 << 31", "pack": {"word": 7},
          "kind_texts": ["", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted", "ValueError: max_gradient_bytes requires a native int; Python conversion hooks are not accepted"],
          "stage": "construct", "value": "int", "doc": "The bound of one worker's gradient payload, in bytes."},
         {"name": "chained", "type": "number", "default": false, "pack": {"word": 8},

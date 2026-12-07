@@ -138,7 +138,7 @@
     {
       "name": "CausalLM.load", "kind": 0, "role": "spec", "python": "bindings/mojolearn/models/causal_lm.py",
       "doc": "Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards).",
-      "signature": ["path", "*", "weight_format", "max_positions", "device", "numeric_profile"],
+      "signature": [],
       "constructs": "CausalLM",
       "words": 2, "fixed": {"0": 0.0, "1": 1.0},
       "conformance_verify": {"none": "A loader of a checkpoint directory on disk: the smoke part capi/tests/smoke_p3lm3.h writes a tiny one and loads it."},
@@ -193,7 +193,7 @@
     {
       "name": "Checkpoint", "kind": 3, "role": "spec", "python": "bindings/mojolearn/models/safetensors.py",
       "doc": "A safetensors checkpoint: a single file, or a directory with model.safetensors.index.json and its shards. Shards are opened on first use and closed by close().",
-      "signature": ["files", "weight_map", "root"],
+      "signature": [],
       "conformance_verify": {"none": "A reader of weight files on disk: its lane needs a file the core verify cannot hold, so the smoke part capi/tests/smoke_p3lm3.h writes one and reads it, and checks/native_tests/safetensors_core_check.mojo checks the reads."},
       "words": 1, "fixed": {"0": 3.0}, "params": [], "methods": [], "attributes": [],
       "c_pending": "NotImplementedError: mojolearn core C API: Checkpoint(files, weight_map, root) has no C form (Python's direct constructor over already resolved shard paths); open a checkpoint with Checkpoint.open(path)"
@@ -326,7 +326,7 @@
     {
       "name": "Tokenizer.from_pretrained", "kind": 5, "role": "spec", "python": "bindings/mojolearn/models/tokenizer.py",
       "doc": "Load a tokenizer from a directory holding tokenizer.json (and optionally tokenizer_config.json), or from tokenizer.json itself.",
-      "signature": ["path", "*", "device"],
+      "signature": [],
       "constructs": "Tokenizer",
       "words": 2, "fixed": {"0": 5.0, "1": 1.0},
       "conformance_verify": {"none": "A reader of tokenizer.json on disk: the smoke part capi/tests/smoke_p3lm3.h writes one and loads it."},
@@ -350,7 +350,7 @@
         {"name": "get", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [],
          "params": [
            {"name": "key", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string", "TypeError: model metadata requires an exact string"], "stage": "call", "value": "str", "doc": "The field's name."},
-           {"name": "default", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "object", "doc": "What a missing field answers (a number, a bool, a text, None or a list of numbers)."}
+           {"name": "default", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool|int|float|str|None|list", "doc": "What a missing field answers (a number, a bool, a text, None or a list of numbers)."}
          ],
          "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "rank": [1, 1], "doc": "The field's value (or the default) as JSON text."}]},
         {"name": "getitem", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 1, "inputs": [],
@@ -461,7 +461,7 @@
         {"name": "name", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The tensor's name."},
         {"name": "dtype", "block": "FAMILY+1", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The safetensors dtype spelling."},
         {"name": "file", "block": "FAMILY+2", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The file the tensor is in, or None."},
-        {"name": "shape", "block": "FAMILY+3", "shape": "vector", "dtype": "I64", "doc": "The dimensions."},
+        {"name": "shape", "block": "FAMILY+3", "shape": "[n]", "dtype": "I64", "doc": "The dimensions."},
         {"name": "begin", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "doc": "The first byte offset into the data section."},
         {"name": "end", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "doc": "The end byte offset."},
         {"name": "nbytes", "block": "FAMILY+6", "shape": "scalar", "dtype": "I64", "doc": "end - begin."},

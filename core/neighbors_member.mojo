@@ -1180,11 +1180,11 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         _set_class_counts(slot, call, outputs)
         _present_codes(slot)
     if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
-        _radius_tables(slot)
+        _radius_tables(slot, call)
     slot[].fitted = True
 
 
-def _radius_tables(slot: _SlotPtr) raises:
+def _radius_tables(slot: _SlotPtr, call: _CallPtr) raises:
     """THE MEMBER FORM's radius vote tables, once per fit of a RadiusNeighborsClassifier (lane M-NBR; the C-path
     form of bindings/radius_estimators_door.mojo `_class_tables` / `_outlier_tables`): the class values the vote
     writes are each output's codes 0 .. count-1 (the core encoded the labels; the adapter maps an index through
@@ -1210,6 +1210,18 @@ def _radius_tables(slot: _SlotPtr) raises:
                                              slot[].class_off[j + 1] - slot[].class_off[j])
             slot[].outlier_values[j] = Int32(code)
             slot[].outlier_cols[j] = code
+    elif slot[].outlier == 2:
+        # a GIVEN outlier_label (NEW word [5] 2; lane wire-core3, lack-b3 W-OUTLIER): the core matched it to the fit's
+        # classes (core/member_outlier_label.mojo) and hands each output's (class column, code) as the fit's one-array
+        # block, int32 2 x outputs (`_outlier_tables`' columns and values, a code being a class index here)
+        if call[].array_count != 1 or call[].arrays == 0:
+            raise Error("member ABI: a " + _name(slot) + " fit with a given outlier_label reads its (column, code) "
+                + "block from the core")
+        var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[
+            Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0])
+        for j in range(outputs):  # driver-loop: over the outputs
+            slot[].outlier_cols[j] = Int(words[2 * j])
+            slot[].outlier_values[j] = words[2 * j + 1]
 
 
 def _fit_indexed(slot: _SlotPtr, call: _CallPtr, estimator: String, rows: Int, cols: Int, outputs: Int) raises:
@@ -2435,7 +2447,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     for j in range(outputs):  # small-loop(the outputs' class counts and outlier columns)
         n_classes.append(slot[].class_off[j + 1] - slot[].class_off[j])
         outlier_cols.append(slot[].outlier_cols[j])
-    var has_outlier = slot[].outlier == 1
+    var has_outlier = slot[].outlier != 0  # 1 'most_frequent', 2 a given label (lane wire-core3)
     var want_proba = operation == MEMBER_OP_PREDICT_PROBA
     var labels_held = List[Int32]()
     var proba_held = List[Float32]()
@@ -2621,7 +2633,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # lane lack-b3: the radius classifier's `outlier_label_` as class codes (made by the fit's `_radius_tables`)
         if slot[].kind != NB_KIND_RADIUS_CLASSIFIER or not slot[].member_form:
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'outlier_label_'")
-        var outs = slot[].outputs if slot[].outlier == 1 else 0
+        var outs = slot[].outputs if slot[].outlier != 0 else 0
         call[].dst = MemberMatrix(Int(slot[].outlier_values.unsafe_ptr()), 1 if outs > 0 else 0, outs, MEMBER_I32)
     elif block == NEIGHBORS_BLOCK_OUTPUTS_2D:
         # lane lack-b3: `outputs_2d_` of a supervised state (the fit's y columns, which the state holds)
@@ -3087,7 +3099,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             if algorithm == 1 and words[0] != 2.0:
                 raise Error("member ABI: only NearestNeighbors (kind 2) searches a random ball cover")
             radius = words[7]
-            if words[0] == Float64(NB_KIND_RADIUS_CLASSIFIER) and words[5] != 0.0 and words[5] != 1.0:
+            if words[0] == Float64(NB_KIND_RADIUS_CLASSIFIER) and words[5] != 0.0 and words[5] != 1.0 and (
+                    words[5] != 2.0):  # 2: a given label (lane wire-core3, W-OUTLIER)
                 raise Error("member ABI: unknown radius outlier rule " + String(words[5]))
         elif call[].param_count > 6:
             var count = Int(words[6])
