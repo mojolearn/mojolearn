@@ -1,0 +1,12 @@
+diff --git a/training/residual_dropout_host.mojo b/training/residual_dropout_host.mojo
+--- a/training/residual_dropout_host.mojo
++++ b/training/residual_dropout_host.mojo
+@@ -27,7 +27,7 @@
+             output[i] = dropped[i]
+             dside[i] = x[i]
+         else:
+-            output[i] = ftz(ftz(residual[i])+ftz(dropped[i]))
++            output[i] = ftz(ftz(residual[i])-ftz(dropped[i]))  # SABOTAGE faults-nn2b-residual-add (lane nn2b, 2026-12-07): the residual minus the dropped values, host column (training.residual_dropout)
+     for i in range(n):
+         if not isfinite(output[i]):
+             raise Error("residual_dropout produced a nonfinite output")

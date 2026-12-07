@@ -532,3 +532,24 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_rev
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
+
+# ---- nn2b (lane NN2b OPTIM-FN, 2026-12-07: the training functions through the C function call, training/fn_entry_nn2b.mojo)
+# faults-nn2b-rms-forward-mean: training/host/samba_ops_oracle.mojo:221 host_samba_rms_norm_forward counts the mean square
+# twice (host column); training.rms_norm_forward (and the primitive table's RMS operation every host caller reaches)
+# C smoke: function_conformance_nn2b.json training.rms_norm_forward case ([2, 3] becomes [2, 3] / sqrt(2): caught)
+checks/native_tests/training_primitives.mojo	training/sabotage/nn2b_rms_forward_mean.patch	# column: cpu
+# faults-nn2b-ce-mean-divisor: training/checks/loss_contract.mojo:168 ce_divisor's MEAN divides by count + 1 (every column);
+# cross_entropy (mean), the session and Sequential losses that share the one divisor
+# C smoke: function_conformance_nn2b.json cross_entropy case (log 2 becomes log 2 / 2: caught)
+checks/native_tests/oracle_training.mojo	training/sabotage/nn2b_ce_mean_divisor.patch
+# faults-nn2b-residual-add: training/residual_dropout_host.mojo:30 the residual minus the dropped values (host column);
+# training.residual_dropout
+# C smoke: function_conformance_nn2b.json training.residual_dropout case ([11, 22] becomes [9, 18]: caught)
+checks/native_tests/oracle_residual_dropout.mojo	training/sabotage/nn2b_residual_add.patch	# column: cpu
+# faults-nn2b-accumulate-left-twice: training/host/samba_ops_oracle.mojo:429 host_samba_accumulate counts the left leaf
+# twice (host column); training.accumulate_grads
+# C smoke: function_conformance_nn2b.json training.accumulate_grads case ([4, 6] becomes [5, 8]: caught)
+checks/native_tests/training_primitives.mojo	training/sabotage/nn2b_accumulate_left_twice.patch	# column: cpu
+# layer_norm_forward / layer_norm_backward: the LayerNorm statistics arm is sequence/checks/sabotage/
+# seam_5515_layernorm_stats.patch (tools/identity_lanes/sequence.checks); C smoke: function_conformance_nn2b.json
+# layer_norm_forward / layer_norm_backward cases reach the same layer_norm_impl.
