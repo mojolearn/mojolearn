@@ -688,9 +688,9 @@ pub const MOJOLEARN_VERIFY_OUTCOME_REFUSED: i64 = 3;
 /// `#define MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN` of the header.
 pub const MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN: i64 = 4;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 430;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 431;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 995219513754005484;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 748386632036770567;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -2727,6 +2727,18 @@ pub const MOJOLEARN_EST_BPETOKENIZER_PARAMS: i64 = 2;
 pub const MOJOLEARN_EST_BPETOKENIZER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_BPETOKENIZER_MODES` of the header.
 pub const MOJOLEARN_EST_BPETOKENIZER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GPT2TOKENIZER` of the header.
+pub const MOJOLEARN_EST_GPT2TOKENIZER: &CStr = c"GPT2Tokenizer";
+/// `#define MOJOLEARN_EST_GPT2TOKENIZER_FAMILY` of the header.
+pub const MOJOLEARN_EST_GPT2TOKENIZER_FAMILY: i64 = MOJOLEARN_FAMILY_LM_TOKENIZER;
+/// `#define MOJOLEARN_EST_GPT2TOKENIZER_KIND` of the header.
+pub const MOJOLEARN_EST_GPT2TOKENIZER_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_GPT2TOKENIZER_PARAMS` of the header.
+pub const MOJOLEARN_EST_GPT2TOKENIZER_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_GPT2TOKENIZER_DEVICES` of the header.
+pub const MOJOLEARN_EST_GPT2TOKENIZER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GPT2TOKENIZER_MODES` of the header.
+pub const MOJOLEARN_EST_GPT2TOKENIZER_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_BPETOKENIZERFROMRANKSFILE` of the header.
 pub const MOJOLEARN_EST_BPETOKENIZERFROMRANKSFILE: &CStr = c"BpeTokenizer.from_ranks_file";
 /// `#define MOJOLEARN_EST_BPETOKENIZERFROMRANKSFILE_FAMILY` of the header.

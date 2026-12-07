@@ -10,7 +10,7 @@ worker(state = NULL, ..., shards, batches, address, name = NULL, device = 0, tra
 \item{state}{A LanguageModelTrainer to start from when no trainer is given (default NULL).}
 \item{shards}{The logical shards this worker owns (kept ascending) (required).}
 \item{batches}{The same logical batches on every worker (required).}
-\item{address}{The coordinator's 'host:port' (required).}
+\item{address}{The coordinator's (host, port) pair: its JSON text ["host", port] (an adapter json-encodes a pair once, "json_text") or the text 'host:port' (required).}
 \item{name}{The worker's name; None or '': the host name (default NULL).}
 \item{device}{The device of the trainer built from state. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default 0).}
 \item{trainer}{A ParallelByteLanguageModelTrainer(state, devices=(d,), pool_optimizer=False) (default NULL).}
@@ -22,7 +22,7 @@ worker(state = NULL, ..., shards, batches, address, name = NULL, device = 0, tra
 \item{log_path}{A file each committed event is appended to, one JSON line each (default NULL).}
 \item{checkpoint_dir}{The directory of the binary checkpoints (ckpt_<step>.blm) (default NULL).}
 \item{checkpoint_steps}{The committed steps after which a checkpoint is written (positive) (default c()).}
-\item{expected_commits}{The JSON text of a list of \{step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme\}: a committed step that differs is refused (CrossVendorMismatch) (default NULL).}
+\item{expected_commits}{Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of \{step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme\}: a committed step that differs is refused (CrossVendorMismatch) (default NULL).}
 \item{retain_gradients}{Keep each applied summed gradient in its event (total_bytes) (default FALSE).}
 \item{hash_scheme}{How committed state and gradients are hashed (default "sha256.v1").}
 \item{...}{nothing positional: the parameters after it are given by name.}

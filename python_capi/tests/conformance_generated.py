@@ -17,7 +17,7 @@ def _ints(values):
     return _np.asarray(values, dtype=_np.int64) if _np is not None else tuple(values)
 
 
-CONFORMANCE_SCHEMA_HASH = 995219513754005484
+CONFORMANCE_SCHEMA_HASH = 748386632036770567
 
 # fixture name -> rows, cols, x (row-major), y (targets), y_codes (class numbers), and any other column
 FIXTURES = {
@@ -115,7 +115,7 @@ SKIPPED = [
     ('ParallelCausalLM.load', 'own_smoke'),
     ('CausalLMState', 'own_smoke'),
     ('GenerationStream', 'spec'),
-    ('Checkpoint', 'c_pending'),
+    ('Checkpoint', 'own_smoke'),
     ('Checkpoint.open', 'own_smoke'),
     ('SafetensorsFile', 'own_smoke'),
     ('Tokenizer', 'own_smoke'),
@@ -125,6 +125,7 @@ SKIPPED = [
     ('ModelPlan', 'spec'),
     ('TensorInfo', 'own_smoke'),
     ('BpeTokenizer', 'spec'),
+    ('GPT2Tokenizer', 'spec'),
     ('BpeTokenizer.from_ranks_file', 'own_smoke'),
     ('BpeTokenizer.from_files', 'own_smoke'),
     ('BpeTokenizer.from_token_bytes', 'own_smoke'),

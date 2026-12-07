@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 995219513754005484;
+pub const SCHEMA_HASH: i64 = 748386632036770567;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -3910,7 +3910,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("ParallelCausalLM.load", "own_smoke"),
     ("CausalLMState", "own_smoke"),
     ("GenerationStream", "spec"),
-    ("Checkpoint", "c_pending"),
+    ("Checkpoint", "own_smoke"),
     ("Checkpoint.open", "own_smoke"),
     ("SafetensorsFile", "own_smoke"),
     ("Tokenizer", "own_smoke"),
@@ -3920,6 +3920,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("ModelPlan", "spec"),
     ("TensorInfo", "own_smoke"),
     ("BpeTokenizer", "spec"),
+    ("GPT2Tokenizer", "spec"),
     ("BpeTokenizer.from_ranks_file", "own_smoke"),
     ("BpeTokenizer.from_files", "own_smoke"),
     ("BpeTokenizer.from_token_bytes", "own_smoke"),
@@ -4046,10 +4047,10 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("HostForest", "own_smoke"),
 ];
 
-pub static REFUSED_BY_NAME: &[&str] = &["Checkpoint"];
+pub static REFUSED_BY_NAME: &[&str] = &[];
 
 /// The specifications (skip "spec": no fit): each constructs with its defaults.
-pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "GenerationStream", "ModelPlan", "BpeTokenizer", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "ParamGroup", "Session", "Program", "ImportedProgram", "GraphIR", "DistributedProgram", "PartitionedProgram", "DistributedIVFIndex", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
+pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "GenerationStream", "ModelPlan", "BpeTokenizer", "GPT2Tokenizer", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "ParamGroup", "Session", "Program", "ImportedProgram", "GraphIR", "DistributedProgram", "PartitionedProgram", "DistributedIVFIndex", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
 
 pub static FUNCTION_CASES: &[FunctionCase] = &[
     FunctionCase {
