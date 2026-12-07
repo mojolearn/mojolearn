@@ -292,13 +292,22 @@ def gen_bgmm():
 
 
 def gen_hdbscan():
-    fix = fx(OWED, "HDBSCAN", f"{SK} sklearn.cluster.HDBSCAN(min_cluster_size, min_samples)",
-             "mojolearn.HDBSCAN(min_cluster_size, min_samples).fit(X)")
+    # lane sfix-geo: THE ONE CONVENTION THAT DIFFERS. Mojolearn's min_samples is cuML's and the hdbscan library's: the
+    # core distance is the distance to the min_samples-th neighbour NOT counting the point itself (cuML runner.h:68-80
+    # "min_samples + 1 ... consistent with scikit-learn-contrib", hdbscan/impl/runner.mojo `effective_min_samples`; the
+    # public docstring's core_distances_, bindings/mojolearn/hdbscan.py:139-141). scikit-learn's min_samples COUNTS the
+    # point itself (sklearn/cluster/_hdbscan/_reachability.pyx `farther_neighbor_idx = min_samples - 1` over a row whose
+    # smallest entry is the point's own 0; the tree algorithms query k=min_samples neighbours, self included). So the
+    # same model is scikit-learn's min_samples = ours + 1 (None: min_cluster_size + 1); min_cluster_size and every other
+    # setting mean the same. Before, ours and scikit-learn's were given the same number: every lambda, so every
+    # probability, came from a core distance one neighbour apart (75 + 60 cells outside the tolerance).
+    fix = fx(OWED, "HDBSCAN", f"{SK} sklearn.cluster.HDBSCAN(min_cluster_size, min_samples=(min_samples or "
+             "min_cluster_size) + 1)", "mojolearn.HDBSCAN(min_cluster_size, min_samples).fit(X)")
     r = rng("hdbscan")
     x = blobs(r, [(0, 0), (10, 0), (0, 10)], 30, 0.7)
     x = f32(np.concatenate([x, [[30.0, 30.0], [-25.0, 20.0]]]))
     for mcs, ms in ((5, None), (10, 5)):
-        m = skc.HDBSCAN(min_cluster_size=mcs, min_samples=ms).fit(x.astype(np.float64))
+        m = skc.HDBSCAN(min_cluster_size=mcs, min_samples=(ms or mcs) + 1).fit(x.astype(np.float64))
         c = fix.case(f"mcs{mcs}_ms{ms}").op("HDBSCAN_FIT").word("MIN_CLUSTER_SIZE", mcs).word("MIN_SAMPLES", ms or -1)
         x_words(c, x)
         c.output(canonical(m.labels_).astype(float), 1, 0.0, 0.0).output(m.probabilities_, 1, 1e-4, 1e-5)

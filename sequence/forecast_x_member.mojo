@@ -842,6 +842,10 @@ def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, mut whole: List[
         var fc = List[Float32](length=(end - n) * b, fill=0.0)
         _ = tsa_hw_forecast_run(call[].route, comps, Int(fc.unsafe_ptr()), n, b, period, end - n, seasonal)
         _copy(Int(fc.unsafe_ptr()) + 4 * (start - n) * b, Int(whole.unsafe_ptr()), steps * b)
+        # lane sfix-ts: `fc` is read through its address by the copy above; named again past it (AGENTS.md part 6:
+        # a local is freed at its last named use), else the copy read freed storage: the CPU column's
+        # ExponentialSmoothing.forecast(6) came back non-finite and predict(n, n + 6) differed from it
+        _ = len(fc)
         return
     var k_in = min(end, n) - start
     var base = Int(whole.unsafe_ptr())

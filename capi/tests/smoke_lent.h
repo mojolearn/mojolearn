@@ -18,7 +18,8 @@
  *                  OWN ADDRESS; a copied one answers *handle 0; get_param_items copies the caller's elements out.
  *   CLONE          mojolearn_estimator_clone of the lent state borrows the same memory (the same address) and fits
  *                  to the same fe_params.
- *   SET_PARAMS     set_params(endog=<another lent buffer>) borrows the new buffer (its address); exog stays the old.
+ *   SET_PARAMS     set_params(endog=<another lent buffer>) of an unfitted lent state borrows the new buffer (its
+ *                  address); exog stays the old; of the FITTED one it is refused (MixedLM's fit cannot be carried).
  *   SMALL          an array below MOJOLEARN_LENT_MIN_ELEMENTS given with the flag is copied (*handle 0) and the model
  *                  beside a lent one fits.
  *   MATRICES       KalmanFilter(transition_matrices, observation_matrices) made LENT (matrix_words arrays the member
@@ -197,7 +198,11 @@ static void smoke_lent_mixed(void) {
         OK(mojolearn_member_free(kf, ks));
     }
 
-    /* SET_PARAMS: a new lent endog is borrowed; exog stays the old borrow */
+    /* SET_PARAMS: a new lent endog is borrowed; exog stays the old borrow.
+     * Lane sfix-meta: on an UNFITTED lent state. Since W2-CORE decision (r) (core/member_host_params.mojo
+     * `member_host_set_params`) a fitted state keeps its fit across set_params, as scikit-learn's does, by carrying
+     * its blocks into the new state; a member with no fitted-state import (MixedLM) is refused in words and left as
+     * it was. That refusal is checked on the fitted `ls`; the borrow is checked on a fresh lent state, then fitted */
     double endog2[LT_N], exog2[LT_N * LT_P], groups2[LT_N];
     lt_data(LT_N, endog2, exog2, groups2, 1.0);
     const char *sk[1] = {"endog"};
@@ -205,17 +210,28 @@ static void smoke_lent_mixed(void) {
     double snum[1] = {0.0};
     int64_t sint[1] = {LT_N};
     const double *stup[1] = {endog2};
-    OK(mojolearn_estimator_set_params(ls, 1, sk, skinds, snum, sint, NULL, stup, NULL));
+    REFUSED(mojolearn_estimator_set_params(ls, 1, sk, skinds, snum, sint, NULL, stup, NULL),
+            "set_params of a fitted MixedLM");
+    CHECK(strstr(last_error(), "cannot carry its fit into the new parameters") != NULL,
+          "lent: set_params of a fitted MixedLM words: %s", last_error());
     at = lt_param(ls, "endog", &kind, &cols, &count);
-    CHECK(at == (int64_t)(intptr_t)endog2, "lent: after set_params endog answers %lld, not the new address",
-          (long long)at);
-    at = lt_param(ls, "exog", &kind, &cols, &count);
-    CHECK(at == (int64_t)(intptr_t)exog, "lent: after set_params(endog) exog answers %lld, not the old address",
-          (long long)at);
-    OK(lt_fit(lf, ls));
-    double fe_s[8];
-    if (lt_attr("MixedLM", ls, "fe_params", fe_s, 8) == LT_P)
-        CHECK(fe_s[0] != fe_l[0], "lent: a fit after set_params(endog + 1) kept the old intercept");
+    CHECK(at == (int64_t)(intptr_t)endog, "lent: a refused set_params changed endog to %lld", (long long)at);
+    int64_t uf = -1, us = 0;
+    OK(lt_mixed(LT_N, endog, exog, groups, 1, &uf, &us));
+    if (us != 0) {
+        OK(mojolearn_estimator_set_params(us, 1, sk, skinds, snum, sint, NULL, stup, NULL));
+        at = lt_param(us, "endog", &kind, &cols, &count);
+        CHECK(at == (int64_t)(intptr_t)endog2, "lent: after set_params endog answers %lld, not the new address",
+              (long long)at);
+        at = lt_param(us, "exog", &kind, &cols, &count);
+        CHECK(at == (int64_t)(intptr_t)exog, "lent: after set_params(endog) exog answers %lld, not the old address",
+              (long long)at);
+        OK(lt_fit(uf, us));
+        double fe_s[8];
+        CHECK(lt_attr("MixedLM", us, "fe_params", fe_s, 8) == LT_P && fe_s[0] != fe_l[0],
+              "lent: a fit after set_params(endog + 1) kept the old intercept");
+        OK(mojolearn_member_free(uf, us));
+    }
 
     /* MUTATES NOTHING */
     CHECK(memcmp(endog, keep_endog, sizeof endog) == 0 && memcmp(exog, keep_exog, sizeof exog) == 0

@@ -113,6 +113,7 @@ from core.member_notice_text import (
 from core.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
+    meta_nested_options_refused,
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
 )
@@ -120,7 +121,7 @@ from core.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_SEARCH,
     META_SEARCH_HEAD, META_BLOCK_NESTED, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     meta_plan_split, meta_plan_metric, meta_plan_metric_kernels, meta_plan_search_labels, meta_plan_refuse,
-    meta_state_plans,
+    meta_state_plans, meta_state_split_spec,
     # read, NOT handed over (audit p3-e1c SHARED NEED A1 in core/ensemble_member.mojo): the C library renders a
     # state's warnings at every mojolearn_estimator_notice call (count, then each index)
     meta_state_notices_read, meta_state_search_failures_read,
@@ -307,6 +308,25 @@ def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[Schem
     # the clone's owned entries now belong to the plan's entry (`meta_admit_plan` adopted them); the caller's list
     # keeps the clone for its fit-stage record only
     base.owned = List[Int]()
+    # THE SPLITTER CV READ AT CONSTRUCTION (lane sfix-meta, smoke p3search:321-329): a cv given as a SPLIT state
+    # handle is read once here into the plan entry (NEW copies it into the state), so a fit after the caller freed
+    # the handle (spec 3.3: the caller may free a nested handle at once) uses this spec, as a Stacking's /
+    # CalibratedClassifierCV's construction spec stays (core/meta_admit_vote.mojo `meta_vote_renew`); while the handle
+    # lives each fit reads it again (`meta_search_renew`). The fit, not the construction, refuses a handle that is no
+    # splitter (the Python search reads its cv at fit): a refusal here is left for the fit to raise in its words.
+    var cv = _value(e, keys, values, "cv")
+    if cv.kind == SCHEMA_VALUE_ESTIMATOR:
+        var spec = MselSplitSpec()
+        try:
+            spec = split_spec_of_handle(Int(cv.integer))
+        except:
+            spec = MselSplitSpec()
+        if spec.kind != MSEL_SPEC_NONE:
+            try:
+                meta_plan_split(meta_admit_handle(plan), spec)
+            except error:
+                meta_admit_release(plan)
+                raise error^
     nested.append(base^)
     return plan^
 
@@ -991,7 +1011,9 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     them), its family union and kind-exact mask (core/meta_admit.mojo `meta_nested_of_plan`). Fit- or call-stage
     options and lent arrays are refused as for a nested handle."""
     var packed = schema_words_staged_on(ne, keys, values)
-    if len(packed.fit_words) > 0 or packed.fit_flags != 0 or len(packed.call_words) > 0:
+    # one body with a nested handle's test (lane sfix-meta: a tree candidate's zero option words and schema fit
+    # flags are no options; `len(fit_words) > 0 or fit_flags != 0` refused every tree base of a search)
+    if meta_nested_options_refused(ne.family, packed.fit_words, packed.fit_flags, packed.call_words, 0):
         raise Error(String(META_NESTED_OPTIONS) + ne.name)
     if len(packed.aux) > 0:
         raise Error(String(META_NESTED_AUX) + ne.name)
@@ -1215,7 +1237,19 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
         meta_admit_folds(record, fold_train, fold_test)
         folds = len(fold_test)
     elif settings.splitter != 0:
-        spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
+        # read again while the handle lives (a random_state=None splitter draws a fresh seed per fit, as Python reads
+        # its cv object at every fit); a handle freed after construction keeps the spec the state holds (the
+        # construction's, `meta_admit_search`, or the last fit's, `_renew_with`): lane sfix-meta, smoke
+        # p3search:321-329 ("state ... is not a live member state" after the documented free)
+        var live = True
+        try:
+            _ = member_state_find(settings.splitter)
+        except:
+            live = False
+        if not live:
+            spec = meta_state_split_spec(entry[].state)
+        if live or spec.kind == MSEL_SPEC_NONE:
+            spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
         meta_admit_groups(fit_keys, fit_values, spec, rows, fit)
     # THE CANDIDATES (:4902-4973), in candidate order; a refused one under a numeric error_score is a refusal row
     var n_labels = labels.count if classifier else 0

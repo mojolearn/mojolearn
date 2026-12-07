@@ -55,8 +55,8 @@ def test_cpu_arima_fits_and_forecasts():
 def test_cpu_autoarima_searches_fits_and_forecasts():
     y = series()
     model = AutoARIMA(y, device="cpu")
-    # The CPU ARIMA covers p, q, P and Q of at most 1 and d + D of at most 1 (arima/host/arima_oracle.mojo,
-    # 422a1b9e5b); every candidate here is one both devices fit.
+    # The CPU ARIMA covers d + D of at most 1 (arima/host/arima_oracle.mojo; p, q, P and Q above 1 are served since
+    # lane sfix-ts, 2026-12-06); every candidate here is one both devices fit.
     model.search(d=range(2), D=range(1), p=range(1, 2), q=range(2), P=range(1), Q=range(1))
     model.fit()
     assert np.asarray(model.forecast(4)).shape[-1] == 4

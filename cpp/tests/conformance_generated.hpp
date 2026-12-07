@@ -40,7 +40,7 @@ inline constexpr double fixture_3_x[] = {-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.7
 inline constexpr double fixture_3_y[] = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
 inline constexpr std::int32_t fixture_3_y_codes[] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
 inline constexpr double fixture_4_x[] = {4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0};
-inline constexpr double fixture_4_y[] = {1.0, 2.0, 3.0};
+inline constexpr double fixture_4_y[] = {0.0, 0.0, 1.0};
 inline constexpr std::int32_t fixture_4_y_codes[] = {0, 0, 1};
 inline constexpr double fixture_5_x[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
 inline constexpr double fixture_5_y[] = {10.0, 11.25, 10.5, 9.75, 11.0, 11.5, 10.25, 9.5, 10.75, 11.25, 10.0, 10.75};
@@ -352,21 +352,21 @@ inline std::vector<Case> cases() {
                        mojolearn::Keywords{}});
     out.push_back(Case{"CrostonClassic", &fixtures[5], mojolearn::Keywords{},
                        true, "numeric_mode", mojolearn::Value(true), "construct", "ValueError: numeric_mode must be fast, identical or None",
-                       "TypeError: CrostonClassic.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
+                       "TypeError: _Croston.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
                        Served::absent, Served::absent,
                        false, ColumnCase{nullptr, nullptr, nullptr, nullptr}, ColumnCase{nullptr, nullptr, nullptr, nullptr},
                        true, ColumnCase{"numeric_mode", "construct", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::y_only, false, false,
                        mojolearn::Keywords{}});
     out.push_back(Case{"CrostonOptimized", &fixtures[5], mojolearn::Keywords{},
                        true, "numeric_mode", mojolearn::Value(true), "construct", "ValueError: numeric_mode must be fast, identical or None",
-                       "TypeError: CrostonOptimized.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
+                       "TypeError: _Croston.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
                        Served::absent, Served::absent,
                        false, ColumnCase{nullptr, nullptr, nullptr, nullptr}, ColumnCase{nullptr, nullptr, nullptr, nullptr},
                        true, ColumnCase{"numeric_mode", "construct", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::y_only, false, false,
                        mojolearn::Keywords{}});
     out.push_back(Case{"CrostonSBA", &fixtures[5], mojolearn::Keywords{},
                        true, "numeric_mode", mojolearn::Value(true), "construct", "ValueError: numeric_mode must be fast, identical or None",
-                       "TypeError: CrostonSBA.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
+                       "TypeError: _Croston.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
                        Served::absent, Served::absent,
                        false, ColumnCase{nullptr, nullptr, nullptr, nullptr}, ColumnCase{nullptr, nullptr, nullptr, nullptr},
                        true, ColumnCase{"numeric_mode", "construct", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::y_only, false, false,

@@ -112,6 +112,7 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -456,6 +457,16 @@ def _pelt_import(slot: _Slot, call: _Call) raises:
         slot[].n = call[].x.rows
         slot[].d = call[].x.cols
         slot[].breakpoints = List[Int64]()
+    elif call[].block == SIGNAL_BLOCK_BREAKPOINTS and (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        # the breakpoints of the last predict (1 x count int64; empty before a predict), kept as [count, values...]
+        if not call[].x.dense_host(MEMBER_I64):
+            raise Error("member ABI: the Pelt breakpoints block is dense host int64")
+        var points = call[].x.rows * call[].x.cols
+        var kept = List[Int64]()
+        if points > 0:
+            kept = List[Int64](length=points + 1, fill=Int64(points))
+            unsafe_memcpy(dest=kept.unsafe_ptr() + 1, src=_I64P(unsafe_from_address=call[].x.data), count=points)
+        slot[].breakpoints = kept^
     elif (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a Pelt member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
@@ -754,7 +765,13 @@ def _export(slot: _Slot, call: _Call) raises:
         else:
             block = SIGNAL_BLOCK_BREAKPOINTS if slot[].kind == SIGNAL_KIND_PELT else MEMBER_BLOCK_SCALARS
     if slot[].kind == SIGNAL_KIND_PELT:
-        _pelt_export(slot, call, block)
+        if ((call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and block == SIGNAL_BLOCK_BREAKPOINTS
+                and len(slot[].breakpoints) < 1):
+            # the save walk of a Pelt that is fitted but has not predicted: an empty breakpoints block (1 x 0), so
+            # the state can be saved and restored; a request for the block BY NAME is still refused until predict
+            call[].dst = MemberMatrix(Int(slot[].samples.unsafe_ptr()), 1, 0, MEMBER_I64)
+        else:
+            _pelt_export(slot, call, block)
     else:
         _wp_export(slot, call, block)
     call[].block = block

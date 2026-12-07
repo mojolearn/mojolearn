@@ -67,7 +67,11 @@
 #include <sys/stat.h>
 
 #include "mex.h"
+/* MATLAB's matrix.h is the C Matrix API; Octave's file of that name is a C++ header (its mex.h declares the whole
+   C API), so it is not included there. octave_mex_h is Octave's own include guard. */
+#if !defined(octave_mex_h)
 #include "matrix.h"
+#endif
 
 #include "mojolearn_core.h"
 

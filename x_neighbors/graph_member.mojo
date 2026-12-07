@@ -54,8 +54,9 @@ BLOCKS: the inner kind's, by name or index, unchanged (core/xneighbors_member.mo
 quality_, n_levels_ or n_iterations_] (float64); PAGA 64 .. 66 connectivities_ (indptr, indices int32, data float32),
 67 .. 69 connectivities_tree_, 70 group_sizes_ (int32 1 x n_groups); PhenoGraph 64 labels_, 65 .. 67 graph_ (indptr,
 indices int32, data float32), 68 [n_communities_, Q_, n_iterations_] (float64). A view is valid until this state's next
-fit, import or free. IMPORT: PageRank, Louvain and Leiden (the inner kinds that import); PAGA and PhenoGraph refuse it
-in the member ABI's words, as their inner kinds do.
+fit, import or free. IMPORT: every kind, into its inner state (the inner PAGA and PhenoGraph kinds import since lane
+META-SAVE, e0e3871ac5, core/xneighbors_member.mojo `_pa_import` / `_ph_import`; lane sfix-geo: this member still
+refused them, so the C restore walk of PAGA and PhenoGraph failed).
 
 LIFETIME: a fit reads the caller's graph, y and the NEW words only during the call (the inner kinds keep no fit buffer:
 no MEMBER_BORROWS_FIT); the inner state owns every fitted word.
@@ -134,6 +135,8 @@ comptime GRAPH_PR_S_GIVEN = 10
 comptime _XN_PR_WORDS = 14
 comptime _XN_LV_WORDS = 11
 comptime _XN_LD_WORDS = 12
+comptime _XN_PA_WORDS = 7
+comptime _XN_PH_WORDS = 16
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -768,15 +771,15 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
-    """A block copied into the inner state (PageRank, Louvain, Leiden: the inner kinds that import); a state never
-    fitted gets its inner state first (NEW from the kind and zero words: an import replaces every fitted word).
-    PAGA and PhenoGraph refuse it in the member ABI's words, as their inner kinds."""
+    """A block copied into the inner state (every inner kind imports: PageRank, Louvain, Leiden, and PAGA / PhenoGraph
+    since lane META-SAVE); a state never fitted gets its inner state first (NEW from the kind and zero words: an
+    import replaces every fitted word). Once per block."""
     var kind = slot[].kind
-    if kind == GRAPH_KIND_PAGA or kind == GRAPH_KIND_PHENOGRAPH:
-        member_unsupported(graph_kind_name(kind), MEMBER_OP_IMPORT)
     if slot[].inner == 0:
         var count = _XN_PR_WORDS if kind == GRAPH_KIND_PAGERANK else (
-            _XN_LV_WORDS if kind == GRAPH_KIND_LOUVAIN else _XN_LD_WORDS)
+            _XN_LV_WORDS if kind == GRAPH_KIND_LOUVAIN else (
+            _XN_LD_WORDS if kind == GRAPH_KIND_LEIDEN else (
+            _XN_PA_WORDS if kind == GRAPH_KIND_PAGA else _XN_PH_WORDS)))
         var words = List[Float64](length=count, fill=0.0)
         words[0] = Float64(_xn_kind(kind))
         var made = MemberCall(call[].route)
@@ -794,9 +797,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _capabilities(kind: Int) -> Int:
-    """The inner kind's mask (core/xneighbors_member.mojo `_capabilities`); state 0: the family's union."""
-    if kind == GRAPH_KIND_PAGA or kind == GRAPH_KIND_PHENOGRAPH:
-        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT
+    """The inner kind's mask (core/xneighbors_member.mojo `_capabilities`: every graph kind imports); state 0: the
+    family's union."""
+    _ = kind
     return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
 
 

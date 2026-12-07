@@ -174,12 +174,34 @@ static void p3geo_variogram_case(void) {
                                           (int64_t)sizeof params, -1, &r, &c, &t), "an unfitted model's parameters");
     EXPECT_TEXT("AttributeError: 'VariogramModel' object has no attribute 'variogram_model_parameters_'");
     OK(mojolearn_member_free(family, state));
-    /* an unknown model (geostat/door_run.mojo:123) */
+    /* an unknown model (geostat/door_run.mojo:123). Python's constructor stores it and reads it at fit and at an
+     * unfitted variogram / covariance (bindings/geostat_door.mojo:353, :387): the schema checks it at those stages
+     * (core/schema/geostat.json model "stage": "fit", "also_stage": "unfitted_call"; audit-p3-n-geo S-A), so the
+     * construction is served and the calls are refused (lane sfix-geo: this check still expected a refused NEW, the
+     * contract before S-A) */
     p3geo_named bad = {0};
     p3geo_text(&bad, "model", "bogus");
-    REFUSED(p3geo_new(MOJOLEARN_EST_VARIOGRAMMODEL, &bad, &family, &state), "an unknown model");
-    EXPECT_TEXT("ValueError: VariogramModel: unknown variogram_model 'bogus'; use 'spherical', 'exponential', "
-                "'gaussian', 'matern' or 'nugget'");
+    state = 0;
+    OK(p3geo_new(MOJOLEARN_EST_VARIOGRAMMODEL, &bad, &family, &state));
+    if (state != 0) {
+        REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, h, 20, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                                      NULL, 0, MOJOLEARN_DTYPE_F32, got, 20, 1, MOJOLEARN_DTYPE_F32, 0, NULL),
+                "an unknown model's unfitted variogram");
+        EXPECT_TEXT("ValueError: VariogramModel: unknown variogram_model 'bogus'; use 'spherical', 'exponential', "
+                    "'gaussian', 'matern' or 'nugget'");
+        float lags[4] = {1.0f, 2.0f, 3.0f, 4.0f};
+        float sv[4] = {0.5f, 0.8f, 0.9f, 0.95f};
+        REFUSED(mojolearn_member_fit(family, state, lags, 4, 1, MOJOLEARN_DTYPE_F32, sv, 4, 1, MOJOLEARN_DTYPE_F32, NULL,
+                                     0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
+                "an unknown model's fit");
+        /* Python's fit says "VariogramModel.fit: unknown variogram_model ..." (geo_model_fit's who); the schema hook
+         * (geostat/geostat_schema.mojo geo_model_hook) knows no stage and says "VariogramModel: ...": the words after
+         * the name are checked (audit-p3-n-geo's recorded remaining difference) */
+        CHECK(strstr(last_error(), "unknown variogram_model 'bogus'; use 'spherical', 'exponential', 'gaussian', "
+                                   "'matern' or 'nugget'") != NULL,
+              "an unknown model's fit refusal: %s", last_error());
+        OK(mojolearn_member_free(family, state));
+    }
 }
 
 /* the class docstring's example (bindings/mojolearn/geostat.py:178): exponential, four lags */

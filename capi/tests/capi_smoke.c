@@ -1261,6 +1261,26 @@ static case_fit case_fit_of(const mojolearn_conformance_case *k) {
         c.y_rows = 1;
         c.y_cols = f->rows;
     }
+    /* lane SFIX-TS: a fit whose inputs name no data at all (schema "inputs": [], NO_X without X or y: VAR, STL,
+       ExponentialSmoothing, AutoARIMA, GEE, MixedLM, MixedGLM, UnobservedComponents) takes its arrays from the
+       constructor (the case's conformance_construct, lent by the core at every FIT); the member refuses data given
+       to it in Python's words ("VAR.fit() takes no data: endog is the constructor's"), so the case passes none */
+    if ((inputs & MOJOLEARN_INPUT_NO_X) && !(inputs & (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES))) {
+        c.x = NULL;
+        c.x_rows = 0;
+        c.x_cols = 0;
+        c.y = NULL;
+        c.y_rows = 0;
+        c.y_cols = 0;
+    }
+    /* lane SFIX-TS: a forecaster that takes its times beside the series (ProphetForecaster "X:given[o]",
+       "y:F32[s,o]"; fixture series_times) reads y SERIES-MAJOR (one series of `rows` observations, 1 x rows) and X
+       as the rows' times: rows x 1 y gave the member one observation against rows times ("y and t lengths differ") */
+    if ((inputs & MOJOLEARN_INPUT_X) && (inputs & MOJOLEARN_INPUT_Y) && !(inputs & MOJOLEARN_INPUT_Y_CODES) &&
+        !strcmp(f->name, "series_times")) {
+        c.y_rows = 1;
+        c.y_cols = f->rows;
+    }
 #ifdef MOJOLEARN_CONFORMANCE_FIT_Y_PAIRS
     if (k->fit_form == MOJOLEARN_CONFORMANCE_FIT_Y_COLUMN) {
         /* no X; y the fixture's float y, one value per row (rows x 1: KaplanMeierFitter's durations) */
@@ -1751,6 +1771,16 @@ static void restore_one(const mojolearn_conformance_case *k) {
                est, refused0);
     int64_t rf = -1, restored = 0;
     OK(case_new(k, &v, &rf, &restored));
+    /* lane SFIX-TS: a kind whose member declares no fitted-state import (MOJOLEARN_CAN_IMPORT clear in its state's
+       capabilities: the FORECAST_X family, AutoARIMA and ProphetForecaster, owed to lane S1's save / load,
+       C_LIBRARY_PASS3_SPEC.md 6; WaveletPacket) cannot be restored: its import must be REFUSED (the declaration
+       holds), and the round trip is skipped in those words; a kind that declares import is restored and compared */
+    int64_t caps = 0;
+    OK(mojolearn_member_capabilities(family, state, &caps, NULL, NULL));
+    int importable = (caps & MOJOLEARN_CAN_IMPORT) != 0;
+    int64_t import_refused = 0;
+    char import_words[256];
+    import_words[0] = '\0';
     for (int64_t i = 0; restored && i < count && i < RESTORE_MAX_BLOCKS; i++) {
         OK(mojolearn_member_export(family, state, i, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &br, &bc, &bt, &name, NULL));
         int64_t bytes = restore_bytes(br, bc, bt);
@@ -1758,9 +1788,23 @@ static void restore_one(const mojolearn_conformance_case *k) {
         OK(mojolearn_member_export(family, state, i, MOJOLEARN_BLOCK_BY_INDEX, block, bytes, &br, &bc, &bt, &name, NULL));
         int64_t ri = mojolearn_member_import(rf, restored, name, i == count - 1 ? MOJOLEARN_IMPORT_DONE : 0, block, br,
                                              bc, bt, i == count - 1 ? fit.classes : 0);
-        CHECK(ri == 0, "%s restore: import of block %lld (name %lld): %s", est, (long long)i, (long long)name,
-              last_error());
+        if (importable) {
+            CHECK(ri == 0, "%s restore: import of block %lld (name %lld): %s", est, (long long)i, (long long)name,
+                  last_error());
+        } else if (ri != 0) {
+            if (import_refused++ == 0) snprintf(import_words, sizeof import_words, "%s", last_error());
+        }
         free(block);
+    }
+    if (restored && !importable) {
+        CHECK(import_refused > 0, "%s restore: the member declares no import (MOJOLEARN_CAN_IMPORT clear) and imported "
+              "every one of its %lld blocks", est, (long long)count);
+        printf("capi_smoke: SKIP restore %s: its member declares no fitted-state import; refused: %.160s\n", est,
+               import_words);
+        OK(mojolearn_member_free(rf, restored));
+        free(before);
+        OK(mojolearn_member_free(family, state));
+        return;
     }
     if (restored) {
         int64_t f1 = -2, o1 = -2, c1 = -2;

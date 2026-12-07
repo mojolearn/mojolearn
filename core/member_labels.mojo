@@ -302,7 +302,9 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
         var strides: List[Int] = [8 if code == 1 else 4]
         var refusal = label_float_target_refusal(address, code == 1, shape, strides)
         if refusal == LABELS_FLOAT_NONFINITE:
-            raise Error(admitted_finite_wording(est, "y"))
+            # decision (n) (lane W2-CORE's sweep, core/member_host_surface.mojo `_value_error_finite`): a core refusal
+            # names Python's exception class; this label path was missed (lane sfix-geo: capi_smoke.c:939)
+            raise Error("ValueError: " + admitted_finite_wording(est, "y"))
         if refusal == LABELS_FLOAT_CONTINUOUS and numbers != MEMBER_LABELS_ANY_FINITE:
             raise Error(LABELS_CONTINUOUS_WORDS)
     codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code: no fill pass
