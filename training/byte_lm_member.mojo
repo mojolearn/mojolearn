@@ -1154,7 +1154,7 @@ def _library_keys(mut c: LmTrainerCell) raises:
     var name = path
     var slash = path.rfind("/")
     if slash >= 0:
-        name = String(path[slash + 1:])
+        name = String(path[byte=slash + 1 : path.byte_length()])
     var inventory_keys: List[String] = [name]
     var inventory_values: List[String] = [_json_text_value(digest)]
     c.library = [_json_text_value(path), _json_text_value(digest),
