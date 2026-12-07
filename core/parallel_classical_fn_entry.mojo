@@ -230,10 +230,13 @@ def _param(entry: MemberStatePtr, key: String) -> SchemaValue:
             return record.values[k].copy()
     if not record.named():
         return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    ref e = schema_estimator_ref(record.index)[]
-    for j in range(len(e.params)):  # small-loop(the estimator's parameters)
-        if e.params[j].name == key:
-            return e.params[j].default_value.copy()
+    try:
+        ref e = schema_estimator_ref(record.index)[]
+        for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+            if e.params[j].name == key:
+                return e.params[j].default_value.copy()
+    except:
+        pass  # an index outside the table: no default (as core/parallel_member.mojo `_param`)
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
