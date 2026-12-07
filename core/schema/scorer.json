@@ -6,7 +6,7 @@
   "estimators": [
     {
       "name": "make_scorer",
-      "conformance_verify": {"make": [{"estimator": "Ridge"}, {"construct": {"score_func": "mean_absolute_error", "greater_is_better": false}}], "estimator": "GridSearchCV", "construct": {"cv": 3}, "refs": {"estimator": 0, "scoring": 1}, "grid": [{"key": "alpha", "values": [0.1, 1.0, 10.0]}], "call": {"method": "predict"}},
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}, {"construct": {"score_func": "accuracy_score"}}], "estimator": "GridSearchCV", "construct": {"cv": 3}, "refs": {"estimator": 0, "scoring": 1}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0]}], "call": {"method": "predict"}},
       "kind": 24,
       "role": "spec",
       "python": "bindings/mojolearn/model_selection.py",

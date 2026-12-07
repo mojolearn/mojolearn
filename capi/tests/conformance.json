@@ -3849,7 +3849,7 @@
         ],
         "makes": [
           {
-            "estimator": "Ridge",
+            "estimator": "LogisticRegression",
             "construct": [],
             "refs": []
           }
@@ -3857,20 +3857,20 @@
         "grid": [
           {
             "dict": 0,
-            "key": "alpha",
+            "key": "C",
             "values": [
               {
-                "param": "alpha",
+                "param": "C",
                 "kind": "float",
                 "value": 0.1
               },
               {
-                "param": "alpha",
+                "param": "C",
                 "kind": "float",
                 "value": 1.0
               },
               {
-                "param": "alpha",
+                "param": "C",
                 "kind": "float",
                 "value": 10.0
               }
@@ -3925,7 +3925,7 @@
         ],
         "makes": [
           {
-            "estimator": "Ridge",
+            "estimator": "LogisticRegression",
             "construct": [],
             "refs": []
           }
@@ -3933,20 +3933,20 @@
         "grid": [
           {
             "dict": 0,
-            "key": "alpha",
+            "key": "C",
             "values": [
               {
-                "param": "alpha",
+                "param": "C",
                 "kind": "float",
                 "value": 0.1
               },
               {
-                "param": "alpha",
+                "param": "C",
                 "kind": "float",
                 "value": 1.0
               },
               {
-                "param": "alpha",
+                "param": "C",
                 "kind": "float",
                 "value": 10.0
               }
@@ -6179,19 +6179,13 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [
-          {
-            "param": "alpha",
-            "kind": "float",
-            "value": 0.1
-          }
-        ],
+        "construct": [],
         "refs": [
           {
             "param": "kernel",
             "list": false,
             "makes": [
-              0
+              2
             ],
             "names": []
           }
@@ -6207,6 +6201,39 @@
               }
             ],
             "refs": []
+          },
+          {
+            "estimator": "WhiteKernel",
+            "construct": [
+              {
+                "param": "noise_level",
+                "kind": "float",
+                "value": 0.5
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "Sum",
+            "construct": [],
+            "refs": [
+              {
+                "param": "k1",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              },
+              {
+                "param": "k2",
+                "list": false,
+                "makes": [
+                  1
+                ],
+                "names": []
+              }
+            ]
           }
         ],
         "grid": [],
@@ -6354,19 +6381,13 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [
-          {
-            "param": "alpha",
-            "kind": "float",
-            "value": 0.1
-          }
-        ],
+        "construct": [],
         "refs": [
           {
             "param": "kernel",
             "list": false,
             "makes": [
-              0
+              2
             ],
             "names": []
           }
@@ -6382,6 +6403,39 @@
               }
             ],
             "refs": []
+          },
+          {
+            "estimator": "WhiteKernel",
+            "construct": [
+              {
+                "param": "noise_level",
+                "kind": "float",
+                "value": 0.5
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "Sum",
+            "construct": [],
+            "refs": [
+              {
+                "param": "k1",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              },
+              {
+                "param": "k2",
+                "list": false,
+                "makes": [
+                  1
+                ],
+                "names": []
+              }
+            ]
           }
         ],
         "grid": [],
@@ -6401,19 +6455,13 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [
-          {
-            "param": "alpha",
-            "kind": "float",
-            "value": 0.1
-          }
-        ],
+        "construct": [],
         "refs": [
           {
             "param": "kernel",
             "list": false,
             "makes": [
-              0
+              2
             ],
             "names": []
           }
@@ -6429,6 +6477,39 @@
               }
             ],
             "refs": []
+          },
+          {
+            "estimator": "WhiteKernel",
+            "construct": [
+              {
+                "param": "noise_level",
+                "kind": "float",
+                "value": 0.5
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "Sum",
+            "construct": [],
+            "refs": [
+              {
+                "param": "k1",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              },
+              {
+                "param": "k2",
+                "list": false,
+                "makes": [
+                  1
+                ],
+                "names": []
+              }
+            ]
           }
         ],
         "grid": [],
@@ -6521,13 +6602,7 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [
-          {
-            "param": "alpha",
-            "kind": "float",
-            "value": 0.1
-          }
-        ],
+        "construct": [],
         "refs": [
           {
             "param": "kernel",
@@ -14255,7 +14330,7 @@
         ],
         "makes": [
           {
-            "estimator": "Ridge",
+            "estimator": "LogisticRegression",
             "construct": [],
             "refs": []
           },
@@ -14265,12 +14340,7 @@
               {
                 "param": "score_func",
                 "kind": "str",
-                "value": "mean_absolute_error"
-              },
-              {
-                "param": "greater_is_better",
-                "kind": "bool",
-                "value": false
+                "value": "accuracy_score"
               }
             ],
             "refs": []
@@ -14279,20 +14349,20 @@
         "grid": [
           {
             "dict": 0,
-            "key": "alpha",
+            "key": "C",
             "values": [
               {
-                "param": "alpha",
+                "param": "C",
                 "kind": "float",
                 "value": 0.1
               },
               {
-                "param": "alpha",
+                "param": "C",
                 "kind": "float",
                 "value": 1.0
               },
               {
-                "param": "alpha",
+                "param": "C",
                 "kind": "float",
                 "value": 10.0
               }
