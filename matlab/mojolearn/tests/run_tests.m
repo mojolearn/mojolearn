@@ -157,8 +157,11 @@ check(strcmp(s.name, 'KMeans'), 'feval of mojolearn.internal.ml_schema_KMeans ga
 end
 
 function test_wrong_abi()
-expect_error(@() mojolearn.Model.gateway('check_abi', 10), 'C API version 10');
-mojolearn.Model.gateway('check_abi', 11);  % (this header's: no refusal)
+% the header's version is the generated one (ABI 12 since lane CORE-VERIFY; a literal 11 here was refused after the bump)
+c = mojolearn.internal.ml_generated();
+expect_error(@() mojolearn.Model.gateway('check_abi', c.abi_version - 1), ...
+             sprintf('C API version %d', c.abi_version - 1));
+mojolearn.Model.gateway('check_abi', c.abi_version);  % (this header's: no refusal)
 end
 
 function test_wrong_schema()
