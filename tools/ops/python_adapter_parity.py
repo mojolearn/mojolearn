@@ -1194,8 +1194,8 @@ def describe(rows, manifest, source, lanes):
                 # arrays, "python_pair" (lack-b2 W7) / an array's "python_tuple" (p1b2 W-TUPLE), is offered: the
                 # generated def takes it by that name and hands each item to its array)
                 new |= set(f.get("python_pair") or {})
-                new |= {a["python_tuple"]["param"] for a in f.get("arrays") or []
-                        if isinstance(a.get("python_tuple"), dict)}
+                new |= {a["python_tuple"]["param"] for a in list(f.get("arrays") or []) + list(f.get("params") or [])
+                        if isinstance(a.get("python_tuple"), dict)}  # (parity-classic W8: a param's too)
                 missing = [p for p in function_params(node) if p not in new and p not in ("self",)]
                 if missing:
                     lacks.append("arguments: %s" % ", ".join(missing))

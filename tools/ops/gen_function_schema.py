@@ -389,7 +389,9 @@ def check_function(gen, f):
                 isinstance(v, list) and len(v) == 2 and all(x in arrays for x in v) for v in pp.values()):
             gen.problem(where, "python_pair is {<Python argument>: [<lower array>, <upper array>]} (arrays of the "
                                "function)")
-    for a in f["arrays"] if isinstance(f.get("arrays"), list) else []:
+    # (parity-classic W8, lane parity: a param may be a tuple's item too: optimize.minimize's args_2)
+    for a in (f["arrays"] if isinstance(f.get("arrays"), list) else []) + (
+            f["params"] if isinstance(f.get("params"), list) else []):
         if isinstance(a, dict) and "python_tuple" in a:
             pt = a["python_tuple"]
             if not isinstance(pt, dict) or set(pt) != {"param", "item"} or not isinstance(pt.get("param"), str) \
@@ -1568,6 +1570,8 @@ def manifest_function(gen, f):
                 entry["json_text"] = True  # misc-b W4: the adapter lends json.dumps(value) (once, at the call)
             if by_name[name].get("lent_text"):
                 entry["lent_text"] = True  # lane integ2 (nn2b2 W2): an int beyond int64 is lent as its decimal text
+            if isinstance(by_name[name].get("python_tuple"), dict):
+                entry["python_tuple"] = dict(by_name[name]["python_tuple"])  # parity-classic W8 (lane parity)
             params.append(entry)
         signature.append({"name": name, "array": name in arrays, "keyword_only": keyword_only})
     for p in f["params"]:

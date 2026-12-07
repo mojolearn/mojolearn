@@ -2093,9 +2093,12 @@ def function_lines(f, def_name=None):
     for pname, pair in (f.get("python_pair") or {}).items():
         for k, n in enumerate(pair):
             folded[n] = (pname, k)
-    for a in f["arrays"]:
+    tuples = set()
+    for a in list(f["arrays"]) + list(f["params"]):
+        # (parity-classic W8, lane parity: a PARAM may be a tuple's item too: optimize.minimize's args_2)
         if isinstance(a.get("python_tuple"), dict):
             folded[a["name"]] = (a["python_tuple"]["param"], a["python_tuple"]["item"])
+            tuples.add(a["python_tuple"]["param"])
     if folded:
         seen, kept = set(), []
         for s in args:
@@ -2105,11 +2108,15 @@ def function_lines(f, def_name=None):
                 if pname in seen:
                     continue
                 seen.add(pname)
-                kept.append(pname + "=None" if "=" in s else pname)
+                # (a python_tuple argument defaults to Python's empty tuple, minimize(fun, x0, args=()))
+                kept.append((pname + ("=()" if pname in tuples else "=None")) if "=" in s else pname)
             else:
                 kept.append(s)
         args = kept
         arrays = [(n, "_item(%s, %d)" % folded[n]) if n in folded else (n, expr) for n, expr in arrays]
+        # a folded value: its item when the tuple holds it, else its default object (nothing sent)
+        values = [(n, "_item_or(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
+                  else (n, expr, dflt) for n, expr, dflt in values]
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
     order = [s["name"] for s in f["signature"] if not s["array"]]
@@ -2227,7 +2234,7 @@ def functions_py(manifest):
            "# placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).", REGEN, "#"]
     out += offer.header_lines(left, "#")
     out += ['"""The public functions of mojolearn_capi (generated from the Mojolearn core\'s function schema)."""', "",
-            "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401",
+            "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
             "from ._runtime import _digest_parts  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]

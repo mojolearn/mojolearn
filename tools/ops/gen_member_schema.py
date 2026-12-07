@@ -526,6 +526,9 @@ PARAM_KEYS = {
     # (manifest only; nn1 W7); a BYTES value (lm1: byte strings with NUL, SchemaParam.takes_bytes); a function's text
     # param an adapter json-encodes from a dict / list / bool (misc-b W4; manifest only)
     "path", "keyword_only", "bytes", "json_text",
+    # parity-classic W8 (lane parity; a function's param, manifest only): the item of a Python tuple argument
+    # (optimize.minimize's args: {"param": "args", "item": 2}), as an array's python_tuple
+    "python_tuple",
     # lane wire-gen2 (lack-a2 W10; manifest only): a FIT keyword whose value travels in the call's ARRAY BLOCK (A3.1b:
     # GradientBoosting's eval_set / group_id / pairs / pairs_weight / subgroup_id), never as a keyword value; a tuple
     # value's item count (eval_set's (X, y[, weight]) items under the repeated key)

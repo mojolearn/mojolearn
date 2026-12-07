@@ -4884,6 +4884,15 @@ def _item(value, k):
     return items[k] if k < len(items) else None
 
 
+def _item_or(value, k, default):
+    """Item k of a Python tuple argument whose items are C values (parity-classic W8: optimize.minimize's args), or
+    the value's default object when the tuple does not hold it (then nothing is sent). Selection, never computing."""
+    if value is None:
+        return default
+    items = tuple(value)
+    return items[k] if k < len(items) else default
+
+
 def _sparse_fields(result, name):
     """A "sparse" output (ABI 11): its CSR parts NAME.data / .indices / .indptr / .shape, each read once, as one
     SparseOutput (no SciPy: scipy.sparse.csr_matrix((data, indices, indptr), shape=shape) makes it one)."""
