@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A FIT'S KEYWORD ARRAYS (lane lack-a2, 2026-12-07; the brief's GradientBoosting `fit(eval_set, group_id, ...)`):
+the arrays a fit method takes BY NAME besides X, y and sample_weight, handed to the member in the MemberCall fields
+it already reads. The C caller gives them in the array block of mojolearn_member_call_named (`n_arrays`,
+`array_keys`, `arrays`, `ranks`, `shapes`, `array_dtypes`; the WIRE lane's capi change, lack-a2-RESULT.md WIRING W9),
+one entry per array, a TUPLE of arrays as its key repeated once per item in order (Python's `eval_set=(X_eval,
+y_eval, eval_group_id)`: three entries keyed "eval_set").
+
+  member_fit_arrays(record, keys, views, call, held)    each array checked and put into `call`, in Python's words;
+                                                         a cast or a coding lands in `held`, which the caller keeps
+                                                         alive until the member's FIT returns
+
+GradientBoosting (gbdt/gbdt_member.mojo, the booster kind) reads:
+  eval_set      (X_eval, y_eval) or, for a query-wise loss, (X_eval, y_eval, eval_group_id): `call.eval_x` (float32
+                rows x features, cast once from float64 / integers as X is), `call.eval_y` (float32 rows x 1),
+                `call.eval_groups` (the held-out rows' query ids); the tuple's length refused in the fit door's words
+                (bindings/trees_public_gbdt_fit_door.mojo `_eval_set`), by the loss
+  group_id      `call.groups`: int32 / int64 ids as given; TEXT ids coded once by their spelling (equal spellings,
+                equal ids: Python's `_group_id_key`), a split group refused here naming its text, as the door names
+                it; a float id refused in the door's words (`_group_key`: "... is unsuitable")
+  pairs         `call.pairs`: int32 / int64 pairs x 2 as given (the member checks them in the door's words)
+  pairs_weight  `call.pairs_weight`: float32 pairs x 1 (cast once from float64)
+  subgroup_id   refused in the door's words (no loss reads it)
+`eval_at` is a number keyword of the fit method (its option word 0; core/schema/gbdt.json), not an array.
+Every other class, or another key, is refused as Python refuses an unexpected keyword.
+
+Python-free. Cost: once per fit given arrays: one compare chain per array, the casts the door makes (once), one pass
+over TEXT ids (a hash of each spelling). A fit given none never calls this.
+"""
+from std.collections import Dict
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
+from core.member_schema_text import schema_repr_text, schema_float_repr
+from core.member_host_door import member_host_cast
+from core.archive_member_common import archive_enum_table
+
+#: the query-wise losses, whose held-out set carries its query ids (the door's `grouped`)
+comptime _GROUPED: StaticString = "QueryRMSE,PairLogit,YetiRank,lambdarank,rank_xendcg"
+
+
+struct FitArraysHeld(Movable):
+    """What a fit's keyword arrays needed converted (float32 casts, coded TEXT ids): owned here, read by the member
+    through `call`'s views during FIT; the caller names it again after FIT returns."""
+    var eval_x: List[Float32]
+    var eval_y: List[Float32]
+    var pairs_weight: List[Float32]
+    var groups: List[Int64]
+    var eval_groups: List[Int64]
+
+    def __init__(out self):
+        self.eval_x = List[Float32]()
+        self.eval_y = List[Float32]()
+        self.pairs_weight = List[Float32]()
+        self.groups = List[Int64]()
+        self.eval_groups = List[Int64]()
+
+
+def _loss_of(record: MemberSchemaRecord) raises -> String:
+    """The state's `loss` as text (its spelling for an int code; the schema default 'RMSE' when not given)."""
+    for k in range(len(record.keys)):  # small-loop(the named values of one state, once per fit given arrays)
+        if record.keys[k] != "loss":
+            continue
+        ref v = record.values[k]
+        if v.kind == SCHEMA_VALUE_TEXT:
+            return v.text.copy()
+        if v.kind == SCHEMA_VALUE_INT:
+            var names = List[String]()
+            var codes = List[Int]()
+            archive_enum_table(record.index, String("loss"), names, codes)
+            for c in range(len(names)):  # small-loop(the loss name table)
+                if codes[c] == Int(v.integer):
+                    return names[c].copy()
+    return String("RMSE")
+
+
+def _grouped(loss: String) -> Bool:
+    var names = String(_GROUPED).split(",")
+    for k in range(len(names)):  # small-loop(the five query-wise losses)
+        if String(names[k]) == loss:
+            return True
+    return False
+
+
+def _text_values(view: MemberMatrix) -> List[String]:
+    """The `rows` NUL-ended UTF-8 values of a TEXT view, in order (each copied once)."""
+    var count = view.rows * (view.cols if view.cols > 0 else 1)
+    var values = List[String](capacity=count)
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data)
+    var at = 0
+    for _ in range(count):  # small-loop(the ids of one keyword array, once per fit)
+        var stop = at
+        while src[stop] != 0:  # small-loop(the bytes of one id)
+            stop += 1
+        values.append(String(from_utf8=Span(ptr=src + at, length=stop - at)))
+        at = stop + 1
+    return values^
+
+
+def _ids(view: MemberMatrix, mut held: List[Int64]) raises -> MemberMatrix:
+    """A query-id array as the member reads it (`_group_sizes`: int32 / int64, rows x 1): integers as given (their
+    decimal spellings are equal exactly when they are); TEXT ids coded by spelling, a split group refused here naming
+    its text (the door's words); a float id refused as the door's `_group_key` refuses it."""
+    var dtype = view.dtype & 255
+    if not view.given():
+        return view
+    if dtype == MEMBER_I32 or dtype == MEMBER_I64:
+        return view
+    if dtype == MEMBER_F32 or dtype == MEMBER_F64:
+        var first = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data)[]) if (
+            dtype == MEMBER_F32) else MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)[]
+        raise Error("mojolearn: group_id[0] object (" + schema_float_repr(first) + ") is unsuitable "
+            + "(should be string or integral type)")
+    if dtype != SCHEMA_DTYPE_TEXT:
+        raise Error("TypeError: mojolearn core: a query id array is int32, int64 or TEXT, got dtype " + String(dtype))
+    var values = _text_values(view)
+    var codes = Dict[String, Int]()
+    var ended = List[Bool]()
+    held = List[Int64](capacity=len(values))
+    var last = -1
+    for i in range(len(values)):  # small-loop(the ids of one keyword array, once per fit)
+        var code = codes.get(values[i], -1)
+        if code < 0:
+            code = len(ended)
+            codes[values[i]] = code
+            ended.append(False)
+        elif code != last and ended[code]:
+            raise Error("mojolearn: group Ids are not consecutive: the rows of group " + schema_repr_text(values[i])
+                + " are split into more than one run (row " + String(i) + "); CatBoost requires every group's rows "
+                + "to be contiguous")
+        if last >= 0 and code != last:
+            ended[last] = True
+        last = code
+        held.append(Int64(code))
+    return MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_I64)
+
+
+def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
+                      mut call: MemberCall, mut held: FitArraysHeld) raises:
+    """The fit's keyword arrays `keys[i]` / `views[i]` into `call` (module note), refused in Python's words. Called
+    once per fit given arrays, after X, y and the weights are in `call`; `held` stays alive past the member's FIT."""
+    if len(keys) == 0:
+        return
+    var cls = record.name.copy()
+    if cls != "GradientBoosting":
+        raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[0] + "'")
+    var eval_items = List[Int]()
+    for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
+        ref key = keys[i]
+        if key == "eval_set":
+            eval_items.append(i)
+        elif key == "group_id":
+            call.groups = _ids(views[i], held.groups)
+        elif key == "pairs":
+            call.pairs = views[i]
+        elif key == "pairs_weight":
+            call.pairs_weight = member_host_cast(views[i], True, held.pairs_weight)
+        elif key == "subgroup_id":
+            raise Error("NotImplementedError: mojolearn: subgroup_id is read by no loss this implementation "
+                + "trains; the ranking losses that read CatBoost's subgroup ids are not implemented")
+        else:
+            raise Error("TypeError: GradientBoosting.fit() got an unexpected keyword argument '" + key + "'")
+    if len(eval_items) == 0:
+        return
+    var grouped = _grouped(_loss_of(record))
+    if grouped and len(eval_items) != 3:
+        raise Error("mojolearn: grouped validation needs eval_set=(X_eval, y_eval, eval_group_id)")
+    if not grouped and len(eval_items) != 2:
+        raise Error("mojolearn: eval_set must be (X_eval, y_eval)")
+    call.eval_x = member_host_cast(views[eval_items[0]], True, held.eval_x)
+    var y = views[eval_items[1]]
+    if y.given() and y.cols <= 0:
+        y.cols = 1
+    call.eval_y = member_host_cast(y, True, held.eval_y)
+    if grouped:
+        call.eval_groups = _ids(views[eval_items[2]], held.eval_groups)

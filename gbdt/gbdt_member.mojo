@@ -136,6 +136,7 @@ from core.member_fold_x import (
     member_fold_take_view, member_fold_store_ready,
 )
 from gbdt.trees_gbdt_run import gbdt_text_has_ctr
+from gbdt.targets.ranking_options import check_eval_at  # lane lack-a2: the fit keyword eval_at, the door's check
 from gbdt.trees_gbdt_fit_run import (
     gbdt_bias_of, gbdt_check_group_rows, _pair_end_range, gbdt_feature_freq_check, gbdt_weights_check,
     gbdt_ordered_rows_check, gbdt_ordered_target_check, gbdt_ordered_order,
@@ -1449,7 +1450,12 @@ def _group_sizes(call: _CallPtr, rows: Int) raises -> List[UInt32]:
     row): the run lengths of consecutive equal ids, a split group refused in
     the fit door's words (`group_runs_scan`, the door's own scan). Restored by
     nn-integrate: lane mf-left4 deleted it while the grouped fit still calls it."""
-    var view = call[].groups
+    return _id_sizes(call[].groups, rows)
+
+
+def _id_sizes(view: MemberMatrix, rows: Int) raises -> List[UInt32]:
+    """`_group_sizes` of one id view (the training rows' `call.groups`, or the held-out rows' `call.eval_groups`,
+    lane lack-a2: the door's `_group_sizes(items[2], xe.rows)`), the same scan and words."""
     if view.home == MEMBER_HOME_DEVICE or not (view.dense_host(MEMBER_I64) or view.dense_host(MEMBER_I32)):
         raise Error("TypeError: a Gbdt member reads the group ids as a dense host int32 or int64 view")
     var n = view.rows * view.cols
@@ -1917,6 +1923,27 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                 gbdt_push_int(words, Int(pair_words.unsafe_ptr()))
                 gbdt_push_int(words, len(pair_weights))
                 gbdt_push_int(words, Int(pair_weights.unsafe_ptr()))
+    # (lane lack-a2) eval_at and a GROUPED held-out set, the door's order and words (gbdt_fit_unpack :1588-1602):
+    # eval_at is the fit keyword's option word 0 (MEMBER_FIT_OPTIONS; 0 None: the schema refuses 0 as Python does), the
+    # held-out query ids `call.eval_groups` (core/member_fit_arrays.mojo). A fit with neither pays two tests.
+    var eval_at = 0
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
+        eval_at = Int(_F64P(unsafe_from_address=call[].params)[0])
+    if eval_at != 0:
+        if n_eval == 0 or not (config.loss == "lambdarank" or config.loss == "rank_xendcg"):
+            raise Error("eval_at requires a held-out lambdarank or rank_xendcg pool")
+        check_eval_at(eval_at)
+    var eval_sizes = List[UInt32]()
+    if call[].eval_groups.rows > 0:
+        if n_eval == 0:
+            raise Error("mojolearn: eval_group_id must name the query of each held-out row")
+        if not grouped:
+            raise Error("mojolearn: a grouped eval_set needs training group_id")
+        eval_sizes = _id_sizes(call[].eval_groups, n_eval)
+        if eval_at != 0:
+            gbdt_push_int(words, eval_at)
+        gbdt_push_int(words, Int(eval_sizes.unsafe_ptr()))
+        gbdt_push_int(words, len(eval_sizes))
     var options = gbdt_fit_options(config, rows)
     var rate = words.rate
     # The word lists move into the request by swap: moving the fields would leave
@@ -1941,6 +1968,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(codes)  # the classifier's float32 targets (or the column-major y) too
     _ = len(flags)
     _ = len(sizes)
+    _ = len(eval_sizes)  # (lane lack-a2) the held-out query sizes the fit read
     _ = len(eval_cm)  # the held-out X and targets the fit read
     _ = len(eval_targets)
     _ = len(pair_words)  # the pairs and their weights the fit read
