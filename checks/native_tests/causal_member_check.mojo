@@ -104,9 +104,12 @@ def _block_count(s: _State, block: Int) raises -> Int:
     return call.dst.rows * call.dst.cols
 
 
-def _treatment_options(t: List[Float64]) -> List[Float64]:
-    """A method keyword array at option words [0] count, [1] given, [2] columns, then its values."""
+def _treatment_options(t: List[Float64], fixed: Int = 3) -> List[Float64]:
+    """A method keyword array at option words [0] count, [1] given, [2] columns, `fixed` fixed words in all (the
+    meta-learners' fit has a fourth, inference's form, 0: None), then its values."""
     var o: List[Float64] = [Float64(len(t)), 1.0, 0.0]
+    while len(o) < fixed:  # small-loop(the method's other fixed option words)
+        o.append(0.0)
     for k in range(len(t)):  # small-loop(a few treatment values)
         o.append(t[k])
     return o^
@@ -223,7 +226,7 @@ def test_s_learner_coef_row() raises:
     var y = List[Float64]()
     var t = List[Float64]()
     _meta_xy(x, y, t)
-    _fit(s, x, 8, 1, y, _treatment_options(t))
+    _fit(s, x, 8, 1, y, _treatment_options(t, 4))
     var words = _block_count(s, 0)
     _free(s)
     require(words == 3, "SLearner models_coef_ holds " + String(words) + " words, one row of d + 2 = 3")
@@ -235,7 +238,7 @@ def test_t_learner_effect() raises:
     var y = List[Float64]()
     var t = List[Float64]()
     _meta_xy(x, y, t)
-    _fit(s, x, 8, 1, y, _treatment_options(t))
+    _fit(s, x, 8, 1, y, _treatment_options(t, 4))
     var sc = _scalars(s)
     var call = MemberCall(s.plan.route, s.state)
     call.x = MemberMatrix(Int(x.unsafe_ptr()), 8, 1, MEMBER_F32)
@@ -260,7 +263,7 @@ def test_x_learner_coef_rows() raises:
     var y = List[Float64]()
     var t = List[Float64]()
     _meta_xy(x, y, t)
-    _fit(s, x, 8, 1, y, _treatment_options(t))
+    _fit(s, x, 8, 1, y, _treatment_options(t, 4))
     var words = _block_count(s, 0)
     _free(s)
     require(words == 10, "XLearner models_coef_ holds " + String(words) + " words, five rows of d + 1 = 10")
