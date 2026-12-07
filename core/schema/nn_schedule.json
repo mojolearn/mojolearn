@@ -84,7 +84,7 @@
         {"name": "max_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Peak rate, as stored."},
         {"name": "total_steps", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Steps of the cycle."},
         {"name": "pct_start", "block": "SCALARS", "at": 7, "shape": "scalar", "dtype": "F64", "doc": "Fraction of the cycle spent rising."},
-        {"name": "anneal_strategy", "block": "FAMILY+8", "shape": "scalar", "dtype": "TEXT", "doc": "'cos' or 'linear'."},
+        {"name": "anneal_strategy", "block": "FAMILY+8", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "'cos' or 'linear'."},
         {"name": "div_factor", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Initial rate = max_lr / div_factor."},
         {"name": "final_div_factor", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "Final rate = initial / final_div_factor."},
         {"name": "three_phase", "block": "FAMILY+9", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "As given."},

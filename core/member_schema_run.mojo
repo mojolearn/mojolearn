@@ -424,8 +424,10 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         var row = a.index // view.cols
         var col = a.index % view.cols
         var word_at = first + (row * view.stride + col) * element
-        if a.none_negative and view.dtype == MEMBER_F64 and MutPointer[Float64, MutUntrackedOrigin](
-                unsafe_from_address=word_at)[] < 0.0:
+        if a.none_negative and ((view.dtype == MEMBER_F64 and MutPointer[Float64, MutUntrackedOrigin](
+                unsafe_from_address=word_at)[] < 0.0) or (view.dtype == MEMBER_I64 and MutPointer[
+                Int64, MutUntrackedOrigin](unsafe_from_address=word_at)[] < 0)):
+            # (lane integ2, nn2b2: an int64 word too, an optimizer's packed_ before its first step)
             # (lane lack-a3) Python's int-or-None: a negative word is None (a loaded GradientBoosting's best_iteration_
             # saved as -1); one Bool for every other read
             var none_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)

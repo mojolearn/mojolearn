@@ -624,6 +624,13 @@ def python_offered(manifest):
             if a.get("c_pending") and not a.get("self"):
                 left.append((name, a["name"], "C path: %s" % a["c_pending"]))
                 continue
+            if a.get("param") and a["name"] in params:
+                continue  # lane integ2 (nn2b2 W2): a parameter is an instance attribute already (get_params' value)
+            if a.get("list_of"):
+                # lane integ2 (nn2b2: Adafactor.state): one dict per parameter, built by the adapter from state_dict()
+                left.append((name, a["name"], "C path: one dict per %s: read it with state_dict()"
+                             % a["list_of"]["count_of"]))
+                continue
             try:
                 attribute_identifier(a["name"])
                 if a["name"] in RUNTIME_METHODS:
@@ -1395,7 +1402,10 @@ def class_lines(e):
         out.append("")
         for a in attrs:
             doc = doc_line(a.get("doc", ""))
-            if a.get("self"):
+            if "class_value" in a:
+                # lane integ2 (nn2b2 W2): the class's constant (a schedule's config kind), no C read
+                out.append("    %s = %r" % (a["name"], a["class_value"]))
+            elif a.get("self"):
                 # misc-b W5: the estimator itself (statsmodels' Results.model), no C read
                 out.append("    %s = _SelfAttribute(%r, %r)" % (a["name"], a["name"], doc))
             elif a.get("none"):

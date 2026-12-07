@@ -78,16 +78,16 @@
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate read at every step."},
-        {"name": "lr_", "block": "FAMILY+2", "shape": "scalar", "dtype": "F64", "none_negative": true, "doc": "The learning rate the last step used; None before a step."},
-        {"name": "total_norm_", "block": "FAMILY+3", "shape": "scalar", "dtype": "F64", "none_negative": true, "doc": "The pre-clip total norm of the last step; None without a clip."},
-        {"name": "clip_coef_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F64", "none_negative": true, "doc": "The clip coefficient of the last step; None without a clip."},
-        {"name": "packed_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "none_negative": true, "as": "BOOL", "doc": "Whether the last step packed the tensors into one flat buffer; None before a step."},
+        {"name": "lr_", "block": "FAMILY+2", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The learning rate the last step used; None before a step."},
+        {"name": "total_norm_", "block": "FAMILY+3", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The pre-clip total norm of the last step; None without a clip."},
+        {"name": "clip_coef_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The clip coefficient of the last step; None without a clip."},
+        {"name": "packed_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "at": 0, "none_negative": true, "as": "BOOL", "doc": "Whether the last step packed the tensors into one flat buffer; None before a step."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "True once the optimizer state lives on the device."},
         {"name": "n_total", "block": "FAMILY+7", "shape": "scalar", "dtype": "I64", "doc": "Floats in the parameter registry."},
         {"name": "exp_avg", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale)."},
         {"name": "exp_avg_sq", "block": "FAMILY+9", "shape": "[n]", "dtype": "F32", "doc": "Second moment, flat over all parameters."},
         {"name": "buf_initialized", "block": "FAMILY+11", "shape": "[j]", "dtype": "I32", "doc": "Per tensor: whether its momentum buffer was initialized."},
-        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "as": "ESTIMATOR", "doc": "The schedule given, or None."},
+        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule given, or None."},
         {"name": "momentum", "param": true, "doc": "As constructed."},
         {"name": "dampening", "param": true, "doc": "As constructed."},
         {"name": "weight_decay", "param": true, "doc": "As constructed."},
@@ -133,16 +133,16 @@
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate read at every step."},
-        {"name": "lr_", "block": "FAMILY+2", "shape": "scalar", "dtype": "F64", "none_negative": true, "doc": "The learning rate the last step used."},
-        {"name": "total_norm_", "block": "FAMILY+3", "shape": "scalar", "dtype": "F64", "none_negative": true, "doc": "The pre-clip total norm of the last step."},
-        {"name": "clip_coef_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F64", "none_negative": true, "doc": "The clip coefficient of the last step."},
-        {"name": "packed_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "none_negative": true, "as": "BOOL", "doc": "Whether the last step packed the tensors."},
+        {"name": "lr_", "block": "FAMILY+2", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The learning rate the last step used."},
+        {"name": "total_norm_", "block": "FAMILY+3", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The pre-clip total norm of the last step."},
+        {"name": "clip_coef_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The clip coefficient of the last step."},
+        {"name": "packed_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "at": 0, "none_negative": true, "as": "BOOL", "doc": "Whether the last step packed the tensors."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "True once the state lives on the device."},
         {"name": "n_total", "block": "FAMILY+7", "shape": "scalar", "dtype": "I64", "doc": "Floats in the registry."},
         {"name": "exp_avg", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "First moment."},
         {"name": "exp_avg_sq", "block": "FAMILY+9", "shape": "[n]", "dtype": "F32", "doc": "Second moment."},
         {"name": "buf_initialized", "block": "FAMILY+11", "shape": "[j]", "dtype": "I32", "doc": "Per-tensor init words."},
-        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "as": "ESTIMATOR", "doc": "The schedule given, or None."},
+        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule given, or None."},
         {"name": "betas", "param": true, "doc": "As constructed."},
         {"name": "eps", "param": true, "doc": "As constructed."},
         {"name": "weight_decay", "param": true, "doc": "As constructed."},
@@ -215,7 +215,7 @@
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "square_avg", "block": "FAMILY+9", "shape": "[n]", "dtype": "F32", "doc": "Running average of squared gradients."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers, synchronized from the device."},
-        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "as": "ESTIMATOR", "doc": "The schedule set, or None."},
+        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."},
         {"name": "n_total", "block": "FAMILY+7", "shape": "scalar", "dtype": "I64", "doc": "Floats over all parameters."}
       ]
     },
@@ -248,7 +248,7 @@
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "sum", "block": "FAMILY+9", "shape": "[n]", "dtype": "F32", "doc": "Accumulated squared gradients."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
-        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "as": "ESTIMATOR", "doc": "The schedule set, or None."}
+        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
       ]
     },
     {
@@ -278,7 +278,7 @@
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "exp_avg", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "Momentum buffer."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
-        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "as": "ESTIMATOR", "doc": "The schedule set, or None."}
+        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
       ]
     },
     {
@@ -320,7 +320,7 @@
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "state", "block": "FAMILY+8", "list": {"count_of": "params", "per_item": ["row_var|variance", "col_var"]}, "shape": "[k]", "dtype": "F32", "doc": "Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector."},
-        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "as": "ESTIMATOR", "doc": "The schedule set, or None."}
+        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
       ]
     },
     {
@@ -356,7 +356,7 @@
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "flags", "block": "FAMILY+13", "shape": "scalar", "dtype": "I64", "doc": "bit0 trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3 bias_correction, bit4 the global gradient-norm clip."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 2}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
-        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "as": "ESTIMATOR", "doc": "The schedule set, or None."}
+        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
       ]
     },
     {
@@ -386,7 +386,7 @@
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
-        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "as": "ESTIMATOR", "doc": "The schedule set, or None."}
+        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
       ]
     },
     {
@@ -418,7 +418,7 @@
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
-        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "as": "ESTIMATOR", "doc": "The schedule set, or None."}
+        {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
       ]
     },
     {

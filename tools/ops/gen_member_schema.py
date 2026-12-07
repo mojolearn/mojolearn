@@ -343,7 +343,10 @@ ATTR_SOURCE_NAMES = {"block": "SCHEMA_ATTR_BLOCK", "row": "SCHEMA_ATTR_BLOCK_ROW
 LIST_KEYS = {"count", "count_at", "step", "dtypes",
              # audit-p3-n-prophet X5 (W2-GEN): "cycle": true, item i's dtype is dtypes[i % len] (a dict's name, value
              # items); "dtypes" may then name "text" (SCHEMA_DTYPE_TEXT 5)
-             "cycle"}
+             "cycle",
+             # lane integ2 (nn2b2: Adafactor.state): one item per value of a construction param, each a dict of these
+             # names (manifest only; `attribute_words` makes it a C reader refusal naming state_dict)
+             "count_of", "per_item"}
 SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text",  # "labels": the fit's own label dtype (-1)
           # lane wire-gen (nn3 WIRING 4): an attribute answering an EXISTING state's C handle (a decode session's
@@ -595,7 +598,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # SchemaAttribute.state_blocks, GaussianProcessClassifier.estimators_), lack-b3 W-DICT (a float64
                   # block answered as a dict over these keys; manifest only), lack-b2 W9 (the adapters answer this
                   # integer value as their language's None; manifest only)
-                  "none_negative", "state_blocks", "dict_keys", "none_sentinel"}
+                  "none_negative", "state_blocks", "dict_keys", "none_sentinel",
+                  # lane integ2 (nn2b2 W2; manifest only, the C reader refuses naming get_params): the construction's
+                  # value of that name, the class's constant text
+                  "param", "class_value"}
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
 # ab450870a9. AGENTS.md "remove what a change made unnecessary".)
@@ -2755,7 +2761,9 @@ def check_attribute(e, a, where):
     if not a.get("doc"):
         problem(w, "no doc")
     sources = [k for k in ("block", "shape_query", "labels", "constant", "constant_text", "c_pending", "new_words",
-                           "mode_text", "fit_copied", "none", "result") if k in a]
+                           "mode_text", "fit_copied", "none", "result",
+                           # lane integ2 (nn2b2 W2): answered by the adapter from get_params / the class (manifest)
+                           "param", "class_value") if k in a]
     if len(sources) != 1:
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending / "
                    "new_words / mode_text / fit_copied / none / result (spec 0.9; the last five pass 3 waves 1-2 and "
@@ -3393,6 +3401,31 @@ def _block_number(text, abi):
 def attribute_words(a, abi):
     """(source, block, index, rank, dtype, extra) of a JSON attribute; extra: the C26 fields (as_dtype, negate,
     arg0, arg1, text, constant, zero_at). Raises SchemaError; `abi` None: check the forms only."""
+    if a.get("param") or "class_value" in a:
+        # lane integ2 (nn2b2 W2): an attribute Python answers from the construction (`"param": true`: get_params'
+        # value of that name) or from the class (`"class_value"`: a constant text); manifest only (the adapters answer
+        # it); the C reader refuses it naming get_params (SCHEMA_ATTR_PENDING)
+        if a.get("param") and (a["param"] is not True or "class_value" in a):
+            raise SchemaError("param takes true (no class_value beside it)")
+        if "class_value" in a and not isinstance(a["class_value"], str):
+            raise SchemaError("class_value is the text the class answers")
+        extra = {"as_dtype": -1, "negate": False, "arg0": 0, "arg1": 0, "constant": 0.0, "zero_at": -1,
+                 "when_at": -1, "when_in": [], "rank_at": -1, "rank_by": [],
+                 "text": ("NotImplementedError: mojolearn core C API: %s is %s: the adapter answers it" % (
+                     a.get("name"), "the construction's value (get_params)" if a.get("param")
+                     else "the class's constant %r" % a.get("class_value")))}
+        return ATTR_SOURCES["pending"], 0, 0, 0, -1, extra
+    if isinstance(a.get("list"), dict) and "count_of" in a["list"]:
+        # lane integ2 (nn2b2: Adafactor.state, one {row_var|variance, col_var} dict per parameter): a list counted by
+        # a construction value has no C reader form; manifest only, the C reader refuses it naming state_dict
+        spec = a["list"]
+        if not isinstance(spec.get("count_of"), str) or not isinstance(spec.get("per_item", []), list):
+            raise SchemaError("list {\"count_of\": <param>, \"per_item\": [names]}")
+        extra = {"as_dtype": -1, "negate": False, "arg0": 0, "arg1": 0, "constant": 0.0, "zero_at": -1,
+                 "when_at": -1, "when_in": [], "rank_at": -1, "rank_by": [],
+                 "text": ("NotImplementedError: mojolearn core C API: %s is one item per %s: read it with "
+                          "state_dict()" % (a.get("name"), spec["count_of"]))}
+        return ATTR_SOURCES["pending"], 0, 0, 1, -1, extra
     dtype_name = a.get("dtype")
     if dtype_name not in DTYPES:
         raise SchemaError("dtype %r (%s)" % (dtype_name, " ".join(DTYPES)))
@@ -4689,8 +4722,10 @@ def c_text(estimators, digest):
                    ("the fit's numeric labels (core/member_labels.mojo)" if a.get("labels") else
                     ("mojolearn_member_shape " + a["shape_query"]) if "shape_query" in a else
                     ("not served yet" if "c_pending" in a else
-                     ("mojolearn_estimator_result" if a.get("result") else "a constant"))))
-            out.append(" *   %-22s %s %s %s" % (a["name"], src, a["shape"], a["dtype"]))
+                     ("mojolearn_estimator_result" if a.get("result") else
+                      ("get_params (the adapter)" if a.get("param") else
+                       ("the class (the adapter)" if "class_value" in a else "a constant"))))))
+            out.append(" *   %-22s %s %s %s" % (a["name"], src, a.get("shape", "scalar"), a.get("dtype", "text")))
         out.append(" */")
         out.append("")
     out.append("#endif /* MOJOLEARN_ESTIMATORS_H */")
@@ -5339,7 +5374,16 @@ def manifest_estimators(estimators):
         if "admit" in e:
             entry["admit"] = True
         for a, w in zip(e["attributes"], e["_attributes"]):
-            attr = {"name": a["name"], "shape": a["shape"], "rank": w[3], "dtype": a["dtype"], "doc": a["doc"]}
+            attr = {"name": a["name"], "shape": a.get("shape", "scalar"), "rank": w[3], "dtype": a.get("dtype"),
+                    "doc": a["doc"]}
+            if a.get("param"):
+                attr["param"] = True  # lane integ2 (nn2b2 W2): the adapter answers get_params()[name]
+            if "class_value" in a:
+                attr["class_value"] = a["class_value"]  # lane integ2 (nn2b2 W2): the class's constant text
+            if isinstance(a.get("list"), dict) and "count_of" in a["list"]:
+                # lane integ2 (nn2b2): one dict per value of that param (Adafactor.state), the adapter builds it from
+                # state_dict(); the C reader refuses it
+                attr["list_of"] = {"count_of": a["list"]["count_of"], "per_item": list(a["list"].get("per_item", []))}
             if "as" in a:
                 # the dtype the core SERVES it as (C26: a float64 word given as an int64 / a bool): an adapter that
                 # read "dtype" alone took int64 bytes for float64 ones (lane AUDIT-GEN)
