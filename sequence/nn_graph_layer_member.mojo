@@ -107,8 +107,9 @@ from sequence.moe_weights import moe_weights_ptrs
 from autograd.route_ops import moe_backward_io
 from autograd.session_tensor_io import (
     session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new,
-    session_tensor_upload, session_tensor_ready,
+    session_tensor_upload,
 )
+from max.gpu.host import DeviceContext
 from embedding.embedding_words_run import embedding_forward_words_dev_released, embedding_backward_words_dev_released
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -2236,10 +2237,10 @@ def _embedding_forward_tensor(slot: _SlotP, sess: Int, wp: _F32P, ids: Int, t: I
         emb_refuse_shape(cfg, t)
         var made = session_tensor_new[DeviceExec](s, dims)
         try:
-            session_tensor_ready[DeviceExec](s)
+            # on the session's own queue: no drain before (leftovers 2026-12-07; was session_tensor_ready)
             var token = _embedding_token(slot)
-            embedding_forward_words_dev_released(wp, _I32P(unsafe_from_address=ids), t, cfg, made[1], t * d <= 0,
-                                                 token, Int(wp))
+            embedding_forward_words_dev_released(s[].ex.ctx, wp, _I32P(unsafe_from_address=ids), t, cfg, made[1],
+                                                 t * d <= 0, token, Int(wp))
         except error:
             s[].free(made[0])
             raise error^
@@ -2248,7 +2249,9 @@ def _embedding_forward_tensor(slot: _SlotP, sess: Int, wp: _F32P, ids: Int, t: I
 
 def _embedding_backward_tensor_on[E: Exec & Movable & Deinitable](
     slot: _SlotP, call: _CallP, sess: Int, ids: Int, t: Int, expected: List[Int], dy_id: Int, grad_id: Int,
+    ctx: DeviceContext,
 ) raises -> Int:
+    """`ctx`: the session executor's context (the body runs on the session's own queue)."""
     var v = slot[].e_v
     var d = slot[].e_d
     var n = v * d
@@ -2274,11 +2277,13 @@ def _embedding_backward_tensor_on[E: Exec & Movable & Deinitable](
         comptime if E.IS_DEVICE:
             if g != 0:
                 s[].ex.upload(FP(unsafe_from_address=made[1]), FP(unsafe_from_address=g), n)
-            session_tensor_ready[E](s)
+            # on the session's own queue (`ctx` is its executor's): the upload above and the body are ordered with
+            # no drain between them (leftovers 2026-12-07; was session_tensor_ready)
             var resolved = emb_resolve_plan(slot[].e_plan, v, t)
             var cfg = emb_device_config(v, d, slot[].e_pad, accumulate)
             emb_refuse_shape(cfg, t)
-            embedding_backward_words_dev_released(_I32P(unsafe_from_address=ids), t, cfg, dy, made[1], resolved, carry)
+            embedding_backward_words_dev_released(ctx, _I32P(unsafe_from_address=ids), t, cfg, dy, made[1], resolved,
+                                                  carry)
         else:
             # instantiated for the device executor only (the CPU library refuses device tensors)
             raise Error(_EMB_NO_DEVICE_IO)
@@ -2296,7 +2301,9 @@ def _embedding_backward_tensor(slot: _SlotP, call: _CallP, sess: Int, ids: Int, 
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error(_EMB_NO_DEVICE_IO)  # never reached: `_embedding_backward` refuses first on the CPU library
     else:
-        return _embedding_backward_tensor_on[DeviceExec](slot, call, sess, ids, t, expected, dy_id, grad_id)
+        var s = session_at[DeviceExec](sess)
+        return _embedding_backward_tensor_on[DeviceExec](slot, call, sess, ids, t, expected, dy_id, grad_id,
+                                                         s[].ex.ctx)
 
 
 def _moe_routing_drop(slot: _SlotP):
