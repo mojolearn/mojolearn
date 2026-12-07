@@ -179,6 +179,14 @@ from sequence.xseq_neural_run import (
 from core.class_weight_plan import class_weight_plan
 from core.member_class_weight import MEMBER_CW_DICT
 from autograd.batch_source import SOURCE_PART_WORDS, RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS
+from autograd.batch_source import (
+    BatchSourcePtr, BS_FIELD_STEPS, BS_FIELD_TARGETS, RNN_STREAM_BALANCED, batch_source_fit_words,
+    batch_source_class_scan, batch_source_part_of, source_part_load, program_training_source_refuse,
+)
+from autograd.session_member import (
+    session_batch_source_spec, session_batch_source_open, session_batch_source_position_out,
+)
+from std.memory import bitcast
 from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from sequence.lr_table import LrSpec
@@ -769,7 +777,8 @@ def _fa_address(call: _CallP, i: Int, want: Int, what: String, estimator: String
     return address
 
 
-def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: Int) raises -> SequenceFitArrays:
+def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: Int,
+                source: Bool) raises -> SequenceFitArrays:
     """The fit's arrays (section note), checked in the door's order and words: lengths (one per sequence, each a
     whole number from 1 to n_timesteps), validation_data (two or three items: X_val with the training sequences'
     steps and features, y_val, lengths_val), h_0 / c_0 of shape (num_layers * num_directions, n_samples,
@@ -800,6 +809,9 @@ def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: 
         if x_rank != 3 and x_rank != 2:
             raise Error("ValueError: validation_data's X_val must be 3-D (n_samples, n_timesteps, n_features)")
         if vsteps != steps_t:
+            if source:
+                raise Error("ValueError: fit(source=): the validation sequences must be padded to the source's "
+                            + "max_length (" + String(steps_t) + " steps)")
             raise Error("ValueError: the validation sequences must have the training sequences' n_timesteps")
         var view = MemberMatrix(vx, nv, _fa_count(call, _FA_VALIDATION) // max(nv, 1))
         view.steps = steps_t
@@ -849,10 +861,20 @@ def _c_form(call: _CallP) -> Bool:
     var count = call[].param_count
     if count == _C_FIT_WORDS or count == _C_FIT_WORDS + 1:
         return True
-    if count < _CW_WORD + 3 or call[].x.rows <= 0:
+    if count < _CW_WORD + 3:
         return False
     var raw = _F64P(unsafe_from_address=call[].params)
+    # lane lack-b3: a C-form fit(source=) lends no X either; its source word [16] (the BatchSource state's handle
+    # bits) is never 0, where the door's streamed form writes 0 at [16]
+    if call[].x.rows <= 0 and raw[_C_SOURCE_WORD] == 0.0:
+        return False
     return raw[_CW_WORD] == Float64(MEMBER_CW_DICT) and count == _CW_WORD + 3 + Int(raw[_CW_WORD + 1])
+
+
+#: lane lack-b3: THE C FORM's fit(source=) words (core/schema/sequence.json fit / partial_fit `source` and `steps`):
+#: raw word [16] the BatchSource state's C handle as int64 bits (0: none), [17] partial_fit's steps (0: None)
+comptime _C_SOURCE_WORD = 16
+comptime _C_STEPS_WORD = 17
 
 
 def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
@@ -861,8 +883,11 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     over those views (one RUN for both adapters). The caller's views and words are restored before returning.
     Once per fit: a few word reads and, for a classifier, one pass over the codes (`xseq_codes_f32`, as `_fit`)."""
     var estimator = _name(slot)
-    _whole(call, estimator)
     var raw = _F64P(unsafe_from_address=call[].params)
+    if raw[_C_SOURCE_WORD] != 0.0:
+        _fit_c_source(slot, call, partial)  # lane lack-b3: fit(source=) / partial_fit(source=, steps=)
+        return
+    _whole(call, estimator)
     # output="sequence" (lane P3 M-MLPSEQ, C_LIBRARY_PASS3_SPEC.md 2.4): one target row per STEP, n T rows in sequence
     # order (the door's target, bindings/xseq_neural_native_door.mojo `_rnn_target`): a regressor's y as (n T) x O
     # or n x (T O) (the same row-major words as Python's (n, T, O)), a classifier's codes as n T codes ((n T) x 1 or
@@ -917,7 +942,7 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var resume = partial and warm and len(slot[].opt) == 3 * total + 4
     # lane lack-b3: the fit's arrays (lengths, h_0, c_0, validation_data), views of the caller's words; a fit
     # given none pays one count test
-    var arrays = _fit_arrays(slot, call, n_all, steps_t, d, dirs)
+    var arrays = _fit_arrays(slot, call, n_all, steps_t, d, dirs, False)
     var x_val = 0
     var y_val = 0
     var v_codes = List[Float32]()
@@ -1162,6 +1187,182 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
+
+
+def _fit_c_source(slot: _SlotP, call: _CallP, partial: Bool) raises:
+    """THE C FORM's fit(source=) / partial_fit(source=, steps=) (lane lack-b3): the door's `_rnn_public_fit_source`
+    UNPACK (bindings/member_rnn_boundary_door.mojo :449-649, word for word: its checks, words and order) over a
+    BatchSource STATE (raw word [16] its C handle's bits, autograd/session_member.mojo `session_batch_source_*`:
+    the slot's words, its kept opened source, the position written back), then `_fit_stream` over the thirty-two
+    words (one RUN for both adapters). The resume position is this state's own saved part (`slot.stream`, Python's
+    `_source_state_`), the carried monitor its validation curve's tail (`_stream_monitor_`). Once per fit: a few word
+    reads, one class scan of a first classifier fit (the door's, kept by the opened source), no copy of a record."""
+    var estimator = _name(slot)
+    var raw = _F64P(unsafe_from_address=call[].params)
+    if call[].x.rows != 0 or call[].y.rows != 0:
+        raise Error("TypeError: fit(source=) takes no X or y: the source holds the sequences and their targets")
+    if call[].array_count > _FA_LENGTHS and call[].arrays != 0 and _IntP(unsafe_from_address=call[].arrays)[0] != 0:
+        raise Error("TypeError: fit(source=) takes no lengths: they are the source's record lengths")
+    var handle = Int(bitcast[DType.int64](raw[_C_SOURCE_WORD]))
+    var spec = session_batch_source_spec(handle, "fit(source=)")
+    if len(spec.inputs) != 1 or spec.inputs[0] != BS_FIELD_STEPS or spec.target != BS_FIELD_TARGETS:
+        raise Error("ValueError: fit(source=) reads a BatchSource opened with inputs=('steps',) and target='targets'")
+    var max_steps = Int(raw[_C_STEPS_WORD])  # the schema refused a steps below 1 ("steps must be a positive ...")
+    var seq_out = raw[1] != 0.0
+    var dirs = 2 if raw[0] != 0.0 else 1
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    # the source's figures (the kept source at the slot's position; a resume moves it below)
+    var src = BatchSourcePtr(unsafe_from_address=session_batch_source_open(handle, "fit(source=)", spec.epoch,
+                                                                          spec.consumed))
+    var width = src[].width
+    var longest = src[].max_len
+    var n = src[].n
+    var nb = src[].n_batches
+    var tw = src[].twidth
+    var rows_per = longest if seq_out else 1
+    xseq_run_rnn_dims_check(n, longest)
+    var fitted = partial and slot[].fitted
+    if fitted and width != Int(slot[].scalars[2]):
+        raise Error("ValueError: the source's records have " + String(width) + " features; the model was fitted on "
+                    + String(Int(slot[].scalars[2])))
+    # partial_fit continues at the position its state saved, on the same sealed data, plan and fields
+    if fitted and len(slot[].stream) >= SOURCE_PART_WORDS:
+        var part = source_part_load(_I64P(unsafe_from_address=Int(slot[].stream.unsafe_ptr())))
+        if part.present:
+            if not spec.sealed:
+                raise Error("ValueError: partial_fit(source=): the shard index under " + spec.path + " records no "
+                            + "content digest, so a resume could not tell these shards from other data of the "
+                            + "same shape; call BatchSource.seal(path) once after writing the shards")
+            program_training_source_refuse(batch_source_part_of(spec), part, "partial_fit(source=)")
+            spec.epoch = part.epoch
+            spec.consumed = part.consumed
+            src[].seek(spec.epoch, spec.consumed)
+    var first = spec.consumed if spec.consumed < nb else 0
+    var total = max_steps
+    if total == 0:
+        total = nb - first
+        if not partial:
+            total += (Int(w[5]) - 1) * nb
+    var outputs = 0
+    if not slot[].classifier:
+        if tw < 1 or tw % rows_per != 0:
+            raise Error("ValueError: fit(source=): each record's target row must hold n_outputs words"
+                        + (String(" a step, padded to the longest record") if seq_out else String(""))
+                        + "; the source's targets have width " + String(tw))
+        outputs = tw // rows_per
+        if fitted and outputs != Int(slot[].scalars[3]):
+            raise Error("ValueError: the source's targets have another n_outputs_ than the fitted model")
+    else:
+        if tw != rows_per:
+            raise Error("ValueError: fit(source=): a classifier reads one class index a record"
+                        + (String(" a step, padded to the longest record") if seq_out else String(""))
+                        + "; the source's targets have width " + String(tw))
+        if fitted:
+            outputs = Int(slot[].scalars[3])
+        else:
+            outputs = batch_source_class_scan(src[], 0, "fit(source=)")
+            if outputs < 2:
+                raise Error("classification needs at least two classes")
+    # class weights: 'balanced' counted by the training image (RNN_STREAM_BALANCED); a dict's table as the core
+    # matched it to the classes 0 .. k-1 (word [23] MEMBER_CW_DICT, then [k, all-one, k weights])
+    var stream_flags = 0
+    var cw_words = List[Float32]()
+    var cw_mode = raw[_CW_WORD] if call[].param_count > _C_FIT_WORDS else 0.0
+    if cw_mode != 0.0 and not slot[].classifier:
+        raise Error("ValueError: class_weight is for classifiers")
+    if cw_mode == 1.0:
+        stream_flags = RNN_STREAM_BALANCED
+    elif cw_mode == Float64(MEMBER_CW_DICT):
+        var k = Int(raw[_CW_WORD + 1]) if call[].param_count > _CW_WORD + 2 else -1
+        if k != outputs or call[].param_count != _CW_WORD + 3 + k:
+            raise Error("RuntimeError: mojolearn core: " + estimator + "'s class_weight table holds " + String(k)
+                + " classes for a fit of " + String(outputs))
+        var values = List[Float64](length=k, fill=1.0)
+        for c in range(k):  # small-loop(the fit's classes, once per fit)
+            values[c] = raw[_CW_WORD + 3 + c]
+        var plan = class_weight_plan(values, raw[_CW_WORD + 2] != 0.0)
+        if not plan.all_one:
+            swap(cw_words, plan.words)
+    # sample weights: one per RECORD (or per step with output="sequence")
+    var sw_steps = False
+    if call[].weights.rows > 0:
+        _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
+        var count = call[].weights.rows * call[].weights.cols
+        if seq_out and count == n * longest and (call[].weights.cols == longest or call[].weights.rows == 1
+                                                 or call[].weights.cols == 1) and longest > 1:
+            sw_steps = True
+        elif count != n:
+            raise Error("ValueError: fit(source=): sample_weight must have shape (n_records,) = (" + String(n) + ",)"
+                        + (String(" or (n_records, max_length) = (" + String(n) + ", " + String(longest) + ")")
+                           if seq_out else String("")) + ": one weight a record of the source")
+    # validation per pass: (X_val, y_val, lengths_val) padded to the source's max_length; h_0 / c_0 one per record
+    var arrays = _fit_arrays(slot, call, n, longest, width, dirs, True)
+    var nv = arrays.x_val.rows
+    var v_codes = List[Float32]()
+    var y_val = 0
+    if nv > 0:
+        if arrays.lengths_val == 0:
+            raise Error("ValueError: fit(source=): validation_data needs the validation sequences' lengths, "
+                        + "(X_val, y_val, lengths_val): the source's records are masked by theirs")
+        var y_count = arrays.y_val.rows * arrays.y_val.cols
+        if y_count != nv * rows_per * (1 if slot[].classifier else outputs):
+            raise Error("ValueError: validation_data's y_val must hold the targets of every sequence (every step "
+                        + "with output='sequence')")
+        if slot[].classifier:
+            v_codes = List[Float32](length=y_count, fill=0.0)
+            xseq_codes_f32(_I32P(unsafe_from_address=arrays.y_val.data),
+                _F32P(unsafe_from_address=Int(v_codes.unsafe_ptr())), y_count)
+            y_val = Int(v_codes.unsafe_ptr())
+        else:
+            y_val = arrays.y_val.data
+    var early = raw[20] != 0.0
+    if early and nv == 0:
+        raise Error("ValueError: fit(source=) with early_stopping needs validation_data=(X_val, y_val, lengths_val): "
+                    + "no part of a stream is held out (validation_fraction holds out the end of an array)")
+    var restore = (not partial) and nv > 0 and raw[9] == 0.0
+    var n_params = xseq_run_rnn_param_count_dirs(Int(w[1]), width, Int(w[2]), Int(w[3]), outputs, dirs)
+    var warm = (raw[18] != 0.0 or partial) and slot[].fitted and len(slot[].params) == n_params
+    var resume = partial and warm and len(slot[].opt) == 3 * n_params + 4
+    var v_epochs = max(1, (first + total) // nb)
+    # the carried monitor (Python's `_stream_monitor_`): copied out of the curve `_fit_stream` replaces
+    var monitor = List[Float32]()
+    if nv > 0 and fitted and slot[].v_epochs >= 0 and len(slot[].vcurve) == (
+            slot[].v_epochs + 2 + RNN_STREAM_MONITOR_WORDS):
+        monitor = List[Float32](length=RNN_STREAM_MONITOR_WORDS, fill=0.0)
+        unsafe_memcpy(dest=monitor.unsafe_ptr(), src=slot[].vcurve.unsafe_ptr() + slot[].v_epochs + 2,
+                      count=RNN_STREAM_MONITOR_WORDS)
+    var source_words = batch_source_fit_words(src, total)
+    var patience = Float64(Int(raw[22])) if (early and nv > 0) else 0.0
+    var words: List[Float64] = [
+        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if raw[2] == 0.0 else 0.0, 0.0,
+        Float64(Int(cw_words.unsafe_ptr())) if len(cw_words) > 0 else 0.0, Float64(arrays.h0), Float64(arrays.c0),
+        Float64(nv), patience, 1.0 if restore else 0.0, Float64(arrays.x_val.data if nv > 0 else 0),
+        Float64(y_val), Float64(arrays.lengths_val), raw[13], raw[14], raw[15],
+        0.0, 1.0 if sw_steps else 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
+        Float64(source_words[0]), Float64(source_words[1]), Float64(total), Float64(n), Float64(longest),
+        Float64(width), Float64(spec.batch), 1.0 if spec.shuffle else 0.0, Float64(stream_flags),
+        Float64(Int(monitor.unsafe_ptr())) if len(monitor) > 0 else 0.0, Float64(v_epochs), Float64(outputs),
+    ]
+    var whole_params = call[].params
+    var whole_count = call[].param_count
+    var whole_w = call[].weights
+    if sw_steps:
+        call[].weights = MemberMatrix(call[].weights.data, n, longest)
+    call[].params = Int(words.unsafe_ptr())
+    call[].param_count = len(words)
+    try:
+        _fit_stream(slot, call, partial)
+    finally:
+        call[].params = whole_params
+        call[].param_count = whole_count
+        call[].weights = whole_w
+    _ = len(words)  # read through call.params above
+    _ = len(cw_words)  # read through word [4]
+    _ = len(v_codes)  # read through word [11]
+    _ = len(monitor)  # read through word [29]
+    # the consumed position back on the BatchSource state (Python's `batch_source_position_out`)
+    var at = SOURCE_PART_WORDS
+    session_batch_source_position_out(handle, Int(slot[].stream[at]), Int(slot[].stream[at + 1]))
 
 
 def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:

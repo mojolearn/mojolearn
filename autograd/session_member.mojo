@@ -2111,3 +2111,34 @@ def nn1_seal_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     except error:
         native_descriptor_report(error, context, sink)
         return 1
+
+
+# ---------------------------------------------------------------- a BatchSource state for another family's fit
+# Lane lack-b3 (2026-12-07): the recurrent estimators' fit(source=) / partial_fit(source=, steps=) through the C
+# library (sequence/sequence_member.mojo `_fit_c_source`) take a BatchSource STATE (the C handle a `source` keyword
+# names, core/schema/sequence.json) as Program.fit(source=) takes it above: the slot's words, its kept opened source
+# (`_source_open`: reused while it stands at the slot's position) and the position written back after the fit. The
+# Python door's equivalents are bindings/batch_source_pyapi_door.mojo `batch_source_spec`, `batch_source_hold` and
+# `batch_source_position_out`. Once per streamed fit: one state-table find and one slot lookup each.
+
+
+def session_batch_source_spec(handle: Int, what: String) raises -> BatchSourceSpec:
+    """The typed words of the BatchSource state `handle` (refused in `what`'s words for any other state)."""
+    var slot = _source_of_handle(handle, what)
+    return slot[].spec.copy()
+
+
+def session_batch_source_open(handle: Int, what: String, epoch: Int, consumed: Int) raises -> Int:
+    """The address of the BatchSource state's kept opened source, moved to the consumed position (epoch, consumed)
+    (a resumed partial_fit's saved position, else the slot's own); the state keeps it alive past the call."""
+    var slot = _source_of_handle(handle, what)
+    var src = _source_open(slot)
+    src[].seek(epoch, consumed)
+    return Int(src)
+
+
+def session_batch_source_position_out(handle: Int, epoch: Int, consumed: Int) raises:
+    """A fit's consumed position back on the BatchSource state (its kept source stands there and is kept)."""
+    var slot = _source_of_handle(handle, "fit(source=)")
+    slot[].spec.epoch = epoch
+    slot[].spec.consumed = consumed
