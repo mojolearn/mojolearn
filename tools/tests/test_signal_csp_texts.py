@@ -56,11 +56,9 @@ def _schema_texts(p):
 
 @pytest.mark.parametrize("key,param", [
     ("n_components_float", "n_components"),
-    ("cov_est_unknown", "cov_est"),
     ("log_not_bool", "log"),
     ("log_with_csp_space", "log"),
     ("norm_trace_int", "norm_trace"),
-    ("reg_out_of_range", "reg"),
 ])
 def test_schema_text_is_mnes(key, param):
     """The exact text MNE raised is one of the texts the schema shows for that parameter."""
@@ -73,6 +71,8 @@ def test_schema_text_is_mnes(key, param):
     ("component_order_unknown", "component_order", "'bogus'"),
     ("reg_unknown", "reg", "'bogus'"),
     ("rank_unknown", "rank", "'bogus'"),
+    ("cov_est_unknown", "cov_est", "'bogus'"),
+    ("reg_out_of_range", "reg", "1.5"),
 ])
 def test_schema_template_is_mnes(key, param, given):
     """A text with the value in it: the schema's template with {repr} filled is MNE's."""
