@@ -27,7 +27,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"}, "python_positional": ["filter"],
          "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
@@ -73,7 +73,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"}, "python_positional": ["filter"],
          "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
@@ -116,7 +116,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"}, "python_positional": ["filter"],
          "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
@@ -162,7 +162,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "input_names": {"X": "queries"}, "python_positional": ["filter"],
          "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},

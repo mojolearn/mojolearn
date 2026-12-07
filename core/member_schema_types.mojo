@@ -1058,6 +1058,18 @@ struct SchemaMethod(Copyable, Movable):
     # fields above), SCHEMA_NAMES_MASKED (the input names a mask attribute keeps: RFE), SCHEMA_NAMES_TREES_EMBEDDING
     # (RandomTreesEmbedding's leaf names); written by the generated table only for a rule other than PREFIXED
     var names_rule: Int
+    # lane lack-b: the names RULE (core/member_names_rules.mojo NAMES_KIND_*: 0 one-to-one, 1 prefixed (the default,
+    # core/member_names.mojo), 2 masked, 5 spline; the old package's bindings/mojolearn/_feature_names.py numbers)
+    var names_kind: Int
+    # lane lack-b2: the member EXPORT BLOCK a names rule reads in place of an attribute (-1: the attribute): the
+    # selectors' support mask (SelectorMixin's `_get_support_mask`, core/select_member.mojo SELECT_BLOCK_SUPPORT),
+    # which Python keeps as no public attribute
+    var names_block: Int
+    # lane lack-b2: the NEW word a names rule reads (-1: none): the count of a PREFIXED rule taken from a parameter
+    # (PolynomialCountSketch's n_components, SparseCoder's dictionary rows: its matrix header's rows word),
+    # AdditiveChi2Sampler's sample_steps; `names_unfitted`: Python answers before any fit (SparseCoder: stateless)
+    var names_word: Int
+    var names_unfitted: Bool
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1093,6 +1105,10 @@ struct SchemaMethod(Copyable, Movable):
         self.sparse_sorted = False
         self.sparse_output = SCHEMA_SPARSE_OUTPUT_DENSE
         self.names_rule = SCHEMA_NAMES_PREFIXED
+        self.names_kind = 1
+        self.names_block = -1
+        self.names_word = -1
+        self.names_unfitted = False
 
 
 struct SchemaAttribute(Copyable, Movable):

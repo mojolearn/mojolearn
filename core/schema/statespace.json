@@ -76,7 +76,7 @@
          "outputs": [
            {"name": "loglikelihood", "kind": "data", "dtype": "F32", "block": "FAMILY+2", "shape": "[b]", "doc": "The log-likelihood of each filter's observations (one value for one filter, a float in Python)."}
          ]},
-        {"name": "filter_information", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,m]"],
+        {"name": "filter_information", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,m]"], "python_positional": ["initial_information_vector", "initial_information_matrix"],
          "note": "The two information arrays are this call's keywords, packed matrix_words into its option words: the vector's header at option 3 and the matrix's at option 0, so the vector (packed first, the positional order) appends its data after option 5 and the matrix's data follows it (core/member_schema.mojo `_put_at` grows the words; statespace_member.mojo `_info_prior` walks them in that order).",
          "params": [
            {"name": "initial_information_vector", "type": "array", "default": null, "pack": {"matrix_words": 3},

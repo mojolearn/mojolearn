@@ -436,6 +436,7 @@
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]"],
          "python_positional": ["groups"],
+         "python_required": ["X"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
            {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},

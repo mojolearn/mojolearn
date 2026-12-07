@@ -69,9 +69,11 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "center_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Per-column median, or None when ``with_centering=False``."},
         {"name": "scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-column scale, or None when ``with_scaling=False``."}
@@ -112,9 +114,11 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_samples_seen_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of rows seen in fit."},
         {"name": "max_abs_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Per-column maximum absolute value."},
@@ -154,10 +158,12 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "params": [{"name": "copy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "python_positional": ["copy"], "params": [{"name": "copy","type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -195,10 +201,12 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "params": [{"name": "copy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "python_positional": ["copy"], "params": [{"name": "copy","type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -257,11 +265,14 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "polynomial", "attribute": "powers_"}, "note": "lane lack-b2: PolynomialFeatures' rule (bindings/feature_names_pack.mojo `_polynomial`): each term's `x0 x1` / `x0^2` factors, '1' for the bias, over powers_ (the member's PREP_BLOCK_DERIVED); core/member_names_rules.mojo NAMES_KIND_POLYNOMIAL", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "n_output_features_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."}
+        {"name": "n_output_features_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."},
+        {"name": "powers_", "block": "FAMILY+15", "shape": "[p,d]", "dtype": "I64", "note": "lane lack-b2: core/prep_member.mojo PREP_BLOCK_DERIVED (int64, built once per fit / import from the term table, as bindings/member_prep_boundary_door.mojo `_pack_stateless_fitted` built it at every fit)", "doc": "Exponent of each input column in each output column."}
       ]
     },
     {
@@ -329,9 +340,11 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_quantiles_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of quantiles used."},
         {"name": "quantiles_", "block": "FAMILY+2", "shape": "[q,d]", "dtype": "F32", "doc": "Quantile values of each column."},
@@ -382,9 +395,11 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "lambdas_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Fitted lambda of each column."}
       ]
@@ -454,9 +469,11 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "keep_indicator", "attribute": "statistics_"}, "note": "lane lack-b2: SimpleImputer's rule (bindings/feature_names_pack.mojo `_keep_indicator`): the kept columns' names (`_keep`, the member's EXTRA block), then missingindicator_<name> of each indicator column (`_indicator`, its ANCHOR block); core/member_names_rules.mojo NAMES_KIND_KEEP_INDICATOR (the attribute is unread by this kind)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "statistics_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``)."}
       ]
@@ -544,10 +561,14 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "kbins", "attribute": "n_bins_"}, "note": "lane lack-b2: KBinsDiscretizer's rule (bindings/feature_names_pack.mojo `_kbins`): encode='ordinal' the input names, else <name>_<j>.0 for j below n_bins_[i] (the member's PREP_BLOCK_DERIVED); core/member_names_rules.mojo NAMES_KIND_KBINS", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "n_bins_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "note": "lane lack-b2: core/prep_member.mojo PREP_BLOCK_DERIVED (each column's edge count less one, int64, once per fit / import; bindings/member_prep_boundary_door.mojo `_pack_kbins`)", "doc": "Number of bins of each column (fewer than requested for a constant column)."},
+        {"name": "bin_edges_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[e]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of row j's n_bins_[j] + 1 edges (core/prep_member.mojo `_list_view`; the count is SCALARS[0], n_features_in_)", "doc": "Edges of each column's bins: one array per column."}
       ]
     },
     {
@@ -636,11 +657,14 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,p]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,p]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "spline", "attribute": "n_features_out_"}, "note": "lane lack-b: SplineTransformer's rule (bindings/mojolearn/_prep_encode.py:714 names_rule(SPLINE), bindings/feature_names_pack.mojo `_spline`): <feature>_sp_<j>, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "n_features_out_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."}
+        {"name": "n_features_out_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."},
+        {"name": "bsplines_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[w]", "dtype": "F32", "note": "lane lack-b2: the old class's bsplines_ (a list of each column's full knot vector, bindings/member_prep_boundary_door.mojo `_pack_spline`; scikit-learn's BSpline objects are a SciPy type no adapter builds): item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of row j of the knot block (core/prep_member.mojo `_list_view`); the count is SCALARS[0]", "doc": "Per feature, the full knot vector of its splines (scikit-learn stores ``BSpline`` objects here)."}
       ]
     },
     {
@@ -737,10 +761,13 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (core/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."}
       ]
     },
     {
@@ -828,10 +855,14 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "onehot", "attribute": "categories_"}, "note": "lane lack-b2: OneHotEncoder's rule (bindings/feature_names_pack.mojo `_onehot`): <name>_<category> per kept category (NumPy's float32 str), infrequent_sklearn for a grouped column, less the dropped one; over the member's category list items, INFREQUENT and ANCHOR (`_drop_after`) blocks; core/member_names_rules.mojo NAMES_KIND_ONEHOT", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (core/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
+        {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "note": "lane lack-b2: core/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; bindings/prep_encode_cats_pack.mojo `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."}
       ]
     },
     {
@@ -906,9 +937,11 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "note": "y_by_param moved to the estimator (spec 0.3: GEN moves a method-level one there; lane AUDIT-GEN). target_type 'auto' infers the form from y in Python (sklearn's type_of_target): no spelling-to-form entry; C41 reads it as float32 targets until pass 2 serves the estimator (it is c_pending)."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F32[n,k]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F32[n,k]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "target", "attribute": "classes_"}, "note": "lane lack-b2: TargetEncoder's rule (bindings/feature_names_pack.mojo `_target`): the input names, or <name>_<class> per class (str of each label) for a multiclass target (target_type_, the member's GROUPS code); core/member_names_rules.mojo NAMES_KIND_TARGET", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "classes_", "block": "FAMILY+4", "codes_as_labels": true, "shape": "[k]", "dtype": "labels", "doc": "The target's classes (a binary or multiclass target); empty for a continuous one."},
         {"name": "target_type_", "block": "FAMILY+5", "text_codes": ["binary", "multiclass", "continuous"], "shape": "scalar", "dtype": "text", "doc": "``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y``."},
@@ -949,9 +982,11 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -988,9 +1023,11 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -1050,9 +1087,11 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "target_sum_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The total each row is scaled to."},
         {"name": "excluded_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "1.0 for a column left out of the row totals, 0.0 for a counted one."}
@@ -1095,9 +1134,11 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_samples_seen_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of rows seen in fit."},
         {"name": "mean_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Each column's mean."},
@@ -1129,9 +1170,11 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,c]?"], "output": "self", "note": "y optional: Python's RegressOut.fit(X, y=None) (_CountTransformer.fit, bindings/mojolearn/_prep_stateless.py:653) and fit_transform(X, y=None, **fit_params) (:986), so the core's missing-y refusal never refuses a fit Python binds (lane AUDIT-W1B)"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]"], "output": "F32[n,d]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]?"], "output": "F32[n,d]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]?"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/_feature_names.py ONE_TO_ONE, bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_covariates_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of covariates seen in fit."},
         {"name": "covariate_mean_", "block": "FAMILY", "shape": "[c]", "dtype": "F32", "doc": "The covariates' means used to center them."},
@@ -1225,9 +1268,11 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "self", "sparse": {"rule": "kernel", "form": "block"}},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F32[n,k]"}
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F32[n,k]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "highly_variable_"}, "note": "lane lack-b: scikit-learn's SelectorMixin rule over highly_variable_ (bindings/mojolearn/_prep_stateless.py:926 names_rule(MASKED, 'highly_variable_'), bindings/feature_names_pack.mojo `_masked`): the selected genes' input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_highly_variable_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of selected genes."},
         {"name": "means_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Each gene's mean."},
@@ -1267,6 +1312,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["y:I32codes[n]"], "output": "labels[n]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Sorted distinct labels."}
       ]
     },
@@ -1316,9 +1362,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (core/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "input_names": {"X": "Y"}, "python_positional": ["threshold"], "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (core/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
         {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, else ``'multiclass'``."}
       ]
@@ -1358,12 +1405,13 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "c_pending": "NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "self", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]", "python_ragged": {"y": {"counts": "X", "values": "y"}}, "note": "lane lack-b2: Python's argument is y alone, an iterable of label collections (one per sample); the C form is its ragged layout: X each row's label count, y every row's labels one after the other (WIRING: python_ragged, the adapter lays the language's nested sequence out as those two arrays: no arithmetic, no label encoding)"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "input_names": {"X": "yt"}, "python_ragged_output": {"values": "labels", "counts": "counts"}, "note": "lane lack-b2: Python's list of label tuples (bindings/prep_labels_native_door.mojo `_mlb_inverse`) as its ragged form: the set classes of every row, row after row (class codes: the adapter maps them through classes_), and each row's count (core/prep_member.mojo `_inverse_mlb_c`, blocks PREP_BLOCK_MLB_LABELS / _COUNTS); WIRING python_ragged_output: the adapter splits labels by counts into its language's list of tuples", "outputs": [{"name": "labels", "kind": "data", "dtype": "I32", "role": "class_codes", "shape": "[m]", "block": "FAMILY+20", "doc": "The set classes of every row, row after row."}, {"name": "counts", "kind": "data", "dtype": "I64", "shape": "[n]", "block": "FAMILY+21", "doc": "How many classes each row holds."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels: the sorted union of the labels seen in fit."}
       ]
     },
@@ -1461,6 +1509,7 @@
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of genes seen in fit."},
         {"name": "threshold_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The threshold used."},
         {"name": "detected_doublet_rate_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The fraction of observed cells called doublets."},

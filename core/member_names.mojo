@@ -34,6 +34,7 @@ from core.member_schema_types import (
 from core.member_schema_run import schema_attribute_read, schema_attribute_rank, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
 from core.result_store import ResultArray
+from core.member_names_rules import member_names_by_rule, NAMES_KIND_PREFIXED
 
 #: names_axis: one name (Python's NAMES_AXIS_ONE, bindings/feature_names_pack.mojo:87).
 comptime MEMBER_NAMES_AXIS_ONE = -2
@@ -77,8 +78,12 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
     """The names of method `method` of `e` (op SCHEMA_OP_NAMES) for the state whose owner holds `record` (module
     note): Python's order: the fitted check, the count, `input_features` checked, the names."""
     ref m = e.methods[method]
-    # check_is_fitted(self, attribute): a state no fit reached (record.fitted: a fit, a partial step, a load)
-    if not record.fitted:
+    if m.names_kind != NAMES_KIND_PREFIXED:
+        # lane lack-b: scikit-learn's other names rules (one-to-one, masked, spline): core/member_names_rules.mojo
+        return member_names_by_rule(plan, record, state, e, method, keys, values)
+    # check_is_fitted(self, attribute): a state no fit reached (record.fitted: a fit, a partial step, a load); a
+    # stateless class Python answers unfitted (SparseCoder, lane lack-b2: `names_unfitted`) skips it
+    if not record.fitted and not m.names_unfitted:
         raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with appropriate "
             + "arguments before using this estimator.")
     if m.names_rule == SCHEMA_NAMES_MASKED:
@@ -88,7 +93,17 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
     if m.names_rule == SCHEMA_NAMES_VOTING:
         return _voting_names(plan, record, state, e, method, keys, values)
     var count = 1
-    if m.names_axis != MEMBER_NAMES_AXIS_ONE:
+    var width = -1  # the input width a stateless class checks input_features against (its parameter's columns)
+    if m.names_word >= 0:
+        # lane lack-b2: the count is a NEW word (a parameter: PolynomialCountSketch's n_components, SparseCoder's
+        # dictionary rows, its matrix header's rows word; the next word its columns), as Python's `_n_features_out`
+        if m.names_word >= len(record.words):
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " reads NEW word "
+                + String(m.names_word) + " of " + String(len(record.words)))
+        count = Int(record.words[m.names_word])
+        if m.names_unfitted and m.names_word + 1 < len(record.words):
+            width = Int(record.words[m.names_word + 1])
+    elif m.names_axis != MEMBER_NAMES_AXIS_ONE:
         if m.names_attribute < 0 or m.names_attribute >= len(e.attributes):
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " names no attribute to count")
         var got = schema_attribute_read(plan, record, state, e, m.names_attribute)
@@ -123,7 +138,8 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
             raise Error("TypeError: mojolearn core C API: " + e.name + "." + m.name + " takes input_features as TEXT "
                 + "names (joined by the unit separator \\x1f) or None")
         var given = _given_count(values[k])
-        var d = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[0]
+        var d = width if (width >= 0 and not record.fitted) else member_host_shape(
+            plan, state, record.mask, record.kind, record.fitted_shape)[0]
         if d >= 0 and given != d:
             raise Error("ValueError: input_features should have length equal to number of features (" + String(d)
                 + "), got " + String(given))

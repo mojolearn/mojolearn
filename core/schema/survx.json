@@ -755,7 +755,7 @@
             "enum_text": "ValueError: numeric_mode must be fast, identical or None",
             "stage": "call", "value": "str|None", "doc": "The numeric tier; None uses this library's."}],
          "outputs": [{"name": "risk", "kind": "data", "dtype": "F32", "block": "FAMILY+32", "doc": "The risk score of each sample: the sum of its predicted cumulative hazard over the event times."}]},
-        {"name": "predict_cumulative_hazard_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_cumulative_hazard_function", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["return_array"],
          "params": [
            {"name": "return_array", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool",
             "doc": "Must be True: the functions are returned as one array."},
@@ -764,7 +764,7 @@
             "enum_text": "ValueError: numeric_mode must be fast, identical or None",
             "stage": "call", "value": "str|None", "doc": "The numeric tier; None uses this library's."}],
          "outputs": [{"name": "cumulative_hazard", "kind": "data", "dtype": "F32", "block": "FAMILY+32", "shape": "[n,t]", "doc": "n_samples x n_unique_times cumulative hazards."}]},
-        {"name": "predict_survival_function", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_survival_function", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["return_array"],
          "params": [
            {"name": "return_array", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool",
             "doc": "Must be True."},

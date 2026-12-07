@@ -286,7 +286,7 @@ from x_prep.maxabs_native_run import (
 )
 from x_prep.prep_stateless_native_run import (
     OP_BINARIZE, OP_NORMALIZE, OP_POLY, OP_TRANSPOSE, OP_QT_APPLY, OP_QT_INVERSE, OP_RGATHER, OP_PERM_ROWS,
-    OP_PT_APPLY, OP_PT_INVERSE, OUT_MIN_WORDS, PrepLayout, _place_scratch, _poly_terms,
+    OP_PT_APPLY, OP_PT_INVERSE, OUT_MIN_WORDS, PrepLayout, _place_scratch, _poly_terms, _poly_powers, I64P,
     _quantile_program, _power_program,
 )
 from core.preprocessing_program import prep_program_stage as _stage
@@ -1030,6 +1030,13 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     var infrequent: List[List[Int]]
     var drop_idx: List[Float32]
     var notices: List[Float64]
+    # Lane lack-b2: PolynomialFeatures' powers_ (n_output_features_ x n_features_in_) or KBinsDiscretizer's n_bins_
+    # (1 x n_features_in_), int64, built ONCE per fitted state (`_derive`: the fit, the import) from the term table /
+    # the edge counts, as the old PACK built them at every fit; export block PREP_BLOCK_DERIVED is a view of them.
+    var derived: List[Int64]
+    # Lane lack-b2: MultiLabelBinarizer.inverse_transform's last answer (PREP_BLOCK_MLB_LABELS / _COUNTS)
+    var mlb_codes: List[Int32]
+    var mlb_counts: List[Int64]
     # TargetEncoder (kind 12) under PREP_TARGET_ENC_IN_ARENA: the address of its encodings in the caller's arena
     # (0: they are `extra`, the state's own words). Audit lane A6.
     var extra_at: Int
@@ -1080,6 +1087,9 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.infrequent = List[List[Int]]()
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
+        self.derived = List[Int64]()
+        self.mlb_codes = List[Int32]()
+        self.mlb_counts = List[Int64]()
         self.extra_at = 0
         self.label_table = StrTable()
         self.label_lookup = StrClasses(List[Int](), List[Int]())
@@ -1113,6 +1123,9 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.infrequent = List[List[Int]]()
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
+        self.derived = List[Int64]()
+        self.mlb_codes = List[Int32]()
+        self.mlb_counts = List[Int64]()
         self.extra_at = 0
         self.label_table = StrTable()
         self.label_lookup = StrClasses(List[Int](), List[Int]())
@@ -2038,6 +2051,7 @@ def _fit_poly(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(nout)]
     slot[].fitted = True
+    _derive(slot)  # lane lack-b2: powers_, once per fit
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _transform_poly(slot, call)
 
@@ -2689,6 +2703,7 @@ def _fit_kbins(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(stride)]
     slot[].fitted = True
+    _derive(slot)  # lane lack-b2: n_bins_, once per fit
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _transform_kbins(slot, call)
 
@@ -3574,6 +3589,7 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
         if not drops.none:
             for j in range(len(drops.idx)):  # driver-loop: over the per-column drop indices (feature metadata)
                 slot[].drop_idx.append(Float32(drops.idx[j]))
+        _derive(slot)  # lane lack-b2: drop_idx_ as int64 words, once per fit
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         if kind == PREP_KIND_ORDINAL:
             _transform_ordinal(slot, call, inverse)
@@ -6214,8 +6230,8 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
         raise Error("RuntimeError: mojolearn: this " + est + " instance is not fitted yet")
     var K = Int(slot[].scalars[0])
     if which == PREP_LABEL_C_MULTILABEL:
-        raise Error("NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet "
-            + "(one tuple of labels per row: a ragged output, which needs a RESULT method)")
+        _inverse_mlb_c(slot, call, K, est)  # lane lack-b2: the ragged output as two RESULT blocks
+        return
     if which == PREP_LABEL_C_ENCODER:
         # the codes: `call.y` as the caller gave them (int32, int64 or float32 after the core's cast)
         var y = call[].y
@@ -6271,6 +6287,91 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
         host_parallelize(_codes, tasks)
     call[].value = 0.0
     _ = arena^
+
+
+#: Lane lack-b2: MultiLabelBinarizer.inverse_transform's RAGGED OUTPUT (by name only, the last call's answer): the set
+#: classes of every row, row after row, as int32 class codes (the adapter maps them through classes_, as every class
+#: code output: C_LIBRARY_PASS3_SPEC.md 9.7), and each row's count (int64); the core's door copies both into a RESULT
+#: (core/member_host_door.mojo `_result_exports`).
+comptime PREP_BLOCK_MLB_LABELS = MEMBER_BLOCK_FAMILY + 20
+comptime PREP_BLOCK_MLB_COUNTS = MEMBER_BLOCK_FAMILY + 21
+
+
+def _inverse_mlb_c(slot: _Slot, call: _Call, K: Int, est: String) raises:
+    """MultiLabelBinarizer.inverse_transform (the door's `_mlb_inverse`, bindings/prep_labels_native_door.mojo
+    :2033-2108): per row of the indicator yt (`call.x`, n x c float32 after the core's cast) the classes whose cell is
+    set (nonzero or NaN: Python's truth test), in column order; a set cell at a column past the K classes is the
+    door's IndexError. Two passes over the n x c cells, split over the host's cores by rows: each row's count, then
+    (after one prefix over the n counts, serial by nature) each row's codes at its offset."""
+    var x = call[].x
+    if call[].row_index.rows > 0:
+        raise Error("TypeError: mojolearn core: " + est + ".inverse_transform reads a whole host yt")
+    _dense(x, "yt", est)
+    var n = x.rows
+    var c = x.cols
+    slot[].mlb_counts = List[Int64](length=n, fill=Int64(0))
+    if n == 0:
+        slot[].mlb_codes = List[Int32]()
+        call[].value = 0.0
+        return
+    var src = x.data
+    var counts_at = Int(slot[].mlb_counts.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, n * max(c, 1))
+    var chunk = host_predict_chunk(n, tasks)
+    var past = List[Int](length=max(tasks, 1), fill=0)  # per task: a set cell past the classes
+    var past_at = Int(past.unsafe_ptr())
+
+    def _count(t: Int) {imm src, imm counts_at, imm past_at, imm n, imm c, imm K, imm chunk}:
+        var cells = _F32P(unsafe_from_address=src)
+        var counts = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=counts_at)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        var bad = 0
+        for i in range(lo, hi):  # native output marshaling: this task's rows of the indicator
+            var hits = 0
+            for j in range(c):  # one row's cells
+                if cells[i * c + j] != 0:  # NaN is set too (Python's truth of a float)
+                    if j >= K:
+                        bad += 1
+                    hits += 1
+            counts[i] = Int64(hits)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=past_at)[t] = bad
+
+    if tasks <= 1:
+        _count(0)
+    else:
+        host_parallelize(_count, tasks)
+    for t in range(len(past)):  # small-loop(the tasks' flags)
+        if past[t] > 0:
+            raise Error("IndexError: list index out of range")
+    var offsets = List[Int](length=n + 1, fill=0)
+    for i in range(n):  # serial by nature: the prefix of the n row counts
+        offsets[i + 1] = offsets[i] + Int(slot[].mlb_counts[i])
+    var total = offsets[n]
+    slot[].mlb_codes = List[Int32](length=total, fill=Int32(0))
+    var codes_at = Int(slot[].mlb_codes.unsafe_ptr())
+    var offsets_at = Int(offsets.unsafe_ptr())
+
+    def _fill(t: Int) {imm src, imm codes_at, imm offsets_at, imm n, imm c, imm chunk}:
+        var cells = _F32P(unsafe_from_address=src)
+        var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_at)
+        var starts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=offsets_at)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # native output marshaling: this task's rows' class codes
+            var at = starts[i]
+            for j in range(c):  # one row's cells
+                if cells[i * c + j] != 0:
+                    codes[at] = Int32(j)
+                    at += 1
+
+    if tasks <= 1:
+        _fill(0)
+    else:
+        host_parallelize(_fill, tasks)
+    _ = len(offsets)  # read through offsets_at above
+    _ = len(past)
+    call[].value = 0.0
 
 
 def _label_c_inverse_codes(address: Int, dtype: Int, n: Int, K: Int, dst: Int) -> Int:
@@ -6605,6 +6706,80 @@ def _target_list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
     return MemberMatrix(enc.data + 4 * j * per, 1, size * Int(slot[].scalars[2]))
 
 
+#: Lane lack-b2: the fitted attributes the old PACK built from the fitted blocks (bindings/member_prep_boundary_door.mojo
+#: `_pack_stateless_fitted` powers_, `_pack_kbins` n_bins_; bindings/prep_encode_cats_pack.mojo `encode_drop_fields`
+#: drop_idx_), int64 words kept by the state (`slot.derived`, built once per fitted state by `_derive`), exported by
+#: name only (not by index: never a saved block, a load rebuilds them): PolynomialFeatures' powers_
+#: (n_output_features_ x n_features_in_), KBinsDiscretizer's n_bins_ (1 x n_features_in_), OneHotEncoder's drop_idx_
+#: (1 x n_features_in_, -1 a column with no dropped category; 1 x 0 for drop=None, Python's None).
+comptime PREP_BLOCK_DERIVED = MEMBER_BLOCK_FAMILY + 15
+
+
+def _derive(slot: _Slot):
+    """`slot.derived` of a fitted PolynomialFeatures / KBinsDiscretizer / OneHotEncoder (PREP_BLOCK_DERIVED's note), from
+    its fitted blocks: once per fit or import, a handful of feature-metadata words (serial by nature)."""
+    var kind = slot[].kind()
+    slot[].derived = List[Int64]()
+    if kind == PREP_KIND_POLYNOMIAL and len(slot[].scalars) >= 2:
+        # powers_[t, j]: how often feature j occurs in term t (x_prep `_poly_powers`, the door's `_fit`)
+        var d = Int(slot[].scalars[0])
+        var nout = Int(slot[].scalars[1])
+        var index = List[Int](capacity=len(slot[].center))
+        var start = List[Int](capacity=len(slot[].scale))
+        for i in range(len(slot[].center)):  # driver-loop: over polynomial term table words (feature metadata)
+            index.append(Int(slot[].center[i]))
+        for i in range(len(slot[].scale)):  # driver-loop: over polynomial term starts (feature metadata)
+            start.append(Int(slot[].scale[i]))
+        if d < 1 or nout < 0 or len(start) < nout + 1:
+            return
+        slot[].derived = List[Int64](length=max(nout, 1) * d, fill=Int64(0))
+        _poly_powers(I64P(unsafe_from_address=Int(slot[].derived.unsafe_ptr())), d, nout, index, start)
+    elif kind == PREP_KIND_KBINS:
+        # n_bins_: each column's edge count less one (the door's `_kbins_fit`: `dest[j] = count - 1`)
+        slot[].derived = List[Int64](capacity=len(slot[].scale))
+        for j in range(len(slot[].scale)):  # driver-loop: over the per-column edge counts (feature metadata)
+            slot[].derived.append(Int64(Int(slot[].scale[j]) - 1))
+    elif kind == PREP_KIND_ONEHOT:
+        # drop_idx_: the dropped category's index per column (-1: None), as `encode_drop_fields`; empty for drop=None
+        slot[].derived = List[Int64](capacity=len(slot[].drop_idx))
+        for j in range(len(slot[].drop_idx)):  # driver-loop: over the per-column drop indices (feature metadata)
+            slot[].derived.append(Int64(Int(slot[].drop_idx[j])))
+
+
+def _derived_view(slot: _Slot) raises -> MemberMatrix:
+    """PREP_BLOCK_DERIVED of a fitted state (its note): a view of `slot.derived`, no copy."""
+    var kind = slot[].kind()
+    if kind == PREP_KIND_POLYNOMIAL:
+        var d = Int(slot[].scalars[0])
+        return MemberMatrix(Int(slot[].derived.unsafe_ptr()), len(slot[].derived) // d if d > 0 else 0, d, MEMBER_I64)
+    if kind == PREP_KIND_KBINS or kind == PREP_KIND_ONEHOT:
+        return MemberMatrix(Int(slot[].derived.unsafe_ptr()), 1, len(slot[].derived), MEMBER_I64)
+    raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(PREP_BLOCK_DERIVED))
+
+
+def _list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
+    """Item `item` of the LIST attributes of block PREP_TARGET_LIST_BLOCK + item (lane lack-b2; TargetEncoder's are
+    `_target_list_view`), each a view of the state's words (no copy), the old PACK's per-column arrays: item 2 j of
+    OrdinalEncoder's / OneHotEncoder's categories_ (row j's first sizes[j] words of the category block, the Python
+    PACK's `CatAuto.column(j)`), of KBinsDiscretizer's bin_edges_ (row j's n_bins_[j] + 1 edges, `_pack_kbins`), of
+    SplineTransformer's bsplines_ (row j of the knot block, `_pack_spline`). Odd items: none."""
+    var kind = slot[].kind()
+    var j = item // 2
+    var d = Int(slot[].scalars[0]) if len(slot[].scalars) > 0 else 0
+    if item < 0 or item % 2 != 0 or j >= d:
+        raise Error("member ABI: a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
+    if _encoder(kind) and j < len(slot[].scale):
+        var kmax = Int(slot[].scalars[1])
+        return MemberMatrix(Int(slot[].center.unsafe_ptr()) + 4 * j * kmax, 1, Int(slot[].scale[j]))
+    if kind == PREP_KIND_KBINS and j < len(slot[].scale):
+        var stride = Int(slot[].scalars[1])
+        return MemberMatrix(Int(slot[].center.unsafe_ptr()) + 4 * j * stride, 1, Int(slot[].scale[j]))
+    if kind == PREP_KIND_SPLINE and len(slot[].scalars) >= 3:
+        var wd = Int(slot[].scalars[1]) + 2 * Int(slot[].scalars[2])  # `_nk` + 2 `_k`
+        return MemberMatrix(Int(slot[].center.unsafe_ptr()) + 4 * j * wd, 1, wd)
+    raise Error("member ABI: a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free. MEMBER_BLOCK_NOTICES (by
@@ -6636,6 +6811,20 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = _block_view(slot, block)
     elif slot[].kind() == PREP_KIND_TARGET and block >= PREP_TARGET_LIST_BLOCK and slot[].fitted:
         call[].dst = _target_list_view(slot, block - PREP_TARGET_LIST_BLOCK)  # categories_ / encodings_ items
+    elif block >= PREP_TARGET_LIST_BLOCK and slot[].fitted and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and (
+            _encoder(slot[].kind()) or slot[].kind() == PREP_KIND_KBINS or slot[].kind() == PREP_KIND_SPLINE):
+        call[].dst = _list_view(slot, block - PREP_TARGET_LIST_BLOCK)  # lane lack-b2: categories_ / bin_edges_ / bsplines_
+    elif block == PREP_BLOCK_DERIVED and slot[].fitted and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and (
+            slot[].kind() == PREP_KIND_POLYNOMIAL or slot[].kind() == PREP_KIND_KBINS
+            or slot[].kind() == PREP_KIND_ONEHOT):
+        call[].dst = _derived_view(slot)  # lane lack-b2: powers_ / n_bins_ / drop_idx_
+    elif (block == PREP_BLOCK_MLB_LABELS or block == PREP_BLOCK_MLB_COUNTS) and slot[].kind() == PREP_KIND_LABEL and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane lack-b2: MultiLabelBinarizer.inverse_transform's last answer (`_inverse_mlb_c`)
+        if block == PREP_BLOCK_MLB_LABELS:
+            call[].dst = MemberMatrix(Int(slot[].mlb_codes.unsafe_ptr()), 1, len(slot[].mlb_codes), MEMBER_I32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].mlb_counts.unsafe_ptr()), 1, len(slot[].mlb_counts), MEMBER_I64)
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
@@ -6853,6 +7042,7 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].features = d
     slot[].fitted = True
+    _derive(slot)  # lane lack-b2: powers_ / n_bins_ / drop_idx_ rebuilt from the loaded blocks, once per import
 
 
 def _outputs(call: _Call) raises:
