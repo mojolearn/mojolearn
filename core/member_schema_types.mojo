@@ -1007,6 +1007,9 @@ struct SchemaMethod(Copyable, Movable):
     var names_attribute: Int
     var names_axis: Int
     var names_prefix: String
+    # lane lack-b: the names RULE (core/member_names_rules.mojo NAMES_KIND_*: 0 one-to-one, 1 prefixed (the default,
+    # core/member_names.mojo), 2 masked, 5 spline; the old package's bindings/mojolearn/_feature_names.py numbers)
+    var names_kind: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1036,6 +1039,7 @@ struct SchemaMethod(Copyable, Movable):
         self.names_attribute = -1
         self.names_axis = 0
         self.names_prefix = String("")
+        self.names_kind = 1
 
 
 struct SchemaAttribute(Copyable, Movable):

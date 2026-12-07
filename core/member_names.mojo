@@ -28,6 +28,7 @@ from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_
 from core.member_schema_run import schema_attribute_read, schema_attribute_rank, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
 from core.result_store import ResultArray
+from core.member_names_rules import member_names_by_rule, NAMES_KIND_PREFIXED
 
 #: names_axis: one name (Python's NAMES_AXIS_ONE, bindings/feature_names_pack.mojo:87).
 comptime MEMBER_NAMES_AXIS_ONE = -2
@@ -71,6 +72,9 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
     """The names of method `method` of `e` (op SCHEMA_OP_NAMES) for the state whose owner holds `record` (module
     note): Python's order: the fitted check, the count, `input_features` checked, the names."""
     ref m = e.methods[method]
+    if m.names_kind != NAMES_KIND_PREFIXED:
+        # lane lack-b: scikit-learn's other names rules (one-to-one, masked, spline): core/member_names_rules.mojo
+        return member_names_by_rule(plan, record, state, e, method, keys, values)
     # check_is_fitted(self, attribute): a state no fit reached (record.fitted: a fit, a partial step, a load)
     if not record.fitted:
         raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with appropriate "
