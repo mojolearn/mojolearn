@@ -282,7 +282,11 @@ static void sel_iterimp_case(void) {
     CHECK(value == IID, "IterativeImputer n_features_in_ %lld", (long long)value);
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_features_with_missing_", &value,
                                      (int64_t)sizeof value, -1, &rows, &cols, &dtype));
-    CHECK(value == 2, "IterativeImputer n_features_with_missing_ %lld, expected 2", (long long)value);
+    /* lane sfix-meta: scikit-learn sets n_features_with_missing_ = len(self._get_ordered_idx(mask)), and with the default
+     * skip_complete=False that order is every feature (`np.arange(n_features)`), not only the 2 with a NaN: 3 here
+     * (x_prep/iterimp_run.mojo `fitted.n_missing = ln[0]`, the first round's order length, answers it) */
+    CHECK(value == IID, "IterativeImputer n_features_with_missing_ %lld, expected %d (skip_complete=False: every "
+          "feature)", (long long)value, IID);
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_iter_", &value, (int64_t)sizeof value,
                                      -1, &rows, &cols, &dtype));
     CHECK(value >= 1 && value <= 10, "IterativeImputer n_iter_ %lld, expected 1 .. 10", (long long)value);
