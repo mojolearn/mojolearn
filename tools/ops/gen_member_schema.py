@@ -5078,6 +5078,40 @@ def functions_manifest(functions):
     return [f["_manifest"] for f in functions]
 
 
+#: the old package's modules read for docstrings, parsed once per generator run ({repo path: ast.Module or None})
+_DOC_TREES = {}
+
+
+def docstring_param_doc(e, m, name):
+    """Lane wire-gen2: the doc of an admit method's keyword that the schema leaves empty, from the old package's
+    docstring of the method (e["python"], the class of e's name, the method's Python name): the first sentence that
+    names ``name``, else the docstring's first sentence, else "" (no docstring). Whitespace joined; read once a run."""
+    rel = e.get("python")
+    if not isinstance(rel, str):
+        return ""
+    if rel not in _DOC_TREES:
+        path = REPO / rel
+        try:
+            _DOC_TREES[rel] = ast.parse(path.read_text()) if path.exists() else None
+        except SyntaxError:
+            _DOC_TREES[rel] = None
+    tree = _DOC_TREES[rel]
+    if tree is None:
+        return ""
+    cls = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == e.get("name")), None)
+    owner = cls.body if cls is not None else tree.body
+    fn_name = m.get("python_name", m.get("name"))
+    fn = next((n for n in owner if isinstance(n, ast.FunctionDef) and n.name == fn_name), None)
+    doc = ast.get_docstring(fn) if fn is not None else None
+    if not doc:
+        return ""
+    text = " ".join(doc.split("Example")[0].split())
+    sentences = [s.strip() + ("" if s.strip().endswith(".") else ".") for s in re.split(r"(?<=\.)\s+", text)
+                 if s.strip()]
+    mark = "``%s``" % name
+    return next((s for s in sentences if mark in s), sentences[0] if sentences else "")
+
+
 def manifest_estimators(estimators):
     """The manifest body up to and with "estimators"."""
     out = {"value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "tuple": 5, "list": 5, "array": 6,
@@ -5124,7 +5158,13 @@ def manifest_estimators(estimators):
                  "routed": e["_routed"], "c_pending": e.get("c_pending"),
                  "params": params, "methods": [manifest_method(m) for m in e["methods"]],
                  "attributes": []}
-        # lane wire-gen2 (C60): each method's sparse rule as it applies (its own, else the estimator's for an F32 / F64
+        # lane wire-gen2: an admit method's keyword with no doc of its own takes it from the OLD package's docstring of
+        # that method (the sentence naming ``<keyword>``; the docstring's first sentence when none names it)
+        for mm, m in zip(entry["methods"], e["methods"]):
+            if mm.get("call") == "admit":
+                for q in mm.get("params") or []:
+                    if not q.get("doc"):
+                        q["doc"] = docstring_param_doc(e, m, q["name"]) (its own, else the estimator's for an F32 / F64
         # X method): {"rule", "output"} the templates read (a sparse X taken; "same" / "csr" answered sparse). It was
         # in the table only, so no template saw it
         for mm, m in zip(entry["methods"], e["methods"]):
