@@ -41,6 +41,7 @@ from sequence.x_sequence_impl import device_executors
 from autograd.rankn import ShapeN
 from autograd.program_io import HostArray
 from autograd.partition_plan import GraphBytes
+from autograd.partition_runtime import PartitionEvent
 from autograd.ops_api import OPS_HOST, OPS_DEVICE
 from autograd.distributed_entries import (
     check_device_ids, distributed, distributed_open_native, distributed_load_native, distributed_run_native,
@@ -379,36 +380,28 @@ def _partition_residency(r: PartitionResidency, sink: SessionSink) raises:
 
 def _profile(id: Int, sink: SessionSink) raises:
     """PartitionedProgram.profile(): the recorded intervals as one int64 table (rows x [node, microbatch, stage,
-    device, backward, start_ns, end_ns]; Python's list of dicts with those keys)."""
-    var words = List[Int64]()
-    var rows = 0
+    device, backward, start_ns, end_ns]; Python's list of dicts with those keys). (audit-par: ONE body for both columns,
+    the rows written straight into the field's bytes, each event read in place: was a struct copy per row, an
+    unsized word list grown by appends, then a second copy of it into the field)"""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var events = partition_events[HostExec, OPS_HOST](id)
-        rows = len(events)
-        for k in range(rows):  # small-loop(one row per recorded operation interval): result packing
-            var e = events[k]
-            words.append(Int64(e.node))
-            words.append(Int64(e.microbatch))
-            words.append(Int64(e.stage))
-            words.append(Int64(e.device))
-            words.append(Int64(1 if e.backward else 0))
-            words.append(e.start_ns)
-            words.append(e.end_ns)
+        sink.put_field(_event_table(partition_events[HostExec, OPS_HOST](id)))
     else:
-        var events = partition_events[DeviceExec, OPS_DEVICE](id)
-        rows = len(events)
-        for k in range(rows):  # small-loop(one row per recorded operation interval): result packing
-            var e = events[k]
-            words.append(Int64(e.node))
-            words.append(Int64(e.microbatch))
-            words.append(Int64(e.stage))
-            words.append(Int64(e.device))
-            words.append(Int64(1 if e.backward else 0))
-            words.append(e.start_ns)
-            words.append(e.end_ns)
-    var data = List[UInt8](length=8 * len(words), fill=0)
-    if len(words) > 0:
-        unsafe_memcpy(dest=data.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())),
-                      count=8 * len(words))
-    sink.put_field(ResultArray(String("events"), MEMBER_I64, 2, rows, 7, data^))
-    _ = len(words)
+        sink.put_field(_event_table(partition_events[DeviceExec, OPS_DEVICE](id)))
+
+
+def _event_table(events: List[PartitionEvent]) -> ResultArray:
+    """The intervals as the int64 RESULT field `events` (rows x 7), written once."""
+    var rows = len(events)
+    var data = List[UInt8](length=8 * 7 * rows, fill=0)
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
+    for k in range(rows):  # small-loop(one row per recorded operation interval): result packing
+        ref e = events[k]
+        var at = 7 * k
+        w[at] = Int64(e.node)
+        w[at + 1] = Int64(e.microbatch)
+        w[at + 2] = Int64(e.stage)
+        w[at + 3] = Int64(e.device)
+        w[at + 4] = Int64(1 if e.backward else 0)
+        w[at + 5] = e.start_ns
+        w[at + 6] = e.end_ns
+    return ResultArray(String("events"), MEMBER_I64, 2, rows, 7, data^)

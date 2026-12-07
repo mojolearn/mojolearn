@@ -43,6 +43,9 @@ from core.member_host_door import member_host_nested, member_host_adopt
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
 from core.parallel_member import parallel_member_attach, parallel_member_v1
+# audit-par: the multi-GPU drivers' device copies of a freed state are released at its free (core/parallel_member.mojo
+# already imports core/parallel_drive.mojo, which imports nothing of this file: no new cycle)
+from core.parallel_drive import par_twin_release_handle
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
@@ -101,6 +104,9 @@ def member_state_free(family: Int, state: Int) raises:
     # one compare for every other family
     meta_admit_release(entry[].plan)
     member_state_release(state)  # the handle, its plan and its record (named values, labels: lane CAPI-STATE)
+    # audit-par (lane p1b2's doubt): a parallel driver's cached device copies of this state go now, on their devices
+    # (was: kept until the next parallel call's sweep, holding device memory). One lock and a short scan per free
+    par_twin_release_handle(state)
 
 
 def member_state_nested_of(handle: Int64) -> SchemaNested:
