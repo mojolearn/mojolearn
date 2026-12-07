@@ -1167,7 +1167,11 @@ classdef Model < handle
                 parts{end + 1} = ['s' hexs(unicode2native(char(v), 'UTF-8'))];
             elseif isa(v, 'uint8') && isrow(v)
                 parts{end + 1} = ['b' hexs(v)];
-            elseif isnumeric(v) || islogical(v)
+            elseif islogical(v)
+                % W-LO1 (genfix round 8): a logical array is B<k>;, lent as uint8 bytes 0 / 1 (the core reads "|b1")
+                parts{end + 1} = sprintf('B%d;', numel(items));
+                items{end + 1} = uint8(v);
+            elseif isnumeric(v)
                 parts{end + 1} = sprintf('a%d;', numel(items));
                 items{end + 1} = v;
             elseif iscell(v)

@@ -4576,6 +4576,8 @@ pub enum DigestValue<'a> {
     Record(String, Vec<(String, DigestValue<'a>)>),
     /// A numeric array, borrowed.
     Array(ArrayRef<'a>),
+    /// A bool array, borrowed ([`ArrayRef::bools`]): lent as its uint8 bytes 0 / 1, the node `B<k>;` (W-LO1).
+    Bools(ArrayRef<'a>),
     /// Any other value, by its type name (the core refuses it in Python's words when its walk reaches it).
     Other(String),
 }
@@ -4648,6 +4650,11 @@ pub(crate) fn digest_parts<'a>(value: &DigestValue<'a>) -> DigestParts<'a> {
                 out.push_str(&format!("a{};", items.len()));
                 items.push(*a);
             }
+            DigestValue::Bools(a) => {
+                // W-LO1 (genfix round 8): core/runtime_digest_value.mojo reads `B<k>;` as a "|b1" array
+                out.push_str(&format!("B{};", items.len()));
+                items.push(*a);
+            }
         }
     }
     let mut structure = String::new();
@@ -4704,6 +4711,25 @@ impl<'a> ArrayRef<'a> {
             return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?}", data.len())));
         }
         Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype: T::ARRAY_DTYPE, _borrow: PhantomData })
+    }
+
+    /// W-LO1 (genfix round 8): a row-major BOOL array, borrowed: a Rust `bool` is one byte 0 or 1, lent as
+    /// MOJOLEARN_DTYPE_U8 (a digest value's `B<k>;` item: [`DigestValue::Bools`]).
+    pub fn bools(data: &'a [bool], shape: &[usize]) -> Result<Self> {
+        if shape.len() > 8 {
+            return Err(Error::adapter("ValueError", format!("an array has at most 8 axes; this one has {}", shape.len())));
+        }
+        let mut count = 1usize;
+        let mut extents = [0i64; 8];
+        for (slot, &e) in extents.iter_mut().zip(shape) {
+            count = product(count, e)?;
+            *slot = word(e, "an array's extent")?;
+        }
+        if count != data.len() {
+            return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?}", data.len())));
+        }
+        Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents,
+                      dtype: sys::MOJOLEARN_DTYPE_U8, _borrow: PhantomData })
     }
 
     /// lane adapt2 (an INOUT array of an admit method: an optimizer's params and grads, written IN PLACE by the core):

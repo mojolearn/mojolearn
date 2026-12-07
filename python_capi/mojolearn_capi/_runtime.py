@@ -1619,8 +1619,15 @@ def _digest_parts(value):
             for x in v:
                 node(x)
         elif arrays and isinstance(v, arrays):
-            out.append("a%d;" % len(items))
-            items.append(np_.ascontiguousarray(v))
+            a = np_.ascontiguousarray(v)
+            if a.dtype == np_.bool_:
+                # (W-LO1, genfix round 8: a BOOL array is `B<k>;`, lent as its uint8 bytes 0 / 1;
+                # core/runtime_digest_value.mojo reads it as "|b1")
+                out.append("B%d;" % len(items))
+                items.append(a.view(np_.uint8))
+            else:
+                out.append("a%d;" % len(items))
+                items.append(a)
         elif isinstance(v, dict) and type(v) is dict:
             out.append("d%d;" % len(v))
             for k, x in v.items():
