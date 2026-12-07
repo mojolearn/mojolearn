@@ -72,6 +72,13 @@ DTYPE_PARTS = {"C64": 2, "C128": 2}
 #: activity record) rather than computing on their inputs: their bits differ by column by design, so the verify has no
 #: lane for them (every other function of core/schema/functions/runtime.json, check_verdict, computes on its inputs)
 RUNTIME_COMPUTES = {"check_verdict"}
+#: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
+#: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
+#: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_fused answers 0 on the
+#: CPU column and 1 where the fused GEMM is built (its conformance case's note); linalg_fast.has_bf16 answers whether this
+#: column carries the fast BF16 GEMM. linalg.numeric_mode keeps its lane: an identical library answers 'identical' on
+#: every column.
+LIBRARY_DESCRIBES = {"linalg.profile", "linalg_fast.has_fused", "linalg_fast.has_bf16"}
 
 #: the estimator conformance skip kinds that are whole skips (tools/ops/gen_member_schema.py WHOLE_SKIPS), and why each
 #: has no verify lane
@@ -277,6 +284,7 @@ def function_lanes(function_conformance, manifest, references):
     describes = {f["name"] for f in runtime.get("functions", [])} - RUNTIME_COMPUTES
     if runtime.get("module"):
         describes = {runtime["module"] + "." + n for n in describes}
+    describes |= LIBRARY_DESCRIBES
     # lane fnfix's schema word: a function that reads or writes PROCESS STATE ("process_state": true; two equal calls
     # may differ by design: set_numeric_profile, activity_begin / activity_end) has no fixed reference either
     process_state = set()
