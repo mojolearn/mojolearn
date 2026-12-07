@@ -48,6 +48,7 @@ the header keeps them with the state.
 
 import builtins
 import collections
+import collections.abc
 import ctypes
 import datetime as _datetime
 import json as _json
@@ -1766,6 +1767,12 @@ def _dict_given(given, mapping):
     for k, v in dict(mapping).items():
         out.append((str(k).encode("utf-8"), v, "array"))
     return out
+
+
+def _is_mapping(x):
+    """lane parity29: whether a Python argument that is a path OR a mapping of names to arrays (Session.load_weights'
+    `path`: a module's state_dict, an OrderedDict) is the mapping. Selection only."""
+    return isinstance(x, collections.abc.Mapping)
 
 
 def _dict_entry(mapping, key, default):

@@ -549,6 +549,8 @@ def block_method_reason(m):
         return "two variadic array lists: no Python signature has that form"
     taken = set()
     names = [dict_argument(m)] if m.get("arrays_named") else [a["name"] for a in arrays]
+    if m.get("arrays_named") and m.get("python_dict_keyword") in {p["name"] for p in m.get("params", [])}:
+        names = []  # (lane parity29: the dict argument IS that param, a path or a mapping: block_signature `shared`)
     for n in names + [p["name"] for p in m.get("params", [])]:
         try:
             identifier(n, "the argument")
@@ -1352,11 +1354,20 @@ def block_signature(e, m):
                  for a in arrays]
         values = ["_dict_entry(%s, %r, _D%s[%d])" % (dict_p, p["name"], slot, k) for k, p in enumerate(kw)]
         return ["self", dict_p], values, exprs
+    # lane parity29 (a named array block whose "python_dict_keyword" is one of the method's OWN params:
+    # Session.load_weights(path, names), where Python's `path` is a path OR a mapping of names to tensors): no dict
+    # argument of its own; a mapping given as that param is the named block (and the param's value None, the C form's
+    # "path None and the tensors as the named arrays"), anything else is the param's value and the block is empty.
+    # Selection only. The rule below added a `state_dict` argument first, so the generated def was
+    # load_weights(state_dict, path, names) where Python's is load_weights(path, names).
+    shared = dict_argument(m) if m.get("arrays_named") and m.get("python_dict_keyword") in {
+        p["name"] for p in kw} else None
+    mapped = {shared: "(None if _is_mapping(%s) else %s)" % (shared, shared)} if shared else {}
     if m.get("arrays_named"):
-        if not any(q.get("python_dict_flatten") for q in kw):
+        if not any(q.get("python_dict_flatten") for q in kw) and shared is None:
             add(dict_argument(m), True)
         # (lane adapt2: python_dict_flatten, the named block is the flattened argument's arrays: a local, no argument)
-        array_exprs = [dict_argument(m)]
+        array_exprs = [dict_argument(m)] if shared is None else ["(%s if _is_mapping(%s) else {})" % (shared, shared)]
     else:
         array_exprs = []
         listed = set(m.get("python_positional") or ())
@@ -1450,7 +1461,7 @@ def block_signature(e, m):
         if variadic is None or m.get("arrays_named"):
             args.append("*")
         args += kwonly
-    return args, [derived.get(p["name"], p["name"]) for p in kw], array_exprs
+    return args, [derived.get(p["name"], mapped.get(p["name"], p["name"])) for p in kw], array_exprs
 
 
 def block_method_lines(e, m):
@@ -1981,7 +1992,7 @@ def estimators_py(manifest):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry)", "",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
