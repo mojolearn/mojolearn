@@ -736,3 +736,39 @@ def test_lent_buffers_outlive_a_nested_estimators_set_params():
     assert held[0] is est and any(x is fake for group in held[1] for x in group)
     est.__dict__["_lent"].pop("fake")
     assert any(x is fake for group in held[1] for x in group)  # still held by the meta-estimator's snapshot
+
+
+# ---- lane adapt2: one light case per second-wave Python idiom (tools/ops/adapter_templates/offer.py names each)
+
+
+def test_the_digest_encoder_writes_the_cores_structure_text():
+    text, items, whole = rt._digest_parts([None, True, 3, "ab", b"\x00\x01", 1.0, {"k": np.asarray([1, 2], np.int32)}])
+    assert whole is None and text == "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;" and len(items) == 1
+    assert rt._digest_parts(np.asarray([1.0, 2.0]))[2] is not None
+
+
+def test_a_flat_dict_nests_and_flattens_back():
+    nested = rt._nest_flat({"state.0.exp_avg": np.asarray([1.0, 2.0], np.float32), "param_groups.0.lr": np.asarray([0.5])})
+    assert nested["state"][0]["exp_avg"] == [1.0, 2.0] and nested["param_groups"][0]["lr"] == 0.5
+    arrays, numbers = rt._flatten_dict({"state": {0: {"exp_avg": np.zeros(2, np.float32)}}, "param_groups": {0: {"lr": 0.5,
+                                                                                                       "betas": (0.9, 0.99)}}})
+    assert list(arrays) == ["state.0.exp_avg"]
+    assert numbers == {"param_groups.0.lr": 0.5, "param_groups.0.betas.0": 0.9, "param_groups.0.betas.1": 0.99}
+
+
+def test_held_groups_names_dict_tensor_ids_and_fit_arrays():
+    a, b = np.zeros(2, np.float32), np.ones(3, np.float32)
+    assert rt._held_groups([a, b], None) == ([a, b], None)
+    assert rt._names_dict({"names": ["w", "b"], "b": 2, "w": 1}, "names") == {"w": 1, "b": 2}
+    assert rt._is_tensor_id(3) and rt._is_tensor_id([1, 2]) and not rt._is_tensor_id(True) and not rt._is_tensor_id(a)
+    assert rt._with_arrays(None, (("graph", None),)) is None and rt._with_arrays({"k": 1}, (("graph", a),))["graph"] is a
+
+
+def test_an_optimizer_steps_its_held_params_in_place():
+    if not hasattr(gen, "SGD"):
+        pytest.skip("no SGD at this schema")
+    p = np.asarray([0.5, -1.0, 0.25], np.float32)
+    opt = gen.SGD([p], lr=0.5)
+    opt.step([np.asarray([0.25, 0.5, -0.5], np.float32)])
+    assert p.tolist() == [0.375, -1.25, 0.5]
+    assert opt.momentum == 0.0
