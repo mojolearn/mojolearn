@@ -1654,7 +1654,11 @@ static void devices_case(void) {
  * adapter's run) refused every shape read of a restored state ("no fitted-shape reading for the <family> member
  * family"); the walk now carries block MOJOLEARN_BLOCK_FITTED_SHAPE. A family whose class has no save (its member
  * exports by name only) is skipped with the member's words printed. */
-#define RESTORE_MAX_BLOCKS 64
+/* a bound on a SAVE walk's block count (a corrupt count is caught, nothing is sized from it). Lane SFIX-BIO: 1024,
+ * was 64: CauseSpecificCoxFitter's walk is 40 + causes x (2 + its Cox blocks) (survx/survx_member.mojo
+ * SURVX_CS_CAUSE_BASE: fitters_, every cause's whole model), 80 for the fixture's two causes; the walk stopped at 64,
+ * never sent IMPORT_DONE and the restored state answered NotFittedError */
+#define RESTORE_MAX_BLOCKS 1024
 
 static int64_t restore_bytes(int64_t rows, int64_t cols, int64_t dtype) {
     int64_t width = (dtype == MOJOLEARN_DTYPE_F64 || dtype == MOJOLEARN_DTYPE_I64) ? 8
