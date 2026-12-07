@@ -4839,8 +4839,8 @@
  *   value  replace              truthy                 fit_data  default true
  *   value  n_samples            number                 fit_data  default null
  *   value  random_state         number                 fit_data  default 0
- *   value  stratify             ignored                fit       default null
- *   value  sample_weight        ignored                fit       default null
+ *   value  stratify             refuse_unless_default  fit       default null
+ *   value  sample_weight        refuse_unless_default  fit       default null
  *   value  numeric_mode         mode                   fit       default null
  *   value  device               device                 construct default null
  *   output resampled            data   as_item 

@@ -11791,7 +11791,7 @@ def _function_236() raises -> Int:
     arrays_c1.append(FunctionArray.i64(a_c1_1^, 6, 0))
     var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
     var want_c1_0: List[Float64] = [0.6666666666666666, 0.0, 0.0]
-    _expect(out_c1, String("precision"), want_c1_0, 1e-06, String("metrics.precision_score case 1 (scikit-learn precision_score docstring, average=None: [0.66666667, 0, 0])"))
+    _expect(out_c1, String("score"), want_c1_0, 1e-06, String("metrics.precision_score case 1 (scikit-learn precision_score docstring, average=None: [0.66666667, 0, 0])"))
     _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("metrics.precision_score case 1 (scikit-learn precision_score docstring, average=None: [0.66666667, 0, 0])"))
     replayed += 1
     var keys_c2 = List[String]()
@@ -13930,7 +13930,7 @@ def _function_277() raises -> Int:
     var a_c0_1: List[Float32] = [0.0, 1.0, 0.0, 1.0]
     akeys_c0.append(String("y"))
     arrays_c0.append(FunctionArray.f32(a_c0_1^, 4, 0))
-    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so estimator is required when cv is None or an integer (pass the estimator cross_val_score was given)"), String("model_selection.split_descriptor case 0 (bindings/msel_cv_door.mojo:1032-1035 (no estimator with cv None))"))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("ValueError: split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so estimator is required when cv is None or an integer (pass the estimator cross_val_score was given)"), String("model_selection.split_descriptor case 0 (bindings/msel_cv_door.mojo:1032-1035 (no estimator with cv None))"))
     replayed += 1
     var keys_c1 = List[String]()
     var values_c1 = List[SchemaValue]()
@@ -14004,7 +14004,7 @@ def _function_278() raises -> Int:
     var a_c1_0: List[Int64] = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
     akeys_c1.append(String("y"))
     arrays_c1.append(FunctionArray.i64(a_c1_0^, 10, 0))
-    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("cv cannot exceed the number of samples"), String("model_selection.default_folds case 1 (bindings/msel_split_door.mojo:535-536 (msel_default_folds: more folds than samples))"))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: cv cannot exceed the number of samples"), String("model_selection.default_folds case 1 (bindings/msel_split_door.mojo:535-536 (msel_default_folds: more folds than samples))"))
     replayed += 1
     var keys_c2 = List[String]()
     var values_c2 = List[SchemaValue]()
@@ -14137,7 +14137,7 @@ def _function_280() raises -> Int:
     var a_c1_1: List[Int64] = [0, 1, 0, 1]
     akeys_c1.append(String("stratify"))
     arrays_c1.append(FunctionArray.i64(a_c1_1^, 4, 0))
-    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("Stratified train/test split is not implemented for shuffle=False"), String("model_selection.train_test_split case 1 (bindings/msel_split_door.mojo:1490-1491 (stratify with shuffle=False))"))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: Stratified train/test split is not implemented for shuffle=False"), String("model_selection.train_test_split case 1 (bindings/msel_split_door.mojo:1490-1491 (stratify with shuffle=False))"))
     replayed += 1
     var keys_c2 = List[String]()
     var values_c2 = List[SchemaValue]()

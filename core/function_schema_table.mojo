@@ -55454,7 +55454,7 @@ def _params_339() -> SchemaEstimator:
     p2.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p2^)
     # stratify
-    var p3 = SchemaParam("stratify", SCHEMA_IGNORED)
+    var p3 = SchemaParam("stratify", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLERESAMPLE_STRATIFY_KIND7)
     p3.refuse_text = String(SCHEMA_TEXT_FNRESAMPLERESAMPLE_STRATIFY_REFUSE)
@@ -55462,7 +55462,7 @@ def _params_339() -> SchemaEstimator:
     p3.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p3^)
     # sample_weight
-    var p4 = SchemaParam("sample_weight", SCHEMA_IGNORED)
+    var p4 = SchemaParam("sample_weight", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNRESAMPLERESAMPLE_SAMPLE_WEIGHT_KIND7)
     p4.refuse_text = String(SCHEMA_TEXT_FNRESAMPLERESAMPLE_SAMPLE_WEIGHT_REFUSE)

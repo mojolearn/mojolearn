@@ -20105,7 +20105,7 @@
           ],
           "expect": [
             {
-              "name": "precision",
+              "name": "score",
               "values": [
                 0.6666666666666666,
                 0.0,
@@ -23025,7 +23025,7 @@
             }
           ],
           "expect": [],
-          "refusal": "split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so estimator is required when cv is None or an integer (pass the estimator cross_val_score was given)"
+          "refusal": "ValueError: split_descriptor: the default folds are stratified for a classifier and plain KFold otherwise, so estimator is required when cv is None or an integer (pass the estimator cross_val_score was given)"
         },
         {
           "source": "bindings/msel_cv_door.mojo:175-187 (audit p3-f8: a float cv is no int and no splitter: msel_fold_source's words, not check_cv's)",
@@ -23216,7 +23216,7 @@
             }
           ],
           "expect": [],
-          "refusal": "cv cannot exceed the number of samples"
+          "refusal": "ValueError: cv cannot exceed the number of samples"
         },
         {
           "source": "bindings/msel_split_door.mojo:533-534 (audit p3-f8: a bool n_splits)",
@@ -23489,7 +23489,7 @@
             }
           ],
           "expect": [],
-          "refusal": "Stratified train/test split is not implemented for shuffle=False"
+          "refusal": "ValueError: Stratified train/test split is not implemented for shuffle=False"
         },
         {
           "source": "core/msel_split_plan_run.mojo:1246-1249 (`msel_shuffle_sizes_run`, the door's body through `msel_sizes_of`, bindings/msel_split_door.mojo:1484; audit p3-f8)",
