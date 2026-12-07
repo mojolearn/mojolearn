@@ -104,6 +104,8 @@ RUNTIME_NAMES = {
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
     "TensorIDs", "ByteStrings", "Ragged", "RaggedIDs", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
     "namedArrays", "jsonText", "utf8Text", "errAdmitShape",
+    # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
+    "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
