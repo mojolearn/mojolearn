@@ -81,59 +81,51 @@ impl Inputs {
     }
 }
 
-/// An element a generated method or accessor returns, as a number (exact for every element type the cases use).
-pub trait Num: Copy {
-    fn as_f64(self) -> f64;
-    fn as_i64(self) -> i64;
+/// An element a generated method or accessor returns: its cases.json dtype and its own little-endian bytes.
+pub trait Word: Copy {
+    const DTYPE: &'static str;
+    fn le(self, buf: &mut Vec<u8>);
 }
 
-impl Num for f32 {
-    fn as_f64(self) -> f64 {
-        f64::from(self)
-    }
-    fn as_i64(self) -> i64 {
-        self as i64
-    }
-}
-
-impl Num for f64 {
-    fn as_f64(self) -> f64 {
-        self
-    }
-    fn as_i64(self) -> i64 {
-        self as i64
+impl Word for f32 {
+    const DTYPE: &'static str = "F32";
+    fn le(self, buf: &mut Vec<u8>) {
+        buf.extend_from_slice(&self.to_le_bytes());
     }
 }
 
-impl Num for i32 {
-    fn as_f64(self) -> f64 {
-        f64::from(self)
-    }
-    fn as_i64(self) -> i64 {
-        i64::from(self)
+impl Word for f64 {
+    const DTYPE: &'static str = "F64";
+    fn le(self, buf: &mut Vec<u8>) {
+        buf.extend_from_slice(&self.to_le_bytes());
     }
 }
 
-impl Num for i64 {
-    fn as_f64(self) -> f64 {
-        self as f64
-    }
-    fn as_i64(self) -> i64 {
-        self
+impl Word for i32 {
+    const DTYPE: &'static str = "I32";
+    fn le(self, buf: &mut Vec<u8>) {
+        buf.extend_from_slice(&self.to_le_bytes());
     }
 }
 
-/// Writes an output as the row-major bytes of `dtype` (the values are the core's; only the container changes).
-pub fn put<T: Num>(out: &str, id: &str, name: &str, data: &[T], dtype: &str) -> Outcome {
-    let mut buf = Vec::with_capacity(data.len() * 8);
+impl Word for i64 {
+    const DTYPE: &'static str = "I64";
+    fn le(self, buf: &mut Vec<u8>) {
+        buf.extend_from_slice(&self.to_le_bytes());
+    }
+}
+
+/// Writes an output as its own row-major little-endian bytes. The element type the accessor returns must BE the
+/// case's dtype: the words are written as the core answered them, never through another type (a float32 widened and
+/// narrowed back, a float read as an integer); a different element type fails the case, in words.
+pub fn put<T: Word>(out: &str, id: &str, name: &str, data: &[T], dtype: &str) -> Outcome {
+    if T::DTYPE != dtype {
+        return Err(format!("xlang_rust: {id}.{name}: the Rust accessor returns {}, cases.json says {dtype}", T::DTYPE)
+            .into());
+    }
+    let mut buf = Vec::with_capacity(data.len() * std::mem::size_of::<T>());
     for &v in data {
-        match dtype {
-            "F32" => buf.extend_from_slice(&(v.as_f64() as f32).to_le_bytes()),
-            "F64" => buf.extend_from_slice(&v.as_f64().to_le_bytes()),
-            "I32" => buf.extend_from_slice(&(v.as_i64() as i32).to_le_bytes()),
-            "I64" => buf.extend_from_slice(&v.as_i64().to_le_bytes()),
-            _ => return Err(format!("xlang_rust: {id}.{name}: dtype {dtype}").into()),
-        }
+        v.le(&mut buf);
     }
     std::fs::write(format!("{out}/{id}.{name}.bin"), buf)?;
     Ok(())
