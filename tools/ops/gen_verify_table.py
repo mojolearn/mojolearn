@@ -483,7 +483,18 @@ def calls_lines(calls, fixture, where, makes_count):
                 out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
             else:
                 out += function_value_lines(v, w, owner=var)
+        # (lane wire-gen2: {name: JSON value} keywords, the raw verify form nn2a2 / nn-cnn write, as construct values)
+        for c in keyword_values(call.get("keywords"), w):
+            out += construct_value_lines("", c, w, owner=var)
         for a in call.get("arrays", []):
+            if a.get("fill") == "ramp":
+                # lane wire-gen2 (nn-cnn W5): an array the core fills by nn3's ramp over its shape (VERIFY_FILL_RAMP -7,
+                # core/core_verify.mojo): no data in the table
+                shape = [int(x) for x in a.get("shape") or []]
+                out.append("    %s.arrays.append(VerifyArray(String(%s), -7, %s, verify_hex_bytes(String(\"\"))))" % (
+                    var, mojo_string(a.get("name", a.get("key", ""))),
+                    "_shape([%s])" % ", ".join("Int64(%d)" % s for s in shape) if shape else "List[Int64]()"))
+                continue
             if "from" not in a and "name" in a and "key" not in a:
                 # lane wire-gen2 (nn-graph W4): an explicit light array {"name", "dtype", "shape", "values"} in the
                 # method's declared order: the case array's data form

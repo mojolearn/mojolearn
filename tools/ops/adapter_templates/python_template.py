@@ -169,8 +169,11 @@ def method_arrays(m):
 
 
 def out_specs(m):
-    """The method's C55 outputs ((name, kind, text form, class name, per_output), ...) for the runtime's admit form."""
-    return tuple((o["name"], o.get("kind", "array"), o.get("text"), o.get("kind_name"), bool(o.get("per_output")))
+    """The method's C55 outputs ((name, kind, text form, class name, per_output, named, python form), ...) for the
+    runtime's admit form. Lane wire-gen2: `named` (nn-cnn W3: the member names the RESULT fields: every field read)
+    and the method's "python_result" ("dict" / "iter_values" / "iter_items", nn2a2) of such an output."""
+    return tuple((o["name"], o.get("kind", "array"), o.get("text"), o.get("kind_name"), bool(o.get("per_output")),
+                  bool(o.get("named")), m.get("python_result") if o.get("named") else None)
                  for o in m.get("outputs") or ())
 
 

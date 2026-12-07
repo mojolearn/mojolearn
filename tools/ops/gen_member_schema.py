@@ -232,7 +232,11 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       "rank", "positions",
                       # lane wire-gen2 (nn3b WIRING (2)): a data field left out of the RESULT when its export block is
                       # empty (state_dict's optional tensors; session_info's counters: Python's None)
-                      "absent_when_empty"}
+                      "absent_when_empty",
+                      # lane wire-gen2 (nn-cnn W3, nn2a2 one spelling): an admit data output whose RESULT fields the
+                      # member NAMES (a state_dict: one field per tensor, '<layer>.weight'); the adapters read every
+                      # field the RESULT gives
+                      "named"}
 #: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
@@ -425,7 +429,11 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   "admit", "receivers", "constructs", "construct_with", "predict_only", "result_class", "sparse",
                   # lane wire-gen2 (nn2a W8): the generic conformance case cannot run (a Sequential model needs its
                   # layer methods and compile before a fit): "own_smoke", its lane's smoke part covers it
-                  "conformance_skip"}
+                  "conformance_skip",
+                  # lane wire-gen2 (nn2a2 W5): the model file format tag the class saves / loads (its manifest
+                  # model_file / model_format when the formats table does not name it); a named constructor's
+                  # method name, given explicitly (it must equal the name's suffix: one spelling)
+                  "model_file", "constructor"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -533,7 +541,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane wire-gen2 (nn-graph W5; manifest only): Python spells this method as the assignment of one
                # property (GCNConv.set_cached is `layer.cached = v`) / of these attributes (MoEBlock.set_weights is
                # `block.router = ...`)
-               "python_property_setter", "python_attribute_setters"}
+               "python_property_setter", "python_attribute_setters",
+               # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args
+               "python_star"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -1750,8 +1760,16 @@ def check_wave1_refs(estimators):
             elif not e["name"].startswith(e["constructs"] + ".") and e.get("python_def") is None:
                 problem(where, "a named constructor is \"<Class>.<method>\" (a classmethod) or a module def "
                                "(\"python_def\") (C56)")
+            elif "constructor" in e and e["constructor"] != e["name"][len(e["constructs"]) + 1:]:
+                # (lane wire-gen2: one spelling: an explicit "constructor" is the name's suffix)
+                problem(where, "constructor %r is not the name's method %r" % (
+                    e["constructor"], e["name"][len(e["constructs"]) + 1:]))
             else:
                 e["_constructs_index"] = target["_index"]
+        elif "constructor" in e:
+            problem(where, "constructor goes with constructs (C56)")
+        if "model_file" in e and not (isinstance(e["model_file"], str) and e["model_file"]):
+            problem(where, "model_file is the format tag of the class's model file (nn2a2)")
         if "construct_with" in e and e["construct_with"] not in [m.get("name") for m in e.get("methods", [])
                                                                  if isinstance(m, dict)]:
             problem(where, "construct_with names a method of %s (nn3)" % e.get("name"))
@@ -2330,8 +2348,10 @@ def check_wave1_method(e, m, w):
         if not isinstance(pt, dict) or not all(isinstance(v, list) and v and all(x in own for x in v)
                                                for v in pt.values()):
             problem(w, "python_tuple_keyword is {<Python argument>: [the keywords its tuple items are]}")
-    if "python_result" in m and m["python_result"] != "dict":
-        problem(w, "python_result is \"dict\" (the RESULT's fields as Python's dict)")
+    if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items"):
+        # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
+        problem(w, "python_result is \"dict\" (the RESULT's fields as Python's dict), \"iter_values\" or "
+                   "\"iter_items\" (an iterator of the fields' values / (name, value) pairs)")
     # lane wire-gen2 (nn-graph W5): the method behind a Python property / attribute assignment
     own_params = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]
     own_arrays = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
@@ -2344,8 +2364,14 @@ def check_wave1_method(e, m, w):
         if not isinstance(ps, list) or not ps or not all(isinstance(x, str) and (x in own_params or x in own_arrays)
                                                          for x in ps):
             problem(w, "python_attribute_setters lists the method's arguments Python assigns as attributes")
-    if "python_returns" in m and not isinstance(m["python_returns"], list):
-        problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples)")
+    if "python_returns" in m and not isinstance(m["python_returns"], list) and m["python_returns"] != "tuple":
+        # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
+        problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
+                   "\"tuple\" (the outputs' order)")
+    if "python_star" in m:
+        # lane wire-gen2 (nn2a2; manifest only): Python takes this keyword as *args (Sequential.parallel(*branches))
+        if m["python_star"] not in [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]:
+            problem(w, "python_star names the method keyword Python takes as *args")
     for key in ("python_ragged", "python_ragged_output"):
         if key in m and not isinstance(m[key], dict):
             problem(w, "%s is an object naming the ragged layout's arrays" % key)
@@ -2595,6 +2621,8 @@ def check_admit_outputs(e, m, w):
                 problem(wo, "text is %s, on a U8 / TEXT output" % " / ".join(OUTPUT_TEXT_FORMS))
             if "per_output" in o and o["per_output"] is not True:
                 problem(wo, "per_output takes true (one field per program output)")
+            if "named" in o and o["named"] is not True:
+                problem(wo, "named takes true (the member names the RESULT fields of this output)")
             continue
         for key in ("dtype", "shape", "rank", "rank_of", "text", "per_output", "family", "kind_name", "holds"):
             if key in o:
@@ -4765,7 +4793,7 @@ def manifest_method(m):
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
-                "python_property_setter", "python_attribute_setters"):
+                "python_property_setter", "python_attribute_setters", "python_star"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -4833,6 +4861,8 @@ def manifest_output(o):
         item["per_output"] = True
     if o.get("absent_when_empty"):
         item["absent_when_empty"] = True  # nn3b (2): the field may be missing from the RESULT (Python leaves it out)
+    if o.get("named"):
+        item["named"] = True  # nn-cnn W3: the member names the fields (read every field the RESULT gives)
     return item
 
 
@@ -5184,6 +5214,9 @@ def manifest_estimators(estimators):
         # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)
         entry["modules"] = estimator_modules(e, layout)
         served, tag = formats.get(e["name"], (False, None))
+        if not served and isinstance(e.get("model_file"), str):
+            # lane wire-gen2 (nn2a2 W5): a class whose file the schema names (Sequential's MLCKPT01)
+            served, tag = True, e["model_file"]
         entry["model_file"] = served
         entry["model_format"] = tag
         for key in ("python_def", "construct_input"):

@@ -3145,10 +3145,16 @@ class _Estimator:
                 if result.value:
                     notes = _result_warnings(result.value)
                     present = set(_result_names(result.value))
+                    declared = {s[0] for s in specs}
                     for k, s in enumerate(specs):
                         name, kind = s[0], s[1]
                         if s[4]:
                             fields[name] = _list_fields(result.value, "output")
+                        elif len(s) > 5 and s[5]:
+                            # lane wire-gen2 (nn-cnn W3): the member names the fields (a state_dict): every field
+                            # the RESULT gives that is no other declared output and no notice, in the RESULT's order
+                            fields[name] = {n: _result_field(result.value, n) for n in _result_names(result.value)
+                                            if n not in declared or n == name}
                         elif kind in ("data", "tensors", "state") and name in present:
                             fields[name] = _result_field(result.value, name)
             finally:
@@ -3188,6 +3194,11 @@ class _Estimator:
             elif kind == "tensors":
                 v = fields.get(name)
                 out.append(None if v is None else [int(i) for i in (v.tolist() if hasattr(v, "tolist") else v)])
+            elif len(s) > 5 and s[5]:
+                # (lane wire-gen2: a member-named output as Python's form: a dict, or an iterator of its values / items)
+                v = fields.get(name) or {}
+                out.append(iter(v.values()) if s[6] == "iter_values" else iter(v.items()) if s[6] == "iter_items"
+                           else v)
             else:
                 out.append(_decode_text(fields.get(name), form))
         if not out:
