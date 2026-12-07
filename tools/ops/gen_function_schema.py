@@ -2218,18 +2218,22 @@ def load_cases(gen, functions):
     return out
 
 
-def load_estimator_cases(gen, functions):
+def load_estimator_cases(gen, functions, estimators=None):
     """p1a W3 (lane wire-gen): every case of capi/tests/function_estimator_cases_<lane>.json, rule zero applied,
     resolved: each array given as {"key", "fixture": <a name of the file's "fixtures">} becomes the case array form
     {key, dtype, rows, cols, data}. [(file, case)] in file order. A case MAKES a state (make: estimator, construct
     values as conformance.json's), fits it first when it gives "prefit", calls the function with the state as the value
     of its estimator param, and compares with a SECOND state made the same way running the plain method `same_as`."""
     by_path = {f["_path"]: f for f in functions}
-    # genfix (round 5): the estimators of the last load, from gen_member_schema (`LOADED`, filled where the schemas are
-    # loaded): this module may be a second instance of the one load_functions filled (its __main__, a test's import)
-    _ESTIMATORS.clear()
-    _ESTIMATORS.update({e["name"]: e for e in getattr(gen, "LOADED", {}).get("estimators", [])
-                        if isinstance(e, dict) and isinstance(e.get("name"), str)})
+    # genfix (rounds 5-6): the estimators of the load these cases belong to: the ones the caller passes; else this
+    # instance's own (load_functions filled them, or a test set them); only when this instance has none (it is a
+    # second instance of the one load_functions filled: its __main__) gen_member_schema's record of its last load
+    if estimators is not None:
+        _ESTIMATORS.clear()
+        _ESTIMATORS.update({e["name"]: e for e in estimators if isinstance(e, dict) and isinstance(e.get("name"), str)})
+    elif not _ESTIMATORS:
+        _ESTIMATORS.update({e["name"]: e for e in getattr(gen, "LOADED", {}).get("estimators", [])
+                            if isinstance(e, dict) and isinstance(e.get("name"), str)})
     out = []
     for path in sorted(CASES_DIR.glob("function_estimator_cases_*.json")):
         doc = gen.parse_json(path)
@@ -2884,11 +2888,11 @@ def unchecked(functions):
     return [f["_path"] for f in functions if not PYTHON_FILE_RE.match(f["python"])]
 
 
-def outputs_of(gen, functions, abi, digest):
+def outputs_of(gen, functions, abi, digest, estimators=None):
     """Every generated file's text; the lanes' cases are loaded (rule zero) here (raises SchemaError on a problem)."""
     del gen._PROBLEMS[:]
     cases = load_cases(gen, functions)
-    estimator_cases = load_estimator_cases(gen, functions)  # lane wire-gen (p1a W3)
+    estimator_cases = load_estimator_cases(gen, functions, estimators)  # lane wire-gen (p1a W3); genfix round 6: that load
     if gen._PROBLEMS:
         raise gen.SchemaError("%d rule-zero problems:\n" % len(gen._PROBLEMS) + "\n".join(
             "RULE ZERO " + x for x in gen._PROBLEMS))
@@ -2904,7 +2908,7 @@ def main():
     gen = member_schema()
     try:
         _estimators, functions, _constants, digest = gen.load_all()
-        outputs = outputs_of(gen, functions, gen.abi_numbers(), digest)
+        outputs = outputs_of(gen, functions, gen.abi_numbers(), digest, _estimators)
     except (gen.SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_function_schema: %s" % e)
         return 1
