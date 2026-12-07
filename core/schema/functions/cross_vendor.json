@@ -1,0 +1,67 @@
+{
+  "module": "cross_vendor",
+  "source": "lane P1c CROSS-VENDOR (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row P1c, section 4): bindings/mojolearn/cross_vendor.py fold_pair :31, ordered_fold :43, state_hash :55; their door bindings/cross_vendor_native_door.mojo `cross_vendor_fold` :158-231, `pair` :449-454, `cross_vendor_state_hash` :234-251, `cv_device` :384-394. ONE typed entry: core/cross_vendor_fn_entry.mojo (mojolearn.cross_vendor.functions.v1; its module note gives every request word), routed by core/function_rows_p1c.mojo. The fold's body is the base image's: core/hotpath_impl_rows.mojo ordered_fold_f32 (CPU column), core/hotpath_device_run.mojo ordered_fold_f32_device_run (GPU column). `cross_vendor.PROTOCOL` is a manifest constant already (R2); CrossVendorMismatch is the error class word of the members' refusals (core/schema/cross_vendor.json).",
+  "note": "C FORMS (core/cross_vendor_fn_entry.mojo DEVIATIONS): Python reads any buffer's bytes as float32; C takes float32 arrays (the same bytes, typed), so another dtype is refused in words naming that form. Python returns the fold as bytes; C returns the float32 words as the RESULT field `total`. `gradients` is an ARRAY LIST (the key repeated once per item, in logical order); `state` a NAMED ARRAY LIST (keys state.parameters, state.m, state.v, state.flags; other names ignored, as Python's other dict values do not enter the digest).",
+  "functions": [
+    {
+      "name": "ordered_fold",
+      "python": "bindings/mojolearn/cross_vendor.py",
+      "doc": "Fold float32 shard buffers in logical order, optionally after a prefix: for every element, the prefix (or the first gradient) then each gradient added in turn with the fixed flush-to-zero reduction contract, so the shard order, not the device, decides the bits.",
+      "signature": ["gradients", "*", "prefix", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 0, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "gradients", "role": "data", "list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "shape": "[...]", "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn core C API: ordered_fold(): {name} takes float32 arrays (Python reads a buffer's bytes as float32: give those bytes as a float32 array), got {dtype_name}", "doc": "The shard gradients in logical order, each float32 and of the prefix's (or the first gradient's) element count; the key repeated once per shard."},
+        {"name": "prefix", "role": "data", "dtypes": ["F32"], "shape": "[...]", "any_rank": true, "optional": true, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn core C API: ordered_fold(): {name} takes a float32 array (Python reads a buffer's bytes as float32: give those bytes as a float32 array), got {dtype_name}", "doc": "An already folded run of the shards before these, the fold's start; None starts from the first gradient."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column; every column returns the same bits."}
+      ],
+      "outputs": [
+        {"name": "total", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The folded float32 words, one-dimensional (Python's bytes of the same words)."}
+      ],
+      "note": "Refusals in the door's words (unprefixed door errors are ValueError): no gradient and no prefix 'ordered_fold needs at least one gradient' (:179-180), a length that differs from the first 'ordered_fold: gradients differ in length' (:195-196).",
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "fold_pair",
+      "python": "bindings/mojolearn/cross_vendor.py",
+      "doc": "Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).",
+      "signature": ["total", "shard", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 1, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "total", "role": "data", "dtypes": ["F32"], "shape": "[...]", "any_rank": true, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn core C API: fold_pair(): {name} takes a float32 array (Python reads a buffer's bytes as float32: give those bytes as a float32 array), got {dtype_name}", "doc": "The running total."},
+        {"name": "shard", "role": "data", "dtypes": ["F32"], "shape": "[...]", "any_rank": true, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 19}, "pack": {"address": 2}, "dtype_text": "TypeError: mojolearn core C API: fold_pair(): {name} takes a float32 array (Python reads a buffer's bytes as float32: give those bytes as a float32 array), got {dtype_name}", "doc": "The shard added to it, of the same element count."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column; every column returns the same bits."}
+      ],
+      "outputs": [
+        {"name": "total", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "total + shard, element by element, float32 (Python's bytes of the same words)."}
+      ],
+      "note": "The door's `pair` (bindings/cross_vendor_native_door.mojo:449-454): the fold of [total, shard] with no prefix; a length that differs is 'ordered_fold: gradients differ in length'.",
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "state_hash",
+      "python": "bindings/mojolearn/cross_vendor.py",
+      "doc": "SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.",
+      "signature": ["state"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cross_vendor.functions.v1", "operation": 2, "host": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "device": "core/cross_vendor_fn_entry.mojo cross_vendor_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 20, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "state", "role": "parameter", "list": true, "named": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64", "U8"], "shape": "[...]", "pack": {"address": 3}, "min_text": "TypeError: state_hash() missing 1 required positional argument: 'state'", "doc": "Python's state dict as a named list: state.parameters, state.m, state.v (float32) and state.flags (int32), each hashed as its raw bytes in its own dtype (never cast)."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The 64 lower-case hex digits (one TEXT value)."}
+      ],
+      "note": "A missing buffer is Python's KeyError of `state[key]` ('KeyError: 'm''), in the digest's order (bindings/cross_vendor_native_door.mojo:240-241).",
+      "conformance": {"note": "state_hash has no keyword to refuse; its refusal case is a missing state.m (Python's KeyError), in capi/tests/function_conformance_p1c.json."}
+    }
+  ]
+}
