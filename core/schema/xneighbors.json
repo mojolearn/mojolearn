@@ -66,6 +66,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 104, "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "size_as": "predict_proba", "note": "lane lack-b: the member's log-softmax of the decision (core/xneighbors_member.mojo NC_PROBA_LOG = MEMBER_BLOCK_FAMILY + 40 = 104: `_nc_proba` reads call.block == NC_PROBA_LOG; the door's family_xn_loc_nc_predict_log_proba, bindings/mojolearn/_neighbors_nearest_centroid.py:172); euclidean only, refused by the member's request in the door's words otherwise"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/xneighbors_member.mojo publishes no MEMBER_OP_SCORE (:43, :200): the member computes accuracy over its predict (scikit-learn's ClassifierMixin.score, sample_weight optional) before the C path serves it"}
       ],
       "attributes": [
@@ -446,7 +447,8 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "eigenvalues_", "axis": 0}, "note": "lane lack-b: kernelpca<i> over eigenvalues_.shape[0] (bindings/neighbors_feature_names_pyapi_door.mojo `_kpca_names`), the core's PREFIXED rule (core/member_names.mojo)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility; not used."}]}
       ],
       "attributes": [
         {"name": "eigenvalues_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Eigenvalues of the centered kernel matrix, in decreasing order."},
@@ -561,7 +563,8 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "random_offset_", "axis": 0}, "note": "lane lack-b: skewedchi2sampler<i> for i below n_components (bindings/neighbors_feature_names_pyapi_door.mojo :169-170); random_offset_ holds n_components values after a fit, the core's PREFIXED rule over its length (core/member_names.mojo)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility; not used."}]}
       ],
       "attributes": [
         {"name": "random_weights_", "block": "FAMILY", "shape": "[d,c]", "dtype": "F32", "doc": "Random projection weights."},
