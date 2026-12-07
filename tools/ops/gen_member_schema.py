@@ -579,6 +579,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # position (audit-p3-n-mixbayes R2-F, audit-a3-python SN3), a nested dict result built from fields
                # "a__b" (R2-J), the Python result object a method returns (STL's DecomposeResult: its attributes)
                "size_square", "python_name", "python_positional", "nested_result", "result_object",
+               # lane parity: Python's second name of an input ({"Y": "y"}: _PLS.transform(X, y=None, Y=None), Y the
+               # deprecated alias of y; the input's own name wins when both are given, as the old door chose); manifest
+               # only: Python's template takes it `Y=None` at its python_positional place
+               "python_aliases",
                # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
                # entry carries its own mark)
                "positions",
@@ -2260,6 +2264,16 @@ def check_method(e, m, where):
     # before an input: ARIMA.predict(start, end, exog)) and its python_unused names (Croston.fit(y, X): X never read)
     own += [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
     own += list(m.get("python_unused", [])) if isinstance(m.get("python_unused"), list) else []
+    # (lane parity: an input's Python alias takes a Python position too: _PLS.transform(X, y=None, Y=None, copy=True))
+    aliases_of = m.get("python_aliases")
+    if "python_aliases" in m:
+        in_names = [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
+        if not isinstance(aliases_of, dict) or not aliases_of or not all(
+                isinstance(k, str) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", k) and v in in_names and k not in in_names
+                for k, v in aliases_of.items()):
+            problem(w, "python_aliases is {<Python's other name>: <one of the method's inputs>}")
+        else:
+            own += list(aliases_of)
     # (lane wire-gen2: lack-b2 W10, nn2a2: a Python argument that is a tuple / dict of the C form's keywords or
     # arrays (python_tuple_keyword's keys, python_dict_keyword), and the method's C54 arrays, are Python positions too)
     if isinstance(m.get("python_tuple_keyword"), dict):
@@ -5126,6 +5140,8 @@ def manifest_method(m):
             out["arrays_named"] = True
     if "input_names" in m:
         out["input_names"] = dict(m["input_names"])  # an input's Python keyword name(s) (audit-p3-n-surv G-2)
+    if "python_aliases" in m:
+        out["python_aliases"] = dict(m["python_aliases"])  # lane parity: Python's second name of an input (PLS's Y)
     if by_position:
         out["python_positional"] = by_position
     if "result_object" in m:

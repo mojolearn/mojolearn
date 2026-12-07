@@ -205,6 +205,14 @@ def unused(m):
     return offer.unused_names(m)
 
 
+def aliases(m):
+    """lane parity: {Python's other name of an input: the input} (the manifest's "python_aliases": _PLS.transform's
+    Y for y). Python takes it `Y=None` at its python_positional place; the input's own name wins when both are given
+    (the old door's rule, bindings/pls_native_door.mojo: "y wins over Y"). Python only: other languages have one
+    name."""
+    return dict(m.get("python_aliases") or {})
+
+
 def required_names(m):
     """The names Python requires that the C form may default (lack-b W2 "python_required") and the optional inputs
     Python takes by position with no default (misc-b W5 "none_positional")."""
@@ -446,13 +454,13 @@ def python_method_reason(m):
     keywords = {p["name"]: p for p in m.get("params", [])}
     for name in offer.positional_keywords(m):
         # (lack-a W1, lane wire-gen: it may name an input or an unused name too: Python's whole positional order)
-        if name not in keywords and name not in names and name not in unused(m):
+        if name not in keywords and name not in names and name not in unused(m) and name not in aliases(m):
             return "its python_positional names %s, which is not one of its keywords" % name
     for name in positional_order(m):
         # lane AUDIT-A3-PYTHON: a method keyword the manifest lists in its positional order (a splitter's `groups`,
         # scikit-learn's split(X, y=None, groups=None)) is taken by position too and sent as its named value
         # (lack-a W1: a name Python takes and never reads, "unused", is rendered `name=None` and passes nothing)
-        if name not in INPUT_NAMES and name not in keywords and name not in unused(m):
+        if name not in INPUT_NAMES and name not in keywords and name not in unused(m) and name not in aliases(m):
             return "takes the positional argument %s, which the runtime does not pass" % name
     for name, _method, _returns in offer.flag_methods(m):
         try:
@@ -463,7 +471,7 @@ def python_method_reason(m):
         seen_default = False
         forced = required_names(m)
         for name in positional_order(m):
-            if name in unused(m):
+            if name in unused(m) or name in aliases(m):
                 required = False
             elif name in forced:
                 required = True  # lack-b W2 python_required, misc-b W5 none_positional: no default in Python
@@ -1028,6 +1036,11 @@ def method_lines(e, m):
             # lack-a W1: Python takes it and never reads it: `name=None`, nothing passed
             args.append("%s=None" % n)
             continue
+        if n in aliases(m):
+            # lane parity: Python's other name of an input (_PLS's Y for y), `name=None`, read below when the input's
+            # own name is not given
+            args.append("%s=None" % n)
+            continue
         if n in index:
             # a keyword the manifest orders by position (split's `groups`; "python_positional"): positional here,
             # sent as its named value
@@ -1078,6 +1091,11 @@ def method_lines(e, m):
         x_arg = x_names[0] if len(x_names) == 1 else "_columns((%s,), %r)" % (", ".join(x_names), "/".join(x_names))
     y_arg = input_python_names(m, "y")[0]
     pre = []
+    for alias, target in aliases(m).items():
+        # lane parity (manifest "python_aliases"): the input's own name wins when both are given (the old door's rule)
+        own = input_python_names(m, target)[0]
+        pre.append("        if %s is None:" % own)
+        pre.append("            %s = %s" % (own, alias))
     if m.get("x_dtype") and "X" in order:
         # lm1 G4: a text is its UTF-8 bytes, bytes as they are (U8), a list of ids (I64): 1 x n in that dtype
         if ragged.get("X"):
