@@ -85,7 +85,9 @@ from core.member_host_door import (
 from core.member_digest import member_digest_hex, member_training_digest_hex
 # lane CORE-VERIFY (ABI 12): the core's mint / fit / free of a table state (moved from this file, unchanged), the digest
 # of a RESULT and the core verify
-from core.member_state_ops import member_state_mint_made, member_state_fit, member_state_free
+from core.member_state_ops import (
+    member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
+)
 from core.member_digest import result_digest_hex
 from core.core_verify import (
     verify_lane_count, verify_lane_name, verify_lane_find, verify_lane_kind, verify_run_report, verify_coverage_report,
@@ -1239,16 +1241,9 @@ def _nested_of(handle: Int64) -> SchemaNested:
     `member_state_find`, no lock; its library word) through core/member_host_door.mojo `member_host_nested` (one shape
     read: fitted or not). 'drop' / 'passthrough', 0, a freed or made-up handle and a state of another loaded library
     answer `SchemaNested()` (family -1), which the reader refuses in its words ("names state <h>, which is not a live
-    estimator state of this library")."""
-    if handle <= 0:
-        return SchemaNested()
-    try:
-        var entry = member_state_find(Int(handle))
-        if entry[].library != MEMBER_STATE_LIBRARY:
-            return SchemaNested()  # a state of another library loaded in this process (another column or mode)
-        return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))
-    except:
-        return SchemaNested()
+    estimator state of this library"). Lane VERIFY-COVER: the body moved, unchanged, to core/member_state_ops.mojo
+    `member_state_nested_of` (the core verify resolves its lanes' nested handles by it)."""
+    return member_state_nested_of(handle)
 
 
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
@@ -1509,31 +1504,13 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         # THE construction by name of any estimator is the core's ONE dispatch (core/member_host_params.mojo
         # `member_host_named_state`: a META by its admission, any other by `member_host_new_named`; lane AUDIT-W2-CAPI:
         # this entry kept a second copy of that dispatch)
-        var made = member_host_named_state(index, given.keys, given.values)
         # the plan of this estimator's kind (with its route words) and the state's record (its named values among
         # them: the C library's own named store is gone, lane CAPI-STATE) kept with the state: the caller's handle is
-        # the table's word, every later call reads both back. `_mint`, the one mint of a state the core made: a refused
-        # mint (the table full) frees the NEW state and a META's plan store entry (lane AUDIT-W2-CAPI: this entry kept
-        # its own copy of that body)
-        var handle = _mint(made^)
-        if e.family != MEMBER_FAMILY_ENSEMBLE:
-            # a specification given as an ESTIMATOR value (MCMC's sampler, a sampler's model): its parameters are checked
-            # at THIS estimator's fit stages, as Python reads them at that fit (audit-p3-n-mixbayes R1-H; the core's body),
-            # on the minted state's record. A refusal frees the state (lane AUDIT-W2-CAPI: run before the mint, its
-            # refusal left the member's NEW state with no handle and no free)
-            try:
-                var minted = _entry(e.family, handle)
-                member_host_spec_nested_fit(minted[].record, given.values)
-            except error:
-                try:
-                    _free(e.family, handle)
-                except:
-                    pass  # the spec's refusal is the one reported
-                raise error^
-        # a specification given by handle to a holder that copies it now (a ParticleFilter's model, a GP kernel): its
-        # own state is marked, so its later set_params is refused in words (audit-p3-n-seqss SN2 (c); the core's body:
-        # one pass over the given values' kinds)
-        member_host_lend_specs(given.values, e.name)
+        # the table's word, every later call reads both back; then a specification given as an ESTIMATOR value has its
+        # fit-stage values kept (audit-p3-n-mixbayes R1-H) and a lent specification is marked (audit-p3-n-seqss SN2
+        # (c)). Lane VERIFY-COVER: these steps moved, unchanged, to core/member_state_ops.mojo `member_state_new_named`
+        # (the core verify makes its lanes' states, nested ones included, by it: one copy of the C construction)
+        var handle = member_state_new_named(index, given.keys, given.values)
         _put(family, e.family)
         _put(state, handle)
         return CAPI_OK

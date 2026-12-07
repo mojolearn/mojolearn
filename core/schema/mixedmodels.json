@@ -381,6 +381,7 @@
     },
     {
       "name": "Gaussian", "kind": 3, "role": "spec", "python": "bindings/mojolearn/mixedmodels.py",
+      "conformance_verify": {"make": [{}], "estimator": "GEE", "refs": {"family": 0}},
       "doc": "The Gaussian family with the identity link (a specification: pass it as GEE's family).",
       "signature": ["link"], "words": 3, "fixed": {"0": 3.0},
       "params": [
@@ -392,6 +393,7 @@
     },
     {
       "name": "Binomial", "kind": 4, "role": "spec", "python": "bindings/mojolearn/mixedmodels.py",
+      "conformance_verify": {"make": [{}], "estimator": "GEE", "construct": {"endog": [0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0]}, "refs": {"family": 0}},
       "doc": "The binomial family with the logit link (a specification).",
       "signature": ["link"], "words": 3, "fixed": {"0": 4.0},
       "params": [
@@ -402,6 +404,7 @@
     },
     {
       "name": "Poisson", "kind": 5, "role": "spec", "python": "bindings/mojolearn/mixedmodels.py",
+      "conformance_verify": {"make": [{}], "estimator": "GEE", "construct": {"endog": [1.0, 3.0, 5.0, 0.0, 3.0, 4.0, 1.0, 2.0, 6.0, 0.0, 3.0, 5.0]}, "refs": {"family": 0}},
       "doc": "The Poisson family with the log link (a specification).",
       "signature": ["link"], "words": 3, "fixed": {"0": 5.0},
       "params": [
@@ -412,16 +415,19 @@
     },
     {
       "name": "Independence", "kind": 6, "role": "spec", "python": "bindings/mojolearn/mixedmodels.py",
+      "conformance_verify": {"make": [{}], "estimator": "GEE", "refs": {"cov_struct": 0}},
       "doc": "Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct).",
       "signature": [], "words": 1, "fixed": {"0": 6.0}, "params": [], "methods": [], "attributes": []
     },
     {
       "name": "Exchangeable", "kind": 7, "role": "spec", "python": "bindings/mojolearn/mixedmodels.py",
+      "conformance_verify": {"make": [{}], "estimator": "GEE", "refs": {"cov_struct": 0}},
       "doc": "Exchangeable working correlation: every pair of observations in a group has the same correlation (a specification).",
       "signature": [], "words": 1, "fixed": {"0": 7.0}, "params": [], "methods": [], "attributes": []
     },
     {
       "name": "Autoregressive", "kind": 8, "role": "spec", "python": "bindings/mojolearn/mixedmodels.py",
+      "conformance_verify": {"make": [{}], "estimator": "GEE", "refs": {"cov_struct": 0}},
       "doc": "First-order autoregressive working correlation (a specification).",
       "signature": ["grid"], "words": 2, "fixed": {"0": 8.0},
       "params": [

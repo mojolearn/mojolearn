@@ -166,7 +166,9 @@ ESTIMATOR_ONLY = ("pack_also", "fresh_word")
 #: mismatch shapes; W2-GEN: {dtype_name} (p3-f3a N4) and {lengths} (an ARRAY LIST's rows, audit-p3-f8 R2-F8e')
 SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expected_shape", "got_shape", "dtype_name",
                         "lengths"}
-CONFORMANCE_KEYS = {"refusal", "note"}
+# lane VERIFY-COVER: "verify_none", the one sentence why the core verify has no lane for the function (read by
+# tools/ops/gen_verify_table.py through capi/tests/function_conformance.json)
+CONFORMANCE_KEYS = {"refusal", "note", "verify_none"}
 REFUSAL_KEYS = {"param", "kind", "value", "text"}
 SYMBOL_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 #: "[]" (rank 0), "[a]" .. "[a,b,c,...]" (rank 1 .. RANK_MAX), or "[n] or [n,k]" (RANK_1_OR_2)
@@ -1188,6 +1190,9 @@ def check_conformance(gen, f, where):
     w = where + " conformance"
     if not gen._keys(c, CONFORMANCE_KEYS, w):
         return
+    if "verify_none" in c and (not isinstance(c["verify_none"], str) or not c["verify_none"].strip()
+                               or "\n" in c["verify_none"] or not c["verify_none"].endswith(".")):
+        gen.problem(w, "verify_none is the one sentence (ending with a period) why the core verify has no lane for it")
     if "refusal" in c:
         r = c["refusal"]
         if gen._keys(r, REFUSAL_KEYS, w + " refusal"):
@@ -1762,6 +1767,9 @@ def conformance_entry(gen, f, cases=()):
     the same call twice. `source` is the schema's oracle fixture path (provenance of its expectations: a Mojo test
     reads it; no adapter does)."""
     entry = {"function": f["_path"]}
+    # lane VERIFY-COVER: why the core verify has no lane for it, in one sentence (tools/ops/gen_verify_table.py)
+    if (f.get("conformance") or {}).get("verify_none"):
+        entry["verify_none"] = f["conformance"]["verify_none"]
     if "c_pending" in f:
         entry["skip"] = "c_pending"
         return entry

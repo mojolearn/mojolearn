@@ -29,6 +29,59 @@ comptime VERIFY_FIT_Y_COLUMN = 3
 comptime VERIFY_FIT_Y_PAIRS = 4
 comptime VERIFY_FIT_EPOCHS = 5
 
+#: what a lane's CALL reads of its fixture (lane VERIFY-COVER; tools/ops/gen_verify_table.py CALL_INPUTS): nothing (an
+#: X-less method: a random stream's draws), X, or X and the float y (a stratified splitter's labels)
+comptime VERIFY_INPUT_NONE = 0
+comptime VERIFY_INPUT_X = 1
+comptime VERIFY_INPUT_XY = 2
+
+
+struct VerifyRef(Copyable, Movable):
+    """One ESTIMATOR / ESTIMATOR_LIST value of a lane's construction (lane VERIFY-COVER): parameter `param` names the
+    states made earlier by the lane (`makes`: their indexes in `VerifyLane.makes`, in order), one handle (`is_list`
+    False) or a list of them (`names` the (name, estimator) pairs' names; empty: an unnamed list). Resolved into the
+    value the C library decodes from MOJOLEARN_VALUE_ESTIMATOR / _LIST (core/core_verify.mojo `_ref_value`)."""
+    var param: String
+    var is_list: Bool
+    var makes: List[Int]
+    var names: List[String]
+
+    def __init__(out self, var param: String, is_list: Bool, var makes: List[Int], var names: List[String]):
+        self.param = param^
+        self.is_list = is_list
+        self.makes = makes^
+        self.names = names^
+
+
+struct VerifyMake(Copyable, Movable):
+    """A state a lane makes BEFORE its own (lane VERIFY-COVER): a nested estimator of a meta-estimator, a
+    specification handed to the estimator that reads it (a GP kernel to GaussianProcessRegressor, a family to GEE, a
+    model to a sampler): made by name with its values and its own references to earlier makes."""
+    var estimator: String
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var refs: List[VerifyRef]
+
+    def __init__(out self, var estimator: String):
+        self.estimator = estimator^
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.refs = List[VerifyRef]()
+
+
+struct VerifyGrid(Copyable, Movable):
+    """One param_grid / param_distributions entry of a lane's search (lane VERIFY-COVER): dict `which` (its index in a
+    list of dicts), key `key`, its candidate values; given to the state as mojolearn_estimator_grid gives it
+    (core/member_host_door.mojo `member_host_grid`) before the fit or the call."""
+    var which: Int
+    var key: String
+    var values: List[SchemaValue]
+
+    def __init__(out self, which: Int, var key: String):
+        self.which = which
+        self.key = key^
+        self.values = List[SchemaValue]()
+
 
 struct VerifyArray(Copyable, Movable):
     """One array argument of a function lane: `key`, its dtype (MEMBER_* / RESULT_DTYPE_TEXT), its extents (`shape`:
@@ -50,7 +103,12 @@ struct VerifyLane(Movable):
     """One lane: its name (the estimator's class name, or the function's path), kind, recorded reference digest ("":
     OWED), whether its kernels exist on a GPU column only, and its inputs. An estimator lane: its fixture, fit form,
     whether a partial fit runs first, its construct values and fit keywords (the conformance case's). A function lane:
-    its named values (`keys` / `values`) and its arrays."""
+    its named values (`keys` / `values`) and its arrays.
+    Lane VERIFY-COVER: an estimator lane may make, fit and digest ANOTHER schema estimator than its name (`estimator`:
+    a specification's lane is the estimator that reads it, made with the specification's handle), make other states
+    first (`makes`, handed over through `refs`), give a search its grid (`grid`), fit through a FIT method of another
+    name (`fit_method`: ParticleFilter's filter; "" no fit: a splitter, a copula), and digest the outputs of one method
+    call (`call_method`, its keywords and what it reads of the fixture) instead of the fitted state."""
     var name: String
     var kind: Int
     var expected: String
@@ -63,9 +121,19 @@ struct VerifyLane(Movable):
     var fit_keys: List[String]
     var fit_values: List[SchemaValue]
     var arrays: List[VerifyArray]
+    var estimator: String       # "" the lane's name
+    var fit_method: String
+    var makes: List[VerifyMake]
+    var refs: List[VerifyRef]
+    var grid: List[VerifyGrid]
+    var call_method: String
+    var call_input: Int
+    var call_keys: List[String]
+    var call_values: List[SchemaValue]
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
+        self.estimator = String("")  # "": the lane's own name (no copy per lane)
         self.kind = kind
         self.expected = expected^
         self.gpu_only = gpu_only
@@ -77,6 +145,19 @@ struct VerifyLane(Movable):
         self.fit_keys = List[String]()
         self.fit_values = List[SchemaValue]()
         self.arrays = List[VerifyArray]()
+        self.fit_method = String("fit")
+        self.makes = List[VerifyMake]()
+        self.refs = List[VerifyRef]()
+        self.grid = List[VerifyGrid]()
+        self.call_method = String("")
+        self.call_input = VERIFY_INPUT_NONE
+        self.call_keys = List[String]()
+        self.call_values = List[SchemaValue]()
+
+    def builds(self) -> Bool:
+        """The lane makes other states first, or hands its state a grid (run serially: module note of
+        core/core_verify.mojo, PARALLEL PLAN)."""
+        return len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0
 
 
 struct VerifyFixture(Movable):

@@ -6,6 +6,8 @@
   "estimators": [
     {
       "name": "CoxTimeVaryingFitter",
+      "fixture": "intervals",
+      "conformance_fit": {"keywords": {"start_col": 0, "stop_col": 1, "event_col": 2}},
       "kind": 0,
       "role": "regressor",
       "python": "mojolearn.CoxTimeVaryingFitter",
@@ -144,6 +146,8 @@
     },
     {
       "name": "ComBat",
+      "fixture": "batches",
+      "conformance_construct": {"batch_col": 0},
       "kind": 1,
       "role": "transformer",
       "python": "mojolearn.ComBat",

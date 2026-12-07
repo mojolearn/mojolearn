@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "MCMC",
+      "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.5], [0.5, 1.0]]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/bayes.py",
@@ -193,6 +194,7 @@
     },
     {
       "name": "MultivariateNormalModel", "kind": 1, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "conformance_verify": {"make": [{"construct": {"loc": [1.0, -1.0], "covariance_matrix": [[2.0, 0.3], [0.3, 1.0]]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).",
       "signature": ["loc", "covariance_matrix"], "words": 7, "fixed": {"0": 1.0},
       "params": [
@@ -207,6 +209,7 @@
     },
     {
       "name": "LinearRegressionModel", "kind": 2, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "conformance_verify": {"make": [{"construct": {"X": [[0.0], [1.0], [2.0], [3.0], [4.0], [5.0]], "y": [0.1, 1.2, 1.9, 3.2, 3.9, 5.1]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "Bayesian linear regression with a normal likelihood (a specification).",
       "signature": ["X", "y", "*", "fit_intercept", "prior_scale", "intercept_scale", "sigma_scale"], "words": 11, "fixed": {"0": 2.0},
       "params": [
@@ -237,6 +240,7 @@
     },
     {
       "name": "LogisticRegressionModel", "kind": 3, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "conformance_verify": {"make": [{"construct": {"X": [[-2.0], [-1.0], [0.0], [1.0], [2.0], [0.5]], "y": [0.0, 0.0, 1.0, 1.0, 1.0, 0.0]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "Bayesian logistic regression (a specification).",
       "signature": ["X", "y", "*", "fit_intercept", "prior_scale", "intercept_scale"], "words": 10, "fixed": {"0": 3.0},
       "params": [
@@ -262,6 +266,7 @@
     },
     {
       "name": "HierarchicalNormalModel", "kind": 4, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "conformance_verify": {"make": [{"construct": {"y": [28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0], "sigma": [15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0]}}, {"estimator": "RandomWalkMetropolis", "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "The hierarchical normal model of the eight-schools example, in its non-centred form (a specification).",
       "signature": ["y", "sigma", "*", "mu_scale", "tau_scale"], "words": 9, "fixed": {"0": 4.0},
       "params": [
@@ -286,6 +291,7 @@
     },
     {
       "name": "UserModel", "kind": 5, "role": "spec", "python": "bindings/mojolearn/_bayes_usermodel.py",
+      "conformance_verify": {"none": "Its density is a saved mojolearn.ops program file named by path, and the core verify carries no program file to name."},
       "doc": "A target density you write yourself, as a captured mojolearn.ops program (a specification).",
       "signature": ["program", "*", "param_names"], "words": 2, "fixed": {"0": 5.0},
       "params": [
@@ -301,6 +307,7 @@
     },
     {
       "name": "RandomWalkMetropolis", "kind": 6, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0], "covariance_matrix": [[1.0]]}}, {"construct": {"scale": 0.5}, "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "Random-walk Metropolis (a specification: pass it as MCMC's sampler).",
       "signature": ["model", "scale"], "words": 3, "fixed": {"0": 6.0},
       "params": [
@@ -318,6 +325,7 @@
     },
     {
       "name": "HMC", "kind": 7, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.5], [0.5, 1.0]]}}, {"construct": {"num_steps": 5}, "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "Hamiltonian Monte Carlo with a fixed number of leapfrog steps per iteration (a specification).",
       "signature": ["model", "step_size", "adapt_step_size", "adapt_mass_matrix", "dense_mass", "target_accept_prob", "trajectory_length", "num_steps"], "words": 10, "fixed": {"0": 7.0},
       "note": "Parameters in the door's check order (bindings/bayes_mcmc_door.mojo:359-381: step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, then num_steps, or trajectory_length when num_steps is None).",
@@ -355,6 +363,7 @@
     },
     {
       "name": "NUTS", "kind": 8, "role": "spec", "python": "bindings/mojolearn/bayes.py",
+      "conformance_verify": {"make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.5], [0.5, 1.0]]}}, {"construct": {"max_tree_depth": 4}, "refs": {"model": 0}}], "estimator": "MCMC", "construct": {"num_warmup": 20, "num_samples": 20}, "refs": {"sampler": 1}},
       "doc": "The No-U-Turn sampler with multinomial sampling of the trajectory (a specification).",
       "signature": ["model", "step_size", "adapt_step_size", "adapt_mass_matrix", "dense_mass", "target_accept_prob", "max_tree_depth"], "words": 8, "fixed": {"0": 8.0},
       "params": [

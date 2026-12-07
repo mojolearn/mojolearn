@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "KalmanFilter",
+      "conformance_verify": {"fixture": "one_feature", "construct": {"transition_matrices": [[0.9]], "observation_covariance": [[0.5]]}, "call": {"method": "smooth"}},
       "kind": 0,
       "role": "spec",
       "python": "bindings/mojolearn/statespace.py",
@@ -94,6 +95,7 @@
     },
     {
       "name": "ExtendedKalmanFilter",
+      "conformance_verify": {"fixture": "two_features", "call": {"method": "filter"}},
       "kind": 1,
       "role": "spec",
       "python": "bindings/mojolearn/statespace.py",
@@ -159,6 +161,7 @@
     },
     {
       "name": "UnscentedKalmanFilter",
+      "conformance_verify": {"fixture": "two_features", "call": {"method": "filter"}},
       "kind": 2,
       "role": "spec",
       "python": "bindings/mojolearn/statespace.py",

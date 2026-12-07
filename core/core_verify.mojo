@@ -21,6 +21,17 @@ A lane runs on THIS library's column:
   function   called with its case's named values and arrays (core/function_route.mojo `function_run`, the C call's
              body), every visible output kept, the RESULT's digest taken by core/member_digest.mojo
              `result_digest_hex` (the C library's `mojolearn_result_digest` reads the same function), the RESULT freed
+  (lane VERIFY-COVER) a lane may also make other states first and hand them over by handle (a meta-estimator's
+             nested estimators, a search's base estimator and splitter, a specification given to the estimator that
+             reads it: a GP kernel to GaussianProcessRegressor, a family to GEE, a model and a sampler to MCMC, a
+             state-space model to ParticleFilter), each made through the C construction's own core steps
+             (core/member_state_ops.mojo `member_state_new_named`, its handles resolved by `member_state_nested_of`);
+             give a search its grid (core/member_host_door.mojo `member_host_grid`, mojolearn_estimator_grid's body);
+             fit through a FIT method of another name (ParticleFilter's filter) or not at all (a splitter, a copula,
+             a random stream); and digest the outputs of ONE method call (a splitter's split, a copula's
+             fit_corr_param, a meta-estimator's predict_proba) instead of the fitted state: the call runs as
+             mojolearn_member_call_named runs a call with no output buffers and a RESULT asked
+             (`member_host_call_result`), its RESULT's digest by `result_digest_hex` under "<class>.<method>"
 and its digest is compared with the lane's ONE recorded reference: in `identical` mode the same digest is expected on
 every column (CPU, Metal, sm_80, sm_89, gfx942), so a lane has one value, never one per vendor. A lane with no
 reference reports OWED, never a pass. A fast library refuses the verify whole (fast promises no identical bits).
@@ -34,7 +45,8 @@ PARALLEL PLAN. The lanes are independent units (each a few kilobytes of state). 
 answers MEMBER_GIL_FREE runs on the host's worker pool (`host_parallelize`: the worker count is the pool's, the host's
 cores; the device lock, taken inside the core's member entries, serializes their device work on a GPU column). A lane
 of a kind WITHOUT MEMBER_GIL_FREE, every META lane (its construction runs its nested kinds' NEW on the calling
-thread) and every function lane (no function answers MOJOLEARN_GIL_FREE: capi/mojolearn_core.h THREADS) runs after
+thread), every lane that makes other states first or gives a grid (lane VERIFY-COVER: its nested constructions run
+on the calling thread, as a META's do) and every function lane (no function answers MOJOLEARN_GIL_FREE: capi/mojolearn_core.h THREADS) runs after
 the split, one after another on the calling thread: those kinds' host registries are process-wide and untraced, so
 the header's one process-wide lock is what the verify keeps for them. Inside a pool task a lane's own host splits run
 on its thread (core/host_parallel.mojo, the nested rule); a serial lane's run parallel inside as its family does.
@@ -50,6 +62,7 @@ from core.verify_types import (
     VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_ALL, VERIFY_FLAG_TAMPER, VERIFY_KIND_ESTIMATOR,
     VERIFY_KIND_FUNCTION, VERIFY_OUTCOME_MATCHED, VERIFY_OUTCOME_DIFFERS, VERIFY_OUTCOME_OWED, VERIFY_OUTCOME_REFUSED,
     VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_FIT_LABEL_COUNTS, VERIFY_FIT_Y_COLUMN, VERIFY_FIT_Y_PAIRS, VERIFY_FIT_EPOCHS,
+    VerifyRef, VERIFY_INPUT_NONE, VERIFY_INPUT_XY,
 )
 from core.verify_table import (
     VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, VERIFY_LANE_NAMES, verify_lane,
@@ -57,6 +70,7 @@ from core.verify_table import (
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_OP_FIT, MEMBER_FAMILY_QUERY,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema_table import SCHEMA_HASH
@@ -64,11 +78,11 @@ from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
+    SchemaValue, SchemaNested, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
+    SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
-from core.member_host_door import member_host_named_refusal
-from core.member_host_params import member_host_named_state
-from core.member_state_ops import member_state_mint_made, member_state_fit, member_state_free
+from core.member_host_door import member_host_named_refusal, member_host_grid, member_host_call_result
+from core.member_state_ops import member_state_fit, member_state_free, member_state_new_named, member_state_nested_of
 from core.member_state_table import MemberStatePtr, member_state_at, member_state_find
 from core.member_digest import member_digest_hex, result_digest_hex
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE
@@ -174,13 +188,22 @@ def _view(data: Int, rows: Int, cols: Int, dtype: Int) -> MemberMatrix:
     return MemberMatrix(data, rows, cols, dtype)
 
 
-def _fit_inputs(index: Int) raises -> Int:
+def _lane_index(lane: VerifyLane) -> Int:
+    """The schema estimator a lane makes, fits and digests: its own name's, or (lane VERIFY-COVER) the estimator that
+    reads the lane's specification (`lane.estimator`); -1 none. No copy of either name."""
+    if lane.estimator.byte_length() > 0:
+        return schema_find(lane.estimator)
+    return schema_find(lane.name)
+
+
+def _fit_inputs(index: Int, method: String) raises -> Int:
     """The fit method's SCHEMA_INPUT_* mask of schema estimator `index` (what mojolearn_estimator_method answers in
-    *inputs: the C smoke's `case_fit_of` reads the same word)."""
+    *inputs: the C smoke's `case_fit_of` reads the same word). `method`: the lane's FIT method's name ("fit";
+    ParticleFilter's "filter", lane VERIFY-COVER)."""
     ref e = schema_estimator_ref(index)[]
-    var m = schema_method_find(e, "fit")
+    var m = schema_method_find(e, method)
     if m < 0:
-        raise Error("RuntimeError: " + _WORDS + e.name + " has no fit method")
+        raise Error("RuntimeError: " + _WORDS + e.name + " has no " + method + " method")
     return e.methods[m].inputs
 
 
@@ -190,11 +213,12 @@ def _bump_f32(mut values: List[Float32]):
         values[0] = bitcast[DType.float32](bitcast[DType.uint32](values[0]) + 1)
 
 
-def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture,
-                        tamper: Bool) raises -> String:
+def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
+                 later: Bool) raises -> Bool:
     """The lane's state fitted on its fixture as capi/tests/capi_smoke.c `case_fit_of` / `case_fit_call` fit it (the
-    same rules, in the same order), then its digest by the core's digest."""
-    var inputs = _fit_inputs(index)
+    same rules, in the same order). Under VERIFY_FLAG_TAMPER the first input word the fit reads is changed: True; a fit
+    that reads none answers False when the lane's call reads X (`later`: tampered there), else is refused in words."""
+    var inputs = _fit_inputs(index, lane.fit_method)
     var ones = List[Float32]()
     var pairs = List[Float32]()
     var x_at = 1      # 1: the fixture's X, 2: the ones column, 0: none
@@ -270,8 +294,10 @@ def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut
     var steps = fx.cols if (inputs & SCHEMA_INPUT_X3) != 0 else 0
     if lane.fit_form == VERIFY_FIT_EPOCHS and (inputs & SCHEMA_INPUT_X3) != 0:
         steps = 1
+    var tampered = False
     if tamper:
         # the first input word the fit reads (module note: VERIFY_FLAG_TAMPER)
+        tampered = True
         if x_at == 1:
             _bump_f32(fx.x)
         elif x_at == 2:
@@ -282,6 +308,8 @@ def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut
             _bump_f32(pairs)
         elif y_at == 1 and len(fx.codes) > 0:
             fx.codes[0] = fx.codes[0] + 1
+        elif later:
+            tampered = False  # lane VERIFY-COVER: the lane's call reads X; the word is changed there
         else:
             raise Error("ValueError: " + _WORDS + lane.name + "'s fit reads no input word to tamper with")
     var x_data = 0
@@ -318,28 +346,158 @@ def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut
     _ = len(fx.codes)
     _ = len(ones)
     _ = len(pairs)
-    return member_digest_hex(entry[].plan, entry[].record, entry[].state)
+    return tampered
 
 
-def _estimator_state(lane: VerifyLane) raises -> Int:
-    """The lane's estimator made by name with its construct values (the C construction's body: the c_pending /
-    unrouted refusal first, then `member_host_named_state`) and minted into the state table: its handle."""
-    var index = schema_find(lane.name)
+def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture,
+                 tamper: Bool) raises -> String:
+    """The lane's ONE method call (lane VERIFY-COVER) on its state, run as the C library's mojolearn_member_call_named
+    runs a call with no output buffers and a RESULT asked (core/member_host_door.mojo `member_host_call_result`: every
+    output sized and kept by the core; the method's query as the call's query field), on what the lane's call reads of
+    its fixture (nothing, X, or X and the float y); its outputs' digest by the core's digest of a RESULT
+    (`result_digest_hex`) under "<class>.<method>". `tamper`: the first word of X is changed (the caller checked the
+    call reads X)."""
+    ref e = schema_estimator_ref(index)[]
+    var m = schema_method_find(e, lane.call_method)
+    if m < 0:
+        raise Error("RuntimeError: " + _WORDS + e.name + " has no method " + lane.call_method)
+    var op = e.methods[m].op
+    if op == MEMBER_OP_FIT:
+        raise Error("RuntimeError: " + _WORDS + lane.name + "'s call " + lane.call_method + " is a fit: a lane's "
+            + "fit is its fit_method")
+    if tamper:
+        _bump_f32(fx.x)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    if lane.call_input != VERIFY_INPUT_NONE:
+        call.x = _view(Int(fx.x.unsafe_ptr()), fx.rows, fx.cols, MEMBER_F32)
+    if lane.call_input == VERIFY_INPUT_XY:
+        call.y = _view(Int(fx.y.unsafe_ptr()), fx.rows, 1, MEMBER_F32)
+    call.weights = MemberMatrix()
+    call.dst = MemberMatrix()
+    call.flags = 0
+    if e.methods[m].query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = e.methods[m].query
+    var kept = List[ResultArray]()
+    member_host_call_result(entry[].plan, entry[].record, op, call, lane.call_keys, lane.call_values, kept)
+    _ = len(fx.x)  # the call's views read the fixture's lists: alive past the call (AGENTS.md part 6)
+    _ = len(fx.y)
+    return result_digest_hex(e.name + "." + lane.call_method, kept)
+
+
+def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture,
+                        tamper: Bool) raises -> String:
+    """The lane's state fitted on its fixture (`_fixture_fit`; lane VERIFY-COVER: no fit when the lane has no FIT
+    method), then the digest of the fitted state by the core's digest, or (lane VERIFY-COVER) of its one call's
+    outputs (`_call_digest`). Under VERIFY_FLAG_TAMPER one input word is changed: the fit's first, else the call's X."""
+    var calls = lane.call_method.byte_length() > 0
+    var call_reads = calls and lane.call_input != VERIFY_INPUT_NONE
+    var tampered = False
+    if lane.fit_method.byte_length() > 0:
+        tampered = _fixture_fit(entry, index, lane, fx, tamper, call_reads)
+    elif tamper and not call_reads:
+        raise Error("ValueError: " + _WORDS + lane.name + " reads no input word to tamper with")
+    if not calls:
+        return member_digest_hex(entry[].plan, entry[].record, entry[].state)
+    return _call_digest(entry, index, lane, fx, tamper and not tampered)
+
+
+def _made(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
+    """Schema estimator `name` made by name with these values and minted into the state table, through the C
+    construction's own steps (the c_pending / unrouted refusal first, as mojolearn_estimator_new_named refuses it, then
+    core/member_state_ops.mojo `member_state_new_named`): its handle."""
+    var index = schema_find(name)
     if index < 0:
-        raise Error("RuntimeError: " + _WORDS + "no estimator named '" + lane.name + "' in the core schema")
+        raise Error("RuntimeError: " + _WORDS + "no estimator named '" + name + "' in the core schema")
     ref e = schema_estimator_ref(index)[]
     var first = member_host_named_refusal(e)
     if first.byte_length() > 0:
         raise Error(first)
-    var made = member_host_named_state(index, lane.keys, lane.values)
-    return member_state_mint_made(made^)
+    return member_state_new_named(index, keys, values)
+
+
+def _ref_value(r: VerifyRef, held: List[Int]) raises -> SchemaValue:
+    """An ESTIMATOR / ESTIMATOR_LIST value naming states the lane made earlier (`held`: their handles in make order),
+    as the C library decodes MOJOLEARN_VALUE_ESTIMATOR / _LIST (capi `_c_named`: the handles, the list's names, each
+    handle resolved once by `member_state_nested_of`). Once per reference of a construction (lane VERIFY-COVER)."""
+    var handles = List[Int64](capacity=len(r.makes))
+    var nested = List[SchemaNested](capacity=len(r.makes))
+    for k in range(len(r.makes)):  # small-loop(the handles of one value: a few)
+        var at = r.makes[k]
+        if at < 0 or at >= len(held):
+            raise Error("RuntimeError: " + _WORDS + r.param + " names make " + String(at) + " of "
+                + String(len(held)) + ": run python3 tools/ops/gen_verify_table.py")
+        handles.append(Int64(held[at]))
+        nested.append(member_state_nested_of(Int64(held[at])))
+    var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST if r.is_list else SCHEMA_VALUE_ESTIMATOR, handles^,
+                            r.names.copy())
+    value.nested = nested^
+    return value^
+
+
+def _made_with(name: String, keys: List[String], values: List[SchemaValue], refs: List[VerifyRef],
+               held: List[Int]) raises -> Int:
+    """`_made` with the construction's references to earlier makes appended as ESTIMATOR values (lane VERIFY-COVER).
+    A construction without references passes its own lists (no copy)."""
+    if len(refs) == 0:
+        return _made(name, keys, values)
+    var all_keys = keys.copy()
+    var all_values = values.copy()
+    for r in range(len(refs)):  # small-loop(the references of one construction: a few)
+        all_keys.append(refs[r].param.copy())
+        all_values.append(_ref_value(refs[r], held))
+    return _made(name, all_keys, all_values)
+
+
+def _free_handle(handle: Int):
+    """Free a state this verify made (its family read from the table); a refusal is dropped (the lane's own outcome is
+    the one reported). 0: nothing."""
+    if handle == 0:
+        return
+    try:
+        member_state_free(member_state_find(handle)[].family, handle)
+    except:
+        pass
+
+
+def _free_held(held: List[Int]):
+    """Free a lane's earlier makes (lane VERIFY-COVER), the last made first."""
+    var k = len(held)
+    while k > 0:  # small-loop(the lane's earlier states: a few)
+        k -= 1
+        _free_handle(held[k])
+
+
+def _estimator_state(lane: VerifyLane, mut held: List[Int]) raises -> Int:
+    """The lane's estimator made by name with its construct values and minted into the state table (`_made`): its
+    handle. Lane VERIFY-COVER: the lane's earlier states first (`lane.makes`, in order, each with its references to
+    the ones before it; their handles appended to `held`, which the caller frees, also when this raises), then its own
+    construction with its references, then its grid entries (mojolearn_estimator_grid's body, `member_host_grid`)."""
+    for k in range(len(lane.makes)):  # driver-loop: over the lane's earlier states (a few), in make order
+        var made = _made_with(lane.makes[k].estimator, lane.makes[k].keys, lane.makes[k].values, lane.makes[k].refs,
+                              held)
+        held.append(made)
+    var handle = 0
+    if lane.estimator.byte_length() > 0:
+        handle = _made_with(lane.estimator, lane.keys, lane.values, lane.refs, held)
+    else:
+        handle = _made_with(lane.name, lane.keys, lane.values, lane.refs, held)
+    if len(lane.grid) > 0:
+        try:
+            var entry = member_state_find(handle)
+            for g in range(len(lane.grid)):  # small-loop(the search's grid entries: a few)
+                member_host_grid(entry[].record, lane.grid[g].which, lane.grid[g].key, lane.grid[g].values)
+        except error:
+            _free_handle(handle)
+            raise error^
+    return handle
 
 
 def _free_made(lane: VerifyLane, handle: Int):
     """Free an estimator lane's state made earlier (`made` of `_estimator_digest`) that no digest took; 0: nothing."""
     if handle == 0:
         return
-    var index = schema_find(lane.name)
+    var index = _lane_index(lane)
     try:
         member_state_free(schema_estimator_ref(index)[].family, handle)
     except:
@@ -347,12 +505,20 @@ def _free_made(lane: VerifyLane, handle: Int):
 
 
 def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
-    """One estimator lane's digest (module note), its state freed on every path. `made`: the lane's state already
-    made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane AUDIT-VERIFY, was a
-    second construction per lane), taken over and freed here; 0: made here."""
-    var index = schema_find(lane.name)
+    """One estimator lane's digest (module note), its state (and its earlier makes) freed on every path. `made`: the
+    lane's state already made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane
+    AUDIT-VERIFY, was a second construction per lane; never a lane that makes others first), taken over and freed
+    here; 0: made here."""
+    var index = _lane_index(lane)
     var family = schema_estimator_ref(index)[].family if index >= 0 else -1
-    var handle = made if made != 0 else _estimator_state(lane)
+    var held = List[Int]()  # lane VERIFY-COVER: the lane's earlier makes (empty, no allocation, for every other lane)
+    var handle = made
+    if handle == 0:
+        try:
+            handle = _estimator_state(lane, held)
+        except error:
+            _free_held(held)
+            raise error^
     var digest = String("")
     try:
         # lane AUDIT-VERIFY: the fixture is read inside the try (a refused fixture left the made state in the table)
@@ -363,8 +529,10 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
             member_state_free(family, handle)
         except:
             pass  # the lane's refusal is the one reported
+        _free_held(held)
         raise error^
     member_state_free(family, handle)
+    _free_held(held)
     return digest^
 
 
@@ -522,13 +690,15 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: In
     kept = 0
     try:
         var lane = verify_lane(which)
-        if lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane):
+        if lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or lane.builds():
+            # lane VERIFY-COVER: a lane that makes other states first (or gives a grid) runs on the calling thread
             return VerifyOutcome()
-        var index = schema_find(lane.name)
+        var index = _lane_index(lane)
         if index < 0 or schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE:
             return VerifyOutcome()
         var family = schema_estimator_ref(index)[].family
-        var handle = _estimator_state(lane)
+        var none = List[Int]()  # no earlier makes (`builds` is False): no allocation
+        var handle = _estimator_state(lane, none)
         var free_kind = False
         try:
             free_kind = (member_state_at(family, handle)[].record.mask & MEMBER_GIL_FREE) != 0

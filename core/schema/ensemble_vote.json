@@ -7,6 +7,7 @@
   "estimators": [
     {
       "name": "VotingClassifier",
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}, {"estimator": "GaussianNB"}], "construct": {"voting": "soft"}, "refs": {"estimators": {"names": ["lr", "nb"], "makes": [0, 1]}}, "call": {"method": "predict_proba"}},
       "kind": 0,
       "role": "classifier",
       "python": "bindings/mojolearn/_trees_voting.py",
@@ -75,6 +76,7 @@
     },
     {
       "name": "VotingRegressor",
+      "conformance_verify": {"make": [{"estimator": "LinearRegression"}, {"estimator": "Ridge"}], "refs": {"estimators": {"names": ["lr", "ridge"], "makes": [0, 1]}}, "call": {"method": "predict"}},
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/_trees_voting.py",
@@ -128,6 +130,7 @@
     },
     {
       "name": "StackingClassifier",
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}, {"estimator": "GaussianNB"}], "construct": {"cv": 2}, "refs": {"estimators": {"names": ["lr", "nb"], "makes": [0, 1]}}, "call": {"method": "predict_proba"}},
       "kind": 2,
       "role": "classifier",
       "python": "bindings/mojolearn/_trees_stacking.py",
@@ -201,6 +204,7 @@
     },
     {
       "name": "StackingRegressor",
+      "conformance_verify": {"make": [{"estimator": "LinearRegression"}, {"estimator": "Ridge"}], "construct": {"cv": 3}, "refs": {"estimators": {"names": ["lr", "ridge"], "makes": [0, 1]}}, "call": {"method": "predict"}},
       "kind": 3,
       "role": "regressor",
       "python": "bindings/mojolearn/_trees_stacking.py",
@@ -265,6 +269,7 @@
     },
     {
       "name": "OneVsRestClassifier",
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "call": {"method": "predict_proba"}},
       "kind": 4,
       "role": "classifier",
       "python": "bindings/mojolearn/_trees_one_vs_rest.py",
@@ -310,6 +315,7 @@
     },
     {
       "name": "CalibratedClassifierCV",
+      "conformance_verify": {"make": [{"estimator": "GaussianNB"}], "construct": {"cv": 2}, "refs": {"estimator": 0}, "call": {"method": "predict_proba"}},
       "kind": 5,
       "role": "classifier",
       "python": "bindings/mojolearn/_trees_calibration.py",
@@ -371,6 +377,7 @@
     },
     {
       "name": "MultiOutputRegressor",
+      "conformance_verify": {"make": [{"estimator": "Ridge"}], "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 13,
       "role": "regressor",
       "python": "bindings/mojolearn/_trees_multioutput.py",
@@ -412,6 +419,7 @@
     },
     {
       "name": "MultiOutputClassifier",
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 12,
       "role": "classifier",
       "python": "bindings/mojolearn/_trees_multioutput.py",

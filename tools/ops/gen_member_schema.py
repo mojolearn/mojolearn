@@ -203,7 +203,12 @@ FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square
             "two_features": 7, "records": 8, "series_times": 9,
             # audit-p3-n-seqss S3 (decision (u): "HMM symbols"): one column of small non-negative integer symbols
             # (CategoricalHMM's X: the member requires one column, seqmc/seqmc_member.mojo:362)
-            "symbols": 10}
+            "symbols": 10,
+            # lane VERIFY-COVER (the core verify's lanes for every served estimator): "intervals" a (start, stop]
+            # table (CoxTimeVaryingFitter: start, stop, event, one covariate), "batches" a table whose first column is
+            # the batch (ComBat's batch_col 0), "fields" three rows of twelve values (the spherical harmonic
+            # transforms: one field of nlat x nlon, or its coefficients, per row)
+            "intervals": 11, "batches": 12, "fields": 13}
 # C29 skip kinds (lane cfix-shared): the conformance entry's "skip" word and its code in conformance.h `skip_kind`
 # (the C smoke and the R replay read the word or the code, never a text). c_pending / unrouted: refused by name at
 # NEW; no_refusal: served (every case runs) but no parameter refusal the generic case can state
@@ -308,6 +313,10 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   # optional)
                   # and "conformance_before_fit": "<method>" (an X-less, keyword-free PARTIAL_FIT run first)
                   "conformance_fit", "conformance_before_fit",
+                  # lane VERIFY-COVER: the core verify's lane of an estimator the generic case cannot run (a
+                  # specification, a meta-estimator from nested handles, a fit the fixture alone cannot give), or the
+                  # one sentence why it has none (`check_conformance_verify`)
+                  "conformance_verify",
                   # (spec C45's "digest" key is gone: lane M-DIGEST made the core's one digest rule; its owed deletion,
                   # done by W1C-GEN with the nine schema blocks, the table types are CORE's to delete)
                   # audit-p3-m-gp R2-4: a SPEC value Python spells as an operator ("Kernel.__add__"): no class whose
@@ -2432,6 +2441,7 @@ def load_all():
         e["_routed"] = e.get("_family") in routed
     functions = function_schema_module().load_functions(module_view(), estimators, abi)
     check_estimator_refs(estimators, functions)
+    check_conformance_verify(estimators)  # lane VERIFY-COVER: the core verify's lanes need every estimator read
     constants = load_constants()
     if not _PROBLEMS:
         for e in estimators:
@@ -4289,7 +4299,21 @@ def fixtures():
             "series_times": dict(common, cols=1, x=[float(r) for r in range(rows)], y=series),
             # audit-p3-n-seqss S3: symbols 0, 1, 2 in two regimes (the first group mostly 0 / 1, the second 1 / 2), so a
             # two-state CategoricalHMM sees two emission patterns
-            "symbols": dict(common, cols=1, x=[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 2.0, 2.0, 1.0, 2.0])}
+            "symbols": dict(common, cols=1, x=[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 2.0, 2.0, 1.0, 2.0]),
+            # lane VERIFY-COVER: twelve subjects, one (start, stop] interval each: start 0, stop the row number + 1, the
+            # event on three rows of four, one covariate in steps of 0.5 that does not separate the events (a finite
+            # Cox fit); columns start, stop, event, covariate (CoxTimeVaryingFitter's conformance_fit names them)
+            "intervals": dict(common, cols=4, x=[v for r in range(rows) for v in (
+                0.0, float(r + 1), 0.0 if r % 4 == 3 else 1.0, float((r * 5) % 7) * 0.5 - 1.5)]),
+            # lane VERIFY-COVER: the batch (rows in threes: 0, 0, 0, 1, 1, 1, ...) then the shared X, its last column
+            # shifted by half the batch (ComBat removes the shift; batch_col 0)
+            "batches": dict(common, cols=4, x=[v for r in range(rows) for v in (
+                float((r // 3) % 2), shared[r * cols], shared[r * cols + 1],
+                shared[r * cols + 2] + 0.5 * float((r // 3) % 2))]),
+            # lane VERIFY-COVER: the shared X's 36 values as three rows of twelve (a field of nlat 3 x nlon 4 a row, or
+            # twelve float32 (re, im) words of coefficients); y and the codes of three rows
+            "fields": {"rows": 3, "cols": 12, "x": list(shared), "y": [0.0, 1.0, 2.0], "y_codes": [0, 0, 1],
+                       "classes": 2}}
 
 
 CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array")
@@ -4526,6 +4550,13 @@ def conformance_entry(e):
     why). "construct": the conformance_construct values every construct of the cases passes (C29)."""
     skip = skip_reason(e)
     entry = {"name": e["name"], "fixture": e.get("fixture", "shared")}
+    # lane VERIFY-COVER: the core verify's own lane of an estimator the generic case cannot run (`conformance_verify`,
+    # resolved by `check_conformance_verify`), or the one sentence why it has none; read by tools/ops/gen_verify_table.py
+    # only (every replay of the generic case reads `skip`, unchanged)
+    if "_verify" in e:
+        entry["verify"] = e["_verify"]
+    if "_verify_none" in e:
+        entry["verify_none"] = e["_verify_none"]
     if skip:
         entry["skip"] = skip
         if skip == "spec":
@@ -4583,6 +4614,12 @@ def fit_cases(e):
     devices exclude the CPU (IVFIndex: constructed on a CPU library, its fit refused there in Python's ImportError
     words, audit-p3-m-nbr 3), so a CPU column's replay expects the fit refused and runs nothing after it."""
     fit = next(m for m in e["methods"] if m["name"] == "fit")
+    return {"fit_form": fit_form_of(e, fit), "gpu_only": "cpu" not in e["_devices"]}
+
+
+def fit_form_of(e, fit):
+    """The generic fit's form (FIT_FORMS word) of estimator `e` whose FIT method is `fit` (lane VERIFY-COVER: one
+    reading for the generic case's fit and the core verify's lanes, ParticleFilter's `filter` among them)."""
     inputs = [manifest_input(s) for s in fit["inputs"]]
     by = {i["name"]: i for i in inputs}
     form = "xy"
@@ -4592,8 +4629,247 @@ def fit_cases(e):
           and by["y"]["shape"].strip("[]").split(",")[0] != "n"):
         form = "label_counts"
     # lane SFIX-CORE: an estimator's conformance_fit "form" names a form its inputs alone do not say
-    form = (e.get("conformance_fit") or {}).get("form", form)
-    return {"fit_form": form, "gpu_only": "cpu" not in e["_devices"]}
+    return (e.get("conformance_fit") or {}).get("form", form)
+
+
+# ---- THE CORE VERIFY'S LANES OF THE ESTIMATORS THE GENERIC CASE CANNOT RUN (lane VERIFY-COVER, 2026-12-07)
+#
+# `conformance_verify` of an estimator (rule zero below) describes the core verify's lane for an estimator whose generic
+# conformance case is a whole skip (a specification, a meta-estimator made from nested handles, a fit the fixture alone
+# cannot give), so that every served estimator has a lane (core/core_verify.mojo; tools/ops/gen_verify_table.py reads
+# the resolved form from capi/tests/conformance.json "verify"):
+#
+#   "make":      [{"estimator": Name (default: this one), "construct": {param: value} (default: its
+#                conformance_construct), "refs": {param: REF}}]: states made first, in order (a nested estimator, a
+#                specification); a REF names earlier makes: k (one handle), [k, ...] (an unnamed list) or
+#                {"names": [...], "makes": [k, ...]} (a list of (name, estimator) pairs)
+#   "estimator": the estimator the lane makes, fits and digests (default: this one; another: the estimator that reads
+#                this specification, given it through "refs")
+#   "construct": its values, over its own conformance_construct; "refs": its references to the makes
+#   "grid":      [{"key", "values": [...], "dict": 0}]: a search's param_grid entries (mojolearn_estimator_grid)
+#   "fixture":   a FIXTURES word (default: the lane estimator's)
+#   "fit":       false: no fit (default: true when the lane estimator has a FIT method); "fit_keywords": {name: value}
+#                (default: its conformance_fit keywords)
+#   "call":      {"method", "keywords": {name: value}, "input": "none" | "x" | "xy"}: the lane digests this one call's
+#                outputs instead of the fitted state (a no-fit lane must give one)
+#   "none":      instead of all of the above: the one sentence why the core verify has no lane for it
+VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit", "fit_keywords", "call", "none", "note"}
+VERIFY_MAKE_KEYS = {"estimator", "construct", "refs"}
+VERIFY_GRID_KEYS = {"key", "values", "dict"}
+VERIFY_CALL_KEYS = {"method", "keywords", "input"}
+#: what a lane's call reads of its fixture (core/verify_types.mojo VERIFY_INPUT_*)
+VERIFY_CALL_INPUTS = {"none": 0, "x": 1, "xy": 2}
+
+
+def _verify_values(target, values, where, params):
+    """{name: value} given to `target` (a construction's params, or a method's) in `construct_values`' form, each
+    value of a kind its param takes (`_construct_kind`)."""
+    out = []
+    if not isinstance(values, dict):
+        problem(where, "is {name: value}")
+        return out
+    by_name = {p.get("name"): p for p in params if isinstance(p, dict)}
+    for name, value in values.items():
+        p = by_name.get(name)
+        if p is None:
+            problem(where, "names %r, not a parameter of %s" % (name, target))
+            continue
+        kind = _construct_kind(p, value)
+        if kind is None:
+            problem(where, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))
+            continue
+        item = {"param": name, "kind": kind, "value": value}
+        if kind == "array":
+            item["cols"] = len(value[0]) if isinstance(value[0], list) else 0
+        out.append(item)
+    return out
+
+
+def _takes_estimator(p):
+    """A parameter that takes a state handle (an estimator, a list of them, or a hook / cv / scorer whose value types
+    name estimator)."""
+    return p.get("type") in ("estimator", "estimator_list") or "estimator" in str(p.get("value", "")).split("|")
+
+
+def _verify_refs(target, refs, n_made, where):
+    """The REFs of one construction (module note above): [{"param", "list", "makes", "names"}]."""
+    out = []
+    if not isinstance(refs, dict):
+        problem(where, "is {param: REF}")
+        return out
+    by_name = {p.get("name"): p for p in target.get("params", []) if isinstance(p, dict)}
+    for name, ref in refs.items():
+        p = by_name.get(name)
+        if p is None or not _takes_estimator(p):
+            problem(where, "%r is not a parameter of %s that takes an estimator" % (name, target.get("name")))
+            continue
+        names = []
+        if _is_int(ref):
+            makes, is_list = [ref], False
+        elif isinstance(ref, list):
+            makes, is_list = ref, True
+        elif isinstance(ref, dict) and set(ref) == {"names", "makes"} and isinstance(ref["makes"], list):
+            makes, names, is_list = ref["makes"], ref["names"], True
+        else:
+            problem(where, "%s is k, [k, ...] or {\"names\": [...], \"makes\": [k, ...]}" % name)
+            continue
+        if not makes or not all(_is_int(k) and 0 <= k < n_made for k in makes):
+            problem(where, "%s names makes %r; this construction may name makes 0 .. %d" % (name, makes, n_made - 1))
+            continue
+        if names and (not isinstance(names, list) or len(names) != len(makes)
+                      or not all(isinstance(s, str) and s for s in names)):
+            problem(where, "%s's names are one nonempty text per make" % name)
+            continue
+        if is_list != (p.get("type") == "estimator_list"):
+            problem(where, "%s takes %s" % (name, "a list of handles" if p.get("type") == "estimator_list"
+                                            else "one handle"))
+            continue
+        out.append({"param": name, "list": is_list, "makes": list(makes), "names": list(names)})
+    return out
+
+
+def _verify_grid_kind(v):
+    if isinstance(v, bool):
+        return "bool"
+    if _is_int(v):
+        return "int"
+    if isinstance(v, float):
+        return "float"
+    if isinstance(v, str):
+        return "str"
+    if v is None:
+        return "None"
+    return None
+
+
+def _fit_method_of(e):
+    """The FIT method a lane fits through: the one named fit, else the first FIT method that is no fit_transform /
+    fit_predict (ParticleFilter's filter); None when there is none."""
+    fits = [m for m in e.get("methods", []) if isinstance(m, dict) and m.get("op") == "FIT" and "fit_output" not in m
+            and not m.get("c_pending")]
+    named = [m for m in fits if m.get("name") == "fit"]
+    return (named or fits or [None])[0]
+
+
+def check_conformance_verify(estimators):
+    """Rule zero of every `conformance_verify` (module note above), resolved into `e["_verify"]` (or the one sentence
+    into `e["_verify_none"]`) for `conformance_entry`. Once per load, after every estimator is read."""
+    by_name = {e.get("name"): e for e in estimators}
+    for e in estimators:
+        cv = e.get("conformance_verify")
+        if cv is None:
+            continue
+        where = "%s %s conformance_verify" % (e.get("_file", "core/schema"), e.get("name"))
+        if not _keys(cv, VERIFY_KEYS, where):
+            continue
+        if "none" in cv:
+            text = cv["none"]
+            if (set(cv) - {"none", "note"} or not isinstance(text, str) or not text.strip() or "\n" in text
+                    or not text.endswith(".")):
+                problem(where, "none is the one sentence (ending with a period) why the core verify has no lane for "
+                               "it, and nothing else")
+                continue
+            e["_verify_none"] = text
+            continue
+
+        def target_of(name, w):
+            t = by_name.get(name)
+            if t is None or "params" not in t:
+                problem(w, "estimator %r is not one of the schema's" % (name,))
+                return None
+            if "c_pending" in t:
+                problem(w, "estimator %r is c_pending: the C path does not make it" % (name,))
+                return None
+            return t
+
+        makes = []
+        for k, mk in enumerate(cv.get("make", [])):
+            w = "%s make %d" % (where, k)
+            if not _keys(mk, VERIFY_MAKE_KEYS, w):
+                continue
+            name = mk.get("estimator", e["name"])
+            t = target_of(name, w)
+            if t is None:
+                continue
+            construct = mk["construct"] if "construct" in mk else (t.get("conformance_construct") or {})
+            makes.append({"estimator": name, "construct": _verify_values(name, construct, w + " construct",
+                                                                          t["params"]),
+                          "refs": _verify_refs(t, mk.get("refs", {}), k, w + " refs")})
+        name = cv.get("estimator", e["name"])
+        t = target_of(name, where)
+        if t is None:
+            continue
+        construct = dict(t.get("conformance_construct") or {})
+        if not isinstance(cv.get("construct", {}), dict):
+            problem(where + " construct", "is {param: value}")
+        else:
+            construct.update(cv.get("construct", {}))
+        grid = []
+        for k, g in enumerate(cv.get("grid", [])):
+            w = "%s grid %d" % (where, k)
+            if not _keys(g, VERIFY_GRID_KEYS, w):
+                continue
+            if (not isinstance(g.get("key"), str) or not g["key"] or not isinstance(g.get("values"), list)
+                    or not g["values"] or not _is_int(g.get("dict", 0)) or g.get("dict", 0) < 0):
+                problem(w, "is {\"key\": text, \"values\": [one or more values], \"dict\": its dict's index}")
+                continue
+            kinds = [_verify_grid_kind(v) for v in g["values"]]
+            if None in kinds:
+                problem(w, "a candidate is a bool, int, float, text or None")
+                continue
+            grid.append({"dict": g.get("dict", 0), "key": g["key"],
+                         "values": [{"param": g["key"], "kind": kd, "value": v} for kd, v in zip(kinds, g["values"])]})
+        if grid and not any(isinstance(p, dict) and p.get("type") == "param_grid" for p in t["params"]):
+            problem(where, "grid is given, but %s takes no param_grid" % name)
+        fm = _fit_method_of(t)
+        fit = cv.get("fit", fm is not None)
+        if not isinstance(fit, bool) or (fit and fm is None):
+            problem(where, "fit is true only for an estimator with a FIT method (%s has %s)" % (
+                name, fm["name"] if fm else "none"))
+            continue
+        if not fit and "fit_keywords" in cv:
+            problem(where, "fit_keywords without a fit")
+        fit_keywords = []
+        if fit:
+            source = cv["fit_keywords"] if "fit_keywords" in cv else (
+                (t.get("conformance_fit") or {}).get("keywords") or {})
+            fit_keywords = _verify_values("%s.%s" % (name, fm["name"]), source, where + " fit_keywords",
+                                          fm.get("params", []))
+        call = None
+        if "call" in cv:
+            c = cv["call"]
+            w = where + " call"
+            if _keys(c, VERIFY_CALL_KEYS, w):
+                m = next((m for m in t.get("methods", []) if isinstance(m, dict) and m.get("name") == c.get("method")),
+                         None)
+                if m is None or m.get("op") == "FIT" or m.get("c_pending"):
+                    problem(w, "method %r is no served method of %s that is not a fit" % (c.get("method"), name))
+                else:
+                    reads_x = any(isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", []))
+                    word = c.get("input", "x" if reads_x else "none")
+                    if word not in VERIFY_CALL_INPUTS:
+                        problem(w, "input %r (%s)" % (word, " | ".join(VERIFY_CALL_INPUTS)))
+                    elif (word != "none") != reads_x:
+                        problem(w, "input %r, but %s.%s %s X" % (word, name, m["name"],
+                                                                 "reads" if reads_x else "reads no"))
+                    else:
+                        call = {"method": m["name"], "input": word,
+                                "keywords": _verify_values("%s.%s" % (name, m["name"]), c.get("keywords", {}),
+                                                           w + " keywords", m.get("params", []))}
+        if not fit and call is None:
+            problem(where, "a lane with no fit digests one call: give \"call\"")
+            continue
+        fixture = cv.get("fixture", t.get("fixture", "shared") if name != e["name"] else e.get("fixture", "shared"))
+        if fixture not in FIXTURES:
+            problem(where, "fixture %r (%s)" % (fixture, " | ".join(FIXTURES)))
+            continue
+        e["_verify"] = {
+            "estimator": name, "fixture": fixture, "fit_method": fm["name"] if fit else "",
+            "fit_form": fit_form_of(t, fm) if fit else "xy", "before_fit": bool(fit and "conformance_before_fit" in t),
+            "gpu_only": "cpu" not in t.get("_devices", ["cpu"]),
+            "construct": _verify_values(name, construct, where + " construct", t["params"]),
+            "refs": _verify_refs(t, cv.get("refs", {}), len(makes), where + " refs"),
+            "makes": makes, "grid": grid, "fit_keywords": fit_keywords, "call": call}
 
 
 def conformance_text(estimators, digest):

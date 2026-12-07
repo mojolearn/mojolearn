@@ -15,6 +15,11 @@ else (the bodies are unchanged, line for line).
                                               once per fit or partial fit of a table state: the META fit-time
                                               admission, the member fit, what the fit changed kept in the entry
   member_state_free(family, handle)           THE ONE FREE of a live table handle
+  member_state_new_named(index, keys, values) (lane VERIFY-COVER, a move: capi `_new_named`'s steps after its argument
+                                              decoding) once per construction by name: the state made, minted, a
+                                              specification's fit-stage values kept, a lent specification marked
+  member_state_nested_of(handle)              (lane VERIFY-COVER, a move: capi `_nested_of`) once per nested handle of
+                                              a construction: what the handle's state is (SchemaNested)
 
 SECOND BINARY: the C library and every binary that runs the core verify (the Mojo adapter's, when it calls the verify)
 import this file. It holds no state of its own: the state table it writes is one process-wide named slot
@@ -24,10 +29,15 @@ Serial by nature: one state per call; the member's own RUN is parallel inside as
 from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT
 from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SchemaNested
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_defer_free,
+    member_state_find, MEMBER_STATE_LIBRARY,
 )
+from core.member_host_door import member_host_nested
+from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
+from core.member_schema_cache import schema_estimator_ref
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_admit import meta_admit_release, MetaAdmitFit
 from core.meta_admit_named import meta_admit_renews, meta_admit_renew
 
@@ -65,6 +75,54 @@ def member_state_free(family: Int, state: Int) raises:
     # one compare for every other family
     meta_admit_release(entry[].plan)
     member_state_release(state)  # the handle, its plan and its record (named values, labels: lane CAPI-STATE)
+
+
+def member_state_nested_of(handle: Int64) -> SchemaNested:
+    """What nested estimator handle `handle` is (ABI 9; spec 3.3, 9.1 D2), resolved ONCE per construction or call
+    that names it, before the reader checks the value: a live state of THIS library (core/member_state_table.mojo
+    `member_state_find`, no lock; its library word) through core/member_host_door.mojo `member_host_nested` (one shape
+    read: fitted or not). 'drop' / 'passthrough', 0, a freed or made-up handle and a state of another loaded library
+    answer `SchemaNested()` (family -1), which the reader refuses in its words ("names state <h>, which is not a live
+    estimator state of this library"). Was capi/mojolearn_core_capi.mojo `_nested_of`, unchanged (lane VERIFY-COVER:
+    the core verify resolves its lanes' nested handles through it)."""
+    if handle <= 0:
+        return SchemaNested()
+    try:
+        var entry = member_state_find(Int(handle))
+        if entry[].library != MEMBER_STATE_LIBRARY:
+            return SchemaNested()  # a state of another library loaded in this process (another column or mode)
+        return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))
+    except:
+        return SchemaNested()
+
+
+def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
+    """THE construction by name of schema estimator `index` into the state table, after the caller's argument decoding
+    and the c_pending / unrouted refusal: its handle. Was the body of capi/mojolearn_core_capi.mojo `_new_named` after
+    `_c_named` (unchanged, line for line; lane VERIFY-COVER moved it so the core verify makes a lane's states, nested
+    ones included, through EXACTLY the C construction's steps):
+    the core's one construction dispatch (core/member_host_params.mojo `member_host_named_state`: a META by its
+    admission, any other by `member_host_new_named`), the one mint (a refused mint frees the NEW state and a META's
+    plan store entry); then, for a state not of the ENSEMBLE family, a specification given as an ESTIMATOR value (MCMC's
+    sampler, a sampler's model) has its parameters kept for THIS estimator's fit stages, as Python reads them at that
+    fit (audit-p3-n-mixbayes R1-H), its refusal freeing the state; and a specification given by handle to a holder that
+    copies it now (a ParticleFilter's model, a GP kernel) is marked, so its later set_params is refused in words
+    (audit-p3-n-seqss SN2 (c)). Once per construction."""
+    ref e = schema_estimator_ref(index)[]
+    var made = member_host_named_state(index, keys, values)
+    var handle = member_state_mint_made(made^)
+    if e.family != MEMBER_FAMILY_ENSEMBLE:
+        try:
+            var minted = member_state_at(e.family, handle)
+            member_host_spec_nested_fit(minted[].record, values)
+        except error:
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass  # the specification's refusal is the one reported
+            raise error^
+    member_host_lend_specs(values, e.name)
+    return handle
 
 
 def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows: Int, cols: Int,
