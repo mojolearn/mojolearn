@@ -89,7 +89,7 @@
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64"},
-        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"],
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
@@ -99,21 +99,21 @@
            {"name": "log_prob", "kind": "scalar", "dtype": "F64", "doc": "The log-likelihood of X (the sum over the sequences)."},
            {"name": "posteriors", "dtype": "F64", "shape": "[n,k]", "doc": "The posterior probability of each state at each observation; the rows of a sequence with zero probability are NaN."}
          ]},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"],
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64[n,k]"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "ValueError: CategoricalHMM: lengths must be positive integers", "", "", "", "ValueError: CategoricalHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "I64[n]"},
-        {"name": "decode", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"],
+        {"name": "decode", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "python_positional": ["lengths", "algorithm"],
          "note": "Option words: algorithm at 0 (0 the model's, 1 viterbi, 2 map), lengths given (1) or None (0) at 1, its count at 2 and its values after it.",
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 2}, "none_flag_word": 1,
@@ -234,7 +234,7 @@
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64"},
-        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"],
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
@@ -244,21 +244,21 @@
            {"name": "log_prob", "kind": "scalar", "dtype": "F64", "doc": "The log-likelihood of X (the sum over the sequences)."},
            {"name": "posteriors", "dtype": "F64", "shape": "[n,k]", "doc": "The posterior probability of each state at each observation; the rows of a sequence with zero probability are NaN."}
          ]},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"],
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "F64[n,k]"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "python_positional": ["lengths"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
             "stage": "call", "value": "list|None", "doc": "Length of each sequence in X; None means one sequence."}
          ],
          "output": "I64[n]"},
-        {"name": "decode", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"],
+        {"name": "decode", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "python_positional": ["lengths", "algorithm"],
          "params": [
            {"name": "lengths", "type": "number_list", "default": null, "pack": {"count_tail": 2}, "none_flag_word": 1,
             "kind_texts": ["ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "ValueError: GaussianHMM: lengths must be positive integers", "", "", "", "ValueError: GaussianHMM: lengths must be positive integers"],
@@ -345,7 +345,7 @@
          "stage": "fit", "value": "estimator|None", "doc": "The state-space model: a LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace specification."}
       ],
       "methods": [
-        {"name": "filter", "op": "FIT", "inputs": ["X:F32[n,d]"],
+        {"name": "filter", "op": "FIT", "inputs": ["X:F32[n,d]"], "input_names": {"X": "data"},
          "note": "Python's data: (T,), (T, dy) or (n_filters, T, dy); NaN and infinity are refused.",
          "output": "self"}
       ],
