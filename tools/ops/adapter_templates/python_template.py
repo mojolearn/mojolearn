@@ -1474,6 +1474,27 @@ def block_signature(e, m):
     return args, [derived.get(p["name"], mapped.get(p["name"], p["name"])) for p in kw], array_exprs
 
 
+def state_dict_in(m):
+    """parity-nn W-NN16: whether a method takes Python's ONE state dict through its param T and its declared arrays
+    (the manifest's "python_state_dict" {"text": T, "arrays": [...]}: load_state_dict(state))."""
+    sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
+    return bool(sd) and sd.get("text") in [p["name"] for p in m.get("params", [])] and not m.get("arrays_named") \
+        and all(a["name"] in (sd.get("arrays") or ()) for a in m.get("arrays") or () if not a.get("held")) \
+        and bool(m.get("arrays"))
+
+
+def state_dict_in_args(m, args):
+    """The Python arguments of a `state_dict_in` method (block_method_lines writes exactly these): Python's one
+    positional T, then the method's keyword-only values (never the arrays). (lane parity29: one function, so the
+    parity tool reads the def the template writes, not block_signature's arrays-first form: SmallByteLanguageModel-
+    Trainer.load_state_dict(state) was reported moved although the generated def is load_state_dict(self, state).)"""
+    sd = m["python_state_dict"]
+    text, names = sd["text"], list(sd["arrays"])
+    rest = [x for x in args[1:] if x.split("=", 1)[0].lstrip("*") not in set(names) | {text}]
+    rest = [x for x in rest if x != "*"]
+    return ["self", text] + (["*"] + rest if rest else [])
+
+
 def block_method_lines(e, m):
     """lane wire-gen: a method with a typed core admission (C59: `_admit`, its values in its params' order), a declared
     array block that is no admission (`_arrays_call`, its keywords by name), or a fit whose data is its array block
@@ -1487,21 +1508,14 @@ def block_method_lines(e, m):
     # `_state_dict_in` (the named arrays to the block in the declared order, every other key to T's JSON text); on a
     # method answering it (export_state / state_dict): `_state_dict_out` merges the answer's T and arrays
     sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
-    sd_in = bool(sd) and sd.get("text") in [p["name"] for p in m.get("params", [])] and not m.get("arrays_named") \
-        and all(a["name"] in (sd.get("arrays") or ()) for a in m.get("arrays") or () if not a.get("held")) \
-        and bool(m.get("arrays"))
+    sd_in = state_dict_in(m)
     sd_pre = []
     if sd_in:
         text = sd["text"]
         names = list(sd["arrays"])
         arrays = ["_sd_arrays[%d]" % names.index(a["name"]) if not a.get("held") else "self.__dict__.get('_held', ())"
                   for a in m.get("arrays") or ()]
-        # the signature: Python's one positional `T`, then the method's keyword-only values (never the arrays)
-        rest = [x for x in args[1:] if x.split("=", 1)[0].lstrip("*") not in set(names) | {text}]
-        star = [x for x in rest if x == "*"]
-        rest = [x for x in rest if x != "*"]
-        args = ["self", text] + (["*"] + rest if rest else [])
-        del star
+        args = state_dict_in_args(m, args)
         sd_pre.append("        _sd_arrays, %s = _state_dict_in(%s, %r)" % (text, text, tuple(names)))
     arr = "(%s%s)" % (", ".join(arrays), "," if len(arrays) == 1 else "") if not m.get("arrays_named") else arrays[0]
     if form == "admit":

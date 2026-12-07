@@ -1157,6 +1157,10 @@ def describe(rows, manifest, source, lanes):
                         # (forward(state), allocate_state(batch_size)) although the generated def takes them
                         try:
                             signature = python_template.block_signature(offered_e, m)[0]
+                            # (lane parity29, not leniency: block_method_lines rewrites a W-NN16 state-dict method's
+                            # signature to Python's one positional T: python_template.state_dict_in_args)
+                            if python_template.state_dict_in(m):
+                                signature = python_template.state_dict_in_args(m, signature)
                         except python_template.Refused:
                             signature = None
                         if signature is not None:
