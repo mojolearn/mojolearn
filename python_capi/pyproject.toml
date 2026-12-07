@@ -21,6 +21,13 @@ classifiers = [
     "Programming Language :: Python :: 3",
 ]
 
+[project.urls]
+Paper = "https://mojolearn.org/paper.pdf"
+Homepage = "https://mojolearn.org"
+Documentation = "https://docs.mojolearn.org"
+Repository = "https://github.com/mojolearn/mojolearn"
+Issues = "https://github.com/mojolearn/mojolearn/issues"
+
 [project.optional-dependencies]
 numpy = ["numpy"]
 test = ["numpy", "pytest", "pytest-xdist"]
