@@ -31,8 +31,8 @@ containers taking Sequential models (residual_block, parallel, gated, transforme
 c_pending in the schema (a nested Sequential's layers cross states).
 
 C VALUES FOR PYTHON VALUES: an int is an INT; a float a FLOAT (Python's `_integer` refuses it, as here); a bool a
-BOOL (not an int: the door's integer types are `int` and NumPy's); a tuple a NUMBERS (or INTEGERS) value whose
-elements are integers when exact or integral (a C tuple does not say int from float: DOUBT, the RESULT); a str a
+BOOL (not an int: the door's integer types are `int` and NumPy's); a tuple of ints an INTEGERS value (its `exact`
+elements), a tuple of floats a NUMBERS value of doubles: the C kinds tell them apart as Python does (`_items`); a str a
 TEXT, iterated as its characters where the door calls tuple() on it.
 
 Python-free; once per added layer (the model build: never inside a fit's loop). Serial by nature.
@@ -266,19 +266,22 @@ struct _Items(Movable):
 
 
 def _items(v: SchemaValue) raises -> _Items:
-    """Python's tuple(v): a tuple's / array's elements (integers when exact or integral: module note), a str's
-    characters (never integers), else the TypeError of a non-iterable."""
+    """Python's tuple(v): a tuple's / array's elements, a str's characters (never integers), else the TypeError of a
+    non-iterable. INT FROM FLOAT AS PYTHON TELLS THEM (lane NN2a2, 2026-12-07): the C value kinds carry them apart, an
+    INTEGERS value (MOJOLEARN_VALUE_INTEGERS: `exact` holds the int64 elements) is a tuple of ints, a NUMBERS value of
+    doubles (MOJOLEARN_VALUE_TUPLE) a tuple of floats, so `(1, 2)` and `(1.0, 2.0)` are told apart and the float tuple
+    is refused where the door's `_integer` refuses a float (was: an integral double read as an int)."""
     var acc = _Items()
     if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
-        var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
+        var exact = len(v.exact) > 0
+        var n = len(v.exact) if exact else len(v.numbers)
         for k in range(n):  # small-loop(the elements of one argument value, at most a handful)
-            if len(v.exact) > 0:
+            if exact:
                 acc.values.append(Float64(Int(v.exact[k])))
                 acc.ints.append(True)
             else:
-                var x = v.numbers[k]
-                acc.values.append(x)
-                acc.ints.append(isfinite(x) and Float64(Int(x)) == x)
+                acc.values.append(v.numbers[k])
+                acc.ints.append(False)
         return acc^
     if v.kind == SCHEMA_VALUE_TEXT:
         var characters = schema_characters(v.text)
