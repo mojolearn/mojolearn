@@ -182,7 +182,13 @@ METHOD_NAMES_KEYS = {"attribute", "axis", "prefix",
 #: lack-b (wire-gen)
 NAMES_KINDS = {"one_to_one": 0, "prefixed": 1, "masked": 2, "onehot": 3, "polynomial": 4, "spline": 5, "kbins": 6,
                "keep_indicator": 7, "target": 8, "voting": 9, "trees_embedding": 11, "knn_imputer": 12,
-               "additive_chi2": 13}
+               "additive_chi2": 13,
+               # lane wire-gen2 (lack-a2 W11, folded into the one rule): StackingClassifier / Regressor's names
+               # (core/member_schema_types.mojo SCHEMA_NAMES_STACKING 10, core/member_names.mojo `_stacking_names`);
+               # "keep_indicator" 7 is IterativeImputer's (`_keep_indicator_names`)
+               "stacking": 10}
+#: the names kinds that read the member's own blocks and so may name no attribute (lack-a2 W11)
+NAMES_KINDS_NO_ATTRIBUTE = ("stacking", "keep_indicator")
 INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "classes": 32, "exog": 64, "lengths": 128,
               "no_x": 256, "x3": 512, "scalars": 1024,
               "y_optional": 2048,  # lane P3-W1B: "y:...?" (Python's y=None); without it a missing y is refused
@@ -2315,8 +2321,11 @@ def check_names_method(e, m, w):
         problem(w, "a NAMES method takes no input (\"inputs\": [])")
     spec = m.get("names")
     attributes = [a.get("name") for a in e.get("attributes", []) if isinstance(a, dict)]
+    # lane wire-gen2 (lack-a2 W11): a kind that reads the member's own blocks (stacking, keep_indicator) may name no
+    # attribute
+    no_attr_ok = isinstance(spec, dict) and spec.get("kind") in NAMES_KINDS_NO_ATTRIBUTE and "attribute" not in spec
     if not isinstance(spec, dict) or not _keys(spec, METHOD_NAMES_KEYS, w + " names") \
-            or spec.get("attribute") not in attributes or spec.get("axis", 0) not in (0, 1, "one") \
+            or (spec.get("attribute") not in attributes and not no_attr_ok) or spec.get("axis", 0) not in (0, 1, "one") \
             or not isinstance(spec.get("prefix", ""), str):
         problem(w, "names is {\"attribute\": an attribute of %s, \"axis\": 0 | 1, \"prefix\": text (optional)}"
                 % e.get("name"))
@@ -4148,7 +4157,9 @@ def method_pass3_lines(e, m, k, texts):
     if m.get("op") == "NAMES":
         # decision (a) (W1C-CORE's SchemaMethod names_attribute / names_axis / names_prefix)
         spec = m["names"]
-        out.append("    m%d.names_attribute = %d" % (k, [a["name"] for a in e["attributes"]].index(spec["attribute"])))
+        if "attribute" in spec:  # (lack-a2 W11: stacking / keep_indicator may read no attribute)
+            out.append("    m%d.names_attribute = %d" % (
+                k, [a["name"] for a in e["attributes"]].index(spec["attribute"])))
         if spec.get("axis", 0):
             # (W1C-CORE: -2 is "one", one name, Python's NAMES_AXIS_ONE)
             out.append("    m%d.names_axis = %d" % (k, -2 if spec["axis"] == "one" else spec["axis"]))
@@ -4442,7 +4453,8 @@ def c_text(estimators, digest):
             if m["op"] == "NAMES":
                 # decision (a): the core's names form, no member op (mojolearn_member_call_named answers a RESULT)
                 out.append(" *   %-18s names of %s axis %s (%s) -> RESULT text \"names\"%s" % (
-                    m["name"], m["names"]["attribute"], m["names"].get("axis", 0), kw.lstrip(", "), pend))
+                    m["name"], m["names"].get("attribute", m["names"].get("kind")), m["names"].get("axis", 0),
+                    kw.lstrip(", "), pend))
                 continue
             # (lane wire-gen: a C55 output shows its kind; an admit method its array block and "admit")
             shown = m["output"] if "output" in m else "(%s)" % ", ".join(
