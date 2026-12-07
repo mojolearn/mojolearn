@@ -1,0 +1,11 @@
+--- a/core/cross_vendor_fn_entry.mojo
++++ b/core/cross_vendor_fn_entry.mojo
+@@ -188,7 +188,7 @@
+     var table = a[_A_STATE]
+     var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
+     var w = _I64P(unsafe_from_address=table)
+-    var names: List[String] = [String("parameters"), String("m"), String("v"), String("flags")]
++    var names: List[String] = [String("m"), String("parameters"), String("v"), String("flags")]  # SABOTAGE (p1c arm): m hashed before parameters
+     var addresses = List[Int](length=4, fill=0)
+     var counts = List[Int](length=4, fill=-1)
+     for k in range(items):  # small-loop(the state's named arrays)

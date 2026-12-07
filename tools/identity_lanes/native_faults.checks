@@ -532,3 +532,21 @@ x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_rev
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_cpu.patch	# column: cpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/smooth_gpu.patch	# column: gpu
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/demons_step_gpu.patch	# column: gpu
+
+# ---- p1c cross_vendor (lane P1c, 2026-12-07: the C library's cross_vendor functions and its CROSS_VENDOR members)
+# p1c-fold-skip-last: core/cross_vendor_fn_entry.mojo:170 `_fold` folds every gradient but the last (both columns);
+# ordered_fold, fold_pair. Caught by cross_vendor_c_check cases 0 and 1 (1.75 -> 1.5; 14 -> 11). C smoke:
+# function_conformance_p1c.json ordered_fold cases 1-3 and fold_pair case 1 catch it (exact expectations).
+checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_fold_skip_last.patch
+# p1c-state-hash-order: core/cross_vendor_fn_entry.mojo:191 `_state_hash` hashes m before parameters; state_hash.
+# Caught by cross_vendor_c_check case 3 (FIPS 180-2 B.2 digest). C smoke: function_conformance_p1c.json state_hash
+# case 1 catches it.
+checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_state_hash_order.patch
+# p1c-rate-step: core/cross_vendor_member.mojo:912 LearningRateTable.__call__ reads the next step's rate;
+# LearningRateTable. Caught by cross_vendor_c_check case 5 (step 11: 0.1 instead of 0.25). C smoke: smoke_p1c.h
+# p1c_rates catches it.
+checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_rate_step.patch
+# p1c-feed-shard: core/cross_vendor_member.mojo:535 BatchFeed.__call__ returns the next shard's batch; BatchFeed.
+# Caught by cross_vendor_c_check case 6 ([9, 10, 11] for shard 0; shard 1 refused). C smoke: smoke_p1c.h p1c_feed
+# catches it.
+checks/native_tests/cross_vendor_c_check.mojo	core/sabotage/p1c_feed_shard.patch
