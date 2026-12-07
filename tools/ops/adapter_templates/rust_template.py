@@ -677,6 +677,15 @@ def method_kind(m):
 
 def attribute_type(a):
     """(Rust return type, runtime accessor) of a fitted attribute, or None (with the reason) when not offered."""
+    answer = offer.attribute_answer(a)
+    if answer == "class_value":
+        return ("&'static str", "class_value"), None  # lane adapt2: the class's constant
+    if answer == "param":
+        return ("ParamValue", "param"), None  # lane adapt2: the construction value (get_param)
+    if answer == "dict_keys":
+        return ("Vec<(String, f64)>", "dict"), None  # lane adapt2: lack-b3 W-DICT
+    if answer == "none_sentinel":
+        return ("Option<Vec<Option<i64>>>", "sentinel"), None  # lane adapt2: lack-b2 W9
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
     if a.get("result"):
@@ -802,6 +811,14 @@ def value_type(p):
     None (its default: no setter). One scalar type: that type; it or None: Option<it>; a tuple / list of numbers:
     &[f64]; any other form or union (array, dict, estimator, several scalar types): impl Into<Value>."""
     v = p["value"]
+    if p.get("reading") in ("held_arrays", "named_arrays"):
+        return None  # lane adapt2: the build's own argument (estimator_rs), never a setter
+    if p.get("bytes"):
+        # lane adapt2 (lm1 / lm2b BYTES): byte strings that may hold NUL bytes
+        return ("&[&[u8]]", "Value::Bytes(%(v)s.iter().map(|b| b.to_vec()).collect())")
+    if offer.tuple_texts(p):
+        # lane adapt2 (nn1b W4): a list of tuples, each its fields' texts
+        return ("&[&[&str]]", "Value::tuple_texts(%(v)s)")
     if v == "None":
         return None
     if v in SCALARS:
@@ -893,7 +910,12 @@ def admit_rs(e, m, cell, names):
     args, build, keys = [], [], "None"
     fixed = []
     variadic = None
+    order = []  # lane adapt2: the array block in the DECLARED order ((form, expr)), held arrays and several lists
     for a in m.get("arrays") or []:
+        if offer.held_array(a) and not m.get("arrays_named"):
+            # lane adapt2 (nn2b2 W1): the construction's held arrays (self.held), no argument
+            order.append(("list", "self.held"))
+            continue
         arg = rust_ident(a["name"], where)
         if arg in fixed or arg == "options":
             arg += "_"
@@ -905,13 +927,16 @@ def admit_rs(e, m, cell, names):
         if a.get("variadic"):
             args.append("%s: &[ArrayRef<'_>]" % arg)
             variadic = ("list", arg)
+            order.append(("list", arg))
             continue
         if a.get("optional"):
             args.append("%s: Option<ArrayRef<'_>>" % arg)
             build.append(arg)
+            order.append(("one", arg))
         else:
             args.append("%s: ArrayRef<'_>" % arg)
             build.append("Some(%s)" % arg)
+            order.append(("one", "Some(%s)" % arg))
     lines = ["    /// `%s` of the Python class: a typed core admission (its values checked by the core, in Python's" % public,
              "    /// order and words; every keyword through [`Options::keyword`], a list of tensors as",
              "    /// [`Value::Tensors`])."]
@@ -919,6 +944,14 @@ def admit_rs(e, m, cell, names):
         body = ["        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % variadic[1],
                 "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % variadic[1]]
         keys = "Some(&keys_)"
+    elif len([f for f, _ in order if f == "list"]) > 1 or any(x == "self.held" for _, x in order):
+        # (lane adapt2: the held arrays and the caller's lists, in the declared order)
+        body = ["        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();"]
+        for form, expr in order:
+            if form == "list":
+                body.append("        arrays_.extend(%s.iter().map(|a| Some(*a)));" % expr)
+            else:
+                body.append("        arrays_.push(%s);" % expr)
     elif variadic:
         body = ["        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![%s];" % ", ".join(build),
                 "        arrays_.extend(%s.iter().map(|a| Some(*a)));" % variadic[1]]
@@ -948,6 +981,9 @@ def admit_rs(e, m, cell, names):
     else:
         lines += ["    pub fn %s(%s) -> Result<AdmitResult> {" % (name, sig)] + body + ["        %s" % call]
     lines += ["    }", ""]
+    if offer.hidden(m):
+        # lane adapt2 (nn2b2 W2, offer.hidden): the adapter's own call (bind_params runs at build): private
+        lines = ["    #[allow(dead_code)]"] + [x.replace("    pub fn ", "    fn ", 1) for x in lines]
     return lines
 
 
@@ -1198,6 +1234,24 @@ def attribute_rs(e, a, typed, names):
     ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"], a["name"])
     served = a.get("as") or a.get("dtype")
     text = doc("%s (`%s`, %s)." % (str(a.get("doc", "")).rstrip("."), a.get("shape"), served), "    ")
+    if call == "class_value":
+        return text + ["    ///", "    /// The class's constant (no core read).",
+                       "    pub fn %s(&self) -> &'static str {" % ident, "        %s" % rust_str(str(a["class_value"])),
+                       "    }", ""]
+    if call == "param":
+        return text + ["    ///", "    /// The construction value (the record: `get_param`), no fitted read.",
+                       "    pub fn %s(&self) -> Result<ParamValue> {" % ident,
+                       "        self.inner.get_param(%s)" % rust_str(a["name"]), "    }", ""]
+    if call == "dict":
+        return text + ["    ///", "    /// Python's dict over the manifest's keys of the float64 values read (none: empty).",
+                       "    pub fn %s(&self) -> Result<Vec<(String, f64)>> {" % ident,
+                       "        self.inner.attribute_dict(%s, &[%s])" % (
+                           c_lit(a["name"]), ", ".join(rust_str(k) for k in a["dict_keys"])), "    }", ""]
+    if call == "sentinel":
+        return text + ["    ///", "    /// An entry equal to %s is None (Python's None); an empty read is None." % a["none_sentinel"],
+                       "    pub fn %s(&self) -> Result<Option<Vec<Option<i64>>>> {" % ident,
+                       "        self.inner.attribute_sentinel(%s, %d)" % (c_lit(a["name"]), int(a["none_sentinel"])),
+                       "    }", ""]
     if call == "none":
         # ABI 11 (W2-GEN T-CR): always Python's None, no core read
         return text + ["    ///", "    /// Always Python's None.",
@@ -1272,8 +1326,10 @@ def estimator_rs(e):
         if p["name"] == "numeric_mode":
             text += " Kernels exist for: %s; the linked library runs one mode (`column()`)." % ", ".join(e["modes"])
         out += doc(text, "    ")
+        # (lane adapt2, wire-gen2 A10.4: a "lent" param's ARRAY is lent at any size: put_lent_static)
         out += ["    pub fn %s(mut self, value: %s) -> Self {" % (ident, ty),
-                "        self.params.put_static(%s, %s);" % (c_lit(p["name"]), expr % {"v": "value"}),
+                "        self.params.%s(%s, %s);" % ("put_lent_static" if p.get("lent") else "put_static",
+                                                  c_lit(p["name"]), expr % {"v": "value"}),
                 "        self",
                 "    }",
                 ""]
@@ -1287,7 +1343,44 @@ def estimator_rs(e):
     # W2-GEN T-CR: "construct_input": "data" (WaveletPacket(data, ...)): the builder's build takes the data and fits
     data_fit = None
     construct_with = None
-    if e.get("construct_with"):
+    held = offer.held_arrays(e)
+    for p, dm in offer.dict_delivered(e):
+        # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays), None at the construction, then handed to the
+        # delivering method's named array block once
+        arg = rust_ident(p["name"], name)
+        out += ["    /// Makes the estimator with `%s` given as NAMED ARRAYS (Python's dict form): None at the construction," % (
+                    p["name"]),
+                "    /// then handed to `%s`; the core checks both, in Python's words." % dm["name"],
+                "    pub fn build_named(mut self, %s: &[(&str, ArrayRef<'_>)]) -> Result<%s> {" % (arg, name),
+                "        self.params.put_static(%s, Value::None);" % c_lit(p["name"]),
+                "        let inner = Estimator::make_static(%s, self.params)?;" % c_lit(name),
+                "        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % arg,
+                "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % arg,
+                "        inner.call_admit(%s%s.get()?, &arrays_, Some(&keys_), &[], None)?;" % (
+                    prefix, rust_ident(dm["name"], name).upper()),
+                "        Ok(%s { inner })" % name,
+                "    }",
+                ""]
+    if held:
+        # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the estimator keeps, borrowed MUTABLY for its life
+        # ('p: ArrayRef::inout), bound once through the hidden delivering method and passed as every held array
+        hp, hm = held[0]
+        arg = rust_ident(hp["name"], name)
+        out += ["    /// Makes the estimator over `%s` (the caller's arrays, borrowed for the estimator's life: the core" % (
+                    hp["name"]),
+                "    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `%s`;" % (
+                    hm["name"]),
+                "    /// the core checks every value, in Python's words.",
+                "    pub fn build<'p>(self, %s: &[ArrayRef<'p>]) -> Result<%s<'p>> {" % (arg, name),
+                "        let inner = Estimator::make_static(%s, self.params)?;" % c_lit(name),
+                "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|a| Some(*a)).collect();" % arg,
+                "        inner.call_admit(%s%s.get()?, &arrays_, None, &[], None)?;" % (
+                    prefix, rust_ident(hm["name"], name).upper()),
+                "        Ok(%s { inner, held: %s.to_vec() })" % (name, arg),
+                "    }",
+                "}",
+                ""]
+    elif e.get("construct_with"):
         # nn3 (construct_with): made by name, then the named method takes the named_arrays param as its array block
         construct_with = next((m for m, k, _ in e["rust_methods"] if m["name"] == e["construct_with"]), None)
         if construct_with is None:
@@ -1490,6 +1583,24 @@ def estimator_rs(e):
             "    }",
             "}",
             ""]
+    if held:
+        # lane adapt2: the type borrows its held arrays ('p); an estimator made otherwise (load, restore, clone) holds none
+        fixed = []
+        for line in out:
+            if line == "pub struct %s {" % name:
+                fixed += ["pub struct %s<'p> {" % name, "    inner: Estimator,",
+                          "    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).",
+                          "    held: Vec<ArrayRef<'p>>,"]
+                continue
+            if line == "    inner: Estimator," and fixed and fixed[-1].startswith("    held:"):
+                continue
+            line = line.replace("impl %s {" % name, "impl<'p> %s<'p> {" % name)
+            line = line.replace("impl From<&%s> for Value {" % name, "impl<'p> From<&%s<'p>> for Value {" % name)
+            line = line.replace("fn from(e: &%s) -> Value {" % name, "fn from(e: &%s<'p>) -> Value {" % name)
+            if line.strip().startswith("Ok(%s { inner: " % name) and line.endswith(" })"):
+                line = line[:-3] + ", held: Vec::new() })"
+            fixed.append(line)
+        out = fixed
     return out
 
 
@@ -1527,7 +1638,8 @@ def estimators_text(manifest):
     constructors = [e for e in estimators if offer.constructor_of(e)]
     estimators = [e for e in estimators if not offer.constructor_of(e)]
     OFFERED_TYPES.clear()
-    OFFERED_TYPES.update(e["name"] for e in estimators)
+    # (lane adapt2: a type that borrows held arrays, offer.held_arrays, is not made from a bare state: Estimator there)
+    OFFERED_TYPES.update(e["name"] for e in estimators if not offer.held_arrays(e))
     for e in estimators:
         # lane W2-GEN T-CR: a name collision or a form Rust cannot express LEAVES the estimator with its reason
         taken = [n for n in (e["name"], e["name"] + "Builder") if n in seen]
@@ -1622,6 +1734,15 @@ def function_rs(f, ind, names):
         while stem in CALL_RESERVED:
             stem += "_"
         arg = call_names.take(stem, "argument %s" % n)
+        filled = offer.filled_from(f)
+        if filled and n == filled[0] and len(filled[1]) == 1 and len(filled[2]) == 1:
+            # lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): the value of any structure (DigestValue); one numeric
+            # array goes as itself, any other value as the one encoder's structure text and its arrays
+            stmt = ("match digest_parts(%s) { DigestParts::Whole(a) => call.array(%s, a), DigestParts::Parts { "
+                    "structure, items } => { for a in items { call.array(%s, a); } call.value(%s, "
+                    "Value::Text(structure)); } }" % (arg, c_lit(n), c_lit(filled[1][0]), c_lit(filled[2][0])))
+            required.append((arg, "&DigestValue<'a>", stmt, "the value (any structure: [`DigestValue`])", False))
+            continue
         if s["array"]:
             a = arrays[n]
             dtypes = "/".join(str(d) for d in a.get("dtypes", []))
@@ -1700,6 +1821,9 @@ def emit_functions(node, ind, where):
     if node["items"]:
         out += ["%s#[allow(unused_imports)]" % ind,
                 "%suse crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};"
+                % ind,
+                "%s#[allow(unused_imports)]" % ind,
+                "%suse crate::runtime::{digest_parts, DigestParts, DigestValue};"
                 % ind, ""]
     for f in node["items"]:
         # lane FIX-TEMPLATES: a function the Rust form cannot name or map is LEFT with its reason, never a raise

@@ -398,6 +398,38 @@ fn an_attribute_by_name_and_an_unknown_one() -> TestResult {
     Ok(())
 }
 
+/// lane adapt2: one light case per second-wave form (tuple texts, held arrays borrowed and stepped in place, a class's
+/// constant and a construction value as attributes, digest of a value of any structure).
+#[test]
+fn the_second_wave_forms() -> TestResult {
+    use mojolearn::{ArrayRef, ConstantLR, DigestValue, SGD};
+    assert_eq!(
+        Value::tuple_texts(&[&["w", "1"][..], &["b", "2"][..]]),
+        Value::Texts(vec!["w\u{1f}1".to_owned(), "b\u{1f}2".to_owned()])
+    );
+
+    let mut p = vec![0.5f32, -1.0, 0.25];
+    let mut g = vec![0.25f32, 0.5, -0.5];
+    {
+        let opt = SGD::builder().lr(0.5).build(&[ArrayRef::inout(&mut p, &[3])?])?;
+        opt.step(&[ArrayRef::inout(&mut g, &[3])?], &Options::new())?;
+        assert_eq!(opt.momentum()?, ParamValue::Float(0.0));
+    }
+    assert_eq!(p, vec![0.375f32, -1.25, 0.5]);
+
+    assert_eq!(ConstantLR::builder().build()?.kind(), "constant");
+
+    let raw = [1u8, 2];
+    let value = DigestValue::List(vec![
+        DigestValue::None,
+        DigestValue::Int(3),
+        DigestValue::Text("ab".to_owned()),
+        DigestValue::Dict(vec![(DigestValue::Text("k".to_owned()), DigestValue::Array(ArrayRef::of(&raw, &[2])?))]),
+    ]);
+    mojolearn::functions::digest(&value).call()?;
+    Ok(())
+}
+
 #[test]
 fn an_estimator_moves_between_threads() -> TestResult {
     fn send<T: Send>() {}
