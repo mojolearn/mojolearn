@@ -235,6 +235,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "y is accepted and ignored (Python's fit(X, y=None))."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"rule": "keep_indicator"}, "note": "lane lack-a2, decision (a) with the KEEP_INDICATOR rule (core/member_names.mojo `_keep_indicator_names`): the kept columns' input names, then missingindicator_<name> of each indicator column (core/meta_iterimp_owner.mojo II_BLOCK_INITIAL + 4 / + 6), as bindings/feature_names_pack.mojo `_keep_indicator`"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F32[n,k]",
          "note": "the fit's own imputation (the door's `_fit_transform` result), not a second transform."}
       ],

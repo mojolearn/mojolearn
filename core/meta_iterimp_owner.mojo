@@ -818,6 +818,14 @@ def _initial_export(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].initial_keep.append(Float32(slot[].keep[k]))
         call[].dst = MemberMatrix(Int(slot[].initial_keep.unsafe_ptr()), 1 if len(slot[].keep) > 0 else 0,
                                   len(slot[].keep), MEMBER_F32)
+    elif block == II_BLOCK_INITIAL + 6:
+        # (lane lack-a2) THIS imputer's indicator columns (add_indicator), float32 indices, for get_feature_names_out
+        # (core/member_names.mojo `_keep_indicator_names`; + 4 above is the kept columns); none without add_indicator
+        slot[].initial_keep = List[Float32](capacity=len(slot[].indicator))
+        for k in range(len(slot[].indicator)):  # small-loop(the indicator columns, once per names call)
+            slot[].initial_keep.append(Float32(slot[].indicator[k]))
+        call[].dst = MemberMatrix(Int(slot[].initial_keep.unsafe_ptr()), 1 if len(slot[].indicator) > 0 else 0,
+                                  len(slot[].indicator), MEMBER_F32)
     else:
         call[].dst = MemberMatrix(0, 0, 0, MEMBER_F32)  # the initial imputer adds no indicator
     call[].out_cols = 3
@@ -837,7 +845,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].scalar_words.unsafe_ptr()), 1, len(slot[].scalar_words), MEMBER_F64)
     elif call[].block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].statistics.unsafe_ptr()), 1, len(slot[].statistics), MEMBER_F32)
-    elif call[].block >= II_BLOCK_INITIAL and call[].block <= II_BLOCK_INITIAL + 5:
+    elif call[].block >= II_BLOCK_INITIAL and call[].block <= II_BLOCK_INITIAL + 6:
         _initial_export(slot, call)
     else:
         raise Error("member ABI: an IterativeImputer member has no fitted-state block " + String(call[].block))
