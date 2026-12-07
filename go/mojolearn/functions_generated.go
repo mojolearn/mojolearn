@@ -16779,3 +16779,138 @@ func SelectDDevice(v string) Option {
 func SelectDDeviceNone() Option {
 	return With("device", None())
 }
+
+// ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.go verifyColumns)
+
+var verifyOutcomes = []string{"matched", "differs", "owed", "refused", "not_on_column"}
+var verifyKinds = []string{"estimator", "function"}
+
+const verifyTamper = 1
+
+func verifyWord(words []string, code int64) string {
+	if code >= 0 && code < int64(len(words)) {
+		return words[code]
+	}
+	return "unknown"
+}
+
+// VerifyRow is one row of Verify.
+type VerifyRow struct {
+	Lane string
+	Kind string
+	Outcome string
+	Digest string
+	Expected string
+	Text string
+}
+
+// Verify verifies this library's bits: every estimator and function lane of the core's verify runs on its
+// small fixture, and the core compares its digest with the one reference recorded for the lane (the same
+// on every device in identical mode). With tamper, each lane's first input word is changed by one unit in
+// its last place first. One row per lane; Outcome is "matched", "differs", "owed", "refused" or
+// "not_on_column".
+func Verify(tamper bool) ([]VerifyRow, error) {
+	flags := int64(0)
+	if tamper {
+		flags = verifyTamper
+	}
+	cols, err := verifyColumns(false, flags, []string{"lane", "kind", "outcome", "digest", "expected", "text"})
+	if err != nil {
+		return nil, err
+	}
+	c0, ok0 := cols["lane"].(Labels)
+	if !ok0 {
+		return nil, newError("TypeError", "mojolearn: the verify field lane is not a text field")
+	}
+	c1, ok1 := cols["kind"].(*Matrix[int64])
+	if !ok1 {
+		return nil, newError("TypeError", "mojolearn: the verify field kind is not a int64 field")
+	}
+	c2, ok2 := cols["outcome"].(*Matrix[int64])
+	if !ok2 {
+		return nil, newError("TypeError", "mojolearn: the verify field outcome is not a int64 field")
+	}
+	c3, ok3 := cols["digest"].(Labels)
+	if !ok3 {
+		return nil, newError("TypeError", "mojolearn: the verify field digest is not a text field")
+	}
+	c4, ok4 := cols["expected"].(Labels)
+	if !ok4 {
+		return nil, newError("TypeError", "mojolearn: the verify field expected is not a text field")
+	}
+	c5, ok5 := cols["text"].(Labels)
+	if !ok5 {
+		return nil, newError("TypeError", "mojolearn: the verify field text is not a text field")
+	}
+	rows := make([]VerifyRow, len(c0))
+	for i := range rows {
+		rows[i].Lane = c0[i]
+		rows[i].Kind = verifyWord(verifyKinds, c1.Data[i])
+		rows[i].Outcome = verifyWord(verifyOutcomes, c2.Data[i])
+		rows[i].Digest = c3[i]
+		rows[i].Expected = c4[i]
+		rows[i].Text = c5[i]
+	}
+	return rows, nil
+}
+
+// VerifyCoverageRow is one row of VerifyCoverage.
+type VerifyCoverageRow struct {
+	Name string
+	Kind string
+	Lane bool
+	Fixture bool
+	Digest bool
+	Reference bool
+	Why string
+}
+
+// VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and
+// function, whether it has a verify lane, a fixture, a digest and a recorded reference, and why it has
+// no lane.
+func VerifyCoverage() ([]VerifyCoverageRow, error) {
+	flags := int64(0)
+	cols, err := verifyColumns(true, flags, []string{"name", "kind", "lane", "fixture", "digest", "reference", "why"})
+	if err != nil {
+		return nil, err
+	}
+	c0, ok0 := cols["name"].(Labels)
+	if !ok0 {
+		return nil, newError("TypeError", "mojolearn: the verify field name is not a text field")
+	}
+	c1, ok1 := cols["kind"].(*Matrix[int64])
+	if !ok1 {
+		return nil, newError("TypeError", "mojolearn: the verify field kind is not a int64 field")
+	}
+	c2, ok2 := cols["lane"].(*Matrix[int64])
+	if !ok2 {
+		return nil, newError("TypeError", "mojolearn: the verify field lane is not a int64 field")
+	}
+	c3, ok3 := cols["fixture"].(*Matrix[int64])
+	if !ok3 {
+		return nil, newError("TypeError", "mojolearn: the verify field fixture is not a int64 field")
+	}
+	c4, ok4 := cols["digest"].(*Matrix[int64])
+	if !ok4 {
+		return nil, newError("TypeError", "mojolearn: the verify field digest is not a int64 field")
+	}
+	c5, ok5 := cols["reference"].(*Matrix[int64])
+	if !ok5 {
+		return nil, newError("TypeError", "mojolearn: the verify field reference is not a int64 field")
+	}
+	c6, ok6 := cols["why"].(Labels)
+	if !ok6 {
+		return nil, newError("TypeError", "mojolearn: the verify field why is not a text field")
+	}
+	rows := make([]VerifyCoverageRow, len(c0))
+	for i := range rows {
+		rows[i].Name = c0[i]
+		rows[i].Kind = verifyWord(verifyKinds, c1.Data[i])
+		rows[i].Lane = c2.Data[i] != 0
+		rows[i].Fixture = c3.Data[i] != 0
+		rows[i].Digest = c4.Data[i] != 0
+		rows[i].Reference = c5.Data[i] != 0
+		rows[i].Why = c6[i]
+	}
+	return rows, nil
+}

@@ -673,7 +673,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1107734241326795066
+comptime MOJO_API_SCHEMA_HASH = 377593211435772092
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"

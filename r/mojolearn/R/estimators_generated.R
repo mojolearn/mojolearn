@@ -162,8 +162,8 @@
 # LEFT: RepeatedStratifiedKFold.get_n_splits: Python's positional keywords (groups) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "1107734241326795066"
-.ml_abi_version <- 11L
+.ml_schema_hash <- "377593211435772092"
+.ml_abi_version <- 12L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L)
 .ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L, y_optional = 2048L, sparse = 4096L, y_raw = 8192L)
@@ -9210,3 +9210,41 @@ lockEnvironment(models, bindings = TRUE)
 lockEnvironment(models_config, bindings = TRUE)
 lockEnvironment(models_safetensors, bindings = TRUE)
 lockEnvironment(cross_vendor, bindings = TRUE)
+
+
+# ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; src/mojolearn_glue.c ml_verify)
+
+.ml_verify_report <- c(lane = "text", kind = "int64", outcome = "int64", digest = "text", expected = "text", text = "text")
+.ml_verify_coverage <- c(name = "text", kind = "int64", lane = "int64", fixture = "int64", digest = "int64", reference = "int64", why = "text")
+.ml_verify_outcomes <- c("matched", "differs", "owed", "refused", "not_on_column")
+.ml_verify_kinds <- c("estimator", "function")
+.ml_verify_tamper <- 1L
+
+.ml_verify_frame <- function(fields, columns, flags) {
+  out <- list()
+  for (name in names(columns)) {
+    value <- fields[[name]]
+    if (name == "outcome") {
+      value <- .ml_verify_outcomes[as.integer(value) + 1L]
+    } else if (name == "kind") {
+      value <- .ml_verify_kinds[as.integer(value) + 1L]
+    } else if (columns[[name]] == "int64") {
+      value <- if (flags) as.logical(value) else as.integer(value)
+    } else {
+      value <- as.character(value)
+    }
+    out[[name]] <- value
+  }
+  as.data.frame(out, stringsAsFactors = FALSE)
+}
+
+#' Verify this library's bits: every lane of the core's verify, its digest against its one reference
+mojolearn_verify <- function(tamper = FALSE) {
+  .ml_verify_frame(.Call(C_ml_verify, FALSE, if (isTRUE(tamper)) .ml_verify_tamper else 0L),
+                   .ml_verify_report, FALSE)
+}
+
+#' Which estimators and functions the verify covers
+mojolearn_verify_coverage <- function() {
+  .ml_verify_frame(.Call(C_ml_verify, TRUE, 0L), .ml_verify_coverage, TRUE)
+}

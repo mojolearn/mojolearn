@@ -7677,3 +7677,54 @@ Returns its output, or a NamedTuple of its outputs by name (f_statistic, amplitu
 multitaper_ftest(x; sfreq, fmin = Mojolearn._UNSET, fmax = Mojolearn._UNSET, bandwidth = Mojolearn._UNSET, low_bias = Mojolearn._UNSET, remove_dc = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_multitaper_ftest, (x = x,), (sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, low_bias = low_bias, remove_dc = remove_dc), kwargs)
 
 end # @eval Signal
+
+# ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; src/runtime.jl _verify_columns)
+
+const _VERIFY_REPORT = String["lane", "kind", "outcome", "digest", "expected", "text"]
+const _VERIFY_REPORT_KINDS = String["text", "int64", "int64", "text", "text", "text"]
+const _VERIFY_COVERAGE = String["name", "kind", "lane", "fixture", "digest", "reference", "why"]
+const _VERIFY_COVERAGE_KINDS = String["text", "int64", "int64", "int64", "int64", "int64", "text"]
+const _VERIFY_OUTCOMES = String["matched", "differs", "owed", "refused", "not_on_column"]
+const _VERIFY_KINDS = String["estimator", "function"]
+const _VERIFY_TAMPER = Int64(1)
+
+function _verify_table(cols::Dict{String,Any}, names::Vector{String}, kinds::Vector{String}, flags::Bool)
+    values = Any[]
+    for (name, kind) in zip(names, kinds)
+        v = cols[name]
+        if name == "outcome"
+            push!(values, String[_VERIFY_OUTCOMES[Int(x) + 1] for x in v])
+        elseif name == "kind"
+            push!(values, String[_VERIFY_KINDS[Int(x) + 1] for x in v])
+        elseif kind == "int64"
+            push!(values, flags ? Bool[x != 0 for x in v] : Int64[Int64(x) for x in v])
+        else
+            push!(values, String[String(x) for x in v])
+        end
+    end
+    return NamedTuple{Tuple(Symbol.(names))}(Tuple(values))
+end
+
+"""
+    mojolearn_verify(; tamper = false)
+
+Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture,
+and the core compares its digest with the one reference recorded for the lane (the same on every device in
+identical mode). `tamper = true` changes each lane's first input word by one unit in its last place first.
+Returns a column table: `lane`, `kind`, `outcome` ("matched", "differs", "owed", "refused",
+"not_on_column"), `digest`, `expected`, `text`.
+"""
+mojolearn_verify(; tamper::Bool = false) = _verify_table(
+    _verify_columns(false, tamper ? _VERIFY_TAMPER : Int64(0), _VERIFY_REPORT), _VERIFY_REPORT,
+    _VERIFY_REPORT_KINDS, false)
+export mojolearn_verify
+
+"""
+    mojolearn_verify_coverage()
+
+Which estimators and functions the verify covers: a column table of `name`, `kind`, whether each has a verify
+`lane`, a `fixture`, a `digest` and a recorded `reference`, and `why` it has no lane.
+"""
+mojolearn_verify_coverage() = _verify_table(_verify_columns(true, Int64(0), _VERIFY_COVERAGE),
+                                           _VERIFY_COVERAGE, _VERIFY_COVERAGE_KINDS, true)
+export mojolearn_verify_coverage

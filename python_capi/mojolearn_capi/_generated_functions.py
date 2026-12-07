@@ -11504,9 +11504,84 @@ def select_d(y, D=_FD_F_select_d[0], s=_FD_F_select_d[1], d_max=_FD_F_select_d[2
     return _function_call(_F_select_d, (('y', y),), (('D', D, _FD_F_select_d[0]), ('s', s, _FD_F_select_d[1]), ('d_max', d_max, _FD_F_select_d[2]), ('pval_threshold', pval_threshold, _FD_F_select_d[3]), ('device', device, _FD_F_select_d[4])))
 
 
+# ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables)
+
+from ._runtime import _verify_columns  # noqa: E402
+
+_VERIFY_REPORT = (('lane', 'text'), ('kind', 'int64'), ('outcome', 'int64'), ('digest', 'text'), ('expected', 'text'), ('text', 'text'))
+_VERIFY_COVERAGE = (('name', 'text'), ('kind', 'int64'), ('lane', 'int64'), ('fixture', 'int64'), ('digest', 'int64'), ('reference', 'int64'), ('why', 'text'))
+_VERIFY_OUTCOMES = {0: 'matched', 1: 'differs', 2: 'owed', 3: 'refused', 4: 'not_on_column'}
+_VERIFY_KINDS = {0: 'estimator', 1: 'function'}
+_VERIFY_TAMPER = 1
+
+
+def _verify_rows(columns, fields, flags):
+    n = len(columns[fields[0][0]]) if fields else 0
+    rows = []
+    for i in range(n):
+        row = {}
+        for name, kind in fields:
+            value = columns[name][i]
+            if name == "outcome":
+                value = _VERIFY_OUTCOMES.get(int(value), int(value))
+            elif name == "kind":
+                value = _VERIFY_KINDS.get(int(value), int(value))
+            elif kind == "int64":
+                value = bool(int(value)) if flags else int(value)
+            else:
+                value = str(value)
+            row[name] = value
+        rows.append(row)
+    return rows
+
+
+def verify(*, tamper=False):
+    """Verify this library's bits: every estimator and function lane of the core's verify runs on its small
+    fixture, and the core compares its digest with the one reference recorded for the lane (the same on every
+    device in identical mode).
+
+    Parameters
+    ----------
+    tamper : bool, default False
+        Change each lane's first input word by one unit in its last place first; every lane whose digest sees
+        the change reports 'differs'.
+
+    Returns
+    -------
+    list of dict
+        One row per lane: 'lane' (the estimator's class name or the function's path), 'kind' ('estimator' or
+        'function'), 'outcome' ('matched', 'differs', 'owed', 'refused' or 'not_on_column'), 'digest' (the
+        digest got), 'expected' (the recorded reference) and 'text' (a refusal's words).
+
+    Examples
+    --------
+    >>> import mojolearn_capi
+    >>> bad = [r for r in mojolearn_capi.verify() if r['outcome'] in ('differs', 'refused')]
+    """
+    return _verify_rows(_verify_columns(False, _VERIFY_TAMPER if tamper else 0, [n for n, _ in _VERIFY_REPORT]),
+                        _VERIFY_REPORT, False)
+
+
+def verify_coverage():
+    """Which estimators and functions the verify covers.
+
+    Returns
+    -------
+    list of dict
+        One row per estimator and function: 'name', 'kind', whether it has a verify 'lane', a 'fixture', a
+        'digest' and a recorded 'reference' (bools), and 'why' it has no lane ('' when it has one).
+
+    Examples
+    --------
+    >>> import mojolearn_capi
+    >>> missing = [r['name'] for r in mojolearn_capi.verify_coverage() if not r['lane']]
+    """
+    return _verify_rows(_verify_columns(True, 0, [n for n, _ in _VERIFY_COVERAGE]), _VERIFY_COVERAGE, True)
+
+
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'lu_factor': lu_factor, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'matmul': _top__matmul, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'lu_factor': lu_factor, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'matmul': _top__matmul, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify': verify, 'verify_coverage': verify_coverage},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},

@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "abi_version": 11,
-  "schema_hash": 1107734241326795066,
+  "abi_version": 12,
+  "schema_hash": 377593211435772092,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -159323,5 +159323,76 @@
       "value": "mojolearn.cross-vendor.v1",
       "doc": "The cross-vendor coordination protocol name and version."
     }
+  ],
+  "verify_all": -1,
+  "verify_flags": {
+    "tamper": 1
+  },
+  "verify_kinds": {
+    "estimator": 0,
+    "function": 1
+  },
+  "verify_outcomes": {
+    "matched": 0,
+    "differs": 1,
+    "owed": 2,
+    "refused": 3,
+    "not_on_column": 4
+  },
+  "verify_report": [
+    [
+      "lane",
+      "text"
+    ],
+    [
+      "kind",
+      "int64"
+    ],
+    [
+      "outcome",
+      "int64"
+    ],
+    [
+      "digest",
+      "text"
+    ],
+    [
+      "expected",
+      "text"
+    ],
+    [
+      "text",
+      "text"
+    ]
+  ],
+  "verify_coverage": [
+    [
+      "name",
+      "text"
+    ],
+    [
+      "kind",
+      "int64"
+    ],
+    [
+      "lane",
+      "int64"
+    ],
+    [
+      "fixture",
+      "int64"
+    ],
+    [
+      "digest",
+      "int64"
+    ],
+    [
+      "reference",
+      "int64"
+    ],
+    [
+      "why",
+      "text"
+    ]
   ]
 }

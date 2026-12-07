@@ -531,6 +531,8 @@ export(brier_score)
 export(integrated_brier_score)
 export(kpss_test)
 export(select_d)
+export(mojolearn_verify)
+export(mojolearn_verify_coverage)
 
 S3method(fit, mojolearn_model)
 S3method(fit_predict, mojolearn_model)

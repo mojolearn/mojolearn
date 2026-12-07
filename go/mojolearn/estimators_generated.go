@@ -221,9 +221,9 @@ package mojolearn
 
 // The C API version and the estimator schema the wrappers were made from: the runtime refuses a library
 // built from others.
-const abiVersion = 11
+const abiVersion = 12
 
-const schemaHash int64 = 1107734241326795066
+const schemaHash int64 = 377593211435772092
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"

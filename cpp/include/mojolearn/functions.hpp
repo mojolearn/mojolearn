@@ -34,7 +34,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(1107734241326795066LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(377593211435772092LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -15784,6 +15784,76 @@ inline AnyArray select_d(const Input &y, const select_d_params &params = select_
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
     return answer.take(0);
+}
+
+
+// ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; mojolearn.hpp detail::verify_columns)
+
+namespace detail {
+inline std::string verify_word(std::int64_t code, bool outcome) {
+    static const char *const outcomes[5] = {"matched", "differs", "owed", "refused", "not_on_column"};
+    static const char *const kinds[2] = {"estimator", "function"};
+    const std::int64_t n = outcome ? 5 : 2;
+    if (code < 0 || code >= n) return "unknown";
+    return outcome ? outcomes[code] : kinds[code];
+}
+} // namespace detail
+
+/// One row of mojolearn::verify().
+struct VerifyRow {
+    std::string lane;
+    std::string kind;
+    std::string outcome;
+    std::string digest;
+    std::string expected;
+    std::string text;
+};
+
+/// Verify this library's bits: every estimator and function lane of the core's verify runs on its small
+/// fixture, and the core compares its digest with the one reference recorded for the lane (the same on
+/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in
+/// its last place first. One row per lane; `outcome` is "matched", "differs", "owed", "refused"
+/// or "not_on_column".
+inline std::vector<VerifyRow> verify(bool tamper = false) {
+    const std::vector<detail::VerifyColumn> c = detail::verify_columns(false, tamper ? 1 : 0, {"lane", "kind", "outcome", "digest", "expected", "text"});
+    std::vector<VerifyRow> rows(c[0].texts.size());
+    for (std::size_t i = 0; i < rows.size(); i++) {
+        rows[i].lane = i < c[0].texts.size() ? c[0].texts[i] : std::string();
+        rows[i].kind = detail::verify_word(c[1].ints.size() > i ? c[1].ints[i] : -1, false);
+        rows[i].outcome = detail::verify_word(c[2].ints.size() > i ? c[2].ints[i] : -1, true);
+        rows[i].digest = i < c[3].texts.size() ? c[3].texts[i] : std::string();
+        rows[i].expected = i < c[4].texts.size() ? c[4].texts[i] : std::string();
+        rows[i].text = i < c[5].texts.size() ? c[5].texts[i] : std::string();
+    }
+    return rows;
+}
+
+/// One row of mojolearn::verify_coverage().
+struct VerifyCoverageRow {
+    std::string name;
+    std::string kind;
+    bool lane;
+    bool fixture;
+    bool digest;
+    bool reference;
+    std::string why;
+};
+
+/// Which estimators and functions the verify covers: one row per estimator and function, whether it has
+/// a verify lane, a fixture, a digest and a recorded reference, and why it has no lane.
+inline std::vector<VerifyCoverageRow> verify_coverage() {
+    const std::vector<detail::VerifyColumn> c = detail::verify_columns(true, 0, {"name", "kind", "lane", "fixture", "digest", "reference", "why"});
+    std::vector<VerifyCoverageRow> rows(c[0].texts.size());
+    for (std::size_t i = 0; i < rows.size(); i++) {
+        rows[i].name = i < c[0].texts.size() ? c[0].texts[i] : std::string();
+        rows[i].kind = detail::verify_word(c[1].ints.size() > i ? c[1].ints[i] : -1, false);
+        rows[i].lane = (c[2].ints.size() > i ? c[2].ints[i] : -1) > 0;
+        rows[i].fixture = (c[3].ints.size() > i ? c[3].ints[i] : -1) > 0;
+        rows[i].digest = (c[4].ints.size() > i ? c[4].ints[i] : -1) > 0;
+        rows[i].reference = (c[5].ints.size() > i ? c[5].ints[i] : -1) > 0;
+        rows[i].why = i < c[6].texts.size() ? c[6].texts[i] : std::string();
+    }
+    return rows;
 }
 
 
