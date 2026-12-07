@@ -236,7 +236,14 @@
       "signature": ["tokens_dir", "vocabulary_path"],
       "words": 3,
       "fixed": {"0": 3},
-      "conformance_verify": {"none": "It reads a token directory on disk that only lm_corpus.prepare writes from a corpus file, and the core verify holds no file and runs no function before a lane's state (lane lm1b RESULT WIRING W-V2), so the smoke part p3lm1 prepares one, reads it and checks its batches' ids."},
+      "conformance_verify": {"note": "lane leftovers3 (lm1b W-V2): the verify writes a light corpus file (\"files\"; a tamper run changes its first byte), makes TrainedBpeVocabulary's lane vocabulary twice (make 0, handed to prepare; and the lane's own state, which no call reads), makes the TokenizedCorpus as lm_corpus.prepare's state (make 1, a FUNCTION make) and digests batches(2, 2).ids(1): token ids only, no path, timing or cache name", "estimator": "TrainedBpeVocabulary", "construct_of": "TrainedBpeVocabulary", "fit": false,
+        "files": [{"name": "corpus-tokenized.txt", "text": "the theory of the thing: then the other theme.\nthe heat, the hearth, the thermos.\n"}],
+        "make": [{"estimator": "TrainedBpeVocabulary", "construct_of": "TrainedBpeVocabulary"},
+                 {"function": "lm_corpus.prepare", "construct": {"corpus": "{verify_dir}/corpus-tokenized.txt", "cache_dir": "{verify_dir}/lm-cache"}, "refs": {"vocab": 0}}],
+        "calls": [
+          {"on": 1, "method": "batches", "values": [{"key": "batch", "kind": "int", "integer": 2}, {"key": "length", "kind": "int", "integer": 2}], "as": "$b"},
+          {"on": "$b", "method": "ids", "values": [{"key": "step_index", "kind": "int", "integer": 1}], "digest": true}
+        ]},
       "params": [
         {"name": "tokens_dir", "type": "union", "required": true, "default": null, "pack": {"count_tail": 1}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "Directory holding tokens.i32 and manifest.json."},
         {"name": "vocabulary_path", "type": "union", "required": true, "default": null, "pack": {"count_tail": 2}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The vocabulary's canonical rank file."}
@@ -269,7 +276,14 @@
       "signature": ["tokens_dir", "batch", "length"],
       "words": 4,
       "fixed": {"0": 4},
-      "conformance_verify": {"none": "It maps a token file on disk that only lm_corpus.prepare writes, and the core verify holds no file and runs no function before a lane's state (lane lm1b RESULT WIRING W-V2), so the smoke part p3lm1 checks ids and prefetch against the stored ids of its prepared corpus."},
+      "conformance_verify": {"note": "lane leftovers3 (lm1b W-V2): as TokenizedCorpus's lane (its own corpus file), the TokenBatches made by batches(1, 4) on the prepared corpus; the digest is prefetch(0, 2): the ids of steps 0 and 1 (token ids only)", "estimator": "TrainedBpeVocabulary", "construct_of": "TrainedBpeVocabulary", "fit": false,
+        "files": [{"name": "corpus-batches.txt", "text": "then the theme: the heather by the hearth.\nthe theory, the thing, the other.\n"}],
+        "make": [{"estimator": "TrainedBpeVocabulary", "construct_of": "TrainedBpeVocabulary"},
+                 {"function": "lm_corpus.prepare", "construct": {"corpus": "{verify_dir}/corpus-batches.txt", "cache_dir": "{verify_dir}/lm-cache"}, "refs": {"vocab": 0}}],
+        "calls": [
+          {"on": 1, "method": "batches", "values": [{"key": "batch", "kind": "int", "integer": 1}, {"key": "length", "kind": "int", "integer": 4}], "as": "$b"},
+          {"on": "$b", "method": "prefetch", "values": [{"key": "start_step", "kind": "int", "integer": 0}, {"key": "steps", "kind": "int", "integer": 2}], "digest": true}
+        ]},
       "params": [
         {"name": "tokens_dir", "type": "union", "required": true, "default": null, "pack": {"count_tail": 1}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "A TokenizedCorpus tokens_dir."},
         {"name": "batch", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"word": 2}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus batch requires a native integer; Python conversion hooks are unsupported"], "stage": "construct", "value": "int", "doc": "Rows per batch."},
