@@ -56,3 +56,97 @@ Method entry: `"call": "admit"` (C59: `mojolearn_member_call_named` with the val
 Attribute entry: `"self": true` (the estimator itself: a property returning it); `"python_method": true` (a zero-argument method in Python: CNNClassifier.weights()); `"text": "json"` (a U8 attribute a template decodes); `"ragged_lengths": true` (a list of byte strings split by its lengths block).
 
 Function entry (gen_function_schema.py): `"result_class": {...}` (as above); `"python_required"`; outputs' `"text"` may be "json" / "utf8" / "bool" / "uint8"; an output of kind "state" (`"family"`, `"kind_name"`: a new state the caller owns, D3); array `"inplace": true` on an array LIST whose items are written in place (clip_grad_norm_'s grads); an estimator param taking a TEXT / TEXTS (G7) says `"text_forms": ["text", "texts"]`.
+
+### G3. Function table (fork gen-fn: tools/ops/gen_function_schema.py; core/function_call.mojo and capi/tests/function_smoke.c are wire-core's)
+
+Generated lines of core/function_schema_table.mojo (`layout_lines`) and the field each needs in core:
+- A state output (nn2b W9 / D3: `{"kind": "state", "family", "kind_name", "dtype": "I64", "entry": true}`):
+  `var oK = FunctionOutputSpec(String(<name>), 3, 3, 1, -1)` (kind `FUNCTION_OUTPUT_STATE = 3`, the next after
+  FUNCTION_OUTPUT_DATA 2: core/function_call.mojo defines it; dtype MEMBER_I64, rank 1) then `oK.by_entry = True`,
+  `oK.state_family = <number>`, `oK.state_kind = <the class's kind>` (FunctionOutputSpec gains `state_family: Int` and
+  `state_kind: Int`, -1 by default). The entry mints the state and writes the RESULT field `<name>` = int64 [family,
+  handle]; the C library checks the minted handle's family / kind against these, and the caller owns it.
+- An estimator param that also takes a TEXTS pair (lm1 G7: Python's (encoder_json, vocab_bpe), `value` with "tuple"
+  and `kind_texts[3] == ""`): `var tK = FunctionTextSpec(String(<param>), <slot>, <length slot>)`,
+  `tK.pair = True`, `lay.texts.append(tK^)` (FunctionTextSpec gains `pair: Bool`, False by default): a TEXTS value of
+  two items is lent as (slot, length_slot) and (slot + 1, length_slot + 1); a TEXT value as the plain entry (slot + 1
+  address 0, length 0). An estimator param whose `kind_texts[3]` is "" and which has a `texts` entry takes a TEXT
+  through it (no new line: core/function_call.mojo reads the TEXT value of an ESTIMATOR reading from the lent text
+  instead of refusing it); the value may also be an ESTIMATOR handle as before.
+- An ARRAY LIST with `"inplace": true` (nn2b W7, clip_grad_norm_'s grads): the existing `aK.list = True` and
+  `aK.inplace = True` together; core: the list's items are lent as given (never cast) and written in place.
+- A json_text param (misc-b W4): no table line; it is an "ignored" param lent through its `texts` entry (the adapter
+  json-encodes the value once).
+- A function named "Class.method" (nn1's "BatchSource.seal", path "ops.BatchSource.seal"): its constant suffix is the
+  path's (`FUNCTION_INDEX_OPS_BATCHSOURCE_SEAL`); the manifest says `"method_of": "BatchSource"` (a template lays it
+  out as the class's static method).
+
+capi/tests/function_conformance.h (`cases_c_text`):
+- `mojolearn_function_case` gains ONE LAST field `int64_t column;` (0 every library replays the case, 1 a GPU
+  library only: the cases of capi/tests/function_gpu_cases_<lane>.json and any case with `"column": "gpu"`; a CPU
+  library skips it and counts it as skipped).
+- NEW struct `mojolearn_function_estimator_case` (defined by function_smoke.c before the include), the array
+  `MOJOLEARN_FUNCTION_ESTIMATOR_CASES[]` and `#define MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT n`, fields in order:
+  `const char *function; const char *source; int64_t column; const char *estimator; const char *estimator_key;
+  int64_t compare;` (0: after the call, mojolearn_member_digest of the made state equals the twin's; 1: every listed
+  output equals the twin method's output bit for bit) `int64_t n_construct; const char *const *construct_keys;
+  const int64_t *construct_kinds; const double *construct_numbers; const int64_t *construct_integers;
+  const char *const *construct_texts; const double *const *construct_tuples;` (conformance.h's construct form)
+  `int64_t n_prefit;` (-1: no prefit) `const char *const *prefit_keys; const void *const *prefit_arrays;
+  const int64_t *prefit_rows; const int64_t *prefit_cols; const int64_t *prefit_dtypes;` `int64_t n_values;` + the six
+  value arrays of mojolearn_function_case (keys, kinds, numbers, integers, texts, tuples) `int64_t n_arrays;` + its five
+  array arrays (keys, arrays, rows, cols, dtypes) `const char *same_method; int64_t n_same_arrays;` + five
+  `int64_t n_same_keywords;` + six `int64_t n_outputs; const char *const *outputs; const char *const *output_methods;`.
+  Replay (p1a W3): two states A, B by `mojolearn_estimator_new_named(estimator, construct)`; both
+  `mojolearn_member_fit` on the prefit arrays when n_prefit >= 0; the function on A (value `estimator_key` of kind
+  MOJOLEARN_VALUE_ESTIMATOR, A's handle) with the values and arrays; B's plain `same_method` (a fit:
+  mojolearn_member_fit with the twin arrays and keywords; else mojolearn_member_call_named with a RESULT); compare by
+  `compare` (n_outputs 0: every function output against the method's same-named output); a column 1 case is skipped
+  on a CPU library.
+- capi/tests/function_conformance.json: a function entry may carry `"estimator_cases"` (the resolved cases: arrays as
+  data, "estimator_key", "compare") and `"verify"` (its conformance.verify, G4); a case may carry `"column": "gpu"`.
+
+### G4. Verify table (fork gen-fn: tools/ops/gen_verify_table.py; core/verify_types.mojo and core/core_verify.mojo are wire-core's)
+
+New generated lines of core/verify_table.mojo and the Mojo fields core must define (defaults in `__init__`):
+- `VerifyMake` gains `fit: Bool` (False; the make is fitted before it is passed on: on `fit_arrays` when given, else
+  on the lane's fixture), `fit_arrays: List[VerifyArray]`, `fill_method: String`, `fill_rule: Int` (0 none; 1
+  VERIFY_FILL_NN3_RAMP: element k of declared array j of `fill_method` is ((k*37 + j*11) % 17 - 8) / 256, + 1 for array
+  0, its shape the method's C54 shape over `fill_keys` / `fill_values`; the method is called right after NEW),
+  `fill_keys: List[String]`, `fill_values: List[Int]`, `on_make: Int` (-1; else the make is the STATE OUTPUT of
+  calling `on_method` with its keys / values on make `on_make`, not a construction by name), `on_method: String`.
+- `VerifyLane` gains the same `fill_*` four (its own state's fill), `calls: List[VerifyCall]`, `digest_make: Int` (-1;
+  else the lane's digest is make k's member digest after the lane's call / function call), `digest_call: Int` (-1;
+  else the digest is call k's output: a RESULT's digest, a tensor read back, or a state output's member digest), and
+  `ref_keys: List[String]` / `ref_calls: List[Int]` (a function lane's value that is call k's output).
+- NEW `struct VerifyCall(Copyable, Movable)`: `method: String`, `on: Int` (-1 the lane's state, k make k), `keys:
+  List[String]`, `values: List[SchemaValue]`, `refs: List[VerifyRef]` (a value that is a made state), `ref_keys:
+  List[String]`, `ref_calls: List[Int]` (a value that is an earlier call's output: a tensor id INT or a state handle),
+  `arrays: List[VerifyArray]` (the C54 array block in order), `digest: Bool`; `VerifyCall(var method: String)`.
+- Lines: `var make_k = VerifyMake(...)`; `make_k.fit = True`; `make_k.fit_arrays.append(VerifyArray(...))`;
+  `make_k.fill_method = String(..)`; `make_k.fill_rule = 1`; `make_k.fill_keys.append(..)`; `make_k.fill_values.append(..)`;
+  `make_k.on_make = j`; `make_k.on_method = String(..)`; `var call_k = VerifyCall(String(..))`; `call_k.on = j`;
+  `call_k.keys / values / refs / ref_keys / ref_calls / arrays .append(..)`; `call_k.digest = True`;
+  `lane.calls.append(call_k^)`; `lane.digest_make = k`; `lane.digest_call = k`; `lane.ref_keys / ref_calls .append(..)`.
+  The table imports `VerifyCall` from core.verify_types.
+- Function lanes (core `_function_digest`): before the call, make `lane.makes` (`_made_with`, fit / fill / on_make as
+  above), run `lane.calls`, give each `lane.refs` param its made state's handle (an ESTIMATOR value) and each
+  `ref_keys` param its call's output, call the function, digest the RESULT (or make `digest_make`), free every made
+  state. Lane sources, in order: a plain succeeding case, the function's `conformance.verify`, an estimator case
+  (p1a W3), then the same three of column "gpu" (the lane is gpu_only: NOT_ON_COLUMN on the CPU column).
+- A lane whose call answers a STATE output (lm1 G8: BpeVocabularyTrainer.train): the digest is the new state's
+  `member_digest_hex`, the state freed (core rule; no table line).
+- `RUNTIME_COMPUTES` gains `digest` (misc-b W6): runtime.digest has a lane; check and recipe are process_state (none).
+- Fixture names the table reads from capi/tests/conformance.json (FIXTURES of gen_member_schema.py): "text" 14 (lm1 G8:
+  x the 44 UTF-8 bytes of "the cat sat on the mat" + "the dog sat on the log" as values, rows 1, cols 44; y [22, 22]),
+  "sequence_d8" 15 (B 2, L 6, d_model 8: x rows 12, cols 8, the ramp), "sequence_d32" 16 (B 1, L 5, d_model 32: rows 5,
+  cols 32). The core hands the "text" fixture's x as MEMBER_U8 1 x 44 and y as MEMBER_I64 2 x 1 (lm1 G8), and a
+  sequence fixture's x as B x L*d (its B and L from the fixture's name word).
+- The keys gen_verify_table.py reads from an estimator's normalized `verify` entry (written by gen_member_schema.py
+  `check_conformance_verify`, passed through as given beside today's keys): a make's `"arrays"` (nn3's fill form
+  {"method", "fill": "nn3_ramp", "words": {name: int}}), `"call_make"` ({"on": make index, "method", "keywords": {name:
+  value}}), `"fit"` (true, p1b V1); the lane's `"arrays"` (fill), `"refs_call"` ({param: {"call_make": {...}}}: lowered
+  to one more make and a reference), `"calls"` (W9: [{"on": -1 | make, "method", "values": [function case values or
+  {"key", "ref": "$name" | "make:<k>"}], "arrays": [case arrays or {"key", "from": "x" | "y" | "codes"}], "as":
+  "$name", "digest": true}]: one call digested), and the call's `"then_digest"` (a param given a made state: its make is
+  digested after the call).
