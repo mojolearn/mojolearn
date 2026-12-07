@@ -175,8 +175,10 @@ def out_specs(m):
     """The method's C55 outputs ((name, kind, text form, class name, per_output, named, python form), ...) for the
     runtime's admit form. Lane wire-gen2: `named` (nn-cnn W3: the member names the RESULT fields: every field read)
     and the method's "python_result" ("dict" / "iter_values" / "iter_items", nn2a2) of such an output."""
+    # (lane adapt2: "names_dict", lm3c 5: the fields as a dict in the order of this TEXT output's names)
     return tuple((o["name"], o.get("kind", "array"), o.get("text"), o.get("kind_name"), bool(o.get("per_output")),
-                  bool(o.get("named")), m.get("python_result") if o.get("named") else None)
+                  bool(o.get("named")), m.get("python_result")
+                  if o.get("named") or m.get("python_result") == "names_dict" else None)
                  for o in m.get("outputs") or ())
 
 
@@ -316,6 +318,16 @@ def python_call_form(m):
     return form
 
 
+def fit_keyword_arrays(m):
+    """lane adapt2 (sparse W.5, contract A3.1 (c): UMAP's fit(X, y=None, *, graph=None), AgglomerativeClustering's
+    connectivity): the declared arrays of a FIT that takes X are keyword ARRAYS of the ordinary fit (keyword-only,
+    None not given, sent in the array block by `_fit_keyword_arrays`: a SciPy sparse matrix as its descriptor), never
+    the fit's data. [] for any other method."""
+    if m["op"] not in ("FIT", "PARTIAL_FIT") or is_admit(m) or not any(i["name"] == "X" for i in m["inputs"]):
+        return []
+    return [a["name"] for a in m.get("arrays") or ()]
+
+
 def method_form(m):
     """How the runtime calls a method: 'fit' (mojolearn_member_fit), 'named' (mojolearn_member_call_named into a
     RESULT read by name: python_call_form "result" or "names"), or 'apply' (mojolearn_member_call: a rows output
@@ -323,7 +335,7 @@ def method_form(m):
     form = python_call_form(m)
     if form == "admit":
         return "admit"
-    if m.get("arrays"):
+    if m.get("arrays") and not fit_keyword_arrays(m):
         # lane wire-gen (C54): a method with a declared array block that is no admission (nn3's load_state_dict; a fit
         # whose data is its array block: BatchFeed)
         return "fit_arrays" if m["op"] in ("FIT", "PARTIAL_FIT") else "arrays"
@@ -685,6 +697,16 @@ def python_offered(manifest):
     return out, left
 
 
+def tensor_first(m):
+    """lane adapt2 (nn-graph2 W3): the name of the session-tensor parameter an admit method takes FIRST (no array
+    argument before it: forward_tensor's x), else None. Such a method shares its Python name with the array form;
+    `class_lines` dispatches between the two on that argument."""
+    if not is_admit(m) or any(not a.get("held") for a in m.get("arrays") or ()):
+        return None
+    first = next((q for q in m.get("params", []) if not q.get("keyword_only")), None)
+    return first["name"] if first is not None and first.get("reading") == "tensor" else None
+
+
 def def_name(m):
     """The name of a method's def: its protocol's dunder, else its public name (offer.public_name: MCMC's fit is
     Python's `run`)."""
@@ -1020,8 +1042,11 @@ def method_lines(e, m):
     late_inputs += [n for n in ("X", "y", "sample_weight") if n in names and n not in order
                     and n not in ragged.values()]
     kwonly = [(k, p) for k, p in enumerate(kw) if p["name"] not in order]
-    if kwonly or late_inputs:
+    fit_arrays_kw = fit_keyword_arrays(m)
+    if kwonly or late_inputs or fit_arrays_kw:
         args.append("*")
+        # (lane adapt2: a fit's keyword arrays, None not given)
+        args += ["%s=None" % a for a in fit_arrays_kw]
         for n in late_inputs:
             # (a required data input left out of the positional order is a required keyword: _MetaLearner.fit's X)
             need = n in names and not names[n].get("optional") and n not in keyword_inputs(m)
@@ -1036,6 +1061,8 @@ def method_lines(e, m):
     takes_w = "sample_weight" in names and (is_fit or m["op"] == "SCORE")
     given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(p["name"] for p in kw), "," if len(kw) == 1 else "",
                                              slot)) if kw else "None"
+    if fit_arrays_kw:
+        given = "_with_arrays(%s, (%s,))" % (given, ", ".join("(%r, %s)" % (a, a) for a in fit_arrays_kw))
     x_arg = "None"
     if "X" in order or "X" in late_inputs:
         # the manifest's "input_names" (audit-p3-n-surv G-2): X as Python names it (VAR.forecast's y), or as its
@@ -1151,7 +1178,9 @@ def block_signature(e, m):
         seen_default = seen_default or not required
         positional.append(text)
     if m.get("arrays_named"):
-        add(dict_argument(m), True)
+        if not any(q.get("python_dict_flatten") for q in kw):
+            add(dict_argument(m), True)
+        # (lane adapt2: python_dict_flatten, the named block is the flattened argument's arrays: a local, no argument)
         array_exprs = [dict_argument(m)]
     else:
         array_exprs = []
@@ -1215,6 +1244,14 @@ def block_method_lines(e, m):
         given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(values), "," if len(values) == 1 else "", slot)
                  if kw else "None")
         call = "self._arrays_call(%s, %s, %s)" % (slot, arr, given)
+    # lane adapt2 (nn2b2 W2): a list of dicts lifted into the class's objects (python_dict_lift: ParamGroup); a nested
+    # dict split into the named array block and a DICT of its numeric leaves (python_dict_flatten: load_state_dict)
+    pre = []
+    for q in m.get("params", []):
+        if q.get("python_dict_lift"):
+            pre.append("        %s = _lift_dicts(%s, %r)" % (q["name"], q["name"], q["python_dict_lift"]))
+        if q.get("python_dict_flatten") and m.get("arrays_named"):
+            pre.append("        %s, %s = _flatten_dict(%s)" % (arrays[0], q["name"], q["name"]))
     doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
     if m.get("arrays") or m.get("params"):
         doc += ["", "        Parameters", "        ----------"]
@@ -1230,7 +1267,7 @@ def block_method_lines(e, m):
             doc.append("        %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
             doc += wrap(p.get("doc", ""), "            ")
     head = ['        """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['        """']
-    return ["    def %s(%s):" % (public, ", ".join(args))] + head + ["        return %s" % call]
+    return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
 def slot_lines(e, m):
@@ -1283,6 +1320,7 @@ def slot_lines(e, m):
     # outputs the core may leave out of the RESULT)
     array_kw = {p["name"]: int(p.get("tuple_items", 0)) if not isinstance(p.get("tuple_items"), list) else 0
                 for p in m.get("params", []) if p.get("array_block")}
+    array_kw.update({a: 0 for a in fit_keyword_arrays(m)})  # lane adapt2: a fit's keyword arrays (UMAP's graph)
     if array_kw:
         extra.append("array_kw=%s" % py_value(array_kw))
     absent = [o["name"] for o in m.get("outputs") or [] if o.get("absent_when_empty")]
@@ -1404,11 +1442,16 @@ def class_lines(e):
         out.append("        if _dict_%s is not None:" % n)
         out.append("            self._construct_with(%s, _dict_%s)" % (slot_name(e, m), n))
     for n, m in held:
-        out.append("        self.__dict__['_held'] = list(%s) if isinstance(%s, (list, tuple)) else [%s]" % (n, n, n))
+        # lane adapt2 (nn2b2 W2, "python_dict_lift" on the delivering method's groups): torch's list of group dicts is
+        # its arrays flattened in group order and one ParamGroup per dict (_held_groups); a plain list as it is
+        lift = next((q.get("python_dict_lift") for q in m.get("params", []) if q.get("python_dict_lift")), None)
+        out.append("        _held, _groups = _held_groups(%s, %r)" % (n, lift))
+        out.append("        self.__dict__['_held'] = _held")
         # (its positional values before the variadic arrays given as None: bind_params(groups, *params))
         n_pos = (len([q for q in m.get("params", []) if not q.get("keyword_only")])
                  + len([a for a in m.get("arrays") or () if not a.get("variadic")]))
-        out.append("        self.%s(%s*self.__dict__['_held'])" % (def_name(m), "None, " * n_pos))
+        first = "_groups, " if lift and n_pos else ""
+        out.append("        self.%s(%s%s*_held)" % (def_name(m), first, "None, " * (n_pos - (1 if first else 0))))
     if construct and fit is not None:
         if fit.get("arrays"):
             # p1c W-7: the constructor's data is its fit's array block (BatchFeed(batches): the fit reads call.arrays)
@@ -1421,11 +1464,52 @@ def class_lines(e):
     for c in e.get("named_ctors", ()):
         out.append("")
         out += named_ctor_lines(c, e["name"], "    ", classmethod_=True)
+    # lane adapt2 (nn-graph2 W3): two methods of one Python name, one taking a session tensor first (forward_tensor's
+    # python_name "forward"): each its private def, and Python's one method dispatching on the first argument (a tensor
+    # id: the tensor form, nothing downloaded; anything else: the array form)
+    by_def = {}
+    for m in e["offered_methods"]:
+        by_def.setdefault(def_name(m), []).append(m)
+    renamed, dispatch = {}, []
+    for pname, ms in by_def.items():
+        tensor = [m for m in ms if tensor_first(m)]
+        if len(ms) == 2 and len(tensor) == 1:
+            other = ms[0] if ms[1] is tensor[0] else ms[1]
+            renamed[id(tensor[0])] = "_%s_tensor" % pname
+            renamed[id(other)] = "_%s_array" % pname
+            dispatch.append((pname, tensor_first(tensor[0])))
+    # lane adapt2 (lm3c: CausalLM.blocks): a method Python exposes as a TUPLE PROPERTY of its items (manifest
+    # "python_tuple_property": {"count": <the attribute giving the item count>}): the method private, the property the
+    # tuple of its calls over range(count)
+    tuple_props = []
+    for m in e["offered_methods"]:
+        tp = m.get("python_tuple_property")
+        if isinstance(tp, dict) and tp.get("count"):
+            renamed[id(m)] = "_%s_at" % def_name(m)
+            tuple_props.append((def_name(m), "_%s_at" % def_name(m), tp["count"]))
     for m in e["offered_methods"]:
         if construct and m["name"] == "fit":
             continue  # its fit is the constructor's (no fit is offered)
         out.append("")
-        out += method_lines(e, m)
+        out += method_lines(e, dict(m, python_name=renamed[id(m)]) if id(m) in renamed else m)
+    for pname, key in dispatch:
+        out += ["", "    def %s(self, *args, **kwargs):" % pname,
+                '        """Python\'s %s: a session tensor (its id) takes the tensor form, any other argument the '
+                'array form."""' % pname,
+                "        first = args[0] if args else kwargs.get(%r)" % key,
+                "        if _is_tensor_id(first):",
+                "            return self._%s_tensor(*args, **kwargs)" % pname,
+                "        return self._%s_array(*args, **kwargs)" % pname]
+    for pname, private, count in tuple_props:
+        out += ["", "    @property", "    def %s(self):" % pname,
+                '        """Python\'s tuple of the items (one per index below %s)."""' % count,
+                "        return tuple(self.%s(i) for i in range(int(self.%s)))" % (private, count)]
+    if e.get("model_file") is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
+            m["name"] == "load_state_dict" for m in e["offered_methods"]):
+        # lane adapt2 (nn2b2): pickling of a class with no model file, Python's: its get_params(), then its
+        # state_dict() loaded back (_rebuild_from_state)
+        out += ["", "    def __reduce__(self):",
+                "        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))"]
     # lane wire-gen2 (nn-graph W5): Python's property / attribute assignments that are a method of the C form
     # (`layer.cached = v` is set_cached(v); `block.router = w` is set_weights(router=w)); the adapter only forwards
     setters = {}
@@ -1460,6 +1544,9 @@ def class_lines(e):
             if "class_value" in a:
                 # lane integ2 (nn2b2 W2): the class's constant (a schedule's config kind), no C read
                 out.append("    %s = %r" % (a["name"], a["class_value"]))
+            elif a.get("param"):
+                # lane adapt2 (nn2b2 W2): the construction value (the instance's parameter, else get_params()[name])
+                out.append("    %s = _ParamAttribute(%r, %r)" % (a["name"], a["name"], doc))
             elif a.get("self"):
                 # misc-b W5: the estimator itself (statsmodels' Results.model), no C read
                 out.append("    %s = _SelfAttribute(%r, %r)" % (a["name"], a["name"], doc))
@@ -1594,7 +1681,10 @@ def estimators_py(manifest):
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
             "                       _x_items, _ragged, _record_class,",
-            "                       _DictAttribute, _SentinelAttribute, _PropertySetter)", "",
+            "                       _DictAttribute, _SentinelAttribute, _PropertySetter,",
+            # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
+            "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
+            "                       _rebuild_from_state, _with_arrays)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
