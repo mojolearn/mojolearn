@@ -392,3 +392,29 @@ checks/native_tests/oracle_stats.mojo	x_prep/sabotage/stats_t_tail_df.patch
 checks/native_tests/x_prep_stats_tests_check.mojo	x_prep/sabotage/stats_t_ppf_dof.patch
 # faults-ensemble-iterimp-tol-scale: x_prep/iterimp_run.mojo:845; IterativeImputer (n_iter_, Xt); C smoke: capi/tests smoke case of IterativeImputer if any
 checks/native_tests/prep_iterative_imputer.mojo	ensemble/sabotage/iterimp_tol_scale.patch
+
+# ---- g1b-survival (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g1-biomed-survival.md, section g1b)
+# faults-survival-pair-denominator: survival/metrics.mojo:215 pair_row_body denominator comparable + 1 (both columns); concordance_index, concordance_index_censored, concordance_index_ipcw
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_pair_denominator.patch
+# faults-survival-auc-case-score: survival/metrics.mojo:234 auc_cell_body case score halved before ranking (both columns); cumulative_dynamic_auc
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_auc_case_score.patch
+# faults-survival-ipcw-g-squared: survival/metrics.mojo:294 ipcw_body reads G as G^2 (both columns); concordance_index_ipcw (cumulative_dynamic_auc weights)
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_ipcw_g_squared.patch
+# faults-survival-brier-square: survival/metrics.mojo:318 brier_row_body event term S / G (both columns); brier_score, integrated_brier_score
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_brier_square.patch
+# faults-survival-trapezoid-first: survival/metrics.mojo:333 trapezoid_term_body drops the first interval (both columns); integrated_brier_score
+# C smoke: none
+checks/native_tests/oracle_survival.mojo	survival/sabotage/metrics_trapezoid_first.patch
+# faults-survival-pair-tol-gpu: survival/survival_device.mojo:1090 k_pair_row launched with tol + 0.05 (device only); concordance_index, concordance_index_censored, concordance_index_ipcw
+# C smoke: none
+checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_pair_tol_gpu.patch
+# faults-survival-ipcw-flag-gpu: survival/survival_device.mojo:1744 _dev_ipcw squared flag inverted (device only); concordance_index_ipcw, cumulative_dynamic_auc
+# C smoke: none
+checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_ipcw_flag_gpu.patch
+# faults-survival-brier-mean-gpu: survival/survival_device.mojo:1704 k_mean over n + 1 (device only); brier_score, integrated_brier_score
+# C smoke: none
+checks/native_tests/survival_device_check.mojo	survival/sabotage/metrics_brier_mean_gpu.patch
