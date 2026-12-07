@@ -69,6 +69,15 @@ from core.member_abi import (
     MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_F32,
     MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
 )
+# lane CORE-VERIFY: the digest of a RESULT (a function call's outputs): THE ONE dtype table's other codes and the store's
+# field type (core/result_store.mojo imports no digest module: no cycle)
+from core.member_abi import (
+    MEMBER_DTYPE_MASK, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128, MEMBER_DATETIME_NS,
+    MEMBER_ESTIMATOR, MEMBER_NONE,
+)
+from core.result_store import (
+    ResultArray, result_item_bytes, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES,
+)
 from core.fitted_digest import fitted_digest_hex
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
@@ -350,4 +359,111 @@ def member_training_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, sta
     var members = List[NativeArchiveMember]()
     _attributes(plan, record, state, e, _TRAINING, members)
     var digest = fitted_digest_hex(e.name + "#training", members)
+    return digest^
+
+
+# ---- THE DIGEST OF A RESULT (lane CORE-VERIFY, 2026-12-06): a function call's outputs, hashed by the same format
+#
+# `result_digest_hex(name, fields)`: 64 lowercase hex digits of `fitted_digest_hex` under `name` (the function's path:
+# "metrics.r2_score"; a class name has no "." and a function path no "#", so no result digest coincides with a fitted
+# one) over the RESULT's fields IN NAME ORDER (byte order), each as its dtype word, its shape (rank 0 [], rank 1 [rows],
+# rank 2 [rows, cols], above that every extent) and its bytes in place (no copy: the field's own row-major bytes). Not
+# hashed: the reserved notice fields (core/result_store.mojo RESULT_NOTICES / RESULT_NOTICE_CATEGORIES: warnings
+# decide no answer, as the run records of `digest_`). A TEXT field is its NUL-ended UTF-8 values as stored ("utf-8");
+# a handle-valued field (MEMBER_ESTIMATOR) and Python's None (MEMBER_NONE) hash their name and dtype word only (a
+# handle is a new word per call). ONE definition, two callers: the core verify's function lanes
+# (core/core_verify.mojo, which hands the call's visible scalars as rank-0 float64 fields beside the RESULT's) and the C
+# library's `mojolearn_result_digest` (a RESULT handle's fields). Nothing of the device, vendor or route is hashed.
+# Cost: once per digest read; never inside a call. The member list is built serially (a few fields); the hash is split
+# over the host's cores inside `fitted_digest_hex`.
+
+
+def _result_dtype_word(dtype: Int) -> String:
+    """The format's dtype word of a RESULT field (THE ONE dtype table, core/member_abi.mojo; the archive writer's words
+    for the five member dtypes, numpy's spelling for the rest)."""
+    var code = dtype & MEMBER_DTYPE_MASK
+    if code == MEMBER_F32:
+        return String("<f4")
+    if code == MEMBER_F64:
+        return String("<f8")
+    if code == MEMBER_I32:
+        return String("<i4")
+    if code == MEMBER_I64:
+        return String("<i8")
+    if code == MEMBER_U8:
+        return String("|u1")
+    if code == RESULT_DTYPE_TEXT:
+        return String("utf-8")
+    if code == 6:  # float16 bits (THE ONE dtype table's 6; core/member_abi.mojo declares no MEMBER_ word for it)
+        return String("<f2")
+    if code == MEMBER_BF16:
+        return String("bf16")
+    if code == MEMBER_U32:
+        return String("<u4")
+    if code == MEMBER_I8:
+        return String("|i1")
+    if code == MEMBER_C64:
+        return String("<c8")
+    if code == MEMBER_C128:
+        return String("<c16")
+    if code == MEMBER_DATETIME_NS:
+        return String("<M8[ns]")
+    if code == MEMBER_ESTIMATOR:
+        return String("estimator")
+    if code == MEMBER_NONE:
+        return String("none")
+    return String("dtype") + String(code)
+
+
+def _result_member(field: ResultArray) -> NativeArchiveMember:
+    """A digest member of one RESULT field: a view of its bytes in place (contiguous row-major strides)."""
+    var shape = List[Int]()
+    if field.rank > 2:
+        shape = field.shape.copy()
+    elif field.rank == 2:
+        shape.append(field.rows)
+        shape.append(field.cols)
+    elif field.rank == 1:
+        shape.append(field.rows)
+    var code = field.dtype & MEMBER_DTYPE_MASK
+    var width = result_item_bytes(code)
+    var size = 0
+    if code == RESULT_DTYPE_TEXT:
+        # NUL-ended values: the bytes as stored, one vector of bytes (a TEXT field's shape is its value count)
+        width = 1
+        size = field.byte_count()
+        shape = List[Int](length=1, fill=size)
+    elif width > 0:
+        size = field.count() * width
+        if size > len(field.data):
+            size = len(field.data)  # never past the field's bytes (a data-sized field's prefix is the field)
+    var strides = List[Int](length=len(shape), fill=0)
+    var step = width if width > 0 else 1
+    for axis in range(len(shape) - 1, -1, -1):  # small-loop(the field's rank: at most 8)
+        strides[axis] = step
+        step *= shape[axis]
+    var source = Int(field.data.unsafe_ptr()) if size > 0 else 0
+    return NativeArchiveMember(field.name.copy(), _result_dtype_word(code), shape^, strides^, source, size,
+                               width if width > 0 else 1, List[UInt8]())
+
+
+def result_digest_hex(name: String, fields: List[ResultArray]) -> String:
+    """THE DIGEST OF A RESULT (section note above): 64 lowercase hex digits over `fields` (a function call's RESULT
+    fields, and the verify's scalar fields beside them) in name order, under `name`, less the notice fields. The
+    members view the fields' bytes in place: `fields` stays alive and unchanged until this returns."""
+    var order = List[Int]()
+    for i in range(len(fields)):  # small-loop(a result's fields: a handful, once per digest)
+        if fields[i].name == RESULT_NOTICES or fields[i].name == RESULT_NOTICE_CATEGORIES:
+            continue
+        var at = len(order)
+        order.append(i)
+        while at > 0 and fields[i].name < fields[order[at - 1]].name:  # small-loop(one insertion)
+            order[at] = order[at - 1]
+            at -= 1
+        order[at] = i
+    var members = List[NativeArchiveMember]()
+    for k in range(len(order)):  # small-loop(the hashed fields, in name order)
+        members.append(_result_member(fields[order[k]]))
+    var digest = fitted_digest_hex(name, members)
+    _ = len(fields)  # the members view the fields' bytes: alive past the hash (AGENTS.md part 6)
     return digest^

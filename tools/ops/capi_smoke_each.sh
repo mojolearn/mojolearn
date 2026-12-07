@@ -28,6 +28,9 @@ wave1="p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3g
 # runs them too) and `abi11`, ABI 11's own entries (capi/tests/smoke_w2c.h)
 wave2="p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx p3prophet"
 wave2="$wave2 p3autoarima p3graph p3sigspec new_finance new_csp biomed abi11 metasave lent"
+# ABI 12 (lane CORE-VERIFY): `verify`, the verify inside the core (capi/tests/smoke_verify.h); its output is the report
+# tools/ops/gen_verify_table.py --record reads (the "capi_smoke: verify ..." lines)
+wave2="$wave2 verify"
 { echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
   echo "w1b"; for p in $wave1; do echo "$p"; done; for p in $wave2; do echo "$p"; done; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'

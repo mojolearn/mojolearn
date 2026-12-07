@@ -71,6 +71,7 @@ without a model file has no mojolearn::load and no save(path)); the protocol "ca
 parameter's "dst_of" (out=: a `const Output *`), array lists ("list" / "named"); the top-level "package_version".
 What C++ cannot express is LEFT with its reason (never a raise).
 """
+import json
 import math
 import re
 
@@ -1399,8 +1400,81 @@ def functions_hpp(manifest, top, scopes, left_functions=None):
         out += body
         out.append("")
         out += close_namespaces(path)
+    out += verify_hpp(manifest, top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
     return "\n".join(out) + "\n"
+
+
+def verify_hpp(manifest, top):
+    """ABI 12 (lane CORE-VERIFY): `mojolearn::verify(tamper)` and `mojolearn::verify_coverage()`, from the manifest's
+    "verify" tables: one call each (cpp/include/mojolearn/mojolearn.hpp `detail::verify_columns`: the C call under the
+    process lock, the RESULT's fields read by name), one struct row per lane, the outcome and kind codes as the
+    manifest's words. Nothing is compared or hashed here. [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+    for name in ("verify", "verify_coverage", "VerifyRow", "VerifyCoverageRow"):
+        if name in top:
+            raise Refused("the generated %s and %s share a name" % (name, top[name]))
+        top[name] = "the core verify (manifest \"verify\")"
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise Refused("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "{%s}" % ", ".join(json.dumps(w) for w, _ in ordered), len(ordered)
+
+    outcomes, n_outcomes = words(manifest["verify_outcomes"])
+    kinds, n_kinds = words(manifest["verify_kinds"])
+    out = ["", "// ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; mojolearn.hpp detail::verify_columns)", "",
+           "namespace detail {",
+           "inline std::string verify_word(std::int64_t code, bool outcome) {",
+           "    static const char *const outcomes[%d] = %s;" % (n_outcomes, outcomes),
+           "    static const char *const kinds[%d] = %s;" % (n_kinds, kinds),
+           "    const std::int64_t n = outcome ? %d : %d;" % (n_outcomes, n_kinds),
+           "    if (code < 0 || code >= n) return \"unknown\";",
+           "    return outcome ? outcomes[code] : kinds[code];",
+           "}",
+           "} // namespace detail", ""]
+    for func, struct, fields, coverage, doc in (
+            ("verify", "VerifyRow", manifest["verify_report"], False,
+             ["/// Verify this library's bits: every estimator and function lane of the core's verify runs on its small",
+              "/// fixture, and the core compares its digest with the one reference recorded for the lane (the same on",
+              "/// every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in",
+              "/// its last place first. One row per lane; `outcome` is \"matched\", \"differs\", \"owed\", \"refused\"",
+              "/// or \"not_on_column\"."]),
+            ("verify_coverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
+             ["/// Which estimators and functions the verify covers: one row per estimator and function, whether it has",
+              "/// a verify lane, a fixture, a digest and a recorded reference, and why it has no lane."])):
+        out += ["/// One row of mojolearn::%s()." % func, "struct %s {" % struct]
+        for name, kind in fields:
+            ctype = ("std::string" if kind == "text" or name in ("kind", "outcome")
+                     else ("bool" if coverage else "std::int64_t"))
+            out.append("    %s %s;" % (ctype, name))
+        out += ["};", ""]
+        out += doc
+        out.append("inline std::vector<%s> %s(%s) {" % (struct, func, "" if coverage else "bool tamper = false"))
+        flags = "0" if coverage else "tamper ? %d : 0" % manifest["verify_flags"]["tamper"]
+        out.append("    const std::vector<detail::VerifyColumn> c = detail::verify_columns(%s, %s, {%s});" % (
+            "true" if coverage else "false", flags, ", ".join(json.dumps(n) for n, _ in fields)))
+        first = "c[0].texts.size()" if fields[0][1] == "text" else "c[0].ints.size()"
+        out += ["    std::vector<%s> rows(%s);" % (struct, first),
+                "    for (std::size_t i = 0; i < rows.size(); i++) {"]
+        for k, (name, kind) in enumerate(fields):
+            if kind == "text":
+                value = "i < c[%d].texts.size() ? c[%d].texts[i] : std::string()" % (k, k)
+            else:
+                word = "c[%d].ints.size() > i ? c[%d].ints[i] : -1" % (k, k)
+                if name == "outcome":
+                    value = "detail::verify_word(%s, true)" % word
+                elif name == "kind":
+                    value = "detail::verify_word(%s, false)" % word
+                elif coverage:
+                    value = "(%s) > 0" % word
+                else:
+                    value = "%s" % word
+            out.append("        rows[i].%s = %s;" % (name, value))
+        out += ["    }", "    return rows;", "}", ""]
+    return out
 
 
 # ---- constants --------------------------------------------------------------------------------------------------

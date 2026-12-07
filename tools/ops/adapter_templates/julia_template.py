@@ -1127,7 +1127,75 @@ def functions_jl(manifest):
             if f["julia_module"] == mod:
                 out += function_text(f)
         out += ["end # @eval %s" % mod, ""]
+    out += verify_jl(manifest)
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+def verify_jl(manifest):
+    """ABI 12 (lane CORE-VERIFY): `mojolearn_verify()` and `mojolearn_verify_coverage()` (the package's mojolearn_
+    prefix, as mojolearn_column), from the manifest's "verify" tables: one call each (src/runtime.jl `_verify_columns`:
+    the C call under the process lock, the RESULT's fields read by name), the report as a column table (a NamedTuple
+    of vectors, which Tables.jl and DataFrames take as is), the outcome and kind codes as the manifest's words. Nothing
+    is compared or hashed here. [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise ValueError("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "String[%s]" % ", ".join(json.dumps(w) for w, _ in ordered)
+
+    def strings(values):
+        return "String[%s]" % ", ".join(json.dumps(v) for v in values)
+
+    report, coverage = manifest["verify_report"], manifest["verify_coverage"]
+    return ["# ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; src/runtime.jl _verify_columns)", "",
+            "const _VERIFY_REPORT = %s" % strings(n for n, _ in report),
+            "const _VERIFY_REPORT_KINDS = %s" % strings(k for _, k in report),
+            "const _VERIFY_COVERAGE = %s" % strings(n for n, _ in coverage),
+            "const _VERIFY_COVERAGE_KINDS = %s" % strings(k for _, k in coverage),
+            "const _VERIFY_OUTCOMES = %s" % words(manifest["verify_outcomes"]),
+            "const _VERIFY_KINDS = %s" % words(manifest["verify_kinds"]),
+            "const _VERIFY_TAMPER = Int64(%d)" % manifest["verify_flags"]["tamper"], "",
+            "function _verify_table(cols::Dict{String,Any}, names::Vector{String}, kinds::Vector{String}, flags::Bool)",
+            "    values = Any[]",
+            "    for (name, kind) in zip(names, kinds)",
+            "        v = cols[name]",
+            "        if name == \"outcome\"",
+            "            push!(values, String[_VERIFY_OUTCOMES[Int(x) + 1] for x in v])",
+            "        elseif name == \"kind\"",
+            "            push!(values, String[_VERIFY_KINDS[Int(x) + 1] for x in v])",
+            "        elseif kind == \"int64\"",
+            "            push!(values, flags ? Bool[x != 0 for x in v] : Int64[Int64(x) for x in v])",
+            "        else",
+            "            push!(values, String[String(x) for x in v])",
+            "        end",
+            "    end",
+            "    return NamedTuple{Tuple(Symbol.(names))}(Tuple(values))",
+            "end", "",
+            '"""',
+            "    mojolearn_verify(; tamper = false)",
+            "",
+            "Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture,",
+            "and the core compares its digest with the one reference recorded for the lane (the same on every device in",
+            "identical mode). `tamper = true` changes each lane's first input word by one unit in its last place first.",
+            "Returns a column table: `lane`, `kind`, `outcome` (\"matched\", \"differs\", \"owed\", \"refused\",",
+            "\"not_on_column\"), `digest`, `expected`, `text`.",
+            '"""',
+            "mojolearn_verify(; tamper::Bool = false) = _verify_table(",
+            "    _verify_columns(false, tamper ? _VERIFY_TAMPER : Int64(0), _VERIFY_REPORT), _VERIFY_REPORT,",
+            "    _VERIFY_REPORT_KINDS, false)",
+            "export mojolearn_verify", "",
+            '"""',
+            "    mojolearn_verify_coverage()",
+            "",
+            "Which estimators and functions the verify covers: a column table of `name`, `kind`, whether each has a verify",
+            "`lane`, a `fixture`, a `digest` and a recorded `reference`, and `why` it has no lane.",
+            '"""',
+            "mojolearn_verify_coverage() = _verify_table(_verify_columns(true, Int64(0), _VERIFY_COVERAGE),",
+            "                                           _VERIFY_COVERAGE, _VERIFY_COVERAGE_KINDS, true)",
+            "export mojolearn_verify_coverage", ""]
 
 
 # ---- the conformance cases (test/conformance_generated.jl)

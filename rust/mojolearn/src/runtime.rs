@@ -299,10 +299,11 @@ fn ffi<R>(lock: Option<&'static Lock>, call: impl FnOnce() -> R) -> R {
 
 static LOADED: OnceLock<Result<()>> = OnceLock::new();
 
-// This runtime is written for the C API version 11 (lane W2-GEN T-CR: mojolearn_estimator_class, MOJOLEARN_OP_NAMES
-// with a RESULT, MOJOLEARN_VALUE_LENT, the ABI 11 dtypes): a -sys crate of another header does not compile with it, and
-// a linked library of another version is refused at the first call (ensure_loaded).
-const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 11);
+// This runtime is written for the C API version 12 (lane W2-GEN T-CR: mojolearn_estimator_class, MOJOLEARN_OP_NAMES
+// with a RESULT, MOJOLEARN_VALUE_LENT, the ABI 11 dtypes; lane CORE-VERIFY: the core verify, `verify_columns`): a -sys
+// crate of another header does not compile with it, and a linked library of another version is refused at the first
+// call (ensure_loaded).
+const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 12);
 
 /// Refuses, once per process, a library of another C API version or another estimator schema than the one this
 /// crate was generated from (every construction and function lookup asks; after the first it is one atomic load).
@@ -4959,6 +4960,59 @@ fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
     let rank = whole(rank, "a result's rank")?.min(8);
     let shape = extents.iter().take(rank).map(|&e| whole(e, "a result's extent")).collect::<Result<Vec<usize>>>()?;
     Ok(NdArray { shape, data, dtype })
+}
+
+/// One column of the core verify's report or coverage listing (ABI 12, lane CORE-VERIFY): a TEXT field's values or an
+/// int64 field's words.
+#[derive(Debug, Clone)]
+pub(crate) enum VerifyColumn {
+    Texts(Vec<String>),
+    Ints(Vec<i64>),
+}
+
+/// THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL, `flags`) or,
+/// with `coverage`, mojolearn_verify_coverage, under the process-wide lock (the verify makes, fits and frees states of
+/// kinds without MOJOLEARN_GIL_FREE and calls functions: "THREADS"); the RESULT's `fields` (the manifest's names,
+/// passed by the generated `verify()`) read once each by name, the RESULT freed. The core compares and hashes; this
+/// reads.
+pub(crate) fn verify_columns(coverage: bool, flags: i64, fields: &[&CStr]) -> Result<Vec<VerifyColumn>> {
+    ensure_loaded()?;
+    let mut result = 0i64;
+    let rc = if coverage {
+        // SAFETY: result a live local (NULL RULES: "result may NOT be NULL").
+        ffi(Some(&PROCESS_LOCK), || unsafe { sys::mojolearn_verify_coverage(&mut result) })
+    } else {
+        // SAFETY: result a live local; the lane word MOJOLEARN_VERIFY_ALL and a flag word of the header.
+        ffi(Some(&PROCESS_LOCK), || unsafe { sys::mojolearn_verify_run(sys::MOJOLEARN_VERIFY_ALL, flags, &mut result) })
+    };
+    check(if coverage { "verify_coverage" } else { "verify_run" }, rc)?;
+    let out = fields.iter().map(|name| verify_column(result, name)).collect::<Result<Vec<VerifyColumn>>>();
+    // SAFETY: a live result handle, freed once here ("Free a result").
+    let _ = ffi(None, || unsafe { sys::mojolearn_result_free(result) });
+    out
+}
+
+fn verify_column(result: i64, name: &CStr) -> Result<VerifyColumn> {
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
+    let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) });
+    check("result_get", rc)?;
+    if dtype == sys::MOJOLEARN_DTYPE_TEXT {
+        return Ok(match read_field(result, name)? {
+            Some(FunctionOutput::Texts(texts)) => VerifyColumn::Texts(texts),
+            _ => VerifyColumn::Texts(Vec::new()),
+        });
+    }
+    let n = whole(rows, "a verify field's rows")?;
+    let mut values = zeroed::<i64>(n, "a verify field")?;
+    if n > 0 {
+        let bytes = byte_word(n, 8, "a verify field's bytes")?;
+        let dst = values.as_mut_ptr().cast::<c_void>();
+        // SAFETY: dst is `bytes` writable bytes of n int64 (dst_dtype MOJOLEARN_DTYPE_I64: the core converts once).
+        let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), dst, bytes, sys::MOJOLEARN_DTYPE_I64, &mut rows, &mut cols, &mut dtype) });
+        check("result_get", rc)?;
+    }
+    Ok(VerifyColumn::Ints(values))
 }
 
 /// The values and arrays of one function call (the generated wrappers fill it).

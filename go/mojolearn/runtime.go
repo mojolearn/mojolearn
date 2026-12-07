@@ -3818,6 +3818,43 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 	return a, nil
 }
 
+// verifyColumns (ABI 12, lane CORE-VERIFY) runs THE CORE VERIFY: mojolearn_verify_run over every lane
+// (MOJOLEARN_VERIFY_ALL, flags) or, with coverage, mojolearn_verify_coverage, under adapterLock (the verify makes, fits
+// and frees states of kinds without MOJOLEARN_GIL_FREE and calls functions: the header's THREADS); the RESULT's fields
+// (the manifest's names, passed by the generated Verify) are read once each by name, the RESULT freed. The core
+// compares and hashes; this reads.
+func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Array, error) {
+	if err := checkLibrary(); err != nil {
+		return nil, err
+	}
+	var result C.int64_t
+	var err error
+	adapterLock.Lock()
+	if coverage {
+		err = ccall("verify_coverage", func() C.int64_t { return C.mojolearn_verify_coverage(&result) })
+	} else {
+		err = ccall("verify_run", func() C.int64_t {
+			return C.mojolearn_verify_run(C.int64_t(-1), C.int64_t(flags), &result)
+		})
+	}
+	adapterLock.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { C.mojolearn_result_free(result) }()
+	out := make(map[string]Array, len(fields))
+	for _, name := range fields {
+		cname := C.CString(name)
+		a, ferr := resultField(result, name, cname)
+		C.free(unsafe.Pointer(cname))
+		if ferr != nil {
+			return nil, ferr
+		}
+		out[name] = a
+	}
+	return out, nil
+}
+
 // ---- constants --------------------------------------------------------------------------------------------------
 
 // ConstPair is one (key, value) entry of a constant given as a list of pairs; a nil Key is Python's None.

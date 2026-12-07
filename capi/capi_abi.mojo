@@ -3,7 +3,12 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 11
+comptime CAPI_ABI_VERSION = 12
+#: 12 (2026-12-06, lane CORE-VERIFY: the verify inside the core, docs/plans/C_LIBRARY_PASS3_SPEC.md section 7 M-DIGEST /
+#:   V1): new entries mojolearn_verify_count / _name / _find / _run / _coverage (core/core_verify.mojo; the report and
+#:   the coverage listing are RESULT handles) and mojolearn_result_digest (the digest of a RESULT, core/member_digest.mojo
+#:   `result_digest_hex`); the words MOJOLEARN_VERIFY_* (core/verify_types.mojo). Every ABI 11 function keeps its
+#:   signature and meaning; the manifest gains its "verify" table (so the schema hash moves with it).
 #: 11 (2026-12-06, lane W2-CAPI, ONE bump for the second wiring pass of pass 3: docs/plans/C_LIBRARY_PASS3_SPEC.md 9.9;
 #:   decisions (m)-(v) of ~/mojolearn-evidence/briefs-20261206/w2-common.md): new entries mojolearn_estimator_class (a
 #:   state's Python class name), mojolearn_estimator_model_format (a class's model file format), mojolearn_result_notice

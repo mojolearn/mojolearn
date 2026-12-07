@@ -4058,7 +4058,24 @@ def manifest_body(estimators, functions=(), constants=()):
     out = manifest_estimators(estimators)
     out["functions"] = list(functions_manifest(functions))
     out["constants"] = manifest_constants(constants)
+    out.update(manifest_verify())
     return out
+
+
+def manifest_verify():
+    """ABI 12 (lane CORE-VERIFY): THE CORE VERIFY's words, from which every adapter template writes its `verify()` (one
+    call: mojolearn_verify_run over every lane, the report RESULT read field by field into the language's table; no
+    adapter compares or hashes anything). The codes equal capi/mojolearn_core.h MOJOLEARN_VERIFY_* and
+    core/verify_types.mojo VERIFY_* (tools/ops/check_capi_header.py checks both ways); "verify_report" and
+    "verify_coverage" name the RESULT fields in order, each with its kind ("text" or "int64")."""
+    return {"verify_all": -1,
+            "verify_flags": {"tamper": 1},
+            "verify_kinds": {"estimator": 0, "function": 1},
+            "verify_outcomes": {"matched": 0, "differs": 1, "owed": 2, "refused": 3, "not_on_column": 4},
+            "verify_report": [["lane", "text"], ["kind", "int64"], ["outcome", "int64"], ["digest", "text"],
+                              ["expected", "text"], ["text", "text"]],
+            "verify_coverage": [["name", "text"], ["kind", "int64"], ["lane", "int64"], ["fixture", "int64"],
+                                ["digest", "int64"], ["reference", "int64"], ["why", "text"]]}
 
 
 def functions_manifest(functions):

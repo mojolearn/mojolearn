@@ -1181,7 +1181,98 @@ def functions_go(manifest, names):
             continue
         out += lines
         made[f["path"]] = var
+    out += verify_go(manifest, names)
     return "\n".join(out).rstrip("\n") + "\n", made
+
+
+def _go_field(name):
+    """A Go field name of a manifest column: "not_on_column" NotOnColumn."""
+    return "".join(part[:1].upper() + part[1:] for part in name.split("_"))
+
+
+def verify_go(manifest, names):
+    """ABI 12 (lane CORE-VERIFY): `Verify(tamper)` and `VerifyCoverage()`, from the manifest's "verify" tables: one call
+    each (go/mojolearn/runtime.go `verifyColumns`: the C call under adapterLock, the RESULT's fields read by name), one
+    struct row per lane, the outcome and kind codes as the manifest's words. Nothing is compared or hashed here.
+    [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise ValueError("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "[]string{%s}" % ", ".join(json.dumps(w) for w, _ in ordered)
+
+    out = ["// ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; runtime.go verifyColumns)", "",
+           "var verifyOutcomes = %s" % words(manifest["verify_outcomes"]),
+           "var verifyKinds = %s" % words(manifest["verify_kinds"]),
+           "", "const verifyTamper = %d" % manifest["verify_flags"]["tamper"], "",
+           "func verifyWord(words []string, code int64) string {",
+           "\tif code >= 0 && code < int64(len(words)) {",
+           "\t\treturn words[code]",
+           "\t}",
+           "\treturn \"unknown\"",
+           "}", ""]
+    for func, struct, fields, coverage, doc in (
+            ("Verify", "VerifyRow", manifest["verify_report"], False,
+             ["// Verify verifies this library's bits: every estimator and function lane of the core's verify runs on its",
+              "// small fixture, and the core compares its digest with the one reference recorded for the lane (the same",
+              "// on every device in identical mode). With tamper, each lane's first input word is changed by one unit in",
+              "// its last place first. One row per lane; Outcome is \"matched\", \"differs\", \"owed\", \"refused\" or",
+              "// \"not_on_column\"."]),
+            ("VerifyCoverage", "VerifyCoverageRow", manifest["verify_coverage"], True,
+             ["// VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and",
+              "// function, whether it has a verify lane, a fixture, a digest and a recorded reference, and why it has",
+              "// no lane."])):
+        names.take(func, "the core verify (manifest \"verify\")")
+        names.take(struct, "the core verify (manifest \"verify\")")
+        out.append("// %s is one row of %s." % (struct, func))
+        out.append("type %s struct {" % struct)
+        for name, kind in fields:
+            gotype = "string" if kind == "text" or name in ("kind", "outcome") else ("bool" if coverage else "int64")
+            out.append("\t%s %s" % (_go_field(name), gotype))
+        out += ["}", ""]
+        out += doc
+        if coverage:
+            out += ["func %s() ([]%s, error) {" % (func, struct), "\tflags := int64(0)"]
+        else:
+            out += ["func %s(tamper bool) ([]%s, error) {" % (func, struct), "\tflags := int64(0)",
+                    "\tif tamper {", "\t\tflags = verifyTamper", "\t}"]
+        out += ["\tcols, err := verifyColumns(%s, flags, []string{%s})" % (
+                    "true" if coverage else "false", ", ".join(json.dumps(n) for n, _ in fields)),
+                "\tif err != nil {", "\t\treturn nil, err", "\t}"]
+        n_from = None
+        for k, (name, kind) in enumerate(fields):
+            var = "c%d" % k
+            if kind == "text":
+                out += ["\t%s, ok%d := cols[%s].(Labels)" % (var, k, json.dumps(name))]
+                if n_from is None:
+                    n_from = "len(%s)" % var
+            else:
+                out += ["\t%s, ok%d := cols[%s].(*Matrix[int64])" % (var, k, json.dumps(name))]
+                if n_from is None:
+                    n_from = "len(%s.Data)" % var
+            out += ["\tif !ok%d {" % k,
+                    "\t\treturn nil, newError(\"TypeError\", \"mojolearn: the verify field %s is not a %s field\")" % (
+                        name, kind),
+                    "\t}"]
+        out += ["\trows := make([]%s, %s)" % (struct, n_from or "0"), "\tfor i := range rows {"]
+        for k, (name, kind) in enumerate(fields):
+            var = "c%d" % k
+            if kind == "text":
+                value = "%s[i]" % var
+            elif name == "outcome":
+                value = "verifyWord(verifyOutcomes, %s.Data[i])" % var
+            elif name == "kind":
+                value = "verifyWord(verifyKinds, %s.Data[i])" % var
+            elif coverage:
+                value = "%s.Data[i] != 0" % var
+            else:
+                value = "%s.Data[i]" % var
+            out.append("\t\trows[i].%s = %s" % (_go_field(name), value))
+        out += ["\t}", "\treturn rows, nil", "}", ""]
+    return out
 
 
 # ---- constants ----------------------------------------------------------------------------------------------------

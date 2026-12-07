@@ -1327,12 +1327,101 @@ def functions_py(manifest):
     modules = {}
     for f in functions:
         modules.setdefault(f["module"], []).append(f)
+    # (every def name of this file, so no function's def meets the generated verify's)
+    verify = verify_lines(manifest, [{"name": n} for n in def_names.values()])
+    out += verify
     out += ["", "#: the public functions: {module ('' the package itself): {name: function}}", "FUNCTIONS = {"]
+    if verify and "" not in modules:
+        out.append("    '': {'verify': verify, 'verify_coverage': verify_coverage},")
     for module, fs in modules.items():
-        out.append("    %r: {%s}," % (module, ", ".join("%r: %s" % (f["name"], def_names[f["path"]]) for f in fs)))
+        extra = ", 'verify': verify, 'verify_coverage': verify_coverage" if verify and module == "" else ""
+        out.append("    %r: {%s%s}," % (module, ", ".join("%r: %s" % (f["name"], def_names[f["path"]]) for f in fs),
+                                        extra))
     out += ["}", "#: every function slot, resolved once at import",
             "_FUNCTIONS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
     return "\n".join(out) + "\n"
+
+
+def verify_lines(manifest, top_level):
+    """ABI 12 (lane CORE-VERIFY): `verify()` and `verify_coverage()` of the package, from the manifest's "verify"
+    tables: one call each (python_capi/mojolearn_capi/_runtime.py `_verify_columns`: the C call under the process
+    lock and the RESULT's fields read by name), the rows as dicts, the outcome and kind codes as the manifest's words.
+    Nothing is compared or hashed here: the core does both. [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+    clash = [f["name"] for f in top_level if f["name"] in ("verify", "verify_coverage", "_verify_rows")]
+    if clash:
+        raise ValueError("a function def named %s collides with the generated verify()" % clash)
+    outcomes = {code: word for word, code in manifest["verify_outcomes"].items()}
+    kinds = {code: word for word, code in manifest["verify_kinds"].items()}
+    report = tuple((name, kind) for name, kind in manifest["verify_report"])
+    coverage = tuple((name, kind) for name, kind in manifest["verify_coverage"])
+    return ["", "# ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables)", "",
+            "from ._runtime import _verify_columns  # noqa: E402", "",
+            "_VERIFY_REPORT = %r" % (report,),
+            "_VERIFY_COVERAGE = %r" % (coverage,),
+            "_VERIFY_OUTCOMES = %r" % (outcomes,),
+            "_VERIFY_KINDS = %r" % (kinds,),
+            "_VERIFY_TAMPER = %d" % manifest["verify_flags"]["tamper"], "", "",
+            "def _verify_rows(columns, fields, flags):",
+            "    n = len(columns[fields[0][0]]) if fields else 0",
+            "    rows = []",
+            "    for i in range(n):",
+            "        row = {}",
+            "        for name, kind in fields:",
+            "            value = columns[name][i]",
+            "            if name == \"outcome\":",
+            "                value = _VERIFY_OUTCOMES.get(int(value), int(value))",
+            "            elif name == \"kind\":",
+            "                value = _VERIFY_KINDS.get(int(value), int(value))",
+            "            elif kind == \"int64\":",
+            "                value = bool(int(value)) if flags else int(value)",
+            "            else:",
+            "                value = str(value)",
+            "            row[name] = value",
+            "        rows.append(row)",
+            "    return rows", "", "",
+            "def verify(*, tamper=False):",
+            '    """Verify this library\'s bits: every estimator and function lane of the core\'s verify runs on its small',
+            "    fixture, and the core compares its digest with the one reference recorded for the lane (the same on every",
+            "    device in identical mode).",
+            "",
+            "    Parameters",
+            "    ----------",
+            "    tamper : bool, default False",
+            "        Change each lane's first input word by one unit in its last place first; every lane whose digest sees",
+            "        the change reports 'differs'.",
+            "",
+            "    Returns",
+            "    -------",
+            "    list of dict",
+            "        One row per lane: 'lane' (the estimator's class name or the function's path), 'kind' ('estimator' or",
+            "        'function'), 'outcome' ('matched', 'differs', 'owed', 'refused' or 'not_on_column'), 'digest' (the",
+            "        digest got), 'expected' (the recorded reference) and 'text' (a refusal's words).",
+            "",
+            "    Examples",
+            "    --------",
+            "    >>> import mojolearn_capi",
+            "    >>> bad = [r for r in mojolearn_capi.verify() if r['outcome'] in ('differs', 'refused')]",
+            '    """',
+            "    return _verify_rows(_verify_columns(False, _VERIFY_TAMPER if tamper else 0, [n for n, _ in _VERIFY_REPORT]),",
+            "                        _VERIFY_REPORT, False)", "", "",
+            "def verify_coverage():",
+            '    """Which estimators and functions the verify covers.',
+            "",
+            "    Returns",
+            "    -------",
+            "    list of dict",
+            "        One row per estimator and function: 'name', 'kind', whether it has a verify 'lane', a 'fixture', a",
+            "        'digest' and a recorded 'reference' (bools), and 'why' it has no lane ('' when it has one).",
+            "",
+            "    Examples",
+            "    --------",
+            "    >>> import mojolearn_capi",
+            "    >>> missing = [r['name'] for r in mojolearn_capi.verify_coverage() if not r['lane']]",
+            '    """',
+            "    return _verify_rows(_verify_columns(True, 0, [n for n, _ in _VERIFY_COVERAGE]), _VERIFY_COVERAGE, True)",
+            ""]
 
 
 # ---- the conformance cases (tests/conformance_generated.py)

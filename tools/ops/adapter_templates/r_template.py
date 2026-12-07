@@ -873,7 +873,83 @@ def generated_r(manifest):
     functions = functions_r(manifest)
     if functions:
         out += [""] + functions
+    out += verify_r(manifest)
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+#: ABI 12 (lane CORE-VERIFY): the verify's exports (R's mojolearn_ prefix, as mojolearn_column: `verify` is too
+#: common a name for a package export)
+VERIFY_EXPORTS = ("mojolearn_verify", "mojolearn_verify_coverage")
+
+
+def verify_r(manifest):
+    """ABI 12 (lane CORE-VERIFY): `mojolearn_verify()` and `mojolearn_verify_coverage()`, from the manifest's "verify"
+    tables: one .Call each (src/mojolearn_glue.c `ml_verify`: the RESULT's fields as a named list), the report as a
+    data frame of the manifest's columns, the outcome and kind codes as its words. Nothing is compared or hashed here:
+    the core does both. [] for a manifest without the tables."""
+    if not manifest.get("verify_report"):
+        return []
+
+    def words(table):
+        ordered = sorted(table.items(), key=lambda kv: kv[1])
+        if [code for _, code in ordered] != list(range(len(ordered))):
+            raise ValueError("the manifest's verify words are not codes 0 .. n - 1: %s" % table)
+        return "c(%s)" % ", ".join(json.dumps(w) for w, _ in ordered)
+
+    def columns(fields):
+        return "c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(k)) for n, k in fields)
+
+    return ["", "# ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables; src/mojolearn_glue.c ml_verify)", "",
+            ".ml_verify_report <- %s" % columns(manifest["verify_report"]),
+            ".ml_verify_coverage <- %s" % columns(manifest["verify_coverage"]),
+            ".ml_verify_outcomes <- %s" % words(manifest["verify_outcomes"]),
+            ".ml_verify_kinds <- %s" % words(manifest["verify_kinds"]),
+            ".ml_verify_tamper <- %dL" % manifest["verify_flags"]["tamper"], "",
+            ".ml_verify_frame <- function(fields, columns, flags) {",
+            "  out <- list()",
+            "  for (name in names(columns)) {",
+            "    value <- fields[[name]]",
+            "    if (name == \"outcome\") {",
+            "      value <- .ml_verify_outcomes[as.integer(value) + 1L]",
+            "    } else if (name == \"kind\") {",
+            "      value <- .ml_verify_kinds[as.integer(value) + 1L]",
+            "    } else if (columns[[name]] == \"int64\") {",
+            "      value <- if (flags) as.logical(value) else as.integer(value)",
+            "    } else {",
+            "      value <- as.character(value)",
+            "    }",
+            "    out[[name]] <- value",
+            "  }",
+            "  as.data.frame(out, stringsAsFactors = FALSE)",
+            "}", "",
+            "#' Verify this library's bits: every lane of the core's verify, its digest against its one reference",
+            "mojolearn_verify <- function(tamper = FALSE) {",
+            "  .ml_verify_frame(.Call(C_ml_verify, FALSE, if (isTRUE(tamper)) .ml_verify_tamper else 0L),",
+            "                   .ml_verify_report, FALSE)",
+            "}", "",
+            "#' Which estimators and functions the verify covers",
+            "mojolearn_verify_coverage <- function() {",
+            "  .ml_verify_frame(.Call(C_ml_verify, TRUE, 0L), .ml_verify_coverage, TRUE)",
+            "}", ""]
+
+
+def verify_docs(manifest):
+    """The Rd pages of VERIFY_EXPORTS (rd_page's tuples), [] without the manifest's verify tables."""
+    if not manifest.get("verify_report"):
+        return []
+    return [("mojolearn_verify", "Verify this library's bits",
+             "Every estimator and function lane of the core's verify runs on its small fixture, and the core compares "
+             "its digest with the one reference recorded for the lane (the same on every device in identical mode).",
+             [("mojolearn_verify", None, "tamper = FALSE")],
+             [("tamper", "TRUE: each lane's first input word is changed by one unit in its last place first, and "
+                         "every lane whose digest sees it reports \"differs\".")],
+             "a data frame, one row per lane: lane, kind, outcome (\"matched\", \"differs\", \"owed\", \"refused\" or "
+             "\"not_on_column\"), digest, expected and text."),
+            ("mojolearn_verify_coverage", "Which estimators and functions the verify covers",
+             "One row per estimator and function of the library: whether it has a verify lane, a fixture, a digest and "
+             "a recorded reference, and why it has no lane.",
+             [("mojolearn_verify_coverage", None, "")], [],
+             "a data frame: name, kind, lane, fixture, digest, reference (logical) and why.")]
 
 
 def namespace(manifest):
@@ -885,7 +961,8 @@ def namespace(manifest):
     # a FIT_NOW alias is written only where its estimator is offered (estimators_r): export only those
     fit_now = [alias for alias, spec in FIT_NOW.items() if spec["estimator"] in offered]
     names = (list(RUNTIME_EXPORTS) + [r_name(e["name"]) for e in estimators] + fit_now + list(DISPATCH)
-             + extra + function_exports(manifest))
+             + extra + function_exports(manifest)
+             + (list(VERIFY_EXPORTS) if manifest.get("verify_report") else []))  # ABI 12 (lane CORE-VERIFY)
     out += ["export(%s)" % n for n in names]
     out.append("")
     s3 = list(S3) + [(g, "mojolearn_model") for g in ACCESSORS if (g, "mojolearn_model") not in S3]
@@ -1315,7 +1392,7 @@ def man_pages(manifest):
                                    "\"%s\" (%s)" % (c, est) for c, est in spec["choices"])),
                                 ("...", "the chosen estimator's arguments.")],
                                "an unfitted model.")
-    for name, title, description, usages, arguments, value in RUNTIME_DOCS:
+    for name, title, description, usages, arguments, value in RUNTIME_DOCS + verify_docs(manifest):
         pages[name] = rd_page(name, title, description, usages, arguments, value)
     pages.update(function_pages(manifest))  # pass 3: the module environments and top-level functions
     return {"r/mojolearn/man/%s.Rd" % name: text for name, text in pages.items()}

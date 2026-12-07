@@ -226,6 +226,11 @@
  *   mojolearn_result_count              count may NOT be NULL
  *   mojolearn_result_name               buf may be NULL (asks the length); length may be NULL
  *   mojolearn_result_notice             buf may be NULL (asks the length); category, length may be NULL
+ *   mojolearn_result_digest             name may NOT be NULL; buf may be NULL (asks the length); length may be NULL
+ *   mojolearn_verify_name               buf may be NULL (asks the length); length, kind may be NULL
+ *   mojolearn_verify_find               name, lane may NOT be NULL
+ *   mojolearn_verify_run                result may NOT be NULL
+ *   mojolearn_verify_coverage           result may NOT be NULL
  * A NULL `const char *` name (estimator, attribute, method, key) where it may not be NULL is refused in words.
  *
  * The #define values MIRROR the Mojo constants (core/member_families.mojo MEMBER_FAMILY_*,
@@ -245,7 +250,13 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 11
+#define MOJOLEARN_CORE_ABI_VERSION 12
+/* 12 (2026-12-06, lane CORE-VERIFY: THE VERIFY INSIDE THE CORE, docs/plans/C_LIBRARY_PASS3_SPEC.md section 7 M-DIGEST /
+ * V1): NEW mojolearn_verify_count / _name / _find / _run / _coverage ("THE CORE VERIFY" below: one lane per served
+ * estimator and per public function with a conformance case, the core's digest compared with the lane's one recorded
+ * reference; the report and the coverage listing are RESULT handles read with mojolearn_result_*), mojolearn_result_digest
+ * (the digest of a RESULT's fields), the words MOJOLEARN_VERIFY_*. Every ABI 11 function keeps its signature and
+ * meaning. The manifest gains its "verify" table (the schema hash moves with it). */
 /* 11 (2026-12-06, lane W2-CAPI, ONE BUMP for the second wiring pass of pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md 9.9):
  * NEW: mojolearn_estimator_class (the Python class name of a state made by name, loaded, cloned or handed out);
  * mojolearn_estimator_model_format (the model file format a class saves, "" none); mojolearn_result_notice (the warnings a
@@ -1429,6 +1440,75 @@ int64_t mojolearn_result_notice(int64_t result, int64_t index, int64_t *category
 
 /* Free a result; 0 and a result already freed are nothing to free (a freed handle is refused by every read). */
 int64_t mojolearn_result_free(int64_t result);
+
+/* ABI 12: THE DIGEST OF A RESULT (core/member_digest.mojo `result_digest_hex`): 64 lowercase hex digits over the RESULT's
+ * fields in name order (byte order; the notice fields "notices" / "notice_categories" excepted), each its dtype word, its
+ * extents and its bytes, under `name` (the function's path: "metrics.r2_score"), by the format of the fitted digest
+ * (mojolearn_member_digest), into buf by the text buffer protocol (*length first; buf NULL asks the length; a short buffer
+ * refused, nothing written). The core verify's function lanes take the same digest, with the call's visible SCALAR
+ * outputs (handed back in `values`, not kept) as rank-0 float64 fields beside the RESULT's: for a function whose outputs
+ * are all arrays the two are one digest. name may NOT be NULL; length may be NULL. A read: any thread. */
+int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int64_t cap, int64_t *length);
+
+/* ---- THE CORE VERIFY (ABI 12, lane CORE-VERIFY; core/core_verify.mojo) ------------------------------------------------
+ *
+ * The verify of this library's bits, INSIDE the core. ONE LANE per served estimator (its conformance case: the schema's
+ * tiny fixture, made by name with the case's construct values and fitted exactly as capi/tests/capi_smoke.c replays it)
+ * and one per public function with a succeeding conformance case (called with that case's values and arrays). Each
+ * lane's digest is the CORE'S digest (mojolearn_member_digest's `digest_`; mojolearn_result_digest for a function), and is
+ * compared with the lane's ONE recorded reference: in identical mode the same digest is expected on every column (CPU,
+ * Metal, sm_80, sm_89, gfx942), never one per vendor. A lane with no reference is OWED, never a pass. The references are
+ * compiled into the library (core/verify_table.mojo, written by tools/ops/gen_verify_table.py, recorded from the CPU
+ * column's report by its --record). A fast library refuses the verify (fast promises no identical bits).
+ *
+ * IT CAN FAIL: MOJOLEARN_VERIFY_FLAG_TAMPER changes the lane's first input word by one unit in its last place (the raw
+ * little-endian word + 1) and reports the lane DIFFERS unless its digest misses the change (compared with the reference,
+ * or, while it is OWED, with this run's untampered digest).
+ *
+ * THREADS: the verify makes, fits and frees its own states and calls functions; hold the process-wide adapter lock for
+ * mojolearn_verify_run (as for any call of a kind without MOJOLEARN_GIL_FREE). Inside, the lanes of GIL_FREE kinds run
+ * over the host's cores and every other lane on the calling thread; on a GPU column the core's device lock serializes the
+ * device work. mojolearn_verify_count / _name / _find / _coverage read tables built into the library: any thread. */
+#define MOJOLEARN_VERIFY_ALL -1
+#define MOJOLEARN_VERIFY_FLAG_TAMPER 1
+#define MOJOLEARN_VERIFY_KIND_ESTIMATOR 0
+#define MOJOLEARN_VERIFY_KIND_FUNCTION 1
+#define MOJOLEARN_VERIFY_OUTCOME_MATCHED 0
+#define MOJOLEARN_VERIFY_OUTCOME_DIFFERS 1
+#define MOJOLEARN_VERIFY_OUTCOME_OWED 2
+#define MOJOLEARN_VERIFY_OUTCOME_REFUSED 3
+#define MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN 4
+
+/* The number of lanes (estimator lanes 0 .. e - 1 first, then function lanes). */
+int64_t mojolearn_verify_count(void);
+
+/* Lane `lane`'s name (an estimator's class name, a function's path) by the text buffer protocol (*length first; buf NULL
+ * asks the length; a short buffer refused, nothing written) and its MOJOLEARN_VERIFY_KIND_* into *kind. A lane outside
+ * 0 .. count - 1 is refused (return 2). buf, length, kind may be NULL. */
+int64_t mojolearn_verify_name(int64_t lane, char *buf, int64_t cap, int64_t *length, int64_t *kind);
+
+/* The lane named `name` into *lane; an unknown name is refused in words (return 1). name, lane may NOT be NULL. */
+int64_t mojolearn_verify_find(const char *name, int64_t *lane);
+
+/* RUN THE VERIFY: lane `lane` (MOJOLEARN_VERIFY_ALL: every lane) with `flags` 0 or MOJOLEARN_VERIFY_FLAG_TAMPER. The
+ * report into *result, a RESULT handle (free it with mojolearn_result_free), ONE ROW PER LANE RUN, in lane order:
+ *   "lane"      TEXT   the lane's name
+ *   "kind"      int64  MOJOLEARN_VERIFY_KIND_*
+ *   "outcome"   int64  MOJOLEARN_VERIFY_OUTCOME_*: MATCHED (the reference), DIFFERS (a FAIL), OWED (no reference yet),
+ *                      REFUSED (the lane did not reach a digest: a FAIL, its words in "text"), NOT_ON_COLUMN (kernels on
+ *                      a GPU column only, and this is the CPU)
+ *   "digest"    TEXT   the digest the lane got ("" none)
+ *   "expected"  TEXT   the reference ("" OWED; under a tamper with no reference, this run's untampered digest)
+ *   "text"      TEXT   the refusal's or the note's words ("" none)
+ * A lane's own refusal is its row (return 0); the run is refused (return 1) for a fast library, a verify table of another
+ * schema than the library's, a lane outside 0 .. count - 1 or another flag. result may NOT be NULL. */
+int64_t mojolearn_verify_run(int64_t lane, int64_t flags, int64_t *result);
+
+/* THE COVERAGE LISTING into *result, a RESULT handle: one row per estimator and per function of the manifest:
+ * "name" (TEXT), "kind" (MOJOLEARN_VERIFY_KIND_*), "lane", "fixture", "digest", "reference" (int64 1 / 0: it has a verify
+ * lane, a conformance fixture or succeeding case, a defined digest, a recorded reference) and "why" (TEXT: why it has no
+ * lane; "" when it has one). result may NOT be NULL. */
+int64_t mojolearn_verify_coverage(int64_t *result);
 
 #ifdef __cplusplus
 }
