@@ -621,6 +621,27 @@ def _fit_keyword_method(e: SchemaEstimator, partial: Bool, fit_output: Int) rais
     return _fit_method(e, String("fit"))
 
 
+def _eval_label_codes(labels: MemberLabels, mut call: MemberCall, est: String, mut held: List[Float32]) raises:
+    """W4 (lane parity-classic2): a GradientBoostingClassifier's RAW eval_set labels (`call.eval_y`, as given) coded
+    against THIS fit's classes `labels` (the one encode of y the fit just made), into float32 codes in `held`, which
+    `call.eval_y` then views (the caller keeps `held` alive past FIT). The door's words (bindings/
+    trees_public_gbdt_fit_door.mojo `_adapter_eval`): labels of another kind (`_label_kind`) or a label outside the
+    training classes refuse with "eval_set contains labels outside the training vocabulary". Once per fit given
+    eval_set: one binary search per eval label (member_labels_codes), one cast pass over the codes."""
+    var vocabulary = String("eval_set contains labels outside the training vocabulary")
+    var y = call.eval_y
+    if labels.is_text() != ((y.dtype & 255) == MEMBER_LABELS_TEXT):
+        raise Error(vocabulary)
+    var codes = List[Int32]()
+    member_labels_codes(labels, y, est, codes)
+    held = List[Float32](unsafe_uninit_length=len(codes))  # every word is written below
+    for i in range(len(codes)):  # native input marshaling: the eval labels' codes, once per fit given eval_set
+        if codes[i] < 0:
+            raise Error(vocabulary)
+        held[i] = Float32(codes[i])
+    call.eval_y = MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_F32)
+
+
 def _fit_takes_labels(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
     """The estimator's fit takes y as labels (SCHEMA_INPUT_Y_LABELS on its "fit" method; spec C32: a transformer
     whose y is labels has them encoded by the core as a classifier's). With `y_by_param` (spec C41: SelectKBest's
@@ -1037,6 +1058,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var w_held = List[Float32]()
     var codes = List[Int32]()
     var classes = List[MemberLabels]()
+    # a GradientBoostingClassifier's eval_set labels as float32 codes of THIS fit's classes (`_eval_label_codes`, lane
+    # parity-classic2 W4), read by the member through `call.eval_y` during FIT; empty for every other fit
+    var eval_codes = List[Float32]()
     # A PARTIAL FIT ON LABELS (core/member_partial_classes.mojo; lanes M-NB, M-MLPSEQ, one module by decision (j)):
     # every batch coded against the FIRST call's classes. classes= goes with labels, never ignored with codes
     if partial and not labels:
@@ -1159,6 +1183,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # a label transformer's labels (MEMBER_LABELS_ANY, audit-p3-m-prep SN3): any number a class, NaN refused
             var any_numbers = MEMBER_LABELS_ANY_NUMBER if (mask & MEMBER_LABELS_ANY) != 0 else MEMBER_LABELS_CLASSES
             classes.append(member_labels_encode(call.y, est, codes, any_numbers))
+            if call.eval_y.given() and plan.family == MEMBER_FAMILY_GBDT:
+                # W4 (lane parity-classic2): GradientBoostingClassifier.fit(eval_set=...) handed its RAW eval labels
+                # (core/member_fit_arrays.mojo `_adapter_eval_set`); they are coded against the classes this one encode
+                # just made (it was a second encode of y there). One Bool test for every other labelled fit
+                _eval_label_codes(classes[0], call, est, eval_codes)
             if seq and seq_block.ptrs[_SEQ_FA_LENGTHS] != 0 and call.x.rows > 0 and len(codes) > call.x.rows and (
                     len(codes) % call.x.rows == 0):
                 # W-SEQ-LABELS (lane wire-core3): output='sequence' with lengths: the classes of VALID steps only,
@@ -1285,6 +1314,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         raise error^
+    _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
     # The member holds THIS fit from here on (lane AUDIT-STATE): what the record keeps of it is put into `kept` now,
     # before any step below can raise, so the owner's record never describes the previous fit of a refitted member.
     kept.cleared = False  # decision (p): the refit was not refused
