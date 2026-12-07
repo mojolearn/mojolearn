@@ -317,7 +317,9 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     if tamper:
         # the first input word the fit reads (module note: VERIFY_FLAG_TAMPER)
         tampered = True
-        if x_at == 1:
+        if x_at == 1 and len(fx.bytes) > 0:
+            fx.bytes[0] = fx.bytes[0] + 1  # the TEXT fixture's X is its bytes (lane wire-core3)
+        elif x_at == 1:
             _bump_f32(fx.x)
         elif x_at == 2:
             _bump_f32(ones)
@@ -392,7 +394,9 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     if op == MEMBER_OP_FIT:
         raise Error("RuntimeError: " + _WORDS + lane.name + "'s call " + lane.call_method + " is a fit: a lane's "
             + "fit is its fit_method")
-    if tamper:
+    if tamper and len(fx.bytes) > 0:
+        fx.bytes[0] = fx.bytes[0] + 1  # the TEXT fixture's X is its bytes (lane wire-core3)
+    elif tamper:
         _bump_f32(fx.x)
     var call = MemberCall(entry[].plan.route, entry[].state)
     if lane.call_input != VERIFY_INPUT_NONE:

@@ -5424,7 +5424,19 @@ def fixtures():
             # lane VERIFY-COVER: the shared X's 36 values as three rows of twelve (a field of nlat 3 x nlon 4 a row, or
             # twelve float32 (re, im) words of coefficients); y and the codes of three rows
             "fields": {"rows": 3, "cols": 12, "x": list(shared), "y": [0.0, 1.0, 2.0], "y_codes": [0, 0, 1],
-                       "classes": 2}}
+                       "classes": 2},
+            # lane wire-core3 (contract B7 / A6, codes 14-16 of FIXTURES: gen_verify_table.py refused the table while
+            # FIXTURES named them and no data existed): "text" the 44 UTF-8 bytes of the two documents as values (one
+            # row) and their lengths as y (the core hands x as MEMBER_U8 1 x 44 and y as MEMBER_I64 2 x 1);
+            # "sequence_d8" / "sequence_d32" B x L rows of d_model columns of nn3's ramp (multiples of 1/256, exact in
+            # float32), which the core hands as B x L*d with L steps (core/core_verify.mojo `_fixture_forms`)
+            "text": {"rows": 1, "cols": 44,
+                     "x": [float(b) for b in ("the cat sat on the mat" + "the dog sat on the log").encode("utf-8")],
+                     "y": [22.0, 22.0], "y_codes": [0, 1], "classes": 2},
+            "sequence_d8": {"rows": 12, "cols": 8, "x": [float((k * 37) % 17 - 8) / 256.0 for k in range(12 * 8)],
+                            "y": [float(r) for r in range(12)], "y_codes": [r // 6 for r in range(12)], "classes": 2},
+            "sequence_d32": {"rows": 5, "cols": 32, "x": [float((k * 37) % 17 - 8) / 256.0 for k in range(5 * 32)],
+                             "y": [float(r) for r in range(5)], "y_codes": [0, 0, 0, 1, 1], "classes": 2}}
 
 
 CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array")

@@ -266,9 +266,9 @@ struct VerifyFixture(Movable):
     var y: List[Float32]
     var codes: List[Int32]
     var classes: Int
-    # interface version 13 (lane wire-core; contract A6): the TEXT fixture (lane LM1 G8, fixture 10): `bytes` the
+    # interface version 13 (lane wire-core; contract A6 / B5 6): the TEXT fixture (lane LM1 G8, fixture 14): `bytes` the
     # documents' UTF-8 bytes back to back (X: U8 1 x len), `lengths` each document's byte count (y: I64 d x 1); the
-    # SEQUENCE fixtures (lane NN3, 11 / 12): `steps` the L of a rank-3 X (rows B, cols L * d). Empty / 0 otherwise
+    # SEQUENCE fixtures (lane NN3, 15 / 16): `steps` the L of a rank-3 X (rows B, cols L * d). Empty / 0 otherwise
     var bytes: List[UInt8]
     var lengths: List[Int64]
     var steps: Int
@@ -285,6 +285,20 @@ struct VerifyFixture(Movable):
         self.bytes = List[UInt8]()
         self.lengths = List[Int64]()
         self.steps = 0
+        # lane wire-core3 (contract B7; FIXTURES 14-16, tools/ops/gen_member_schema.py `fixtures`): the forms the core
+        # hands. "text": x's 44 values are the documents' bytes, y their lengths. "sequence_d8" (B 2, L 6) and
+        # "sequence_d32" (B 1, L 5): the B L rows of d_model values as B rows of L * d with L steps. Once per lane
+        if self.name == "text":
+            for k in range(len(self.x)):  # small-loop(the fixture's bytes: 44)
+                self.bytes.append(UInt8(Int(self.x[k])))
+            for k in range(len(self.y)):  # small-loop(the documents: two)
+                self.lengths.append(Int64(Int(self.y[k])))
+        elif self.name == "sequence_d8" or self.name == "sequence_d32":
+            var b = 2 if self.name == "sequence_d8" else 1
+            var steps = self.rows // b
+            self.cols = self.cols * steps
+            self.rows = b
+            self.steps = steps
 
 
 @always_inline
