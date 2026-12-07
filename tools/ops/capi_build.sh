@@ -29,10 +29,14 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 target=host
 mode=identical
+# --compile-check (AGENTS.md "Local -O0 compile check"): the same closure and flags at -O0, to find compile errors
+# fast; the image is written inside the staging directory and deleted with it: never loaded, run, smoked or kept.
+check=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
         --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
+        --compile-check) check=1; shift ;;
         *) echo "capi_build: unknown argument '$1' (--target T --mode M)" >&2; exit 2 ;;
     esac
 done
@@ -107,6 +111,12 @@ echo "capi_build: $target $mode -> $out (flags: $flags; 1 unit, ${MOJOLEARN_COMP
 # and 0 at -j 1). Evidence and the open ask for Modular: ~/mojolearn-evidence/CAPI_LIBRARY_WRONG_CONSTANTS_2026-12-06.md.
 # The macOS wheel has always been built with one compiler worker per unit. MOJOLEARN_COMPILE_JOBS overrides.
 # $4 (the flags) is word-split on purpose: bash, as AGENTS.md asks (zsh would not split it)
+if [ "$check" = 1 ]; then
+    pixi run bash -c 'cd "$1" && mojo build -O0 -j "$5" --emit shared-lib $4 -I . -o "$1/compile_check.out" "$3"' \
+        _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "capi_build: $root did not compile at -O0 ($target $mode)"; exit 1; }
+    echo "capi_build: compile check passed at -O0 ($target $mode); no image kept"
+    exit 0
+fi
 pixi run bash -c 'cd "$1" && mojo build -j "$5" --emit shared-lib $4 -I . -o "$2" "$3"' \
     _ "$stage_dir" "$out" "$root" "$flags" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "capi_build: $root did not compile ($target $mode)"; exit 1; }
 if [ "$ext" = dylib ]; then
