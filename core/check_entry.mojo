@@ -56,7 +56,7 @@ from core.member_abi import (
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_door import member_host_apply, member_host_outputs_sized
 from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
-from core.member_state_ops import member_state_fit
+from core.member_state_ops import member_state_fit, member_state_new_named, member_state_free
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import SchemaValue, SchemaMethod, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_VALUE_TEXT
@@ -213,9 +213,56 @@ def _other_error(library: OwnedDLHandle) -> String:
     return text^
 
 
+def _fit_both_twin(handle: Int) raises -> Int:
+    """fit_both's estimator on THIS side (audit-misc, misc-b2's doubt "fit_both fits the caller's state in place"):
+    Python fits the caller's object itself only as the GPU side of a class with no device parameter
+    (bindings/mojolearn/_check_both.py:907-909: `gpu_est = ... else est`); every other side is a NEW estimator of the
+    same class and parameters (`rebuilt(est, "cpu")`, `on_device(est, device, fitted=False)`), the caller's left as it
+    was. So on the CPU column, or for a class that takes device=, this side fits a twin made by name with the state's
+    values (`member_state_new_named`, the C construction's steps), freed after the check: its handle, 0 for the
+    caller's own state (or when no twin can be made: the steps below then report why in their words)."""
+    var entry = member_state_find(handle)
+    if entry[].library != MEMBER_STATE_LIBRARY or entry[].record.index < 0:
+        return 0
+    if entry[].family == CHECK_FAMILY_NN_SEQUENTIAL:
+        return 0
+    ref record = entry[].record
+    var device = False
+    for i in range(len(record.keys)):  # small-loop(the state's named values, once per check)
+        device = device or record.keys[i] == "device"
+    if not device and not MEMBER_ROUTE_COLUMN_HOST:
+        return 0
+    try:
+        return member_state_new_named(record.index, record.keys, record.values)
+    except:
+        return 0
+
+
 def _check(a: _IntP, q: _IntP) raises -> String:
+    """The check of state q[7] (module note); fit_both on a twin where Python fits one (`_fit_both_twin`)."""
+    # (a fast library refuses before any fit: no twin is made for it)
+    var twin = _fit_both_twin(q[7]) if q[8] != 0 and a[4] != 0 and MEMBER_ROUTE_MODE == 1 else 0
+    if twin == 0:
+        return _check_on(a, q, q[7])
+    try:
+        var text = _check_on(a, q, twin)
+        _free_twin(twin)
+        return text^
+    except problem:
+        _free_twin(twin)
+        raise problem^
+
+
+def _free_twin(handle: Int):
+    try:
+        member_state_free(member_state_find(handle)[].family, handle)
+    except:
+        pass
+
+
+def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
     # ---- the state, its class and the method (Python's order: refuse_fast, the method, then the sides)
-    var entry = member_state_find(q[7])
+    var entry = member_state_find(handle)
     if entry[].library != MEMBER_STATE_LIBRARY:
         raise Error("ValueError: check: the estimator was made by another Mojolearn library in this process; check it"
                     + " through the library that made it")
