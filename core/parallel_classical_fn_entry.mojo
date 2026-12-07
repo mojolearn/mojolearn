@@ -80,7 +80,8 @@ from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, s
 from core.result_store import ResultArray
 from core.fn_entry_kit import fields_mint, field_bytes
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER, DEVICE_PLAN_CHOLESKY
-from core.parallel_plan_run import PLAN_DEVICES_REFUSAL, PLAN_VENDOR_REFUSAL, plan_indices_admit, plan_mode_admitted
+from core.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted
+from core.parallel_classical_plan import pc_devices_admit, pc_rbf_block_plan
 from core.mode_answer import MODE_FAMILY_LINALG, MODE_FAMILY_KERNEL, MODE_FAMILY_TSA
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL
@@ -171,16 +172,12 @@ def _devices(address: Int, count: Int) raises -> List[Int]:
     `element_text` refused any other); at least one, none negative, none repeated, in the old pool's words
     (core/parallel_plan_run.mojo `plan_indices_admit`); then the installed vendor's rule (`plan_vendor_admit`: an
     Apple GPU has one device, 0). Once per call, k words."""
-    var found = List[Int](capacity=max(count, 0))
+    var words = List[Float64](capacity=max(count, 0))
     if address != 0:
-        var words = _FP(unsafe_from_address=address)
+        var src = _FP(unsafe_from_address=address)
         for k in range(count):  # small-loop(the selected device indices, once per call)
-            var value = words[k]
-            var index = Int(value)
-            if Float64(index) != value:
-                raise Error(PLAN_DEVICES_REFUSAL)
-            found.append(index)
-    plan_indices_admit(found)
+            words.append(src[k])
+    var found = pc_devices_admit(words)
     comptime if MEMBER_ROUTE_VENDOR == VENDOR_METAL:
         if len(found) != 1 or found[0] != 0:
             raise Error(PLAN_VENDOR_REFUSAL)
@@ -640,14 +637,15 @@ def _transform_rbf(a: _IP, q: _IP, devices: List[Int]) raises -> Int:
         if n > 0:
             var blocks = (n + width - 1) // width
             var used = min(k, blocks)
+            var plan = pc_rbf_block_plan(n, width, used)
             var twins = List[MemberNamed](capacity=used)
             try:
                 for r in range(used):  # driver-loop: over the devices that receive a block (one twin each)
                     twins.append(_twin(entry))
                 for r in range(blocks):  # driver-loop: over the row blocks, serial (module note: not GIL-free)
-                    var lo = r * width
-                    var hi = min(lo + width, n)
-                    var w = r % used
+                    var lo = plan[3 * r]
+                    var hi = plan[3 * r + 1]
+                    var w = plan[3 * r + 2]
                     var one: List[Int] = [devices[w]]
                     var bound = _plan_enter(one, _COOPERATIVE)
                     try:
