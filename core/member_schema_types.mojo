@@ -736,6 +736,9 @@ struct SchemaParam(Copyable, Movable):
     var delivered_by: Int      # SCHEMA_NAMED_ARRAYS: the method index whose array block carries the dict (-1)
     var est_family: Int        # C53 "family": the member family a borrowed / kept state must have (-1 any)
     var est_kinds: List[String]  # C53 "kinds": the classes it may be (empty: any of the family)
+    # lane LM2 (2) (c), lane wire-core: "keep": false: the state's record does not keep this param's value once it is
+    # packed (the byte LM's parameters array: n_total float64 for the state's life, 1.3 GB at 162M); True: kept
+    var keep_value: Bool
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -888,6 +891,7 @@ struct SchemaParam(Copyable, Movable):
         self.delivered_by = -1
         self.est_family = -1
         self.est_kinds = List[String]()
+        self.keep_value = True
 
 
 struct SchemaCheck(Copyable, Movable):

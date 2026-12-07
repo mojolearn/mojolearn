@@ -2685,7 +2685,26 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     record.kind = e.kind
     record.name = e.name.copy()
     record.keys = keys.copy()  # the named values the fit stages read (was the C library's own named store)
-    record.values = values.copy()
+    # lane LM2 (2) (c), applied by lane wire-core: a param marked "keep": false (`keep_value`) is not kept once packed
+    # (its words are the state's; the byte LM's parameters array would otherwise live in the record for the state's
+    # life, and be copied here): the record holds None for it, never a copy. One compare per param per construction
+    var dropped = List[String]()
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
+        if not e.params[j].keep_value:
+            dropped.append(e.params[j].name.copy())
+    if len(dropped) == 0:
+        record.values = values.copy()
+    else:
+        record.values = List[SchemaValue](capacity=len(values))
+        for k in range(len(values)):  # small-loop(the given values, once per construction)
+            var drop = False
+            for d in range(len(dropped)):  # small-loop(the dropped params: one)
+                if keys[k] == dropped[d]:
+                    drop = True
+            if drop:
+                record.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+            else:
+                record.values.append(values[k].copy())
     record.words = words.copy()
     record.fit_words = packed.fit_words.copy()
     record.fit_flags = packed.fit_flags
