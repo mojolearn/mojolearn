@@ -5231,8 +5231,15 @@ def manifest_method(m):
     names_input = any(n in [i["name"] for i in inputs] or n in (m.get("python_input_alias") or {})
                       for n in by_position)
     head = [] if names_input else [n for n in positional_order(m, inputs) if n not in by_position]
+    positional = head + by_position
+    # lane parity-nn2 (W-NN23): a ragged method's lengths input (manifest "ragged" {"X": "y"}) is laid out from X's
+    # items by every adapter, never a Python argument: a python_positional naming X leaves it out, so it goes back
+    # right after its X (Python's template drops ragged.values() from its order and sends y from `_ragged`)
+    for x_in, y_in in (m.get("ragged") or {}).items():
+        if x_in in positional and y_in not in positional:
+            positional.insert(positional.index(x_in) + 1, y_in)
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
-           "positional": head + by_position}
+           "positional": positional}
     for key in ("python_name", "nested_result", "python_function"):
         if key in m:
             out[key] = m[key]
