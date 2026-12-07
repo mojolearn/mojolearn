@@ -525,7 +525,7 @@ PARAM_KEYS = {
     # lane wire-gen2 (lack-a2 W10; manifest only): a FIT keyword whose value travels in the call's ARRAY BLOCK (A3.1b:
     # GradientBoosting's eval_set / group_id / pairs / pairs_weight / subgroup_id), never as a keyword value; a tuple
     # value's item count (eval_set's (X, y[, weight]) items under the repeated key)
-    "array_block", "tuple_items",
+    "array_block", "tuple_items", "list_one_text",
     # lane wire-gen2 (contract A10.4, LM2 (2) (c)): false = the state's record keeps no copy of this ARRAY value
     # (SchemaParam.keep_value = False); the adapters pass it MOJOLEARN_VALUE_LENT (manifest "lent": true)
     "keep",
@@ -5043,6 +5043,11 @@ def manifest_param(p, keyword_only):
         entry["array_block"] = True
         if "tuple_items" in p:
             entry["tuple_items"] = p["tuple_items"]
+        if isinstance(p.get("list_one_text"), str):
+            # parity-classic W4 (lane parity): a LIST of tuples holds exactly one (GradientBoosting's
+            # eval_set=[(X, y)]); another length is refused in these words before any call (the list is the
+            # language's container, which the core never sees)
+            entry["list_one_text"] = p["list_one_text"]
     if p.get("keep") is False:
         entry["lent"] = True  # lane wire-gen2 (A10.4): the adapters pass the array MOJOLEARN_VALUE_LENT
     return entry

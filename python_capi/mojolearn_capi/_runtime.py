@@ -1978,12 +1978,14 @@ class _Method:
                  "admit", "arrays", "arrays_named", "out_specs", "texts", "states", "rank3", "sparse_out",
                  # lane wire-gen2 (lack-a2 W10): {fit keyword: its tuple's item count, 0 one array} of the keywords
                  # whose values travel in the array block; nn3b (2): the outputs a RESULT may leave out
-                 "array_kw", "absent")
+                 "array_kw", "absent",
+                 # parity-classic W4 (lane parity): {list keyword: the schema's refusal when it holds not one tuple}
+                 "array_one")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
                  arrays_named=False, out_specs=(), texts=None, states=None, rank3=False, sparse_out=False,
-                 array_kw=None, absent=()):
+                 array_kw=None, absent=(), array_one=None):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -2021,6 +2023,7 @@ class _Method:
         # sparse W.4: a sparse X answers in its own sparse form (the manifest's method "sparse" "output" not dense)
         self.sparse_out = sparse_out
         self.array_kw = dict(array_kw or {})
+        self.array_one = dict(array_one or {})
         self.absent = frozenset(absent)
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
@@ -3562,6 +3565,8 @@ class _Estimator:
                 continue
             elif items:
                 # a tuple keyword (its item count `items`), or a list of such tuples (Python's eval_set)
+                if key in slot.array_one and isinstance(v, list) and len(v) != 1:
+                    raise _exception(slot.array_one[key])  # parity-classic W4: the schema's words
                 seq = v if isinstance(v, list) and v and isinstance(v[0], (tuple, list)) else [v]
                 for t in seq:
                     for a in t:

@@ -1411,6 +1411,11 @@ def slot_lines(e, m):
     array_kw.update({a: (1 if fit_kw_arrays[a].get("variadic") else 0) for a in fit_keyword_arrays(m)})
     if array_kw:
         extra.append("array_kw=%s" % py_value(array_kw))
+    # parity-classic W4 (lane parity): a list keyword holding exactly one tuple, refused in the schema's words otherwise
+    array_one = {p["name"]: p["list_one_text"] for p in m.get("params", []) if p.get("array_block")
+                 and isinstance(p.get("list_one_text"), str)}
+    if array_one:
+        extra.append("array_one=%s" % py_value(array_one))
     absent = [o["name"] for o in m.get("outputs") or [] if o.get("absent_when_empty")]
     if absent:
         extra.append("absent=%s" % py_value(tuple(absent)))
