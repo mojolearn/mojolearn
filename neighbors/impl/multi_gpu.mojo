@@ -21,7 +21,6 @@ from std.os import getenv
 from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone
 from core.step_phase import STEP_PHASE_TIMERS
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.impl.detail.knn_brute_force import (
     brute_force_knn_impl, tiled_distance_tile_cells,
     KNN_METHOD_AUTO, KNN_METHOD_TILED,
@@ -41,8 +40,9 @@ def knn_device_count(dplan: DevicePlan, rows: Int, method: Int) raises -> Int:
     if count < 1 or count > 64:
         raise Error("neighbors device count must be in 1..64")
     if count > 1:
-        if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            raise Error("parallel native neighbors require IDENTICAL mode")
+        # fast-refusals (2026-12-07): the refusal outside IDENTICAL is gone.
+        # Each owner runs `brute_force_knn_impl`, the one-device search of its
+        # mode, on its own query rows; a row's answer is its own in both modes.
         if method != KNN_METHOD_AUTO and method != KNN_METHOD_TILED:
             raise Error("parallel native neighbors require the pinned tiled arm")
         comptime if STEP_PHASE_TIMERS:
