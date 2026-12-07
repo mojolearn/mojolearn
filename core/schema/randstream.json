@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "RandomStream",
+      "conformance_verify": {"call": {"method": "random", "keywords": {"size": 8}}},
       "kind": 0,
       "role": "spec",
       "python": "bindings/mojolearn/randstreams.py",
@@ -133,6 +134,7 @@
     },
     {
       "name": "Sobol",
+      "conformance_verify": {"construct": {"d": 2, "seed": 0}, "call": {"method": "random", "keywords": {"n": 8}}},
       "kind": 1,
       "role": "spec",
       "python": "bindings/mojolearn/randstreams.py",
@@ -181,6 +183,7 @@
     },
     {
       "name": "Halton",
+      "conformance_verify": {"construct": {"d": 2, "seed": 0}, "call": {"method": "random", "keywords": {"n": 8}}},
       "kind": 2,
       "role": "spec",
       "python": "bindings/mojolearn/randstreams.py",

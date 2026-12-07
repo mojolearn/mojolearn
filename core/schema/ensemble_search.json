@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "GridSearchCV",
+      "conformance_verify": {"make": [{"estimator": "Ridge"}], "construct": {"cv": 3}, "refs": {"estimator": 0}, "grid": [{"key": "alpha", "values": [0.1, 1.0, 10.0]}], "call": {"method": "predict"}},
       "kind": 10,
       "role": "regressor",
       "python": "bindings/mojolearn/model_selection.py",
@@ -227,6 +228,7 @@
     },
     {
       "name": "RandomizedSearchCV",
+      "conformance_verify": {"make": [{"estimator": "Ridge"}], "construct": {"n_iter": 2, "cv": 3, "random_state": 0}, "refs": {"estimator": 0}, "grid": [{"key": "alpha", "values": [0.1, 1.0, 10.0]}], "call": {"method": "predict"}},
       "kind": 10,
       "role": "regressor",
       "python": "bindings/mojolearn/model_selection.py",

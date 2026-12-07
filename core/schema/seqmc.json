@@ -288,6 +288,7 @@
     },
     {
       "name": "ParticleFilter",
+      "conformance_verify": {"make": [{"estimator": "LinearGauss"}], "construct": {"N": 32, "random_state": 0}, "refs": {"model": 0}, "fixture": "one_feature"},
       "kind": 2,
       "role": "spec",
       "python": "bindings/mojolearn/_seqmc_pf.py",
@@ -361,6 +362,7 @@
     },
     {
       "name": "LinearGauss",
+      "conformance_verify": {"make": [{"construct": {"sigmaX": 0.5, "rho": 0.8}}], "estimator": "ParticleFilter", "construct": {"N": 32, "random_state": 1}, "refs": {"model": 0}, "fixture": "one_feature"},
       "kind": 3,
       "role": "spec",
       "python": "bindings/mojolearn/_seqmc_pf.py",
@@ -388,6 +390,7 @@
     },
     {
       "name": "MVLinearGauss",
+      "conformance_verify": {"make": [{"construct": {"F": [[0.9, 0.0], [0.0, 0.5]], "G": [[1.0, 1.0]], "covX": [[0.5, 0.0], [0.0, 0.5]], "covY": [[0.25]]}}], "estimator": "ParticleFilter", "construct": {"N": 32, "random_state": 0}, "refs": {"model": 0}, "fixture": "one_feature"},
       "kind": 4,
       "role": "spec",
       "python": "bindings/mojolearn/_seqmc_pf.py",
@@ -421,6 +424,7 @@
     },
     {
       "name": "StochVol",
+      "conformance_verify": {"make": [{}], "estimator": "ParticleFilter", "construct": {"N": 32, "random_state": 0}, "refs": {"model": 0}, "fixture": "one_feature"},
       "kind": 5,
       "role": "spec",
       "python": "bindings/mojolearn/_seqmc_pf.py",
@@ -445,6 +449,7 @@
     },
     {
       "name": "BearingsOnly",
+      "conformance_verify": {"make": [{}], "estimator": "ParticleFilter", "construct": {"N": 32, "random_state": 0}, "refs": {"model": 0}, "fixture": "one_feature"},
       "kind": 6,
       "role": "spec",
       "python": "bindings/mojolearn/_seqmc_pf.py",
@@ -480,6 +485,7 @@
     },
     {
       "name": "UserStateSpace",
+      "conformance_verify": {"none": "Its transition and observation are saved mojolearn.ops program files named by path, and the core verify carries no program file to name."},
       "kind": 7,
       "role": "spec",
       "python": "bindings/mojolearn/_seqmc_pf.py",

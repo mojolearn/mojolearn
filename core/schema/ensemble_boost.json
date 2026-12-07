@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "BaggingClassifier",
+      "conformance_verify": {"make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 2}}], "construct": {"n_estimators": 3, "random_state": 0}, "refs": {"estimator": 0}, "call": {"method": "predict_proba"}},
       "kind": 6,
       "role": "classifier",
       "python": "bindings/mojolearn/_trees_bagging.py",
@@ -94,6 +95,7 @@
     },
     {
       "name": "BaggingRegressor",
+      "conformance_verify": {"make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 2}}], "construct": {"n_estimators": 3, "random_state": 0}, "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 7,
       "role": "regressor",
       "python": "bindings/mojolearn/_trees_bagging.py",
@@ -179,6 +181,7 @@
     },
     {
       "name": "AdaBoostClassifier",
+      "conformance_verify": {"make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 1}}], "construct": {"n_estimators": 3, "random_state": 0}, "refs": {"estimator": 0}, "call": {"method": "predict_proba"}},
       "kind": 8,
       "role": "classifier",
       "python": "bindings/mojolearn/_trees_adaboost.py",
@@ -261,6 +264,7 @@
     },
     {
       "name": "AdaBoostRegressor",
+      "conformance_verify": {"make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 2}}], "construct": {"n_estimators": 3, "random_state": 0}, "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 9,
       "role": "regressor",
       "python": "bindings/mojolearn/_trees_adaboost.py",

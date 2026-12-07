@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "KFold",
+      "conformance_verify": {"call": {"method": "split"}},
       "kind": 1,
       "init_from": "_KFoldBase",
       "role": "splitter",
@@ -43,6 +44,7 @@
     },
     {
       "name": "StratifiedKFold",
+      "conformance_verify": {"fixture": "class_y", "call": {"method": "split", "input": "xy"}},
       "kind": 2,
       "init_from": "_KFoldBase",
       "role": "splitter",
@@ -80,6 +82,7 @@
     },
     {
       "name": "GroupKFold",
+      "conformance_verify": {"call": {"method": "split", "keywords": {"groups": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]}}},
       "kind": 3,
       "init_from": "_KFoldBase",
       "role": "splitter",
@@ -116,6 +119,7 @@
     },
     {
       "name": "StratifiedGroupKFold",
+      "conformance_verify": {"fixture": "class_y", "construct": {"n_splits": 3}, "call": {"method": "split", "input": "xy", "keywords": {"groups": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]}}},
       "kind": 4,
       "init_from": "_KFoldBase",
       "role": "splitter",
@@ -152,6 +156,7 @@
     },
     {
       "name": "TimeSeriesSplit",
+      "conformance_verify": {"construct": {"n_splits": 3}, "call": {"method": "split"}},
       "kind": 5,
       "role": "splitter",
       "python": "bindings/mojolearn/model_selection.py",
@@ -185,6 +190,7 @@
     },
     {
       "name": "LeaveOneOut",
+      "conformance_verify": {"call": {"method": "split"}},
       "kind": 6,
       "role": "splitter",
       "python": "bindings/mojolearn/model_selection.py",
@@ -215,6 +221,7 @@
     },
     {
       "name": "LeavePOut",
+      "conformance_verify": {"call": {"method": "split"}},
       "kind": 7,
       "role": "splitter",
       "python": "bindings/mojolearn/model_selection.py",
@@ -247,6 +254,7 @@
     },
     {
       "name": "LeaveOneGroupOut",
+      "conformance_verify": {"call": {"method": "split", "keywords": {"groups": [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3]}}},
       "kind": 8,
       "role": "splitter",
       "python": "bindings/mojolearn/model_selection.py",
@@ -276,6 +284,7 @@
     },
     {
       "name": "LeavePGroupsOut",
+      "conformance_verify": {"call": {"method": "split", "keywords": {"groups": [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3]}}},
       "kind": 9,
       "role": "splitter",
       "python": "bindings/mojolearn/model_selection.py",
@@ -307,6 +316,7 @@
     },
     {
       "name": "PredefinedSplit",
+      "conformance_verify": {"call": {"method": "split"}},
       "kind": 10,
       "role": "splitter",
       "python": "bindings/mojolearn/model_selection.py",
@@ -338,6 +348,7 @@
     },
     {
       "name": "ShuffleSplit",
+      "conformance_verify": {"construct": {"n_splits": 3, "random_state": 0}, "call": {"method": "split"}},
       "kind": 11,
       "role": "splitter",
       "python": "bindings/mojolearn/model_selection.py",
@@ -371,6 +382,7 @@
     },
     {
       "name": "GroupShuffleSplit",
+      "conformance_verify": {"construct": {"n_splits": 3, "random_state": 0}, "call": {"method": "split", "keywords": {"groups": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]}}},
       "kind": 12,
       "init_from": "ShuffleSplit",
       "role": "splitter",
@@ -405,6 +417,7 @@
     },
     {
       "name": "StratifiedShuffleSplit",
+      "conformance_verify": {"fixture": "class_y", "construct": {"n_splits": 3, "random_state": 0}, "call": {"method": "split", "input": "xy"}},
       "kind": 13,
       "init_from": "ShuffleSplit",
       "role": "splitter",
@@ -440,6 +453,7 @@
     },
     {
       "name": "RepeatedKFold",
+      "conformance_verify": {"construct": {"n_splits": 3, "n_repeats": 2, "random_state": 0}, "call": {"method": "split"}},
       "kind": 14,
       "role": "splitter",
       "python": "bindings/mojolearn/model_selection.py",
@@ -472,6 +486,7 @@
     },
     {
       "name": "RepeatedStratifiedKFold",
+      "conformance_verify": {"fixture": "class_y", "construct": {"n_splits": 3, "n_repeats": 2, "random_state": 0}, "call": {"method": "split", "input": "xy"}},
       "kind": 15,
       "role": "splitter",
       "python": "bindings/mojolearn/model_selection.py",
@@ -504,6 +519,7 @@
     },
     {
       "name": "ParameterGrid",
+      "conformance_verify": {"grid": [{"key": "alpha", "values": [0.1, 1.0, 10.0]}, {"key": "max_iter", "values": [10, 20]}], "call": {"method": "__iter__"}},
       "kind": 20,
       "role": "spec",
       "python": "bindings/mojolearn/model_selection.py",
@@ -532,6 +548,7 @@
     },
     {
       "name": "ParameterSampler",
+      "conformance_verify": {"grid": [{"key": "alpha", "values": [0.1, 1.0, 10.0]}, {"key": "max_iter", "values": [10, 20]}], "call": {"method": "__iter__"}},
       "kind": 21,
       "role": "spec",
       "python": "bindings/mojolearn/model_selection.py",
@@ -557,6 +574,7 @@
     },
     {
       "name": "PermutationMethod",
+      "conformance_verify": {"none": "A test configuration with no method or attribute of its own, read only through the stats functions' method= keyword, which no function conformance case can pass as an estimator handle, so it has nothing of its own to digest."},
       "kind": 22,
       "role": "spec",
       "python": "bindings/mojolearn/_stats.py",
@@ -575,6 +593,7 @@
     },
     {
       "name": "MonteCarloMethod",
+      "conformance_verify": {"none": "A test configuration with no method or attribute of its own, read only through the stats functions' method= keyword, which no function conformance case can pass as an estimator handle, so it has nothing of its own to digest."},
       "kind": 23,
       "role": "spec",
       "python": "bindings/mojolearn/_stats.py",

@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "GaussianCopula",
+      "conformance_verify": {"fixture": "two_features", "call": {"method": "fit_corr_param"}},
       "kind": 0,
       "role": "spec",
       "python": "bindings/mojolearn/mcrisk.py",
@@ -52,6 +53,7 @@
     },
     {
       "name": "StudentTCopula",
+      "conformance_verify": {"fixture": "two_features", "call": {"method": "fit_corr_param"}},
       "kind": 1,
       "role": "spec",
       "python": "bindings/mojolearn/mcrisk.py",
@@ -97,6 +99,7 @@
     },
     {
       "name": "ClaytonCopula",
+      "conformance_verify": {"fixture": "two_features", "call": {"method": "fit_corr_param"}},
       "kind": 2,
       "role": "spec",
       "python": "bindings/mojolearn/mcrisk.py",
@@ -148,6 +151,7 @@
     },
     {
       "name": "GumbelCopula",
+      "conformance_verify": {"fixture": "two_features", "call": {"method": "fit_corr_param"}},
       "kind": 3,
       "role": "spec",
       "python": "bindings/mojolearn/mcrisk.py",
@@ -199,6 +203,7 @@
     },
     {
       "name": "FrankCopula",
+      "conformance_verify": {"fixture": "two_features", "call": {"method": "fit_corr_param"}},
       "kind": 4,
       "role": "spec",
       "python": "bindings/mojolearn/mcrisk.py",

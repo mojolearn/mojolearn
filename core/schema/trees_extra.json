@@ -312,6 +312,7 @@
     },
     {
       "name": "HostForest",
+      "conformance_verify": {"none": "The C path does not make it by name yet (c_pending: an import constructor of a saved forest archive), so there is no state to fit or digest."},
       "kind": 2,
       "role": "regressor",
       "python": "bindings/mojolearn/_forest_host.py",
@@ -344,6 +345,7 @@
     },
     {
       "name": "ImportedTreeModel",
+      "conformance_verify": {"none": "The C path does not make it by name yet (c_pending: an import constructor from model text), so there is no state to fit or digest."},
       "kind": 5,
       "role": "regressor",
       "python": "bindings/mojolearn/_trees_import.py",

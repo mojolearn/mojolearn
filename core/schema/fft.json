@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "RealSHT",
+      "conformance_verify": {"fixture": "fields", "construct": {"nlat": 3, "nlon": 4}, "call": {"method": "__call__"}},
       "kind": 0,
       "role": "spec",
       "python": "bindings/mojolearn/fft.py",
@@ -44,6 +45,7 @@
     },
     {
       "name": "InverseRealSHT",
+      "conformance_verify": {"fixture": "fields", "construct": {"nlat": 3, "nlon": 2}, "call": {"method": "__call__", "keywords": {"pairs": true}}},
       "kind": 1,
       "role": "spec",
       "python": "bindings/mojolearn/fft.py",
@@ -82,6 +84,7 @@
     },
     {
       "name": "RealVectorSHT",
+      "conformance_verify": {"fixture": "fields", "construct": {"nlat": 3, "nlon": 2}, "call": {"method": "__call__"}},
       "kind": 2,
       "role": "spec",
       "python": "bindings/mojolearn/fft.py",
@@ -120,6 +123,7 @@
     },
     {
       "name": "InverseRealVectorSHT",
+      "conformance_verify": {"fixture": "fields", "construct": {"nlat": 3, "nlon": 4, "mmax": 1}, "call": {"method": "__call__", "keywords": {"pairs": true}}},
       "kind": 3,
       "role": "spec",
       "python": "bindings/mojolearn/fft.py",

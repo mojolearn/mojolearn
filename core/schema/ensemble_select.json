@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "RFE",
+      "conformance_verify": {"make": [{"estimator": "LinearRegression"}], "construct": {"n_features_to_select": 2}, "refs": {"estimator": 0}, "call": {"method": "predict"}},
       "kind": 14,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",
@@ -87,6 +88,7 @@
     },
     {
       "name": "IterativeImputer",
+      "conformance_verify": {"make": [{"estimator": "Ridge"}], "construct": {"max_iter": 3, "random_state": 0}, "refs": {"estimator": 0}},
       "kind": 16,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",
