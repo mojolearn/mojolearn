@@ -103,7 +103,10 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.entry_table import EntryRef
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
-from core.native_json_value import json_escape_into
+from core.native_json_value import (
+    json_escape_into, JsonDoc, json_parse, json_kind, json_count, json_item, json_string, json_number_int,
+    json_number_equals, JSON_ARRAY, JSON_STRING, JSON_NUMBER,
+)
 from core.native_posix_transport_run import posix_close
 from core.native_transport_run import transport_receive_into
 from core.transport_header import (
@@ -993,6 +996,39 @@ def _trainer_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
     return slot^
 
 
+def _worker_address_pair(mut s: CrossWorkerState, address: String) raises:
+    """Worker `address` as the JSON text of Python's (host, port) pair, `["host", port]` (lane parity-par): exactly
+    two items, a text host and a whole port in [1, 65535], refused in the door's words (`cross_vendor_worker_init`
+    :1009-1015: cv_sequence, cv_text("worker host"), cv_int("worker port")). Once per construction."""
+    var raw = List[UInt8](capacity=address.byte_length())
+    var view = address.as_bytes()
+    for i in range(len(view)):  # small-loop(the bytes of one address, once per construction)
+        raw.append(view[i])
+    var doc = JsonDoc()
+    var root = -1
+    try:
+        root = json_parse(doc, raw)
+    except:
+        raise Error("ValueError: address requires list, tuple or range; Python iteration hooks are not accepted")
+    if json_kind(doc, root) != JSON_ARRAY:
+        raise Error("ValueError: address requires list, tuple or range; Python iteration hooks are not accepted")
+    if json_count(doc, root) != 2:
+        raise Error("ValueError: worker address requires host and port in [1,65535]")
+    var host_node = json_item(doc, root, 0)
+    var port_node = json_item(doc, root, 1)
+    if json_kind(doc, host_node) != JSON_STRING:
+        raise Error("ValueError: worker host requires str; Python string hooks are not accepted")
+    if json_kind(doc, port_node) != JSON_NUMBER:
+        raise Error("ValueError: worker port requires a native int; Python conversion hooks are not accepted")
+    var port = json_number_int(doc, port_node)
+    if not json_number_equals(doc, port_node, port):
+        raise Error("ValueError: worker port requires a native int; Python conversion hooks are not accepted")
+    if port < 1 or port > 65535:
+        raise Error("ValueError: worker address requires host and port in [1,65535]")
+    s.host = json_string(doc, host_node)
+    s.port = port
+
+
 def _worker_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
     """Worker(state, *, shards, batches, address, name, device, trainer, connect_timeout, timeout, chained,
     lr_for_step, on_commit, log_path, checkpoint_dir, checkpoint_steps, expected_commits, retain_gradients,
@@ -1026,29 +1062,34 @@ def _worker_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
             s.shards[at - 1] = s.shards[at]
             s.shards[at] = moved
             at -= 1
-    # address: the C form of the (host, port) pair is the text "host:port" (the last colon splits it)
+    # address: the C form of the (host, port) pair is the text "host:port" (the last colon splits it), or the pair's
+    # JSON text ["host", port] (lane parity-par: the Python adapter json-encodes the old (host, port) tuple once,
+    # schema "json_text"; the door's `cv_sequence` / `cv_text` / `cv_int` checks, :1009-1015). Once per construction.
     var address = tail.text(w.int_word(WK_W_ADDRESS, -1))
-    var colon = -1
     var address_view = address.as_bytes()
-    for i in range(len(address_view)):  # small-loop(the bytes of one address)
-        if Int(address_view[i]) == 58:
-            colon = i
-    if colon < 0:
-        raise Error("ValueError: worker address requires host and port in [1,65535]")
-    s.host = String(address[byte=0:colon])
-    var port_text = String(address[byte=colon + 1:])
-    var port = 0
-    var digits = port_text.as_bytes()
-    if len(digits) == 0 or len(digits) > 5:
-        raise Error("ValueError: worker address requires host and port in [1,65535]")
-    for i in range(len(digits)):  # small-loop(the digits of one port)
-        var d = Int(digits[i])
-        if d < 48 or d > 57:
-            raise Error("ValueError: worker port requires a native int; Python conversion hooks are not accepted")
-        port = port * 10 + (d - 48)
-    if port < 1 or port > 65535:
-        raise Error("ValueError: worker address requires host and port in [1,65535]")
-    s.port = port
+    if len(address_view) > 0 and Int(address_view[0]) == 91:  # '[': the pair's JSON text
+        _worker_address_pair(s, address)
+    else:
+        var colon = -1
+        for i in range(len(address_view)):  # small-loop(the bytes of one address)
+            if Int(address_view[i]) == 58:
+                colon = i
+        if colon < 0:
+            raise Error("ValueError: worker address requires host and port in [1,65535]")
+        s.host = String(address[byte=0:colon])
+        var port_text = String(address[byte=colon + 1:])
+        var port = 0
+        var digits = port_text.as_bytes()
+        if len(digits) == 0 or len(digits) > 5:
+            raise Error("ValueError: worker address requires host and port in [1,65535]")
+        for i in range(len(digits)):  # small-loop(the digits of one port)
+            var d = Int(digits[i])
+            if d < 48 or d > 57:
+                raise Error("ValueError: worker port requires a native int; Python conversion hooks are not accepted")
+            port = port * 10 + (d - 48)
+        if port < 1 or port > 65535:
+            raise Error("ValueError: worker address requires host and port in [1,65535]")
+        s.port = port
     var name_bytes = w.int_word(WK_W_NAME, -1)
     var name = tail.text(name_bytes)
     s.connect_timeout = w.word(WK_W_CONNECT_TIMEOUT, 600.0)
