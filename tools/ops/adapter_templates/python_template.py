@@ -1261,13 +1261,15 @@ def block_signature(e, m):
     kw = m.get("params", [])
     args, positional, kwonly = ["self"], [], []
     seen_default = False
+    pending = []
 
     def add(text, required):
-        nonlocal seen_default
-        if required and seen_default:
-            raise Refused("its required argument %s follows an optional one" % text.split("=")[0])
-        seen_default = seen_default or not required
-        positional.append(text)
+        # (the positional arguments are collected, then ordered: python_positional naming an array is the whole order)
+        pending.append((text.split("=", 1)[0], text, required))
+    # parity-nn W-NN10 (lane parity): a param with "form_of": A is the C form of Python's ONE argument A as a session
+    # tensor (an int id or a list of ids): no argument of its own; Python's A goes to the param when it is a tensor
+    # id, else to the array (Session.embedding(table, ids), take(x, indices))
+    form_of = {p["form_of"]: k for k, p in enumerate(kw) if p.get("form_of")}
     if m.get("arrays_named"):
         if not any(q.get("python_dict_flatten") for q in kw):
             add(dict_argument(m), True)
@@ -1295,7 +1297,8 @@ def block_signature(e, m):
                 array_exprs.append(a["name"])
                 continue
             add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
-            array_exprs.append(a["name"])
+            array_exprs.append(a["name"] if a["name"] not in form_of
+                               else "(None if _is_tensor_id(%s) else %s)" % (a["name"], a["name"]))
     forced = set(m.get("python_required") or ())
     # parity-nn W-NN13 (lane parity, manifest "python_block_keywords"): Python keyword-only arguments whose arrays are
     # appended to the block after its variadic list ("list": a list of arrays, None none), in this order; a param named
@@ -1317,8 +1320,11 @@ def block_signature(e, m):
             extras.append("*(() if %s is None else %s)" % (n, n if item.get("list") else "(%s,)" % n))
         array_exprs[-1] = "[*%s, %s]" % (array_exprs[-1], ", ".join(extras))
     for k, p in enumerate(kw):
+        if p.get("form_of") in {a["name"] for a in arrays} and not m.get("arrays_named"):
+            # (W-NN10: Python's argument, when it is a session tensor)
+            derived[p["name"]] = "(%s if _is_tensor_id(%s) else _D%s[%d])" % (p["form_of"], p["form_of"], slot, k)
         if p["name"] in derived:
-            continue  # (W-NN13: derived from its block keyword)
+            continue  # (W-NN13: derived from its block keyword; W-NN10: from Python's argument)
         required = bool(p.get("required")) or p["name"] in forced
         text = p["name"] if required else "%s=_D%s[%d]" % (p["name"], slot, k)
         if p.get("keyword_only") and is_admit(m):
@@ -1333,6 +1339,28 @@ def block_signature(e, m):
                      and a["name"] not in set(m.get("python_positional") or ())), None)
     for item in block_kw:
         kwonly.append(item["name"] if item.get("required") else "%s=None" % item["name"])
+    # the positional order: python_positional when it names a declared array (W-NN10: Session.embedding(table, ids,
+    # padding_idx)), the params it leaves out keyword-only; else arrays then params, as collected
+    listed_order = list(m.get("python_positional") or ())
+    array_names = {a["name"] for a in arrays if not a.get("held")}
+    if not m.get("arrays_named") and any(n in array_names for n in listed_order):
+        by = {n: (t, r) for n, t, r in pending}
+        ordered = [(n,) + by[n] for n in listed_order if n in by]
+        moved = []
+        for n, t, r in pending:
+            if n in listed_order:
+                continue
+            if n in array_names:
+                ordered.append((n, t, r))  # an array Python does not list stays positional, after
+            else:
+                moved.append(t)
+        kwonly = moved + kwonly
+        pending = ordered
+    for _n, text, required in pending:
+        if required and seen_default:
+            raise Refused("its required argument %s follows an optional one" % text.split("=")[0])
+        seen_default = seen_default or not required
+        positional.append(text)
     args += positional
     if variadic is not None and not m.get("arrays_named"):
         args.append("*%s" % variadic["name"])
