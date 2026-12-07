@@ -169,7 +169,8 @@
         {"name": "mean_", "block": "FAMILY+2", "shape": "[k]", "dtype": "F32", "doc": "The mean of the training epochs' band power per component."},
         {"name": "std_", "block": "FAMILY+3", "shape": "[k]", "dtype": "F32", "doc": "The standard deviation of the training epochs' band power per component."},
         {"name": "eigenvalues_", "block": "FAMILY+4", "shape": "[r]", "dtype": "F32", "doc": "The generalized eigenvalues of the filters (the covariance of each filter's power with the target), in their order. A Mojolearn addition."}
-      ]
+      ],
+      "conformance_fit": {"form": "epochs"}
     },
     {
       "name": "Xdawn",

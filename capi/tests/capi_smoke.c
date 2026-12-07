@@ -1269,6 +1269,13 @@ static case_fit case_fit_of(const mojolearn_conformance_case *k) {
     }
 #endif
     c.x_flags = (inputs & MOJOLEARN_INPUT_X3) ? MOJOLEARN_X_STEPS(f->cols) : 0;
+#ifdef MOJOLEARN_CONFORMANCE_FIT_EPOCHS
+    /* lane SFIX-BIO: an epochs x channels x times fit that takes each epoch's covariance (SPoC) reads the fixture as
+       n epochs of ONE channel x cols samples: the generic n x cols x 1 gives every epoch one sample, whose
+       n / (n - 1) unbiasing MNE divides by zero (the core refused it as B not positive definite) */
+    if (k->fit_form == MOJOLEARN_CONFORMANCE_FIT_EPOCHS && (inputs & MOJOLEARN_INPUT_X3))
+        c.x_flags = MOJOLEARN_X_STEPS(1);
+#endif
     return c;
 }
 

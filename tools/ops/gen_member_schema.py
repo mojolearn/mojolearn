@@ -304,7 +304,8 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   "conformance_construct",
                   # lane SFIX-CORE (audit-p3-n-surv SN-CONF, audit-p3-n-autoarima C): THE ESTIMATOR'S CONFORMANCE
                   # FIT, one mechanism for "the generic fit needs something the fixture alone does not give":
-                  # "conformance_fit": {"keywords": {name: value}, "form": "y_column" | "y_pairs"} (both optional)
+                  # "conformance_fit": {"keywords": {name: value}, "form": "y_column" | "y_pairs" | "epochs"} (both
+                  # optional)
                   # and "conformance_before_fit": "<method>" (an X-less, keyword-free PARTIAL_FIT run first)
                   "conformance_fit", "conformance_before_fit",
                   # (spec C45's "digest" key is gone: lane M-DIGEST made the core's one digest rule; its owed deletion,
@@ -4324,9 +4325,10 @@ def check_conformance_construct(e, where):
 
 #: lane SFIX-CORE: the fit forms an estimator may name in conformance_fit "form" (audit-p3-n-surv SN-CONF): "y_column"
 #: no X, y the fixture's float y as rows x 1 (one value per subject: KaplanMeierFitter); "y_pairs" X and y rows x 2
-#: float32 (the fixture's code, its y) (RandomSurvivalForest's (event, time)). Every other form is read from the fit
-#: method's inputs (`fit_cases`).
-CONFORMANCE_FIT_FORMS = ("y_column", "y_pairs")
+#: float32 (the fixture's code, its y) (RandomSurvivalForest's (event, time)); lane SFIX-BIO: "epochs" the fixture's X
+#: of rank 3 as n epochs of one channel x cols times (SPoC: a covariance per epoch needs two or more samples).
+#: Every other form is read from the fit method's inputs (`fit_cases`).
+CONFORMANCE_FIT_FORMS = ("y_column", "y_pairs", "epochs")
 
 
 def _fit_method(e):
@@ -4349,6 +4351,10 @@ def check_conformance_fit(e, where):
         return
     if "form" in cf and cf["form"] not in CONFORMANCE_FIT_FORMS:
         problem(w, "form %r is not one of %s" % (cf["form"], " | ".join(CONFORMANCE_FIT_FORMS)))
+    if cf.get("form") == "epochs":
+        fit_x = [s for s in ((_fit_method(e) or {}).get("inputs") or []) if isinstance(s, str) and s.startswith("X:")]
+        if not fit_x or fit_x[0].split("[", 1)[-1].count(",") != 2:
+            problem(w, "form 'epochs' reads X of rank 3; %s.fit takes no rank-3 X" % e.get("name"))
     keywords = cf.get("keywords", {})
     if not isinstance(keywords, dict) or ("keywords" in cf and not keywords):
         problem(w, "keywords is a nonempty {name: value}")
@@ -4539,7 +4545,12 @@ FIT_FORMS = {"xy": 0, "y_only": 1, "label_counts": 2,
              # lane SFIX-CORE (audit-p3-n-surv SN-CONF), named by an estimator's conformance_fit "form" only:
              # "y_column" no X, y the fixture's float y rows x 1; "y_pairs" the fixture's X, y rows x 2 float32
              # (each row's class code, its float y)
-             "y_column": 3, "y_pairs": 4}
+             "y_column": 3, "y_pairs": 4,
+             # lane SFIX-BIO: "epochs" the fixture's X of rank 3 read as n epochs of ONE channel x cols time samples
+             # (MOJOLEARN_X_STEPS(1); the generic X3 form is n x cols x 1). An epochs x channels x times estimator
+             # whose fit takes a covariance of each epoch (SPoC: MNE's n / (n - 1) of an epoch's samples) needs
+             # two or more samples an epoch; with one, MNE's fit divides by zero
+             "epochs": 5}
 
 
 def fit_cases(e):
