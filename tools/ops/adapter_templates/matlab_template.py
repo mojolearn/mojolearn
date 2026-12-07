@@ -732,12 +732,19 @@ def constant_file(c):
 # ---- the conformance cases (tests/conformance_generated.m, tests/function_conformance_generated.m)
 
 
+def m_shaped(literal, shape):
+    """`literal` with its rank stated (mojolearn.Model.shaped: the gateway reads a shaped value as a list of that
+    shape whatever MATLAB's own size says)."""
+    return "mojolearn.Model.shaped(%s, [%s])" % (literal, ", ".join("%d" % n for n in shape))
+
+
 def stated_m(kind, value, cols=None):
     """A stated conformance value (offer.stated_value: read as its kind first) as the MATLAB value the gateway sorts
     into that kind: (literal, None) or (None, reason). An int is an int64 (an exact INT whatever the parameter's type),
     a float a double, a bool true / false, a str a char row, None [], a tuple a row of doubles, texts a cell row,
-    integers an int64 row, an array a matrix by rows or a row; a tuple, integers or array of one element is one number
-    in MATLAB, so such a case is LEFT."""
+    integers an int64 row, an array a matrix by rows or a row. MATLAB holds [5] and 5 alike and a 1 x n matrix as a row
+    vector: a tuple, integers or array of one element, and a matrix of one row or one column, are written with their
+    rank stated (mojolearn.Model.shaped), so the case's value reaches the core in the case's rank."""
     v, why = offer.stated_value(kind, value)
     if why:
         return None, why
@@ -754,27 +761,23 @@ def stated_m(kind, value, cols=None):
     if kind == "texts":
         return m_cellstr(v), None
     if kind == "numbers":
-        if len(v) == 1:
-            return None, "MATLAB cannot pass a tuple of one number (one number is a scalar)"
-        return m_doubles(v), None
+        return (m_shaped(m_doubles(v), [1]) if len(v) == 1 else m_doubles(v)), None
     if kind == "integers":
-        if len(v) == 1:
-            return None, "MATLAB cannot pass a list of one integer (one integer is a scalar)"
-        return m_int64s(v), None
+        return (m_shaped(m_int64s(v), [1]) if len(v) == 1 else m_int64s(v)), None
     if kind == "array":
         if v and all(isinstance(row, list) for row in v):
             width = len(v[0])
             if not all(len(row) == width and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in row)
                        for row in v):
                 return None, "an array value that is no matrix of numbers"
-            if len(v) * width == 1:
-                return None, "MATLAB cannot pass an array of one element (a scalar)"
-            return "[%s]" % "; ".join(", ".join(m_double(x) for x in row) for row in v), None
+            literal = "[%s]" % "; ".join(", ".join(m_double(x) for x in row) for row in v)
+            if len(v) == 1 or width == 1:
+                # (MATLAB reads a matrix of one row or one column as a vector: the matrix's rank stated)
+                return m_shaped(literal, [len(v), width]), None
+            return literal, None
         if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
             return None, "an array value that is no vector of numbers"
-        if len(v) == 1:
-            return None, "MATLAB cannot pass an array of one element (a scalar)"
-        return m_doubles(v), None
+        return (m_shaped(m_doubles(v), [1]) if len(v) == 1 else m_doubles(v)), None
     return None, "a value of kind %r, which this adapter's case form does not have" % (kind,)
 
 
@@ -919,7 +922,8 @@ def case_value_m(v):
     if why:
         return None, "the value %s: %s" % (v.get("key"), why)
     if kind == "numbers":
-        return m_doubles(raw, exact=True), None
+        exact = m_doubles(raw, exact=True)
+        return (m_shaped(exact, [1]) if len(raw) == 1 else exact), None
     return shown, None
 
 

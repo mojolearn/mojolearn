@@ -158,7 +158,12 @@ def test_stated_values_keep_their_kind():
     assert mt.stated_m("float", 0.5) == ("0.5", None)
     assert mt.stated_m("float", "inf") == ("Inf", None)
     assert mt.stated_m("None", "") == ("[]", None)
-    assert mt.stated_m("integers", [5])[0] is None
+    # MATLAB holds [5] and 5 alike, a 1 x n matrix as a row vector: the case's rank is stated (Model.shaped), so a
+    # list of one and a one-row matrix reach the core in the case's rank (audit-matlab)
+    assert mt.stated_m("integers", [5]) == ("mojolearn.Model.shaped(int64([5]), [1])", None)
+    assert mt.stated_m("array", [[1, 2, 3]]) == ("mojolearn.Model.shaped([1, 2, 3], [1, 3])", None)
+    assert mt.stated_m("array", [[1, 2], [3, 4]]) == ("[1, 2; 3, 4]", None)
+    assert mt.stated_m("array", [1, 2]) == ("[1, 2]", None)
 
 
 def test_wrap_never_splits_a_quoted_text():
@@ -185,7 +190,7 @@ def test_conformance_case_values():
     assert "e.construct = {'n', int64(2)};" in text
     assert "e.value = -1.5;" in text and "e.fit_form = 'y_only';" in text
     assert "'Est2', 'own_smoke'" in text
-    assert "MATLAB cannot pass a tuple of one number" in text
+    assert "e.construct = {'r', mojolearn.Model.shaped([1], [1])};" in text
     assert "c.fixtures.shared = struct('rows', 2, 'cols', 1, 'x', [0, 1]" in text
 
 

@@ -509,8 +509,10 @@ classdef Model < handle
             vtypes = mojolearn.Model.types_of(vkeys, spec.param_names, spec.param_types);
             vvals = cellfun(@(v) mojolearn.Model.core_value(v), vvals, 'UniformOutput', false);
             [onames, outs, nt, nc] = mojolearn_mex('function_call', id, vkeys, vvals, vtypes, akeys, arrays, ranks);
-            mojolearn.Model.warn(nt, nc);
+            % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
+            % nothing owns; audit-matlab)
             outs = cellfun(@(v) mojolearn.Model.adopt_field(v), outs, 'UniformOutput', false);
+            mojolearn.Model.warn(nt, nc);
         end
     end
 
@@ -1100,6 +1102,7 @@ classdef Model < handle
             if (core(4) == c.outputs.result || strcmp(mi.call, 'result')) && core(1) == mojolearn.Model.OP_FIT
                 [~, ~, fn, fv, nt, nc] = mojolearn_mex('call_named', h, obj.Family, core(1), core(2), X, y, yrole, ...
                                                        w, kk, kv, kt, 0, [], [], 1);
+                fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);  % (states first)
                 mojolearn.Model.warn(nt, nc);
                 out = mojolearn.Model.result_value(fn, fv, mi, max(nargout, 1));
             else
@@ -1211,6 +1214,9 @@ classdef Model < handle
             end
             [outs, value, fn, fv, nt, nc] = mojolearn_mex('call_named', obj.live(), obj.Family, op, flags, X, y, ...
                                                           yrole, w, kk, kv, kt, n_dst, dtypes, ranks, double(result));
+            % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
+            % nothing owns; audit-matlab)
+            fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);
             mojolearn.Model.warn(nt, nc);
             n = max(nargout, 1);
             if names_call
@@ -1252,7 +1258,7 @@ classdef Model < handle
         function v = attribute_models(obj, name, is_list)
             % A HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as models that own their states, or
             % a meta-estimator's RESULT attribute (cv_results_, best_params_) as its fields.
-            [hs, fams, classes] = mojolearn_mex('attribute_states', obj.live(), name);
+            [hs, fams, classes, nt, nc] = mojolearn_mex('attribute_states', obj.live(), name);
             if isstruct(hs)
                 names = hs.ml_fields;
                 values = cellfun(@(v) mojolearn.Model.adopt_field(v), hs.values, 'UniformOutput', false);
@@ -1265,18 +1271,21 @@ classdef Model < handle
                 else
                     v = mojolearn.Model.fields_struct(names, values, false);
                 end
-                return;
-            end
-            n = numel(hs);
-            models = cell(n, 1);
-            for k = 1:n
-                models{k} = mojolearn.Model.adopt(hs(k), fams(k), classes{k}, true);
-            end
-            if n == 1 && ~is_list
-                v = models{1};
             else
-                v = models;
+                n = numel(hs);
+                models = cell(n, 1);
+                for k = 1:n
+                    models{k} = mojolearn.Model.adopt(hs(k), fams(k), classes{k}, true);
+                end
+                if n == 1 && ~is_list
+                    v = models{1};
+                else
+                    v = models;
+                end
             end
+            % the RESULT's warnings, as Python raises them, after every state is adopted (a warning made an error by
+            % the caller then frees them; audit-matlab: they were read and dropped)
+            mojolearn.Model.warn(nt, nc);
         end
 
         function v = compose(obj, spec)
