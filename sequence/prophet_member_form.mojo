@@ -865,7 +865,10 @@ def _outputs(call: _CallP, fitted_batch: Int) raises:
         member_unsupported(String(_CLASS), call[].flags)
     var cols = call[].x.cols if call[].x.cols > 0 else 0
     call[].classes = 0
-    call[].out_cols = call[].x.rows * cols if call[].x.rows > 0 else cols
+    # care-series (Part 2 of sfix-geo's capi `_x_view`): a GIVEN empty t (non-NULL, 0 rows) now keeps its width; it
+    # has 0 time values (out_cols 0, as when the C API dropped its width), never `cols`
+    var empty_given = call[].x.rows <= 0 and call[].x.data != 0
+    call[].out_cols = call[].x.rows * cols if (call[].x.rows > 0 or empty_given) else cols
     call[].dst.rows = fitted_batch if fitted_batch > 0 else 1
     call[].out_dtype = MEMBER_F32
 
