@@ -1,0 +1,15 @@
+bibentry(
+  bibtype = "Misc",
+  header = "To cite Mojolearn in publications use:",
+  title = "Bitwise-Identical Machine Learning Across GPU and CPU Vendors",
+  author = person("Andrew", "Hendel"),
+  year = "2026",
+  publisher = "Zenodo",
+  doi = "10.5281/zenodo.23829034",
+  url = "https://doi.org/10.5281/zenodo.23829034",
+  textVersion = paste(
+    "Andrew Hendel (2026).",
+    "Bitwise-Identical Machine Learning Across GPU and CPU Vendors.",
+    "Zenodo. doi:10.5281/zenodo.23829034"
+  )
+)
