@@ -220,11 +220,11 @@ def python_ragged(m):
 
 
 def aliases(m):
-    """lane parity: {Python's other name of an input: the input} (the manifest's "python_aliases": _PLS.transform's
-    Y for y). Python takes it `Y=None` at its python_positional place; the input's own name wins when both are given
-    (the old door's rule, bindings/pls_native_door.mojo: "y wins over Y"). Python only: other languages have one
-    name."""
-    return dict(m.get("python_aliases") or {})
+    """lane parity: {Python's other name of an input: the input} (the manifest's "python_input_alias", parity-classic
+    W2: _PLS.transform's Y for y). Python takes it `Y=None` at its python_positional place (offer.unused_names lists
+    it, so the signature renders it so and every other adapter skips it); the input's own name wins when both are
+    given (the old door's rule, bindings/pls_native_door.mojo: "y wins over Y")."""
+    return dict(m.get("python_input_alias") or {})
 
 
 def required_names(m):
@@ -1064,11 +1064,6 @@ def method_lines(e, m):
             # lack-a W1: Python takes it and never reads it: `name=None`, nothing passed
             args.append("%s=None" % n)
             continue
-        if n in aliases(m):
-            # lane parity: Python's other name of an input (_PLS's Y for y), `name=None`, read below when the input's
-            # own name is not given
-            args.append("%s=None" % n)
-            continue
         if n in index:
             # a keyword the manifest orders by position (split's `groups`; "python_positional"): positional here,
             # sent as its named value
@@ -1128,7 +1123,8 @@ def method_lines(e, m):
             elif spec[key] == "y":
                 y_arg = "_%s_%s" % (arg, key)
     for alias, target in aliases(m).items():
-        # lane parity (manifest "python_aliases"): the input's own name wins when both are given (the old door's rule)
+        # lane parity (manifest "python_input_alias"): the input's own name wins when both are given (the old door's
+        # rule)
         own = input_python_names(m, target)[0]
         pre.append("        if %s is None:" % own)
         pre.append("            %s = %s" % (own, alias))

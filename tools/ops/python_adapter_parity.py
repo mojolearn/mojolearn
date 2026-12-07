@@ -1077,7 +1077,9 @@ def describe(rows, manifest, source, lanes):
                     # lane wire-gen (lack-a W1): the manifest's "unused" names (arguments Python takes and never reads:
                     # Croston's fit X) are rendered `name=None` by the Python template and accepted as Python accepts
                     # them; the C form leaves them out because nothing reads them (no capability lost)
-                    new_args |= set(m.get("unused") or ())
+                    # (lane parity: through offer.unused_names, which also lists an input's Python alias,
+                    # "python_input_alias": the template renders it `Y=None` in its positional place, as an unused name)
+                    new_args |= set(python_template.offer.unused_names(m))
                     # lane adapt2 (sparse W.5; not leniency: python_template.method_lines renders them keyword-only,
                     # None not given): a fit's declared keyword arrays (UMAP.fit's graph, Agglomerative's connectivity)
                     new_args |= set(python_template.fit_keyword_arrays(m))

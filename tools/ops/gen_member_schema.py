@@ -579,10 +579,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # position (audit-p3-n-mixbayes R2-F, audit-a3-python SN3), a nested dict result built from fields
                # "a__b" (R2-J), the Python result object a method returns (STL's DecomposeResult: its attributes)
                "size_square", "python_name", "python_positional", "nested_result", "result_object",
-               # lane parity: Python's second name of an input ({"Y": "y"}: _PLS.transform(X, y=None, Y=None), Y the
-               # deprecated alias of y; the input's own name wins when both are given, as the old door chose); manifest
-               # only: Python's template takes it `Y=None` at its python_positional place
-               "python_aliases",
+               # parity-classic W2 (lane parity): Python's second name of an optional input ({"Y": "y"}:
+               # _PLS.transform(X, y=None, Y=None), Y the deprecated alias of y; the input's own name wins when both
+               # are given, as the old door chose); manifest only: Python takes it `Y=None` at its python_positional
+               # place, every other adapter skips it as it skips an unused name (offer.unused_names)
+               "python_input_alias",
                # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
                # entry carries its own mark)
                "positions",
@@ -2265,13 +2266,15 @@ def check_method(e, m, where):
     own += [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
     own += list(m.get("python_unused", [])) if isinstance(m.get("python_unused"), list) else []
     # (lane parity: an input's Python alias takes a Python position too: _PLS.transform(X, y=None, Y=None, copy=True))
-    aliases_of = m.get("python_aliases")
-    if "python_aliases" in m:
-        in_names = [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
+    # (parity-classic W2: "python_input_alias" {Y: y}, the name of one of the method's OPTIONAL inputs)
+    aliases_of = m.get("python_input_alias")
+    if "python_input_alias" in m:
+        optional_in = [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str) and str(s).endswith("?")]
+        all_in = [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
         if not isinstance(aliases_of, dict) or not aliases_of or not all(
-                isinstance(k, str) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", k) and v in in_names and k not in in_names
-                for k, v in aliases_of.items()):
-            problem(w, "python_aliases is {<Python's other name>: <one of the method's inputs>}")
+                isinstance(k, str) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", k) and v in optional_in
+                and k not in all_in for k, v in aliases_of.items()):
+            problem(w, "python_input_alias is {<Python's other name>: <one of the method's optional inputs>}")
         else:
             own += list(aliases_of)
     # (lane wire-gen2: lack-b2 W10, nn2a2: a Python argument that is a tuple / dict of the C form's keywords or
@@ -5122,7 +5125,9 @@ def manifest_method(m):
     # the positional order, so the generated fit took no y at all (AutoTheta ... CrostonSBA, ten rows "method
     # arguments: fit(y); forecast(y)"); now the inputs come first, then python_positional: fit(y, X=None),
     # forecast(y, h, X=None, X_future=None, level=None, fitted=False), Python's own order)
-    names_input = any(n in [i["name"] for i in inputs] for n in by_position)
+    # (parity-classic W2: an input's Python alias counts as an input name: PLS transform's whole order X, y, Y, copy)
+    names_input = any(n in [i["name"] for i in inputs] or n in (m.get("python_input_alias") or {})
+                      for n in by_position)
     head = [] if names_input else [n for n in positional_order(m, inputs) if n not in by_position]
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": head + by_position}
@@ -5146,8 +5151,8 @@ def manifest_method(m):
             out["arrays_named"] = True
     if "input_names" in m:
         out["input_names"] = dict(m["input_names"])  # an input's Python keyword name(s) (audit-p3-n-surv G-2)
-    if "python_aliases" in m:
-        out["python_aliases"] = dict(m["python_aliases"])  # lane parity: Python's second name of an input (PLS's Y)
+    if "python_input_alias" in m:
+        out["python_input_alias"] = dict(m["python_input_alias"])  # parity-classic W2: Python's second name of an input
     if by_position:
         out["python_positional"] = by_position
     if "result_object" in m:
