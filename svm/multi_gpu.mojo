@@ -59,7 +59,13 @@ def kernel_matrix_dispatch(
         kernel_op(ctx, kp, output, a, b, m, n, k, norm_a, norm_b, ws)
         return
     var count = Int(plan.setting)
-    if count < 1 or count > 64 or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+    # fast-refusals (2026-12-07): `fast` has no multi-device kernel here (the
+    # FAST kernel_op -> _kernel_rows cycle hung the GPU compilers, below), so it
+    # refuses in words that say so; one device runs. IDENTICAL is unchanged.
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        raise Error("parallel SVM kernels: this fast library has no multi-device kernel; one device runs in fast, "
+                    + "and the identical library shards the kernel rows over 1..64 devices")
+    if count < 1 or count > 64:
         raise Error("parallel SVM kernels require IDENTICAL and 1..64 devices")
     # Named under IDENTICAL only: under FAST the kernel_op -> _kernel_rows ->
     # kernel_op cycle reached MAX matmul and hung NVPTX/AMDGPU (0.8.19).
