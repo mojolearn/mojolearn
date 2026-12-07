@@ -77,6 +77,7 @@ from core.member_abi import (
     MEMBER_SEEDS_LENT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, member_dtype_bytes,
 )
 from core.member_host_door import member_host_fit
+from core.member_host_door import member_host_fit_checks  # lane audit-wire (audit-par item 12)
 from core.member_schema_state import MemberFitKept
 from core.parallel_drive import (
     par_dispatch, par_unit_enter, par_unit_exit, par_errors_raise, par_shards, par_place_cols, par_rows_call, par_halves,
@@ -792,6 +793,10 @@ def _fit_es_split(entry: MemberStatePtr, devices: List[Int], width: Int) raises:
     forecast_x_member.mojo FX_FIT_SERIES_GIVEN: `ExponentialSmoothing(data[lo:hi], ts_num=hi - lo)`, the old worker),
     the devices together; each range's series, components, statistics and flags placed at its series (the old
     `forecast_scatter_cols` / `forecast_words_place`) and imported into the caller's state (THE SERIES IMPORT)."""
+    # (audit-wire, audit-par item 12) the plain fit's parameter checks, in its order and words, once on the caller's
+    # state before any range is fitted: the ranges' member FITs below skip the door (`member_host_fit_checks` is the
+    # plain fit's own stage body). Was: no fit-stage check on this path
+    member_host_fit_checks(entry[].record, MEMBER_OP_FIT)
     ref aux = entry[].record.aux
     ref aux_parts = entry[].record.aux_parts
     if len(aux_parts) < 4:
