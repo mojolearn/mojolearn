@@ -2961,6 +2961,48 @@ impl Estimator {
         Ok(outputs)
     }
 
+    /// lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form,
+    /// called with the sparse X and its answer kept in a RESULT: the fields `data`, `indices`, `indptr` and `shape`,
+    /// each copied once; an absent structure field is X's own (`None`: the result shares X's structure, no copy).
+    pub(crate) fn call_sparse(&self, info: MethodInfo, x: &SparseMatrix<'_>, options: Option<&Options<'_>>) -> Result<SparseOutput> {
+        let outputs = self.call_result(info, View::from(x), None, options)?;
+        let floats = |name: &str| -> Option<Vec<f64>> {
+            match outputs.get(name) {
+                Some(FunctionOutput::Array(a)) => match a.data() {
+                    ArrayData::F64(v) => Some(v.clone()),
+                    ArrayData::F32(v) => Some(v.iter().map(|&e| f64::from(e)).collect()),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        let ints = |name: &str| -> Option<Vec<i64>> {
+            match outputs.get(name) {
+                Some(FunctionOutput::Array(a)) => match a.data() {
+                    ArrayData::I64(v) => Some(v.clone()),
+                    ArrayData::I32(v) => Some(v.iter().map(|&e| i64::from(e)).collect()),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        let (mut rows, mut cols) = (x.desc.rows as usize, x.desc.cols as usize);
+        if let Some(s) = ints("shape") {
+            if s.len() == 2 {
+                rows = s[0] as usize;
+                cols = s[1] as usize;
+            }
+        }
+        Ok(SparseOutput {
+            rows,
+            cols,
+            indptr: ints("indptr"),
+            indices: ints("indices"),
+            data: floats("data").unwrap_or_default(),
+            warnings: outputs.warnings().to_vec(),
+        })
+    }
+
     /// get_feature_names_out (ABI 11, op MOJOLEARN_OP_NAMES: answered by the core without a member call): one
     /// mojolearn_member_call_named with no X, the keyword `input_features` (texts; None: not sent) and a RESULT whose
     /// TEXT field "names" is read once (the RESULT freed).
@@ -4628,6 +4670,24 @@ pub enum ArrayData {
     I64(Vec<i64>),
     /// Bytes (uint8, or NUL-ended UTF-8 texts).
     U8(Vec<u8>),
+}
+
+/// lane wire-gen2 (C60 "output" "same" / "csr"): a method's answer for a sparse X in CSR form. `indptr` / `indices`
+/// `None`: the X's own structure (the result shares it); `data` the stored values in that structure's order.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SparseOutput {
+    /// Rows of the answer.
+    pub rows: usize,
+    /// Columns of the answer.
+    pub cols: usize,
+    /// Row offsets (rows + 1), or `None`: X's.
+    pub indptr: Option<Vec<i64>>,
+    /// Column of each stored value, or `None`: X's.
+    pub indices: Option<Vec<i64>>,
+    /// The stored values.
+    pub data: Vec<f64>,
+    /// The warnings the call raised, in Python's order and words.
+    pub warnings: Vec<Warning>,
 }
 
 /// An array output: its extents (row-major) and elements.

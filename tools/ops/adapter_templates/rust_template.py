@@ -88,6 +88,7 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "ErrorKind", "Estimator", "FunctionOutput", "Labels", "Layout", "Matrix", "MatrixView",
                  "MatrixViewMut", "MethodInfo", "Mode", "NdArray", "Nested", "Options", "Output", "Outputs",
                  "PackedText", "ParamValue", "Params", "Result", "SavedState", "SparseIndex", "SparseMatrix",
+                 "SparseOutput",
                  "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)
 STRUCT_RESERVED = {"builder", "digest", "warnings", "as_estimator", "as_estimator_mut", "into_estimator", "close",
@@ -1107,6 +1108,17 @@ def method_rs(e, m, kind, detail, cell, names):
                 % into,
                 "        self.inner.call_into(%s.get()?, x.into(), dst, None)" % cell,
                 "    }", ""]
+    if (m.get("sparse") or {}).get("output") in ("same", "csr") and kind in ("rows", "result"):
+        # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a sparse X answered in CSR form (its structure
+        # X's when the core keeps it): Estimator::call_sparse reads the RESULT's parts
+        sname = names.take(name + "_sparse", "method %s" % m["name"])
+        out += [head,
+                "    ///",
+                "    /// For a sparse X: the answer in CSR form (`indptr` / `indices` `None`: X's own structure).",
+                "    pub fn %s(&self, x: &SparseMatrix<'_>, options: Option<&Options<'_>>) -> Result<SparseOutput> {"
+                % sname,
+                "        self.inner.call_sparse(%s.get()?, x, options)" % cell,
+                "    }", ""]
     return out
 
 
@@ -1501,7 +1513,7 @@ def estimators_text(manifest):
             "use crate::runtime::{",
             "    Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,",
             "    NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
-            "    AdmitResult, ArrayRef,",
+            "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput,",
             "};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
