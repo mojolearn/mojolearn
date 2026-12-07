@@ -30,8 +30,9 @@ def forest_device_count() raises -> Int:
     var count = Int(device_plan_setting("MOJOLEARN_FOREST_DEVICE_COUNT", "1"))
     if count < 1 or count > 64:
         raise Error("forest pool requires 1..64 devices")
-    if count > 1 and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("forest pool requires IDENTICAL")
+    # fast-refusals (2026-12-07): the `count > 1` refusal outside IDENTICAL is
+    # gone. The grove kernels below are written on the numeric seams, which
+    # relax in `fast`; the pool's grove partition and its join are the same.
     return count
 
 
