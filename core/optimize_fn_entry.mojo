@@ -50,7 +50,7 @@ two loops, run across the host's workers); one table call; the RESULT's fields a
 (the door allocates them too). Nothing per element beyond the door's work, except one C-form copy paid only by the
 callers that ask for it: linprog's float64 words narrowed to float32 for PDLP (member_convert, parallel; the door
 casts its input to float32 once too). State: none."""
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.host_parallel import host_parallelize
@@ -824,36 +824,48 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
     """The door's `_sqp_block` (:955-1049) over the C form: constraints (k, n + 2) rows [type | A | b] (type 0 'eq',
     1 'ineq'; one row may be given as a vector (n + 2,)), bounds (n, 2) as given (a None side is the door's -1e30 /
     +1e30 fill). Rows [a | b] of the equalities, then of the inequalities, then lb, then ub."""
-    var eq = List[Float32]()
-    var ineq = List[Float32]()
+    # care-functions (2026-12-06): ONE block of its exact size, each constraint row copied once to its place (the
+    # lane's body appended element by element into two growing lists, the kind tested per element, then copied the
+    # inequalities and both bound lists onto the equalities: three regrowths and a second copy of every word)
     meq = 0
     mineq = 0
+    var rows = 0
+    var cols = 0
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[3])
     if a[3] != 0:
         var cs = _shape(q, 3)
-        var rows = cs[0] if len(cs) == 2 else 1
-        var cols = cs[len(cs) - 1] if len(cs) >= 1 else 0
+        rows = cs[0] if len(cs) == 2 else 1
+        cols = cs[len(cs) - 1] if len(cs) >= 1 else 0
         if (len(cs) != 1 and len(cs) != 2) or cols != n + 2:
             raise Error("ValueError: " + where + ": constraints are given to the C library as a (k, " + String(n + 2)
                         + ") array: each row its type (0 'eq', 1 'ineq'), A's row (" + String(n) + ",) and b")
-        var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[3])
-        for r in range(rows):  # admission: the caller's constraint rows
+        for r in range(rows):  # admission: the caller's constraint rows (their type words, in the door's order)
             var kind = src[r * cols]
             if kind != Float32(0) and kind != Float32(1):
                 raise Error("ValueError: " + where + ": constraint type must be 'eq' or 'ineq' (0 or 1 in the C "
                             + "form's first column), got " + String(kind))
-            for j in range(n + 1):  # admission: one row's coefficients and right-hand side
-                if kind == Float32(0):
-                    eq.append(src[r * cols + 1 + j])
-                else:
-                    ineq.append(src[r * cols + 1 + j])
             if kind == Float32(0):
                 meq += 1
             else:
                 mineq += 1
-    var block = eq^
-    block.extend(ineq^)
-    var lb = List[Float32](length=n, fill=Float32(-1.0e30))
-    var ub = List[Float32](length=n, fill=Float32(1.0e30))
+    var total = (meq + mineq) * (n + 1) + 2 * n
+    var block = List[Float32](unsafe_uninit_length=total)  # every word is written below
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(block.unsafe_ptr()))
+    var eq_at = 0
+    var ineq_at = meq * (n + 1)
+    for r in range(rows):  # admission: the caller's constraint rows, one row copy each
+        if src[r * cols] == Float32(0):
+            unsafe_memcpy(dest=dst + eq_at, src=src + r * cols + 1, count=n + 1)
+            eq_at += n + 1
+        else:
+            unsafe_memcpy(dest=dst + ineq_at, src=src + r * cols + 1, count=n + 1)
+            ineq_at += n + 1
+    var bounds_at = (meq + mineq) * (n + 1)
+    var lb = dst + bounds_at
+    var ub = dst + bounds_at + n
+    for j in range(n):  # admission: the variables' default bounds (the door's -1e30 / +1e30 fill)
+        lb[j] = Float32(-1.0e30)
+        ub[j] = Float32(1.0e30)
     if a[4] != 0:
         var bs = _shape(q, 4)
         if len(bs) == 0 or bs[0] != n:
@@ -866,8 +878,6 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
             ub[j] = bsrc[2 * j + 1]
             if lb[j] > ub[j]:
                 raise Error("ValueError: " + where + ": a bound's lo is above its hi")
-    block.extend(lb^)
-    block.extend(ub^)
     return block^
 
 
