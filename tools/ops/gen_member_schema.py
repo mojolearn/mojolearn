@@ -636,7 +636,13 @@ PASS3_FAMILIES = {"SURVIVAL": 44, "SURVX": 45, "SEQMC": 46, "STATESPACE": 47, "M
                   "EXPLAIN": 56, "SPLIT": 57, "FORECAST_X": 58, "GRAPH": 59, "SIGNAL": 60, "FFT": 61,
                   # W2 (wiring-contracts.md W2-CAPI: NN0 reserved 62-72, so the next free numbers in the order the
                   # brief lists the lanes: new-biomed, new-csp, new-finance)
-                  "BIOMED": 73, "SIGNAL_SPATIAL": 74, "COVARIANCE": 75}
+                  "BIOMED": 73, "SIGNAL_SPATIAL": 74, "COVARIANCE": 75,
+                  # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md A1; C_LIBRARY_NN_SURFACE.md 8): the NN / LM
+                  # surface 62-72 (63, 64, 66, 69 reserved: their lanes land in wave 2), P1b's PARALLEL, P1c's
+                  # CROSS_VENDOR; CAUSAL stays 54 (above)
+                  "NN_SESSION": 62, "NN_SEQUENTIAL": 63, "NN_LAYER": 64, "NN_BLOCK": 65, "NN_OPTIM": 66,
+                  "NN_SCHEDULE": 67, "NN_GENERATOR": 68, "NN_SCVI": 69, "LM_TOKENIZER": 70, "LM_BYTE": 71,
+                  "LM_CAUSAL": 72, "PARALLEL": 76, "CROSS_VENDOR": 77}
 
 
 def family_numbers():
@@ -4429,10 +4435,13 @@ def c_text(estimators, digest):
                 out.append(" *   %-18s names of %s axis %s (%s) -> RESULT text \"names\"%s" % (
                     m["name"], m["names"]["attribute"], m["names"].get("axis", 0), kw.lstrip(", "), pend))
                 continue
+            # (lane wire-gen: a C55 output shows its kind; an admit method its array block and "admit")
             shown = m["output"] if "output" in m else "(%s)" % ", ".join(
-                "%s %s%s" % (o["name"], o["dtype"], o.get("shape") or "") for o in m["outputs"])
-            out.append(" *   %-18s MOJOLEARN_OP_%s%s%s (%s%s) -> %s%s" % (m["name"], m["op"], q, fo,
-                                                                       ", ".join(m["inputs"]), kw, shown, pend))
+                "%s %s%s" % (o["name"], o.get("dtype", o.get("kind")), o.get("shape") or "") for o in m["outputs"])
+            ins = list(m["inputs"]) + ["%s[]" % a["name"] for a in m.get("arrays", [])]
+            adm = " admit" if "admit" in m else ""
+            out.append(" *   %-18s MOJOLEARN_OP_%s%s%s%s (%s%s) -> %s%s" % (m["name"], m["op"], q, fo, adm,
+                                                                         ", ".join(ins), kw, shown, pend))
         out.append(" * %s attributes:" % e["name"])
         for a in e["attributes"]:
             src = (("MOJOLEARN_BLOCK_" + a["block"]) if "block" in a else
@@ -5521,10 +5530,78 @@ def fit_form_of(e, fit):
 #   "call":      {"method", "keywords": {name: value}, "input": "none" | "x" | "xy"}: the lane digests this one call's
 #                outputs instead of the fitted state (a no-fit lane must give one)
 #   "none":      instead of all of the above: the one sentence why the core verify has no lane for it
-VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit", "fit_keywords", "call", "none", "note"}
-VERIFY_MAKE_KEYS = {"estimator", "construct", "refs"}
+VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit", "fit_keywords", "call", "none", "note",
+               # lane wire-gen (nn3 WIRING 5, nn1 W9; WIRE_WAVE1_CONTRACT.md A6 / G4): the lane's own state's C54
+               # arrays filled by a rule, a param given the state output of a call on a make, the multi-call form
+               "arrays", "refs_call", "calls"}
+VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
+                    # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
+                    # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
+                    "arrays", "call_make", "fit"}
 VERIFY_GRID_KEYS = {"key", "values", "dict"}
-VERIFY_CALL_KEYS = {"method", "keywords", "input"}
+VERIFY_CALL_KEYS = {"method", "keywords", "input",
+                    # lane wire-gen (nn3): after the call, the state given to this param is the lane's digest
+                    "then_digest"}
+#: nn3's fill rules of a method's C54 arrays (core/verify_types.mojo VERIFY_FILL_*; G4)
+VERIFY_FILLS = ("nn3_ramp",)
+#: the keys of one call of the multi-call form (nn1 W9, G4)
+VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note"}
+
+
+def _verify_fill(t, fill, where):
+    """nn3's fill {"method": a method of `t` declaring C54 "arrays", "fill": "nn3_ramp", "words": {symbol: int}} (the
+    method is called right after NEW with its arrays filled by the rule, over the shapes the words give)."""
+    methods = {m.get("name"): m for m in t.get("methods", []) if isinstance(m, dict)}
+    if not isinstance(fill, dict) or set(fill) - {"method", "fill", "words"} or fill.get("fill") not in VERIFY_FILLS \
+            or "arrays" not in methods.get(fill.get("method"), {}) \
+            or not isinstance(fill.get("words", {}), dict) \
+            or not all(isinstance(k, str) and _is_int(v) for k, v in fill.get("words", {}).items()):
+        problem(where, "arrays is {\"method\": a method of %s declaring arrays, \"fill\": %s, \"words\": {name: int}}"
+                % (t.get("name"), " | ".join(VERIFY_FILLS)))
+        return None
+    return copy.deepcopy(fill)
+
+
+def _verify_call_make(by_name, cm, n_made, where):
+    """{"on": an earlier make, "method": its method answering a state output, "keywords": {name: value}} (nn3)."""
+    if not isinstance(cm, dict) or set(cm) - {"on", "method", "keywords"} or not _is_int(cm.get("on")) \
+            or not 0 <= cm["on"] < max(n_made, 1) or not isinstance(cm.get("keywords", {}), dict):
+        problem(where, "call_make is {\"on\": an earlier make, \"method\", \"keywords\": {name: value}}")
+        return None
+    return copy.deepcopy(cm)
+
+
+def _verify_calls(t, calls, n_made, where):
+    """nn1 W9's multi-call form: [{"on": -1 (the lane's state) or a make, "method": a served method of the state's
+    class, "values": [function-case values, or {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case
+    arrays or {"key", "from": "x" | "y" | "codes"}], "as": "$name", "digest": true}], exactly one call digested."""
+    if not isinstance(calls, list) or not calls:
+        problem(where, "calls is a nonempty list of {on, method, values, arrays, as, digest}")
+        return None
+    methods = {m.get("name") for m in t.get("methods", []) if isinstance(m, dict) and not m.get("c_pending")}
+    seen, digests = set(), 0
+    for k, c in enumerate(calls):
+        w = "%s calls[%d]" % (where, k)
+        if not isinstance(c, dict) or not _keys(c, VERIFY_CALLS_KEYS, w):
+            return None
+        if c.get("on", -1) == -1 and c.get("method") not in methods:
+            problem(w, "method %r is no served method of %s" % (c.get("method"), t.get("name")))
+        if not _is_int(c.get("on", -1)) or not -1 <= c.get("on", -1) < n_made:
+            problem(w, "on is -1 (the lane's state) or a make index")
+        for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
+            if not isinstance(v, dict) or "key" not in v:
+                problem(w, "values are function-case values {key, kind, ...} or {key, ref}")
+            elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))):
+                problem(w, "ref %r names no earlier call's \"as\" nor a make" % (v["ref"],))
+        if "as" in c:
+            if not (isinstance(c["as"], str) and c["as"].startswith("$")):
+                problem(w, "as is \"$name\"")
+            seen.add(c["as"])
+        if c.get("digest"):
+            digests += 1
+    if digests != 1:
+        problem(where, "exactly one call of calls has \"digest\": true")
+    return copy.deepcopy(calls)
 #: what a lane's call reads of its fixture (core/verify_types.mojo VERIFY_INPUT_*)
 VERIFY_CALL_INPUTS = {"none": 0, "x": 1, "xy": 2}
 
@@ -5659,10 +5736,23 @@ def check_conformance_verify(estimators):
             t = target_of(name, w)
             if t is None:
                 continue
+            if "call_make" in mk:
+                # lane wire-gen (nn3): the state output of a call on an earlier make, not a construction by name
+                cm = _verify_call_make(by_name, mk["call_make"], k, w + " call_make")
+                if cm is not None:
+                    makes.append({"estimator": name, "construct": [], "refs": [], "call_make": cm})
+                continue
             construct = mk["construct"] if "construct" in mk else (t.get("conformance_construct") or {})
-            makes.append({"estimator": name, "construct": _verify_values(name, construct, w + " construct",
-                                                                          t["params"]),
-                          "refs": _verify_refs(t, mk.get("refs", {}), k, w + " refs")})
+            item = {"estimator": name, "construct": _verify_values(name, construct, w + " construct", t["params"]),
+                    "refs": _verify_refs(t, mk.get("refs", {}), k, w + " refs")}
+            if "arrays" in mk:
+                item["arrays"] = _verify_fill(t, mk["arrays"], w + " arrays")
+            if "fit" in mk:
+                # (p1b V1, p1a W3: a make fitted on the lane's fixture before it is handed on)
+                if mk["fit"] is not True or _fit_method_of(t) is None:
+                    problem(w, "fit takes true, on a make whose estimator has a FIT method")
+                item["fit"] = True
+            makes.append(item)
         name = cv.get("estimator", e["name"])
         t = target_of(name, where)
         if t is None:
@@ -5724,9 +5814,35 @@ def check_conformance_verify(estimators):
                         call = {"method": m["name"], "input": word,
                                 "keywords": _verify_values("%s.%s" % (name, m["name"]), c.get("keywords", {}),
                                                            w + " keywords", m.get("params", []))}
-        if not fit and call is None:
-            problem(where, "a lane with no fit digests one call: give \"call\"")
+                        if "then_digest" in c:
+                            # lane wire-gen (nn3): the state given to this param is digested after the call
+                            given = set(c.get("keywords", {})) | set(cv.get("refs", {})) | set(cv.get("refs_call", {}))
+                            if c["then_digest"] not in given:
+                                problem(w, "then_digest names a param the lane gives a made state (refs / refs_call)")
+                            call["then_digest"] = c["then_digest"]
+        calls = None
+        if "calls" in cv:
+            calls = _verify_calls(t, cv["calls"], len(makes), where + " calls")
+            if "call" in cv:
+                problem(where, "calls replaces call (nn1 W9: the digested call is the one with \"digest\")")
+        if not fit and call is None and calls is None:
+            problem(where, "a lane with no fit digests one call: give \"call\" (or \"calls\")")
             continue
+        extra = {}
+        if "arrays" in cv:
+            fill = _verify_fill(t, cv["arrays"], where + " arrays")
+            if fill is not None:
+                extra["arrays"] = fill
+        if "refs_call" in cv:
+            rc = cv["refs_call"]
+            if not isinstance(rc, dict) or not all(isinstance(v, dict) and set(v) == {"call_make"} for v in rc.values()):
+                problem(where, "refs_call is {param: {\"call_make\": {on, method, keywords}}} (nn3)")
+            else:
+                extra["refs_call"] = {p: {"call_make": _verify_call_make(by_name, v["call_make"], len(makes),
+                                                                         "%s refs_call %s" % (where, p))}
+                                      for p, v in rc.items()}
+        if calls is not None:
+            extra["calls"] = calls
         fixture = cv.get("fixture", t.get("fixture", "shared") if name != e["name"] else e.get("fixture", "shared"))
         if fixture not in FIXTURES:
             problem(where, "fixture %r (%s)" % (fixture, " | ".join(FIXTURES)))
@@ -5738,6 +5854,7 @@ def check_conformance_verify(estimators):
             "construct": _verify_values(name, construct, where + " construct", t["params"]),
             "refs": _verify_refs(t, cv.get("refs", {}), len(makes), where + " refs"),
             "makes": makes, "grid": grid, "fit_keywords": fit_keywords, "call": call}
+        e["_verify"].update(extra)
 
 
 def conformance_text(estimators, digest):
