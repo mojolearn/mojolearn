@@ -1699,7 +1699,9 @@ def check_wave1_param(e, p, t, where, ctx):
         problem(where, "path is read / write / dir, on a param taking a str (C58)")
     if "keyword_only" in p and (p["keyword_only"] is not True or not ctx["method"]):
         problem(where, "keyword_only takes true, on a method keyword (a constructor's mark is its signature's \"*\")")
-    if "bytes" in p and (p["bytes"] is not True or not set(str(p.get("value", "")).split("|")) & {"list", "tuple"}):
+    # (lane integ2, lm2b GEN 4: also one byte string, value "bytes": from_checkpoint_bytes' encoded)
+    if "bytes" in p and (p["bytes"] is not True
+                         or not set(str(p.get("value", "")).split("|")) & {"list", "tuple", "bytes"}):
         problem(where, "bytes takes true, on a param taking a list of byte strings (MOJOLEARN_VALUE_BYTES, A3.3)")
     if "json_text" in p and (p["json_text"] is not True or t != "ignored"):
         problem(where, "json_text takes true, on an ignored param (the adapter json-encodes the value once)")

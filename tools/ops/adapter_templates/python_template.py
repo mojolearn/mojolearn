@@ -85,7 +85,9 @@ Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
 ATTR_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
 ESTIMATOR_TYPES = {"classifier": "classifier", "regressor": "regressor", "clusterer": "clusterer",
                    "outlier_detector": "outlier_detector", "density_estimator": "density_estimator"}
-SPECIAL_VALUES = ("array", "tuple", "list", "dict")
+SPECIAL_VALUES = ("array", "tuple", "list", "dict",
+                  # lane integ2 (lm2b GEN 4): one byte string sent as a BYTES value (the runtime's `_pack`)
+                  "bytes")
 NUMBERS = {"inf": "_INF", "-inf": "-_INF", "nan": "_NAN"}
 
 # a method's docstring by its Python name (any other: GENERIC_DOC)
@@ -1360,10 +1362,23 @@ def class_lines(e):
     if construct:
         signature = signature.replace("self", "self, %s" % construct, 1)
     out.append("    def __init__(%s):" % signature)
+    # lane integ2 (lm2b GEN 3, the one "delivered_by"): a value whose DICT form is that method's named array block
+    # (SmallByteLanguageModelTrainer(parameters={name: tensor})): the dict is sent as None at NEW, then handed to the
+    # method once (a refusal of the second call frees the state, `_construct_with`)
+    dict_by = [(p["name"], next((m for m in e["offered_methods"] if m["name"] == p["delivered_by"]), None))
+               for p in params if p.get("delivered_by") and p.get("reading") not in ("named_arrays", "held_arrays")]
+    dict_by = [(n, m) for n, m in dict_by if m is not None]
+    for n, _m in dict_by:
+        out.append("        _dict_%s = %s if isinstance(%s, dict) else None" % (n, n, n))
+        out.append("        if _dict_%s is not None:" % n)
+        out.append("            %s = None" % n)
     out.append("        self._construct((%s%s)%s)" % (", ".join(p["name"] for p in params), "," if len(params) == 1 else "",
                                                      ", kwargs" if kwargs else ""))
     if delivered and with_method is not None:
         out.append("        self._construct_with(%s, %s)" % (slot_name(e, with_method), delivered[0]))
+    for n, m in dict_by:
+        out.append("        if _dict_%s is not None:" % n)
+        out.append("            self._construct_with(%s, _dict_%s)" % (slot_name(e, m), n))
     if construct and fit is not None:
         if fit.get("arrays"):
             # p1c W-7: the constructor's data is its fit's array block (BatchFeed(batches): the fit reads call.arrays)

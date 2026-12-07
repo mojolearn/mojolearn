@@ -1297,6 +1297,10 @@ def _is_integer_array(x):
 def _pack(named, key, x, vtype):
     """One Python value as the core's named value `key` (bytes). `vtype`: the parameter's manifest value type where
     it matters (array / tuple / list / dict), else ""."""
+    if isinstance(x, (bytes, bytearray)) and "bytes" in str(vtype).split("|"):
+        # lane integ2 (lm2b GEN 4): one byte string a parameter takes as bytes (from_checkpoint_bytes' encoded): ONE
+        # BYTES value of one item, its bytes as they are
+        return _pack_bytes(named, key, [x])
     if x is None:
         named.push(key, _VALUE["None"])
     elif _is_bool(x):

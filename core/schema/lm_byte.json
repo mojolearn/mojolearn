@@ -123,7 +123,7 @@
         "refs": {"shape": 0}, "fit": false, "call": {"method": "export_state", "input": "none"},
         "note": "lane LM2: a light trainer (168 parameters, the 8-value cycle 21 times) and its export_state: the state text (profile, registry, config, canonical schedule), the parameters, zero moments and flags. The training steps take int32 ids as X, which no FIXTURES word holds: capi/tests/smoke_p3lm2.h runs them (N steps, the digests, the checkpoint round trip)."},
       "params": [
-        {"name": "parameters", "type": "ignored", "required": true, "default": null, "keep": false,
+        {"name": "parameters", "type": "ignored", "required": true, "default": null, "keep": false, "delivered_by": "load_parameters",
          "kind_texts": ["TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "", "TypeError: Byte-LM parameters must be a float32 buffer", "", "TypeError: mojolearn core C API: Byte-LM named parameters (a dict of tensors) are the array block of load_parameters: construct with parameters=None, then call load_parameters with the tensors by name"],
          "stage": "construct", "value": "array|dict",
          "doc": "Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry.",
@@ -344,7 +344,7 @@
       "params": [
         {"name": "encoded", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_source_hook", "required": true, "default": null,
          "kind_texts": ["TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "", "TypeError: Byte-LM checkpoint capture must be immutable bytes"],
-         "stage": "construct", "value": "array", "doc": "The checkpoint contents (its bytes, 0 .. 255 each).", "note": "Python's bytes; the C value is an ARRAY of the byte values (at most 2 MiB)."},
+         "stage": "construct", "value": "array|bytes", "bytes": true, "doc": "The checkpoint contents (its bytes, 0 .. 255 each).", "note": "Python's bytes; the C value is the BYTES value of one byte string (lane integ2, lm2b GEN 4: one copy, the hook reads it), or an ARRAY of the byte values (at most 2 MiB)."},
         {"name": "resident", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_late_option_hook", "default": null,
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "construct", "value": "bool|None", "doc": "As for the constructor.",
@@ -374,7 +374,7 @@
       "params": [
         {"name": "parameters", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_inference_tails_hook", "required": true, "default": null,
          "kind_texts": ["TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "", "TypeError: parameters must be a float array", "", "TypeError: mojolearn core C API: LanguageModelInference named parameters (a dict of tensors, packed low-bit ones included) are the array block of load_parameters: construct with parameters=None, then call load_parameters with the tensors by name"],
-         "stage": "construct", "value": "array|dict", "keep": false,
+         "stage": "construct", "value": "array|dict", "keep": false, "delivered_by": "load_parameters",
          "doc": "Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly.",
          "note": "bindings/byte_lm_host_trainer_native_door.mojo `_inference_parameters` (admit_nd_owned_f32: any float dtype cast to float32). THE DICT FORM (lane lm2b): the C value is None and the dict follows as the NAMED array block of load_parameters (query 25): a tensor under its name in its own dtype, a BF16Weight one bfloat16-bits entry (MOJOLEARN_DTYPE_BF16), an Int8Weight two entries under its name (the int8 codes, then the int32 exponents); training/byte_lm_member.mojo `byte_lm_inference_load_parameters`."},
         {"name": "shape", "type": "ignored", "default": null,
