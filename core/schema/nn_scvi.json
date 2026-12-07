@@ -1,0 +1,235 @@
+{
+  "family": "NN_SCVI",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane nn-scvi (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2 row SCVI, 8 family 69 kind 0). bindings/mojolearn/_scvi.py SCVI over its door bindings/scvi_pyapi_door.mojo `scvi_call_py`; the door's UNPACK / PACK moved into autograd/scvi_member.mojo, the RUN autograd/scvi_model.mojo unchanged. Settings are checked at fit (the door read them at every call, :554-597); NEW words autograd/scvi_schema.mojo. Every query is a C59 admit method (the door's op code as its query); fit / fit_transform are FIT with the batch and label codes in the fit's array block (C54) and a sparse X by the core's descriptor (C60 rule kernel, form descriptor: CSR, CSC or COO).",
+  "estimators": [
+    {
+      "name": "SCVI",
+      "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_scvi.py",
+      "doc": "scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.",
+      "fixture": "counts",
+      "conformance_construct": {"n_hidden": 8, "n_latent": 2, "max_epochs": 2, "batch_size": 6, "random_state": 0},
+      "note": "Light conformance / verify settings: the counts fixture (12 cells x 3 genes), 2 epochs, 8 hidden units (AGENTS.md 'Verification has light fixtures'). The generic lane fits and digests params_ and the counts (core/member_digest.mojo).",
+      "signature": ["n_hidden", "n_latent", "n_layers", "dropout_rate", "dispersion", "gene_likelihood", "latent_distribution", "use_observed_lib_size", "encode_covariates", "deeply_inject_covariates", "use_batch_norm", "use_layer_norm", "max_epochs", "batch_size", "train_size", "validation_size", "shuffle_set_split", "early_stopping", "early_stopping_patience", "early_stopping_min_delta", "check_val_every_n_epoch", "lr", "weight_decay", "eps", "n_epochs_kl_warmup", "n_steps_kl_warmup", "max_kl_weight", "min_kl_weight", "warm_start", "random_state", "device"],
+      "words": 33,
+      "fixed": {"0": 0, "32": 0},
+      "params": [
+        {"name": "n_hidden", "type": "number", "default": 128, "pack": {"word": 1}, "kind_texts": ["", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer", "TypeError: SCVI: n_hidden must be an integer"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: SCVI: n_hidden must be >= 1"}, "stage": "fit", "value": "int", "doc": "Nodes in each hidden layer."},
+        {"name": "n_latent", "type": "number", "default": 10, "pack": {"word": 2}, "kind_texts": ["", "TypeError: SCVI: n_latent must be an integer", "TypeError: SCVI: n_latent must be an integer", "TypeError: SCVI: n_latent must be an integer", "TypeError: SCVI: n_latent must be an integer", "TypeError: SCVI: n_latent must be an integer", "TypeError: SCVI: n_latent must be an integer", "TypeError: SCVI: n_latent must be an integer"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: SCVI: n_latent must be >= 1"}, "stage": "fit", "value": "int", "doc": "Dimensionality of the latent space."},
+        {"name": "n_layers", "type": "number", "default": 1, "pack": {"word": 3}, "kind_texts": ["", "TypeError: SCVI: n_layers must be an integer", "TypeError: SCVI: n_layers must be an integer", "TypeError: SCVI: n_layers must be an integer", "TypeError: SCVI: n_layers must be an integer", "TypeError: SCVI: n_layers must be an integer", "TypeError: SCVI: n_layers must be an integer", "TypeError: SCVI: n_layers must be an integer"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: SCVI: n_layers must be >= 1"}, "stage": "fit", "value": "int", "doc": "Hidden layers in the encoder and the decoder."},
+        {"name": "dropout_rate", "type": "number", "default": 0.1, "pack": {"word": 4}, "kind_texts": ["", "", "TypeError: SCVI: dropout_rate must be a number", "TypeError: SCVI: dropout_rate must be a number", "TypeError: SCVI: dropout_rate must be a number", "TypeError: SCVI: dropout_rate must be a number", "TypeError: SCVI: dropout_rate must be a number", "TypeError: SCVI: dropout_rate must be a number"], "stage": "fit", "value": "float", "doc": "Dropout rate of the encoder's layers, in [0, 1) (checked by the model: 'SCVI: dropout_rate must be in [0, 1)')."},
+        {"name": "dispersion", "type": "enum", "default": "gene", "spellings": {"gene": 0, "gene-batch": 1, "gene-label": 2, "gene-cell": 3}, "pack": {"word": 5}, "enum_text": "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'", "kind_texts": ["ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'", "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'", "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'", "", "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'", "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'", "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'", "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'"], "stage": "fit", "value": "str", "doc": "Inverse dispersion per gene, gene and batch, gene and label, or gene and cell."},
+        {"name": "gene_likelihood", "type": "enum", "default": "zinb", "spellings": {"zinb": 0, "nb": 1, "poisson": 2}, "refused": {"normal": "ValueError: SCVI: gene_likelihood='normal' (scvi-tools' Gaussian likelihood) is not supported; use 'zinb', 'nb' or 'poisson'"}, "pack": {"word": 6}, "enum_text": "ValueError: SCVI: gene_likelihood must be one of 'zinb', 'nb', 'poisson'", "kind_texts": ["ValueError: SCVI: gene_likelihood must be one of 'zinb', 'nb', 'poisson'", "ValueError: SCVI: gene_likelihood must be one of 'zinb', 'nb', 'poisson'", "ValueError: SCVI: gene_likelihood must be one of 'zinb', 'nb', 'poisson'", "", "ValueError: SCVI: gene_likelihood must be one of 'zinb', 'nb', 'poisson'", "ValueError: SCVI: gene_likelihood must be one of 'zinb', 'nb', 'poisson'", "ValueError: SCVI: gene_likelihood must be one of 'zinb', 'nb', 'poisson'", "ValueError: SCVI: gene_likelihood must be one of 'zinb', 'nb', 'poisson'"], "stage": "fit", "value": "str", "doc": "The count distribution."},
+        {"name": "latent_distribution", "type": "enum", "default": "normal", "spellings": {"normal": 0, "ln": 1}, "pack": {"word": 7}, "enum_text": "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'", "kind_texts": ["ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'", "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'", "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'", "", "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'", "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'", "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'", "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'"], "stage": "fit", "value": "str", "doc": "A normal latent space, or a logistic normal one."},
+        {"name": "use_observed_lib_size", "type": "truthy", "default": true, "pack": {"word": 8}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Use each cell's observed log total count as its library size."},
+        {"name": "encode_covariates", "type": "truthy", "default": false, "pack": {"word": 9}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Give the batch to the encoder as well as the decoder."},
+        {"name": "deeply_inject_covariates", "type": "truthy", "default": true, "pack": {"word": 10}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Give the batch to every hidden layer, not only the first."},
+        {"name": "use_batch_norm", "type": "enum", "default": "both", "spellings": {"none": 0, "encoder": 1, "decoder": 2, "both": 3}, "pack": {"word": 11}, "enum_text": "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "kind_texts": ["ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"], "stage": "fit", "value": "str", "doc": "Where batch normalization is used."},
+        {"name": "use_layer_norm", "type": "enum", "default": "none", "spellings": {"none": 0, "encoder": 1, "decoder": 2, "both": 3}, "pack": {"word": 12}, "enum_text": "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "kind_texts": ["ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'", "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"], "stage": "fit", "value": "str", "doc": "Where layer normalization is used."},
+        {"name": "max_epochs", "type": "number", "default": null, "none": 0, "pack": {"word": 13}, "kind_texts": ["", "TypeError: SCVI: max_epochs must be an integer", "TypeError: SCVI: max_epochs must be an integer", "TypeError: SCVI: max_epochs must be an integer", "", "TypeError: SCVI: max_epochs must be an integer", "TypeError: SCVI: max_epochs must be an integer", "TypeError: SCVI: max_epochs must be an integer"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: SCVI: max_epochs must be >= 1"}, "stage": "fit", "value": "int|None", "doc": "Training epochs; None is min(round(20000 / n_cells * 400), 400)."},
+        {"name": "batch_size", "type": "number", "default": 128, "pack": {"word": 14}, "kind_texts": ["", "TypeError: SCVI: batch_size must be an integer", "TypeError: SCVI: batch_size must be an integer", "TypeError: SCVI: batch_size must be an integer", "TypeError: SCVI: batch_size must be an integer", "TypeError: SCVI: batch_size must be an integer", "TypeError: SCVI: batch_size must be an integer", "TypeError: SCVI: batch_size must be an integer"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: SCVI: batch_size must be >= 1"}, "stage": "fit", "value": "int", "doc": "Cells per minibatch."},
+        {"name": "train_size", "type": "number", "default": null, "none": -1, "pack": {"word": 15}, "kind_texts": ["", "", "TypeError: SCVI: train_size must be a number", "TypeError: SCVI: train_size must be a number", "", "TypeError: SCVI: train_size must be a number", "TypeError: SCVI: train_size must be a number", "TypeError: SCVI: train_size must be a number"], "stage": "fit", "value": "float|None", "doc": "Fraction of the cells used for training (None: 0.9)."},
+        {"name": "validation_size", "type": "number", "default": null, "none": -1, "pack": {"word": 16}, "kind_texts": ["", "", "TypeError: SCVI: validation_size must be a number", "TypeError: SCVI: validation_size must be a number", "", "TypeError: SCVI: validation_size must be a number", "TypeError: SCVI: validation_size must be a number", "TypeError: SCVI: validation_size must be a number"], "stage": "fit", "value": "float|None", "doc": "Fraction of the cells used for validation; None holds out every cell not trained on."},
+        {"name": "shuffle_set_split", "type": "truthy", "default": true, "pack": {"word": 17}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Draw the training and validation cells at random rather than in order."},
+        {"name": "early_stopping", "type": "truthy", "default": false, "pack": {"word": 18}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Stop when the validation ELBO stops improving."},
+        {"name": "early_stopping_patience", "type": "number", "default": 45, "pack": {"word": 19}, "kind_texts": ["", "TypeError: SCVI: early_stopping_patience must be an integer", "TypeError: SCVI: early_stopping_patience must be an integer", "TypeError: SCVI: early_stopping_patience must be an integer", "TypeError: SCVI: early_stopping_patience must be an integer", "TypeError: SCVI: early_stopping_patience must be an integer", "TypeError: SCVI: early_stopping_patience must be an integer", "TypeError: SCVI: early_stopping_patience must be an integer"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: SCVI: early_stopping_patience must be >= 1"}, "stage": "fit", "value": "int", "doc": "Epochs without improvement before stopping."},
+        {"name": "early_stopping_min_delta", "type": "number", "default": 0.0, "pack": {"word": 20}, "kind_texts": ["", "", "TypeError: SCVI: early_stopping_min_delta must be a number", "TypeError: SCVI: early_stopping_min_delta must be a number", "TypeError: SCVI: early_stopping_min_delta must be a number", "TypeError: SCVI: early_stopping_min_delta must be a number", "TypeError: SCVI: early_stopping_min_delta must be a number", "TypeError: SCVI: early_stopping_min_delta must be a number"], "stage": "fit", "value": "float", "doc": "The improvement that counts."},
+        {"name": "check_val_every_n_epoch", "type": "number", "default": null, "none": 0, "pack": {"word": 21}, "kind_texts": ["", "TypeError: SCVI: check_val_every_n_epoch must be an integer", "TypeError: SCVI: check_val_every_n_epoch must be an integer", "TypeError: SCVI: check_val_every_n_epoch must be an integer", "", "TypeError: SCVI: check_val_every_n_epoch must be an integer", "TypeError: SCVI: check_val_every_n_epoch must be an integer", "TypeError: SCVI: check_val_every_n_epoch must be an integer"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: SCVI: check_val_every_n_epoch must be >= 1"}, "stage": "fit", "value": "int|None", "doc": "Evaluate the validation ELBO every this many epochs."},
+        {"name": "lr", "type": "number", "default": 0.001, "pack": {"word": 22}, "kind_texts": ["", "", "TypeError: SCVI: lr must be a number", "TypeError: SCVI: lr must be a number", "TypeError: SCVI: lr must be a number", "TypeError: SCVI: lr must be a number", "TypeError: SCVI: lr must be a number", "TypeError: SCVI: lr must be a number"], "stage": "fit", "value": "float", "doc": "Adam's learning rate."},
+        {"name": "weight_decay", "type": "number", "default": 1e-06, "pack": {"word": 23}, "kind_texts": ["", "", "TypeError: SCVI: weight_decay must be a number", "TypeError: SCVI: weight_decay must be a number", "TypeError: SCVI: weight_decay must be a number", "TypeError: SCVI: weight_decay must be a number", "TypeError: SCVI: weight_decay must be a number", "TypeError: SCVI: weight_decay must be a number"], "stage": "fit", "value": "float", "doc": "Adam's (L2) weight decay."},
+        {"name": "eps", "type": "number", "default": 0.01, "pack": {"word": 24}, "kind_texts": ["", "", "TypeError: SCVI: eps must be a number", "TypeError: SCVI: eps must be a number", "TypeError: SCVI: eps must be a number", "TypeError: SCVI: eps must be a number", "TypeError: SCVI: eps must be a number", "TypeError: SCVI: eps must be a number"], "stage": "fit", "value": "float", "doc": "Adam's epsilon."},
+        {"name": "n_epochs_kl_warmup", "type": "number", "default": 400, "none": -1, "pack": {"word": 25}, "kind_texts": ["", "TypeError: SCVI: n_epochs_kl_warmup must be an integer", "TypeError: SCVI: n_epochs_kl_warmup must be an integer", "TypeError: SCVI: n_epochs_kl_warmup must be an integer", "", "TypeError: SCVI: n_epochs_kl_warmup must be an integer", "TypeError: SCVI: n_epochs_kl_warmup must be an integer", "TypeError: SCVI: n_epochs_kl_warmup must be an integer"], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: SCVI: n_epochs_kl_warmup must be >= 0"}, "stage": "fit", "value": "int|None", "doc": "Epochs over which the KL weight rises linearly."},
+        {"name": "n_steps_kl_warmup", "type": "number", "default": null, "none": -1, "pack": {"word": 26}, "kind_texts": ["", "TypeError: SCVI: n_steps_kl_warmup must be an integer", "TypeError: SCVI: n_steps_kl_warmup must be an integer", "TypeError: SCVI: n_steps_kl_warmup must be an integer", "", "TypeError: SCVI: n_steps_kl_warmup must be an integer", "TypeError: SCVI: n_steps_kl_warmup must be an integer", "TypeError: SCVI: n_steps_kl_warmup must be an integer"], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: SCVI: n_steps_kl_warmup must be >= 0"}, "stage": "fit", "value": "int|None", "doc": "Minibatch steps of the warm-up, used when n_epochs_kl_warmup is None or 0."},
+        {"name": "max_kl_weight", "type": "number", "default": 1.0, "pack": {"word": 27}, "kind_texts": ["", "", "TypeError: SCVI: max_kl_weight must be a number", "TypeError: SCVI: max_kl_weight must be a number", "TypeError: SCVI: max_kl_weight must be a number", "TypeError: SCVI: max_kl_weight must be a number", "TypeError: SCVI: max_kl_weight must be a number", "TypeError: SCVI: max_kl_weight must be a number"], "stage": "fit", "value": "float", "doc": "The KL weight after the warm-up."},
+        {"name": "min_kl_weight", "type": "number", "default": 0.0, "pack": {"word": 28}, "kind_texts": ["", "", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number", "TypeError: SCVI: min_kl_weight must be a number"], "stage": "fit", "value": "float", "doc": "The KL weight at the start of the warm-up."},
+        {"name": "warm_start", "type": "truthy", "default": false, "pack": {"word": 29}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Continue from the fitted parameters on the next fit."},
+        {"name": "random_state", "type": "number", "default": 0, "pack": {"split32": 30}, "kind_texts": ["", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer", "TypeError: SCVI: random_state must be an integer"], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: SCVI: random_state must be >= 0"}, "stage": "fit", "value": "int", "doc": "Seed of the initialization, the split, the dropout masks and the samples."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be None, 'gpu' or 'cpu'", "ValueError: device must be None, 'gpu' or 'cpu'", "ValueError: device must be None, 'gpu' or 'cpu'", "", ""], "enum_text": "ValueError: device must be None, 'gpu' or 'cpu'", "stage": "construct", "value": "str|None", "doc": "None runs on this library's device."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
+         "sparse": {"rule": "kernel"},
+         "arrays": [
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X", "note": "a float array is refused by the member in the door's words (bindings/scvi_pyapi_door.mojo:99-100)"},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+         ],
+         "note": "X dense (any integer or float dtype, read as given: MEMBER_X_AS_GIVEN) or sparse (CSR / CSC / COO descriptor); batch and label codes 0, 1, ... (labels read by dispersion='gene-label'). autograd/scvi_member.mojo `_fit`."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
+         "sparse": {"rule": "kernel"},
+         "arrays": [
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+         ],
+         "note": "fit, then get_latent_representation(X, batch) with its defaults (give_mean, mc_samples 5000): the posterior mean, n_cells x n_latent."},
+        {"name": "get_latent_representation", "op": "TRANSFORM", "query": 1, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "arrays": [
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+         ],
+         "params": [
+           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered: pass the cells' rows as X."},
+           {"name": "give_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The posterior mean; otherwise one sample."},
+           {"name": "mc_samples", "type": "ignored", "default": 5000, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Draws averaged for the mean of a logistic-normal latent space."},
+           {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
+           {"name": "return_dist", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Return the posterior's mean and variance instead."},
+           {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered: pass X."}
+         ],
+         "outputs": [
+           {"name": "latent", "kind": "data", "dtype": "F32", "rank": [2, 2], "when": {"param": "return_dist", "truthy": false}, "doc": "(n_cells, n_latent)."},
+           {"name": "mean", "kind": "data", "dtype": "F32", "rank": [2, 2], "when": {"param": "return_dist", "truthy": true}, "doc": "The posterior means."},
+           {"name": "variance", "kind": "data", "dtype": "F32", "rank": [2, 2], "when": {"param": "return_dist", "truthy": true}, "doc": "The posterior variances."}
+         ],
+         "note": "The door's op 1 (bindings/scvi_pyapi_door.mojo:620-696); values checked by the member in the door's order and words."},
+        {"name": "get_normalized_expression", "op": "TRANSFORM", "query": 2, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "arrays": [
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
+           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true, "note": "gene positions, or a U8 (bool) mask of n_genes"}
+         ],
+         "params": [
+           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "transform_batch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Decode every cell as this batch code, or average over these codes."},
+           {"name": "library_size", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Scale to this library size, or 'latent'."},
+           {"name": "n_samples", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Posterior samples."},
+           {"name": "n_samples_overall", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "weights", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
+           {"name": "return_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Average the samples."},
+           {"name": "return_numpy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "False is not offered."},
+           {"name": "silent", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "There is no progress bar."},
+           {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
+         ],
+         "outputs": [{"name": "expression", "kind": "data", "dtype": "F32", "rank": [2, 3], "doc": "(n_cells, genes), or (n_samples, n_cells, genes) without return_mean."}]},
+        {"name": "posterior_predictive_sample", "op": "TRANSFORM", "query": 3, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "arrays": [
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
+           {"name": "gene_list", "dtypes": ["I32", "I64", "I8", "U32", "U8", "F32", "F64"], "rank": [1, 1], "optional": true}
+         ],
+         "params": [
+           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "n_samples", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Samples per cell."},
+           {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
+           {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
+         ],
+         "outputs": [{"name": "samples", "kind": "data", "dtype": "F32", "rank": [2, 3], "doc": "(n_cells, genes), or (n_cells, genes, n_samples)."}]},
+        {"name": "get_elbo", "op": "TRANSFORM", "query": 4, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "arrays": [
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+         ],
+         "params": [
+           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
+           {"name": "return_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The mean over cells; otherwise each cell's."},
+           {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
+         ],
+         "outputs": [
+           {"name": "elbo", "kind": "scalar", "when": {"param": "return_mean", "truthy": true}, "doc": "The mean ELBO."},
+           {"name": "elbo", "kind": "data", "dtype": "F32", "rank": [1, 1], "when": {"param": "return_mean", "truthy": false}, "doc": "Each cell's ELBO."}
+         ]},
+        {"name": "get_reconstruction_error", "op": "TRANSFORM", "query": 5, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "arrays": [
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+         ],
+         "params": [
+           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
+           {"name": "return_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The mean over cells; otherwise each cell's."},
+           {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
+         ],
+         "outputs": [{"name": "reconstruction_loss", "kind": "data", "dtype": "F64", "rank": [0, 1], "doc": "Python's dict {'reconstruction_loss': value}: a float64 scalar (the mean), or each cell's (float32)."}]},
+        {"name": "get_marginal_ll", "op": "TRANSFORM", "query": 7, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "arrays": [
+           {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
+           {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
+           {"name": "labels", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"}
+         ],
+         "params": [
+           {"name": "indices", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."},
+           {"name": "n_mc_samples", "type": "ignored", "default": 1000, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Posterior samples per cell."},
+           {"name": "batch_size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Cells per pass (None: 1024)."},
+           {"name": "return_mean", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "The mean over cells; otherwise each cell's."},
+           {"name": "n_mc_samples_per_pass", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Samples drawn together in one pass."},
+           {"name": "dataloader", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Not offered."}
+         ],
+         "outputs": [
+           {"name": "marginal_ll", "kind": "scalar", "when": {"param": "return_mean", "truthy": true}, "doc": "The mean estimate."},
+           {"name": "marginal_ll", "kind": "data", "dtype": "F32", "rank": [1, 1], "when": {"param": "return_mean", "truthy": false}, "doc": "Each cell's estimate."}
+         ]},
+        {"name": "get_state", "op": "TRANSFORM", "query": 8, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "outputs": [
+           {"name": "params", "kind": "data", "dtype": "F32", "rank": [1, 1], "doc": "Every fitted parameter (a copy)."},
+           {"name": "n_genes", "kind": "data", "dtype": "I64", "rank": [0, 0]},
+           {"name": "n_batch", "kind": "data", "dtype": "I64", "rank": [0, 0]},
+           {"name": "n_labels", "kind": "data", "dtype": "I64", "rank": [0, 0]},
+           {"name": "n_epochs", "kind": "data", "dtype": "I64", "rank": [0, 0]},
+           {"name": "loss_curve", "kind": "data", "dtype": "F32", "rank": [1, 1]},
+           {"name": "validation_curve", "kind": "data", "dtype": "F32", "rank": [1, 1], "doc": "Absent when the model has none (Python's None)."}
+         ],
+         "note": "Python's init_params are the state's own parameters (mojolearn_estimator_get_params) in C."},
+        {"name": "set_state", "op": "TRANSFORM", "query": 9, "inputs": [], "output": "self", "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "arrays": [
+           {"name": "params", "dtypes": ["F32", "F64"], "rank": [1, 1]},
+           {"name": "loss_curve", "dtypes": ["F32", "F64"], "rank": [1, 1]},
+           {"name": "validation_curve", "dtypes": ["F32", "F64"], "rank": [1, 1], "optional": true}
+         ],
+         "params": [
+           {"name": "n_genes", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Genes of the model."},
+           {"name": "n_batch", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Batches of the model."},
+           {"name": "n_labels", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Labels of the model."},
+           {"name": "n_epochs", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Epochs the fit ran."}
+         ],
+         "note": "Python's set_state(state) takes get_state's dict; in C its fields are the arrays and values here, and the settings are the state's own (construct it with init_params)."},
+        {"name": "save", "op": "TRANSFORM", "query": 10, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+         "params": [
+           {"name": "dir_path", "type": "ignored", "required": true, "default": null, "path": "dir", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "call", "value": "str", "doc": "The directory to save into."},
+           {"name": "prefix", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Prefix of the file name."},
+           {"name": "overwrite", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Replace an existing file."},
+           {"name": "save_anndata", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Must be False."}
+         ],
+         "outputs": [{"name": "result", "kind": "none"}],
+         "note": "Writes <dir_path>/<prefix>model.npz, the file the Python package writes (autograd/scvi_archive.mojo)."}
+      ],
+      "attributes": [
+        {"name": "params_", "block": "FAMILY", "shape": "[n_params]", "dtype": "F32", "doc": "Every fitted parameter and running statistic, in one float32 vector."},
+        {"name": "n_genes_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "I64", "doc": "Genes of the fitted model."},
+        {"name": "n_batch_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "I64", "doc": "Batches of the fitted model."},
+        {"name": "n_labels_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "I64", "doc": "Labels of the fitted model."},
+        {"name": "n_epochs_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "I64", "doc": "Epochs the last fit ran."},
+        {"name": "n_features_in_", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "I64", "doc": "Genes seen in fit."},
+        {"name": "loss_curve_", "block": "FAMILY+1", "shape": "[n_epochs]", "dtype": "F32", "doc": "Each epoch's mean training loss."},
+        {"name": "validation_curve_", "block": "FAMILY+2", "shape": "[n_epochs]", "dtype": "F32", "doc": "Each epoch's validation ELBO, or None without validation."}
+      ]
+    },
+    {
+      "name": "SCVI.load",
+      "constructs": "SCVI",
+      "python_def": "SCVI.load",
+      "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_scvi.py",
+      "doc": "Load a model written by SCVI.save, as scvi-tools' SCVI.load.",
+      "signature": ["dir_path", "adata", "*", "prefix", "device"],
+      "words": 33,
+      "fixed": {"0": 0},
+      "conformance_verify": {"none": "A named constructor from a model file on disk, which the core verify carries none of; smoke part p3nnscvi saves a fitted model and loads it to the same digest."},
+      "params": [
+        {"name": "dir_path", "type": "ignored", "required": true, "default": null, "path": "dir", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "The directory save wrote."},
+        {"name": "adata", "type": "ignored", "default": null, "kind_texts": ["ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None", "ValueError: SCVI.load: adata is not taken (this SCVI reads arrays; pass X to its methods); leave adata=None"], "stage": "construct", "value": "None", "doc": "Must be None."},
+        {"name": "prefix", "type": "hook", "hook": "autograd/scvi_schema.mojo scvi_load_path_hook", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "The prefix given to save."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be None, 'gpu' or 'cpu'", "ValueError: device must be None, 'gpu' or 'cpu'", "ValueError: device must be None, 'gpu' or 'cpu'", "", ""], "enum_text": "ValueError: device must be None, 'gpu' or 'cpu'", "stage": "construct", "value": "str|None", "doc": "None runs on this library's device."}
+      ],
+      "methods": [],
+      "attributes": []
+    }
+  ]
+}
