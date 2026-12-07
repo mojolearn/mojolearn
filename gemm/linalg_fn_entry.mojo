@@ -1459,6 +1459,11 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P) raises:
                                     Int(dst.unsafe_ptr()), Int(status.unsafe_ptr()), batch, n, m)
     _ = len(zeros_u)  # read through its address above
     _ = len(times)
+    # lane fnfix2: `status` is written by the entry and read by its first-failure scan; it was named last in the argument
+    # list, so Mojo freed it BEFORE the call (its last named use) and the pkpd entry wrote b * m Int32 words into freed
+    # heap and read them back: the "matrix 0 at time index 0 has a non-finite entry" refusal of a clean matrix, the
+    # signal 11 of function smoke cases 118 / 569, and the allocator crash of every later call in one process
+    _ = len(status)
     if failed >= 0:
         raise Error("ValueError: expm_multiply: matrix " + String(failed // m) + " at time index " + String(failed % m)
             + " has a non-finite entry")
