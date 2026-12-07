@@ -1069,38 +1069,38 @@ def _trained_tables(slot: _SlotPtr):
 # ---------------------------------------------------------------- JSON text helpers (the records Python returns as dicts)
 
 
-def _put(mut out: List[UInt8], text: String):
+def _put(mut dst: List[UInt8], text: String):
     """`text`'s bytes appended (a JSON token or literal)."""
     var view = text.as_bytes()
     for i in range(len(view)):  # small-loop(the bytes of one token)
-        out.append(view[i])
+        dst.append(view[i])
 
 
-def _jkey(mut out: List[UInt8], first: Bool, key: String):
+def _jkey(mut dst: List[UInt8], first: Bool, key: String):
     if not first:
-        out.append(UInt8(44))
-        out.append(UInt8(32))
-    json_escape_into(out, key)
-    out.append(UInt8(58))
-    out.append(UInt8(32))
+        dst.append(UInt8(44))
+        dst.append(UInt8(32))
+    json_escape_into(dst, key)
+    dst.append(UInt8(58))
+    dst.append(UInt8(32))
 
 
-def _jint(mut out: List[UInt8], first: Bool, key: String, value: Int):
-    _jkey(out, first, key)
-    _put(out, String(value))
+def _jint(mut dst: List[UInt8], first: Bool, key: String, value: Int):
+    _jkey(dst, first, key)
+    _put(dst, String(value))
 
 
-def _jtext(mut out: List[UInt8], first: Bool, key: String, value: String):
-    _jkey(out, first, key)
-    json_escape_into(out, value)
+def _jtext(mut dst: List[UInt8], first: Bool, key: String, value: String):
+    _jkey(dst, first, key)
+    json_escape_into(dst, value)
 
 
-def _jnode(mut out: List[UInt8], first: Bool, key: String, doc: JsonDoc, node: Int) raises:
-    _jkey(out, first, key)
+def _jnode(mut dst: List[UInt8], first: Bool, key: String, doc: JsonDoc, node: Int) raises:
+    _jkey(dst, first, key)
     if node < 0:
-        _put(out, String("null"))
+        _put(dst, String("null"))
         return
-    json_write(doc, node, out)
+    json_write(doc, node, dst)
 
 
 # ---------------------------------------------------------------- TokenizedCorpus / TokenBatches
@@ -1155,7 +1155,7 @@ def _map_file(path: String, size: Int) raises -> Int:
         target.as_c_string_slice().unsafe_ptr(), c_int(flags), c_int(0)))
     if fd < 0:
         raise _io_error(path, posix_errno())
-    var address = external_call["mmap", Int](0, size, c_int(1), c_int(2), c_int(fd), 0)  # PROT_READ, MAP_PRIVATE
+    var address = external_call["mmap", Int](Int(0), size, c_int(1), c_int(2), c_int(fd), Int(0))  # PROT_READ, MAP_PRIVATE
     _ = external_call["close", c_int](c_int(fd))
     if address == -1 or address == 0:
         raise _io_error(path, posix_errno())
@@ -1275,8 +1275,9 @@ def _batches_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if o.word(TOK_O_STEP_FLOAT, 0.0) != 0.0:
             var product = o.word(TOK_O_STEP, 0.0) * Float64(request.batch) * Float64(request.length)
             if product != product or product >= 9.2233720368547758e18 or product <= -9.2233720368547758e18:
-                raise Error("ValueError: cannot convert float NaN to integer" if product != product else
-                    "OverflowError: cannot convert float infinity to integer")
+                if product != product:
+                    raise Error("ValueError: cannot convert float NaN to integer")
+                raise Error("OverflowError: cannot convert float infinity to integer")
             base = Int(product)
         else:
             base = tok_step_base(Int(o.word(TOK_O_STEP, 0.0)), request.batch, request.length)
@@ -1337,13 +1338,13 @@ def _describe(slot: _SlotPtr) raises:
     slot[].bytes = out^
 
 
-def _extra_value(mut out: List[UInt8], value: Float64):
+def _extra_value(mut dst: List[UInt8], value: Float64):
     """A data_schedule extra value as JSON (tokenizer/tokenizer_schema.mojo): whole below 2**53 an integer, else Python's
     float repr."""
     if value == value and value > -9007199254740992.0 and value < 9007199254740992.0 and Float64(Int(value)) == value:
-        _put(out, String(Int(value)))
+        _put(dst, String(Int(value)))
     else:
-        _put(out, schema_float_repr(value))
+        _put(dst, schema_float_repr(value))
 
 
 def _schedule(slot: _SlotPtr, o: _Words) raises:
