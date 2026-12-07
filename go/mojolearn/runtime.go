@@ -773,6 +773,7 @@ type Value struct {
 	items   []ListItem
 	ints    []int64
 	texts   []string
+	bytes   []byte // MOJOLEARN_VALUE_BYTES (ABI 13): the items back to back, their lengths in ints (runtime_admit.go)
 }
 
 // Integers is an exact list of whole numbers (Python's list of int: naive Bayes classes above 2**53, a GBDT's index
@@ -1177,6 +1178,25 @@ func pack(keys []string, values []Value) (*packed, error) {
 				p.texts[i] = (*C.char)(unsafe.Pointer(&buf[0]))
 			}
 			p.bufs = append(p.bufs, buf)
+		case C.MOJOLEARN_VALUE_TENSORS:
+			// ABI 13 (wire-core A3.3): integers[i] the count n, handles[i] the n int64 tensor ids, borrowed for the call
+			p.lists = true
+			if len(v.ints) > 0 {
+				p.pin.Pin(&v.ints[0])
+				p.handles[i] = (*C.int64_t)(unsafe.Pointer(&v.ints[0]))
+			}
+		case valueBytes:
+			// ABI 13 (wire-core A3.3): integers[i] the item count, texts[i] the items back to back, handles[i] their
+			// lengths (int64), borrowed for the call
+			p.lists = true
+			if len(v.bytes) > 0 {
+				p.pin.Pin(&v.bytes[0])
+				p.texts[i] = (*C.char)(unsafe.Pointer(&v.bytes[0]))
+			}
+			if len(v.ints) > 0 {
+				p.pin.Pin(&v.ints[0])
+				p.handles[i] = (*C.int64_t)(unsafe.Pointer(&v.ints[0]))
+			}
 		case C.MOJOLEARN_VALUE_ESTIMATOR:
 			h, err := v.model.handle()
 			if err != nil {
