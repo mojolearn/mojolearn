@@ -5097,7 +5097,12 @@ def manifest_method(m):
     # IPWEstimator.fit(X, treatment, y): causal D3)
     # A python_positional that names an INPUT is the WHOLE positional order (an input it leaves out is keyword-only in
     # Python: DRLearner.fit(Y, T, *, X=None, ...)); one naming keywords only follows the inputs (the old rule)
-    names_input = any(n in [i["name"] for i in inputs] or n in (m.get("python_unused") or []) for n in by_position)
+    # (lane parity, 2026-12-07: only an INPUT named makes it the whole order. A python_unused name is no input: the
+    # forecasters' fit(y, X=None) lists python_positional ["X"] (X unused), and counting X as an input dropped y from
+    # the positional order, so the generated fit took no y at all (AutoTheta ... CrostonSBA, ten rows "method
+    # arguments: fit(y); forecast(y)"); now the inputs come first, then python_positional: fit(y, X=None),
+    # forecast(y, h, X=None, X_future=None, level=None, fitted=False), Python's own order)
+    names_input = any(n in [i["name"] for i in inputs] for n in by_position)
     head = [] if names_input else [n for n in positional_order(m, inputs) if n not in by_position]
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": head + by_position}
