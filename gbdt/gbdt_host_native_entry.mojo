@@ -22,7 +22,7 @@ TWO BINARIES IN ONE PROCESS (lane afam1-c audit, 2026-12-06): the C library (or 
 `_mojolearn_gbdt_host` loaded in the same process. The process-wide state these bodies touch, each a `SharedSlot`
 resolved BY NAME through the runtime's one global table (core/shared_slot.mojo: one value per name per process,
 whichever binary creates it), so both binaries reach the SAME value and its ONE lock word:
-  - the Gbdt member store, gbdt/gbdt_member.mojo `_STORE_NAME` "MojolearnGbdtMemberStoreV7": mint / free / lookup
+  - the Gbdt member store, gbdt/gbdt_member.mojo `_STORE_NAME` "MojolearnGbdtMemberStoreV8": mint / free / lookup
     under the store's own lock (`synchronization`), the one-time parse / resident builds under the slot's
     `build_lock`. Both member entries (`gbdt_member_v2[...]` of either binary) take the same locks. SAFE.
   - core/host_predict_threads.mojo `_HOST_THREAD_POLICY` "MojolearnHostThreadPolicyV2" (the host task split): read
