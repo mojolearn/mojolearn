@@ -2932,11 +2932,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # hex digits as one NUL-ended value in the query words (valid until the state's next export)
         if slot[].host_lent:
             raise Error("member ABI: a HostGBDT state with a lent parse holds no model text")
-        var hash = Sha256()
-        hash.update(_text_address(slot), _text_bytes(slot))
+        var hasher = Sha256()
+        hasher.update(_text_address(slot), _text_bytes(slot))
         if len(slot[].cat_map) > 0:
-            hash.update(Int(slot[].cat_map.unsafe_ptr()), len(slot[].cat_map) * 8)
-        var digest = hash.hexdigest()
+            hasher.update(Int(slot[].cat_map.unsafe_ptr()), len(slot[].cat_map) * 8)
+        var digest = hasher.hexdigest()
         var nhex = digest.byte_length()
         slot[].x_query = List[UInt64](length=nhex // 8 + 1, fill=0)
         var into_q = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].x_query.unsafe_ptr()))
