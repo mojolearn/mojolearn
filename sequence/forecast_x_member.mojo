@@ -90,7 +90,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
     MEMBER_GIL_DOOR, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_SEEDS_LENT,
+    MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_SEEDS_LENT, MEMBER_IMPORT_DONE,
     member_call_from_spans, member_unsupported,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -139,6 +139,23 @@ comptime _GSIM_FORECAST = 1
 comptime _GARCH_SIMULATION = 1
 comptime _SCALAR_WORDS = 7
 comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
+#: THE SERIES IMPORT (lane p1b2, 2026-12-07; parallel_forecasting's series split, core/parallel_fn_entry.mojo
+#: `_series_twin`): ExponentialSmoothing's RAW fitted blocks, by name, EXPORT and IMPORT: the packed time-major
+#: components (3 * (n - seasonal_periods) x ts_num float32, the fit's `comps`), the statistics (4 x ts_num float32:
+#: sse, alpha, beta, gamma) and the flags (2 x ts_num int32: n_iter, criterion). An IMPORT of SCALARS, FAMILY (the
+#: series, ts_num x n) and these three, the last with MEMBER_IMPORT_DONE, makes a FITTED state of those series (a
+#: driver's device copy of a range of the batch: the old door's stored generation shard); every predict / forecast /
+#: score of it is the plain one's for its series. Not the public save form (lane S1's, which the walk by index
+#: answers).
+comptime FX_BLOCK_HW_COMPS = MEMBER_BLOCK_FAMILY + 20
+comptime FX_BLOCK_HW_STATS = MEMBER_BLOCK_FAMILY + 21
+comptime FX_BLOCK_HW_FLAGS = MEMBER_BLOCK_FAMILY + 22
+#: THE SERIES FIT (lane p1b2; parallel_classical.fit_exponential_smoothing's series split, core/parallel_classical_fn
+#: _entry.mojo `_fit_es`): a FIT with this family-local flag (bit 2^48, read by this member only: core/member_abi.mojo
+#: THE FIT FLAG TABLE) fits the series `call.y` holds (rows: that many series, a range of the batch) instead of the
+#: constructor's ts_num (the old door's `ExponentialSmoothing(data[lo:hi], ts_num=hi - lo, **params)` worker). Every
+#: series is fitted alone, so a range's fit is the batch fit's for those series. 0 (every other caller): ts_num.
+comptime FX_FIT_SERIES_GIVEN = 281474976710656  # 2^48
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -785,6 +802,8 @@ def _hw_fit(slot: _SlotP, call: _CallP) raises:
         raise Error("TypeError: ExponentialSmoothing.fit() takes no data: endog is the constructor's")
     ref w = slot[].words
     var ts_num = Int(w[4])
+    if (call[].flags & FX_FIT_SERIES_GIVEN) != 0:
+        ts_num = call[].y.rows  # THE SERIES FIT: a range of the batch (one compare for every other fit)
     var period = Int(w[2])
     if not call[].y.given() or call[].y.rows * call[].y.cols == 0:
         raise Error("ValueError: " + _HW + "endog is empty")
@@ -1185,6 +1204,14 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), n, b)
         else:
             call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), b, n)
+    elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
+        # THE SERIES IMPORT's raw blocks (lane p1b2): views of the fit's own lists
+        if block == FX_BLOCK_HW_COMPS:
+            call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), 3 * (n - slot[].width), b)
+        elif block == FX_BLOCK_HW_STATS:
+            call[].dst = MemberMatrix(Int(slot[].b2.unsafe_ptr()), 4, b)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].i32.unsafe_ptr()), 2, b, MEMBER_I32)
     elif _attribute_name(kind, block).byte_length() == 0:
         raise Error("member ABI: a " + _class(kind) + " member has no fitted block " + String(block))
     else:
@@ -1234,6 +1261,60 @@ def _export(slot: _SlotP, call: _CallP) raises:
                 call[].dst = MemberMatrix(Int(slot[].i32.unsafe_ptr()) + 4 * (k - 8) * b, b, 1, MEMBER_I32)
     call[].block = block
     call[].out_cols = 2
+
+
+def _hw_import(slot: _SlotP, call: _CallP) raises:
+    """THE SERIES IMPORT (module note at FX_BLOCK_HW_COMPS; lane p1b2): one block copied in. SCALARS starts a state
+    ([kind, ts_num, n, seasonal_periods, ...]: the previous fit and its resident copy go), then FAMILY (the series,
+    ts_num x n), the raw components, statistics and flags; MEMBER_IMPORT_DONE checks every size against the scalars
+    and makes the state fitted. One copy per block, once per import (a driver's device copy, made once per fit)."""
+    var block = call[].block
+    var x = call[].x
+    var count = x.rows * x.cols
+    if block == MEMBER_BLOCK_SCALARS:
+        if not x.dense_host(MEMBER_F64) or count < 4:
+            raise Error("member ABI: an ExponentialSmoothing import's scalars are float64 [kind, ts_num, n, "
+                + "seasonal_periods, ...]")
+        var w = _F64P(unsafe_from_address=x.data)
+        if Int(w[0]) != FX_KIND_HW:
+            raise Error("member ABI: the scalars block holds another FORECAST_X kind")
+        _release_resident(slot, call)
+        _drop_results(slot)
+        slot[].batch = Int(w[1])
+        slot[].n = Int(w[2])
+        slot[].width = Int(w[3])
+    elif block == MEMBER_BLOCK_FAMILY:
+        _dense_in(x, "the imported series", "ExponentialSmoothing")
+        slot[].series = List[Float32](length=count, fill=0.0)
+        _copy(x.data, Int(slot[].series.unsafe_ptr()), count)
+    elif block == FX_BLOCK_HW_COMPS:
+        _dense_in(x, "the imported components", "ExponentialSmoothing")
+        slot[].b1 = List[Float32](length=count, fill=0.0)
+        _copy(x.data, Int(slot[].b1.unsafe_ptr()), count)
+    elif block == FX_BLOCK_HW_STATS:
+        _dense_in(x, "the imported statistics", "ExponentialSmoothing")
+        slot[].b2 = List[Float32](length=count, fill=0.0)
+        _copy(x.data, Int(slot[].b2.unsafe_ptr()), count)
+    elif block == FX_BLOCK_HW_FLAGS:
+        if not x.dense_host(MEMBER_I32):
+            raise Error("member ABI: an ExponentialSmoothing import's flags are int32 2 x ts_num")
+        slot[].i32 = List[Int32](length=count, fill=Int32(0))
+        unsafe_memcpy(dest=slot[].i32.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.data),
+                      count=count)
+    else:
+        raise Error("member ABI: an ExponentialSmoothing state imports no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var b = slot[].batch
+    var n = slot[].n
+    var period = slot[].width
+    if (b < 1 or n <= period or len(slot[].series) != b * n or len(slot[].b1) != 3 * (n - period) * b
+            or len(slot[].b2) != 4 * b or len(slot[].i32) != 2 * b):
+        raise Error("member ABI: an imported ExponentialSmoothing state needs its scalars, series, components, "
+            + "statistics and flags, of the sizes its scalars give")
+    slot[].made = 0
+    _scalars(slot, period, 0, 0, 0)
+    slot[].fitted = True
 
 
 def _outputs_named(slot: _SlotP, call: _CallP):
@@ -1448,6 +1529,8 @@ def _forecast_x_member(operation: Int, address: Int) raises -> Int:
             _outputs(call, slot[].batch if slot[].fitted else 0)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT and slot[].kind == FX_KIND_HW:
+        _hw_import(slot, call)
     elif operation == MEMBER_OP_IMPORT:
         raise Error("NotImplementedError: mojolearn core C API: a " + _class(slot[].kind) + " state is not imported "
             + "from blocks yet (owed: lane S1's save / load of the FORECAST_X family, C_LIBRARY_PASS3_SPEC.md 6)")
