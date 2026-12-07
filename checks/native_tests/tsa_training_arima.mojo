@@ -139,12 +139,19 @@ def same_word(a: Float32, b: Float32) -> Bool:
 
 
 def refusal_unit(y: Int) raises:
+    # lane sfix-ts (2026-12-06): p, q, P and Q above 1 are served on the host (arima/host/arima_oracle.mojo module
+    # note; AutoARIMA's default search fits them), so ARIMA(2, 0, 2) fits and forecasts finite values; d + D = 2 is
+    # the arm still refused by name
+    var wide = fit(y, ArimaKind(2, 0, 2, 0, 0, 0, 0, 1))
+    var fc = forecast(y, wide, ARIMA_H)
+    for i in range(len(fc)):  # small-loop(the forecast words)
+        require(not isnan(fc[i]), "ARIMA(2, 0, 2) forecast word " + String(i) + " is NaN")
     try:
-        _ = fit(y, ArimaKind(2, 0, 0, 0, 0, 0, 0, 1))
+        _ = fit(y, ArimaKind(1, 2, 0, 0, 0, 0, 0, 0))
     except problem:
-        require("no CPU implementation of ARIMA with p=2" in String(problem), "p=2 refusal: " + String(problem))
+        require("no CPU implementation of ARIMA with d + D = 2" in String(problem), "d=2 refusal: " + String(problem))
         return
-    raise Error("p=2 did not refuse by name")
+    raise Error("d=2 did not refuse by name")
 
 
 def fit_unit(unit: Int, y: Int, record: MutPointer[Float32, MutUntrackedOrigin]) raises:
