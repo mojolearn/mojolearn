@@ -2066,12 +2066,19 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                                  frame, dims, kept)
             continue
         if o.kind == FUNCTION_OUTPUT_SCALAR:
+            # lane fnfix2: a RESULT OBJECT's scalars go into `values` TOO (capi/mojolearn_core.h: "`values` receives the
+            # visible SCALAR outputs in order"; mojolearn_function_output answers them as SCALAR). The body wrote them
+            # only into the RESULT, so a caller reading values[k] read its own never-written doubles (function smoke:
+            # scorecard_ks, overlap_diagnostics, resample.*, read_smiles, portfolio cvar: 4.7e-322, then 0 on the second
+            # call). `values` may be NULL or short for a result object (its fields are the answer): written when it has
+            # the place.
+            var to_values = values_out != 0 and scalar < n_values
             if not active:
                 # a scalar that does not exist in this call keeps its place in `values` (static order), as NaN
-                if not lay.result_object:
+                if to_values:
                     var absent = nan[DType.float64]()
                     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = absent
-                    scalar += 1
+                scalar += 1
                 continue
             var value: Float64
             var raw: UInt64
@@ -2089,9 +2096,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 var bytes = List[UInt8](length=8, fill=UInt8(0))
                 MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = raw
                 kept.append(ResultArray(o.name.copy(), raw_dtype, 0, 1, 0, bytes^))
-            else:
+            if to_values:
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = value
-                scalar += 1
+            scalar += 1
             continue
         if not active:
             continue

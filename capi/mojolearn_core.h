@@ -1397,7 +1397,8 @@ int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *cons
 
 /* ONE CALL. dsts[k] is visible output k's buffer (dst_ranks[k], dst_shapes[k], dst_dtypes[k] as an array's; the
  * function's own dtype or any other, converted once), NULL to keep that output in the RESULT. `values` receives the
- * visible SCALAR outputs in order (n_values places; an output absent for these values keeps its place as NaN).
+ * visible SCALAR outputs in order (n_values places; an output absent for these values keeps its place as NaN); a
+ * function whose result is a result object keeps them in the RESULT as well, and may be given values NULL.
  * *result receives the RESULT handle when an output is kept (0 otherwise; result NULL: nothing is kept). ABI 11: a call
  * that leaves WARNINGS keeps a RESULT for them even when every output went into a dst (its only fields then the
  * reserved "notices" / "notice_categories": core/function_call.mojo appends them before it decides to mint), so an
