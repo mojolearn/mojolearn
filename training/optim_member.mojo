@@ -1,0 +1,2045 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE NN_OPTIM FAMILY (66) AS A MEMBER (lane nn2b2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 4.3, 5, 8,
+12 row C8): the ten torch-style optimizers of the old Python package and the parameter-group spec value, through the
+C library, with no Python object and no call back into a language.
+
+  kind 0 SGD, 1 Adam, 2 AdamW            bindings/mojolearn/_training_impl.py :430, :514, :602; their door
+                                         bindings/optimizer_public_door.mojo + bindings/optimizer_native_router_door.mojo
+  kind 3 RMSprop, 4 Adagrad, 5 Lion,     bindings/mojolearn/_x_sequence_optim.py :95 .. :449; their door
+       6 Adafactor, 7 LAMB, 8 Adamax,    bindings/sequence_optimizer_native_door.mojo
+       9 NAdam
+  kind 10 ParamGroup                     NEW (docs/plans/C_LIBRARY_NN_SURFACE.md 4.3: the dict of one parameter group as
+                                         a spec value; its keys and values are the record's given values, read where a
+                                         receiver takes it: `param_group_read`)
+
+ONE BODY. Every step runs the table operation its Python door runs, on this library's column:
+  SGD / Adam / AdamW: the optimizer native table (training/optimizer_native_api.mojo OPT_NATIVE_STEP / _IO / _CLIP /
+    _DOWNLOAD / _UPLOAD / _CLOSE over `PublicStep`; training/host/optimizer_native.mojo `optimizer_host_v1` on the CPU
+    column, training/optimizer_native_gpu.mojo `optimizer_gpu_v1` on a GPU column: the optimizer state stays RESIDENT
+    on the device between steps there, as the Python path keeps it (`resident=None`), its handle in the slot);
+  the seven sequence optimizers: the sequence optimizer table (sequence/opt_entry_abi.mojo SO_INIT / SO_STEP /
+    SO_LAMB_STEP / SO_ADAFACTOR_STEP / SO_STATE / SO_EXPORT / SO_IMPORT / SO_CLOSE; sequence/opt_entry_host.mojo
+    `seq_opt_host_v1`, sequence/opt_entry_device.mojo `seq_opt_device_v1`), the same words the door builds.
+Configuration refusals are the door's typed plans (training/optimizer_config.mojo) in its order and words.
+
+THE C FORM (core/schema/nn_optim.json):
+  NEW words (kind word 0; the options packed by the schema; `lr_schedule` by "state_words" at the words below):
+    SGD     [1] lr [2] momentum [3] dampening [4] weight_decay [5] nesterov [6] accumulation_steps [7] maximize
+            [8] resident (-1 None, 0 False, 1 True) [9 .. 13] lr_schedule
+    Adam(W) [1] lr [2] beta1 [3] beta2 [4] eps [5] weight_decay [6] accumulation_steps [7] maximize [8] resident
+            [9 .. 13] lr_schedule
+    RMSprop [1] lr [2] alpha [3] eps [4] weight_decay [5] momentum [6] centered
+    Adagrad [1] lr [2] lr_decay [3] weight_decay [4] initial_accumulator_value [5] eps
+    Lion    [1] lr [2] beta1 [3] beta2 [4] weight_decay
+    Adafactor [1] lr [2] beta2_decay [3] eps0 [4] eps0 given (0: None) [5] eps1 [6] d [7] weight_decay [8] maximize
+    LAMB    [1] lr [2] bias_correction [3] beta1 [4] beta2 [5] eps [6] weight_decay [7] grad_averaging
+            [8] max_grad_norm [9] max_grad_norm given (0: None) [10] trust_clip [11] always_adapt
+    Adamax  [1] lr [2] beta1 [3] beta2 [4] eps [5] weight_decay
+    NAdam   [1] lr [2] beta1 [3] beta2 [4] eps [5] weight_decay [6] momentum_decay [7] decoupled_weight_decay
+    ParamGroup: no words (its given values are its record's: `param_group_read`)
+  `params` (Python's first argument) is HELD BY THE ADAPTER: the C core keeps no pointer into a caller's array after a
+  call (capi/mojolearn_core.h OWNERSHIP), so the adapter keeps the arrays alive and hands them over (1) once after NEW
+  through `bind_params` (the registry: sizes and shapes, parameter groups) and (2) as the leading INOUT arrays of every
+  call that reads or writes them (step, step_accumulated, params_to_device / params_to_host): the arrays are written IN
+  PLACE inside the call, as the Python step writes them. Each such call checks the given arrays against the registry
+  (Python re-reads every parameter buffer's layout on every step: the same check, here without a buffer export).
+
+METHODS (admit, C59; query = call.block): module constants Q_*.
+
+CARE (C8, AGENTS.md "No refactor adds cost on a hot path"). Per step the door: one buffer-protocol export and refusal
+check per parameter and per gradient, the instance dictionary read for every hyperparameter, a `PublicStep` built with
+four new Lists, one table call through a fresh `List[OptimizerStepCall]`, Python field writes for the results. Here:
+the registry (sizes, shapes, offsets, init words) is built ONCE at bind; per step the kept `OptimizerStepCall` /
+the kept address / int / float lists of the slot are cleared and refilled in place (capacity kept: no allocation after
+the first step), the configuration is the slot's typed words (no lookup), one table call through
+`native_descriptor_call_spans` with the slot's kept output words, the results written into the slot. The arrays are
+borrowed (never copied) unless the table packs them, exactly where the door's table packs them. The sequence step's
+gradient cast (non-float32 integer gradients) is the door's `seq_cast`, into a kept scratch list.
+
+SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV1`. The
+tables it calls keep their own process slots (the host optimizer pool `HOST_OPT_POOL`, the sequence resident pool) by
+the names the Python images use: a C optimizer's handle is opened and closed only through this member, so no binary
+frees another's slot.
+"""
+from std.sys.info import size_of
+from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32, MEMBER_I32, MEMBER_U8, MEMBER_DTYPE_MASK,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+)
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
+)
+from core.member_state_table import member_state_find
+from core.member_families import MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_NN_SCHEDULE
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.native_descriptor_abi import NativeDescriptorError, NativeDescriptorCall
+from core.native_descriptor_call import native_descriptor_report, native_descriptor_call_spans
+from core.native_call_output import NativeCallOutput
+from core.result_store import ResultArray
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from sequence.lr_table import LrSpec, lr_spec_value
+from training.optimizer_native_api import (
+    OptimizerStepCall, OptimizerClipCall, OPT_NATIVE_STEP, OPT_NATIVE_IO, OPT_NATIVE_CLIP, OPT_NATIVE_DOWNLOAD,
+    OPT_NATIVE_UPLOAD, OPT_NATIVE_CLOSE,
+)
+from training.optimizer_public_common import PublicStep, PublicStepOut, OptHyper, GRADS_HOST, GRADS_RESIDENT, registry_offsets, I32P
+from training.optimizer_config import (
+    optimizer_validate_accumulation, optimizer_validate_nesterov_momentum, optimizer_validate_nesterov_dampening,
+)
+from training.optimizer_schedule_plan import optimizer_schedule_evaluation
+from training.schedule_member import nn2b_schedule_spec, nn2b_schedule_door_kind
+from training.host.optimizer_native import optimizer_host_v1
+from training.optimizer_native_gpu import optimizer_gpu_v1
+from sequence.opt_entry_abi import (
+    SO_INIT, SO_STEP, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT, SO_IMPORT, SO_CLOSE,
+)
+from sequence.opt_entry_host import seq_opt_host_v1
+from sequence.opt_entry_device import seq_opt_device_v1
+
+# ---- kinds (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 66.0 .. 66.10)
+comptime OPTIM_SGD = 0
+comptime OPTIM_ADAM = 1
+comptime OPTIM_ADAMW = 2
+comptime OPTIM_RMSPROP = 3
+comptime OPTIM_ADAGRAD = 4
+comptime OPTIM_LION = 5
+comptime OPTIM_ADAFACTOR = 6
+comptime OPTIM_LAMB = 7
+comptime OPTIM_ADAMAX = 8
+comptime OPTIM_NADAM = 9
+comptime OPTIM_PARAM_GROUP = 10
+comptime OPTIM_KIND_COUNT = 11
+
+# ---- method queries (core/schema/nn_optim.json)
+comptime Q_BIND = 0               # bind_params(*params, groups=None): the registry (the adapter's call after NEW)
+comptime Q_STEP = 1               # step(grads, max_norm=None): arrays params (INOUT) then grads
+comptime Q_STEP_ACCUMULATED = 2   # step_accumulated(microbatch_grads, tokens, max_norm=None): params then A*J grads
+comptime Q_ZERO_GRAD = 3          # zero_grad(grads): +0.0 into each (INOUT)
+comptime Q_STATE_DICT = 4         # state_dict(): RESULT fields (the flattened dict)
+comptime Q_LOAD_STATE_DICT = 5    # load_state_dict(state): named arrays + a DICT of the numeric leaves
+comptime Q_PARAMS_RESIDENT = 6    # params_resident_available()
+comptime Q_PARAMS_TO_DEVICE = 7   # params_to_device(): params (INOUT, read)
+comptime Q_PARAMS_TO_HOST = 8     # params_to_host(): params (INOUT, written)
+comptime Q_GRADS_TO_DEVICE = 9    # grads_to_device(grads)
+comptime Q_GRADS_TO_HOST = 10     # grads_to_host(grads): written
+comptime Q_STEP_DEVICE = 11       # step_device(grads=None, max_norm=None)
+comptime Q_SET_LR = 12            # opt.lr = value
+comptime Q_SET_SCHEDULE = 13      # opt.lr_schedule = schedule | None (and `del`)
+comptime Q_SET_T = 14             # opt.t = value (the sequence optimizers' step word)
+comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays
+comptime Q_GET_PARAMS = 16        # get_params(deep=True): the construction values (the record answers them)
+
+# ---- export blocks (attributes)
+comptime B_T = MEMBER_BLOCK_FAMILY             # t (int64)
+comptime B_LR = MEMBER_BLOCK_FAMILY + 1        # lr (float64)
+comptime B_LR_USED = MEMBER_BLOCK_FAMILY + 2   # lr_ (float64; NaN None)
+comptime B_TOTAL_NORM = MEMBER_BLOCK_FAMILY + 3  # total_norm_ (float64; NaN None)
+comptime B_CLIP_COEF = MEMBER_BLOCK_FAMILY + 4   # clip_coef_ (float64; NaN None)
+comptime B_PACKED = MEMBER_BLOCK_FAMILY + 5    # packed_ (int64: -1 None, 0, 1)
+comptime B_RESIDENT = MEMBER_BLOCK_FAMILY + 6  # resident_ (uint8)
+comptime B_N_TOTAL = MEMBER_BLOCK_FAMILY + 7   # n_total (int64)
+comptime B_FIRST = MEMBER_BLOCK_FAMILY + 8     # exp_avg / Lion exp_avg / state[0] (float32 [n])
+comptime B_SECOND = MEMBER_BLOCK_FAMILY + 9    # exp_avg_sq / square_avg / sum / state[1] (float32 [n])
+comptime B_THIRD = MEMBER_BLOCK_FAMILY + 10    # state[2] (float32 [n])
+comptime B_INIT = MEMBER_BLOCK_FAMILY + 11     # buf_initialized (int32 [J])
+comptime B_SCHEDULE = MEMBER_BLOCK_FAMILY + 12  # lr_schedule (int64 C handle; 0 None)
+comptime B_FLAGS = MEMBER_BLOCK_FAMILY + 13    # LAMB flags (int64)
+comptime B_COUNT = 15
+
+comptime _CAPABILITIES = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
+comptime _CHUNK = 64
+comptime _INDEX_SPAN = 16777216
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _IP = MutPointer[Int, MutUntrackedOrigin]
+comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
+comptime _RESULTS = MutPointer[List[ResultArray], MutUntrackedOrigin]
+comptime _ARRAY_INOUT = 512
+comptime _SRC = " (python/mojolearn/_training_impl.py)"
+
+# the sequence door's class codes (bindings/sequence_optimizer_native_door.mojo `seq_class`): RMSprop 0, Adagrad 1,
+# Lion 2, Adamax 3, NAdam 4, Adafactor 5, LAMB 6
+comptime _SEQ_RMSPROP = 0
+comptime _SEQ_ADAGRAD = 1
+comptime _SEQ_LION = 2
+comptime _SEQ_ADAMAX = 3
+comptime _SEQ_NADAM = 4
+comptime _SEQ_ADAFACTOR = 5
+comptime _SEQ_LAMB = 6
+
+
+def optim_kind_name(kind: Int) -> String:
+    if kind == OPTIM_SGD:
+        return String("SGD")
+    if kind == OPTIM_ADAM:
+        return String("Adam")
+    if kind == OPTIM_ADAMW:
+        return String("AdamW")
+    if kind == OPTIM_RMSPROP:
+        return String("RMSprop")
+    if kind == OPTIM_ADAGRAD:
+        return String("Adagrad")
+    if kind == OPTIM_LION:
+        return String("Lion")
+    if kind == OPTIM_ADAFACTOR:
+        return String("Adafactor")
+    if kind == OPTIM_LAMB:
+        return String("LAMB")
+    if kind == OPTIM_ADAMAX:
+        return String("Adamax")
+    if kind == OPTIM_NADAM:
+        return String("NAdam")
+    return String("ParamGroup")
+
+
+def _seq_class(kind: Int) -> Int:
+    """The sequence door's class code of a member kind 3 .. 9."""
+    if kind == OPTIM_RMSPROP:
+        return _SEQ_RMSPROP
+    if kind == OPTIM_ADAGRAD:
+        return _SEQ_ADAGRAD
+    if kind == OPTIM_LION:
+        return _SEQ_LION
+    if kind == OPTIM_ADAMAX:
+        return _SEQ_ADAMAX
+    if kind == OPTIM_NADAM:
+        return _SEQ_NADAM
+    if kind == OPTIM_ADAFACTOR:
+        return _SEQ_ADAFACTOR
+    return _SEQ_LAMB
+
+
+@always_inline
+def _torch(kind: Int) -> Bool:
+    return kind <= OPTIM_ADAMW
+
+
+# ---------------------------------------------------------------- the column's tables (resolved at compile time)
+
+
+@always_inline
+def _opt_table() -> NativeDescriptorCall:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return optimizer_host_v1
+    else:
+        return optimizer_gpu_v1
+
+
+@always_inline
+def _seq_table() -> NativeDescriptorCall:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return seq_opt_host_v1
+    else:
+        return seq_opt_device_v1
+
+
+# ---------------------------------------------------------------- the state
+
+
+struct TorchGroup(Copyable, Movable, Defaultable):
+    """One registry of SGD / Adam / AdamW (one per parameter group; an optimizer without groups has one): the
+    door's owner fields (`params` registry, `offsets`, `n_total`, `buf_initialized`, `_m`, `_v`, `t`, the hyper
+    words) and its native control (`handle`, `pristine`, `host_fresh`)."""
+    var first: Int            # the group's first tensor in the held params
+    var count: Int            # its tensors
+    var nbytes: List[Int]     # bytes per tensor (the registry)
+    var ranks: List[Int]
+    var shapes: List[Int]     # every tensor's extents, back to back
+    var offsets: List[Int32]  # J + 1
+    var init: List[Int32]     # J (buf_initialized)
+    var n_total: Int
+    var m: List[Float32]      # the host mirrors (empty: not allocated; lazy, as the door's)
+    var v: List[Float32]
+    var t: Int
+    var hyper: OptHyper
+    var handle: Int
+    var pristine: Bool
+    var host_fresh: Bool
+    var params_device: Bool
+    var grads_device: Bool
+    # options as given (the grouped state_dict's param_groups), presence of each
+    var betas_given: Bool
+
+    def __init__(out self):
+        self.first = 0
+        self.count = 0
+        self.nbytes = List[Int]()
+        self.ranks = List[Int]()
+        self.shapes = List[Int]()
+        self.offsets = List[Int32]()
+        self.init = List[Int32]()
+        self.n_total = 0
+        self.m = List[Float32]()
+        self.v = List[Float32]()
+        self.t = 0
+        self.hyper = OptHyper(0, 0, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        self.handle = -1
+        self.pristine = True
+        self.host_fresh = True
+        self.params_device = False
+        self.grads_device = False
+        self.betas_given = False
+
+
+struct OptimSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var kind: Int
+    var bound: Bool
+    # ---- the torch trio
+    var groups: List[TorchGroup]
+    var grouped: Bool
+    var accumulation: Int
+    var resident_wanted: Int
+    var has_sched: Bool
+    var sched: LrSpec
+    var sched_handle: Int
+    var sched_member: Int
+    var sched_door: Int       # the schedule's door code (read once where the schedule is taken, never per step)
+    var base: OptHyper        # the constructor's options (a group's keys are applied over them at bind)
+    var lr: Float64           # the optimizer-wide lr (an ungrouped optimizer's group 0 reads it)
+    var lr_used: Float64      # lr_ (NaN: None)
+    var total_norm: Float64   # total_norm_ (NaN: None)
+    var clip_coef: Float64    # clip_coef_ (NaN: None)
+    var packed: Int           # packed_ (-1 None)
+    # ---- the sequence optimizers
+    var seq: Int              # the door's class code
+    var words: List[Int64]    # the 9 state words (sequence/opt_public.mojo W_*)
+    var handles: List[Int64]  # the resident handles (one, or one per tensor for Adafactor)
+    var slots: List[List[Float32]]  # the state buffers (3, LAMB 2; Adafactor 2 per tensor: row / variance, col)
+    var sc: List[Float32]     # the carried host scalars (3, LAMB 2)
+    var fp: List[Float64]     # the six element-wise scalars (`_fp`), or Adafactor's / LAMB's
+    var seq_kind: Int         # `_kind` (sequence/ops OPT_*)
+    var flags: Int            # `_flags`
+    var options: List[String]  # the stored option names (state_dict's "options")
+    var option_values: List[Float64]
+    var n_total: Int
+    var sizes: List[Int]
+    var ranks: List[Int]
+    var shapes: List[Int]
+    # ---- scratch kept across calls (Care: cleared, capacity kept)
+    var step_call: List[OptimizerStepCall]
+    var a: List[Int]
+    var p: List[Int]
+    var f: List[Float64]
+    var cast: List[List[Float32]]
+    var output: NativeCallOutput
+    # ---- export words
+    var w_i64: List[Int64]
+    var w_f64: List[Float64]
+    var w_u8: List[UInt8]
+    var export_f32: List[Float32]
+    var export_i32: List[Int32]
+    var scalars: List[Float64]
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.kind = 0
+        self.bound = False
+        self.groups = List[TorchGroup]()
+        self.grouped = False
+        self.accumulation = 1
+        self.resident_wanted = -1
+        self.has_sched = False
+        self.sched = LrSpec(-1, 0, 0, 0, 0.0, 0.0, 0.0, 0.0)
+        self.sched_handle = 0
+        self.sched_member = 0
+        self.sched_door = 0
+        self.base = OptHyper(0, 0, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        self.lr = 0.0
+        self.lr_used = _nan()
+        self.total_norm = _nan()
+        self.clip_coef = _nan()
+        self.packed = -1
+        self.seq = -1
+        self.words = List[Int64](length=9, fill=Int64(0))
+        self.handles = List[Int64]()
+        self.slots = List[List[Float32]]()
+        self.sc = List[Float32]()
+        self.fp = List[Float64]()
+        self.seq_kind = 0
+        self.flags = 0
+        self.options = List[String]()
+        self.option_values = List[Float64]()
+        self.n_total = 0
+        self.sizes = List[Int]()
+        self.ranks = List[Int]()
+        self.shapes = List[Int]()
+        self.step_call = List[OptimizerStepCall]()
+        self.a = List[Int]()
+        self.p = List[Int]()
+        self.f = List[Float64]()
+        self.cast = List[List[Float32]]()
+        self.output = NativeCallOutput()
+        self.w_i64 = List[Int64](length=1, fill=Int64(0))
+        self.w_f64 = List[Float64](length=1, fill=0.0)
+        self.w_u8 = List[UInt8](length=1, fill=UInt8(0))
+        self.export_f32 = List[Float32]()
+        self.export_i32 = List[Int32]()
+        self.scalars = List[Float64](length=8, fill=0.0)
+
+
+@always_inline
+def _nan() -> Float64:
+    return bitcast[DType.float64](UInt64(0x7FF8000000000000))
+
+
+@always_inline
+def _is_nan(x: Float64) -> Bool:
+    return x != x
+
+
+struct OptimStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[OptimSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[OptimSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+comptime _STORE = SharedSlot[OptimStore, "MojolearnNnOptimMemberStoreV1", 2]
+comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[OptimSlot]()
+
+
+def _mint(var slot_in: OptimSlot) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live NN_OPTIM member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[OptimSlot](length=_CHUNK, fill=OptimSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
+        slot_in.generation = slot[].generation + 1
+        slot_in.live = True
+        slot[] = slot_in^
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _SlotPtr(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        if release:
+            var empty = OptimSlot()
+            empty.generation = slot[].generation
+            slot[] = empty^
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+# ---------------------------------------------------------------- the call's words
+
+
+@fieldwise_init
+struct _Words(ImplicitlyCopyable, Movable):
+    var address: Int
+    var count: Int
+
+    def word(self, k: Int, default: Float64) -> Float64:
+        if k < 0 or k >= self.count:
+            return default
+        return _F64P(unsafe_from_address=self.address)[k]
+
+    def int_word(self, k: Int, default: Int) -> Int:
+        return Int(self.word(k, Float64(default)))
+
+    def state_word(self, k: Int) -> Tuple[Int, Int]:
+        """A "state_words" pack at k .. k + 4: (the member state word, the C handle); (0, 0) for None."""
+        if self.word(k, 0.0) == 0.0:
+            return (0, 0)
+        var member = self.int_word(k + 1, 0) + (self.int_word(k + 2, 0) << 32)
+        var handle = self.int_word(k + 3, 0) + (self.int_word(k + 4, 0) << 32)
+        return (member, handle)
+
+
+struct _Vals(ImplicitlyCopyable, Movable):
+    """The admit method's FINALS (core/member_abi.mojo `values`), in schema order."""
+    var at: Int
+    var n: Int
+
+    def __init__(out self, at: Int, n: Int):
+        self.at = at
+        self.n = n
+
+    def kind(self, k: Int) -> Int:
+        if k < 0 or k >= self.n or self.at == 0:
+            return SCHEMA_VALUE_NONE
+        return _VP(unsafe_from_address=self.at)[k].kind
+
+    def nil(self, k: Int) -> Bool:
+        return self.kind(k) == SCHEMA_VALUE_NONE
+
+    def real(self, k: Int, what: String) raises -> Float64:
+        var kind = self.kind(k)
+        if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL:
+            return _VP(unsafe_from_address=self.at)[k].number
+        raise Error("TypeError: " + what + " must be a real number")
+
+    def integer(self, k: Int, what: String) raises -> Int:
+        var kind = self.kind(k)
+        if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
+            return Int(_VP(unsafe_from_address=self.at)[k].integer)
+        raise Error("TypeError: " + what + " must be an integer")
+
+    def handles(self, k: Int) -> List[Int]:
+        """An ESTIMATOR or ESTIMATOR_LIST value's C handles (empty: None)."""
+        var out = List[Int]()
+        var kind = self.kind(k)
+        if kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            return out^
+        ref v = _VP(unsafe_from_address=self.at)[k]
+        for j in range(len(v.handles)):  # driver-loop: over the given states (construction, once)
+            out.append(Int(v.handles[j]))
+        return out^
+
+    def dict_number(self, k: Int, key: String, mut found: Bool) -> Float64:
+        found = False
+        if self.kind(k) != SCHEMA_VALUE_DICT:
+            return 0.0
+        ref v = _VP(unsafe_from_address=self.at)[k]
+        for j in range(len(v.keys)):  # small-loop(the checkpoint's numeric leaves, once per load)
+            if v.keys[j] == key:
+                found = True
+                return v.numbers[j]
+        return 0.0
+
+
+struct _Arrays(ImplicitlyCopyable, Movable):
+    """The call's ARRAY BLOCK (core/member_abi.mojo `arrays` .. `array_keys`), borrowed for the call."""
+    var arrays: Int
+    var count: Int
+    var ranks: Int
+    var shapes: Int
+    var dtypes: Int
+    var keys: Int
+
+    def __init__(out self, call: _CallPtr):
+        self.arrays = call[].arrays
+        self.count = call[].array_count
+        self.ranks = call[].array_ranks
+        self.shapes = call[].array_shapes
+        self.dtypes = call[].array_dtypes
+        self.keys = call[].array_keys
+
+    def address(self, i: Int) -> Int:
+        return _IP(unsafe_from_address=self.arrays)[i]
+
+    def rank(self, i: Int) -> Int:
+        return Int(_I64P(unsafe_from_address=self.ranks)[i])
+
+    def dim(self, i: Int, axis: Int) -> Int:
+        var shape = _IP(unsafe_from_address=self.shapes)[i]
+        return Int(_I64P(unsafe_from_address=shape)[axis])
+
+    def dtype(self, i: Int) -> Int:
+        return Int(_I64P(unsafe_from_address=self.dtypes)[i]) & MEMBER_DTYPE_MASK
+
+    def elements(self, i: Int) -> Int:
+        var n = 1
+        for axis in range(self.rank(i)):  # small-loop(a tensor's rank: at most 8)
+            n *= self.dim(i, axis)
+        return n
+
+    def name(self, i: Int) -> String:
+        if self.keys == 0:
+            return String("")
+        var c = _IP(unsafe_from_address=self.keys)[i]
+        if c == 0:
+            return String("")
+        var n = 0
+        var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=c)
+        while p[n] != 0:  # small-loop(one array name's bytes)
+            n += 1
+        return String(from_utf8=Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=c), length=n))
+
+    def find(self, key: String) -> Int:
+        for i in range(self.count):  # small-loop(the named arrays of one load, once per load)
+            if self.name(i) == key:
+                return i
+        return -1
+
+
+def _dtype_name(code: Int) -> String:
+    if code == MEMBER_F64:
+        return String("float64")
+    if code == MEMBER_I32:
+        return String("int32")
+    if code == MEMBER_I64:
+        return String("int64")
+    if code == MEMBER_U8:
+        return String("uint8")
+    if code == 6:
+        return String("float16")
+    if code == 7:
+        return String("bfloat16")
+    return String("float32") if code == MEMBER_F32 else String("dtype code ") + String(code)
+
+
+def _shape_text(arr: _Arrays, i: Int) -> String:
+    var text = String("(")
+    for axis in range(arr.rank(i)):  # small-loop(a tensor's rank)
+        if axis > 0:
+            text += ", "
+        text += String(arr.dim(i, axis))
+    if arr.rank(i) == 1:
+        text += ","
+    return text + ")"
+
+
+def _check_f32(arr: _Arrays, i: Int, j: Int, name: String, where: String) raises:
+    """training/optimizer_input_plan.mojo `_check_view`'s refusals over a C array (dense, C order: the layout check
+    always passes; an array lent read-only cannot be expressed through C)."""
+    var code = arr.dtype(i)
+    if code == 6 or code == 7:
+        raise Error("NotImplementedError: mojolearn." + where + ": MIXED PRECISION IS NOT COVERED. Every buffer on this "
+            + "surface is float32 (loss contract section 1, optimizer contract section 1) and there is no float16 or "
+            + "bfloat16 anywhere in the two profiles: no master-weight copy, no loss scaler, no autocast, and no gated "
+            + "measurement of what a half-precision accumulation would do to the bits. A float16 array is REFUSED BY NAME "
+            + "here rather than upcast, because upcasting it silently would answer a question about float32 and label it "
+            + "as an answer about float16.")
+    if code != MEMBER_F32:
+        raise Error("TypeError: mojolearn." + where + ": " + name + "[" + String(j) + "] has dtype " + _dtype_name(code)
+            + "; this surface is float32 only (loss contract section 1, optimizer contract section 1) and refuses "
+            + "rather than casts, because a cast changes which arithmetic answered and leaves the label unchanged" + _SRC)
+    if arr.elements(i) < 1:
+        raise Error("ValueError: mojolearn." + where + ": " + name + "[" + String(j) + "] is empty, shape "
+            + _shape_text(arr, i) + "; an empty tensor is REFUSED and not skipped -- the clip would fold a zero-length "
+            + "GEMM, which no gate in this tree has run (training/estimator.mojo)")
+
+
+# ---------------------------------------------------------------- results
+
+
+def _put(call: _CallPtr, var field: ResultArray):
+    if call[].result_sink == 0:
+        return
+    _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
+
+
+def _put_f64(call: _CallPtr, name: String, x: Float64):
+    var data = List[UInt8](length=8, fill=0)
+    _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = x
+    _put(call, ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^))
+
+
+def _put_i64(call: _CallPtr, name: String, x: Int):
+    var data = List[UInt8](length=8, fill=0)
+    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(x)
+    _put(call, ResultArray(name.copy(), MEMBER_I64, 0, 1, 0, data^))
+
+
+def _put_u8(call: _CallPtr, name: String, x: Bool):
+    var data = List[UInt8](length=1, fill=UInt8(1) if x else UInt8(0))
+    _put(call, ResultArray(name.copy(), MEMBER_U8, 0, 1, 0, data^))
+
+
+def _put_f32s(call: _CallPtr, name: String, src: Int, n: Int):
+    """A float32 vector field: one copy of n floats (the door's copy_array of the same buffer)."""
+    var data = List[UInt8](length=max(n, 0) * 4, fill=0)
+    if n > 0:
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src),
+                      count=n * 4)
+    _put(call, ResultArray(name.copy(), MEMBER_F32, 1, n, 0, data^))
+
+
+def _put_i32s(call: _CallPtr, name: String, src: Int, n: Int):
+    var data = List[UInt8](length=max(n, 0) * 4, fill=0)
+    if n > 0:
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src),
+                      count=n * 4)
+    _put(call, ResultArray(name.copy(), MEMBER_I32, 1, n, 0, data^))
+
+
+def _put_i64s(call: _CallPtr, name: String, values: List[Int]):
+    var data = List[UInt8](length=len(values) * 8, fill=0)
+    var dst = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
+    for k in range(len(values)):  # small-loop(a group's parameter indices, once per state_dict)
+        dst[k] = Int64(values[k])
+    _put(call, ResultArray(name.copy(), MEMBER_I64, 1, len(values), 0, data^))
+
+
+def _put_pair(call: _CallPtr, name: String, a: Float64, b: Float64):
+    var data = List[UInt8](length=16, fill=0)
+    var dst = _F64P(unsafe_from_address=Int(data.unsafe_ptr()))
+    dst[0] = a
+    dst[1] = b
+    _put(call, ResultArray(name.copy(), MEMBER_F64, 1, 2, 0, data^))
+
+
+# ---------------------------------------------------------------- one table call with the slot's kept words
+
+
+def _table(entry: NativeDescriptorCall, slot: _SlotPtr, operation: Int) raises -> Int:
+    """One operation of a table over the slot's kept `a` / `p` / `f` lists and its kept output words: no allocation
+    per call (core/native_descriptor_call.mojo `native_descriptor_call_spans`)."""
+    var result = native_descriptor_call_spans(entry, operation, Int(slot[].a.unsafe_ptr()), len(slot[].a),
+        Int(slot[].p.unsafe_ptr()), len(slot[].p), Int(slot[].f.unsafe_ptr()), len(slot[].f), slot[].output)
+    _ = slot[].a.unsafe_ptr()
+    _ = slot[].p.unsafe_ptr()
+    _ = slot[].f.unsafe_ptr()
+    return result
+
+
+# ---------------------------------------------------------------- NEW
+
+
+def _new(call: _CallPtr) raises:
+    if call[].param_count < 1 or not call[].params:
+        raise Error("member ABI: an NN_OPTIM member takes its NEW words")
+    var w = _Words(call[].params, call[].param_count)
+    var kind = w.int_word(0, -1)
+    if kind < 0 or kind >= OPTIM_KIND_COUNT:
+        raise Error("member ABI: unknown NN_OPTIM member kind " + String(kind))
+    var slot = OptimSlot()
+    slot.kind = kind
+    if kind == OPTIM_PARAM_GROUP:
+        call[].state = _mint(slot^)
+        return
+    var name = optim_kind_name(kind)
+    if _torch(kind):
+        # optimizer_constructor_start / optimizer_configuration (bindings/optimizer_native_router_door.mojo :296-336),
+        # in their order: accumulation, maximize (a bool: the schema's kind texts), nesterov, betas
+        var accumulation = w.int_word(6, 1)
+        optimizer_validate_accumulation(kind, accumulation)
+        var g = TorchGroup()
+        var maximize = w.word(7, 0.0) != 0.0
+        if kind == OPTIM_SGD:
+            var nesterov = w.word(5, 0.0) != 0.0
+            if nesterov:
+                optimizer_validate_nesterov_momentum(w.word(2, 0.0))
+                optimizer_validate_nesterov_dampening(w.word(3, 0.0))
+            g.hyper = OptHyper(kind, 1 if nesterov else 0, maximize, w.word(1, 1e-3), 0.9, 0.999, 1e-8, w.word(4, 0.0),
+                               w.word(2, 0.0), w.word(3, 0.0), 0.0)
+        else:
+            g.hyper = OptHyper(kind, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),
+                               w.word(5, 0.0), 0.0, 0.0, 0.0)
+        slot.accumulation = accumulation
+        slot.resident_wanted = w.int_word(8, -1)
+        slot.lr = g.hyper.lr
+        var schedule = w.state_word(9)
+        if schedule[0] != 0:
+            # a spec value: read ONCE here (docs/plans/C_LIBRARY_NN_SURFACE.md 4.3), never per step
+            slot.sched = nn2b_schedule_spec(schedule[0])
+            slot.sched_door = nn2b_schedule_door_kind(schedule[0])
+            slot.has_sched = True
+            slot.sched_member = schedule[0]
+            slot.sched_handle = schedule[1]
+        slot.base = g.hyper
+        slot.groups.append(g^)
+        call[].state = _mint(slot^)
+        return
+    # the sequence optimizers (bindings/sequence_optimizer_native_door.mojo `seq_construct`, its checks in order)
+    slot.seq = _seq_class(kind)
+    slot.lr = w.word(1, 0.0)
+    slot.fp = List[Float64](length=6, fill=0.0)
+    if kind == OPTIM_RMSPROP:
+        slot.fp[1] = w.word(2, 0.99)
+        slot.fp[2] = w.word(3, 1e-8)
+        slot.fp[3] = w.word(4, 0.0)
+        slot.fp[4] = w.word(5, 0.0)
+        slot.flags = 1 if w.word(6, 0.0) != 0.0 else 0
+        slot.seq_kind = 3
+        slot.options = ["alpha", "eps", "weight_decay", "momentum", "centered"]
+        slot.option_values = [slot.fp[1], slot.fp[2], slot.fp[3], slot.fp[4], Float64(slot.flags)]
+    elif kind == OPTIM_ADAGRAD:
+        slot.fp[0] = w.word(2, 0.0)
+        slot.fp[3] = w.word(3, 0.0)
+        slot.fp[5] = w.word(4, 0.0)
+        slot.fp[2] = w.word(5, 1e-10)
+        slot.seq_kind = 4
+        slot.options = ["lr_decay", "weight_decay", "initial_accumulator_value", "eps"]
+        slot.option_values = [slot.fp[0], slot.fp[3], slot.fp[5], slot.fp[2]]
+    elif kind == OPTIM_LION or kind == OPTIM_ADAMAX or kind == OPTIM_NADAM:
+        slot.fp[0] = w.word(2, 0.9)
+        slot.fp[1] = w.word(3, 0.99 if kind == OPTIM_LION else 0.999)
+        if kind == OPTIM_ADAMAX and not (0.0 <= slot.fp[0] < 1.0 and 0.0 <= slot.fp[1] < 1.0):
+            raise Error("ValueError: Adamax betas must lie in [0, 1)")
+        if kind == OPTIM_LION:
+            slot.fp[3] = w.word(4, 0.0)
+            slot.options = ["betas.0", "betas.1", "weight_decay"]
+            slot.option_values = [slot.fp[0], slot.fp[1], slot.fp[3]]
+        else:
+            slot.fp[2] = w.word(4, 1e-8)
+            slot.fp[3] = w.word(5, 0.0)
+            if kind == OPTIM_NADAM:
+                slot.fp[4] = w.word(6, 4e-3)
+                if slot.fp[4] < 0:
+                    raise Error("ValueError: NAdam momentum_decay must be >= 0")
+                slot.flags = 1 if w.word(7, 0.0) != 0.0 else 0
+                slot.options = ["betas.0", "betas.1", "eps", "weight_decay", "momentum_decay", "decoupled_weight_decay"]
+                slot.option_values = [slot.fp[0], slot.fp[1], slot.fp[2], slot.fp[3], slot.fp[4], Float64(slot.flags)]
+            else:
+                slot.options = ["betas.0", "betas.1", "eps", "weight_decay"]
+                slot.option_values = [slot.fp[0], slot.fp[1], slot.fp[2], slot.fp[3]]
+        # `_kind`: kind + 5 of the door's class code (Lion 7, Adamax 8, NAdam 9)
+        slot.seq_kind = slot.seq + 5
+    elif kind == OPTIM_ADAFACTOR:
+        var beta2_decay = w.word(2, -0.8)
+        var d = w.word(6, 1.0)
+        var decay = w.word(7, 0.0)
+        if beta2_decay > 0 or d < 1 or slot.lr < 0 or decay < 0:
+            raise Error("ValueError: Adafactor requires beta2_decay <= 0, d >= 1 and nonnegative lr/weight_decay")
+        var eps0 = w.word(3, 0.0) if w.word(4, 0.0) != 0.0 else 1.1920928955078125e-7
+        # fp: [beta2_decay, eps0, eps1, d, weight_decay] (seq_step's Adafactor floats after lr)
+        slot.fp = [beta2_decay, eps0, w.word(5, 1e-3), d, decay]
+        slot.flags = 1 if w.word(8, 0.0) != 0.0 else 0
+    else:
+        # LAMB
+        var first = w.word(3, 0.9)
+        var second = w.word(4, 0.999)
+        if not (0.0 <= first < 1.0 and 0.0 <= second < 1.0):
+            raise Error("ValueError: LAMB betas must lie in [0, 1)")
+        var clip_given = w.word(9, 1.0) != 0.0
+        # fp: [beta1, beta2, eps, weight_decay, max_grad_norm (1.0 when None)]
+        slot.fp = [first, second, w.word(5, 1e-6), w.word(6, 0.01), w.word(8, 1.0) if clip_given else 1.0]
+        # the LAMB words (seq_optimizer_init): trust_clip, always_adapt, grad_averaging, bias_correction, has clip
+        slot.flags = ((1 if w.word(10, 0.0) != 0.0 else 0) | (2 if w.word(11, 0.0) != 0.0 else 0)
+                      | (4 if w.word(7, 1.0) != 0.0 else 0) | (8 if w.word(2, 1.0) != 0.0 else 0)
+                      | (16 if clip_given else 0))
+    call[].state = _mint(slot^)
+
+
+# ---------------------------------------------------------------- bind_params (the registry, once)
+
+
+def _bind(slot: _SlotPtr, call: _CallPtr) raises:
+    """`bind_params(*params, groups=None)`: the registry of the held parameters, built ONCE (the door's
+    `optimizer_prepare_registry` / `pg_training_construct` / `seq_construct`'s size reading). A second bind is
+    set_params(params=...) of Python: the state starts over, as the door's rebuild."""
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    var name = optim_kind_name(slot[].kind)
+    if slot[].bound:
+        _close(slot)
+    var J = arr.count
+    if _torch(slot[].kind):
+        var group_handles = v.handles(0)
+        var base = slot[].base
+        var groups = List[TorchGroup]()
+        if len(group_handles) == 0:
+            var g = TorchGroup()
+            g.hyper = base
+            g.first = 0
+            g.count = J
+            groups.append(g^)
+        else:
+            var at = 0
+            var members = List[List[Int]]()
+            for gi in range(len(group_handles)):  # driver-loop: over parameter groups (construction, once)
+                var spec = param_group_read(group_handles[gi])
+                var gw = "mojolearn." + name + ": param_groups[" + String(gi) + "]"
+                if spec.count < 0:
+                    raise Error("ValueError: " + gw + " has no 'params'")
+                var g = TorchGroup()
+                g.hyper = base
+                spec.apply_torch(slot[].kind, gi, g.hyper, g.betas_given)
+                g.first = at
+                g.count = spec.count
+                var ids = List[Int]()
+                for k in range(spec.count):  # driver-loop: over one group's arrays (construction, once)
+                    if at + k < J:
+                        ids.append(arr.address(at + k))
+                members.append(ids^)
+                at += spec.count
+                groups.append(g^)
+            if at != J:
+                raise Error("ValueError: mojolearn." + name + ": the groups name " + String(at) + " parameters and "
+                    + String(J) + " arrays were given")
+            # autograd/nn_pg.mojo pg_check_membership's rule over array addresses: a parameter in one group
+            _membership(members)
+        for gi in range(len(groups)):  # driver-loop: over parameter groups (construction, once)
+            _registry(groups[gi], arr, name)
+        slot[].groups = groups^
+        slot[].grouped = len(group_handles) > 0
+        slot[].bound = True
+        return
+    # the sequence optimizers: sizes, the shape rules, SO_INIT, the state buffers
+    if len(v.handles(0)) > 0:
+        raise Error("TypeError: mojolearn." + name + ": parameter groups are not supported by this optimizer")
+    slot[].sizes = List[Int](capacity=J)
+    slot[].ranks = List[Int](capacity=J)
+    slot[].shapes = List[Int]()
+    for i in range(J):  # driver-loop: over the parameter tensors (construction, once)
+        if arr.dtype(i) != MEMBER_F32:
+            raise Error("TypeError: sequence params must be C-contiguous float32 buffers")
+        var n = arr.elements(i)
+        var rank = arr.rank(i)
+        if slot[].kind == OPTIM_LAMB and n < 1:
+            raise Error("TypeError: LAMB params must be nonempty")
+        if slot[].kind == OPTIM_ADAFACTOR and rank != 1 and rank != 2:
+            raise Error("NotImplementedError: Adafactor parameters must have one or two dimensions")
+        slot[].sizes.append(n)
+        slot[].ranks.append(rank)
+        for axis in range(rank):  # small-loop(a tensor's rank)
+            slot[].shapes.append(arr.dim(i, axis))
+    slot[].words = List[Int64](length=9, fill=Int64(0))
+    var nh = J if slot[].kind == OPTIM_ADAFACTOR else 1
+    slot[].handles = List[Int64](length=nh, fill=Int64(-1))
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    slot[].p.append(Int(slot[].words.unsafe_ptr()))
+    slot[].p.append(2 if slot[].kind == OPTIM_ADAFACTOR else (1 if slot[].kind == OPTIM_LAMB else 0))
+    slot[].p.append(J)
+    for i in range(J):  # driver-loop: over the parameter tensors (construction, once)
+        slot[].p.append(slot[].sizes[i])
+    if slot[].kind == OPTIM_ADAFACTOR:
+        slot[].p.append(slot[].flags)
+    elif slot[].kind == OPTIM_LAMB:
+        for bit in range(5):  # small-loop(the five LAMB flag words)
+            slot[].p.append(1 if (slot[].flags & (1 << bit)) != 0 else 0)
+    var n = _table(_seq_table(), slot, SO_INIT)
+    if slot[].kind != OPTIM_ADAFACTOR and slot[].kind != OPTIM_LAMB and n < 1:
+        raise Error("ValueError: sequence optimizer has no parameters")
+    slot[].n_total = n
+    slot[].slots = List[List[Float32]]()
+    if slot[].kind == OPTIM_ADAFACTOR:
+        var at = 0
+        for i in range(J):  # driver-loop: over Adafactor's factored state per tensor (construction, once)
+            var rank = slot[].ranks[i]
+            var rows = slot[].shapes[at]
+            slot[].slots.append(List[Float32](length=max(rows, 1), fill=Float32(0)))
+            if rank == 2:
+                slot[].slots.append(List[Float32](length=max(slot[].shapes[at + 1], 1), fill=Float32(0)))
+            else:
+                slot[].slots.append(List[Float32]())
+            at += rank
+    else:
+        var k = 2 if slot[].kind == OPTIM_LAMB else 3
+        for i in range(k):  # small-loop(two or three state buffers)
+            # Adagrad's accumulator starts at initial_accumulator_value rounded once to float32 (the door's fb-optim)
+            var fill = Float32(slot[].fp[5]) if slot[].kind == OPTIM_ADAGRAD and i == 1 else Float32(0)
+            slot[].slots.append(List[Float32](length=max(n, 1), fill=fill))
+        slot[].sc = List[Float32](length=k, fill=Float32(1.0))
+    slot[].bound = True
+
+
+def _registry(mut g: TorchGroup, arr: _Arrays, name: String) raises:
+    """One group's registry over arrays [first, first + count) (optimizer_prepare_registry: check_views, the offsets,
+    the init words; the moments lazy)."""
+    g.nbytes = List[Int](capacity=g.count)
+    g.ranks = List[Int](capacity=g.count)
+    g.shapes = List[Int]()
+    for j in range(g.count):  # driver-loop: over the group's parameter tensors (construction, once)
+        var i = g.first + j
+        _check_f32(arr, i, j, "params", name)
+        g.nbytes.append(arr.elements(i) * 4)
+        g.ranks.append(arr.rank(i))
+        for axis in range(arr.rank(i)):  # small-loop(a tensor's rank)
+            g.shapes.append(arr.dim(i, axis))
+    g.offsets = List[Int32](length=g.count + 1, fill=Int32(0))
+    g.n_total = registry_offsets(g.nbytes, I32P(unsafe_from_address=Int(g.offsets.unsafe_ptr())))
+    g.init = List[Int32](length=max(g.count, 1), fill=Int32(0))
+    g.m = List[Float32]()
+    g.v = List[Float32]()
+    g.t = 0
+    g.handle = -1
+    g.pristine = True
+    g.host_fresh = True
+
+
+def _membership(members: List[List[Int]]) raises:
+    """A parameter belongs to one group (autograd/nn_pg.mojo pg_check_membership's words)."""
+    for g in range(len(members)):  # driver-loop: over parameter groups (construction, once)
+        if len(members[g]) == 0:
+            raise Error("ValueError: param_groups[" + String(g) + "] has no parameters")
+        for k in range(len(members[g])):  # driver-loop: over one group's parameters (construction, once)
+            for h in range(g + 1):  # driver-loop: over the groups so far (construction, once)
+                var stop = k if h == g else len(members[h])
+                for m in range(stop):  # driver-loop: over their parameters (construction, once)
+                    if members[h][m] == members[g][k]:
+                        if h == g:
+                            raise Error("ValueError: param_groups[" + String(g) + "] lists a parameter twice")
+                        raise Error("ValueError: a parameter is in param_groups[" + String(h) + "] and param_groups["
+                            + String(g) + "]")
+
+
+def _close(slot: _SlotPtr):
+    """Release the tables' slots this optimizer opened (the door's finalize / `optimizer_owner_close`). Never raises."""
+    if _torch(slot[].kind):
+        for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
+            var h = slot[].groups[gi].handle
+            if h >= 0:
+                slot[].a.clear()
+                slot[].p.clear()
+                slot[].f.clear()
+                slot[].p.append(h)
+                try:
+                    _ = _table(_opt_table(), slot, OPT_NATIVE_CLOSE)
+                except:
+                    pass
+                slot[].groups[gi].handle = -1
+        return
+    if slot[].bound and slot[].seq >= 0:
+        slot[].a.clear()
+        slot[].p.clear()
+        slot[].f.clear()
+        slot[].p.append(Int(slot[].words.unsafe_ptr()))
+        slot[].p.append(Int(slot[].handles.unsafe_ptr()))
+        slot[].p.append(len(slot[].handles))
+        try:
+            _ = _table(_seq_table(), slot, SO_CLOSE)
+        except:
+            pass
+
+
+# ---------------------------------------------------------------- the torch trio's step
+
+
+def _need_bound(slot: _SlotPtr) raises:
+    if not slot[].bound:
+        raise Error("RuntimeError: mojolearn." + optim_kind_name(slot[].kind) + ": the parameters were not handed "
+            + "over (bind_params is the adapter's call after construction)")
+
+
+def _held_params(slot: _SlotPtr, arr: _Arrays, J: Int, where: String) raises:
+    """The held params at the head of the array block must still be the registry (a caller can resize its own arrays
+    between steps: training/optimizer_public_common.mojo `registry_check`'s words), float32, not empty."""
+    if arr.count < J:
+        raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + where + ": the parameters were not "
+            + "handed over with the call (" + String(arr.count) + " arrays for " + String(J) + " parameters)")
+
+
+def _fill_step(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, first_grad: Int, grads_per: Int, a_count: Int,
+               max_norm: Float64, tokens: Int, op_device: Bool, g_mode: Int) raises:
+    """The kept `PublicStep` of group `g` (door_step's request; the door's checks over the C arrays). Its lists are
+    cleared and refilled in place: no allocation after the first step."""
+    if len(slot[].step_call) == 0:
+        slot[].step_call.append(OptimizerStepCall(PublicStep()))
+    ref req = slot[].step_call[0].request
+    var name = optim_kind_name(slot[].kind)
+    var where = String("step") if not op_device else String("step_device")
+    if a_count > 1:
+        where = String("step_accumulated")
+    req.p_addr.clear()
+    req.p_bytes.clear()
+    req.g_addr.clear()
+    req.g_bytes.clear()
+    var at = 0
+    for j in range(g.count):  # driver-loop: over the group's parameter tensors (one view check each, as the door)
+        var i = g.first + j
+        _check_f32(arr, i, j, "params", name)
+        var n = arr.elements(i)
+        if n * 4 != g.nbytes[j] or arr.rank(i) != g.ranks[j]:
+            raise Error("ValueError: mojolearn optimizer step: the parameter tensors hold " + String(n)
+                + " floats now and held " + String(g.nbytes[j] // 4) + " when this optimizer was built; a parameter "
+                + "buffer was resized underneath its registry")
+        req.p_addr.append(arr.address(i))
+        req.p_bytes.append(g.nbytes[j])
+        at += g.ranks[j]
+    if g_mode == GRADS_HOST:
+        for mb in range(a_count):  # driver-loop: over microbatches
+            var label = String("grads") if a_count == 1 else "microbatch_grads[" + String(mb) + "]"
+            var base = first_grad + mb * grads_per + g.first
+            var s = 0
+            for j in range(g.count):  # driver-loop: over the group's gradient tensors
+                var i = base + j
+                _check_f32(arr, i, j, label, name)
+                var same = arr.rank(i) == g.ranks[j]
+                if same:
+                    for axis in range(g.ranks[j]):  # small-loop(a tensor's rank)
+                        if arr.dim(i, axis) != g.shapes[s + axis]:
+                            same = False
+                if not same:
+                    raise Error("ValueError: mojolearn." + name + "." + where + ": grads[" + String(j) + "] has shape "
+                        + _shape_text(arr, i) + ", params[" + String(j) + "] has " + _shape_text(arr, g.first + j))
+                req.g_addr.append(arr.address(i))
+                req.g_bytes.append(arr.elements(i) * 4)
+                s += g.ranks[j]
+    req.j = g.count
+    req.t = g.t
+    req.hyper = g.hyper
+    req.hyper.max_norm = max_norm
+    req.has_sched = slot[].has_sched
+    req.sched = slot[].sched
+    req.n_total = g.n_total
+    req.offsets = Int(g.offsets.unsafe_ptr())
+    req.init = Int(g.init.unsafe_ptr())
+    req.g_mode = g_mode
+    req.a_count = a_count
+    req.tokens = tokens
+    req.handle = g.handle
+    req.resident_wanted = slot[].resident_wanted
+    req.pristine = g.pristine
+    req.m_addr = Int(g.m.unsafe_ptr()) if len(g.m) == g.n_total else 0
+    req.v_addr = Int(g.v.unsafe_ptr()) if len(g.v) == g.n_total else 0
+    req.p_dev = g.params_device
+    req.g_dev = g.grads_device
+    req.device_op = op_device
+
+
+def _host_moments(mut g: TorchGroup):
+    """`host_moments`: the host mirrors, zero filled, on first need."""
+    if len(g.m) != g.n_total:
+        g.m = List[Float32](length=g.n_total, fill=Float32(0))
+    if len(g.v) != g.n_total:
+        g.v = List[Float32](length=g.n_total, fill=Float32(0))
+
+
+def _step_group(slot: _SlotPtr, gi: Int) raises -> PublicStepOut:
+    """One group's table step (the request filled by `_fill_step`); its results into the group."""
+    if slot[].resident_wanted == 0:
+        _host_moments(slot[].groups[gi])
+        slot[].step_call[0].request.m_addr = Int(slot[].groups[gi].m.unsafe_ptr())
+        slot[].step_call[0].request.v_addr = Int(slot[].groups[gi].v.unsafe_ptr())
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    slot[].a.append(Int(slot[].step_call.unsafe_ptr()))
+    _ = _table(_opt_table(), slot, OPT_NATIVE_STEP)
+    var out = slot[].step_call[0].result
+    slot[].groups[gi].t = out.t
+    slot[].groups[gi].handle = out.handle
+    slot[].groups[gi].host_fresh = out.handle < 0
+    slot[].groups[gi].grads_device = out.g_dev
+    return out
+
+
+def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    """step / step_accumulated / step_device (door_step's arguments and assignments; grouped: one clip over every
+    group's gradients, then each group's step with no clip, as pg_training_operation)."""
+    _need_bound(slot)
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    var name = optim_kind_name(slot[].kind)
+    var J = 0
+    for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
+        J += slot[].groups[gi].count
+    var op_device = query == Q_STEP_DEVICE
+    var where = String("step") if query == Q_STEP else (String("step_device") if op_device else String("step_accumulated"))
+    var p_dev = slot[].groups[0].params_device
+    if op_device and not p_dev:
+        raise Error("RuntimeError: mojolearn." + name + ".step_device: call params_to_device() first")
+    # the max_norm word (finals: step [max_norm], step_device [max_norm], step_accumulated [tokens, max_norm])
+    var mn_at = 1 if query == Q_STEP_ACCUMULATED else 0
+    var max_norm = 0.0
+    if not v.nil(mn_at):
+        max_norm = v.real(mn_at, "max_norm")
+        if not (max_norm > 0.0):
+            raise Error("ValueError: mojolearn." + name + "." + where + ": max_norm must be > 0 or None, got "
+                + String(max_norm) + "; None is how 'no clipping' is spelled" + _SRC)
+    var a_count = 1
+    var tokens = -1
+    var g_mode = GRADS_HOST
+    if query == Q_STEP_ACCUMULATED:
+        if (arr.count - J) % max(J, 1) != 0:
+            raise Error("ValueError: mojolearn." + name + ".step_accumulated: the microbatch gradient lists must each "
+                + "hold one gradient per parameter")
+        a_count = (arr.count - J) // max(J, 1)
+        if a_count != slot[].accumulation:
+            raise Error("ValueError: mojolearn." + name + ".step_accumulated: " + String(a_count)
+                + " microbatch gradient lists for accumulation_steps=" + String(slot[].accumulation) + "; the count is "
+                + "part of the run's numerical specification (optimizer contract clause 9.2)" + _SRC)
+        if not v.nil(0):
+            tokens = v.integer(0, "tokens")
+        if a_count > 1 and not v.nil(0) and tokens < 1:
+            raise Error("ValueError: mojolearn.accumulate_grads: tokens must be >= 1")
+    elif op_device and arr.count == J:
+        g_mode = GRADS_RESIDENT
+    else:
+        var given = arr.count - J
+        if given != J:
+            raise Error("ValueError: mojolearn." + name + "." + where + ": " + String(given) + " gradients for "
+                + String(J) + " parameter tensors")
+    _held_params(slot, arr, J, where)
+    if slot[].grouped:
+        # ONE clip over every group's gradients in group order (contract 3.5), in place; then each group's step
+        var total = _nan()
+        if max_norm > 0.0:
+            var clip = List[OptimizerClipCall]()
+            var addresses = List[Int](capacity=J)
+            var nbytes = List[Int](capacity=J)
+            for i in range(J):  # driver-loop: over every group's gradient tensors
+                _check_f32(arr, J + i, i, "grads", name)
+                addresses.append(arr.address(J + i))
+                nbytes.append(arr.elements(J + i) * 4)
+            clip.append(OptimizerClipCall(addresses^, nbytes^, Float32(max_norm)))
+            slot[].a.clear()
+            slot[].p.clear()
+            slot[].f.clear()
+            slot[].a.append(Int(clip.unsafe_ptr()))
+            _ = _table(_opt_table(), slot, OPT_NATIVE_CLIP)
+            total = Float64(clip[0].norm)
+            _ = clip^
+        for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (each its own step)
+            _fill_step(slot, slot[].groups[gi], arr, J, J, 1, 0.0, -1, False, GRADS_HOST)
+            var out = _step_group(slot, gi)
+            slot[].lr_used = Float64(out.lr)
+        slot[].total_norm = total
+        if not _is_nan(total):
+            _put_f64(call, "total_norm", total)
+        return
+    _fill_step(slot, slot[].groups[0], arr, J, J, a_count, max_norm, tokens, op_device, g_mode)
+    var out = _step_group(slot, 0)
+    if out.clip_ran:
+        slot[].total_norm = Float64(out.total_norm)
+        slot[].clip_coef = Float64(out.coef)
+        _put_f64(call, "total_norm", slot[].total_norm)
+    else:
+        slot[].total_norm = _nan()
+        slot[].clip_coef = _nan()
+    slot[].lr_used = Float64(out.lr)
+    if slot[].has_sched:
+        slot[].lr = Float64(out.lr)
+        slot[].groups[0].hyper.lr = slot[].lr
+    if out.packed >= 0:
+        slot[].packed = out.packed
+
+
+def _io_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    """params_resident_available / params_to_device / params_to_host / grads_to_device / grads_to_host
+    (`_optimizer_io_admitted`: the io op over the tensors given; grouped: each group's own io in group order)."""
+    _need_bound(slot)
+    var arr = _Arrays(call)
+    var name = optim_kind_name(slot[].kind)
+    var op = 0 if query == Q_PARAMS_RESIDENT else (1 if query == Q_PARAMS_TO_DEVICE else (
+        2 if query == Q_PARAMS_TO_HOST else (3 if query == Q_GRADS_TO_DEVICE else 4)))
+    if slot[].grouped and op >= 3:
+        raise Error("ValueError: an optimizer with parameter groups moves its parameters only (params_to_device, "
+            + "params_to_host); it takes step(grads, max_norm), not grads_to_device or step_device")
+    var last = 1 if op == 0 else len(slot[].groups)
+    for gi in range(last):  # driver-loop: over parameter groups (each its own io call)
+        ref g = slot[].groups[gi]
+        if op == 2 and not g.params_device:
+            continue
+        if len(slot[].step_call) == 0:
+            slot[].step_call.append(OptimizerStepCall(PublicStep()))
+        ref req = slot[].step_call[0].request
+        req.g_addr.clear()
+        req.g_bytes.clear()
+        if op != 0:
+            var label = String("params") if op <= 2 else String("grads")
+            # the held params (op 1 / 2) or the gradients (op 3 / 4): one per tensor of the registry
+            if arr.count != g.count and not slot[].grouped:
+                raise Error("ValueError: mojolearn." + name + ": " + label + " does not match the optimizer's registry ("
+                    + String(g.count) + " tensors, " + String(g.n_total) + " floats)")
+            for j in range(g.count):  # driver-loop: over the group's tensors
+                var i = g.first + j
+                _check_f32(arr, i, j, label, name)
+                req.g_addr.append(arr.address(i))
+                req.g_bytes.append(arr.elements(i) * 4)
+        req.j = g.count
+        req.n_total = g.n_total
+        req.offsets = Int(g.offsets.unsafe_ptr())
+        req.handle = g.handle
+        req.resident_wanted = slot[].resident_wanted
+        req.pristine = g.pristine
+        req.m_addr = Int(g.m.unsafe_ptr()) if len(g.m) == g.n_total else 0
+        req.v_addr = Int(g.v.unsafe_ptr()) if len(g.v) == g.n_total else 0
+        slot[].step_call[0].operation = op
+        slot[].step_call[0].tensor = 0
+        slot[].a.clear()
+        slot[].p.clear()
+        slot[].f.clear()
+        slot[].a.append(Int(slot[].step_call.unsafe_ptr()))
+        _ = _table(_opt_table(), slot, OPT_NATIVE_IO)
+        g.handle = slot[].step_call[0].handle
+        if op == 0:
+            _put_u8(call, "available", slot[].step_call[0].value != 0)
+            return
+        if op == 1:
+            g.params_device = True
+        elif op == 3:
+            g.grads_device = True
+
+
+def _download_moments(slot: _SlotPtr, gi: Int) raises:
+    """`_sync_host`: the slot's state into the host mirrors when they are stale (one download)."""
+    ref g = slot[].groups[gi]
+    if not (g.handle >= 0 and not g.host_fresh):
+        _host_moments(g)
+        return
+    _host_moments(g)
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    slot[].p.append(g.handle)
+    slot[].p.append(Int(g.m.unsafe_ptr()))
+    slot[].p.append(Int(g.v.unsafe_ptr()))
+    slot[].p.append(g.n_total)
+    _ = _table(_opt_table(), slot, OPT_NATIVE_DOWNLOAD)
+    g.host_fresh = True
+
+
+def _upload_moments(slot: _SlotPtr, gi: Int, m: Int, v: Int) raises:
+    """`_store_moments`: the mirrors into the slot (nothing without one)."""
+    ref g = slot[].groups[gi]
+    if g.handle < 0:
+        return
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    slot[].p.append(g.handle)
+    slot[].p.append(m)
+    slot[].p.append(v)
+    slot[].p.append(g.n_total)
+    _ = _table(_opt_table(), slot, OPT_NATIVE_UPLOAD)
+
+
+def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
+    """`state_dict()` (door_state STATE_DICT; grouped: pg_training_operation's {"state": {gi: ...}, "param_groups":
+    [...]}), flattened into dotted RESULT fields (the manifest's "python_result": "flat_dict" rebuilds the dict)."""
+    _need_bound(slot)
+    var at = 0
+    for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
+        _download_moments(slot, gi)
+        slot[].groups[gi].pristine = False
+        ref g = slot[].groups[gi]
+        var prefix = String("") if not slot[].grouped else "state." + String(gi) + "."
+        _put_i64(call, prefix + "t", g.t)
+        _put_f32s(call, prefix + "exp_avg", Int(g.m.unsafe_ptr()), g.n_total)
+        _put_f32s(call, prefix + "exp_avg_sq", Int(g.v.unsafe_ptr()), g.n_total)
+        _put_i32s(call, prefix + "buf_initialized", Int(g.init.unsafe_ptr()), g.count)
+        if slot[].grouped:
+            var gp = "param_groups." + String(gi) + "."
+            var indices = List[Int](capacity=g.count)
+            for k in range(g.count):  # driver-loop: over one group's parameters
+                indices.append(at + k)
+            at += g.count
+            _put_i64s(call, gp + "params", indices)
+            _put_f64(call, gp + "lr", g.hyper.lr)
+            _put_f64(call, gp + "weight_decay", g.hyper.weight_decay)
+            if slot[].kind == OPTIM_SGD:
+                _put_f64(call, gp + "momentum", g.hyper.momentum)
+                _put_f64(call, gp + "dampening", g.hyper.dampening)
+                _put_u8(call, gp + "nesterov", g.hyper.nesterov != 0)
+            else:
+                _put_pair(call, gp + "betas", g.hyper.beta1, g.hyper.beta2)
+                _put_f64(call, gp + "eps", g.hyper.eps)
+
+
+def _cast_f32(arr: _Arrays, i: Int, n: Int, what: String) raises -> List[Float32]:
+    """`optimizer_state_array` / `seq_cast`: a checkpoint array of any real dtype, n elements, as float32 (one copy:
+    the optimizer keeps its own, as Python's)."""
+    if arr.elements(i) != n:
+        raise Error("ValueError: optimizer " + what + " does not match the optimizer registry")
+    var out = List[Float32](length=max(n, 1), fill=Float32(0))
+    var code = arr.dtype(i)
+    var src = arr.address(i)
+    for k in range(n):  # admission: the checkpoint's elements cast once (the door's optimizer_state_cast)
+        if code == MEMBER_F32:
+            out[k] = _F32P(unsafe_from_address=src)[k]
+        elif code == MEMBER_F64:
+            out[k] = Float32(_F64P(unsafe_from_address=src)[k])
+        elif code == MEMBER_I32:
+            out[k] = Float32(_I32P(unsafe_from_address=src)[k])
+        elif code == MEMBER_I64:
+            out[k] = Float32(_I64P(unsafe_from_address=src)[k])
+        elif code == MEMBER_U8:
+            out[k] = Float32(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[k])
+        else:
+            raise Error("TypeError: optimizer checkpoint requires native numeric storage")
+    return out^
+
+
+def _cast_i32(arr: _Arrays, i: Int, n: Int) raises -> List[Int32]:
+    if arr.elements(i) != n:
+        raise Error("ValueError: buf_initialized does not match the optimizer parameter registry")
+    var out = List[Int32](length=max(n, 1), fill=Int32(0))
+    var code = arr.dtype(i)
+    var src = arr.address(i)
+    for k in range(n):  # admission: one init word per tensor (once per load)
+        if code == MEMBER_I32:
+            out[k] = _I32P(unsafe_from_address=src)[k]
+        elif code == MEMBER_I64:
+            out[k] = Int32(_I64P(unsafe_from_address=src)[k])
+        elif code == MEMBER_F32:
+            out[k] = Int32(Int(_F32P(unsafe_from_address=src)[k]))
+        elif code == MEMBER_F64:
+            out[k] = Int32(Int(_F64P(unsafe_from_address=src)[k]))
+        elif code == MEMBER_U8:
+            out[k] = Int32(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[k])
+        else:
+            raise Error("TypeError: optimizer checkpoint requires native numeric storage")
+    return out^
+
+
+def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
+    """`load_state_dict(state)` (door_load_state / optimizer_load_buffers; grouped: every check before any change,
+    then each group's options, then its state). Finals [0] the DICT of the state's numeric leaves; the arrays by
+    their dotted names."""
+    _need_bound(slot)
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    var name = optim_kind_name(slot[].kind)
+    var n_groups = len(slot[].groups)
+    # every check first (a refusal leaves the optimizer as it was)
+    var ms = List[List[Float32]]()
+    var vs = List[List[Float32]]()
+    var inits = List[List[Int32]]()
+    var ts = List[Int]()
+    for gi in range(n_groups):  # driver-loop: over parameter groups (every check before any change)
+        ref g = slot[].groups[gi]
+        var prefix = String("") if not slot[].grouped else "state." + String(gi) + "."
+        if slot[].grouped and arr.find(prefix + "exp_avg") < 0:
+            raise Error("ValueError: the state has no entry for parameter group " + String(gi))
+        var found_t = False
+        var t = v.dict_number(0, prefix + "t", found_t)
+        if not found_t:
+            raise Error("KeyError: 't'")
+        var ia = arr.find(prefix + "exp_avg")
+        var ib = arr.find(prefix + "exp_avg_sq")
+        var ic = arr.find(prefix + "buf_initialized")
+        if ia < 0:
+            raise Error("KeyError: 'exp_avg'")
+        if ib < 0:
+            raise Error("KeyError: 'exp_avg_sq'")
+        if ic < 0:
+            raise Error("KeyError: 'buf_initialized'")
+        var three: List[Int] = [ia, ib, ic]
+        for k in range(3):  # small-loop(three checkpoint arrays)
+            if arr.rank(three[k]) != 1 or arr.elements(three[k]) < 1:
+                raise Error("ValueError: optimizer checkpoint arrays must be nonempty one-dimensional buffers")
+        if arr.elements(ia) != g.n_total:
+            raise Error("ValueError: mojolearn." + name + ".load_state_dict: exp_avg holds " + String(arr.elements(ia))
+                + " floats, this optimizer's registry is " + String(g.n_total))
+        if arr.elements(ib) != g.n_total:
+            raise Error("ValueError: mojolearn." + name + ".load_state_dict: exp_avg_sq holds "
+                + String(arr.elements(ib)) + " floats, this optimizer's registry is " + String(g.n_total))
+        ms.append(_cast_f32(arr, ia, g.n_total, "exp_avg"))
+        vs.append(_cast_f32(arr, ib, g.n_total, "exp_avg_sq"))
+        inits.append(_cast_i32(arr, ic, g.count))
+        ts.append(Int(t))
+    for gi in range(n_groups):  # driver-loop: over parameter groups (options, then state)
+        if slot[].grouped:
+            _load_group_options(slot, gi, v)
+        _upload_moments(slot, gi, Int(ms[gi].unsafe_ptr()), Int(vs[gi].unsafe_ptr()))
+        ref g = slot[].groups[gi]
+        swap(g.m, ms[gi])
+        swap(g.v, vs[gi])
+        swap(g.init, inits[gi])
+        g.t = ts[gi]
+        g.pristine = False
+        g.host_fresh = True
+
+
+def _load_group_options(slot: _SlotPtr, gi: Int, v: _Vals) raises:
+    """A grouped load's options of group gi (optimizer_set_params of the member with the saved keys)."""
+    ref h = slot[].groups[gi].hyper
+    var gp = "param_groups." + String(gi) + "."
+    var found = False
+    var x = v.dict_number(0, gp + "lr", found)
+    if found:
+        h.lr = x
+    x = v.dict_number(0, gp + "weight_decay", found)
+    if found:
+        h.weight_decay = x
+    if slot[].kind == OPTIM_SGD:
+        x = v.dict_number(0, gp + "momentum", found)
+        if found:
+            h.momentum = x
+        x = v.dict_number(0, gp + "dampening", found)
+        if found:
+            h.dampening = x
+        x = v.dict_number(0, gp + "nesterov", found)
+        if found:
+            h.nesterov = 1 if x != 0.0 else 0
+    else:
+        x = v.dict_number(0, gp + "betas.0", found)
+        if found:
+            h.beta1 = x
+        x = v.dict_number(0, gp + "betas.1", found)
+        if found:
+            h.beta2 = x
+        x = v.dict_number(0, gp + "eps", found)
+        if found:
+            h.eps = x
+
+
+def _zero_grad(slot: _SlotPtr, call: _CallPtr) raises:
+    """`zero_grad(grads)`: all-zero bytes (+0.0) into each buffer (training/optimizer_public_common.mojo
+    zero_tensors); float32 only, as the door's check_views."""
+    var arr = _Arrays(call)
+    var name = optim_kind_name(slot[].kind)
+    for i in range(arr.count):  # driver-loop: over the gradient tensors (one memset each)
+        _check_f32(arr, i, i, "grads", name)
+        var n = arr.elements(i)
+        if n > 0:
+            unsafe_memset_zero(_F32P(unsafe_from_address=arr.address(i)), n)
+
+
+# ---------------------------------------------------------------- the sequence optimizers' step
+
+
+def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
+    """`step(grads)` (bindings/sequence_optimizer_native_door.mojo `seq_step`): params (INOUT, held) then grads in the
+    array block; the request words the door builds, in the slot's kept lists. Returns self."""
+    _need_bound(slot)
+    var arr = _Arrays(call)
+    var J = len(slot[].sizes)
+    var kind = slot[].kind
+    if arr.count - J != J:
+        raise Error("ValueError: sequence optimizer needs one gradient per parameter")
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    var total = 0
+    var at = 0
+    var casts = 0
+    for i in range(J):  # driver-loop: over parameter tensors (the door's per-tensor admission)
+        var n = arr.elements(i)
+        if arr.dtype(i) != MEMBER_F32:
+            raise Error("TypeError: sequence params must be C-contiguous float32 buffers")
+        if kind == OPTIM_ADAFACTOR and arr.rank(i) != slot[].ranks[i]:
+            raise Error("ValueError: Adafactor parameter rank changed")
+        total += n
+        slot[].a.append(arr.address(i))
+    if total != slot[].n_total:
+        raise Error("ValueError: sequence parameter size changed after construction")
+    for i in range(J):  # driver-loop: over gradient tensors
+        var gi = J + i
+        var same = arr.rank(gi) == arr.rank(i)
+        if same:
+            for axis in range(arr.rank(i)):  # small-loop(a tensor's rank)
+                if arr.dim(gi, axis) != arr.dim(i, axis):
+                    same = False
+        if not same:
+            raise Error("ValueError: gradient shape must match its parameter")
+        var code = arr.dtype(gi)
+        if code == MEMBER_F64:
+            raise Error("ValueError: Adafactor gradient must be float32 of its parameter shape" if kind == OPTIM_ADAFACTOR
+                        else "TypeError: sequence gradients must be float32; float64 gradients are refused")
+        if code == MEMBER_F32:
+            slot[].a.append(arr.address(gi))
+        else:
+            # the door's seq_cast (a non-float32 real gradient converted once, into the slot's kept scratch)
+            if casts >= len(slot[].cast):
+                slot[].cast.append(List[Float32]())
+            slot[].cast[casts] = _cast_f32(arr, gi, arr.elements(gi), "gradient")
+            slot[].a.append(Int(slot[].cast[casts].unsafe_ptr()))
+            casts += 1
+    slot[].p.append(Int(slot[].words.unsafe_ptr()))
+    slot[].p.append(Int(slot[].handles.unsafe_ptr()))
+    slot[].p.append(J)
+    slot[].p.append(0)  # dev: host parameters (a C array is host memory)
+    for i in range(J):  # driver-loop: the gradients' kinds (host)
+        slot[].p.append(0)
+    for i in range(J):  # driver-loop: the sizes
+        slot[].p.append(slot[].sizes[i])
+    if kind == OPTIM_ADAFACTOR:
+        for i in range(J):  # driver-loop: first-moment slots
+            slot[].a.append(Int(slot[].slots[2 * i].unsafe_ptr()))
+        for i in range(J):  # driver-loop: second-moment slots (the first again for a vector)
+            var second = slot[].slots[2 * i + 1]
+            slot[].a.append(Int(second.unsafe_ptr()) if len(second) > 0 else Int(slot[].slots[2 * i].unsafe_ptr()))
+        var s = 0
+        for i in range(J):  # driver-loop: rows
+            slot[].p.append(slot[].shapes[s])
+            s += slot[].ranks[i]
+        s = 0
+        for i in range(J):  # driver-loop: cols (0 for a vector)
+            slot[].p.append(slot[].shapes[s + 1] if slot[].ranks[i] == 2 else 0)
+            s += slot[].ranks[i]
+    else:
+        for i in range(len(slot[].slots)):  # small-loop(two or three state slots)
+            slot[].a.append(Int(slot[].slots[i].unsafe_ptr()))
+        slot[].a.append(Int(slot[].sc.unsafe_ptr()))
+        if kind != OPTIM_LAMB:
+            slot[].p.append(slot[].seq_kind)
+            slot[].p.append(slot[].flags)
+    if slot[].has_sched:
+        # `fields["lr"] = schedule.lr_at(t + 1)` (the schedule's own evaluation, read once here per step: one fill)
+        var one = List[Float32](length=1, fill=Float32(0))
+        var evaluation = optimizer_schedule_evaluation(slot[].sched_door, slot[].sched, Int(slot[].words[0]) + 1,
+                                                       False)
+        evaluation.fill(_F32P(unsafe_from_address=Int(one.unsafe_ptr())))
+        slot[].lr = Float64(one[0])
+    slot[].f.append(slot[].lr)
+    for k in range(len(slot[].fp)):  # small-loop(the optimizer's scalars: at most six)
+        slot[].f.append(slot[].fp[k])
+    _ = _table(_seq_table(), slot, SO_ADAFACTOR_STEP if kind == OPTIM_ADAFACTOR else (
+        SO_LAMB_STEP if kind == OPTIM_LAMB else SO_STEP))
+    _ = arr
+
+
+def _seq_sync(slot: _SlotPtr) raises:
+    """SO_STATE: the resident state into the host slots (the door's `state` / slot readings)."""
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    for i in range(len(slot[].slots)):  # small-loop(the state slots)
+        slot[].a.append(Int(slot[].slots[i].unsafe_ptr()))
+    if slot[].kind != OPTIM_ADAFACTOR and len(slot[].slots) == 2:
+        slot[].a.append(0)
+    slot[].p.append(Int(slot[].words.unsafe_ptr()))
+    slot[].p.append(Int(slot[].handles.unsafe_ptr()))
+    _ = _table(_seq_table(), slot, SO_STATE)
+
+
+def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
+    """`state_dict()` (SO_EXPORT): {"t", "lr", "state": [k copies], "options", "scalars": (sc_t, sc)} flattened."""
+    _need_bound(slot)
+    if slot[].kind == OPTIM_ADAFACTOR:
+        raise Error("TypeError: Adafactor exposes state, without an optimizer checkpoint method")
+    var k = len(slot[].slots)
+    var n = slot[].n_total
+    var sc_len = len(slot[].sc)
+    var out = List[List[Float32]]()
+    for i in range(k):  # small-loop(the state slots)
+        out.append(List[Float32](length=max(n, 1), fill=Float32(0)))
+    var sc = List[Float32](length=sc_len, fill=Float32(0))
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    for i in range(k):  # small-loop(the state slots)
+        slot[].a.append(Int(slot[].slots[i].unsafe_ptr()))
+    for i in range(k):  # small-loop(the copies)
+        slot[].a.append(Int(out[i].unsafe_ptr()))
+    slot[].a.append(Int(slot[].sc.unsafe_ptr()))
+    slot[].a.append(Int(sc.unsafe_ptr()))
+    var copy_words: List[Int] = [Int(slot[].words.unsafe_ptr()), Int(slot[].handles.unsafe_ptr()), k, n, sc_len, k,
+                                 Int(slot[].words[0]), 0, 0]
+    for i in range(len(copy_words)):  # small-loop(nine copy words)
+        slot[].p.append(copy_words[i])
+    _ = _table(_seq_table(), slot, SO_EXPORT)
+    _put_i64(call, "t", Int(slot[].words[0]))
+    _put_f64(call, "lr", slot[].lr)
+    for i in range(k):  # small-loop(the state copies)
+        _put_f32s(call, "state." + String(i), Int(out[i].unsafe_ptr()), n)
+    # the stored options dict (Python's `dict(options)`): one value per name, betas two ("betas.0", "betas.1": a
+    # tuple to the flat-dict rule), the two flags as bools
+    for i in range(len(slot[].options)):  # small-loop(the stored options: at most six)
+        ref key = slot[].options[i]
+        if key == "centered" or key == "decoupled_weight_decay":
+            _put_u8(call, "options." + key, slot[].option_values[i] != 0.0)
+        else:
+            _put_f64(call, "options." + key, slot[].option_values[i])
+    _put_i64(call, "scalars.0", Int(slot[].words[1]))
+    _put_f32s(call, "scalars.1", Int(sc.unsafe_ptr()), sc_len)
+    _ = out^
+    _ = sc^
+
+
+def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
+    """`load_state_dict(sd)` (SO_IMPORT): t, lr, state.<i> arrays, scalars (optional pair)."""
+    _need_bound(slot)
+    if slot[].kind == OPTIM_ADAFACTOR:
+        raise Error("TypeError: Adafactor exposes state, without an optimizer checkpoint method")
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    var k = len(slot[].slots)
+    var n = slot[].n_total
+    var sc_len = len(slot[].sc)
+    var found = False
+    var t = v.dict_number(0, "t", found)
+    if not found:
+        raise Error("KeyError: 't'")
+    var lr = v.dict_number(0, "lr", found)
+    if not found:
+        raise Error("KeyError: 'lr'")
+    var saved = List[List[Float32]]()
+    for i in range(k):  # small-loop(the state slots)
+        var at = arr.find("state." + String(i))
+        if at < 0:
+            break
+        saved.append(_cast_f32(arr, at, n, "state"))
+    var sc_t = v.dict_number(0, "scalars.0", found)
+    var sc_given = found
+    var sc = List[Float32]()
+    if sc_given:
+        var at = arr.find("scalars.1")
+        if at < 0:
+            raise Error("TypeError: checkpoint scalars require a native pair")
+        sc = _cast_f32(arr, at, sc_len, "scalars")
+    else:
+        sc = slot[].sc.copy()
+    slot[].lr = lr
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    for i in range(k):  # small-loop(the state slots)
+        slot[].a.append(Int(slot[].slots[i].unsafe_ptr()))
+    for i in range(len(saved)):  # small-loop(the saved copies)
+        slot[].a.append(Int(saved[i].unsafe_ptr()))
+    slot[].a.append(Int(slot[].sc.unsafe_ptr()))
+    slot[].a.append(Int(sc.unsafe_ptr()))
+    var copy_words: List[Int] = [Int(slot[].words.unsafe_ptr()), Int(slot[].handles.unsafe_ptr()), k, n, sc_len,
+                                 len(saved), Int(t), Int(sc_given), Int(sc_t)]
+    for i in range(len(copy_words)):  # small-loop(nine copy words)
+        slot[].p.append(copy_words[i])
+    _ = _table(_seq_table(), slot, SO_IMPORT)
+    _ = saved^
+    _ = sc^
+
+
+# ---------------------------------------------------------------- setters, get_params
+
+
+def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    var v = _Vals(call[].values, call[].value_count)
+    if query == Q_SET_LR:
+        # `opt.lr = x` (read at every step, as Python's)
+        slot[].lr = v.real(0, "lr")
+        if _torch(slot[].kind):
+            for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (an ungrouped optimizer has one)
+                if not slot[].grouped:
+                    slot[].groups[gi].hyper.lr = slot[].lr
+        return
+    if query == Q_SET_SCHEDULE:
+        # `opt.lr_schedule = schedule | None` (seq_schedule_attach; read once here, never per step)
+        var handles = v.handles(0)
+        if len(handles) == 0:
+            slot[].has_sched = False
+            slot[].sched_handle = 0
+            slot[].sched_member = 0
+            return
+        var entry = member_state_find(handles[0])
+        if entry[].family != MEMBER_FAMILY_NN_SCHEDULE:
+            raise Error("TypeError: lr_schedule must be a built-in schedule (StepLR, ExponentialLR, OneCycleLR, "
+                + "ConstantLR, WarmupLinearLR or WarmupCosineLR) or None")
+        slot[].sched = nn2b_schedule_spec(entry[].state)
+        slot[].sched_door = nn2b_schedule_door_kind(entry[].state)
+        slot[].has_sched = True
+        slot[].sched_handle = handles[0]
+        slot[].sched_member = entry[].state
+        return
+    if query == Q_SET_T:
+        var t = v.integer(0, "t")
+        if _torch(slot[].kind):
+            slot[].groups[0].t = t
+        else:
+            slot[].words[0] = Int64(t)
+        return
+    raise Error("member ABI: NN_OPTIM has no setter " + String(query))
+
+
+def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
+    """`opt.exp_avg = a` / `opt.exp_avg_sq = a` (door_state_set: finals [0] which: 1 exp_avg, 2 exp_avg_sq) and the
+    sequence optimizers' `opt.state = buffers` (state slots by "state.<i>")."""
+    _need_bound(slot)
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    if _torch(slot[].kind):
+        var which = v.integer(0, "which")
+        ref g = slot[].groups[0]
+        if arr.count < 1:
+            raise Error("TypeError: optimizer " + ("exp_avg" if which == 1 else "exp_avg_sq")
+                + " requires a native state buffer")
+        if arr.dtype(0) != MEMBER_F32:
+            raise Error("TypeError: optimizer " + ("exp_avg" if which == 1 else "exp_avg_sq")
+                + " requires a native float32 buffer")
+        if arr.elements(0) != g.n_total:
+            raise Error("ValueError: optimizer " + ("exp_avg" if which == 1 else "exp_avg_sq")
+                + " does not match the optimizer registry")
+        var copy = _cast_f32(arr, 0, g.n_total, "exp_avg" if which == 1 else "exp_avg_sq")
+        if which == 1:
+            _upload_moments(slot, 0, Int(copy.unsafe_ptr()), 0)
+            swap(slot[].groups[0].m, copy)
+        else:
+            _upload_moments(slot, 0, 0, Int(copy.unsafe_ptr()))
+            swap(slot[].groups[0].v, copy)
+        slot[].groups[0].pristine = False
+        return
+    for i in range(len(slot[].slots)):  # small-loop(the state slots)
+        var at = arr.find("state." + String(i))
+        if at < 0:
+            raise Error("ValueError: sequence optimizer state slot count changed")
+        var n = len(slot[].slots[i])
+        var copy = _cast_f32(arr, at, n, "state")
+        swap(slot[].slots[i], copy)
+    slot[].words[4] = 1
+    slot[].words[5] = 1
+    slot[].words[6] = 0
+
+
+# ---------------------------------------------------------------- export (attributes)
+
+
+def _export(slot: _SlotPtr, call: _CallPtr) raises:
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= B_COUNT:
+            raise Error("member ABI: an NN_OPTIM member has " + String(B_COUNT) + " blocks")
+        block = MEMBER_BLOCK_SCALARS if block == B_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
+    var torch = _torch(slot[].kind)
+    if block == B_T:
+        slot[].w_i64[0] = Int64(slot[].groups[0].t if torch and len(slot[].groups) > 0 else Int(slot[].words[0]))
+        call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
+    elif block == B_LR:
+        slot[].w_f64[0] = slot[].lr
+        call[].dst = MemberMatrix(Int(slot[].w_f64.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == B_LR_USED or block == B_TOTAL_NORM or block == B_CLIP_COEF:
+        slot[].w_f64[0] = slot[].lr_used if block == B_LR_USED else (
+            slot[].total_norm if block == B_TOTAL_NORM else slot[].clip_coef)
+        call[].dst = MemberMatrix(Int(slot[].w_f64.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == B_PACKED:
+        slot[].w_i64[0] = Int64(slot[].packed)
+        call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
+    elif block == B_RESIDENT:
+        var resident = (slot[].groups[0].handle >= 0) if torch and len(slot[].groups) > 0 else (slot[].words[2] >= 0)
+        slot[].w_u8[0] = UInt8(1) if resident else UInt8(0)
+        call[].dst = MemberMatrix(Int(slot[].w_u8.unsafe_ptr()), 1, 1, MEMBER_U8)
+    elif block == B_N_TOTAL:
+        slot[].w_i64[0] = Int64(slot[].groups[0].n_total if torch and len(slot[].groups) > 0 else slot[].n_total)
+        call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
+    elif block == B_FIRST or block == B_SECOND or block == B_THIRD:
+        _need_bound(slot)
+        var k = block - B_FIRST
+        if torch:
+            # door_state: the slot's state downloaded once per stale read
+            _download_moments(slot, 0)
+            slot[].groups[0].pristine = False
+            ref g = slot[].groups[0]
+            if k == 2:
+                raise Error("AttributeError: '" + optim_kind_name(slot[].kind) + "' object has no attribute 'state'")
+            call[].dst = MemberMatrix(Int(g.m.unsafe_ptr()) if k == 0 else Int(g.v.unsafe_ptr()), 1, g.n_total,
+                                      MEMBER_F32)
+        else:
+            _seq_sync(slot)
+            if k >= len(slot[].slots):
+                raise Error("AttributeError: this optimizer keeps " + String(len(slot[].slots)) + " state buffers")
+            call[].dst = MemberMatrix(Int(slot[].slots[k].unsafe_ptr()), 1, len(slot[].slots[k]), MEMBER_F32)
+    elif block == B_INIT:
+        _need_bound(slot)
+        ref g = slot[].groups[0]
+        call[].dst = MemberMatrix(Int(g.init.unsafe_ptr()), 1, g.count, MEMBER_I32)
+    elif block == B_SCHEDULE:
+        slot[].w_i64[0] = Int64(slot[].sched_handle if slot[].has_sched else 0)
+        call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
+    elif block == B_FLAGS:
+        slot[].w_i64[0] = slot[].words[8]
+        call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
+    elif block == MEMBER_BLOCK_SCALARS:
+        # [kind, lr, the six hyper words of group 0 / the sequence scalars]
+        slot[].scalars[0] = Float64(slot[].kind)
+        slot[].scalars[1] = slot[].lr
+        if torch and len(slot[].groups) > 0:
+            ref h = slot[].groups[0].hyper
+            slot[].scalars[2] = h.beta1
+            slot[].scalars[3] = h.beta2
+            slot[].scalars[4] = h.eps
+            slot[].scalars[5] = h.weight_decay
+            slot[].scalars[6] = h.momentum
+            slot[].scalars[7] = h.dampening
+        else:
+            for k in range(6):  # small-loop(six scalars)
+                slot[].scalars[2 + k] = slot[].fp[k] if k < len(slot[].fp) else 0.0
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 8, MEMBER_F64)
+    else:
+        raise Error("member ABI: an NN_OPTIM member has no block " + String(block))
+    call[].block = block
+    call[].out_cols = B_COUNT
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _method(slot: _SlotPtr, call: _CallPtr) raises:
+    var query = call[].block
+    var kind = slot[].kind
+    if kind == OPTIM_PARAM_GROUP:
+        raise Error("NotImplementedError: ParamGroup is a parameter group's settings; it has no method " + String(query))
+    if query == Q_BIND:
+        _bind(slot, call)
+        return
+    if query == Q_ZERO_GRAD:
+        _zero_grad(slot, call)
+        return
+    if query == Q_SET_LR or query == Q_SET_SCHEDULE or query == Q_SET_T:
+        _set(slot, call, query)
+        return
+    if query == Q_SET_STATE:
+        _set_state(slot, call)
+        return
+    if _torch(kind):
+        if query == Q_STEP or query == Q_STEP_ACCUMULATED or query == Q_STEP_DEVICE:
+            _step_torch(slot, call, query)
+        elif query == Q_STATE_DICT:
+            _state_dict_torch(slot, call)
+        elif query == Q_LOAD_STATE_DICT:
+            _load_torch(slot, call)
+        elif query >= Q_PARAMS_RESIDENT and query <= Q_GRADS_TO_HOST:
+            _io_torch(slot, call, query)
+        else:
+            raise Error("member ABI: " + optim_kind_name(kind) + " has no method query " + String(query))
+        return
+    if query == Q_STEP:
+        _seq_step(slot, call)
+    elif query == Q_STATE_DICT:
+        _seq_state_dict(slot, call)
+    elif query == Q_LOAD_STATE_DICT:
+        _seq_load(slot, call)
+    else:
+        raise Error("member ABI: " + optim_kind_name(kind) + " has no method query " + String(query))
+
+
+def _optim_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallPtr(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        return _CAPABILITIES
+    if operation == MEMBER_OP_NEW:
+        _new(call)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        _close(slot)
+        _ = _lookup(call[].state, True)
+        call[].state = 0
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        call[].out_cols = 1
+        return 0
+    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    if operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+        return 0
+    if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        member_unsupported(optim_kind_name(slot[].kind), operation)
+    _method(slot, call)
+    return 0
+
+
+def optim_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the NN_OPTIM family (schema `MEMBER_ABI`)."""
+    try:
+        var word = _optim_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+# ---------------------------------------------------------------- the ParamGroup spec value, read by its receivers
+
+
+struct ParamGroupSpec(Movable):
+    """One `nn.ParamGroup`'s given keys and values, in the caller's order (the state's record: core/member_state_table
+    entry.record.keys / .values). `count` the number of arrays its `params` names for a torch-style optimizer (an INT
+    or the length of a list; -1 no `params`); `ids` its tensor ids (Session); `names` its parameter names and `layers`
+    its layer indices (Sequential.compile)."""
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var count: Int
+    var has_params: Bool
+    var has_layers: Bool
+    var ids: List[Int]
+    var names: List[String]
+    var layers: List[Int]
+
+    def __init__(out self):
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.count = -1
+        self.has_params = False
+        self.has_layers = False
+        self.ids = List[Int]()
+        self.names = List[String]()
+        self.layers = List[Int]()
+
+    def apply_torch(self, kind: Int, gi: Int, mut h: OptHyper, mut betas_given: Bool) raises:
+        """pg_training_construct's keys over the constructor's: lr, betas, eps, weight_decay, momentum, dampening,
+        nesterov; `beta1` / `beta2` and another kind's keys refused in its words."""
+        var gw = "mojolearn." + optim_kind_name(kind) + ": param_groups[" + String(gi) + "]"
+        for k in range(len(self.keys)):  # driver-loop: over one group's keys (construction, once)
+            var key = self.keys[k]
+            ref v = self.values[k]
+            if key == "params" or key == "layers":
+                continue
+            if key == "beta1" or key == "beta2":
+                raise Error("ValueError: " + gw + ": give 'betas' as a pair (beta1, beta2)")
+            if kind == OPTIM_SGD and (key == "betas" or key == "eps"):
+                raise Error("ValueError: param_groups[" + String(gi) + "]: '" + key + "' is not an option of sgd")
+            if kind != OPTIM_SGD and (key == "momentum" or key == "dampening" or key == "nesterov"):
+                raise Error("ValueError: param_groups[" + String(gi) + "]: '" + key + "' is not an option of "
+                    + ("adam" if kind == OPTIM_ADAM else "adamw"))
+            if key == "lr":
+                h.lr = v.number
+            elif key == "weight_decay":
+                h.weight_decay = v.number
+            elif key == "momentum":
+                h.momentum = v.number
+            elif key == "dampening":
+                h.dampening = v.number
+            elif key == "nesterov":
+                h.nesterov = 1 if v.number != 0.0 else 0
+            elif key == "eps":
+                h.eps = v.number
+            elif key == "betas":
+                if len(v.numbers) != 2:
+                    raise Error("ValueError: betas must be a pair (beta1, beta2)")
+                h.beta1 = v.numbers[0]
+                h.beta2 = v.numbers[1]
+                betas_given = True
+            else:
+                raise Error("ValueError: param_groups[" + String(gi) + "]: unknown parameter group key '" + key + "'")
+
+
+def param_group_read(handle: Int) raises -> ParamGroupSpec:
+    """The ParamGroup a C handle names (refused in words for another state), read ONCE by its receiver at that
+    receiver's construction or compile (never per step)."""
+    var entry = member_state_find(handle)
+    if entry[].family != MEMBER_FAMILY_NN_OPTIM or entry[].record.kind != OPTIM_PARAM_GROUP:
+        raise Error("TypeError: param_groups must be a list of dicts (nn.ParamGroup)")
+    var spec = ParamGroupSpec()
+    ref rec = entry[].record
+    for k in range(len(rec.keys)):  # driver-loop: over the group's given keys (once per receiver)
+        if rec.values[k].kind == SCHEMA_VALUE_NONE:
+            continue
+        spec.keys.append(rec.keys[k].copy())
+        spec.values.append(rec.values[k].copy())
+        ref v = rec.values[k]
+        if rec.keys[k] == "params":
+            spec.has_params = True
+            if v.kind == SCHEMA_VALUE_INT:
+                spec.count = Int(v.integer)
+                spec.ids.append(Int(v.integer))
+            elif v.kind == SCHEMA_VALUE_TEXT:
+                for j in range(len(v.texts)):  # driver-loop: over the group's names
+                    spec.names.append(v.texts[j].copy())
+                if len(v.texts) == 0:
+                    spec.names.append(v.text.copy())
+                spec.count = len(spec.names)
+            else:
+                var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
+                for j in range(n):  # driver-loop: over the group's tensor ids
+                    spec.ids.append(Int(v.exact[j]) if len(v.exact) > 0 else Int(v.numbers[j]))
+                spec.count = n
+        elif rec.keys[k] == "layers":
+            spec.has_layers = True
+            var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
+            if v.kind == SCHEMA_VALUE_INT:
+                spec.layers.append(Int(v.integer))
+            for j in range(n):  # driver-loop: over the group's layers
+                spec.layers.append(Int(v.exact[j]) if len(v.exact) > 0 else Int(v.numbers[j]))
+    return spec^

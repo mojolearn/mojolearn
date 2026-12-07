@@ -215,6 +215,13 @@ def nn2b_schedule_spec(handle: Int) raises -> LrSpec:
     return slot[].spec
 
 
+def nn2b_schedule_door_kind(handle: Int) raises -> Int:
+    """The door's schedule code of a live schedule state (the code `optimizer_schedule_evaluation` takes), read ONCE by
+    a receiver beside its spec (lane nn2b2: a sequence optimizer's `lr_schedule`)."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(handle, False))
+    return schedule_door_kind(slot[].kind)
+
+
 # ---------------------------------------------------------------- the words
 
 
