@@ -422,7 +422,9 @@ def oracle_gamma(i: Int, seed: UInt32, stream: UInt32, shape: Float32, alt: Int 
 # ------------------------------------------------------------ dense factorizations (5307-5309)
 def oracle_lu(a: List[Float32], n: Int, alt: Int = 0) -> Tuple[List[Float32], List[Int32]]:
     """getrf, partial pivoting on max |a[i, k]|, ties to the LOWEST row
-    (strict >); alt 1: ties to the LAST row (>=)."""
+    (strict >); alt 1: ties to the LAST row (>=); alt 2: the trailing
+    update's multiply-add split into a rounded product and a rounded add
+    (lane faults r2-linalg, 2026-12-07)."""
     var w = a.copy()
     var piv = List[Int32](length=n, fill=Int32(0))
     for k in range(n):
@@ -446,7 +448,10 @@ def oracle_lu(a: List[Float32], n: Int, alt: Int = 0) -> Tuple[List[Float32], Li
             var l = o_div0(w[i * n + k], d)
             w[i * n + k] = l
             for j in range(k + 1, n):
-                w[i * n + j] = o_fma(-l, w[k * n + j], w[i * n + j])
+                if alt == 2:
+                    w[i * n + j] = o_add(o_mul(-l, w[k * n + j]), w[i * n + j])
+                else:
+                    w[i * n + j] = o_fma(-l, w[k * n + j], w[i * n + j])
     return (w^, piv^)
 
 
@@ -454,7 +459,8 @@ def oracle_lu_solve(lu: List[Float32], piv: List[Int32], b: List[Float32], n: In
     """lu_solve in DEVIATION 5308's order, written left-looking: the swaps,
     then forward substitution with unit L folded ascending in j and back
     substitution with U folded DESCENDING in j (getrs folds it ascending);
-    alt 1 reverses each fold (alt 1's back substitution is getrs's)."""
+    alt 1 reverses each fold (alt 1's back substitution is getrs's); alt 2
+    reverses the forward fold only (lane faults r2-linalg, 2026-12-07)."""
     var x = b.copy()
     for k in range(n):
         var p = Int(piv[k])
@@ -467,7 +473,7 @@ def oracle_lu_solve(lu: List[Float32], piv: List[Int32], b: List[Float32], n: In
         for i in range(n):
             var acc = ftz(x[i * nrhs + c])
             for q in range(i):
-                var j = i - 1 - q if alt == 1 else q
+                var j = i - 1 - q if alt >= 1 else q
                 acc = o_fma(-lu[i * n + j], x[j * nrhs + c], acc)
             x[i * nrhs + c] = acc
         for ii in range(n):
@@ -484,13 +490,14 @@ def oracle_lu_solve_t(lu: List[Float32], piv: List[Int32], b: List[Float32], n: 
     """lu_solve 'T' (A^T X = B) in DEVIATION 5308's order, written
     independently of the cell: U^T forward folded ascending, unit L^T back
     folded DESCENDING, the swaps undone last to first; alt 1 reverses each
-    fold."""
+    fold; alt 2 reverses the forward fold only (lane faults r2-linalg,
+    2026-12-07)."""
     var x = b.copy()
     for c in range(nrhs):
         for i in range(n):
             var acc = ftz(x[i * nrhs + c])
             for q in range(i):
-                var j = i - 1 - q if alt == 1 else q
+                var j = i - 1 - q if alt >= 1 else q
                 acc = o_fma(-lu[j * n + i], x[j * nrhs + c], acc)
             x[i * nrhs + c] = o_div0(acc, lu[i * n + i])
         for ii in range(n):

@@ -467,3 +467,22 @@ checks/native_tests/portfolio_check.mojo	portfolio/sabotage/rp_start_cpu.patch	#
 # cvar_efficient_* (GPU column). Caught on a GPU build by portfolio_suite check_cvar_columns (device words == host
 # words, the info row's iteration count included).
 checks/native_tests/portfolio_check.mojo	portfolio/sabotage/cvar_eps_gpu.patch	# column: gpu
+
+# ---- r2-linalg (round 2, 2026-12-07: checks changed so these arms are caught; report faults-parts/r2-linalg.md)
+# r2-linalg (lane faults round 2, 2026-12-07): the linalg arms that were reached but not caught, now caught by a CHECK
+# change. Rows to ADD to tools/identity_lanes/native_faults.checks. Format: comment lines, then <driver>TAB<patch>.
+# faults-x_decomp-host-lu-split: x_decomp/host_simd.mojo:369 lu_rows' SIMD trailing update split (fused -> product + add); names: lu_factor, solve; host column
+# caught by the new CPU driver's unit 0 (n = 100 vs oracle_lu bit for bit; fixture proven to separate fused from split)
+checks/native_tests/x_decomp_host_lu_bits.mojo	x_decomp/checks/sabotage/host_lu_split.patch
+# faults-x_decomp-5308-getrs-order: x_decomp/cells.mojo:1543 trs_tri_cols forward fold descending (host hunk; the device hunk trs_feed_cell:1524 is the GPU driver's n = 300 case); names: lu_solve, solve
+checks/native_tests/x_decomp_host_lu_bits.mojo	x_decomp/checks/sabotage/5308_getrs_order.patch
+# faults-x_decomp-host-pivot-tie (NEW, replaces stale 5307 whose lu_pivot/lu_serial no live route calls): x_decomp/host.mojo:386 HostExec.lu pivot `>` -> `>=`; names: lu_factor, solve; host column
+checks/native_tests/x_decomp_host_lu_bits.mojo	x_decomp/checks/sabotage/5307b_host_pivot_tie.patch
+# faults-x_decomp-device-pivot-tie (NEW): x_decomp/device.mojo:644 lu_pivot_part_kernel combine on equal values prefers the HIGHER row; names: lu_factor, solve; GPU column
+# faults-x_decomp-5311-lasso-order: x_decomp/cells.mojo:630 lasso_row coordinates descending; names: sparse_encode (lasso_cd), DictionaryLearning transform; both columns (CPU row here; GPU via x_decomp_rows_check)
+checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/checks/sabotage/5311_lasso_order.patch
+# faults-x_decomp-5312-omp-tie: x_decomp/cells.mojo:691 omp_row argmax tie to the higher atom; names: sparse_encode (omp); both columns (CPU row here; GPU via x_decomp_rows_check)
+checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/checks/sabotage/5312_omp_tie.patch
+# coverage-linalg-qr_r-result-cpu (already in coverage_sabotage.tsv:595): decomposition/linalg_host_impl.mojo:135 R negated; names: linalg.qr (mode 'r'); CPU column
+checks/native_tests/x_decomp_dense_check.mojo	x_decomp/checks/sabotage/5307c_device_pivot_tie_gpu.patch	# column: gpu
+checks/native_tests/oracle_linalg_dense.mojo	decomposition/checks/sabotage/coverage_qr_r_result_cpu.patch

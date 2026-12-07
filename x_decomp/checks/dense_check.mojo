@@ -98,6 +98,8 @@ def run_checks() raises:
     for i in range(ln):
         la[i * ln + i] = la[i * ln + i] + Float32(3)
     var lw = oracle_lu(la, ln)
+    var lw_split = oracle_lu(la, ln, 2)
+    require_separates("host LU fused vs split trailing update", count_diff_f32(lw[0], lw_split[0]))
     var lh = la.copy()
     var lp = List[Int32](length=ln, fill=Int32(0))
     var linfo = zeros(1)
@@ -123,6 +125,29 @@ def run_checks() raises:
     same("5307 lu pivots host", count_diff_i32(piv_h, got_o[1]))
     same("5307 lu factors host", count_diff_f32(lu_h, got_o[0]))
     tr.record_list_f32("x_decomp.lu", lu_d)
+    # (lane faults r2-linalg, 2026-12-07) a tie BELOW the diagonal that row k
+    # does not share, by hand: LAPACK's idamax rule (the first of equal
+    # |a[i, k]|) takes row 1 of [[1, 0, 0], [2, 1, 0], [-2, 0, 1]]; step 1 then
+    # takes row 2 (|1| > |-0.5|). Every word is exact: LU = [[2, 1, 0],
+    # [-1, 1, 1], [0.5, -0.5, 0.5]], pivots [1, 2, 2]. The device's block
+    # combine (lu_pivot_part_kernel) meets the two tied rows in two threads,
+    # so a higher-row tie rule there gives pivot 2 at step 0.
+    var a3: List[Float32] = [1.0, 0.0, 0.0, 2.0, 1.0, 0.0, -2.0, 0.0, 1.0]
+    var w3: List[Float32] = [2.0, 1.0, 0.0, -1.0, 1.0, 1.0, 0.5, -0.5, 0.5]
+    var p3: List[Int32] = [1, 2, 2]
+    var o3 = oracle_lu(a3, 3)
+    same("5307 lu tie below the diagonal, oracle pivots == by hand", count_diff_i32(o3[1], p3))
+    same("5307 lu tie below the diagonal, oracle factors == by hand", count_diff_f32(o3[0], w3))
+    var lu3_d = a3.copy()
+    var piv3_d = List[Int32](length=3, fill=Int32(0))
+    DevExec.lu(ptr(lu3_d), iptr(piv3_d), ptr(info), 3)
+    same("5307 lu tie below the diagonal, pivots device", count_diff_i32(piv3_d, p3))
+    same("5307 lu tie below the diagonal, factors device", count_diff_f32(lu3_d, w3))
+    var lu3_h = a3.copy()
+    var piv3_h = List[Int32](length=3, fill=Int32(0))
+    HostExec.lu(ptr(lu3_h), iptr(piv3_h), ptr(info), 3)
+    same("5307 lu tie below the diagonal, pivots host", count_diff_i32(piv3_h, p3))
+    same("5307 lu tie below the diagonal, factors host", count_diff_f32(lu3_h, w3))
     # ---- 5308 getrs and the Cholesky
     var nrhs = 5
     var bsrc = seam_fixture(n, nrhs, 13)
@@ -131,6 +156,7 @@ def run_checks() raises:
             bsrc[t] = bsrc[t] * Float32(1e-6)
     var want = oracle_lu_solve(got_o[0], got_o[1], bsrc, n, nrhs)
     require_separates("5308 lu_solve substitution order", count_diff_f32(want, oracle_lu_solve(got_o[0], got_o[1], bsrc, n, nrhs, 1)))
+    require_separates("5308 lu_solve forward order", count_diff_f32(want, oracle_lu_solve(got_o[0], got_o[1], bsrc, n, nrhs, 2)))
     var xd = bsrc.copy()
     DevExec.lu_solve(ptr(got_o[0]), iptr(got_o[1]), ptr(xd), n, nrhs)
     same("5308 lu_solve device", count_diff_f32(xd, want))
@@ -140,6 +166,7 @@ def run_checks() raises:
     tr.record_list_f32("x_decomp.lu_solve", xd)
     var want_t = oracle_lu_solve_t(got_o[0], got_o[1], bsrc, n, nrhs)
     require_separates("5308 lu_solve 'T' substitution order", count_diff_f32(want_t, oracle_lu_solve_t(got_o[0], got_o[1], bsrc, n, nrhs, 1)))
+    require_separates("5308 lu_solve 'T' forward order", count_diff_f32(want_t, oracle_lu_solve_t(got_o[0], got_o[1], bsrc, n, nrhs, 2)))
     var xtd = bsrc.copy()
     DevExec.lu_solve(ptr(got_o[0]), iptr(got_o[1]), ptr(xtd), n, nrhs, 1)
     same("5308 lu_solve trans device", count_diff_f32(xtd, want_t))
