@@ -39,6 +39,7 @@ NEW WORDS (after word 0):
                     1 layernorm, 2 rmsnorm_offset), [14] norm_eps, [15] norm_bias, [16] mlp (0 swiglu, 1 gelu,
                     2 gelu_tanh, 3 geglu, 4 geglu_tanh), [17] mlp_bias, [18] qk_norm, [19] attn_softcap, [20] given,
                     [21] numeric_profile (0 None / 'fp32_v1'; 'fixed15_v1' is refused by the schema on the C path)
+  <Kind>DecodeSession  [1 .. 5] the block, [6 .. 10] the state (each: given, member word split32, C handle split32)
   Mamba1State       [1] profile_id, [2] absolute_position, then matrix_words conv_window at [3], h at [6]
   Mamba2State       [1] buffered_tokens, matrix_words conv_window [2], h [5], buffer_xbc [8], buffer_dtraw [11]
   Mamba3State       [1] buffered_tokens, [2] pending, matrix_words theta [3], h [6], buffer_qrot [9], buffer_krot [12],
