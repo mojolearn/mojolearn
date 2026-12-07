@@ -75,12 +75,23 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
     if m.names_kind != NAMES_KIND_PREFIXED:
         # lane lack-b: scikit-learn's other names rules (one-to-one, masked, spline): core/member_names_rules.mojo
         return member_names_by_rule(plan, record, state, e, method, keys, values)
-    # check_is_fitted(self, attribute): a state no fit reached (record.fitted: a fit, a partial step, a load)
-    if not record.fitted:
+    # check_is_fitted(self, attribute): a state no fit reached (record.fitted: a fit, a partial step, a load); a
+    # stateless class Python answers unfitted (SparseCoder, lane lack-b2: `names_unfitted`) skips it
+    if not record.fitted and not m.names_unfitted:
         raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with appropriate "
             + "arguments before using this estimator.")
     var count = 1
-    if m.names_axis != MEMBER_NAMES_AXIS_ONE:
+    var width = -1  # the input width a stateless class checks input_features against (its parameter's columns)
+    if m.names_word >= 0:
+        # lane lack-b2: the count is a NEW word (a parameter: PolynomialCountSketch's n_components, SparseCoder's
+        # dictionary rows, its matrix header's rows word; the next word its columns), as Python's `_n_features_out`
+        if m.names_word >= len(record.words):
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " reads NEW word "
+                + String(m.names_word) + " of " + String(len(record.words)))
+        count = Int(record.words[m.names_word])
+        if m.names_unfitted and m.names_word + 1 < len(record.words):
+            width = Int(record.words[m.names_word + 1])
+    elif m.names_axis != MEMBER_NAMES_AXIS_ONE:
         if m.names_attribute < 0 or m.names_attribute >= len(e.attributes):
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " names no attribute to count")
         var got = schema_attribute_read(plan, record, state, e, m.names_attribute)
@@ -115,7 +126,8 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
             raise Error("TypeError: mojolearn core C API: " + e.name + "." + m.name + " takes input_features as TEXT "
                 + "names (joined by the unit separator \\x1f) or None")
         var given = _given_count(values[k])
-        var d = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[0]
+        var d = width if (width >= 0 and not record.fitted) else member_host_shape(
+            plan, state, record.mask, record.kind, record.fitted_shape)[0]
         if d >= 0 and given != d:
             raise Error("ValueError: input_features should have length equal to number of features (" + String(d)
                 + "), got " + String(given))
