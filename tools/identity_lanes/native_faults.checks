@@ -544,7 +544,7 @@ checks/native_tests/hf_plan_for_check.mojo	transformer/sabotage/lm3_plan_head_di
 # smoke_p3lm3.h's read('b') / read('c') / Checkpoint.read('a') values (caught).
 checks/native_tests/safetensors_core_check.mojo	transformer/sabotage/lm3_safetensors_data_start.patch
 # ---- lm3b (lane lm3b, 2026-12-07: models.CausalLM, its states and streams, models.Tokenizer with NFC, ModelPlan in core)
-# faults-lm3b-read-counter: transformer/causal_lm_core.mojo:1262 `_read_pack` leaves each layer's counter one ahead after
+# faults-lm3b-read-counter: transformer/causal_lm_core.mojo:1261 `_read_pack` leaves each layer's counter one ahead after
 # a read (both columns); GenerationStream.read, stream_text, generate_text. Caught by causal_lm_core_check cases 1 and 4
 # (a stream read in pieces, a resumed stream). C smoke: smoke_p3lm3.h's two reads of 2 against generate (caught).
 checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/lm3b_read_counter.patch

@@ -513,7 +513,7 @@ def _dt_limit(p: CausalPlanView, mut lo: Float64, mut hi: Float64):
 # ---------------------------------------------------------------- the tensors a build takes
 
 
-struct CausalTensor(Movable):
+struct CausalTensor(Copyable, Movable):
     """One named float32 tensor of a build: its shape and its words (a checkpoint read widened, or a caller's array
     copied once)."""
     var shape: List[Int]
@@ -715,10 +715,9 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
             var values = List[Float32]()
             if entry.has_rows:
                 # the phi3 fused projection: a row slice of the checkpoint tensor (the door's :1126-1147)
-                var whole = tensors.get(entry.name)
-                if not whole:
+                if entry.name not in tensors:
                     raise Error("UnsupportedModel: checkpoint lacks tensor " + entry.name)
-                ref w = whole.value()
+                ref w = tensors[entry.name]
                 if len(w.shape) != 2 or entry.begin < 0 or entry.end < entry.begin or entry.end > w.shape[0]:
                     raise Error("UnsupportedModel: checkpoint tensor " + entry.name
                                 + " is too small for projection row slice")
@@ -1408,7 +1407,7 @@ def causal_core_digest(m: CausalCoreModel) raises -> String:
 # ---------------------------------------------------------------- state_dict / load_state_dict
 
 
-struct CausalNamed(Movable):
+struct CausalNamed(Copyable, Movable):
     """One named tensor of state_dict(): its checkpoint name, shape and float32 words (a copy)."""
     var name: String
     var shape: List[Int]
