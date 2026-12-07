@@ -155,7 +155,7 @@
       ],
       "methods": [
         {"name": "train", "op": "TRANSFORM", "query": 0, "inputs": ["X:given[1,n]", "y:batch[d,1]"], "input_names": {"X": "documents"}, "x_dtype": "U8", "ragged": {"X": "y"},
-         "outputs": [{"name": "vocabulary", "kind": "state", "estimator": "TrainedBpeVocabulary", "block": "FAMILY+4", "doc": "The trained vocabulary (a new state the caller frees)."}],
+         "outputs": [{"name": "vocabulary", "kind": "state", "family": "LM_TOKENIZER", "kind_name": "TrainedBpeVocabulary", "block": "FAMILY+4", "doc": "The trained vocabulary (a new state the caller frees)."}],
          "note": "`_trainer_train` (:1183-1235): at least one document; each document pre-tokenized alone, so their order does not change the result."}
       ],
       "attributes": [
@@ -202,7 +202,7 @@
          "params": [
            {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "call", "value": "str|None", "doc": "As for the BpeTokenizer constructor."}
          ],
-         "outputs": [{"name": "tokenizer", "kind": "state", "estimator": "BpeTokenizer", "block": "FAMILY+4", "doc": "A BpeTokenizer over this vocabulary, without writing a file (a new state the caller frees)."}]}
+         "outputs": [{"name": "tokenizer", "kind": "state", "family": "LM_TOKENIZER", "kind_name": "BpeTokenizer", "block": "FAMILY+4", "doc": "A BpeTokenizer over this vocabulary, without writing a file (a new state the caller frees)."}]}
       ],
       "attributes": [
         {"name": "n_tokens", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of ranks; <|endoftext|> takes the id after the last one."},
@@ -231,13 +231,13 @@
       ],
       "methods": [
         {"name": "tokenizer", "op": "TRANSFORM", "query": 0, "inputs": [],
-         "outputs": [{"name": "tokenizer", "kind": "state", "estimator": "BpeTokenizer", "block": "FAMILY+4", "doc": "A BpeTokenizer for this corpus's vocabulary (a new state the caller frees)."}]},
+         "outputs": [{"name": "tokenizer", "kind": "state", "family": "LM_TOKENIZER", "kind_name": "BpeTokenizer", "block": "FAMILY+4", "doc": "A BpeTokenizer for this corpus's vocabulary (a new state the caller frees)."}]},
         {"name": "batches", "op": "TRANSFORM", "query": 1, "inputs": [],
          "params": [
            {"name": "batch", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus batch requires a native integer; Python conversion hooks are unsupported"], "stage": "call", "value": "int", "doc": "Rows per batch."},
            {"name": "length", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"option": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus length requires a native integer; Python conversion hooks are unsupported"], "stage": "call", "value": "int", "doc": "Tokens per row (each row holds length + 1 ids)."}
          ],
-         "outputs": [{"name": "batches", "kind": "state", "estimator": "TokenBatches", "block": "FAMILY+4", "doc": "Training batches over this corpus (a new state the caller frees)."}]}
+         "outputs": [{"name": "batches", "kind": "state", "family": "LM_TOKENIZER", "kind_name": "TokenBatches", "block": "FAMILY+4", "doc": "Training batches over this corpus (a new state the caller frees)."}]}
       ],
       "attributes": [
         {"name": "n_vocab", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of token ids in the vocabulary, <|endoftext|> included."},

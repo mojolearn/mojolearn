@@ -10,7 +10,7 @@
       "role": "spec",
       "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "Own int32 batches arranged as (steps, shards, batch, length + 1); calling the feed returns an owned batch for one absolute step and shard.",
-      "signature": ["batches", "*", "start_step"],
+      "signature": ["*", "start_step"],
       "words": 2,
       "fixed": {"0": 0},
       "construct_input": "batches",
@@ -25,7 +25,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
-         "arrays": [{"name": "batches", "role": "data", "dtypes": ["I32"], "rank": 4, "doc": "int32[steps, logical_shards, batch, length + 1]."}],
+         "arrays": [{"name": "batches", "role": "input", "dtypes": ["I32"], "rank": 4, "doc": "int32[steps, logical_shards, batch, length + 1]."}],
          "note": "The C form of the constructor's data (construct_input); core/cross_vendor_member.mojo `_feed_fit` reads call.arrays (WIRING of p1c-RESULT.md)."},
         {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [],
          "params": [
