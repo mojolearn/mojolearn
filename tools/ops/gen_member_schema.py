@@ -2188,7 +2188,10 @@ def check_estimator(e, file_doc):
 
 
 #: the keys of a result class (functions and estimators alike; WIRE_WAVE1_CONTRACT.md G0, misc-a W-OPT-1)
-RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note"}
+RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note",
+                     # parity-classic W7 (lane parity): on an estimator's result class, the attributes Python's class
+                     # does NOT have though its docstring names them (MixedGLMResults: scale, method, reml)
+                     "absent"}
 
 
 def check_result_class(rc, where, estimator_level):
@@ -2200,8 +2203,12 @@ def check_result_class(rc, where, estimator_level):
         return
     if not (isinstance(rc.get("name"), str) and re.match(r"^[A-Z][A-Za-z0-9_]*$", rc["name"])):
         problem(where, "result_class.name is a Python class name")
-    if estimator_level and set(rc) - {"name", "doc", "python", "note"}:
-        problem(where, "an estimator's result_class is the fitted estimator itself: name / doc / python only")
+    if estimator_level and set(rc) - {"name", "doc", "python", "note", "absent"}:
+        problem(where, "an estimator's result_class is the fitted estimator itself: name / doc / python / absent only")
+    if "absent" in rc and not (estimator_level and isinstance(rc["absent"], list) and all(
+            isinstance(x, str) and x.isidentifier() for x in rc["absent"])):
+        problem(where, "result_class.absent lists the attribute names Python's results class does not have "
+                       "(an estimator's result class only)")
     if "fields" in rc and not isinstance(rc["fields"], (list, dict)):
         problem(where, "result_class.fields lists (or maps) the RESULT fields")
     for k, part in enumerate(rc.get("parts", []) if isinstance(rc.get("parts"), list) else []):

@@ -980,6 +980,10 @@ def describe(rows, manifest, source, lanes):
             stand_in = results_of.get(est) if est not in by_offered and est not in by_manifest else None
             if stand_in is not None:
                 params, defaults = [], {}  # made by the estimator's fit, never by the caller
+                # (parity-classic W7, lane parity: the schema's result_class "absent", names the old class's docstring
+                # lists as absent (MixedGLMResults: "scale, method and reml are absent"), are no attributes of it)
+                rc_absent = (by_manifest[stand_in].get("result_class") or {}).get("absent") or ()
+                attrs = set(attrs) - set(rc_absent)
             e = by_offered.get(est) or by_manifest.get(est) or (by_offered.get(stand_in) if stand_in else None)
             if e is None and kind in CLASS_KINDS and (est in fn_result_of or est in compose_of or name in nested):
                 # a function's result object, a composed attribute's object, a nested module: their old attributes (and
