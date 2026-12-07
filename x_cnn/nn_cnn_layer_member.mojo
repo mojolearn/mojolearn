@@ -1466,9 +1466,23 @@ def _array_view(slot: _SlotP, index: Int) raises -> MemberMatrix:
     return MemberMatrix(idx_address, rows, xcnn_size(shape) // rows if rows > 0 else 0, MEMBER_I32)
 
 
+#: leftovers3 (nn-cnn2): Conv2d / Conv1d's n_features_in_, read BY NAME only (outside the walk): Python sets it at the
+#: layer's first forward / fit, so before it the attribute does not exist (AttributeError), never -1
+comptime NN_CNN_B_N_FEATURES_IN = 40
+
+
 def _export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     var count = _block_count(slot)
+    if block == MEMBER_BLOCK_FAMILY + NN_CNN_B_N_FEATURES_IN and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        var kind = slot[].kind
+        if (kind != NN_CNN_CONV2D and kind != NN_CNN_CONV1D) or slot[].conv.n_features_in < 0:
+            raise Error("AttributeError: '" + nn_cnn_class_name(kind) + "' object has no attribute 'n_features_in_'")
+        slot[].scalars = _scalars(slot)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 15 * 8, 1, 1, MEMBER_F64)  # word 15
+        call[].block = block
+        call[].out_cols = count
+        return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: a " + nn_cnn_class_name(slot[].kind) + " member has " + String(count) + " blocks")
