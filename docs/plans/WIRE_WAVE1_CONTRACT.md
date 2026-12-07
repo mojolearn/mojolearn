@@ -201,6 +201,33 @@ the include; the n_same_* blocks named same_array_keys / same_arrays / same_rows
 same_keyword_keys / _kinds / _numbers / _integers / _texts / _tuples). A5's "result word" form is replaced by B6's
 RESULT field [family, handle].
 
+## A10. Wave 2 (lane wire-core2, 2026-12-07; ABI stays 13): what core now defines, and what GEN must write
+
+Core side DONE (Mojo / C, lane/wire-core): B7 taken as written (`VerifyCall.on` -1 the lane's state / k make k,
+`refs`, `ref_keys`, `ref_calls`; `VerifyMake.fit_arrays`, `fill_method`, `fill_rule` (1 = VERIFY_FILL_NN3_RAMP),
+`fill_keys`, `fill_values`, `on_make`, `on_method`; `VerifyLane.digest_call`, `calls_first`, `ref_keys`, `ref_calls`,
+`fill_*`; A6's `slot_keys` / `slot_refs` and the `-2 - j` make spelling are GONE); `SchemaMethod.out_absent_when_empty`
+(bit mask); `SchemaParam.handle_option` (pack "word_bits_option"); `SchemaAttribute.state_blocks` /
+`none_negative`; `MemberSchemaRecord.fit_epoch`; families 63 / 64 (by kind, NEW word 0) / 69 routed, 66 reserved;
+DICT text values (header text beside MOJOLEARN_VALUE_DICT).
+
+GEN must (lane wire-gen2):
+1. THE FILL'S SHAPES: write each C54 array's schema "shape" as `mK.arrays[j].shape.append(String("<extent>"))`
+   (SchemaArray.shape, new). The core evaluates an extent as a sum of products of integers and the fill's words, so a
+   conformance_verify "arrays" fill's "words" must name EVERY symbol its method's shapes use (nn_blocks.json's
+   Mamba1Block load_state_dict uses d_model, d_inner, dt_rank: words {"d_model": 8} alone is refused at verify time
+   with "the fill gives no word 'd_inner'"). Either the schema verify entries list the derived words, or GEN writes
+   the evaluated shapes into the fill (then core reads them as given): say which in B.
+2. core/schema/nn_session.json's BatchSource hook is now `autograd/batch_source_schema.mojo batch_source_new_hook` (a
+   leaf: the schema table imported autograd/session_member.mojo, which imports the table: a module cycle).
+3. The Mojo API (mojo_api/member.mojo) constructs PARALLEL (76) and NN_SCVI (69) only after
+   `member_state_publish_late(family)` (core/member_state_ops.mojo): their member entries are late-bound
+   (core/member_late_entry.mojo) to break two module cycles through the resolver.
+4. A param marked "keep": false that takes an ARRAY (the byte LM's `parameters`): the adapters pass it as
+   MOJOLEARN_VALUE_LENT (the record keeps the view; a copied value is dropped from the record and set_params / clone
+   rebuild without it).
+5. function_smoke refuses an estimator case with compare 1 and no listed outputs: list every output by name.
+
 ## A8. One feature-names rule (FOLLOWUPS "DUPLICATE MECHANISM")
 
 `SchemaMethod.names_kind` is THE rule (lane lack-b's field and numbers); lane lack-a's `names_rule` field is GONE.
