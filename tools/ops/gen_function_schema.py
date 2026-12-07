@@ -2287,6 +2287,10 @@ def check_estimator_case(gen, c, w, by_path, named):
         return None
     if arrays is None or same_arrays is None:
         return None
+    if not pairs and same["method"] not in ("fit", "partial_fit"):
+        # lane wire-gen2 (contract A10.5: function_smoke refuses compare 1 with no listed outputs): every visible
+        # output of the function by name, each against the twin method's output of that name
+        pairs = {o: same["method"] for o in outs}
     return {"function": f["_path"], "source": c["fixture"], "column": column, "estimator_key": est_params[0],
             "make": {"estimator": make["estimator"], "construct": list(construct)},
             "prefit": prefit, "values": list(values), "arrays": arrays,

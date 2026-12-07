@@ -80,6 +80,8 @@ from core.member_host_door import (
 from core.member_host_params import member_host_param_value, member_host_set_params
 # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays, read by the core's one reading
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
+# lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
+from core.member_state_ops import member_state_publish_late
 # lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
 # C entries (no second copy here)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
@@ -476,6 +478,9 @@ struct Member(Movable):
         var index = schema_find(estimator)
         if index < 0:
             raise mojo_api_error("no estimator named '" + estimator + "' in the core schema")
+        # lane wire-gen2 (contract A10.3): PARALLEL / NN_SCVI's late-bound member entries, published before the first
+        # construction (a no-op once published; two compares for every other family)
+        member_state_publish_late(schema_estimator_ref(index)[].family)
         # the NEW state with its record (its mask read once; a refused mask frees the state in the core), by the core's
         # ONE construction dispatch (core/member_host_params.mojo `member_host_named_state`: a META by its admission;
         # lane AUDIT-W2-CAPI: this called `member_host_new_named` alone, as the C entry no longer does)
@@ -502,6 +507,7 @@ struct Member(Movable):
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
         order; core/member_host_surface.mojo `member_host_defaults` gives the library's defaults)."""
         # the route of the kind NEW word 0 names (a kind-dependent family), resolved once and kept in `self.plan`
+        member_state_publish_late(family)  # lane wire-gen2 (A10.3): the late-bound entries first
         var address = Int(params.unsafe_ptr()) if len(params) > 0 else 0
         var plan = member_route(family, member_route_new_kind(family, address, len(params)),
                                 MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
