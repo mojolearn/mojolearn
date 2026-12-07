@@ -2681,7 +2681,8 @@ def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: 
     name order (the notice fields excepted) under `name` (the function's path: the verify's function lanes hash under
     it), into buf by the text buffer protocol (*length first; buf NULL asks the length). A verify function lane also
     hashes the call's visible SCALAR outputs (handed back in `values`, not kept in the RESULT), so its digest equals
-    this one for a function whose outputs are all arrays."""
+    this one for a function whose outputs are all arrays or whose result is a result object (its scalars are RESULT
+    fields)."""
     if name == 0:
         return _arguments("mojolearn_result_digest: name must not be NULL")
     try:
