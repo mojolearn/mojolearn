@@ -2876,6 +2876,206 @@ class Session:
         """
         return _SESSION_CALL(self, "flip", (x, dims))
     # nn-3d-infer end
+    # tensor-ops begin: the tensor-op library; each method is one native call
+    def einsum(self, equation, *operands):
+        """Einstein summation over ``operands``, as ``numpy.einsum`` and
+        ``torch.einsum``.
+
+        ``equation`` names each operand's axes with letters (``"ij,jk->ik"``);
+        one ``...`` per term stands for the axes its letters leave, and
+        without ``->`` the output takes every letter used once, in
+        alphabetical order. A letter repeated in one term takes a diagonal,
+        and axes of length 1 broadcast. The operands are contracted from left
+        to right, one matrix product per pair, so the result has the same
+        bits on every device. A 1-D array is held as one column; a term with
+        one letter reads it as a vector. The gradient flows to every operand.
+
+        >>> a = s.tensor(np.arange(6, dtype=np.float32).reshape(2, 3))
+        >>> b = s.tensor(np.ones((3, 4), dtype=np.float32))
+        >>> s.shape(s.einsum("ij,jk->ik", a, b))
+        (2, 4)
+        """
+        return _SESSION_CALL(self, "einsum", (equation, operands))
+
+    def stack(self, tensors, axis=0):
+        """The tensors (all of one shape) joined along a new axis ``axis``,
+        as ``torch.stack``. The gradient flows back to each tensor."""
+        return _SESSION_CALL(self, "stack", (tensors, axis))
+
+    def slice(self, x, axis, start=None, stop=None, step=1):
+        """``x[..., start:stop:step, ...]`` along ``axis``, with Python's
+        slice rules: negative positions count from the end and both ends are
+        clamped to the axis. ``step`` is at least 1 (reverse an axis with
+        :meth:`flip`); the slice must not be empty. The gradient flows back
+        to the selected positions of ``x``."""
+        return _SESSION_CALL(self, "slice", (x, axis, start, stop, step))
+
+    def index_select(self, x, dim, index):
+        """The slices of ``x`` at ``index`` along ``dim``, as
+        ``torch.index_select``. ``index`` is an integer tensor made with
+        :meth:`ids`, read flat; the result is ``x``'s shape with ``dim`` the
+        number of ids. A repeated id receives the sum of its gradients."""
+        return _SESSION_CALL(self, "index_select", (x, dim, index))
+
+    def roll(self, x, shifts, dims=None):
+        """``x`` with each axis in ``dims`` shifted ``shifts`` places toward
+        its end, wrapping around, as ``torch.roll``. Without ``dims``, ``x``
+        is rolled as one flat sequence and keeps its shape. Values are moved,
+        never changed."""
+        return _SESSION_CALL(self, "roll", (x, shifts, dims))
+
+    def tile(self, x, reps):
+        """``x`` repeated ``reps[k]`` times along each axis, as
+        ``numpy.tile`` and ``torch.Tensor.repeat``. ``reps`` may list more
+        axes than ``x`` has (``x`` gains leading axes); at most four axes.
+        The gradient sums the copies."""
+        return _SESSION_CALL(self, "tile", (x, reps))
+
+    def repeat(self, x, sizes):
+        """``torch.Tensor.repeat``: the same as :meth:`tile`."""
+        return _SESSION_CALL(self, "tile", (x, sizes))
+
+    def repeat_interleave(self, x, repeats, dim):
+        """Each element along ``dim`` repeated ``repeats`` times in place, as
+        ``torch.repeat_interleave`` with one count."""
+        return _SESSION_CALL(self, "repeat_interleave", (x, repeats, dim))
+
+    def tril(self, x, diagonal=0):
+        """The lower triangle of the last two axes, as ``torch.tril``: the
+        values with ``column - row <= diagonal`` kept, the others 0.0."""
+        return _SESSION_CALL(self, "tril", (x, diagonal))
+
+    def triu(self, x, diagonal=0):
+        """The upper triangle of the last two axes, as ``torch.triu``: the
+        values with ``column - row >= diagonal`` kept, the others 0.0."""
+        return _SESSION_CALL(self, "triu", (x, diagonal))
+
+    def masked_fill(self, x, mask, value):
+        """``value`` where ``mask`` is nonzero, else ``x``, as
+        ``torch.Tensor.masked_fill``; ``mask`` (a float tensor, such as a
+        comparison's result) broadcasts against ``x``. The gradient reaches
+        ``x`` where the mask is zero."""
+        return _SESSION_CALL(self, "masked_fill", (x, mask, value))
+
+    def clamp(self, x, min=None, max=None):
+        """``x`` limited by the tensors ``min`` and ``max`` (either may be
+        None), as ``torch.clamp`` with tensor bounds; the bounds broadcast as
+        in :meth:`add`. For number bounds use :meth:`clip`. A NaN in ``x``
+        or a bound gives NaN."""
+        return _SESSION_CALL(self, "clamp", (x, min, max))
+
+    def logical_xor(self, a, b):
+        """1.0 where exactly one of ``a`` and ``b`` is nonzero, else 0.0."""
+        return _SESSION_CALL(self, "logical_xor", (a, b))
+
+    def one_hot(self, codes, num_classes):
+        """A one-hot encoding of ``codes``, as
+        ``torch.nn.functional.one_hot`` but in float values: shape
+        ``codes.shape + (num_classes,)``. ``codes`` is a tensor made with
+        :meth:`ids` (a code outside ``[0, num_classes)`` raises an error) or
+        a float tensor of class codes (a value that is not a class gives a
+        row of zeros). No gradient flows through it."""
+        return _SESSION_CALL(self, "one_hot", (codes, num_classes))
+
+    def min(self, x, axis=None, keepdims=None):
+        """The smallest value over ``axis``, with the axes and shapes of
+        :meth:`max`. A NaN gives NaN; ``-0.0`` is below ``0.0``."""
+        return _SESSION_CALL(self, "min", (x, axis, keepdims))
+
+    def argmin(self, x, axis=-1, keepdims=False, int32=False):
+        """The position of the smallest value along ``axis``, with the
+        options of :meth:`argmax`. Among equal values the first position
+        wins; a NaN is chosen first."""
+        return _SESSION_CALL(self, "argmin", (x, axis, keepdims, int32))
+
+    def var(self, x, axis=None, correction=1, keepdims=None):
+        """The variance over ``axis``, as ``torch.var``:
+        ``sum((x - mean) ** 2) / (N - correction)``, with the axes and
+        shapes of :meth:`sum`. The gradient flows back to ``x``."""
+        return _SESSION_CALL(self, "var", (x, axis, correction, keepdims))
+
+    def std(self, x, axis=None, correction=1, keepdims=None):
+        """The standard deviation over ``axis``: the square root of
+        :meth:`var`."""
+        return _SESSION_CALL(self, "std", (x, axis, correction, keepdims))
+
+    def sort(self, x, axis=-1, descending=False):
+        """``(values, indices)``: ``x`` sorted along ``axis``, as
+        ``torch.sort(stable=True)``. Equal values keep their order. The
+        indices are an integer tensor (read them with
+        ``s.numpy(h).view(np.int32)``, or pass them to :meth:`gather`); the
+        gradient reaches ``x`` through the values."""
+        return _SESSION_CALL(self, "sort", (x, axis, descending))
+
+    def argsort(self, x, axis=-1, descending=False):
+        """The positions that sort ``x`` along ``axis`` (the indices of
+        :meth:`sort`), as an integer tensor."""
+        return _SESSION_CALL(self, "argsort", (x, axis, descending))
+
+    def cumprod(self, x, axis, reverse=False):
+        """The running product of ``x`` along ``axis``, as ``torch.cumprod``;
+        ``reverse=True`` runs from the last position to the first. The
+        products are taken in one fixed tree order (pairs, then pairs of
+        pairs), the same on every device. The gradient is exact when ``x``
+        holds zeros."""
+        return _SESSION_CALL(self, "cumprod", (x, axis, reverse))
+
+    def cummax(self, x, axis, reverse=False):
+        """The running largest value along ``axis`` (the values of
+        ``torch.cummax``)."""
+        return _SESSION_CALL(self, "cummax", (x, axis, reverse))
+
+    def cummin(self, x, axis, reverse=False):
+        """The running smallest value along ``axis`` (the values of
+        ``torch.cummin``)."""
+        return _SESSION_CALL(self, "cummin", (x, axis, reverse))
+
+    def scatter(self, x, dim, index, src, reduce=None):
+        """A copy of ``x`` with ``src``'s values written at ``index`` along
+        ``dim``, as ``torch.Tensor.scatter``. ``index`` is a tensor made with
+        :meth:`ids`, of ``x``'s rank; only the corner of ``src`` of
+        ``index``'s shape is read. Where several elements name one position,
+        the last in row-major order of ``index`` is kept, on every device.
+        ``reduce='add'`` or ``'multiply'`` combines them with ``x``'s value
+        instead. The gradient flows to ``x`` and ``src`` (not with
+        ``'multiply'``)."""
+        return _SESSION_CALL(self, "scatter", (x, dim, index, src, reduce))
+
+    def scatter_reduce(self, x, dim, index, src, reduce, include_self=True):
+        """``torch.Tensor.scatter_reduce`` with ``include_self=True``:
+        ``reduce`` is ``'sum'``, ``'prod'``, ``'mean'``, ``'amax'`` or
+        ``'amin'``, folded from ``x``'s value in row-major order of
+        ``index``. The gradient flows with ``'sum'`` and ``'mean'``."""
+        return _SESSION_CALL(self, "scatter_reduce", (x, dim, index, src, reduce, include_self))
+
+    def neg(self, x):
+        """``-x``."""
+        return _SESSION_CALL(self, "neg", (x,))
+
+    def square(self, x):
+        """``x * x``."""
+        return _SESSION_CALL(self, "square", (x,))
+
+    def rsqrt(self, x):
+        """``1 / sqrt(x)``."""
+        return _SESSION_CALL(self, "rsqrt", (x,))
+
+    def outer(self, a, b):
+        """The outer product, as ``torch.outer``: ``(n, m)`` with
+        ``a[i] * b[j]``, ``a`` and ``b`` read flat."""
+        return _SESSION_CALL(self, "outer", (a, b))
+
+    def arange(self, start, stop=None, step=1.0):
+        """``start, start + step, ...`` below ``stop`` as an ``(n, 1)``
+        column (the shape :meth:`tensor` gives a 1-D array), as
+        ``numpy.arange``; ``arange(n)`` counts from 0."""
+        return _SESSION_CALL(self, "arange", (start, stop, step))
+
+    def eye(self, n, m=None):
+        """An ``(n, m)`` tensor with 1.0 on the main diagonal, as
+        ``torch.eye``."""
+        return _SESSION_CALL(self, "eye", (n, m))
+    # tensor-ops end
     # onnx-ops-4 begin
     def scatter_nd(self, data, indices, updates, reduction="none"):
         """A copy of ``data`` with the slices ``indices`` names written from
