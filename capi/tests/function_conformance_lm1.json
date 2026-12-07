@@ -1,0 +1,26 @@
+{
+  "source": "lane LM1 (pass 3, 2026-12-07): lm_corpus.prepare, lm_corpus.require_vocabulary and lm_corpus.tokenizer_for through the C function call. Expectations are the Python doors' refusal words (bindings/lm_corpus_public_native_door.mojo, file:line in each case) and, for the succeeding cases, the committed light fixtures checks/oracle_fixtures/tokenizer_lm1 (a 262-rank vocabulary and a two-line corpus; the runner starts at the repository root, as capi_smoke). A succeeding case answers a state handle (its value differs per run): it states no expected value, only that the call succeeds; the smoke part capi/tests/smoke_p3lm1.h checks the states' contents.",
+  "cases": [
+    {"function": "lm_corpus.prepare", "fixture": "bindings/lm_corpus_public_native_door.mojo:76-82 (`_positive`: vocab_size below 1)",
+     "values": [{"key": "corpus", "kind": "str", "text": "checks/oracle_fixtures/tokenizer_lm1/corpus.txt"},
+                {"key": "vocab_size", "kind": "int", "integer": 0}],
+     "arrays": [], "refusal": "ValueError: mojolearn: vocab_size must be a positive int"},
+    {"function": "lm_corpus.prepare", "fixture": "bindings/lm_corpus_public_native_door.mojo:179-180 (vocab='bytes')",
+     "values": [{"key": "corpus", "kind": "str", "text": "checks/oracle_fixtures/tokenizer_lm1/corpus.txt"},
+                {"key": "vocab", "kind": "str", "text": "bytes"}],
+     "arrays": [], "refusal": "ValueError: mojolearn: byte training has no vocabulary to prepare; use the byte schedule instead of lm_corpus.prepare"},
+    {"function": "lm_corpus.prepare", "fixture": "checks/oracle_fixtures/tokenizer_lm1 (the committed vocabulary over the committed corpus; the cache under build/)",
+     "values": [{"key": "corpus", "kind": "str", "text": "checks/oracle_fixtures/tokenizer_lm1/corpus.txt"},
+                {"key": "vocab", "kind": "str", "text": "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"},
+                {"key": "cache_dir", "kind": "str", "text": "build/capi-smoke/lm1-cache"}],
+     "arrays": [], "refusal": null},
+    {"function": "lm_corpus.require_vocabulary", "fixture": "bindings/lm_corpus_public_native_door.mojo:526-530 (a record without a vocabulary identity); the tokenizer is not reached",
+     "values": [{"key": "model", "kind": "str", "text": "{}"},
+                {"key": "tokenizer", "kind": "int", "integer": 3}],
+     "arrays": [], "refusal": "TypeError: tokenizer requires its connected class; Python subclass protocols are unsupported"},
+    {"function": "lm_corpus.tokenizer_for", "fixture": "bindings/lm_corpus_public_native_door.mojo:650-653 and :526-530: the rank file loads, then a record without a vocabulary identity is refused",
+     "values": [{"key": "model", "kind": "str", "text": "{}"},
+                {"key": "vocabulary", "kind": "str", "text": "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"}],
+     "arrays": [], "refusal": "ValueError: mojolearn: this model carries no vocabulary identity (a byte model, or trained without lm_corpus); there is nothing to check a tokenizer against"}
+  ]
+}
