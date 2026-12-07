@@ -105,6 +105,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.result_store import ResultArray
+from core.native_json_value import (
+    JsonDoc, json_add_null, json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push,
+    json_put,
+)
 from autograd.model import (
     FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
     STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
@@ -3006,3 +3010,84 @@ def sequential_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     except error:
         native_descriptor_report(error, context, sink)
         return 1
+
+
+# ---------------------------------------------------------------- the recipe's Sequential form (core/recipe_entry.mojo)
+
+def _loss_name(code: Int) -> String:
+    """The loss name of a compile words' loss code (bindings/mojolearn/_x_sequence_model.py _LOSS)."""
+    var names: List[String] = [String("mse"), String("cross_entropy"), String("bce_with_logits"), String("huber"),
+        String("token_cross_entropy"), String("l1"), String("smooth_l1"), String("nll"), String("kl_div"),
+        String("ctc"), String("dice"), String("dice_ce"), String("bce"), String("poisson_nll"),
+        String("soft_margin"), String("multilabel_soft_margin"), String("hinge_embedding"), String("multi_margin")]
+    if code >= 0 and code < len(names):
+        return names[code].copy()
+    return String(code)
+
+
+def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
+    """The members `input_shape`, `description` and `options` of a recipe's {"sequential": ...} object (Python's
+    `_sequential_spec`, bindings/mojolearn/_verify_recipe.py:378): the layer table as [code, a0, a1, f, [args]] rows
+    and the compile options, keys in sorted order (json.dump(sort_keys=True)). Refused in Python's words for a model
+    with no layers or not compiled. Once per recipe call."""
+    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: Refused: this Sequential has no layers")
+    if len(slot[].compiled) < SEQ_COMPILE_WORDS:
+        raise Error("ValueError: Refused: this Sequential is not compiled: call compile(...) before recipe(...)")
+    ref c = slot[].compiled
+    var description = json_add_array(doc)
+    for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure, once per recipe)
+        ref l = slot[].desc.layers[k]
+        var row = json_add_array(doc)
+        json_push(doc, row, json_add_int(doc, l.code))
+        json_push(doc, row, json_add_int(doc, l.a0))
+        json_push(doc, row, json_add_int(doc, l.a1))
+        json_push(doc, row, json_add_float(doc, l.f))
+        var args = json_add_array(doc)
+        for j in range(len(l.args)):  # small-loop(the six argument words)
+            json_push(doc, args, json_add_int(doc, l.args[j]))
+        json_push(doc, row, args)
+        json_push(doc, description, row)
+    var o = json_add_object(doc)
+    json_put(doc, o, "eps", json_add_float(doc, c[SEQ_C_EPS]))
+    json_put(doc, o, "f1", json_add_float(doc, c[SEQ_C_F1]))
+    json_put(doc, o, "f2", json_add_float(doc, c[SEQ_C_F2]))
+    json_put(doc, o, "f7", json_add_float(doc, c[SEQ_C_F7]))
+    json_put(doc, o, "flags", json_add_int(doc, Int(c[SEQ_C_FLAGS])))
+    json_put(doc, o, "gamma", json_add_float(doc, c[SEQ_C_GAMMA]))
+    json_put(doc, o, "huber_delta", json_add_float(doc, c[SEQ_C_SCALAR]))
+    var loss = Int(c[SEQ_C_LOSS])
+    json_put(doc, o, "loss", json_add_string(doc, _loss_name(loss)))
+    if c[SEQ_C_LOSS_WORDS] != 0.0:
+        var lw = json_add_array(doc)
+        for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
+            json_push(doc, lw, json_add_int(doc, Int(c[SEQ_C_LOSS_WORDS + 1 + k])))
+        json_put(doc, o, "loss_words", lw)
+    json_put(doc, o, "lr", json_add_float(doc, c[SEQ_C_LR]))
+    json_put(doc, o, "n_iter_no_change", json_add_int(doc, Int(c[SEQ_C_NO_CHANGE])))
+    json_put(doc, o, "opt", json_add_int(doc, Int(c[SEQ_C_OPT])))
+    json_put(doc, o, "reduction", json_add_int(doc, Int(c[SEQ_C_REDUCTION])))
+    json_put(doc, o, "sched", json_add_int(doc, Int(c[SEQ_C_SCHED])))
+    var sa = json_add_array(doc)
+    for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
+        json_push(doc, sa, json_add_float(doc, c[SEQ_C_SCHED_ARGS + k]))
+    json_put(doc, o, "sched_args", sa)
+    json_put(doc, o, "step_size", json_add_int(doc, Int(c[SEQ_C_STEP_SIZE])))
+    json_put(doc, o, "tol", json_add_float(doc, c[SEQ_C_TOL]))
+    if c[SEQ_C_TRAIN] != 0.0:
+        var tw = json_add_array(doc)
+        json_push(doc, tw, json_add_float(doc, c[SEQ_C_TRAIN + 1]))
+        json_push(doc, tw, json_add_float(doc, c[SEQ_C_TRAIN + 2]))
+        json_push(doc, tw, json_add_int(doc, Int(c[SEQ_C_TRAIN + 3])))
+        json_put(doc, o, "train_words", tw)
+    json_put(doc, o, "weight_decay", json_add_float(doc, c[SEQ_C_WD]))
+    json_put(doc, node, "description", description)
+    if slot[].desc.has_shape:
+        var shape = json_add_array(doc)
+        for k in range(len(slot[].desc.shape)):  # small-loop(the input_shape's dimensions)
+            json_push(doc, shape, json_add_int(doc, slot[].desc.shape[k]))
+        json_put(doc, node, "input_shape", shape)
+    else:
+        json_put(doc, node, "input_shape", json_add_null(doc))
+    json_put(doc, node, "options", o)
