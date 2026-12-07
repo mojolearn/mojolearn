@@ -258,7 +258,7 @@ def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
                         + String(len(inputs)))
         var items = List[ProgramInput](capacity=len(inputs))
         for k in range(len(inputs)):  # driver-loop: over input descriptors, owners retained through the replay
-            var x = inputs[k]
+            ref x = inputs[k]
             var sh = _input_shape(x)
             if not same_shape(sh, plan.program.in_shapes[k]):
                 raise Error("ValueError: input " + String(k) + " must keep its captured shape "
