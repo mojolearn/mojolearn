@@ -1245,6 +1245,26 @@ static case_fit case_fit_of(const mojolearn_conformance_case *k) {
         c.y_rows = 1;
         c.y_cols = f->rows;
     }
+    /* lane SFIX-TS: a fit whose inputs name no data at all (schema "inputs": [], NO_X without X or y: VAR, STL,
+       ExponentialSmoothing, AutoARIMA, GEE, MixedLM, MixedGLM, UnobservedComponents) takes its arrays from the
+       constructor (the case's conformance_construct, lent by the core at every FIT); the member refuses data given
+       to it in Python's words ("VAR.fit() takes no data: endog is the constructor's"), so the case passes none */
+    if ((inputs & MOJOLEARN_INPUT_NO_X) && !(inputs & (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES))) {
+        c.x = NULL;
+        c.x_rows = 0;
+        c.x_cols = 0;
+        c.y = NULL;
+        c.y_rows = 0;
+        c.y_cols = 0;
+    }
+    /* lane SFIX-TS: a forecaster that takes its times beside the series (ProphetForecaster "X:given[o]",
+       "y:F32[s,o]"; fixture series_times) reads y SERIES-MAJOR (one series of `rows` observations, 1 x rows) and X
+       as the rows' times: rows x 1 y gave the member one observation against rows times ("y and t lengths differ") */
+    if ((inputs & MOJOLEARN_INPUT_X) && (inputs & MOJOLEARN_INPUT_Y) && !(inputs & MOJOLEARN_INPUT_Y_CODES) &&
+        !strcmp(f->name, "series_times")) {
+        c.y_rows = 1;
+        c.y_cols = f->rows;
+    }
 #ifdef MOJOLEARN_CONFORMANCE_FIT_Y_PAIRS
     if (k->fit_form == MOJOLEARN_CONFORMANCE_FIT_Y_COLUMN) {
         /* no X; y the fixture's float y, one value per row (rows x 1: KaplanMeierFitter's durations) */
