@@ -430,7 +430,48 @@ static void nn2a_language_model_case(void) {
     EXPECT_TEXT("ValueError: betas must be a pair of floats");
 }
 
+/* LayerNorm (family 64 kind 14; bindings/sequence_layers_native_door.mojo): properties of the normalization */
+static void nn2a_layer_norm_case(void) {
+    const char *k[1] = {"normalized_shape"};
+    int64_t kk[1] = {MOJOLEARN_VALUE_INT};
+    double nn[1] = {3};
+    int64_t ii[1] = {3};
+    int64_t f = -1, s = 0;
+    OK(mojolearn_estimator_new_named("LayerNorm", 1, k, kk, nn, ii, NULL, NULL, &f, &s));
+    float y[NN2A_N * NN2A_D], dx[NN2A_N * NN2A_D], ones[NN2A_N * NN2A_D];
+    for (int i = 0; i < NN2A_N * NN2A_D; i++) ones[i] = 1.0f;
+    int64_t result = 0;
+    void *dsts[1] = {y};
+    int64_t dst_ranks[1] = {2};
+    int64_t extent[2] = {NN2A_N, NN2A_D};
+    const int64_t *dst_shapes[1] = {extent};
+    int64_t dst_dtypes[1] = {MOJOLEARN_DTYPE_F32};
+    OK(mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
+                                   MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0,
+                                   NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts,
+                                   dst_ranks, dst_shapes, dst_dtypes, 0 + 1, NULL, &result));
+    /* weight 1, bias 0 at construction: every row of the output has mean 0 (the normalization's definition) */
+    for (int r = 0; r < NN2A_N; r++) {
+        float mean = (y[3 * r] + y[3 * r + 1] + y[3 * r + 2]) / 3.0f;
+        CHECK(fabsf(mean) < 1e-5f, "LayerNorm.forward row %d has mean %g", r, mean);
+    }
+    dsts[0] = dx;
+    OK(mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, ones, NN2A_N, NN2A_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                   MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
+                                   NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts, dst_ranks, dst_shapes,
+                                   dst_dtypes, 1 + 1, NULL, &result));
+    /* a constant dy has no component a normalization can pass: dx is 0; the bias gradient is the rows' sum of dy */
+    for (int i = 0; i < NN2A_N * NN2A_D; i++) CHECK(fabsf(dx[i]) < 1e-4f, "LayerNorm.backward(ones) dx[%d] = %g", i, dx[i]);
+    float db[NN2A_D];
+    int64_t r = 0, c = 0, t = -1;
+    OK(mojolearn_estimator_attribute("LayerNorm", s, "bias_grad", db, (int64_t)sizeof db, MOJOLEARN_DTYPE_F32, &r, &c,
+                                     &t));
+    for (int j = 0; j < NN2A_D; j++) CHECK(db[j] == (float)NN2A_N, "bias_grad[%d] = %g, want %d", j, db[j], NN2A_N);
+    mojolearn_member_free(f, s);
+}
+
 static void smoke_p3nn2a(void) {
+    nn2a_layer_norm_case();
     nn2a_language_model_case();
     nn2a_unet_case();
     nn2a_spec_case();

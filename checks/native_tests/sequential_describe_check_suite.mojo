@@ -19,6 +19,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from autograd.sequential_admit import seq_layer_words, SEQ_FORM_RECORD
 from autograd.sequential_describe import SeqDesc, seq_add_form, seq_append, seq_program
+from sequence.nn_layer_member import nn_layer_norm_new
 
 
 def _int(x: Int) -> SchemaValue:
@@ -112,3 +113,15 @@ def run_checks() raises:
     check_conv3d_same()
     check_lstm_stack()
     check_refusals()
+    check_layer_norm_new()
+
+
+def check_layer_norm_new() raises:
+    """LayerNorm(4) is built with weight ones and bias zeros over 4 values (the door's seqln_initialize,
+    bindings/sequence_layers_native_door.mojo:449-461)."""
+    var w: List[Float64] = [14.0, 1e-5, 1.0, 1.0, 1.0, 4.0]
+    var slot = nn_layer_norm_new(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(w.unsafe_ptr())), 6)
+    require(slot.d == 4 and len(slot.weight) == 4 and len(slot.bias) == 4, "LayerNorm(4): d, weight, bias")
+    for k in range(4):  # small-loop(the four values)
+        require(slot.weight[k] == Float32(1) and slot.bias[k] == Float32(0), "LayerNorm weight ones, bias zeros")
+    _ = w.unsafe_ptr()
