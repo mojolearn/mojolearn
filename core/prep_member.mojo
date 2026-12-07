@@ -1034,6 +1034,9 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     # (1 x n_features_in_), int64, built ONCE per fitted state (`_derive`: the fit, the import) from the term table /
     # the edge counts, as the old PACK built them at every fit; export block PREP_BLOCK_DERIVED is a view of them.
     var derived: List[Int64]
+    # Lane lack-b2: MultiLabelBinarizer.inverse_transform's last answer (PREP_BLOCK_MLB_LABELS / _COUNTS)
+    var mlb_codes: List[Int32]
+    var mlb_counts: List[Int64]
     # TargetEncoder (kind 12) under PREP_TARGET_ENC_IN_ARENA: the address of its encodings in the caller's arena
     # (0: they are `extra`, the state's own words). Audit lane A6.
     var extra_at: Int
@@ -1085,6 +1088,8 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
         self.derived = List[Int64]()
+        self.mlb_codes = List[Int32]()
+        self.mlb_counts = List[Int64]()
         self.extra_at = 0
         self.label_table = StrTable()
         self.label_lookup = StrClasses(List[Int](), List[Int]())
@@ -1119,6 +1124,8 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
         self.derived = List[Int64]()
+        self.mlb_codes = List[Int32]()
+        self.mlb_counts = List[Int64]()
         self.extra_at = 0
         self.label_table = StrTable()
         self.label_lookup = StrClasses(List[Int](), List[Int]())
@@ -6212,8 +6219,8 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
         raise Error("RuntimeError: mojolearn: this " + est + " instance is not fitted yet")
     var K = Int(slot[].scalars[0])
     if which == PREP_LABEL_C_MULTILABEL:
-        raise Error("NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet "
-            + "(one tuple of labels per row: a ragged output, which needs a RESULT method)")
+        _inverse_mlb_c(slot, call, K, est)  # lane lack-b2: the ragged output as two RESULT blocks
+        return
     if which == PREP_LABEL_C_ENCODER:
         # the codes: `call.y` as the caller gave them (int32, int64 or float32 after the core's cast)
         var y = call[].y
@@ -6269,6 +6276,91 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
         host_parallelize(_codes, tasks)
     call[].value = 0.0
     _ = arena^
+
+
+#: Lane lack-b2: MultiLabelBinarizer.inverse_transform's RAGGED OUTPUT (by name only, the last call's answer): the set
+#: classes of every row, row after row, as int32 class codes (the adapter maps them through classes_, as every class
+#: code output: C_LIBRARY_PASS3_SPEC.md 9.7), and each row's count (int64); the core's door copies both into a RESULT
+#: (core/member_host_door.mojo `_result_exports`).
+comptime PREP_BLOCK_MLB_LABELS = MEMBER_BLOCK_FAMILY + 20
+comptime PREP_BLOCK_MLB_COUNTS = MEMBER_BLOCK_FAMILY + 21
+
+
+def _inverse_mlb_c(slot: _Slot, call: _Call, K: Int, est: String) raises:
+    """MultiLabelBinarizer.inverse_transform (the door's `_mlb_inverse`, bindings/prep_labels_native_door.mojo
+    :2033-2108): per row of the indicator yt (`call.x`, n x c float32 after the core's cast) the classes whose cell is
+    set (nonzero or NaN: Python's truth test), in column order; a set cell at a column past the K classes is the
+    door's IndexError. Two passes over the n x c cells, split over the host's cores by rows: each row's count, then
+    (after one prefix over the n counts, serial by nature) each row's codes at its offset."""
+    var x = call[].x
+    if call[].row_index.rows > 0:
+        raise Error("TypeError: mojolearn core: " + est + ".inverse_transform reads a whole host yt")
+    _dense(x, "yt", est)
+    var n = x.rows
+    var c = x.cols
+    slot[].mlb_counts = List[Int64](length=n, fill=Int64(0))
+    if n == 0:
+        slot[].mlb_codes = List[Int32]()
+        call[].value = 0.0
+        return
+    var src = x.data
+    var counts_at = Int(slot[].mlb_counts.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, n * max(c, 1))
+    var chunk = host_predict_chunk(n, tasks)
+    var past = List[Int](length=max(tasks, 1), fill=0)  # per task: a set cell past the classes
+    var past_at = Int(past.unsafe_ptr())
+
+    def _count(t: Int) {imm src, imm counts_at, imm past_at, imm n, imm c, imm K, imm chunk}:
+        var cells = _F32P(unsafe_from_address=src)
+        var counts = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=counts_at)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        var bad = 0
+        for i in range(lo, hi):  # native output marshaling: this task's rows of the indicator
+            var hits = 0
+            for j in range(c):  # one row's cells
+                if cells[i * c + j] != 0:  # NaN is set too (Python's truth of a float)
+                    if j >= K:
+                        bad += 1
+                    hits += 1
+            counts[i] = Int64(hits)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=past_at)[t] = bad
+
+    if tasks <= 1:
+        _count(0)
+    else:
+        host_parallelize(_count, tasks)
+    for t in range(len(past)):  # small-loop(the tasks' flags)
+        if past[t] > 0:
+            raise Error("IndexError: list index out of range")
+    var offsets = List[Int](length=n + 1, fill=0)
+    for i in range(n):  # serial by nature: the prefix of the n row counts
+        offsets[i + 1] = offsets[i] + Int(slot[].mlb_counts[i])
+    var total = offsets[n]
+    slot[].mlb_codes = List[Int32](length=total, fill=Int32(0))
+    var codes_at = Int(slot[].mlb_codes.unsafe_ptr())
+    var offsets_at = Int(offsets.unsafe_ptr())
+
+    def _fill(t: Int) {imm src, imm codes_at, imm offsets_at, imm n, imm c, imm chunk}:
+        var cells = _F32P(unsafe_from_address=src)
+        var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_at)
+        var starts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=offsets_at)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # native output marshaling: this task's rows' class codes
+            var at = starts[i]
+            for j in range(c):  # one row's cells
+                if cells[i * c + j] != 0:
+                    codes[at] = Int32(j)
+                    at += 1
+
+    if tasks <= 1:
+        _fill(0)
+    else:
+        host_parallelize(_fill, tasks)
+    _ = len(offsets)  # read through offsets_at above
+    _ = len(past)
+    call[].value = 0.0
 
 
 def _label_c_inverse_codes(address: Int, dtype: Int, n: Int, K: Int, dst: Int) -> Int:
@@ -6700,6 +6792,13 @@ def _export(slot: _Slot, call: _Call) raises:
             slot[].kind() == PREP_KIND_POLYNOMIAL or slot[].kind() == PREP_KIND_KBINS
             or slot[].kind() == PREP_KIND_ONEHOT):
         call[].dst = _derived_view(slot)  # lane lack-b2: powers_ / n_bins_ / drop_idx_
+    elif (block == PREP_BLOCK_MLB_LABELS or block == PREP_BLOCK_MLB_COUNTS) and slot[].kind() == PREP_KIND_LABEL and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane lack-b2: MultiLabelBinarizer.inverse_transform's last answer (`_inverse_mlb_c`)
+        if block == PREP_BLOCK_MLB_LABELS:
+            call[].dst = MemberMatrix(Int(slot[].mlb_codes.unsafe_ptr()), 1, len(slot[].mlb_codes), MEMBER_I32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].mlb_counts.unsafe_ptr()), 1, len(slot[].mlb_counts), MEMBER_I64)
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
