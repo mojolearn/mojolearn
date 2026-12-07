@@ -69,6 +69,31 @@ from core.archive_member_trees import archive_save_forest, archive_load_forest, 
 from core.archive_member_neighbors import archive_save_knn, archive_load_knn
 from core.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
 from core.archive_member_manifold import archive_save_umap, archive_load_umap
+from core.archive_member_common import ArchiveBlock
+from core.member_abi import MEMBER_U8
+# lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
+# ZIP: saved and loaded through its member (sequence/sequential_member.mojo), told apart by its magic
+from sequence.sequential_member import sequential_model_bytes, SEQ_BLOCK_CHECKPOINT
+
+#: the MLCKPT01 container's tag as mojolearn_model_format answers it (training/CHECKPOINT_FORMAT.md: its magic)
+comptime ARCHIVE_SEQUENTIAL_TAG = "MLCKPT01"
+
+
+def _is_mlckpt(bytes: Int, length: Int) -> Bool:
+    """The bytes begin with the MLCKPT01 magic (4D 4C 43 4B 50 54 30 31). Eight compares, once per load."""
+    if length < 8 or bytes == 0:
+        return False
+    var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes)
+    var magic: List[Int] = [0x4D, 0x4C, 0x43, 0x4B, 0x50, 0x54, 0x30, 0x31]
+    for k in range(8):  # small-loop(8: the magic's bytes)
+        if Int(p[k]) != magic[k]:
+            return False
+    return True
+
+
+def _sequential_class(name: String) -> Bool:
+    """A state made by Sequential or one of its named constructors (C56)."""
+    return name == "Sequential" or name == "UNet" or name == "LanguageModel"
 from core.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class, archive_gbdt_adapter
 
 
@@ -157,6 +182,8 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-umap-1")
     if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
         return String("mojolearn-gbdt-1")
+    if _sequential_class(name):
+        return String(ARCHIVE_SEQUENTIAL_TAG)
     return String("")
 
 
@@ -166,6 +193,8 @@ def _not_held(saved: String, tag: String) -> Error:
 
 def archive_model_format(bytes: Int, length: Int) raises -> String:
     """The format tag of the model file `bytes[0 .. length)` (borrowed for the call), without loading it."""
+    if _is_mlckpt(bytes, length):
+        return String(ARCHIVE_SEQUENTIAL_TAG)
     var members = archive_members_of(bytes, length)
     var tag = archive_saved_text(members, String("format"))
     _ = members
@@ -241,6 +270,8 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
     if not record.named():
         raise Error("ValueError: mojolearn core C API: a state made by mojolearn_member_new has no estimator class, "
             + "whose save format the file is; make it with mojolearn_estimator_new_named")
+    if _sequential_class(record.name):
+        return sequential_model_bytes(plan.route, state)
     var members = _save_members(plan, record, state)
     var bytes = archive_zip_bytes(members)
     _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
@@ -391,6 +422,12 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
     block is copied in by its member's IMPORT), made on `device` (MOJOLEARN_DEVICE_*, as mojolearn_member_new takes
     it). The format's reader refuses a file in its words and order (a path's place in them taken by "mojolearn: the
     model bytes"). The caller (the C entry) mints the state's handle from the result, as a construction by name does."""
+    if _is_mlckpt(bytes, length):
+        # a Sequential checkpoint or export: a Sequential made by name, its whole file imported as one block (read by
+        # the core's one MLCKPT01 reader in the member: autograd/model_checkpoint.mojo `model_checkpoint_read_bytes`)
+        var load = ArchiveLoad(String("Sequential"))
+        load.block(ArchiveBlock(SEQ_BLOCK_CHECKPOINT, bytes, 1, length, MEMBER_U8))
+        return archive_load_state(load^, device)
     var members = archive_members_of(bytes, length)
     var tag = archive_saved_text(members, String("format"))
     var saved = archive_saved_text(members, String("estimator"))
