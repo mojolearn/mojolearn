@@ -424,6 +424,28 @@ _position_params(::Type) = ()
 const _NO_COMPOSES = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}()
 _composes(::Type) = _NO_COMPOSES
 _model_file(::Type) = true
+# lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): the attributes that are the model itself ("self"), that
+# hold a text ("text": name => form) or a list of byte strings ("ragged_lengths")
+_selves(::Type) = ()
+const _NO_TEXTS = Dict{String,String}()
+_texts(::Type) = _NO_TEXTS
+_raggeds(::Type) = ()
+
+# lane wire-gen (C52): the value kinds of ABI 13 (capi/mojolearn_core.h MOJOLEARN_VALUE_TENSORS / _BYTES)
+const _VALUE_TENSORS = Int64(10)
+const _VALUE_BYTES = Int64(15)
+
+"""
+    MojolearnTensor
+
+A tensor of an ops `Session` (or of a block's session): the session model and the core's id of the tensor. Every
+operation of the session takes and returns these; the values live in the core until `numpy(session, t)` reads them.
+"""
+struct MojolearnTensor
+    session::Any
+    id::Int64
+end
+Base.show(io::IO, t::MojolearnTensor) = print(io, "MojolearnTensor(", t.id, ")")
 
 _estimator_name(::Estimator{N}) where {N} = String(N)
 @inline _gil_free(m::Estimator) = (m.mask & _GIL_FREE) != 0
@@ -545,6 +567,16 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
         _push!(v, key, _VALUE.float; number = Float64(x))
     elseif x isa _TextLike
         _push!(v, key, _VALUE.str; text = String(x))
+    elseif x isa MojolearnTensor
+        # lane wire-gen (C52): a session tensor is its id, an INT
+        _push!(v, key, _VALUE.int; number = Float64(x.id), integer = x.id)
+    elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && all(e -> e isa MojolearnTensor, x)
+        # (ABI 13, A3.3) a list of session tensors: TENSORS, the count and the ids
+        _push!(v, key, _VALUE_TENSORS; integer = Int64(length(x)), handles = Int64[e.id for e in x])
+    elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && all(e -> e isa AbstractVector{UInt8}, x)
+        # (ABI 13, A3.3) a list of byte strings that may hold NUL (lm1): BYTES, the bytes back to back and the lengths
+        _push!(v, key, _VALUE_BYTES; integer = Int64(length(x)), text = Vector{UInt8}(reduce(vcat, x; init = UInt8[])),
+               handles = Int64[length(e) for e in x])
     elseif x isa AbstractEstimator
         push!(v.nested, x)
         _push!(v, key, _VALUE.estimator; integer = _live(x))   # the core clones its settings at once
@@ -727,9 +759,12 @@ _to0(x) = x
 # A new state of estimator N from the given values (keywords not given are not sent: the core's defaults hold;
 # `nothing` is None; `extra`: names the constructor has no keyword for, passed on so the core refuses them in
 # Python's words).
-function _construct(::Type{Estimator{N}}, given::NamedTuple, extra) where {N}
-    name = String(N)
-    types = _param_types(Estimator{N})
+function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union{Nothing,String} = nothing,
+                    entry_types::Union{Nothing,Dict{String,String}} = nothing) where {N}
+    # lane wire-gen (C56): a NAMED CONSTRUCTOR makes a state of N by the entry's name ("BpeTokenizer.from_ranks_file"),
+    # its values read with the entry's types
+    name = entry === nothing ? String(N) : entry
+    types = entry_types === nothing ? _param_types(Estimator{N}) : entry_types
     readings = _readings(Estimator{N})
     positions = _position_params(Estimator{N})
     v = _Named()
@@ -765,6 +800,56 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra) where {N}
     m = _model(Estimator{N}, state[], family[], params)    # from here the state is freed once, whatever follows
     merge!(m.lent, lent)                                    # the lent buffers live as long as the model
     isempty(grids) || _grids!(m, grids)
+    return m
+end
+
+# lane wire-gen (ABI 13): a constructor that loads named arrays (the manifest's "construct_with": a block's weights):
+# the state is made, then the method's slot is called with `arrays` (a Dict / NamedTuple of arrays by name) as its array
+# block; a refusal of that call frees the state at once.
+function _construct_with(m::Estimator, s::_Method, arrays)
+    try
+        _call_rich(m, s, (arrays,), NamedTuple())
+    catch
+        close(m)
+        rethrow()
+    end
+    return m
+end
+
+# lane wire-gen (ABI 13): a constructor taking its data under another name than "data" (the manifest's
+# "construct_input": BatchFeed(batches; ...)): the fit's array block under that name (a Vector of arrays: one per item),
+# the fitted model returned.
+function _construct_input(m::Estimator, name::String, data)
+    items = data isa AbstractVector && !(eltype(data) <: Real) ? collect(data) : Any[data]
+    akeys = String[name for _ in items]
+    built = [_function_array(a, name) for a in items]
+    adata = Any[b[1] for b in built]
+    aranks = Int64[b[2] for b in built]
+    ashapes = Vector{Int64}[b[3] for b in built]
+    adtypes = Int64[b[4] for b in built]
+    h = _live(m)
+    _serially(m) do
+        GC.@preserve akeys adata ashapes begin
+            kp = Ptr{UInt8}[pointer(k) for k in akeys]
+            dp = Ptr{Cvoid}[_data_ptr(d) for d in adata]
+            sp = Ptr{Int64}[pointer(sh) for sh in ashapes]
+            GC.@preserve kp dp sp aranks adtypes begin
+                rc = ccall(_fp_member_call_named[], Int64,
+                           (Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64,
+                            Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64},
+                            Ptr{Int64}, Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64,
+                            Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64,
+                            Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64, Ptr{Float64},
+                            Ptr{Int64}),
+                           m.family, h, _OP_FIT, C_NULL, 0, 0, _DTYPE_F32, C_NULL, 0, 0, _DTYPE_F32, C_NULL, 0,
+                           _DTYPE_F64, 0, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL,
+                           Int64(length(akeys)), kp, dp, aranks, sp, adtypes, 0, C_NULL, C_NULL, C_NULL, C_NULL,
+                           Int64(0), C_NULL, C_NULL)
+                _check("call_named", rc)
+            end
+        end
+    end
+    m.fitted = true
     return m
 end
 
@@ -1102,13 +1187,200 @@ mutable struct _Method
     # a method without X whose y is one value PER SAMPLE (its schema shape "[n,1]": KaplanMeierFitter's durations): a
     # Vector y travels as n x 1, not as the one series of n observations a forecaster's "[s,o]" y is (`_fit_y`)
     y_rows::Bool
+    # lane wire-gen (ABI 13): a method of the RICH form (`_call_rich`: C54 array block, C55 outputs, C59 admit), or
+    # nothing (every other method keeps its form)
+    rich::Any
 end
 _Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[], positions = String[],
         position_params = String[], result_object = String[], nested::Bool = false, x_dtype::Symbol = :core,
-        y_rows::Bool = false) =
+        y_rows::Bool = false, rich = nothing) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[o for o in outputs], String[p for p in positions], String[p for p in position_params],
-            String[a for a in result_object], nested, x_dtype, y_rows)
+            String[a for a in result_object], nested, x_dtype, y_rows, rich)
+
+# lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): the manifest's view of a rich method. `order` its Python
+# positions (an admit method's arrays then its values not keyword-only; any other method its inputs then Python's
+# positional keywords), `arrays` (name, dtypes, optional, variadic), `outputs` (name, kind, class of a state, text
+# form, conditional), `x_dtype` (:U8 / :I64 / :core), `ragged` (X items laid out back to back, their lengths as y),
+# `aliases` (an input's Python name => its schema name).
+struct _Rich
+    order::Vector{String}
+    arrays::Vector{Tuple{String,Vector{String},Bool,Bool}}
+    arrays_named::Bool
+    outputs::Vector{Tuple{String,Symbol,String,String,Bool}}
+    x_dtype::Symbol
+    ragged::Bool
+    aliases::Dict{String,String}
+end
+
+# One array of a C54 block as the core takes it: a Real array narrowed once to Float32 where the method's dtypes take
+# float32 and not the array's own type (the core refuses a dtype outside its list), else as `_function_array` passes it.
+function _rich_array(a, dtypes::Vector{String}, key::String)
+    if a isa AbstractArray{<:Real} && !(eltype(a) <: Bool) && "F32" in dtypes
+        own = eltype(a) === Float64 ? "F64" : eltype(a) === Int32 ? "I32" : eltype(a) === Int64 ? "I64" :
+              eltype(a) === Float32 ? "F32" : ""
+        own in dtypes || (a = Float32.(a))
+    end
+    return _function_array(a, key)
+end
+
+# THE RICH CALL of `s` on `m` (mojolearn_member_call_named with the array block and the dst block): `args` the Julia
+# call's positional arguments (Python's positions in order; more go to a *args array list), `kwargs` the keywords.
+# Returns one output as itself, several as a NamedTuple in Python's order, the model for "self", nothing for "none".
+function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs)
+    _usable(s)
+    h = _live(m)
+    r = s.rich::_Rich
+    given = Dict{String,Any}(get(r.aliases, String(k), String(k)) => v for (k, v) in pairs(kwargs) if !(v isa _Unset))
+    slots = [n for n in r.order if !haskey(given, n)]
+    k = min(length(args), length(slots))
+    for i in 1:k
+        given[slots[i]] = args[i]
+    end
+    extra = collect(Any, args[k+1:end])
+    if !isempty(extra) && !any(a -> a[4], r.arrays)
+        throw(ArgumentError("$(s.name) takes $(length(r.order)) positional arguments ($(length(args)) given)"))
+    end
+    X = pop!(given, "X", nothing)
+    y = pop!(given, "y", nothing)
+    w = pop!(given, "sample_weight", nothing)
+    steps = Int64(0)
+    xa, ya = _NO_ARR, _NO_ARR
+    if r.ragged && X !== nothing
+        # lm1 G4: the items back to back as X (bytes or int64 ids), their lengths as y (int64, d x 1)
+        parts = r.x_dtype === :U8 ? Vector{UInt8}[e isa AbstractVector{UInt8} ? Vector{UInt8}(e) :
+                                                  Vector{UInt8}(codeunits(String(e))) for e in X] :
+                Vector{Int64}[Vector{Int64}(e) for e in X]
+        flat = reduce(vcat, parts; init = r.x_dtype === :U8 ? UInt8[] : Int64[])
+        xa = _Arr(flat, Int64(1), Int64(length(flat)), r.x_dtype === :U8 ? _DTYPE_U8 : _DTYPE_I64, true)
+        lens = Int64[length(p) for p in parts]
+        ya = _Arr(lens, Int64(length(lens)), Int64(1), _DTYPE_I64, true)
+    elseif r.x_dtype === :U8 && X !== nothing
+        bytes = X isa AbstractVector{UInt8} ? Vector{UInt8}(X) : Vector{UInt8}(codeunits(String(X)))
+        xa = _Arr(bytes, Int64(1), Int64(length(bytes)), _DTYPE_U8, true)
+    elseif r.x_dtype === :I64 && X !== nothing
+        ids = Vector{Int64}(X)
+        xa = _Arr(ids, Int64(1), Int64(length(ids)), _DTYPE_I64, true)
+    elseif X !== nothing
+        xa, steps = _x_arg(X, s)
+    end
+    if y !== nothing && ya === _NO_ARR
+        ya = _call_y(s, y)
+    end
+    wa = w === nothing ? _NO_ARR : _weights_arg(w)
+    # the array block: the declared arrays in order (an absent optional one is not given), a variadic list last; an
+    # "arrays_named" Dict / NamedTuple keeps the caller's names
+    akeys, adata, aranks, ashapes, adtypes = String[], Any[], Int64[], Vector{Int64}[], Int64[]
+    function push_array!(key::String, a, dtypes)
+        data, rank, shape, dtype = _rich_array(a, dtypes, key)
+        push!(akeys, key); push!(adata, data); push!(aranks, rank); push!(ashapes, shape); push!(adtypes, dtype)
+    end
+    for (name, dtypes, optional, variadic) in r.arrays
+        a = pop!(given, name, nothing)
+        if variadic
+            items = a === nothing ? extra : vcat(collect(Any, a), extra)
+            for item in items
+                push_array!(name, item, dtypes)
+            end
+        elseif a !== nothing
+            if r.arrays_named && (a isa AbstractDict || a isa NamedTuple)
+                for (key, item) in pairs(a)
+                    push_array!(String(key), item, dtypes)
+                end
+            else
+                push_array!(name, a, dtypes)
+            end
+        end
+    end
+    kw = _keywords(given, s.types, s.position_params)
+    nout = length(r.outputs)
+    words = zeros(Int64, 2 * max(nout, 1))
+    dsts = Ptr{Cvoid}[C_NULL for _ in 1:nout]
+    dranks = zeros(Int64, nout)
+    dtypes = fill(_DTYPE_I64, nout)
+    two = Int64[2]
+    want = false
+    any_dst = false
+    flags = (s.query >= 0 ? s.query + 1 : Int64(0)) | steps
+    value = Ref{Float64}(0.0)
+    result = Ref{Int64}(0)
+    notes = nothing
+    fields = Dict{String,Any}()
+    xd, yd, wd = xa.data, ya.data, wa.data
+    _serially(m) do
+        GC.@preserve words two akeys adata ashapes xd yd wd begin
+            for (i, o) in enumerate(r.outputs)
+                kind = o[2]
+                if kind === :tensor || kind === :int || kind === :state
+                    dsts[i] = Ptr{Cvoid}(pointer(words, 2 * i - 1))
+                    dranks[i] = kind === :state ? 1 : 0
+                    any_dst = true
+                end
+                want |= kind in (:tensors, :data, :array)
+            end
+            shapes = Ptr{Int64}[kind === :state ? pointer(two) : Ptr{Int64}(C_NULL) for (_, kind) in r.outputs]
+            kp = Ptr{UInt8}[pointer(k) for k in akeys]
+            dp = Ptr{Cvoid}[_data_ptr(d) for d in adata]
+            sp = Ptr{Int64}[pointer(sh) for sh in ashapes]
+            na = Int64(length(akeys))
+            GC.@preserve shapes kp dp sp dsts dranks dtypes aranks adtypes begin
+                _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, handles
+                    rc = ccall(_fp_member_call_named[], Int64,
+                               (Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64,
+                                Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64},
+                                Ptr{Int64}, Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64,
+                                Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64,
+                                Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64, Ptr{Float64},
+                                Ptr{Int64}),
+                               m.family, h, s.op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols,
+                               ya.dtype, _ptr(wa), wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts,
+                               tuples, handles, na, na > 0 ? kp : C_NULL, na > 0 ? dp : C_NULL,
+                               na > 0 ? aranks : C_NULL, na > 0 ? sp : C_NULL, na > 0 ? adtypes : C_NULL,
+                               any_dst ? Int64(nout) : Int64(0), any_dst ? dsts : C_NULL, any_dst ? dranks : C_NULL,
+                               any_dst ? shapes : C_NULL, any_dst ? dtypes : C_NULL, flags, value,
+                               want ? result : Ptr{Int64}(C_NULL))
+                    _check("call_named", rc)
+                end
+            end
+        end
+        if result[] != 0
+            try
+                notes = _result_notices(result[])
+                for name in _result_names(result[])
+                    fields[name] = _result_field(result[], name)
+                end
+            finally
+                ccall(_fp_result_free[], Int64, (Int64,), result[])
+            end
+        end
+    end
+    notes === nothing || isempty(notes) || _emit_notices(notes)
+    names, vals = Symbol[], Any[]
+    for (i, (name, kind, cls, text, when)) in enumerate(r.outputs)
+        kind in (:self, :none) && continue
+        val = if kind === :tensor
+            when && words[2i-1] == 0 ? nothing : MojolearnTensor(m, words[2i-1])
+        elseif kind === :int
+            words[2i-1]
+        elseif kind === :state
+            words[2i] == 0 ? nothing : _model(Estimator{Symbol(cls)}, words[2i], words[2i-1], Pair{Symbol,Any}[])
+        elseif kind === :tensors
+            ids = get(fields, name, nothing)
+            ids === nothing ? nothing : MojolearnTensor[MojolearnTensor(m, Int64(id)) for id in vec(ids)]
+        elseif kind === :scalar
+            value[]
+        else
+            f = get(fields, name, nothing)
+            isempty(text) ? f : _text_value(f, text)
+        end
+        val === nothing && when && continue
+        push!(names, Symbol(name))
+        push!(vals, val)
+    end
+    isempty(vals) && return any(o -> o[2] === :self, r.outputs) ? m : nothing
+    length(vals) == 1 && count(o -> !(o[2] in (:self, :none)), r.outputs) == 1 && return vals[1]
+    return NamedTuple{Tuple(names)}(Tuple(vals))
+end
 
 function _resolve!(s::_Method)
     op, fo, inputs, output, od, role, query = (Ref{Int64}(0) for _ in 1:7)
@@ -1577,6 +1849,19 @@ attribute(m::Estimator, name::Symbol) = attribute(m, String(name))
 function attribute(m::Estimator{N}, name::AbstractString) where {N}
     h = _live(m)
     est = String(N)
+    # lane wire-gen (ABI 13): the model itself (the manifest's "self"); a byte attribute holding a text ("text"); a
+    # list of byte strings ("ragged_lengths": Vector{Vector{UInt8}}, read as stored)
+    name in _selves(Estimator{N}) && return m
+    form = get(_texts(Estimator{N}), name, nothing)
+    form === nothing || return _text_value(_raw_attribute(m, est, h, name, -1), form)
+    if name in _raggeds(Estimator{N})
+        return _serially(m) do
+            items = Ref{Int64}(-1)
+            _check("attribute", ccall(_fp_estimator_attribute_items[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}),
+                                      est, h, name, items))
+            Vector{UInt8}[_raw_attribute(m, est, h, name, i) for i in 0:items[]-1]
+        end
+    end
     # lane W2-GEN: Python's monitor_ object (the manifest's "compose"): a NamedTuple of its attribute reads and
     # parameter values
     compose = get(_composes(Estimator{N}), name, nothing)
@@ -1776,6 +2061,31 @@ function _read_attribute(m::Estimator, est::String, h::Int64, name::AbstractStri
                                          matrix ? code | _LAYOUT_COLUMN_MAJOR : code, rows, cols, dtype)
     end
     return rank == 0 && length(out) == 1 ? out[1] : out
+end
+
+# lane wire-gen (ABI 13): an attribute's (or item's) bytes AS STORED (a text, a byte string), one copy
+function _raw_attribute(m::Estimator, est::String, h::Int64, name::AbstractString, item::Integer)
+    rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
+    _attribute_copy(est, h, name, item, C_NULL, 0, -1, rows, cols, dtype)
+    n = dtype[] == _DTYPE_TEXT ? rows[] * cols[] : rows[] * cols[] * _elem(dtype[])
+    buf = Vector{UInt8}(undef, n)
+    GC.@preserve buf n > 0 && _attribute_copy(est, h, name, item, pointer(buf), n, -1, rows, cols, dtype)
+    return buf
+end
+
+# lane wire-gen (G2): bytes the core answers as a text: "utf8" a String, "json" its JSON text as a String (the package
+# depends on no JSON reader: the caller parses it), "bool" a BitVector, "uint8" the bytes; any other form as given.
+function _text_value(x, form)
+    x === nothing && return nothing
+    bytes = x isa Vector{UInt8} ? x : x isa AbstractString ? Vector{UInt8}(codeunits(x)) :
+            x isa AbstractVector{<:AbstractString} ? Vector{UInt8}(codeunits(join(x))) : nothing
+    bytes === nothing && return x
+    if form == "utf8" || form == "json"
+        n = findlast(!=(0x00), bytes)
+        return String(n === nothing ? UInt8[] : bytes[1:n])
+    end
+    form == "bool" && return bytes .!= 0x00
+    return bytes
 end
 
 function _attribute_copy(est, h, name, item, dst, bytes, dst_dtype, rows, cols, dtype)
@@ -2310,6 +2620,36 @@ _Function(path, types; lists = String[], named = String[], positions = String[],
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of))
+
+# lane wire-gen (G2): a function's outputs finished as the manifest says: its text outputs decoded (`_text_value`), its
+# "state" outputs (two int64 words: family, handle) the models of their class, and its result class's "parts"
+# (Python's nested result object: QPResult.info) a NamedTuple of their fields under the part's name.
+function _function_finish(out; texts = Dict{String,String}(), states = Dict{String,String}(),
+                          parts = Pair{String,Vector{Pair{String,String}}}[])
+    names = out isa NamedTuple ? collect(String.(keys(out))) : String[]
+    vals = out isa NamedTuple ? Any[v for v in values(out)] : Any[out]
+    single = !(out isa NamedTuple)
+    if single
+        names = [isempty(states) ? (isempty(texts) ? "" : first(keys(texts))) : first(keys(states))]
+    end
+    for (i, n) in enumerate(names)
+        haskey(texts, n) && (vals[i] = _text_value(vals[i], texts[n]))
+        if haskey(states, n) && vals[i] isa AbstractVector{<:Real} && length(vals[i]) == 2 && vals[i][2] != 0
+            vals[i] = _model(Estimator{Symbol(states[n])}, Int64(vals[i][2]), Int64(vals[i][1]), Pair{Symbol,Any}[])
+        end
+    end
+    if !isempty(parts)
+        by = Dict(zip(names, vals))
+        for (part, fields) in parts
+            push!(names, part)
+            push!(vals, NamedTuple{Tuple(Symbol(first(f)) for f in fields)}(Tuple(get(by, last(f), nothing)
+                                                                                    for f in fields)))
+        end
+        single = false
+    end
+    single && return vals[1]
+    return NamedTuple{Tuple(Symbol.(names))}(Tuple(vals))
+end
 
 # mojolearn_function_output (ABI 9 amended: *length after cap)
 _function_output(id, k, buf, len, kind, dtype, rank) =
