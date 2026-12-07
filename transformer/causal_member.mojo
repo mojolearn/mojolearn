@@ -65,7 +65,8 @@ from core.member_abi import (
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_ARRAY,
 )
 from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.member_state_table import member_state_at
@@ -98,7 +99,7 @@ from transformer.causal_lm_core import (
 )
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
-    hf_tok_pretokenize, hf_tok_fingerprint,
+    hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens,
 )
 from tokenizer.encoding import string_bytes
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
@@ -666,6 +667,112 @@ def _plan_text_of_config(config_text: String) raises -> String:
     return String(StringSlice(unsafe_from_utf8=Span(plan)))
 
 
+def _type_word(v: SchemaValue) -> String:
+    """Python's type name of a value of each C kind (the door's `_type_name` in `_bool`'s words)."""
+    if v.kind == SCHEMA_VALUE_INT:
+        return String("int")
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        return String("float")
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return String("str")
+    if v.kind == SCHEMA_VALUE_NONE:
+        return String("NoneType")
+    if v.kind == SCHEMA_VALUE_DICT:
+        return String("dict")
+    return String("tuple")
+
+
+def _ids_of_value(v: SchemaValue, what: String) raises -> List[Int]:
+    """A tuple of template ids (bos_ids / eos_ids: the door's `_ids`): exact ints of a NUMBERS / INTEGERS value."""
+    var out = List[Int]()
+    if v.kind == SCHEMA_VALUE_NONE:
+        return out^
+    if v.kind != SCHEMA_VALUE_NUMBERS and v.kind != SCHEMA_VALUE_ARRAY:
+        raise Error("TypeError: tokenizer " + what + " requires a list or tuple; materialize Python iterators before "
+            + "the call")
+    var n = len(v.exact) if len(v.exact) > 0 else len(v.numbers)
+    for k in range(n):  # small-loop(the template's ids)
+        if len(v.exact) > 0:
+            out.append(Int(v.exact[k]))
+        else:
+            var x = v.numbers[k]
+            if x != x or Float64(Int(x)) != x:
+                raise Error("TypeError: tokenizer " + what + " requires an exact int; Python scalar callbacks are "
+                    + "unsupported")
+            out.append(Int(x))
+    return out^
+
+
+def _tokenizer_from_tokens(v: LmCall) raises -> HfTokenizer:
+    """`Tokenizer(tokens, merges, *, pattern, added, normalizer, bos_ids, eos_ids, ignore_merges, source, device)`
+    (lane lm1b; the door's `_vocab_init` :1486-1507 and `_vocab_settle` :1398-1435, in their order: the options
+    first, then the tokens, the merge pairs, the loose-token rule). `tokens` is a BYTES value (rank order); `merges` a
+    BYTES value of 2m items, each pair's left then right (Python's list of (bytes, bytes) pairs flattened: an odd count
+    is a pair that is not one). `added` a DICT {content: id}. Once per construction."""
+    var s = HfTokSettings()
+    s.device = v.text_or_none(9, "device")
+    var pattern = v.at(2)
+    if pattern.kind != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: tokenizer pattern requires an exact str")
+    s.pattern = pattern.text.copy()
+    var normalizer = v.at(4)
+    if normalizer.kind == SCHEMA_VALUE_TEXT:
+        s.normalizer = normalizer.text.copy()
+    elif normalizer.kind != SCHEMA_VALUE_NONE:
+        raise Error("TypeError: tokenizer normalizer requires an exact str")
+    var source = v.at(8)
+    if source.kind != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: tokenizer source requires an exact str")
+    s.source = source.text.copy()
+    var ignore = v.at(7)
+    if ignore.kind != SCHEMA_VALUE_BOOL:
+        raise Error("TypeError: tokenizer ignore_merges must be a bool, got " + _type_word(ignore))
+    s.ignore_merges = ignore.integer != 0
+    var added = v.at(3)
+    if added.kind == SCHEMA_VALUE_DICT:
+        if len(added.keys) == 0 and len(added.numbers) > 0:
+            raise Error("TypeError: tokenizer dictionary key requires an exact str")
+        for k in range(len(added.keys)):  # small-loop(the added tokens: configuration entries)
+            var x = added.numbers[k] if k < len(added.numbers) else -1.0
+            if x != x or Float64(Int(x)) != x:
+                raise Error("TypeError: tokenizer added token id requires an exact int; Python scalar callbacks are "
+                    + "unsupported")
+            s.added_names.append(added.keys[k].copy())
+            s.added_ids.append(Int(x))
+    elif added.kind != SCHEMA_VALUE_NONE:
+        raise Error("TypeError: tokenizer metadata requires an exact dictionary")
+    s.bos_ids = _ids_of_value(v.at(5), "bos_ids")
+    s.eos_ids = _ids_of_value(v.at(6), "eos_ids")
+    var tokens = v.at(0)
+    if tokens.kind != SCHEMA_VALUE_BYTES or len(tokens.exact) != len(tokens.texts):
+        raise Error("TypeError: tokens must be a sequence of bytes; use native containers")
+    var arena = List[UInt8]()
+    var lengths = List[Int](capacity=len(tokens.texts))
+    for k in range(len(tokens.texts)):  # driver-loop: over vocabulary entries (the model definition, read once)
+        var view = tokens.texts[k].as_bytes()
+        var size = Int(tokens.exact[k])
+        for i in range(size):  # small-loop(the bytes of one token)
+            arena.append(view[i])
+        lengths.append(size)
+    var merges = v.at(1)
+    if merges.kind != SCHEMA_VALUE_BYTES or len(merges.exact) != len(merges.texts):
+        raise Error("TypeError: tokenizer merges requires a list or tuple; materialize Python iterators before the call")
+    if len(merges.texts) % 2 != 0:
+        raise Error("ValueError: tokenizer every merge must be a pair of bytes")
+    var lefts = List[List[UInt8]](capacity=len(merges.texts) // 2)
+    var rights = List[List[UInt8]](capacity=len(merges.texts) // 2)
+    for k in range(len(merges.texts)):  # driver-loop: over the merge pairs' items (the model definition, read once)
+        var item = List[UInt8](capacity=Int(merges.exact[k]))
+        var view = merges.texts[k].as_bytes()
+        for i in range(Int(merges.exact[k])):  # small-loop(the bytes of one merge part)
+            item.append(view[i])
+        if k % 2 == 0:
+            lefts.append(item^)
+        else:
+            rights.append(item^)
+    return hf_tok_from_tokens(arena, lengths, lefts, rights, s)
+
+
 def _new(call: _CallPtr) raises:
     """NEW (module note): the kind from NEW word 0; the constructor's finals from the C59 delivery."""
     if call[].param_count < 1 or not call[].params:
@@ -753,9 +860,12 @@ def _new(call: _CallPtr) raises:
             p.init_pointee_move(t^)
             slot.heap = Int(p)
         else:
-            raise Error("TypeError: mojolearn core C API: Tokenizer(tokens, merges, ...) is not made by name: a list "
-                        + "of byte strings holding the NUL byte has no C value; Tokenizer.from_pretrained(path) makes "
-                        + "it from a tokenizer.json")
+            # Tokenizer(tokens, merges, *, pattern, added, normalizer, bos_ids, eos_ids, ignore_merges, source, device)
+            # (lane lm1b: served through the BYTES value; the door's `_vocab_init` :1486-1507)
+            var t = _tokenizer_from_tokens(v)
+            var p = alloc[HfTokenizer](1)
+            p.init_pointee_move(t^)
+            slot.heap = Int(p)
     elif kind == LM_CAUSAL_KIND_PLAN:
         slot.config_text = _plan_from_fields(v)
     elif kind == LM_CAUSAL_KIND_STATE:

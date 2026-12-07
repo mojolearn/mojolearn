@@ -1545,11 +1545,7 @@ def _new(call: _CallPtr) raises:
         var form = Int(w.word(TOK_W_FORM, -1.0))
         if form == TOK_FORM_TOKENS:
             # BpeTokenizer.from_token_bytes(tokens) (lane lm1b; tokenizer/tokenizer_bytes_schema.mojo packed them)
-            var arena = List[UInt8]()
-            var lengths = List[Int]()
-            _ = _token_tails(w, TOK_TOKENIZER_WORDS, Int(w.word(TOK_W_TOKEN_COUNT, -1.0)),
-                             Int(w.word(TOK_W_TOKEN_BYTES, -1.0)), arena, lengths)
-            call[].state = _mint(tok_tokenizer_from_tokens(arena, lengths))
+            call[].state = _mint(tok_tokenizer_from_words(call[].params, call[].param_count))
             return
         var na = w.text_len(TOK_W_PATH_A)
         var nb = w.text_len(TOK_W_PATH_B)
@@ -1586,39 +1582,56 @@ def _new(call: _CallPtr) raises:
                                               Int(w.word(TOK_W_BATCHES_LENGTH, 0.0)), String(""), 0, String("")))
         return
     if kind == TOK_KIND_TRAINED:
-        # TrainedBpeVocabulary(tokens, merges, stats) (lane lm1b: `_trained_init` :1065-1073 through the BYTES value;
-        # tokenizer/tokenizer_bytes_schema.mojo `tok_trained_hook` checked and packed the three in the door's order)
-        var n = Int(w.word(TOK_W_TRAINED_COUNT, -1.0))
-        var m = Int(w.word(TOK_W_TRAINED_MERGES, -1.0))
-        var stats_count = Int(w.word(TOK_W_TRAINED_STATS, -1.0))
-        var vocab = TrainedVocabulary()
-        var arena = List[UInt8]()
-        var lengths = List[Int]()
-        var at = _token_tails(w, TOK_TRAINED_WORDS, n, Int(w.word(TOK_W_TRAINED_BYTES, -1.0)), arena, lengths)
-        vocab.arena = arena^
-        vocab.length = lengths^
-        if m < 0 or stats_count < 0 or at + 3 * m + member_words_byte_slots(stats_count) > w.count:
-            raise Error("member ABI: an LM_TOKENIZER TrainedBpeVocabulary's words are short")
-        var p = _F64P(unsafe_from_address=w.address)
-        var news = List[Int64](capacity=m)
-        vocab.merge_left.reserve(m)
-        vocab.merge_right.reserve(m)
-        for k in range(m):  # driver-loop: over the merges, once per construction
-            vocab.merge_left.append(Int(p[at + 3 * k]))
-            vocab.merge_right.append(Int(p[at + 3 * k + 1]))
-            news.append(Int64(Int(p[at + 3 * k + 2])))
-        at += 3 * m
-        trained_vocab_settle(vocab, n, m)
-        var slot = _trained_slot(vocab^, 0, 0)
-        slot.merge_new = news^
-        slot.stats = List[UInt8](length=stats_count, fill=UInt8(0))
-        if stats_count > 0:
-            unsafe_memcpy(dest=slot.stats.unsafe_ptr(), src=_U8P(unsafe_from_address=w.address + 8 * at),
-                          count=stats_count)
-        slot.stats_given = True
-        call[].state = _mint(slot^)
+        call[].state = _mint(tok_trained_from_words(call[].params, call[].param_count))
         return
     raise Error("member ABI: unknown LM_TOKENIZER member kind " + String(kind))
+
+
+def tok_tokenizer_from_words(address: Int, count: Int) raises -> TokSlot:
+    """BpeTokenizer.from_token_bytes(tokens) from its NEW words (lane lm1b; tokenizer/tokenizer_bytes_schema.mojo
+    `tok_token_bytes_hook` packed them: words 2 / 3, the tails from word 4). Once per construction."""
+    var w = _Words(address, count)
+    var arena = List[UInt8]()
+    var lengths = List[Int]()
+    _ = _token_tails(w, TOK_TOKENIZER_WORDS, Int(w.word(TOK_W_TOKEN_COUNT, -1.0)), Int(w.word(TOK_W_TOKEN_BYTES, -1.0)),
+                     arena, lengths)
+    return tok_tokenizer_from_tokens(arena, lengths)
+
+
+def tok_trained_from_words(address: Int, count: Int) raises -> TokSlot:
+    """TrainedBpeVocabulary(tokens, merges, stats) from its NEW words (lane lm1b: `_trained_init` :1065-1073 through
+    the BYTES value; tokenizer/tokenizer_bytes_schema.mojo `tok_trained_hook` checked and packed the three in the door's
+    order). Once per construction."""
+    var w = _Words(address, count)
+    var n = Int(w.word(TOK_W_TRAINED_COUNT, -1.0))
+    var m = Int(w.word(TOK_W_TRAINED_MERGES, -1.0))
+    var stats_count = Int(w.word(TOK_W_TRAINED_STATS, -1.0))
+    var vocab = TrainedVocabulary()
+    var arena = List[UInt8]()
+    var lengths = List[Int]()
+    var at = _token_tails(w, TOK_TRAINED_WORDS, n, Int(w.word(TOK_W_TRAINED_BYTES, -1.0)), arena, lengths)
+    vocab.arena = arena^
+    vocab.length = lengths^
+    if m < 0 or stats_count < 0 or at + 3 * m + member_words_byte_slots(stats_count) > w.count:
+        raise Error("member ABI: an LM_TOKENIZER TrainedBpeVocabulary's words are short")
+    var p = _F64P(unsafe_from_address=w.address)
+    var news = List[Int64](capacity=m)
+    vocab.merge_left.reserve(m)
+    vocab.merge_right.reserve(m)
+    for k in range(m):  # driver-loop: over the merges, once per construction
+        vocab.merge_left.append(Int(p[at + 3 * k]))
+        vocab.merge_right.append(Int(p[at + 3 * k + 1]))
+        news.append(Int64(Int(p[at + 3 * k + 2])))
+    at += 3 * m
+    trained_vocab_settle(vocab, n, m)
+    var slot = _trained_slot(vocab^, 0, 0)
+    slot.merge_new = news^
+    slot.stats = List[UInt8](length=stats_count, fill=UInt8(0))
+    if stats_count > 0:
+        unsafe_memcpy(dest=slot.stats.unsafe_ptr(), src=_U8P(unsafe_from_address=w.address + 8 * at),
+                      count=stats_count)
+    slot.stats_given = True
+    return slot^
 
 
 def _token_tails(w: _Words, first: Int, n: Int, total: Int, mut arena: List[UInt8], mut lengths: List[Int]) raises -> Int:

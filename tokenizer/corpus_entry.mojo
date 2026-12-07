@@ -29,8 +29,9 @@ tokenizer/gpu/corpus_gpu.mojo, what `device='gpu'` runs in Python: the same voca
 records only.
 
 MODULE STATE: none (the states are the member store's, tokenizer/tokenizer_member.mojo). Cost: once per call; the
-corpus work is `corpus_prepare_run`'s (parallel inside the tokenizer bodies, as in Python). A TokenizedCorpus made here
-reads its manifest once more at its construction (Python published the one prepare read): one small file, once.
+corpus work is `corpus_prepare_run`'s (parallel inside the tokenizer bodies, as in Python). The TokenizedCorpus made
+here keeps the manifest prepare read (no second read; lane lm1b) and, for a cached corpus, the token file's digest it
+checked once, which batches() takes instead of hashing the file again (Python's N174).
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
