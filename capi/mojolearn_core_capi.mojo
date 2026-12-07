@@ -916,9 +916,10 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD,"
             + " SCORE_SAMPLES, FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
             + " keywords, is mojolearn_member_fit) or NAMES (64: get_feature_names_out, its names in a RESULT)")
-    if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0:
+    if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0 and not (n_dst > 0 and (flags & CAPI_QUERY_MASK) > 0):
         return _arguments("mojolearn_member_call_named: a FIT through this call answers its outputs in a RESULT "
-            + "(result must not be NULL) or takes the fit's keyword arrays (n_arrays > 0)")
+            + "(result must not be NULL), takes the fit's keyword arrays (n_arrays > 0), or writes a fit_output's "
+            + "outputs into its dsts (flags the fit_output, n_dst 1 or 2)")
     if state == 0:
         return _arguments("mojolearn_member_call_named: state is 0 (make one with mojolearn_estimator_new_named)")
     # interface version 13 (lane wire-core; contract A3.1): the ARRAY BLOCK is read by a method that declares one, and
@@ -1045,6 +1046,24 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             _ = len(fit_held.eval_groups)
             _ = len(fit_held.eval_y)
             _ = len(fit_held.pairs_weight)
+            _ = len(block.ptrs)
+            return CAPI_OK
+        if op == MEMBER_OP_FIT and query > 0 and n_dst > 0 and not admit and not entry[].record.returns_result(
+                MEMBER_OP_FIT, query):
+            # lane lack-b2 W4 (lane wire-core2): a fit_output written into the caller's dsts (PLS fit_transform's
+            # x_scores, and with n_dst 2 its y_scores: core/member_host_door.mojo `_fit_second_pair`), as
+            # mojolearn_member_fit's fit_output with its keywords; what the fit changed is kept as that call keeps it
+            call.fit_output = query
+            call.dst = first
+            if n_dst == 2:
+                call.dsts = dsts
+                call.dst_count = 2
+                call.dst_ranks = dst_ranks
+                call.dst_shapes = dst_shapes
+                call.dst_dtypes = dst_dtypes
+            if entry[].record.y_labels and call.y.given():
+                call.classes = MEMBER_CLASSES_LABELS
+            member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
             _ = len(block.ptrs)
             return CAPI_OK
         if op == MEMBER_OP_FIT:

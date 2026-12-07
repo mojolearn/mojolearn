@@ -194,6 +194,8 @@ from core.member_schema_cache import schema_estimator_ref, schema_method_view_re
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
+# lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
+from sequence.sequence_state_dict import sequence_state_dict, sequence_load_state_dict
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
@@ -1102,6 +1104,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var early_at = at.copy()
         early_at.n_samples_fit = at.n_samples
         schema_check_given(e, named_read, SCHEMA_STAGE_CALL, True, early_at)
+    if call.dst_count == 2 and call.fit_output != 0:
+        # lane lack-b2 W4 (lane wire-core2): a fit_transform with TWO outputs (PLS: x_scores into dst, y_scores into
+        # the second, through mojolearn_member_call_named op FIT with n_dst 2): the second is written by the member
+        # into `call.weights` under MEMBER_PAIRED (`second_in_weights`, as PLS transform's), float32 row-major dense
+        # (the caller's own words: refused otherwise, no conversion buffer). One compare for every other fit
+        _fit_second_pair(e, call)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
@@ -1483,6 +1491,32 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     _ = len(codes)
 
 
+def _fit_second_pair(e: SchemaEstimator, mut call: MemberCall) raises:
+    """A two-output fit_transform's SECOND dst (lane lack-b2 W4): the fit method of `call.fit_output` must say
+    `second_in_weights`; dst 1 of `call.dsts` (its data, rank, shape, dtype words) becomes `call.weights` under
+    MEMBER_PAIRED. Float32 row-major only (no conversion buffer: the member writes it in place). Once per such fit."""
+    var m = -1
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per two-output fit)
+        if e.methods[i].op == MEMBER_OP_FIT and e.methods[i].fit_output == call.fit_output:
+            m = i
+            break
+    if m < 0 or not e.methods[m].second_in_weights:
+        raise Error("TypeError: mojolearn core: " + e.name + "'s fit with fit_output " + String(call.fit_output)
+            + " writes one output (n_dst 1)")
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dsts)[1]
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_ranks)[1])
+    var dtype = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.dst_dtypes)[1])
+    var shape_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call.dst_shapes)[1] if call.dst_shapes != 0 else 0
+    if data == 0 or dtype != MEMBER_F32 or rank < 1 or rank > 2 or shape_at == 0:
+        raise Error("TypeError: mojolearn core: " + e.name + "." + e.methods[m].name + "'s second output is a float32 "
+            + "row-major matrix (MOJOLEARN_DTYPE_F32, rank 1 or 2)")
+    var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
+    var rows = Int(shape[0])
+    var cols = Int(shape[1]) if rank == 2 else 1
+    call.weights = MemberMatrix(data, rows, cols, MEMBER_F32)
+    call.flags |= MEMBER_PAIRED
+
+
 def _second_open(second: MemberMatrix, dtype: Int, mut held: List[UInt32]) raises -> MemberMatrix:
     """The member's view of the caller's SECOND output (spec 2.6; lane R1 READER-3): written by the member in the
     schema's `dtype` (its out_dtypes[1]); the caller's own view when it asks that dtype row-major (no copy), else a
@@ -1537,6 +1571,16 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # an ADMIT method (C59; interface version 13, lane wire-core): one compare (`admit_all`) or one length test for
         # every other state
         member_host_admit_call(plan, record, operation, call, keys, values, result)
+        return
+    if plan.family == MEMBER_FAMILY_SEQUENCE and operation == MEMBER_OP_PREDICT and (query == 3 or query == 4):
+        # lane lack-b2 W6 (lane wire-core2): the recurrent estimators' state_dict (query 3: the named arrays of params_
+        # as RESULT fields) and load_state_dict (query 4: the keywords are the layout's names, read by its own body, no
+        # method view) answered in core (sequence/sequence_state_dict.mojo). One family compare for every other call
+        _pending_refuse(record, operation, query)
+        if query == 3:
+            sequence_state_dict(plan, record, call.state, result)
+        else:
+            sequence_load_state_dict(plan, record, call.state, keys, values)
         return
     var wants_result = len(record.result_ops) > 0 and record.returns_result(operation, query)
     # a method with keyword params called with none still packs their DEFAULT option words and checks their required
@@ -2676,7 +2720,21 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
         _aux_view(aux, aux_parts, e.role, e.aux_eval_x, call)
     _ = member_call(plan.member, MEMBER_OP_NEW, call)
     _ = len(words)  # the words are read by NEW through the address above: keep them alive past it
-    var record = _made_record(index, e, keys, values, plan, call.state, words, packed)
+    var record: MemberSchemaRecord
+    if e.constructs >= 0:
+        # C56, A NAMED CONSTRUCTOR (lane wire-core2: nn2a W5 UNet / LanguageModel / Sequential.from_checkpoint,
+        # lack-b3 W-NM NonlinearMixedEffects.from_nmtran): its own params were read and packed above (its hook wrote
+        # the NEW words the member reads); the state IS the constructed class's (same family and kind, GEN checks):
+        # its record is that class's as a construction with no values builds it (`member_host_adopt`'s form), so its
+        # methods, attributes and name ("Sequential") resolve through the constructed entry; the packed words are kept.
+        # One compare for every other construction
+        ref made_e = schema_estimator_ref(e.constructs)[]
+        var no_keys = List[String]()
+        var no_values = List[SchemaValue]()
+        var made_packed = schema_words_staged_on(made_e, no_keys, no_values)
+        record = _made_record(e.constructs, made_e, no_keys, no_values, plan, call.state, words, made_packed)
+    else:
+        record = _made_record(index, e, keys, values, plan, call.state, words, packed)
     swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy
     swap(record.aux_parts, aux_parts)
     return MemberNamed(plan^, call.state, record^)
