@@ -88,7 +88,7 @@
         {"name": "df", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The degrees of freedom, (metrics,)."},
         {"name": "mse", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The residual mean square, (metrics,)."},
         {"name": "cv", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The intra-subject coefficient of variation, (metrics,)."},
-        {"name": "bioequivalent", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "doc": "1 when the confidence interval lies within (theta1, theta2), uint8 as Python's, (metrics,)."}
+        {"name": "bioequivalent", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "text": "uint8", "doc": "1 when the confidence interval lies within (theta1, theta2), uint8 as Python's, (metrics,)."}
       ],
       "conformance": {"refusal": {"param": "design", "kind": "None", "value": null, "text": "TypeError: bioequivalence: design must be a string"}}
     },
@@ -121,7 +121,7 @@
         {"name": "status", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "0 converged, 1 stationary, 2 max_it, 3 too few observations, 4 failed, (curves,)."},
         {"name": "n_iter", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Iterations, (curves,)."},
         {"name": "df", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Residual degrees of freedom, (curves,)."},
-        {"name": "converged", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "doc": "1 for status 0 or 1, uint8 as Python's, (curves,)."},
+        {"name": "converged", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "text": "uint8", "doc": "1 for status 0 or 1, uint8 as Python's, (curves,)."},
         {"name": "curveid", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The identifier of each curve, (curves,)."}
       ],
       "conformance": {"refusal": {"param": "fct", "kind": "int", "value": 4, "text": "TypeError: drm: fct must be a string"}}
