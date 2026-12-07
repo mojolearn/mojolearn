@@ -10,8 +10,11 @@ core/member_route_rows_p3nlme.mojo; the wiring lane adds the dispatch lines: RES
                                                          (transformer/causal_member.mojo `lm_causal_member_v2`),
                                                          `plan.route` the library's mode and vendor words
 
-The member's served kinds (the safetensors readers, HFConfig, TensorInfo) are host work by nature (file headers, one
-tensor's bytes, a JSON document): the same entry on every column, as the Python door runs them on every installation.
+The member's readers and records (the safetensors readers, HFConfig, TensorInfo, ModelPlan) are host work by nature
+(file headers, one tensor's bytes, a JSON document): the same entry on every column, as the Python door runs them on
+every installation. Its models (CausalLM, its states and streams; lane lm3b) and models.Tokenizer run the column's own
+images, chosen at compile time inside the member (MEMBER_ROUTE_COLUMN_HOST: transformer/causal_lm_core.mojo,
+transformer/hf_tokenizer_core.mojo), so the row is the same on every column.
 Both modes: nothing here depends on the numeric mode (an identical library answers `fast` with the same reads: the one
 mode rule of core/member_route_rule.mojo).
 

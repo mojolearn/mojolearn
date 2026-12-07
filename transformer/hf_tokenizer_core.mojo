@@ -1,0 +1,678 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""`models.Tokenizer` IN CORE (lane lm3b, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7): the Hugging Face
+byte-level BPE tokenizer (bindings/mojolearn/models/tokenizer.py) with its tokenizer.json reading, its template and its
+NFC normalization in Mojo, over the core BPE bodies the Python door already calls (tokenizer/vocab.mojo
+`VocabTokenizer`, tokenizer/impl/tokenizer_host_shell_impl.mojo).
+
+WHAT THE DOOR DOES AND WHERE IT IS HERE (bindings/tokenizer_public_native_door.mojo):
+
+  door                                         core (this file)
+  `vocab_pretrained_public_binding` :1896      `hf_tok_from_pretrained`: the directory / file rule, its refusals
+  `vocab_json_public_binding` :1777            `hf_tok_from_json`: the model / decoder / normalizer / pre_tokenizer /
+                                               added_tokens / post_processor / tokenizer_config reading, in the door's
+                                               order and words, over the core's JSON document
+  `_vocab_config_pattern` :1731                `_config_pattern` (the spellings: the core's generated pattern table,
+                                               core/import_formats_table.mojo, the rows Python's PATTERNS holds)
+  `_table_from_spelled` :1256                  `_table_from_spelled` (SpelledVocab / SpelledMerges filled from JSON)
+  `_vocab_settle` :1398, `_vocab_finish` :1463 `_settle`, `_finish`
+  `_vocab_init` :1486                          `hf_tok_from_tokens` (the constructor over token and merge bytes)
+  `_vocab_encode` :1522 (unicodedata NFC)      `hf_tok_encode` (tokenizer/impl/unicode_nfc.mojo: the core's NFC over
+                                               tables generated from the pinned unicodedata)
+  `_vocab_decode` :1632, `_vocab_pretokenize`  `hf_tok_decode`, `hf_tok_pretokenize`
+  `tokenizer_vocab_fingerprint` :1692          `hf_tok_fingerprint`
+  device='gpu' (`_vocab_gpu_load`, encode /    a GPU library's tables uploaded once (tokenizer/gpu/vocab_gpu.mojo), its
+  decode on the device)                        encode and decode on the device; the CPU library the host bodies
+
+Typed Mojo, no module state. Cost (AGENTS.md "Care"): the tokenizer.json is read and parsed once per load, the tables
+built once; per encode one copy of the text (the door's `_bytes` copies it too), NFC only when the file names it and
+the text is not ASCII, one host or device call; per decode one pass. Serial by nature: one file, one text per call.
+"""
+from std.memory import alloc
+from std.os.path import isdir, isfile
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.native_json_value import (
+    JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
+    json_parse, json_member, json_count, json_item, json_number_int,
+)
+from core.import_formats_table import import_tokenizer_spelling_row, import_tokenizer_pattern
+from tokenizer.encoding import string_bytes
+from tokenizer.impl.byte_unicode import codepoint_to_byte
+from tokenizer.impl.unicode_class import builtin_unicode_classes, UNICODE_VERSION_PINNED
+from tokenizer.impl.unicode_nfc import NfcTables, nfc_tables, nfc_is_ascii, nfc_normalize
+from tokenizer.impl.vocab_build import MergeCheck, check_loose, table_from_tokens, unspell_error
+from tokenizer.impl.tokenizer_host_shell_impl import (
+    SpelledVocab, SpelledMerges, SPELLED_OK, SPELLED_BAD_ID, SPELLED_NOT_STR, SPELLED_RAISED, SPELLED_NOT_PAIR,
+    SPELLED_NOT_LEVEL, spelled_vocab_tokens, spelled_merges_list, vocab_check_pairs, vocab_encode_ids,
+    vocab_decode_ids, vocab_ids_sabotage, vocab_fingerprint_hex, tokenizer_append_bytes,
+)
+from tokenizer.tokenizer_text import py_str_repr, utf8_decode_into, utf8_policy_code, UTF8_POLICY_TEXT
+from tokenizer.tokenizer_member import _json_value_repr
+from tokenizer.vocab import VocabTokenizer
+from tokenizer.gpu.vocab_gpu import vocab_gpu_load, vocab_gpu_free, vocab_gpu_encode, vocab_gpu_decode
+
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+
+
+struct HfTokenizer(Movable):
+    """One models.Tokenizer: the BPE tables, its settings (the door's fields), the NFC tables when the file names an NFC
+    normalizer, and a GPU library's device tables."""
+    var tok: VocabTokenizer
+    var pattern: String
+    var pattern_code: Int
+    var nfc: Bool
+    var tables: NfcTables
+    var source: String
+    var added_names: List[String]
+    var added_ids: List[Int]
+    var bos_ids: List[Int]
+    var eos_ids: List[Int]
+    var bos_token_id: Int        # -1: None
+    var eos_token_id: Int
+    var device: String           # as given: "" (None), "cpu", "gpu"
+    var gpu_table: Int
+    var n_ranks: Int
+    var n_vocab: Int
+    var max_bytes: Int
+
+    def __init__(out self, var tok: VocabTokenizer):
+        self.tok = tok^
+        self.pattern = String()
+        self.pattern_code = 0
+        self.nfc = False
+        self.tables = NfcTables()
+        self.source = String()
+        self.added_names = List[String]()
+        self.added_ids = List[Int]()
+        self.bos_ids = List[Int]()
+        self.eos_ids = List[Int]()
+        self.bos_token_id = -1
+        self.eos_token_id = -1
+        self.device = String()
+        self.gpu_table = 0
+        self.n_ranks = 0
+        self.n_vocab = 0
+        self.max_bytes = 0
+
+
+def hf_tok_release(mut t: HfTokenizer):
+    """A GPU library's device tables freed (the tokenizer's free; best effort)."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if t.gpu_table != 0:
+            try:
+                vocab_gpu_free(t.gpu_table)
+            except:
+                pass
+            t.gpu_table = 0
+
+
+struct HfTokSettings(Copyable, Movable):
+    """The constructor's eight options (`_vocab_settle`'s `options` tuple)."""
+    var pattern: String
+    var added_names: List[String]
+    var added_ids: List[Int]
+    var normalizer: String       # "" None, else its text
+    var bos_ids: List[Int]
+    var eos_ids: List[Int]
+    var ignore_merges: Bool
+    var source: String
+    var device: String
+
+    def __init__(out self):
+        self.pattern = String()
+        self.added_names = List[String]()
+        self.added_ids = List[Int]()
+        self.normalizer = String()
+        self.bos_ids = List[Int]()
+        self.eos_ids = List[Int]()
+        self.ignore_merges = False
+        self.source = String("<tokens>")
+        self.device = String()
+
+
+def hf_tok_device(device: String) raises:
+    """`device=` (the door's `_vocab_device`): None, 'cpu' or 'gpu'; a device another library serves refused naming
+    it (one library per column)."""
+    if device != "" and device != "cpu" and device != "gpu":
+        raise Error("ValueError: device must be 'gpu', 'cpu' or None, got '" + device + "'")
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if device == "gpu":
+            raise Error("ValueError: mojolearn core C API: device='gpu' is served by a GPU library; this library is the "
+                        + "CPU column")
+    else:
+        if device == "cpu":
+            raise Error("ValueError: mojolearn core C API: device='cpu' is served by the CPU library; this library is "
+                        + "a GPU column")
+
+
+def _pattern_code(name: String) raises -> Int:
+    """`_vocab_pattern` :1387."""
+    if name == "gpt2":
+        return 0
+    if name == "llama3":
+        return 1
+    if name == "qwen2":
+        return 2
+    raise Error("ValueError: tokenizer unknown pattern " + name)
+
+
+def _settle(s: HfTokSettings) raises:
+    """`_vocab_settle` :1398-1435: the device first, the pattern, the normalizer, the added tokens."""
+    hf_tok_device(s.device)
+    _ = _pattern_code(s.pattern)
+    if s.normalizer != "" and s.normalizer != "NFC":
+        raise Error("ValueError: tokenizer normalizer must be null or NFC")
+    var seen = Dict[Int, Bool]()
+    for k in range(len(s.added_names)):  # small-loop(the added tokens: configuration entries)
+        if s.added_names[k].byte_length() == 0 or s.added_ids[k] < 0:
+            raise Error("ValueError: added token requires nonempty str and nonnegative int")
+        if s.added_ids[k] in seen:
+            raise Error("ValueError: added tokens share an id")
+        seen[s.added_ids[k]] = True
+
+
+def _finish(var tok: VocabTokenizer, s: HfTokSettings) raises -> HfTokenizer:
+    """`_vocab_finish` :1463-1483: the added tokens set, the counts, a GPU library's tables uploaded once."""
+    var arena = List[UInt8]()
+    var lengths = List[Int]()
+    for k in range(len(s.added_names)):  # small-loop(the added tokens)
+        var b = string_bytes(s.added_names[k])
+        lengths.append(len(b))
+        tokenizer_append_bytes(arena, b)
+    tok.set_specials(arena, lengths, s.added_ids)
+    var t = HfTokenizer(tok^)
+    t.pattern = s.pattern
+    t.pattern_code = _pattern_code(s.pattern)
+    t.nfc = s.normalizer == "NFC"
+    if t.nfc:
+        t.tables = nfc_tables()
+    t.source = s.source
+    t.added_names = s.added_names.copy()
+    t.added_ids = s.added_ids.copy()
+    t.bos_ids = s.bos_ids.copy()
+    t.eos_ids = s.eos_ids.copy()
+    t.device = s.device
+    t.n_ranks = t.tok.n_ranks()
+    t.n_vocab = t.tok.n_vocab()
+    t.max_bytes = t.tok.max_token_bytes()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # device None on a GPU library, or 'gpu': the tables uploaded ONCE (`_vocab_gpu_load`'s words)
+        ref ranks = t.tok.ranks
+        var a: List[Int] = [
+            Int(ranks.arena.unsafe_ptr()), Int(ranks.offset.unsafe_ptr()), Int(ranks.length.unsafe_ptr()),
+            Int(ranks.buckets.unsafe_ptr()), Int(t.tok.sp_arena.unsafe_ptr()), Int(t.tok.sp_offset.unsafe_ptr()),
+            Int(t.tok.sp_length.unsafe_ptr()), Int(t.tok.sp_id.unsafe_ptr()), Int(t.tok.added_of.unsafe_ptr()),
+        ]
+        var p: List[Int] = [
+            len(ranks.arena), len(ranks.offset), len(ranks.buckets), ranks.mask, len(t.tok.sp_arena),
+            len(t.tok.sp_id), len(t.tok.added_of), t.tok.pattern,
+        ]
+        t.gpu_table = vocab_gpu_load(_IntP(unsafe_from_address=Int(a.unsafe_ptr())),
+                                     _IntP(unsafe_from_address=Int(p.unsafe_ptr())))
+        if t.gpu_table == 0:
+            raise Error("RuntimeError: tokenizer (gpu): the device table was not created")
+        _ = len(a)
+        _ = len(p)
+    return t^
+
+
+def hf_tok_from_tokens(arena: List[UInt8], lengths: List[Int], lefts: List[List[UInt8]], rights: List[List[UInt8]],
+                       s: HfTokSettings) raises -> HfTokenizer:
+    """`Tokenizer(tokens, merges, *, pattern, ...)` (`_vocab_init` :1486-1507): the rank-ordered token bytes, the
+    merge pairs checked in order, the loose-token rule, then the settings."""
+    _settle(s)
+    var table = table_from_tokens(arena, lengths)
+    var checks = MergeCheck(len(lengths))
+    vocab_check_pairs(table, lefts, rights, checks)
+    check_loose(table, checks, s.ignore_merges)
+    var tok = VocabTokenizer(table^, builtin_unicode_classes(), _pattern_code(s.pattern))
+    return _finish(tok^, s)
+
+
+# ---------------------------------------------------------------- tokenizer.json
+
+
+def _kind_text(doc: JsonDoc, node: Int) -> String:
+    """Python's `String(py_get(d, "type"))`: the text, "None" when absent or null."""
+    if node < 0 or doc.kind[node] == JSON_NULL:
+        return String("None")
+    if doc.kind[node] == JSON_STRING:
+        return doc.text[node].copy()
+    return doc.text[node].copy()
+
+
+def _get(doc: JsonDoc, obj: Int, key: String) -> Int:
+    if obj < 0 or doc.kind[obj] != JSON_OBJECT:
+        return -1
+    return json_member(doc, obj, key)
+
+
+def _truthy(doc: JsonDoc, node: Int) -> Bool:
+    """Python truth of a json.loads value."""
+    if node < 0:
+        return False
+    var k = doc.kind[node]
+    if k == JSON_NULL or k == JSON_FALSE:
+        return False
+    if k == JSON_TRUE:
+        return True
+    if k == JSON_NUMBER:
+        var t = doc.text[node]
+        return t != "0" and t != "0.0" and t != "-0" and t != "-0.0"
+    if k == JSON_STRING:
+        return doc.text[node].byte_length() > 0
+    return json_count(doc, node) > 0
+
+
+def _config_pattern(doc: JsonDoc, pre: Int) raises -> String:
+    """`_vocab_config_pattern` :1731-1774: the pre_tokenizer's cut by name (the spellings of the core's table)."""
+    if pre < 0 or doc.kind[pre] == JSON_NULL:
+        raise Error("tokenizer: pre_tokenizer is null; byte-level BPE requires a cut")
+    var kind = _kind_text(doc, _get(doc, pre, "type"))
+    if kind == "ByteLevel":
+        var use = _get(doc, pre, "use_regex")
+        if use < 0 or _truthy(doc, use):
+            return String("gpt2")
+        raise Error("tokenizer: ByteLevel use_regex false is not a known cut")
+    if kind == "Metaspace":
+        raise Error("tokenizer: pre_tokenizer Metaspace is a SentencePiece family")
+    if kind != "Sequence":
+        raise Error("tokenizer: pre_tokenizer type " + kind + " is not a known cut")
+    var found = String()
+    var steps = _get(doc, pre, "pretokenizers")
+    var n = json_count(doc, steps) if steps >= 0 else 0
+    for i in range(n):  # driver-loop: over pre_tokenizer steps: configuration structure
+        var step = json_item(doc, steps, i)
+        var t = _kind_text(doc, _get(doc, step, "type"))
+        if t == "Split":
+            var pat = _get(doc, step, "pattern")
+            var regex = _get(doc, pat, "Regex")
+            if pat < 0 or doc.kind[pat] != JSON_OBJECT or regex < 0 or doc.kind[regex] == JSON_NULL:
+                raise Error("tokenizer: Split pattern requires a Regex")
+            var behavior = _get(doc, step, "behavior")
+            if (behavior >= 0 and doc.kind[behavior] != JSON_NULL and _kind_text(doc, behavior) != "Isolated") or _truthy(doc, _get(doc, step, "invert")):
+                raise Error("tokenizer: Split requires Isolated behavior without invert")
+            var row = import_tokenizer_spelling_row(doc.text[regex]) if doc.kind[regex] == JSON_STRING else -1
+            if row < 0:
+                raise Error("tokenizer: pre_tokenizer regex " + doc.text[regex] + " is not one of the known patterns; refused by name")
+            var name = import_tokenizer_pattern(row)
+            if found.byte_length() > 0 and found != name:
+                raise Error("tokenizer: two Split steps with different patterns")
+            found = name
+        elif t == "ByteLevel":
+            if _truthy(doc, _get(doc, step, "use_regex")):
+                if found.byte_length() > 0 and found != "gpt2":
+                    raise Error("tokenizer: Split followed by ByteLevel use_regex true cuts twice")
+                found = String("gpt2")
+        elif t == "Metaspace":
+            raise Error("tokenizer: pre_tokenizer Metaspace is a SentencePiece family")
+        else:
+            raise Error("tokenizer: pre_tokenizer step " + t + " is not a known cut")
+    if found.byte_length() == 0:
+        raise Error("tokenizer: pre_tokenizer Sequence names no cut")
+    return found^
+
+
+def _table_from_spelled(doc: JsonDoc, vocab: Int, skip: List[String], merges: Int, ignore_merges: Bool) raises -> VocabTokenizer:
+    """`_table_from_spelled` :1256-1363 over the JSON: `{spelling: id}` (the added tokens' spellings skipped, as the
+    door pops them from its copy) and the merge list (`"a b"` strings or `[a, b]` pairs); every check in core
+    (impl/vocab_build.mojo, tokenizer_host_shell_impl.mojo), a refusal naming the item's Python repr."""
+    var names = List[String]()
+    var nodes = List[Int]()
+    for k in range(json_count(doc, vocab)):  # driver-loop: over vocabulary entries (the model definition, read once)
+        ref key = doc.names[vocab][k]
+        var skipped = False
+        for ref s in skip:  # small-loop(the added tokens' contents)
+            if s == key:
+                skipped = True
+                break
+        if not skipped:
+            names.append(key.copy())
+            nodes.append(json_item(doc, vocab, k))
+    var n = len(names)
+    var inv = codepoint_to_byte()
+    var sv = SpelledVocab(n)
+    for k in range(n):  # driver-loop: over vocabulary entries (the model definition, read once)
+        var val = nodes[k]
+        var is_int = doc.kind[val] == JSON_NUMBER
+        var id = -1
+        if is_int:
+            try:
+                id = json_number_int(doc, val)
+            except:
+                is_int = False
+        sv.id_is_int.append(is_int)
+        sv.ids.append(id)
+        sv.key_kind.append(0)
+        sv.keys.append(string_bytes(names[k]))
+    var arena = List[UInt8]()
+    var lengths = List[Int](capacity=n)
+    var vf = spelled_vocab_tokens(sv, inv, arena, lengths)
+    if vf.code != SPELLED_OK:
+        var key = py_str_repr(names[vf.k])
+        if vf.code == SPELLED_BAD_ID:
+            raise Error("ValueError: id " + _json_value_repr(doc, nodes[vf.k]) + " of " + key
+                        + " is not a unique id in [0, " + String(n) + ")")
+        raise Error(unspell_error("spelling " + key, vf.bad))
+    var table = table_from_tokens(arena, lengths)
+    var chk = MergeCheck(n)
+    var m = json_count(doc, merges) if merges >= 0 else 0
+    var sm = SpelledMerges(m)
+    for k in range(m):  # driver-loop: over merge entries (the model definition, read once)
+        var item = json_item(doc, merges, k)
+        var kind = 2
+        if doc.kind[item] == JSON_STRING:
+            kind = 0
+        elif doc.kind[item] == JSON_ARRAY and json_count(doc, item) == 2:
+            kind = 1
+        sm.kind.append(kind)
+        sm.str_kind.append(0)
+        sm.text.append(string_bytes(doc.text[item]) if kind == 0 else List[UInt8]())
+        for p in range(2):  # small-loop(the pair's two parts)
+            var pk = 0
+            var pb = List[UInt8]()
+            if kind == 1:
+                var part = json_item(doc, item, p)
+                if doc.kind[part] == JSON_STRING:
+                    pb = string_bytes(doc.text[part])
+                else:
+                    pk = 1
+            sm.part_kind.append(pk)
+            sm.parts.append(pb^)
+    var mf = spelled_merges_list(table, sm, inv, chk)
+    if mf.code != SPELLED_OK:
+        var item = json_item(doc, merges, mf.k)
+        var label = "merge " + String(mf.k)
+        if mf.code == SPELLED_NOT_PAIR:
+            raise Error("ValueError: " + label + " " + _json_value_repr(doc, item) + " is not a pair")
+        if mf.code == SPELLED_NOT_LEVEL:
+            raise Error("ValueError: " + label + " names " + _json_value_repr(doc, item) + ", not a byte-level spelling")
+        var part = json_item(doc, item, mf.part)
+        if mf.code == SPELLED_NOT_STR:
+            raise Error("ValueError: " + label + " names " + _json_value_repr(doc, part) + " is not a string")
+        raise Error(unspell_error(label + " names " + _json_value_repr(doc, part), mf.bad))
+    check_loose(table, chk, ignore_merges)
+    return VocabTokenizer(table^, builtin_unicode_classes(), 0)
+
+
+def _read_json(path: String, mut doc: JsonDoc) raises -> Int:
+    var data = List[UInt8]()
+    with open(path, "r") as fh:
+        data = fh.read_bytes()
+    return json_parse(doc, data)
+
+
+def hf_tok_from_json(doc: JsonDoc, root: Int, path: String, cfg_doc: JsonDoc, cfg: Int, device: String) raises -> HfTokenizer:
+    """`vocab_json_public_binding` :1777-1893 (module note)."""
+    hf_tok_device(device)
+    if root < 0 or doc.kind[root] != JSON_OBJECT:
+        raise Error("tokenizer: not a JSON object")
+    var model = _get(doc, root, "model")
+    if _kind_text(doc, _get(doc, model, "type")) != "BPE":
+        raise Error("tokenizer: model.type must be BPE; SentencePiece Unigram is unsupported")
+    if _truthy(doc, _get(doc, model, "byte_fallback")):
+        raise Error("tokenizer: model.byte_fallback identifies SentencePiece-style BPE")
+    if _truthy(doc, _get(doc, model, "continuing_subword_prefix")) or _truthy(doc, _get(doc, model, "end_of_word_suffix")):
+        raise Error("tokenizer: continuing_subword_prefix / end_of_word_suffix is not byte-level BPE")
+    var dec = _get(doc, root, "decoder")
+    if dec >= 0 and doc.kind[dec] != JSON_NULL and _kind_text(doc, _get(doc, dec, "type")) != "ByteLevel":
+        raise Error("tokenizer: decoder must be ByteLevel")
+    var s = HfTokSettings()
+    var norm = _get(doc, root, "normalizer")
+    if norm >= 0 and doc.kind[norm] != JSON_NULL:
+        var kind = _kind_text(doc, _get(doc, norm, "type"))
+        if kind == "NFC":
+            s.normalizer = String("NFC")
+        elif kind == "Sequence":
+            var steps = _get(doc, norm, "normalizers")
+            var count = json_count(doc, steps) if steps >= 0 else 0
+            if count == 0:
+                raise Error("tokenizer: empty normalizer Sequence")
+            for i in range(count):  # small-loop(normalizer steps: configuration structure)
+                if _kind_text(doc, _get(doc, json_item(doc, steps, i), "type")) != "NFC":
+                    raise Error("tokenizer: normalizer must be null or NFC")
+            s.normalizer = String("NFC")
+        else:
+            raise Error("tokenizer: normalizer '" + kind + "' must be null or NFC")
+    s.pattern = _config_pattern(doc, _get(doc, root, "pre_tokenizer"))
+    var entries = _get(doc, root, "added_tokens")
+    if entries >= 0 and doc.kind[entries] != JSON_NULL:
+        for i in range(json_count(doc, entries)):  # small-loop(added_tokens: configuration entries, not input data)
+            var e = json_item(doc, entries, i)
+            var content = _get(doc, e, "content")
+            var id = _get(doc, e, "id")
+            if content < 0 or doc.kind[content] != JSON_STRING or id < 0 or doc.kind[id] != JSON_NUMBER:
+                raise Error("tokenizer: added token lacks string content or int id")
+            var value = json_number_int(doc, id)
+            var at = -1
+            for k in range(len(s.added_names)):  # small-loop(the added tokens so far: a dict's overwrite keeps order)
+                if s.added_names[k] == doc.text[content]:
+                    at = k
+            if at >= 0:
+                s.added_ids[at] = value
+            else:
+                s.added_names.append(doc.text[content].copy())
+                s.added_ids.append(value)
+    var vocab = _get(doc, model, "vocab")
+    if vocab < 0 or doc.kind[vocab] != JSON_OBJECT:
+        raise Error("tokenizer: model.vocab is not an object")
+    var merges = _get(doc, model, "merges")
+    if merges >= 0 and doc.kind[merges] == JSON_NULL:
+        merges = -1
+    if merges >= 0 and doc.kind[merges] != JSON_ARRAY:
+        raise Error("tokenizer: model.merges is not a list")
+    var post = _get(doc, root, "post_processor")
+    if post >= 0 and doc.kind[post] != JSON_NULL:
+        var kind = _kind_text(doc, _get(doc, post, "type"))
+        if kind == "TemplateProcessing":
+            var single = _get(doc, post, "single")
+            var specials = _get(doc, post, "special_tokens")
+            var seen = False
+            for i in range(json_count(doc, single) if single >= 0 else 0):  # driver-loop: over post_processor template items
+                var item = json_item(doc, single, i)
+                if _get(doc, item, "Sequence") >= 0:
+                    seen = True
+                elif _get(doc, item, "SpecialToken") >= 0:
+                    var name = _get(doc, _get(doc, item, "SpecialToken"), "id")
+                    var entry = _get(doc, specials, doc.text[name]) if name >= 0 and doc.kind[name] == JSON_STRING else -1
+                    var ids = _get(doc, entry, "ids")
+                    if ids < 0 or doc.kind[ids] == JSON_NULL or json_count(doc, ids) == 0:
+                        raise Error("tokenizer: post_processor special token has no ids")
+                    for j in range(json_count(doc, ids)):  # driver-loop: over special token ids: configuration words
+                        var v = json_number_int(doc, json_item(doc, ids, j))
+                        if seen:
+                            s.eos_ids.append(v)
+                        else:
+                            s.bos_ids.append(v)
+                else:
+                    raise Error("tokenizer: post_processor template must contain Sequence or SpecialToken")
+        elif kind != "ByteLevel":
+            raise Error("tokenizer: post_processor type " + kind + " is not honored")
+    if cfg >= 0 and cfg_doc.kind[cfg] == JSON_OBJECT:
+        var flag = json_member(cfg_doc, cfg, "add_bos_token")
+        if flag >= 0 and cfg_doc.kind[flag] == JSON_FALSE:
+            s.bos_ids.clear()
+        flag = json_member(cfg_doc, cfg, "add_eos_token")
+        if flag >= 0 and cfg_doc.kind[flag] == JSON_FALSE:
+            s.eos_ids.clear()
+    var ig = _get(doc, model, "ignore_merges")
+    if ig >= 0 and doc.kind[ig] != JSON_TRUE and doc.kind[ig] != JSON_FALSE:
+        raise Error("TypeError: ignore_merges must be a bool")
+    s.ignore_merges = ig >= 0 and doc.kind[ig] == JSON_TRUE
+    s.source = path
+    s.device = device
+    # `vocab_spelled_public_binding`: the settings first, then the table
+    _settle(s)
+    var tok = _table_from_spelled(doc, vocab, s.added_names, merges, s.ignore_merges)
+    tok.pattern = _pattern_code(s.pattern)
+    var t = _finish(tok^, s)
+    t.bos_token_id = s.bos_ids[0] if len(s.bos_ids) > 0 else -1
+    t.eos_token_id = s.eos_ids[len(s.eos_ids) - 1] if len(s.eos_ids) > 0 else -1
+    if cfg >= 0 and cfg_doc.kind[cfg] == JSON_OBJECT:
+        for which in range(2):  # small-loop(the two special-token names)
+            var key = String("bos_token") if which == 0 else String("eos_token")
+            var value = json_member(cfg_doc, cfg, key)
+            if value >= 0 and cfg_doc.kind[value] == JSON_OBJECT:
+                value = json_member(cfg_doc, value, "content")
+            if value >= 0 and cfg_doc.kind[value] == JSON_STRING:
+                for k in range(len(t.added_names)):  # small-loop(the added tokens)
+                    if t.added_names[k] == cfg_doc.text[value]:
+                        if which == 0:
+                            t.bos_token_id = t.added_ids[k]
+                        else:
+                            t.eos_token_id = t.added_ids[k]
+    return t^
+
+
+def _strip_slashes(path: String) -> String:
+    var out = path
+    while out.byte_length() > 1 and out.endswith("/"):  # small-loop(the trailing slashes of one path)
+        out = String(out[byte = 0 : out.byte_length() - 1])
+    return out^
+
+
+def hf_tok_from_pretrained(path: String, device: String) raises -> HfTokenizer:
+    """`Tokenizer.from_pretrained(path, *, device)` (`vocab_pretrained_public_binding` :1896-1922)."""
+    hf_tok_device(device)
+    if path.byte_length() == 0:
+        raise Error("ValueError: path must be a non-empty path")
+    var filename = path
+    var directory = String(".")
+    if isdir(path):
+        directory = _strip_slashes(path)
+        filename = directory + "/tokenizer.json"
+        if not isfile(filename):
+            if isfile(directory + "/tokenizer.model"):
+                raise Error("tokenizer: tokenizer.model without tokenizer.json is a SentencePiece family")
+            raise Error("FileNotFoundError: directory holds no tokenizer.json")
+    else:
+        var cut = -1
+        var b = path.as_bytes()
+        for i in range(len(b)):  # small-loop(the bytes of one path)
+            if b[i] == 47:
+                cut = i
+        if cut >= 0:
+            directory = String(path[byte = 0 : cut]) if cut > 0 else String("/")
+    if not isfile(filename):
+        raise Error("FileNotFoundError: tokenizer.json does not exist")
+    var doc = JsonDoc()
+    var root = _read_json(filename, doc)
+    var cfg_doc = JsonDoc()
+    var cfg = -1
+    var config_path = directory + "/tokenizer_config.json"
+    if isfile(config_path):
+        cfg = _read_json(config_path, cfg_doc)
+    return hf_tok_from_json(doc, root, filename, cfg_doc, cfg, device)
+
+
+# ---------------------------------------------------------------- the methods
+
+
+def hf_tok_encode(t: HfTokenizer, data: List[UInt8], is_text: Bool, add_special: Bool, allow: Bool) raises -> List[Int]:
+    """encode(text, *, add_special_tokens, allow_special) / encode_bytes(data, *, allow_special) (`_vocab_encode`
+    :1522-1578): NFC for a text when the file names it, the ids (host or device), the template's ids around them."""
+    var ids: List[Int]
+    if is_text and t.nfc and not nfc_is_ascii(Span(data)):
+        var normalized = nfc_normalize(t.tables, Span(data))
+        ids = _encode_bytes(t, normalized, allow)
+    else:
+        ids = _encode_bytes(t, data, allow)
+    var out = List[Int](capacity=len(ids) + len(t.bos_ids) + len(t.eos_ids))
+    if add_special:
+        out.extend(t.bos_ids.copy())
+    out.extend(ids^)
+    if add_special:
+        out.extend(t.eos_ids.copy())
+    return out^
+
+
+def _encode_bytes(t: HfTokenizer, bytes: List[UInt8], allow: Bool) raises -> List[Int]:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return vocab_encode_ids(t.tok, bytes, allow)
+    else:
+        var n = len(bytes)
+        var ids32 = List[Int32](length=max(n, 1), fill=Int32(0))
+        var count = vocab_gpu_encode(t.gpu_table, Int(bytes.unsafe_ptr()), n, allow, Int(ids32.unsafe_ptr()))
+        if count < 0 or count > n:
+            raise Error("RuntimeError: tokenizer (gpu) returned " + String(count) + " ids for " + String(n) + " bytes")
+        var ids = List[Int](capacity=count)
+        for i in range(count):  # the finished ids widened (the door's PACK step)
+            ids.append(Int(ids32[i]))
+        _ = len(bytes)
+        return vocab_ids_sabotage(ids^)
+
+
+def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
+    """decode_bytes(ids) (`_vocab_decode` / `_vocab_decode_gpu`): an id outside the vocabulary refused by value and
+    position."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return vocab_decode_ids(t.tok, ids)
+    else:
+        var nids = len(ids)
+        var cap = nids * t.max_bytes
+        var out = List[UInt8](length=max(cap, 1), fill=UInt8(0))
+        var total = vocab_gpu_decode(t.gpu_table, Int(ids.unsafe_ptr()), nids, Int(out.unsafe_ptr()), cap)
+        if total < 0:
+            var at = -1 - total
+            if at >= nids:
+                raise Error("RuntimeError: tokenizer (gpu) decode reported position " + String(at))
+            raise Error("ValueError: id " + String(ids[at]) + " at position " + String(at) + " is outside [0, "
+                        + String(t.n_vocab) + ") and no added token")
+        if total > cap:
+            raise Error("RuntimeError: tokenizer (gpu) decoded " + String(total) + " bytes into room for " + String(cap))
+        out.resize(total, UInt8(0))
+        _ = len(ids)
+        return out^
+
+
+def hf_tok_decode(t: HfTokenizer, ids: List[Int], errors: String) raises -> List[UInt8]:
+    """decode(ids, errors='replace'): the bytes decoded as UTF-8 under the error policy (tokenizer/tokenizer_text.mojo,
+    CPython's rules), as UTF-8 text."""
+    var policy = utf8_policy_code(errors)
+    var raw = hf_tok_decode_bytes(t, ids)
+    if policy < 0:
+        raise Error(UTF8_POLICY_TEXT)
+    var out = List[UInt8](capacity=len(raw))
+    utf8_decode_into(Int(raw.unsafe_ptr()), len(raw), policy, out)
+    _ = len(raw)
+    return out^
+
+
+def hf_tok_pretokenize(t: HfTokenizer, data: List[UInt8]) raises -> List[Int]:
+    """pretokenize(data): the pre-token boundaries (the door's `_vocab_pretokenize`; the C form returns the bytes and
+    their m + 1 offsets for the list of bytes Python returns)."""
+    return t.tok.pretokenize(data)
+
+
+def _ids_tuple_text(ids: List[Int]) -> String:
+    """Python's str of a tuple of ints."""
+    var s = String("(")
+    for i in range(len(ids)):  # small-loop(the template's ids)
+        if i > 0:
+            s += ", "
+        s += String(ids[i])
+    if len(ids) == 1:
+        s += ","
+    return s + ")"
+
+
+def hf_tok_fingerprint(t: HfTokenizer) -> String:
+    """`tokenizer_vocab_fingerprint` :1692-1728: the vocabulary's identity stream and the five settings words
+    (pattern, normalizer, the Unicode version (+ the normalizer's: the pinned tables'), bos, eos), each str() and a
+    newline."""
+    var tail = List[UInt8]()
+    var version = String(UNICODE_VERSION_PINNED)
+    if t.nfc:
+        version = version + "/normalizer:" + String(UNICODE_VERSION_PINNED)
+    var words: List[String] = [t.pattern.copy(), String("NFC") if t.nfc else String("None"), version^,
+                               _ids_tuple_text(t.bos_ids), _ids_tuple_text(t.eos_ids)]
+    for i in range(5):  # small-loop(the five fingerprint settings)
+        tokenizer_append_bytes(tail, string_bytes(words[i]))
+        tail.append(10)
+    return vocab_fingerprint_hex(t.tok, tail)
+
+
+def hf_tok_repr(t: HfTokenizer) -> String:
+    """repr(Tokenizer) (the door's "vocab_fact" 'repr', bindings/tokenizer_public_native_door.mojo:2178)."""
+    return ("Tokenizer(pattern=" + py_str_repr(t.pattern) + ", n_ranks=" + String(t.n_ranks) + ", added="
+            + String(len(t.added_names)) + ", source=" + py_str_repr(t.source) + ")")
