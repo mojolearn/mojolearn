@@ -591,6 +591,8 @@ def _x_bytes(call: _CallPtr, what: String) raises -> MemberMatrix:
 def _ids_of(view: MemberMatrix, at: Int, count: Int, mut ids: List[Int]) raises:
     """`count` ids of X from element `at` into `ids` (cleared; capacity kept): the door's `_ids` conversion, once."""
     ids.clear()
+    if count <= 0:
+        return
     var dtype = view.dtype & 255
     if dtype == MEMBER_I32:
         var p = _I32P(unsafe_from_address=_view_address(view, 4))
@@ -618,7 +620,7 @@ def _y_lengths(call: _CallPtr, total: Int, what: String, mut lengths: List[Int64
     var n = y.rows * y.cols
     lengths.clear()
     var dtype = y.dtype & 255
-    var sum = 0
+    var summed = 0
     if dtype == MEMBER_I64:
         var p = _I64P(unsafe_from_address=_view_address(y, 8))
         for k in range(n):  # admission: one word per list item
@@ -632,10 +634,10 @@ def _y_lengths(call: _CallPtr, total: Int, what: String, mut lengths: List[Int64
     for k in range(n):  # admission: the lengths' sum (the bodies check it too)
         if lengths[k] < 0:
             raise Error("ValueError: " + what + ": item " + String(k) + " has a negative length")
-        sum += Int(lengths[k])
-    if sum != total:
+        summed += Int(lengths[k])
+    if summed != total:
         raise Error("ValueError: " + what + ": item lengths must sum to X's " + String(total) + " elements, got "
-            + String(sum))
+            + String(summed))
 
 
 # ---------------------------------------------------------------- BpeTokenizer
@@ -727,22 +729,6 @@ def _integral_token(token: String) -> Bool:
     return True
 
 
-def _universal_newlines(raw: List[UInt8]) -> List[UInt8]:
-    """Python's text-mode read (`open(path, "r")`, universal newlines): \\r\\n and \\r read as \\n."""
-    var out = List[UInt8](capacity=len(raw))
-    var i = 0
-    while i < len(raw):  # serial by nature: one pass over the merge file's bytes, once per load
-        var c = raw[i]
-        if Int(c) == 13:
-            out.append(UInt8(10))
-            if i + 1 < len(raw) and Int(raw[i + 1]) == 10:
-                i += 1
-        else:
-            out.append(c)
-        i += 1
-    return out^
-
-
 def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises -> TokSlot:
     """BpeTokenizer.from_files(encoder_json, vocab_bpe) (`_bpe_files` :1366-1384 and `_table_from_spelled`
     :1256-1363): encoder.json read and parsed, `<|endoftext|>` popped and checked to follow the ranks, every spelling
@@ -796,7 +782,8 @@ def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises
         raise Error(unspell_error("spelling " + key, vf.bad))
     var table = table_from_tokens(arena, lengths)
     var chk = MergeCheck(n)
-    spelled_merges_text(table, _universal_newlines(_read_file(merge_file)), inv, True, chk)
+    # the merge file's bytes as the door reads them (Mojo's `open(path, "r").read()`: no newline translation)
+    spelled_merges_text(table, _read_file(merge_file), inv, True, chk)
     check_loose(table, chk, False)
     return _adopt(_handle_from_table(table^), path + " + " + merge_file)
 
