@@ -209,7 +209,11 @@ classdef Model < handle
             if ~isempty(k)
                 want = s.as_dtypes(k);
             end
-            v = mojolearn_mex('attribute', h, obj.Estimator, name, double(any(strcmp(s.lists, name))), want);
+            % (the manifest's "as": the Python type where the stored dtype differs; -2 BOOL: read as stored, a logical)
+            v = mojolearn_mex('attribute', h, obj.Estimator, name, double(any(strcmp(s.lists, name))), max(want, -1));
+            if want == -2 && isnumeric(v)
+                v = v ~= 0;
+            end
         end
 
         function v = get_params(obj, key)
