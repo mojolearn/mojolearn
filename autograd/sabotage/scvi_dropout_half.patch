@@ -1,0 +1,13 @@
+diff --git a/autograd/scvi_schema.mojo b/autograd/scvi_schema.mojo
+index cdfa31d26a..03d704b517 100644
+--- a/autograd/scvi_schema.mojo
++++ b/autograd/scvi_schema.mojo
+@@ -127,7 +127,7 @@ def scvi_member_config(words: List[Float64], genes: Int, batches: Int, labels: I
+         1 if (bn == 1 or bn == 3) else 0, 1 if (bn == 2 or bn == 3) else 0,
+         1 if (ln == 1 or ln == 3) else 0, 1 if (ln == 2 or ln == 3) else 0,
+     ]
+-    var floats: List[Float64] = [words[SCVI_W_DROPOUT]]
++    var floats: List[Float64] = [words[SCVI_W_DROPOUT] * 0.5]  # SABOTAGE faults-nnscvi-dropout-half (lane nn-scvi, 2026-12-07): the encoder's dropout rate halved (SCVI fit, fit_transform, every query of a fitted model)
+     return (ints^, floats^)
+ 
+ 

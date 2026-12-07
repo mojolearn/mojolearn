@@ -540,6 +540,10 @@ checks/native_tests/sequential_describe_check.mojo	autograd/sabotage/seq_triple_
 # faults-nn2a-layer-norm-weight: sequence/nn_layer_member.mojo:203 nn_layer_norm_new fills the weight with 2 (both columns); LayerNorm (forward, backward, weight)
 # C smoke: capi/tests/smoke_p3nn2a.h nn2a_layer_norm_case does not catch it (row means stay 0, the bias gradient is the rows' sum); the core verify lane of LayerNorm (forward digest) does
 checks/native_tests/sequential_describe_check.mojo	sequence/sabotage/layer_norm_weight.patch
+# ---- nn-scvi (lane nn-scvi, 2026-12-07: SCVI through the C library, autograd/scvi_member.mojo)
+# faults-nnscvi-dropout-half: autograd/scvi_schema.mojo:130 scvi_member_config halves the encoder's dropout rate (both columns); SCVI (fit, fit_transform, every query)
+# C smoke: capi/tests/smoke_p3nnscvi.h checks properties only (two fits agree under the patch too); the core verify lane of SCVI (fit digest on the counts fixture) catches it
+checks/native_tests/scvi_member_check.mojo	autograd/sabotage/scvi_dropout_half.patch
 # ---- misc-b (lane misc-b, 2026-12-07: digest served through C, check and recipe in core)
 # faults-misc-b-digest-rank: core/runtime_fn_entry.mojo:209 runtime_digest_array hashes a (n,) array as (n, 1) (both columns); digest
 # C smoke: function_conformance_misc_b.json digest cases succeed either way (no stored digest); the native check catches it
