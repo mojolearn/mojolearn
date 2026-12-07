@@ -1,0 +1,13 @@
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -2409,8 +2409,8 @@
+                 raise Error("generation: checkpoint state array shape or dtype differs")
+             var count = len(s.state.layers[i].pieces[k])
+             if count > 0:
+                 unsafe_memcpy(dest=s.state.layers[i].pieces[k].unsafe_ptr(),
+-                              src=_F32P(unsafe_from_address=given.address), count=count)
++                              src=_F32P(unsafe_from_address=given.address + 4), count=count - 1)  # SABOTAGE faults-lm3c-resume-shift (lane lm3c, 2026-12-07): a resumed stream takes each layer state array one element late
+         if m.kind == NNB_TRANSFORMER:
+             if f.integer(at + "cached_tokens") != position:
+                 raise Error("generation: checkpoint layer cache position differs")

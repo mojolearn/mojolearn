@@ -615,6 +615,21 @@ checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/lm3b_read_cou
 # faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:275 a mark blocked by one of its own class composes (both
 # columns); models.Tokenizer.encode with an NFC normalizer. Caught by unicode_nfc_check case 7 ('a' U+0301 U+0301).
 checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/lm3b_nfc_blocked.patch
+# ---- lm3c (lane lm3c, 2026-12-07: CausalLMState from named arrays, the stream checkpoint in the Python form, the
+# per-part numeric_profile dict)
+# faults-lm3c-named-state-shift: transformer/causal_lm_core.mojo:1148 `causal_core_state_from_named` takes each layer
+# array one element late (both columns); CausalLMState(batch_size, max_tokens, layers, owner). Caught by
+# causal_lm_core_check case 6 (the constructed state steps as the state whose arrays it took).
+checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/lm3c_named_state_shift.patch
+# faults-lm3c-resume-shift: transformer/causal_lm_core.mojo:2413 `causal_stream_resume` takes each layer state array one
+# element late (both columns); CausalLM.resume_generation. Caught by causal_lm_core_check case 4 (a resumed stream
+# reads the uninterrupted stream's ids). C smoke: smoke_p3lm3c.h's resumed read against generate.
+checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/lm3c_resume_shift.patch
+# faults-lm3c-profile-override: core/numeric_profile_spec.mojo:168 an 'fp32_v1' part override leaves the part on
+# fixed15_v1 (both columns; CausalLM / CausalLM.load / TransformerBlock numeric_profile dicts, and the Python door's
+# mask, one body). Caught by causal_lm_core_check case 7 (the mask of {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'}
+# and the model's head without planes).
+checks/native_tests/causal_lm_core_check.mojo	core/sabotage/lm3c_profile_override.patch
 # ---- nn2b (lane NN2b OPTIM-FN, 2026-12-07: the training functions through the C function call, training/fn_entry_nn2b.mojo)
 # faults-nn2b-rms-forward-mean: training/host/samba_ops_oracle.mojo:221 host_samba_rms_norm_forward counts the mean square
 # twice (host column); training.rms_norm_forward (and the primitive table's RMS operation every host caller reaches)

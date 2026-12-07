@@ -1,0 +1,13 @@
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -1145,7 +1145,7 @@
+                             + ")")
+             var count = len(st.layers[i].pieces[k])
+             if count > 0:
+-                unsafe_memcpy(dest=st.layers[i].pieces[k].unsafe_ptr(), src=_F32P(unsafe_from_address=given.address),
+-                              count=count)
++                unsafe_memcpy(dest=st.layers[i].pieces[k].unsafe_ptr(), src=_F32P(unsafe_from_address=given.address + 4),
++                              count=count - 1)  # SABOTAGE faults-lm3c-named-state-shift (lane lm3c, 2026-12-07): CausalLMState from named arrays takes each array one element late
+         for k in range(len(counters)):  # small-loop(a layer state's counters)
+             var key = String(i) + "." + counters[k]
