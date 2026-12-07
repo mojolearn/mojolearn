@@ -33,7 +33,7 @@ conformance_cases <- list(
     classes = 2L),
   square = list(rows = 3L, cols = 3L,
     x = c(4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0),
-    y = c(1.0, 2.0, 3.0),
+    y = c(0.0, 0.0, 1.0),
     y_codes = c(0L, 0L, 1L),
     classes = 2L),
   series = list(rows = 12L, cols = 3L,
