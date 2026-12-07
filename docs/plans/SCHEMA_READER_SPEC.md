@@ -891,6 +891,159 @@ per query packs per call into call.params; until then its NEW word); A9 Elliptic
 staged fit's call of core/decomp_families_host_admit.mojo `tsne_host_after_fit_xy` after FIT_XY
 (core/member_host_surface.mojo `member_host_admit_after_xy`; the function comes with lane afam1-e2's merge).
 
+### C46-C51 (nested estimators, grids, scorers, cv, programs)
+- Defined in docs/plans/C_LIBRARY_PASS3_SPEC.md section 3.3 (the table after "The schema grammar addition"); not
+  repeated here.
+
+### C52-C59 THE NEURAL AND LANGUAGE-MODEL SURFACE (lane NN1, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 4-7)
+Owner of this text: lane NN1. Lanes NN2a, NN2b, NN3, LM1, LM2, LM3 write their schema files against it; the reader
+(core/member_schema*.mojo, core/member_host_door.mojo) and the generator (tools/ops/gen_member_schema.py, the adapter
+templates) take it in the wiring lane (NN1's RESULT, "WIRING"). Every key below is refused by rule zero until GEN
+takes it; nothing else of C1-C51 changes. The C words they rest on are ABI 9's (capi/mojolearn_core.h): positional
+values (keywords NULL), the array block of `mojolearn_member_call_named`, MOJOLEARN_VALUE_TENSORS 10,
+MOJOLEARN_DTYPE_F16 6 / _BF16 7, MOJOLEARN_ARRAY_INOUT 512.
+
+THE ORDER OF A METHOD'S VALUES. A method's `params` list IS the Python signature's order, positional and keyword
+parameters alike (keyword-only ones after, as Python writes them; a `*args` parameter is an array list, C54, never a
+param). `mojolearn_member_call_named` with keywords NULL reads the values in that order; a value not given takes its
+default; a required one not given is refused in Python's words ("TypeError: <method>() missing 1 required positional
+argument: '<name>'"). No string is compared on that path.
+
+#### C52 `"type": "tensor"` (a session-relative tensor id)
+- Spelling (param): `"type": "tensor"`, optional `"list": true` (several ids), `"none": true` (None allowed),
+  `"what": "<word>"` (the name the door's refusal prints; default the param's name), `"min": 1` implied, and
+  `"scalar_as_list": "all"` with `"list": true` where Python takes one id for a list (bindings/
+  autograd_ops_frontend_pyapi_door.mojo `_ints`: an int is a one-element list).
+- Values: one id is an INT value (MOJOLEARN_VALUE_INT: the exact int64 in `integers`; a FLOAT value whose number is
+  integral is NOT taken: Python's `is_integer_input` refuses a float). A list is a TENSORS value (D4: `integers[i]` the
+  count n, `handles[i]` n int64 ids), an INTEGERS value, or (one id) an INT value with `scalar_as_list`. A BOOL is
+  refused (Python's is_integer_input refuses bool).
+- Texts (the door's, bindings/autograd_program_pyapi_door.mojo:479-485 `_integer`): kind "TypeError: {what} must be an
+  integer", range "ValueError: {what} must be >= 1"; a list element in the same words. A list's own kind text
+  (`kind_texts[2]`, a str / dict given) is the door's `len()` TypeError: "TypeError: object of type '{type}' has no
+  len()".
+- Reader: checked at the call stage, in the method's order; the finals hold the INT (one id) or an INTEGERS value
+  whose `exact` holds the ids (a list). The session checks that an id is live (autograd/ops_api.mojo `_slot`: "ops:
+  invalid tensor handle {h}" / "ops: stale tensor handle {h}") inside the call: that is the session's own check, not
+  the reader's.
+- Manifest: the param's `"kind": "tensor"` (and `"list"`); a template maps the language's tensor object (the pair
+  (session, id)) to its id, and a list of them to a TENSORS value. A generated method whose output is a tensor wraps
+  the id the same way.
+- Table: SchemaParam.reads = SCHEMA_READ_TENSOR (new, after SCHEMA_PROGRAM 21: 22), SchemaParam.tensor_list (Bool).
+
+#### C53 `"fitted": "borrow"` / `"keep"` on an `"estimator"` param (C46)
+- borrow: the receiving call reads the state during the call only (`generate_text(tokenizer=)`,
+  `require_vocabulary(model, tokenizer)`); nothing is cloned and nothing is held.
+- keep: the receiver HOLDS the state for its own life (a decode session's block, a stream's model, a TokenBatches'
+  corpus, a Program's session): the C library calls `member_state_hold(handle)` once when the receiving state is
+  minted and `member_state_unhold(handle)` once when it is freed (docs/plans/C_LIBRARY_NN_SURFACE.md 3.3: a
+  `mojolearn_member_free` of a held state marks it free_pending: refused at once for every later call in the words
+  of a freed handle, released when its last holder goes).
+- `"family"` (a MEMBER_FAMILY_ suffix) and `"kinds"` (list of class names) narrow which states are taken; any other
+  state is refused "TypeError: {estimator}.<method>: <param> must be a <class> (got a <its class>)".
+- Table: SchemaParam.est_fitted (SCHEMA_FITTED_CLONE 0, _PREFIT 1, _BORROW 2, _KEEP 3).
+
+#### C54 `"arrays"` on a method (the method's array block, D2)
+- Spelling (method): `"arrays": [ {array}, ... ]` and optional `"named": true`. An array object:
+
+| key | value | default | meaning |
+|---|---|---|---|
+| name | identifier | required | the Python parameter's name (`x`, `targets`); with `variadic` the `*args` name (`arrays`) |
+| role | "input" / "output" / "inout" | "input" | inout: the core writes it in place during the call (MOJOLEARN_ARRAY_INOUT) |
+| dtypes | list of "F32" "F64" "F16" "BF16" "I8" "I32" "I64" "U8" "U32" "BOOL" | ["F32"] | the dtypes Python's door takes; any other is refused "TypeError: {estimator}.<method>: <name> has dtype <dtype>, not one of <list>" |
+| rank | int, or [min, max] | [0, 8] | the ranks Python takes (a scalar is rank 0) |
+| optional | bool | false | NULL array = Python's None |
+| variadic | bool | false | Python's `*arrays`: zero or more arrays, in order, after the named ones; at most one per method |
+| same_count_as | the name of another array or tensor-list param | none | refused "ValueError: <name> needs one array for each of <other>" when the counts differ |
+| shape | "rows_of:<name>" / "like:<name>" | none | the first extent equals that array's / the whole shape equals it |
+| note | FREE | | |
+
+- `"named": true`: the method's arrays are named by the CALLER (array_keys required: a block's weights by their
+  state_dict names, `load_state_dict`); the core matches the names; an unknown one is refused in the class's words.
+- C form: the array block of `mojolearn_member_call_named` (array_keys NULL = the declared order, a variadic list
+  last). The core never copies a float32 row-major array; any other dtype it takes is cast once by the core
+  (`admitted_cast_f32`, or the session's CastIn for an upload, which reads every integer and float width); an INOUT
+  array must be float32 row-major (refused in words otherwise: the core writes it back without a cast).
+- Delivery to the member (WIRING, core/member_abi.mojo appended words): `call.arrays` = the address of the C caller's
+  `const void *const *arrays`, `call.array_count`, `call.array_ranks`, `call.array_shapes`, `call.array_dtypes`
+  (the caller's words, borrowed for the call: no copy), in the schema's order after the core matched names.
+- Table: SchemaMethod.arrays (List[SchemaArray]: name, role, dtype mask, rank_lo, rank_hi, optional, variadic,
+  same_count_as index, shape rule), SchemaMethod.arrays_named.
+
+#### C55 Output kinds of a method or function
+- Spelling: `"outputs": [ {"name", "kind", ...} ]` on a method (beside today's `output`, which stays for X-shaped
+  outputs), kinds:
+
+| kind | C form | meaning |
+|---|---|---|
+| "tensor" | dst k: one int64 (rank 0) | a new session tensor id (`matmul`); a template wraps it with its session |
+| "tensors" | RESULT field `<name>`: int64 [n] | several ids (`split`, `vjp`, `hvp`, `custom` with several outputs) |
+| "state" | dst k: two int64 words, the new state's family and handle (D3); with `"family"`, `"kind"` (the class name) | a new object (`capture` -> Program, `decode_session`, `prepare`); the new state is minted by the same library, its route resolved once there |
+| "data" | RESULT field `<name>` with `"dtype"` and `"rank"` ([min, max] or "any") | data-sized outputs (`numpy`, `grad`, `state_dict`, `inspect`, a profile); `"text": "json"` / `"text": "utf8"` for a U8 field that a template decodes into the language's dict / str |
+| "scalar" | `*value` (double) | a float (`scalar`, the metrics, `learning_rate`) |
+| "int" | dst k: one int64 | an exact integer (`n_iter_`-like answers, an optimizer id) |
+| "self" | nothing | the method returns its own object (Sequential's layer methods: chaining) |
+| "none" | nothing | Python returns None |
+
+- `"rank_of": "<array or tensor param>"` on a "data" output: its rank and extents are the named input's (a template
+  sizes the dst from `mojolearn_estimator_method_output` / the two-call protocol, never by itself).
+- Several outputs: in Python's tuple order. A Python tuple whose length depends on a flag (`lstm(...,
+  return_state=True)`) lists every output with `"when": {"param": P, "truthy": true}`; an output whose cond is false
+  is not written and its dst may be NULL.
+- Table: SchemaMethod.out_kinds (SCHEMA_OUT_TENSOR 1, _TENSORS 2, _STATE 3, _DATA 4, _SCALAR 5, _INT 6, _SELF 7,
+  _NONE 8), out_names, out_dtypes, out_ranks, out_state_family, out_state_kind, out_when (cond index, -1 none).
+
+#### C56 `"constructs": "<estimator>"` (a named constructor)
+- Spelling (estimator): an estimator entry with `"constructs": "Sequential"` and no fit of its own (`UNet`,
+  `LanguageModel`, `Sequential.from_checkpoint`, `BpeTokenizer.from_ranks_file`, `models.CausalLM.load`): its params
+  are the constructor function's, its `finish` (C18) builds the state of the named estimator (same family), and
+  `mojolearn_estimator_new_named(<this name>)` answers that estimator's family and a state of its kind. A classmethod
+  is named "<Class>.<method>" and listed in the manifest under its class (`python_def`: the template emits it as the
+  class's static constructor).
+- Table: SchemaEstimator.constructs (the index of the estimator made, -1 none).
+
+#### C57 `"role": "spec"` with `"receivers"` (a spec value)
+- A value that is an object with no fit in Python (a layer spec, a schedule, a parameter group, a config): made by
+  `mojolearn_estimator_new_named`, passed as an ESTIMATOR value, CLONED by the receiver (C46 rule "clone") at its
+  construction or call. `"receivers"`: FREE list of "<estimator>.<param>" for the manifest's documentation; GEN checks
+  each names an existing estimator param of type estimator. A spec has methods without X (`lr_at`), never a fit.
+- Table: SCHEMA_ROLE_SPEC (the role word after the existing roles).
+
+#### C58 `"path"` on a TEXT param
+- Spelling: `"type": "enum"`-free text param (value "str") with `"path": "read"` / `"write"` / `"dir"`.
+- Python reads `os.fspath(path)` (bindings/native_json_door.mojo `native_path`): a str or a path-like; through C a
+  TEXT value (UTF-8). An empty text is refused "ValueError: <name> must be a non-empty path"; a NUL byte inside is
+  refused "ValueError: embedded null byte" (Python's open()). The core opens the file itself (read: mmap or stream;
+  write: a temporary beside it moved over the target, the atomic rule of bindings/mojolearn/ops.py:4167-4170; dir: a
+  directory the core lists).
+- Manifest: `"path": "read"`; a template takes the language's path type (R character, Rust &Path, Julia
+  AbstractString, C++ std::filesystem::path) and hands its UTF-8 text.
+- Table: SchemaParam.path (0 none, 1 read, 2 write, 3 dir).
+
+#### C59 `"admit": "<repo path>.mojo <function>"` (a method run by a typed core admission)
+- Spelling (method): `"admit": "autograd/session_member.mojo session_member_v2"` (the function that dispatches the
+  family's methods by query), beside the method's `op` (the MEMBER_OP_* the call carries: PREDICT for every session
+  method) and `query`. (NN_SURFACE 7.2 wrote it `"op": {"admit": ...}`; a method already has an `op` key, so the
+  key is `admit`: this text is the one spelling.)
+- Meaning: the method is not an X-shaped operation: the reader checks its values (every C1-C58 check of its params,
+  at the call stage, in its order), then hands the FINALS (every param's given-or-default value, in the method's
+  order: `SchemaGiven.finals`) and the array block to the member, which runs the named function (the door's per-op
+  logic moved into core) on its state. No X admission, no packing into option words, no `call.x` cast.
+- Delivery (WIRING, core/member_host_door.mojo `member_host_call`, and the appended MemberCall words of core/
+  member_abi.mojo): `call.flags = MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN`, `call.block` = the method's query,
+  `call.values` = the address of the finals (`List[SchemaValue]`, alive in the caller's frame for the call),
+  `call.value_count`; the array block words of C54; `call.dsts` / `call.dst_count` / `call.dst_ranks` /
+  `call.dst_shapes` / `call.dst_dtypes` = the caller's dst block (C55 tensor / state / int outputs are written
+  there by the member); `call.result_sink` = the address of the caller's `List[ResultArray]` (C55 "data" and
+  "tensors" outputs are appended there by the member, `core/member_result.mojo`); `call.value` = a "scalar"
+  output; `call.out_state` / `call.out_state_kind` = the member handle and kind of a "state" output, which the C
+  library wraps into a state of the same family (resolved route kept: no second resolution) and writes (family,
+  handle) into the dst.
+- GEN checks the function exists (`rg "^def <fn>\[?"` in the file) and that every method of an estimator that has
+  one admit names the SAME function (one dispatch per family, by query); the reader calls nothing by name: the
+  member's entry dispatches on `call.block`.
+- Table: SchemaMethod.admit (Bool), SchemaEstimator.admit (the function's text, for the manifest's documentation).
+
 ### 1.99 FILE FIXES (GEN; each row: the use, where, the exact replacement)
 
 Keys (counts are occurrences at ed38d75d4d; "all" = every occurrence in the file):
