@@ -4459,7 +4459,10 @@ def admit_cases(e):
     # the labelled case predicts the labels back and reads classes_: an estimator whose fit takes labels but that has
     # no predict (HighlyVariableGenes' batch labels, spec C32) has no such case (lane cfix-f GENERATOR NEEDS 1)
     predicts = any(m["name"] == "predict" and not m.get("c_pending") for m in e["methods"])
-    return {"unknown_keyword": "TypeError: %s.fit() got an unexpected keyword argument 'bogus'" % e["name"],
+    # lane sfix-ts: an inherited fit is named by its defining class, as the core's keyword view names it
+    # (core/member_schema_cache.mojo `defined_in`: Python's "_Croston.fit() got an unexpected keyword argument")
+    owner = fit.get("defined_in") or e["name"]
+    return {"unknown_keyword": "TypeError: %s.fit() got an unexpected keyword argument 'bogus'" % owner,
             "labels": y.startswith("y:labels") and predicts, "targets": 2 if ",t]" in y else 0}
 
 
