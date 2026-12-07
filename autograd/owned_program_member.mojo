@@ -1,0 +1,413 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""DistributedProgram AND PartitionedProgram AS C STATES (lane P1c2, 2026-12-07; p1c-RESULT.md "the follow-up
+design", nn1-RESULT.md "Still not served"): kinds 5 and 6 of the neural session family (62, autograd/
+session_member.mojo), made by Program.distribute / Program.partition (state outputs of a Program) and by
+Session.load_distributed / Session.load_partitioned (state outputs of a Session).
+
+ONE BODY. The drivers are already core (autograd/distributed_entries.mojo, autograd/partition_entries.mojo: open, load,
+fit, run, state, residency, save, events, close); this file replaces only the Python doors' UNPACK / PACK
+(bindings/autograd_distributed_pyapi_*.mojo, bindings/autograd_partition_pyapi_*.mojo, the binding entries of
+bindings/_mojolearn_x_sequence.mojo and _host.mojo): the arguments are the admit method's finals and array block, the
+answers RESULT fields. The executors are the column's: on a GPU library one `DeviceExec` per physical device, each on
+its device's process-lifetime context (sequence/x_sequence_impl.mojo `device_executors`: per-device state placed ONCE,
+at open or load; the workers run their devices in parallel as the driver schedules them); on the CPU library one
+`HostExec` and devices=(0,) only, in the host door's words.
+
+THE STATE WORD. The session member's slot (kind 5 / 6) keeps the driver's registry id in `pid`; FREE closes it quietly
+(the door's `close`). This file imports nothing of autograd/session_member.mojo (which imports it): no module cycle.
+
+QUERIES (admit methods, core/schema/nn_session.json): 2200 fit, 2201 run, 2202 state, 2203 residency, 2204 save,
+2205 close, 2206 profile (PartitionedProgram); the makes 2015 Program.distribute, 2016 Program.partition, 2017
+Session.load_distributed, 2018 Session.load_partitioned are minted by the session member with the ids returned here.
+
+CARE (p1c2-RESULT.md): a fit is ONE driver call (the door's), its inputs read in place from the caller's words (the
+door borrowed them in place through CastIn); per epoch nothing is added. The answers are copied once into RESULT
+fields (the door built Python lists and Arrays). Construction admits the devices once and opens the executors once.
+
+SECOND BINARY: compiled into the C library only. The drivers' registries (`MojolearnCapturedDistributed*V1`,
+`MojolearnPartitionedGraphs*V1`) are named process slots shared with a Python image of the same column (same source and
+layout); a C state's id is used only through this family's slots, so no binary closes another's program.
+"""
+from std.memory import unsafe_memcpy
+from core.member_abi import MEMBER_F32, MEMBER_I64
+from core.result_store import ResultArray
+from core.cast_in import CastIn
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from sequence.exec import HostExec
+from sequence.exec_device import DeviceExec
+from sequence.ops import FP
+from sequence.x_sequence_impl import device_executors
+from autograd.rankn import ShapeN
+from autograd.program_io import HostArray
+from autograd.partition_plan import GraphBytes
+from autograd.ops_api import OPS_HOST, OPS_DEVICE
+from autograd.distributed_entries import (
+    check_device_ids, distributed, distributed_open_native, distributed_load_native, distributed_run_native,
+    distributed_state_native, distributed_residency_native, distributed_save_native, distributed_close_native,
+    DistributedResidency,
+)
+from autograd.partition_entries import (
+    partition, partition_open_native, partition_load_native, partition_run_native, partition_save_native,
+    partition_state_native, partition_residency_native, partition_events, partition_close_native,
+    PartitionResidency,
+)
+from autograd.autograd_distributed_run import distributed_loss_kind
+from autograd.autograd_partition_run import partition_loss_kind
+from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
+
+comptime OWNED_KIND_DISTRIBUTED = 5
+comptime OWNED_KIND_PARTITIONED = 6
+
+comptime OWNED_Q_DISTRIBUTE = 2015
+comptime OWNED_Q_PARTITION = 2016
+comptime OWNED_Q_LOAD_DISTRIBUTED = 2017
+comptime OWNED_Q_LOAD_PARTITIONED = 2018
+comptime OWNED_Q_FIT = 2200
+comptime OWNED_Q_RUN = 2201
+comptime OWNED_Q_STATE = 2202
+comptime OWNED_Q_RESIDENCY = 2203
+comptime OWNED_Q_SAVE = 2204
+comptime OWNED_Q_CLOSE = 2205
+comptime OWNED_Q_PROFILE = 2206
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def owned_class_name(kind: Int) -> String:
+    return String("DistributedProgram") if kind == OWNED_KIND_DISTRIBUTED else String("PartitionedProgram")
+
+
+def _devices(a: SessionArgs, k: Int) raises -> List[Int]:
+    """The door's `distributed_devices`: each a native integer >= 0, then `check_device_ids`; the CPU library replays
+    on devices=(0,) only (the host door's words)."""
+    var ids = a.ints(k, "device", 0)
+    check_device_ids(ids)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if len(ids) != 1 or ids[0] != 0:
+            raise Error("ValueError: CPU replay uses devices=(0,); logical shards retain the distributed reduction order")
+    return ids^
+
+
+def _host_executors() -> List[HostExec]:
+    var executors = List[HostExec]()
+    executors.append(HostExec())
+    return executors^
+
+
+def owned_open(kind: Int, sid: Int, pid: Int, a: SessionArgs) raises -> Int:
+    """Program.distribute(devices, *, logical_shards, optimizer, parameters, seed) (finals 0-4) or
+    Program.partition(devices, *, stages, tensor_shards, microbatches, optimizer, parameters, seed) (finals 0-6): the
+    driver's open on this library's executors; its registry id."""
+    var ids = _devices(a, 0)
+    if kind == OWNED_KIND_DISTRIBUTED:
+        var shards = a.integer(1, "logical_shards", 1)
+        var optimizer = a.integer(2, "optimizer", 1)
+        var selected = a.ints(3, "parameter", 1)
+        var seed = a.integer(4, "seed", 0)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return distributed_open_native[HostExec, OPS_HOST](sid, pid, ids, shards, optimizer, selected, seed,
+                                                               _host_executors())
+        else:
+            return distributed_open_native[DeviceExec, OPS_DEVICE](sid, pid, ids, shards, optimizer, selected, seed,
+                                                                   device_executors(ids))
+    var stages = a.integer(1, "stages", 1)
+    var tensor_shards = a.integer(2, "tensor_shards", 1)
+    var microbatches = a.integer(3, "microbatches", 1)
+    var optimizer = a.integer(4, "optimizer", 1)
+    var selected = a.ints(5, "parameter", 1)
+    var seed = a.integer(6, "seed", 0)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return partition_open_native[HostExec, OPS_HOST](sid, pid, ids, stages, tensor_shards, microbatches, optimizer,
+                                                         selected, seed, _host_executors())
+    else:
+        return partition_open_native[DeviceExec, OPS_DEVICE](sid, pid, ids, stages, tensor_shards, microbatches,
+                                                             optimizer, selected, seed, device_executors(ids))
+
+
+def owned_load(kind: Int, a: SessionArgs) raises -> Int:
+    """Session.load_distributed(path, devices) / load_partitioned(path, devices) (finals 0-1): the checkpoint read
+    and restored onto this library's executors (any physical topology)."""
+    var path = a.text(0)
+    if path.byte_length() == 0:
+        raise Error("ValueError: path must be a non-empty path")
+    var ids = _devices(a, 1)
+    if kind == OWNED_KIND_DISTRIBUTED:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return distributed_load_native[HostExec, OPS_HOST](path, ids, _host_executors())
+        else:
+            return distributed_load_native[DeviceExec, OPS_DEVICE](path, ids, device_executors(ids))
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return partition_load_native[HostExec, OPS_HOST](path, ids, _host_executors())
+    else:
+        return partition_load_native[DeviceExec, OPS_DEVICE](path, ids, device_executors(ids))
+
+
+def owned_close(kind: Int, id: Int) raises:
+    if kind == OWNED_KIND_DISTRIBUTED:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            distributed_close_native[HostExec, OPS_HOST](id)
+        else:
+            distributed_close_native[DeviceExec, OPS_DEVICE](id)
+        return
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        partition_close_native[HostExec, OPS_HOST](id)
+    else:
+        partition_close_native[DeviceExec, OPS_DEVICE](id)
+
+
+# ---------------------------------------------------------------- PACK helpers
+
+
+def _f32_field(var name: String, sh: ShapeN, address: Int, count: Int) -> ResultArray:
+    """A float32 RESULT field of `sh`'s rank and extents (one copy of host words)."""
+    var data = List[UInt8](length=4 * count, fill=0)
+    if count > 0:
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address),
+                      count=4 * count)
+    var rank = sh.ndim
+    var rows = sh.d[0] if rank > 0 else 1
+    var cols = 0
+    if rank == 2:
+        cols = sh.d[1]
+    elif rank > 2:
+        cols = count // rows if rows > 0 else 0
+    var field = ResultArray(name^, MEMBER_F32, rank, rows, cols, data^)
+    if rank > 2:
+        for i in range(rank):  # small-loop(rank: at most eight axes): shape metadata
+            field.shape.append(sh.d[i])
+    return field^
+
+
+def _host_field(var name: String, h: HostArray) -> ResultArray:
+    return _f32_field(name^, h.shape, Int(h.data.unsafe_ptr()), len(h.data))
+
+
+def _ints(name: String, values: List[Int], sink: SessionSink) raises:
+    var words = List[Int64](capacity=len(values))
+    for i in range(len(values)):  # small-loop(one word per device, parameter or node): result packing
+        words.append(Int64(values[i]))
+    sink.put_int64s(name, words, 1)
+
+
+def _arrays(name: String, values: List[HostArray], sink: SessionSink) raises:
+    """Python's list of arrays: one field per array, `<name>_<k>` in order, and `n_<name>` their count."""
+    for k in range(len(values)):  # small-loop(one field per program parameter): result packing
+        sink.put_field(_host_field(name + "_" + String(k), values[k]))
+    sink.put_int(-1, "n_" + name, len(values))
+
+
+def _inputs(arrays: SessionArrays, first: Int, mut srcs: List[CastIn], mut shapes: List[ShapeN]) raises:
+    """The program's input arrays from array `first` of the block (the door's `program_input(arrays[k], False)`),
+    read in place."""
+    var k = first
+    while arrays.given(k):  # small-loop(one descriptor per program input): argument parsing, no data
+        var made = arrays.input(k, "numeric program input", False)
+        srcs.append(made[0])
+        shapes.append(made[1])
+        k += 1
+
+
+# ---------------------------------------------------------------- the methods
+
+
+def owned_method(kind: Int, id: Int, query: Int, a: SessionArgs, arrays: SessionArrays, mut sink: SessionSink) raises:
+    """A DistributedProgram / PartitionedProgram method (module note): the door's operation of the same name."""
+    var distributed_kind = kind == OWNED_KIND_DISTRIBUTED
+    if query == OWNED_Q_FIT:
+        # fit(*arrays, targets=None, loss, epochs, batch_size, shuffle, huber_delta): array 0 the targets (absent:
+        # none), the program inputs from array 1; finals loss, epochs, batch_size, shuffle, huber_delta
+        var name = a.text(0)
+        var loss = distributed_loss_kind(name) if distributed_kind else partition_loss_kind(name)
+        var srcs = List[CastIn]()
+        var shapes = List[ShapeN]()
+        _inputs(arrays, 1, srcs, shapes)
+        var target = CastIn.f32_c(0, 1, 1)
+        if loss != 0:
+            target = arrays.input(0, "targets", False)[0]
+        var epochs = a.integer(1, "epochs", 1)
+        if epochs < 1:
+            raise Error("ValueError: " + ("distributed" if distributed_kind else "partitioned") + " fit: epochs must be positive")
+        var batch = a.integer(2, "batch_size", 1)
+        var shuffle = a.truthy(3)
+        var delta = Float32(a.real(4, "huber_delta"))
+        var curve = List[Float32](length=epochs, fill=Float32(0))
+        var out = FP(unsafe_from_address=Int(curve.unsafe_ptr()))
+        if distributed_kind:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                distributed[HostExec, OPS_HOST](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out)
+            else:
+                distributed[DeviceExec, OPS_DEVICE](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out)
+        else:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                partition[HostExec, OPS_HOST](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out)
+            else:
+                partition[DeviceExec, OPS_DEVICE](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out)
+        sink.put_field(_f32_field("loss_curve", ShapeN.of([epochs]), Int(curve.unsafe_ptr()), epochs))
+        _ = len(curve)
+    elif query == OWNED_Q_RUN:
+        var srcs = List[CastIn]()
+        var shapes = List[ShapeN]()
+        _inputs(arrays, 0, srcs, shapes)
+        if distributed_kind:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                sink.put_field(_host_field("output", distributed_run_native[HostExec, OPS_HOST](id, srcs, shapes)))
+            else:
+                sink.put_field(_host_field("output", distributed_run_native[DeviceExec, OPS_DEVICE](id, srcs, shapes)))
+        else:
+            var g = GraphBytes()
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                g = partition_run_native[HostExec, OPS_HOST](id, srcs, shapes)
+            else:
+                g = partition_run_native[DeviceExec, OPS_DEVICE](id, srcs, shapes)
+            sink.put_field(_f32_field("output", g.shape, Int(g.words.unsafe_ptr()), len(g.words)))
+    elif query == OWNED_Q_STATE:
+        if distributed_kind:
+            var r: DistributedStateView
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                var s = distributed_state_native[HostExec, OPS_HOST](id)
+                _arrays("parameters", s.parameters, sink)
+                _arrays("first_moments", s.first_moments, sink)
+                _arrays("second_moments", s.second_moments, sink)
+                r = DistributedStateView(s.epoch, s.step, Int(s.seed), s.logical_shards)
+            else:
+                var s = distributed_state_native[DeviceExec, OPS_DEVICE](id)
+                _arrays("parameters", s.parameters, sink)
+                _arrays("first_moments", s.first_moments, sink)
+                _arrays("second_moments", s.second_moments, sink)
+                r = DistributedStateView(s.epoch, s.step, Int(s.seed), s.logical_shards)
+            sink.put_int(-1, "epoch", r.epoch)
+            sink.put_int(-1, "step", r.step)
+            sink.put_int(-1, "seed", r.seed)
+            sink.put_int(-1, "logical_shards", r.shards)
+        else:
+            var counters = List[Int]()
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                var s = partition_state_native[HostExec, OPS_HOST](id)
+                _arrays("parameters", s.arrays[0], sink)
+                _arrays("first_moments", s.arrays[1], sink)
+                _arrays("second_moments", s.arrays[2], sink)
+                counters = [s.epoch, s.step, Int(s.seed), s.stages, s.tensor_shards, s.microbatches]
+            else:
+                var s = partition_state_native[DeviceExec, OPS_DEVICE](id)
+                _arrays("parameters", s.arrays[0], sink)
+                _arrays("first_moments", s.arrays[1], sink)
+                _arrays("second_moments", s.arrays[2], sink)
+                counters = [s.epoch, s.step, Int(s.seed), s.stages, s.tensor_shards, s.microbatches]
+            sink.put_int(-1, "epoch", counters[0])
+            sink.put_int(-1, "step", counters[1])
+            sink.put_int(-1, "seed", counters[2])
+            sink.put_int(-1, "logical_stages", counters[3])
+            sink.put_int(-1, "tensor_shards", counters[4])
+            sink.put_int(-1, "microbatches", counters[5])
+    elif query == OWNED_Q_RESIDENCY:
+        if distributed_kind:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                _distributed_residency(distributed_residency_native[HostExec, OPS_HOST](id), sink)
+            else:
+                _distributed_residency(distributed_residency_native[DeviceExec, OPS_DEVICE](id), sink)
+        else:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                _partition_residency(partition_residency_native[HostExec, OPS_HOST](id), sink)
+            else:
+                _partition_residency(partition_residency_native[DeviceExec, OPS_DEVICE](id), sink)
+    elif query == OWNED_Q_SAVE:
+        var path = a.text(0)
+        if path.byte_length() == 0:
+            raise Error("ValueError: path must be a non-empty path")
+        var written = 0
+        if distributed_kind:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                written = distributed_save_native[HostExec, OPS_HOST](id, path)
+            else:
+                written = distributed_save_native[DeviceExec, OPS_DEVICE](id, path)
+        else:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                written = partition_save_native[HostExec, OPS_HOST](id, path)
+            else:
+                written = partition_save_native[DeviceExec, OPS_DEVICE](id, path)
+        sink.put_int(-1, "bytes", written)
+    elif query == OWNED_Q_CLOSE:
+        owned_close(kind, id)
+    elif query == OWNED_Q_PROFILE and not distributed_kind:
+        _profile(id, sink)
+    else:
+        raise Error("NotImplementedError: mojolearn core: " + owned_class_name(kind) + " has no method of query "
+                    + String(query))
+
+
+@fieldwise_init
+struct DistributedStateView(ImplicitlyCopyable, Movable):
+    var epoch: Int
+    var step: Int
+    var seed: Int
+    var shards: Int
+
+
+def _distributed_residency(r: DistributedResidency, sink: SessionSink) raises:
+    """The door's `distributed_residency_py` dict as RESULT fields: devices, optimizer_elements_per_rank, the ranges
+    (ranks x parameters x [first, width]), the residency words and logical_shards."""
+    _ints("devices", r.devices, sink)
+    _ints("optimizer_elements_per_rank", r.owned, sink)
+    var ranges = List[Int64](capacity=2 * len(r.first))
+    for i in range(len(r.first)):  # small-loop(one pair per rank and parameter): result packing
+        ranges.append(Int64(r.first[i]))
+        ranges.append(Int64(r.width[i]))
+    sink.put_int64s("optimizer_ranges", ranges, 1)
+    sink.put_int(-1, "n_params", r.n_params)
+    sink.put_text("parameter_residency", "replicated")
+    sink.put_text("optimizer_residency", "disjoint contiguous ranges")
+    sink.put_int(-1, "logical_shards", r.logical_shards)
+    sink.put_text("transport", "native host staging")
+
+
+def _partition_residency(r: PartitionResidency, sink: SessionSink) raises:
+    """The door's `partition_residency_py` dict as RESULT fields."""
+    _ints("devices", r.devices, sink)
+    _ints("parameter_elements_per_rank", r.counts, sink)
+    _ints("parameter_owner_devices", r.owners, sink)
+    _ints("node_devices", r.placements, sink)
+    sink.put_text("parameter_residency", "one authoritative device owner per tensor shard")
+    sink.put_text("optimizer_residency", "same unique owner as its parameter shard")
+    sink.put_text("activation_residency", "native host-staged bytes with local recomputation")
+    sink.put_int(-1, "logical_stages", r.stages)
+    sink.put_int(-1, "tensor_shards", r.tensor_shards)
+    sink.put_int(-1, "microbatches", r.microbatches)
+    sink.put_int(-1, "partitioned_products", r.partitioned_products)
+
+
+def _profile(id: Int, sink: SessionSink) raises:
+    """PartitionedProgram.profile(): the recorded intervals as one int64 table (rows x [node, microbatch, stage,
+    device, backward, start_ns, end_ns]; Python's list of dicts with those keys)."""
+    var words = List[Int64]()
+    var rows = 0
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var events = partition_events[HostExec, OPS_HOST](id)
+        rows = len(events)
+        for k in range(rows):  # small-loop(one row per recorded operation interval): result packing
+            var e = events[k]
+            words.append(Int64(e.node))
+            words.append(Int64(e.microbatch))
+            words.append(Int64(e.stage))
+            words.append(Int64(e.device))
+            words.append(Int64(1 if e.backward else 0))
+            words.append(e.start_ns)
+            words.append(e.end_ns)
+    else:
+        var events = partition_events[DeviceExec, OPS_DEVICE](id)
+        rows = len(events)
+        for k in range(rows):  # small-loop(one row per recorded operation interval): result packing
+            var e = events[k]
+            words.append(Int64(e.node))
+            words.append(Int64(e.microbatch))
+            words.append(Int64(e.stage))
+            words.append(Int64(e.device))
+            words.append(Int64(1 if e.backward else 0))
+            words.append(e.start_ns)
+            words.append(e.end_ns)
+    var data = List[UInt8](length=8 * len(words), fill=0)
+    if len(words) > 0:
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())),
+                      count=8 * len(words))
+    sink.put_field(ResultArray(String("events"), MEMBER_I64, 2, rows, 7, data^))
+    _ = len(words)
