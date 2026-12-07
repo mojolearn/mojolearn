@@ -22,10 +22,7 @@ DataFrame's columns), so the "input_features is not equal to feature_names_in_" 
 Cost: one attribute read (an export view, or the fitted shape) and count short strings, once per call. Serial by
 nature (a handful of names).
 """
-from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
-    MEMBER_I32, MEMBER_I64,
-)
+from core.member_abi import MemberPlan, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT,
@@ -35,7 +32,10 @@ from core.member_schema_types import (
 from core.member_schema_run import schema_attribute_read, schema_attribute_rank, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
 from core.result_store import ResultArray
-from core.member_names_rules import member_names_by_rule, NAMES_KIND_PREFIXED
+from core.member_names_rules import (
+    member_names_by_rule, NAMES_KIND_PREFIXED, _pack, _export_view, _given_names as _rule_given_names,
+    _input_names as _rule_input_names,
+)
 
 #: names_axis: one name (Python's NAMES_AXIS_ONE, bindings/feature_names_pack.mojo:87).
 comptime MEMBER_NAMES_AXIS_ONE = -2
@@ -168,85 +168,24 @@ def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: In
 # columns, the forest's nodes): no loop of any other operation sees it.
 
 
-def _given_names(value: SchemaValue) -> List[String]:
-    """The input_features names of a TEXT value: its `texts`, or its "\\x1f"-joined parts. Once per call."""
-    if len(value.texts) > 0:
-        return value.texts.copy()
-    var out = List[String]()
-    var bytes = value.text.as_bytes()
-    var start = 0
-    for b in range(len(bytes) + 1):  # small-loop(the bytes of the given names)
-        if b == len(bytes) or bytes[b] == _UNIT_SEPARATOR:
-            out.append(String(StringSlice(unsafe_from_utf8=bytes[start:b])))
-            start = b + 1
-    return out^
-
-
 def _input_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, method: Int,
                  keys: List[String], values: List[SchemaValue], generate: Bool) raises -> List[String]:
     """scikit-learn's `_check_feature_names_in(self, input_features, generate_names=generate)` on the C path (which
     has no feature_names_in_): the given names, their count checked against n_features_in_; else x0 .. x{d-1}, or
-    none when `generate` is False (bindings/feature_names_pack.mojo `_input_names` :300-338)."""
+    none when `generate` is False (bindings/feature_names_pack.mojo `_input_names` :300-338). ONE body (lane
+    audit-lack, 2026-12-07): the keyword refusals, the split and the length check are core/member_names_rules.mojo's
+    `_given_names` / `_input_names` (this file's second copies of them, and its unused `_element`, are gone)."""
     ref m = e.methods[method]
     var d = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[0]
-    for k in range(len(keys)):  # small-loop(the call's keywords: one)
-        if keys[k] != "input_features":
-            raise Error("TypeError: " + e.name + "." + m.name + "() got an unexpected keyword argument '" + keys[k] + "'")
-        if values[k].kind == SCHEMA_VALUE_NONE:
-            continue
-        if values[k].kind != SCHEMA_VALUE_TEXT:
-            raise Error("TypeError: mojolearn core C API: " + e.name + "." + m.name + " takes input_features as TEXT "
-                + "names (joined by the unit separator \\x1f) or None")
-        var given = _given_names(values[k])
-        if d >= 0 and len(given) != d:
-            raise Error("ValueError: input_features should have length equal to number of features (" + String(d)
-                + "), got " + String(len(given)))
-        return given^
-    var names = List[String]()
-    if not generate:
-        return names^
-    for i in range(max(d, 0)):  # small-loop(the input columns' names, once per call)
-        names.append("x" + String(i))
-    return names^
-
-
-def _element(attr: SchemaAttributeRead, i: Int) raises -> Float64:
-    """Element i of a contiguous 1 x n (or n x 1) attribute view, by its dtype. Once per element, once per call."""
-    var at = attr.data
-    if at == 0 and len(attr.owned) > 0:
-        at = Int(attr.owned.unsafe_ptr())
-    if attr.dtype == MEMBER_F32:
-        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i])
-    if attr.dtype == MEMBER_F64:
-        return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]
-    if attr.dtype == MEMBER_I32:
-        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i])
-    if attr.dtype == MEMBER_I64:
-        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i])
-    raise Error("RuntimeError: mojolearn core: a names mask of dtype " + String(attr.dtype))
-
-
-def _shown(names: List[String]) -> ResultArray:
-    """ONE TEXT field "names": the NUL-ended UTF-8 names back to back (the PREFIXED form's layout)."""
-    var shown = List[UInt8]()
-    for i in range(len(names)):  # small-loop(the output's names, once per call)
-        var bytes = names[i].as_bytes()
-        for b in range(len(bytes)):  # small-loop(the bytes of one name)
-            shown.append(bytes[b])
-        shown.append(UInt8(0))
-    return ResultArray(String("names"), SCHEMA_DTYPE_TEXT, 1, len(names), 0, shown^)
+    var given = _rule_given_names(e, m.name, keys, values)
+    if not given and not generate:
+        return List[String]()
+    return _rule_input_names(given, d)
 
 
 # (lane wire-core: lane lack-a's `_masked_names` body is gone, folded into the one MASKED rule of
-# core/member_names_rules.mojo; the same words and order)
-
-
-def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
-    """Block `block` of the fitted state as the member exports it (a view the state owns; no copy)."""
-    var call = MemberCall(plan.route, state)
-    call.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    return call.dst
+# core/member_names_rules.mojo; the same words and order. Lane audit-lack: `_shown` and `_export_view` are that
+# file's `_pack` and `_export_view`, one body each)
 
 
 def _trees_embedding_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
@@ -275,7 +214,7 @@ def _trees_embedding_names(plan: MemberPlan, record: MemberSchemaRecord, state: 
         if column >= width or trees == 0:
             raise Error("ValueError: the fitted leaf numbering does not match n_output_features_")
         out[column] = "randomtreesembedding_" + String(tree) + "_" + String(g - Int(bases[tree]))
-    return _shown(out)
+    return _pack(out)
 
 
 def _voting_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, method: Int,
@@ -309,7 +248,7 @@ def _voting_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
         else:
             for c in range(classes):  # small-loop(the fitted classes)
                 out.append(base + "_" + members.keys[i] + String(c))
-    return _shown(out)
+    return _pack(out)
 
 
 # ---- lane lack-a2 (2026-12-07): STACKING (StackingClassifier / StackingRegressor) and KEEP_INDICATOR
@@ -367,7 +306,7 @@ def _stacking_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e:
     if passthrough:
         for i in range(len(names)):  # small-loop(the input columns' names)
             out.append(names[i])
-    return _shown(out)
+    return _pack(out)
 
 
 # (lane wire-core3, contract A8: lane lack-a2's `_keep_indicator_names` / `_index_list` are gone: IterativeImputer's
