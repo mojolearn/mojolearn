@@ -520,6 +520,33 @@
         {"name": "n_features_in_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of input features."},
         {"name": "n_outputs_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of model outputs."}
       ]
+    },
+    {
+      "name": "UNet",
+      "constructs": "Sequential",
+      "conformance_verify": {"none": "UNet builds a Sequential that must be compiled before it can fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a builds one and reads its layers."},
+      "kind": 0,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_x_sequence_unet.py",
+      "doc": "Build a U-Net segmentation model (Ronneberger, Fischer and Brox, 2015) as a Sequential.",
+      "note": "lane NN2a (C_LIBRARY_NN_SURFACE.md 2.2: a named constructor of family 63, grammar C56): its params are the function's; autograd/sequential_admit.mojo sequential_unet_hook admits them in the door's order and words (bindings/sequential_unet_unpack.mojo unet_plan :76-151) and packs THE UNET WORDS, the Sequential member's NEW words of the UNet form (word 0 = 1), from which sequence/sequential_member.mojo builds the model (autograd/sequential_describe.mojo seq_unet, the door's sequential_unet_layers, every layer by its method form's body). The state is a Sequential: every Sequential method serves it.",
+      "signature": ["in_channels", "out_channels", "size", "*", "depth", "base_channels", "upsampling", "norm", "num_groups", "numeric_mode", "device"],
+      "words": 12,
+      "fixed": {"0": 1},
+      "params": [
+        {"name": "in_channels", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_unet_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of each input image."},
+        {"name": "out_channels", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Classes (output channels) at every pixel."},
+        {"name": "size", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Height and width of the images, multiples of 2**depth; a (depth, height, width) triple builds the 3-D U-Net."},
+        {"name": "depth", "type": "ignored", "default": 4, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Number of poolings (and of upsamplings)."},
+        {"name": "base_channels", "type": "ignored", "default": 64, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Channels of the first level; level l has base_channels * 2**l."},
+        {"name": "upsampling", "type": "ignored", "default": "transposed", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'transposed', 'bilinear' (2-D) or 'trilinear' (3-D)."},
+        {"name": "norm", "type": "ignored", "default": "batch", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "'batch', 'group', 'instance' or None after each 3 x 3 convolution."},
+        {"name": "num_groups", "type": "ignored", "default": 8, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "int|float|bool|str|None|tuple|list", "doc": "Groups of norm='group'; divides base_channels."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode. None uses the library default."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Device of the model, as for Sequential."}
+      ],
+      "methods": [],
+      "attributes": []
     }
   ]
 }

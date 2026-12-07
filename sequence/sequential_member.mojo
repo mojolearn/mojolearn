@@ -86,10 +86,12 @@ from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
-from autograd.sequential_describe import SeqDesc, seq_add_form, seq_append, seq_program, seq_sample_shape
+from autograd.sequential_describe import (
+    SeqDesc, seq_add_form, seq_append, seq_program, seq_sample_shape, seq_unet, SEQ_UNET_OUTPUT_MARK,
+)
 from autograd.sequential_admit import (
     SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D,
-    SEQ_SPEC_WORDS, seq_query_bare_code,
+    SEQ_SPEC_WORDS, SEQ_UNET_FORM, SEQ_UNET_WORDS, seq_query_bare_code,
 )
 from autograd.sequential_compile_admit import (
     SEQ_COMPILE_WORDS, SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE,
@@ -102,7 +104,6 @@ comptime _NAME = "Sequential"
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _NEW_FIXED = 2
-comptime _UNET_OUTPUT_MARK: Float64 = 1.0  # bindings/sequential_description_pack.mojo SEQUENTIAL_UNET_OUTPUT_MARK
 # ---- the fit's option words (module note)
 comptime _FW_EPOCHS = 0
 comptime _FW_BATCH_GIVEN = 1
@@ -350,7 +351,7 @@ def _seg(slot: _SlotP) -> Bool:
     convolution mark."""
     if len(slot[].compiled) == 0:
         var n = len(slot[].desc.layers)
-        return n > 0 and slot[].desc.layers[n - 1].f == _UNET_OUTPUT_MARK
+        return n > 0 and slot[].desc.layers[n - 1].f == SEQ_UNET_OUTPUT_MARK
     var loss = Int(slot[].compiled[SEQ_C_LOSS])
     return loss == SEQ_LOSS_DICE or loss == SEQ_LOSS_DICE_CE
 
@@ -776,6 +777,16 @@ def _new(call: _CallP) raises:
         if call[].param_count != SEQ_SPEC_WORDS:
             raise Error("member ABI: a layer specification takes " + String(SEQ_SPEC_WORDS) + " parameters")
         call[].state = _mint(SeqDesc(), True)
+        return
+    if kind == SEQ_UNET_FORM:
+        # UNet(...) (core/schema/nn_sequential.json UNet, a named constructor of Sequential): THE UNET WORDS of
+        # autograd/sequential_admit.mojo, the layers appended by the method forms' bodies (`seq_unet`)
+        if call[].param_count != SEQ_UNET_WORDS:
+            raise Error("member ABI: the UNet form takes " + String(SEQ_UNET_WORDS) + " parameters")
+        var words = List[Float64](capacity=SEQ_UNET_WORDS)
+        for k in range(SEQ_UNET_WORDS):  # small-loop(the UNet words)
+            words.append(w[k])
+        call[].state = _mint(seq_unet(words))
         return
     if w[0] != 0.0:
         raise Error("member ABI: unknown Sequential member kind")

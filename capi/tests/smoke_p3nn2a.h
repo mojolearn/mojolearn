@@ -361,7 +361,43 @@ static void nn2a_spec_case(void) {
     mojolearn_member_free(f, s);
 }
 
+/* UNet: a named constructor of Sequential (bindings/sequential_unet_unpack.mojo) */
+static void nn2a_unet_case(void) {
+    const char *k[5] = {"in_channels", "out_channels", "size", "depth", "base_channels"};
+    int64_t kk[5] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT,
+                     MOJOLEARN_VALUE_INT};
+    double nn[5] = {1, 2, 8, 1, 2};
+    int64_t ii[5] = {1, 2, 8, 1, 2};
+    int64_t f = -1, s = 0;
+    OK(mojolearn_estimator_new_named("UNet", 5, k, kk, nn, ii, NULL, NULL, &f, &s));
+    /* depth 1, batch norm: level 0 [conv, norm, relu] x 2 (6), level 1 a pool and 6, the decoder an up, a concat and
+       6, the output convolution: 22 records, the last a conv2d (code 12) marked 1.0 (:216-225) */
+    int64_t result = 0;
+    OK(mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                   MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
+                                   NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                   NN2A_Q_LAYERS + 1, NULL, &result));
+    if (result != 0) {
+        double words[22 * 10];
+        int64_t rows = -1, cols = -1, dtype = -1;
+        OK(mojolearn_result_get(result, "records", words, (int64_t)sizeof words, MOJOLEARN_DTYPE_F64, &rows, &cols,
+                                &dtype));
+        CHECK(rows == 22, "UNet(depth=1): %lld records, want 22", (long long)rows);
+        if (rows == 22) CHECK(words[21 * 10] == 12.0 && words[21 * 10 + 3] == 1.0, "the output conv2d's mark");
+        mojolearn_result_free(result);
+    }
+    mojolearn_member_free(f, s);
+    /* size 5 with depth 1 (:95-98) */
+    nn[2] = 5;
+    ii[2] = 5;
+    int64_t bf = -1, bs = 0;
+    REFUSED(mojolearn_estimator_new_named("UNet", 5, k, kk, nn, ii, NULL, NULL, &bf, &bs), "UNet(size=5, depth=1)");
+    EXPECT_TEXT("ValueError: UNet: the height and width must be multiples of 2**depth = 2 (each of the 1 poolings "
+                "halves them); got 5 x 5");
+}
+
 static void smoke_p3nn2a(void) {
+    nn2a_unet_case();
     nn2a_spec_case();
     nn2a_lr_schedule_case();
     nn2a_sequential_regressor_case();

@@ -25,7 +25,16 @@ from autograd.sequential_admit import (
     SEQ_FORM_SPEC, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
     SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_EMBEDDING, SEQ_LM_HEAD, SEQ_MHA, SEQ_CONV1D, SEQ_CONV2D,
     SEQ_CONV3D, SEQ_FLATTEN, SEQ_SPEC_WORDS, SEQ_SPEC_RECORD, SEQ_SPEC_RECORD3, seq_spec_class, seq_spec_method,
+    seq_layer_words,
 )
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NUMBERS,
+)
+
+#: the UNet builder's mark on its final convolution's scalar (bindings/sequential_description_pack.mojo:38
+#: SEQUENTIAL_UNET_OUTPUT_MARK): a description ending in that convolution is a segmentation model before compile
+comptime SEQ_UNET_OUTPUT_MARK: Float64 = 1.0
 
 
 @fieldwise_init
@@ -400,3 +409,119 @@ def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
     for k in range(1 + SEQ_RECORD_WORDS):  # small-loop(one record's form words)
         record.append(w[first + k])
     _ = seq_add_record(d, record)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# UNet's layers (bindings/sequential_unet_unpack.mojo `sequential_unet_layers` :189-225, `_unet3d_layers` :255-286):
+# every layer appended by the method form's own body (`seq_layer_words`), as the door appends each through
+# `sequential_add`; the final convolution's scalar carries the builder's mark (SEQUENTIAL_UNET_OUTPUT_MARK 1.0).
+
+
+def _v_int(x: Int) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_INT, Float64(x), String(""))
+
+
+def _v_float(x: Float64) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_FLOAT, x, String(""))
+
+
+def _v_bool(x: Bool) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if x else 0.0, String(""))
+
+
+def _v_text(x: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, x)
+
+
+def _v_none() -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _v_pair(a: Int, b: Int) -> SchemaValue:
+    var v = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
+    v.numbers.append(Float64(a))
+    v.numbers.append(Float64(b))
+    return v^
+
+
+def _add(mut d: SeqDesc, name: String, o: List[SchemaValue]) raises -> Int:
+    """Append layer `name` with arguments `o` through its method form's body; the index of its last record."""
+    seq_add_form(d, seq_layer_words(name, o))
+    return len(d.layers) - 1
+
+
+def _unet_double(mut d: SeqDesc, w: List[Float64], channels: Int, three: Bool) raises -> Int:
+    """[conv(c, 3, padding=1, bias=norm is None), norm(c), relu] twice; the index of the last relu."""
+    var norm = Int(w[10])
+    var bias = norm == 0
+    var last = -1
+    for _ in range(2):  # driver-loop: over the two convolutions of a level (model structure, no data)
+        if three:
+            _ = _add(d, "conv3d", [_v_int(channels), _v_int(3), _v_int(1), _v_int(1), _v_int(1), _v_int(1),
+                                   _v_bool(bias)])
+        else:
+            _ = _add(d, "conv2d", [_v_int(channels), _v_int(3), _v_int(1), _v_int(1), _v_bool(bias), _v_int(1)])
+        if norm == 1:
+            _ = _add(d, "batch_norm3d" if three else "batch_norm2d",
+                     [_v_int(channels), _v_float(1e-5), _v_float(0.1), _v_bool(True), _v_bool(True)])
+        elif norm == 2:
+            _ = _add(d, "group_norm", [_v_int(Int(w[11])), _v_int(channels), _v_float(1e-5), _v_bool(True)])
+        elif norm == 3:
+            _ = _add(d, "instance_norm3d" if three else "instance_norm2d",
+                     [_v_int(channels), _v_float(1e-5), _v_float(0.1), _v_bool(True), _v_bool(False)])
+        last = seq_simple(d, SEQ_RELU, 0, 0, 0.0)
+    return last
+
+
+def seq_unet(w: List[Float64]) raises -> SeqDesc:
+    """The U-Net of THE UNET WORDS (autograd/sequential_admit.mojo), as a Sequential description with its input_shape
+    ((in_channels, height, width) or (in_channels, depth, height, width)). Once per construction."""
+    var d = SeqDesc()
+    var vdepth = Int(w[5])
+    var three = vdepth > 0
+    d.has_shape = True
+    d.shape.append(Int(w[1]))
+    if three:
+        d.shape.append(vdepth)
+    d.shape.append(Int(w[3]))
+    d.shape.append(Int(w[4]))
+    var depth = Int(w[6])
+    var base = Int(w[7])
+    var transposed = w[8] != 0.0
+    var trilinear = w[9] != 0.0
+    if three and not transposed and not trilinear:
+        raise Error("ValueError: upsampling must be 'transposed' or 'trilinear' for a 3-D U-Net (a (depth, height, "
+            + "width) size)")
+    var skips = List[Int]()
+    for level in range(depth + 1):  # driver-loop: over the encoder levels (model structure, no data)
+        if level > 0:
+            if three:
+                _ = _add(d, "max_pool3d", [_v_int(2), _v_none(), _v_int(0), _v_int(1), _v_bool(False),
+                                           _v_bool(False)])
+            else:
+                _ = _add(d, "max_pool2d", [_v_int(2), _v_none()])
+        var skip = _unet_double(d, w, base << level, three)
+        if level < depth:
+            skips.append(skip)
+    for step in range(depth):  # driver-loop: over the decoder levels (model structure, no data)
+        var level = depth - 1 - step
+        var channels = base << level
+        var up: Int
+        if transposed:
+            up = _add(d, "conv_transpose3d" if three else "conv_transpose2d",
+                      [_v_int(channels), _v_int(2), _v_int(2), _v_int(0), _v_int(0), _v_int(1), _v_bool(True),
+                       _v_int(1)])
+        elif three:
+            up = _add(d, "upsample3d", [_v_none(), _v_int(2), _v_text("trilinear"), _v_bool(True)])
+        else:
+            up = _add(d, "upsample", [_v_none(), _v_int(2), _v_text("bilinear"), _v_bool(True)])
+        _ = _add(d, "concat", [_v_pair(skips[level], up), _v_int(0)])
+        _ = _unet_double(d, w, channels, three)
+    var output: Int
+    if three:
+        output = _add(d, "conv3d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_int(1), _v_int(1),
+                                    _v_bool(True)])
+    else:
+        output = _add(d, "conv2d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_bool(True), _v_int(1)])
+    d.layers[output].f = SEQ_UNET_OUTPUT_MARK
+    return d^

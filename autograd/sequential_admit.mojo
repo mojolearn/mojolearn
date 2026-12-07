@@ -1491,3 +1491,105 @@ def sequential_add_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
     except error:
         if validate:
             raise error^
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# UNet (lane NN2a; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2 "named constructor UNet of 63.0", grammar C56): the
+# admission of bindings/sequential_unet_unpack.mojo `unet_plan` :76-151, its checks in its order and words. THE UNET
+# WORDS (the Sequential member's NEW words of the UNet form, sequence/sequential_member.mojo): [0] 1; [1]
+# in_channels; [2] out_channels; [3] height; [4] width; [5] the volume's depth (0: a 2-D U-Net); [6] depth;
+# [7] base_channels; [8] 1: 'transposed'; [9] 1: 'trilinear'; [10] norm (0 None, 1 batch, 2 group, 3 instance);
+# [11] num_groups. The layers are appended by autograd/sequential_describe.mojo `seq_unet`.
+comptime SEQ_UNET_FORM = 1
+comptime SEQ_UNET_WORDS = 12
+comptime SEQ_UNET_MAX_DEPTH = 12
+
+
+def seq_unet_words(o: List[SchemaValue]) raises -> List[Float64]:
+    """UNet(in_channels, out_channels, size, depth, base_channels, upsampling, norm, num_groups) admitted (the door's
+    `unet_plan`): THE UNET WORDS above."""
+    var w = List[Float64](length=SEQ_UNET_WORDS, fill=0.0)
+    w[0] = Float64(SEQ_UNET_FORM)
+    w[1] = Float64(_pos(o[0], "in_channels", 1))
+    w[2] = Float64(_pos(o[1], "out_channels", 1))
+    var height = 0
+    var width = 0
+    var vdepth = 0
+    ref size = o[2]
+    if _seq_like(size) and len(_items(size).values) == 3:
+        var items = _items(size)
+        height = _item_pos(items, 1, "size", 1)
+        width = _item_pos(items, 2, "size", 1)
+        vdepth = _item_pos(items, 0, "size", 1)
+    else:
+        var hw = _pair(size, "size", False)
+        height = hw[0]
+        width = hw[1]
+    if height < 1:
+        raise Error("ValueError: size must be an integer or a (height, width) pair of integers")
+    var depth = _pos(o[3], "depth", 1)
+    if depth > SEQ_UNET_MAX_DEPTH:
+        raise Error("ValueError: depth must be at most " + String(SEQ_UNET_MAX_DEPTH))
+    var base = _pos(o[4], "base_channels", 1)
+    var step = 1 << depth
+    if height % step != 0 or width % step != 0:
+        raise Error("ValueError: UNet: the height and width must be multiples of 2**depth = " + String(step)
+            + " (each of the " + String(depth) + " poolings halves them); got " + String(height) + " x "
+            + String(width))
+    if vdepth > 0 and vdepth % step != 0:
+        raise Error("ValueError: UNet: the depth, height and width must be multiples of 2**depth = " + String(step)
+            + "; got " + String(vdepth) + " x " + String(height) + " x " + String(width))
+    ref up = o[5]
+    if up.kind != SCHEMA_VALUE_TEXT:
+        raise Error("ValueError: upsampling must be 'transposed' or 'bilinear'")
+    var transposed = True
+    var trilinear = False
+    if up.text == "transposed":
+        transposed = True
+    elif up.text == "bilinear":
+        transposed = False
+    else:
+        if up.text != "trilinear":
+            raise Error("ValueError: upsampling must be 'transposed', 'bilinear' or (for a 3-D U-Net) 'trilinear'")
+        if vdepth == 0:
+            raise Error("ValueError: upsampling='trilinear' is for a 3-D U-Net: give size as (depth, height, width)")
+        transposed = False
+        trilinear = True
+    var norm = 0
+    ref nv = o[6]
+    if nv.kind != SCHEMA_VALUE_NONE:
+        if nv.kind != SCHEMA_VALUE_TEXT:
+            raise Error("ValueError: norm must be 'batch', 'group', 'instance' or None")
+        if nv.text == "batch":
+            norm = 1
+        elif nv.text == "group":
+            norm = 2
+        elif nv.text == "instance":
+            norm = 3
+        else:
+            raise Error("ValueError: norm must be 'batch', 'group', 'instance' or None")
+    var groups = _pos(o[7], "num_groups", 1)
+    if norm == 2 and base % groups != 0:
+        raise Error("ValueError: base_channels must be divisible by num_groups")
+    w[3] = Float64(height)
+    w[4] = Float64(width)
+    w[5] = Float64(vdepth)
+    w[6] = Float64(depth)
+    w[7] = Float64(base)
+    w[8] = 1.0 if transposed else 0.0
+    w[9] = 1.0 if trilinear else 0.0
+    w[10] = Float64(norm)
+    w[11] = Float64(groups)
+    return w^
+
+
+def sequential_unet_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                         validate: Bool) raises:
+    """UNet's admission and NEW words (above), on its first parameter. Once per construction."""
+    try:
+        var w = seq_unet_words(finals)
+        for k in range(len(w)):  # small-loop(the UNet words)
+            schema_word_put(words, k, w[k])
+    except error:
+        if validate:
+            raise error^
