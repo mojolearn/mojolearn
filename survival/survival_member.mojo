@@ -97,7 +97,7 @@ from survival.cox_door_run import (
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
 from survival.surv_member_words import (
     SurvOptions, SurvTail, SurvLabels, surv_vec_check, surv_encode_tail, surv_text_tail, surv_label_text,
-    surv_fit_options_refuse, surv_copy, surv_cast_f64, SURV_FORM_SCALAR, SURV_AS_GIVEN,
+    surv_fit_options_refuse, surv_copy, surv_take, surv_cast_f64, SURV_FORM_SCALAR, SURV_AS_GIVEN,
 )
 
 comptime SURV_KIND_KM = 0
@@ -948,9 +948,7 @@ def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
         surv_run_words(call[].on_cpu(), call[].route.entry, words)
         _ = words^
     var result = SurvFitBlocks()
-    result.put(0, surv_copy(F64P(unsafe_from_address=Int(out_values.unsafe_ptr())), n_x * width),
-               3 if width == 3 else 0)
-    _ = len(out_values)
+    result.put(0, surv_take(out_values^, n_x * width), 3 if width == 3 else 0)  # the output buffer itself, no copy
     slot[].result = result^
 
 
@@ -1043,8 +1041,7 @@ def surv_cox_predict_into(fit: SurvFitBlocks, x: MemberMatrix, kind: Int, q: Flo
         surv_run_words(on_cpu, entry, words)
         _ = words^
     var result = SurvFitBlocks()
-    result.put(0, surv_copy(F64P(unsafe_from_address=Int(out_values.unsafe_ptr())), m * width), m if curve else 0)
-    _ = len(out_values)
+    result.put(0, surv_take(out_values^, m * width), m if curve else 0)  # the output buffer itself, no copy
     _ = len(strata_codes)
     return result^
 

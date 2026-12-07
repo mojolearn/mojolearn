@@ -408,6 +408,15 @@ def surv_fit_options_refuse(code: Int, who: String, aft: Bool) raises:
         raise Error("ValueError: " + who + ": fit_options values must be positive")
 
 
+def surv_take(var values: List[Float64], n: Int) -> List[Float64]:
+    """The first n words of a call's own output buffer (sized max(n, 1)) as the RESULT the state keeps: the buffer
+    itself, cut to n (no copy; lane care-survival: every read copied its output, n or n x times words, per call)."""
+    if n <= 0:
+        return List[Float64]()
+    values.resize(n, 0.0)
+    return values^
+
+
 def surv_copy(src: F64P, n: Int) -> List[Float64]:
     """n float64 words copied into a list the state owns (one memcpy)."""
     var out = List[Float64](length=max(n, 0), fill=0.0)
