@@ -555,6 +555,10 @@ struct ArchiveLoad(Movable):
     # completion rebuilds from its machines and the file holds (the kernel SVM's binary n_iter_, which its
     # `_binary_layout` resets to the machine table's 0); empty for every other format
     var after: List[ArchiveBlock]
+    # (lane lack-a2) flags or-ed into the COMPLETING import only (the last block's, with MEMBER_IMPORT_DONE): ARIMA's
+    # MEMBER_SERIES_MAJOR, which marks the loaded state public-form (tsa/forecast_member.mojo THE C FORM) without
+    # borrowing anything (its scalars block is copied whatever the flag); 0 for every other format
+    var done_flags: Int
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
@@ -564,6 +568,7 @@ struct ArchiveLoad(Movable):
         self.fit_rows = List[ArchiveBlock]()
         self.absent = List[String]()
         self.after = List[ArchiveBlock]()
+        self.done_flags = 0
         self.classes = 0
         self.labels_dtype = -1
         self.labels_count = 0
@@ -762,7 +767,7 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 ref item = load.blocks[i]
                 var call = MemberCall(made.plan.route, made.state)
                 call.block = item.block
-                call.flags = MEMBER_IMPORT_DONE if i == count - 1 else 0
+                call.flags = (MEMBER_IMPORT_DONE | load.done_flags) if i == count - 1 else 0
                 call.classes = load.classes if i == count - 1 else 0
                 call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
                 _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)

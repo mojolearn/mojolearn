@@ -70,6 +70,7 @@ from core.archive_member_neighbors import archive_save_knn, archive_load_knn
 from core.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
 from core.archive_member_manifold import archive_save_umap, archive_load_umap
 from core.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class, archive_gbdt_adapter
+from core.archive_member_forecast import archive_save_arima, archive_load_arima
 
 
 #: The refusal of a format whose member state is served through C but whose file is not yet: the exact owed work.
@@ -157,6 +158,8 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-umap-1")
     if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
         return String("mojolearn-gbdt-1")
+    if name == "ARIMA":
+        return String("mojolearn-arima-1")  # (arima-2 when fitted with regressors: the same family)
     return String("")
 
 
@@ -227,6 +230,8 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
     if (name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq"
             or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"):
         return archive_save_gbdt(plan, record, state)  # lane lack-a2 (the two adapters refuse in Python's words)
+    if name == "ARIMA":
+        return archive_save_arima(plan, record, state)  # lane lack-a2 (arima-1, or arima-2 with regressors)
     if name == "GaussianProcessRegressor":
         raise Error(archive_pending(String("mojolearn-gp-1")))
     if name == "GaussianProcessClassifier":
@@ -383,6 +388,10 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
         if not archive_gbdt_class(saved):
             raise _not_held(saved, tag)
         return archive_load_gbdt(members, index, saved)
+    if tag == "mojolearn-arima-1" or tag == "mojolearn-arima-2":
+        if saved != "ARIMA":
+            raise _not_held(saved, tag)
+        return archive_load_arima(members, tag == "mojolearn-arima-2", saved)
     raise Error(archive_pending(tag))
 
 

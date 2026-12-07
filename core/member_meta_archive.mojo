@@ -100,9 +100,9 @@ from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_dtype_bytes,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_HOME_HOST, MEMBER_F64, MEMBER_I64,
+    MEMBER_HOME_HOST, MEMBER_F64, MEMBER_I64, MEMBER_SERIES_MAJOR,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST
 from core.member_host_door import MemberNamed, member_host_nested, member_host_named_refusal
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
 from core.member_schema import schema_find
@@ -1076,6 +1076,11 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
         var call = MemberCall(plan.route, state)
         call.block = name
         call.flags = MEMBER_IMPORT_DONE if last else 0
+        if last and plan.family == MEMBER_FAMILY_FORECAST:
+            # (lane lack-a2) an ARIMA hand-over is a C state: its completing import marks it public-form
+            # (tsa/forecast_member.mojo THE C FORM); its last block (the information criteria) is copied whatever the
+            # flag, so nothing is borrowed
+            call.flags |= MEMBER_SERIES_MAJOR
         call.classes = head.classes if last else 0
         if last and len(counts) > 0:
             call.class_counts = Int(counts.unsafe_ptr())
