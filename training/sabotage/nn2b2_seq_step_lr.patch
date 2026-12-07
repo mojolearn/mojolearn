@@ -1,0 +1,12 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1568,7 +1568,7 @@
+                                                        False)
+         evaluation.fill(_F32P(unsafe_from_address=Int(one.unsafe_ptr())))
+         slot[].lr = Float64(one[0])
+-    slot[].f.append(slot[].lr)
++    slot[].f.append(slot[].lr * 2.0)  # SABOTAGE faults-nn2b2-seq-step-lr (lane nn2b2, 2026-12-07): the sequence optimizers' step rate doubled (every column)
+     for k in range(len(slot[].fp)):  # small-loop(the optimizer's scalars: at most six)
+         slot[].f.append(slot[].fp[k])
+     _ = _table(_seq_table(), slot, SO_ADAFACTOR_STEP if kind == OPTIM_ADAFACTOR else (

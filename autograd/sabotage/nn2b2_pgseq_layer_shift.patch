@@ -1,0 +1,12 @@
+diff --git a/autograd/sequential_compile_admit.mojo b/autograd/sequential_compile_admit.mojo
+--- a/autograd/sequential_compile_admit.mojo
++++ b/autograd/sequential_compile_admit.mojo
+@@ -759,7 +759,7 @@
+         var nl = Int(words[at])
+         at += 1
+         for i in range(nl):  # driver-loop: over the group's layers
+-            ls.append(Int(words[at + i]))
++            ls.append(Int(words[at + i]) + 1)  # SABOTAGE faults-nn2b2-pgseq-layer-shift (lane nn2b2, 2026-12-07): every compile group names the next layer (every column)
+         at += nl
+         var ns = List[String]()
+         var nn = Int(words[at])

@@ -1,0 +1,12 @@
+diff --git a/autograd/import_entry_nn2b2.mojo b/autograd/import_entry_nn2b2.mojo
+--- a/autograd/import_entry_nn2b2.mojo
++++ b/autograd/import_entry_nn2b2.mojo
+@@ -80,7 +80,7 @@
+             order.append(name)
+             per.append(List[Int]())
+             at = len(order) - 1
+-        per[at].append(Int(x))
++        per[at].append(Int(x) + 1)  # SABOTAGE faults-nn2b2-import-shape-axis (lane nn2b2, 2026-12-07): every shapes dimension one larger (every column)
+     for j in range(len(order)):  # small-loop(the shapes' input names)
+         names.append(order[j])
+         dims.append(len(per[j]))
