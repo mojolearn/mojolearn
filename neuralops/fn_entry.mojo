@@ -352,7 +352,9 @@ def _item_f32(it: _Item, mut c: _Call) raises -> Int:
     var f = fn_as_f32(FnArray(it.address, it.dtype, it.dims.copy()))
     var address = f.address
     if len(f.held) > 0:
-        c.held.append(f.held^)
+        var held = List[Float32]()
+        swap(held, f.held)  # moved out, not copied
+        c.held.append(held^)
     return address
 
 

@@ -16,11 +16,11 @@
       "params": [
         {"name": "n_components", "type": "number", "default": 4, "pack": {"word": 1}, "integral_only": true,
          "min": {"value": 1, "inclusive": true, "text": "ValueError: n_components must be a positive integer, got {repr}"},
-         "kind_texts": ["", "ValueError: n_components must be an integer.", "", "ValueError: n_components must be an integer.", "ValueError: n_components must be an integer."],
+         "kind_texts": ["", "TypeError: n_components must be an instance of int, got <class 'float'> instead.", "", "TypeError: n_components must be an instance of int, got <class 'str'> instead.", "TypeError: n_components must be an instance of int, got <class 'NoneType'> instead."],
          "stage": "construct", "value": "int", "doc": "The number of filters (components) used by `transform` and in `mean_` / `std_`; at most the data rank."},
         {"name": "cov_est", "type": "enum", "default": "concat", "pack": {"word": 5}, "spellings": {"concat": 0, "epoch": 1},
-         "enum_text": "ValueError: unknown covariance estimation method",
-         "kind_texts": ["ValueError: unknown covariance estimation method", "ValueError: unknown covariance estimation method", "ValueError: unknown covariance estimation method", "", "ValueError: unknown covariance estimation method"],
+         "enum_text": "ValueError: Invalid value for the 'cov_est' parameter. Allowed values are 'concat' and 'epoch', but got {repr} instead.",
+         "kind_texts": ["ValueError: Invalid value for the 'cov_est' parameter. Allowed values are 'concat' and 'epoch', but got {repr} instead.", "ValueError: Invalid value for the 'cov_est' parameter. Allowed values are 'concat' and 'epoch', but got {repr} instead.", "ValueError: Invalid value for the 'cov_est' parameter. Allowed values are 'concat' and 'epoch', but got {repr} instead.", "", "ValueError: Invalid value for the 'cov_est' parameter. Allowed values are 'concat' and 'epoch', but got None instead."],
          "stage": "construct", "value": "str", "doc": "'concat': one covariance per class over its concatenated epochs; 'epoch': the mean of the class's per-epoch covariances."},
         {"name": "transform_into", "type": "enum", "default": "average_power", "pack": {"word": 6}, "spellings": {"average_power": 0, "csp_space": 1},
          "enum_text": "ValueError: Invalid value for the 'transform_into' parameter. Allowed values are 'average_power' and 'csp_space', but got {repr} instead.",
@@ -30,8 +30,8 @@
           {"accept": "none", "words": {"4": -1}},
           {"accept": "bool", "words": {"4": "value"}}
          ],
-         "refuse_when": [{"if": {"all": [{"param": "transform_into", "in": ["csp_space"]}, {"param": "@self", "none": false}]}, "text": "ValueError: log must be a None if transform_into == \"csp_space\"."}],
-         "kind_texts": ["ValueError: log must be a boolean if transform_into == \"average_power\".", "ValueError: log must be a boolean if transform_into == \"average_power\".", "", "ValueError: log must be a boolean if transform_into == \"average_power\".", ""],
+         "refuse_when": [{"if": {"all": [{"param": "transform_into", "in": ["csp_space"]}, {"param": "@self", "none": false}]}, "text": "TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'> instead."}],
+         "kind_texts": ["TypeError: log must be an instance of bool or None when transform_into is 'average_power', got <class 'int'> instead.", "TypeError: log must be an instance of bool or None when transform_into is 'average_power', got <class 'float'> instead.", "", "TypeError: log must be an instance of bool or None when transform_into is 'average_power', got <class 'str'> instead.", ""],
          "stage": "construct", "value": "bool|None", "doc": "With 'average_power': True or None take the log of the band power, False standardizes it by `mean_` and `std_`. Must be None with 'csp_space'."},
         {"name": "norm_trace", "type": "truthy", "default": false, "pack": {"word": 7},
          "kind_texts": ["TypeError: norm_trace must be an instance of bool, got <class 'int'> instead.", "TypeError: norm_trace must be an instance of bool, got <class 'float'> instead.", "", "TypeError: norm_trace must be an instance of bool, got <class 'str'> instead.", "TypeError: norm_trace must be an instance of bool, got <class 'NoneType'> instead."],
@@ -43,13 +43,13 @@
         {"name": "reg", "type": "union", "default": null, "forms": [
           {"accept": "none", "words": {"2": 0, "3": 0}},
           {"accept": "spelling", "spellings": {"empirical": 0, "ledoit_wolf": 2, "oas": 3, "shrunk": 4},
-           "enum_text": "ValueError: Invalid value for the 'reg' parameter. Allowed values are 'empirical', 'diagonal_fixed', 'shrunk', 'oas', 'ledoit_wolf', 'factor_analysis', 'shrinkage', and 'pca', but got {repr} instead.",
+           "enum_text": "ValueError: Invalid reg ([{repr}]). Accepted values (individually or in a list) are any of '('auto', 'empirical', 'diagonal_fixed', 'ledoit_wolf', 'oas', 'shrunk', 'pca', 'factor_analysis', 'shrinkage')' or None.",
            "words": {"2": "code", "3": 0}},
           {"accept": "spelling", "spellings": {"shrinkage": 1}, "words": {"2": "code", "3": 0.1}},
           {"accept": "spelling", "spellings": {"diagonal_fixed": 0, "factor_analysis": 0, "pca": 0},
            "text": "NotImplementedError: CSP: reg={repr} is not served; use None, a float in [0, 1], 'shrinkage', 'ledoit_wolf', 'oas' or 'shrunk'"},
-          {"accept": "number", "min": {"value": 0, "inclusive": true, "text": "ValueError: 0 <= shrinkage <= 1 for covariance regularization."},
-           "max": {"value": 1, "inclusive": true, "text": "ValueError: 0 <= shrinkage <= 1 for covariance regularization."},
+          {"accept": "number", "min": {"value": 0, "inclusive": true, "text": "ValueError: shrinkage must be between 0 and 1, got {repr}"},
+           "max": {"value": 1, "inclusive": true, "text": "ValueError: shrinkage must be between 0 and 1, got {repr}"},
            "nan_refused": true, "words": {"2": 1, "3": "value"}}
          ],
          "kind_texts": ["", "", "TypeError: reg must be an instance of str, numeric, or None, got <class 'bool'> instead.", "", ""],
@@ -57,7 +57,7 @@
         {"name": "rank", "type": "union", "default": null, "forms": [
           {"accept": "none", "words": {"8": -1}},
           {"accept": "spelling", "spellings": {"full": -2, "info": -2},
-           "enum_text": "ValueError: Invalid value for the 'rank' parameter. Allowed values are 'info' and 'full', but got {repr} instead.",
+           "enum_text": "ValueError: rank, if str, must be \"full\" or \"info\", got {str}",
            "words": {"8": "code"}},
           {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: rank must be a positive int, got {repr}"}, "words": {"8": "value"}},
           {"accept": "dict", "text": "NotImplementedError: mojolearn core C API: rank as a dict {channel type: rank} is not served through C yet; pass the summed rank as an int"}
@@ -107,7 +107,7 @@
       "params": [
         {"name": "n_components", "type": "number", "default": 4, "pack": {"word": 1}, "integral_only": true,
          "min": {"value": 1, "inclusive": true, "text": "ValueError: n_components must be a positive integer, got {repr}"},
-         "kind_texts": ["", "ValueError: n_components must be an integer.", "", "ValueError: n_components must be an integer.", "ValueError: n_components must be an integer."],
+         "kind_texts": ["", "TypeError: n_components must be an instance of int, got <class 'float'> instead.", "", "TypeError: n_components must be an instance of int, got <class 'str'> instead.", "TypeError: n_components must be an instance of int, got <class 'NoneType'> instead."],
          "stage": "construct", "value": "int", "doc": "The number of filters used by `transform` and in `mean_` / `std_`."},
         {"name": "transform_into", "type": "enum", "default": "average_power", "pack": {"word": 6}, "spellings": {"average_power": 0, "csp_space": 1},
          "enum_text": "ValueError: Invalid value for the 'transform_into' parameter. Allowed values are 'average_power' and 'csp_space', but got {repr} instead.",
@@ -117,19 +117,19 @@
           {"accept": "none", "words": {"4": -1}},
           {"accept": "bool", "words": {"4": "value"}}
          ],
-         "refuse_when": [{"if": {"all": [{"param": "transform_into", "in": ["csp_space"]}, {"param": "@self", "none": false}]}, "text": "ValueError: log must be a None if transform_into == \"csp_space\"."}],
-         "kind_texts": ["ValueError: log must be a boolean if transform_into == \"average_power\".", "ValueError: log must be a boolean if transform_into == \"average_power\".", "", "ValueError: log must be a boolean if transform_into == \"average_power\".", ""],
+         "refuse_when": [{"if": {"all": [{"param": "transform_into", "in": ["csp_space"]}, {"param": "@self", "none": false}]}, "text": "TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'> instead."}],
+         "kind_texts": ["TypeError: log must be an instance of bool or None when transform_into is 'average_power', got <class 'int'> instead.", "TypeError: log must be an instance of bool or None when transform_into is 'average_power', got <class 'float'> instead.", "", "TypeError: log must be an instance of bool or None when transform_into is 'average_power', got <class 'str'> instead.", ""],
          "stage": "construct", "value": "bool|None", "doc": "As CSP."},
         {"name": "reg", "type": "union", "default": null, "forms": [
           {"accept": "none", "words": {"2": 0, "3": 0}},
           {"accept": "spelling", "spellings": {"empirical": 0, "ledoit_wolf": 2, "oas": 3, "shrunk": 4},
-           "enum_text": "ValueError: Invalid value for the 'reg' parameter. Allowed values are 'empirical', 'diagonal_fixed', 'shrunk', 'oas', 'ledoit_wolf', 'factor_analysis', 'shrinkage', and 'pca', but got {repr} instead.",
+           "enum_text": "ValueError: Invalid reg ([{repr}]). Accepted values (individually or in a list) are any of '('auto', 'empirical', 'diagonal_fixed', 'ledoit_wolf', 'oas', 'shrunk', 'pca', 'factor_analysis', 'shrinkage')' or None.",
            "words": {"2": "code", "3": 0}},
           {"accept": "spelling", "spellings": {"shrinkage": 1}, "words": {"2": "code", "3": 0.1}},
           {"accept": "spelling", "spellings": {"diagonal_fixed": 0, "factor_analysis": 0, "pca": 0},
            "text": "NotImplementedError: SPoC: reg={repr} is not served; use None, a float in [0, 1], 'shrinkage', 'ledoit_wolf', 'oas' or 'shrunk'"},
-          {"accept": "number", "min": {"value": 0, "inclusive": true, "text": "ValueError: 0 <= shrinkage <= 1 for covariance regularization."},
-           "max": {"value": 1, "inclusive": true, "text": "ValueError: 0 <= shrinkage <= 1 for covariance regularization."},
+          {"accept": "number", "min": {"value": 0, "inclusive": true, "text": "ValueError: shrinkage must be between 0 and 1, got {repr}"},
+           "max": {"value": 1, "inclusive": true, "text": "ValueError: shrinkage must be between 0 and 1, got {repr}"},
            "nan_refused": true, "words": {"2": 1, "3": "value"}}
          ],
          "kind_texts": ["", "", "TypeError: reg must be an instance of str, numeric, or None, got <class 'bool'> instead.", "", ""],
@@ -137,7 +137,7 @@
         {"name": "rank", "type": "union", "default": null, "forms": [
           {"accept": "none", "words": {"8": -1}},
           {"accept": "spelling", "spellings": {"full": -2, "info": -2},
-           "enum_text": "ValueError: Invalid value for the 'rank' parameter. Allowed values are 'info' and 'full', but got {repr} instead.",
+           "enum_text": "ValueError: rank, if str, must be \"full\" or \"info\", got {str}",
            "words": {"8": "code"}},
           {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: rank must be a positive int, got {repr}"}, "words": {"8": "value"}},
           {"accept": "dict", "text": "NotImplementedError: mojolearn core C API: rank as a dict {channel type: rank} is not served through C yet; pass the summed rank as an int"}

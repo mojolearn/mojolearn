@@ -6,6 +6,7 @@ makes the product's words MNE's. A testing tool: it reads files only. Skipped un
 (RUN OWED)."""
 import json
 import pathlib
+import re
 
 import pytest
 
@@ -76,7 +77,8 @@ def test_schema_text_is_mnes(key, param):
 def test_schema_template_is_mnes(key, param, given):
     """A text with the value in it: the schema's template with {repr} filled is MNE's."""
     want = _captured()[key]
-    filled = [t.replace("{repr}", given) for t in _schema_texts(_param(param))]
+    # {repr} is Python's repr of the value and {str} its str (MNE prints rank's value without quotes)
+    filled = [t.replace("{repr}", given).replace("{str}", given.strip("'")) for t in _schema_texts(_param(param))]
     assert want in filled, f"{param}: MNE says {want!r}"
 
 
@@ -94,7 +96,7 @@ def test_rank_float_type_text():
 def test_fixed_text_in_source(key, source):
     """A fixed text (no value in it) appears in the source that raises it (split where the source concatenates)."""
     want = _captured()[key]
-    text = source.read_text().replace('"\n                        + "', "").replace('" + "', "")
+    text = re.sub(r'"\s*\+\s*"', "", source.read_text())  # joined where the source concatenates, at any indent
     head = want.split("{")[0]
     if key == "alternate_three_classes":
         # the class count is concatenated in: compare the two fixed halves
