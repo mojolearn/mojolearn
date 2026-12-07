@@ -1,0 +1,12 @@
+diff --git a/core/conformal_member.mojo b/core/conformal_member.mojo
+--- a/core/conformal_member.mojo
++++ b/core/conformal_member.mojo
+@@ -789,7 +789,7 @@ def _scr_interval(s: _StatePtr, call: _CallPtr) raises:
+     req.in0 = Int(s[].sorted.unsafe_ptr())
+     req.in3 = yhat.address()
+     req.levels = Int(levels.unsafe_ptr())
+-    req.m = len(s[].sorted)
++    req.m = len(s[].sorted) - 1
+     req.n = n
+     req.nl = nl
+     req.clip = 1 if clip else 0

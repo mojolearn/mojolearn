@@ -681,6 +681,10 @@ checks/native_tests/misca_check.mojo	core/sabotage/misca_host_file_first_byte.pa
 # columns: host code); learning_curve. Caught by test_learning_units_are_size_major_prefixes. C smoke / core verify:
 # learning_curve's verify lane (core/schema/functions/model_selection_cv.json, train_sizes [2, 3]) moves its digest
 checks/native_tests/misca_check.mojo	core/sabotage/misca_learning_units.patch
+# misca2-conformal-scores (lane misc-a2): core/conformal_member.mojo:792 `_scr_interval` hands the interval request one
+# conformity score fewer (both columns: the request's m); SplitConformalRegressor.predict_interval. Caught by
+# test_scr_intervals_are_the_score_order_statistics. Core verify: SplitConformalRegressor's lane (the intervals' digest)
+checks/native_tests/conformal_member_check.mojo	core/sabotage/misca2_conformal_scores.patch
 # ---- lane LM2 (2026-12-07): the LM_BYTE family (SmallByteLanguageModelTrainer / LanguageModelTrainer,
 # LanguageModelInference, ByteLanguageModelConfig / LanguageModelConfig) served through C
 # lm2-config-text-lr: training/byte_lm_checkpoint_codec.mojo:568 byte_config_text writes the state's lr doubled (both
