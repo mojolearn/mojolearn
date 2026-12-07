@@ -143,26 +143,26 @@ def _class(t: NfcTables, cp: Int) -> Int:
     return 0
 
 
-def _decompose_into(t: NfcTables, cp: Int, mut out: List[Int]):
+def _decompose_into(t: NfcTables, cp: Int, mut dst: List[Int]):
     """The full canonical decomposition of one code point (recursive; Hangul by arithmetic)."""
     if cp >= _S_BASE and cp < _S_BASE + _S_COUNT:
         var s = cp - _S_BASE
-        out.append(_L_BASE + s // _N_COUNT)
-        out.append(_V_BASE + (s % _N_COUNT) // _T_COUNT)
+        dst.append(_L_BASE + s // _N_COUNT)
+        dst.append(_V_BASE + (s % _N_COUNT) // _T_COUNT)
         var tail = s % _T_COUNT
         if tail != 0:
-            out.append(_T_BASE + tail)
+            dst.append(_T_BASE + tail)
         return
     if cp < 0xC0:
-        out.append(cp)
+        dst.append(cp)
         return
     var found = t.decomposition.get(cp)
     if not found:
-        out.append(cp)
+        dst.append(cp)
         return
     var parts = found.value().copy()
     for i in range(len(parts)):  # small-loop(one code point's decomposition: at most a few)
-        _decompose_into(t, parts[i], out)
+        _decompose_into(t, parts[i], dst)
 
 
 def _compose(t: NfcTables, a: Int, b: Int) -> Int:

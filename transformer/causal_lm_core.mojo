@@ -1423,16 +1423,16 @@ def causal_core_generate(mut m: CausalCoreModel, var prompt: List[Int32], b: Int
 
 
 def causal_text_chunk(mut s: CausalCoreStream, ids: List[Int32], b: Int, wrote: Int, decoded: List[UInt8],
-                      mut out: List[UInt8]):
+                      mut dst: List[UInt8]):
     """The door's `_decode_chunk` (:4001): the decoded bytes of the new ids (EOS dropped by the caller's decode) added
     to the pending bytes, the complete UTF-8 prefix moved out (`causal_lm_utf8_cut`), the rest kept pending."""
     for i in range(len(decoded)):  # small-loop(the decoded bytes of one read)
         s.pending.append(decoded[i])
     var size = len(s.pending)
     var cut = causal_lm_utf8_cut(_U8P(unsafe_from_address=Int(s.pending.unsafe_ptr())), size, s.done())
-    out = List[UInt8](capacity=cut)
+    dst = List[UInt8](capacity=cut)
     for i in range(cut):  # small-loop(the complete prefix's bytes)
-        out.append(s.pending[i])
+        dst.append(s.pending[i])
     var rest = List[UInt8](capacity=size - cut)
     for i in range(cut, size):  # small-loop(the pending tail's bytes: at most three)
         rest.append(s.pending[i])
@@ -1649,10 +1649,10 @@ def causal_core_state_dict(m: CausalCoreModel) raises -> List[CausalNamed]:
 # ---------------------------------------------------------------- the generation checkpoint
 
 
-def _put_i64(mut out: List[UInt8], value: Int):
+def _put_i64(mut dst: List[UInt8], value: Int):
     var v = UInt64(value)
     for k in range(8):  # small-loop(the bytes of one word)
-        out.append(UInt8((v >> UInt64(8 * k)) & UInt64(255)))
+        dst.append(UInt8((v >> UInt64(8 * k)) & UInt64(255)))
 
 
 def _get_i64(data: List[UInt8], mut at: Int) raises -> Int:
@@ -1665,11 +1665,11 @@ def _get_i64(data: List[UInt8], mut at: Int) raises -> Int:
     return Int(v)
 
 
-def _put_bytes(mut out: List[UInt8], address: Int, n: Int):
-    _put_i64(out, n)
+def _put_bytes(mut dst: List[UInt8], address: Int, n: Int):
+    _put_i64(dst, n)
     var src = _U8P(unsafe_from_address=address)
     for i in range(n):  # small-loop(one checkpoint section's bytes)
-        out.append(src[i])
+        dst.append(src[i])
 
 
 def causal_stream_snapshot(m: CausalCoreModel, s: CausalCoreStream) raises -> List[UInt8]:
