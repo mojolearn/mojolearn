@@ -1,0 +1,918 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE EXPLAINERS AS A MEMBER (family EXPLAIN 56, kinds 0 .. 2; lane misc-a2, 2026-12-07; misc-a-RESULT.md W-META-1):
+TreeExplainer (kind 0), KernelExplainer (1) and PermutationExplainer (2) over a fitted nested Mojolearn estimator,
+through the member ABI, with NO Python (ImportedTreeModel, kind 3, keeps its own member: xtrees/import_member.mojo).
+
+ONE BODY. Every computation is the x_trees glue's, called with the words the Python doors pass
+(bindings/trees_explainer_native_door.mojo for TreeExplainer, bindings/trees_agnostic_native_door.mojo with
+xtrees/agnostic_values_run.mojo for the agnostic two): XT_TREE_SHAP_PREPARE / _VALUES / _INTERACTIONS / the retained
+cache (`xt_tree_shap_*`, `xt_shap_handle_values`), XT_SPREAD_LEAVES, XT_IMPORT_LOAD / XT_IMPORT_SHAP_PREPARE, and the
+agnostic RUNs `agn_expected_run`, `agn_kernel_values_run`, `agn_permutation_values_run` over `AgnMember` (THE NATIVE
+MODEL HANDLE: the nested state's own member, called by the RUN chunk by chunk; parallel workers on the host column for a
+GIL_FREE member, as the door runs them). The glue entry is the route's (core/member_route_rows_explain.mojo
+`x_trees_glue_v1` on the library's column): the same image the door's table names on that column.
+
+THE MODEL. The construction (core/member_host_params.mojo `member_host_named_state`, W-META-1) gave this state its own
+FITTED copy of the caller's model (`meta_fitted_clone`; a model that cannot be copied is held: WIRING W-META-3, NEW word
+EXPLAIN_W_HELD 1) and packed its C handle bits into NEW word EXPLAIN_W_MODEL. The forests' flat arrays are the model
+member's own export blocks (FOREST, EXTRA_TREES and TREE families: offsets, colid, quesval, left_child, leaves and
+SCALARS, core/forest_member_run.mojo's index walk), DART's its arenas and member words (gbdt/dart_member.mojo), a
+GradientBoosting's its model text (GB_BLOCK_MODEL_TEXT), an ImportedTreeModel's its registry handle
+(xtrees/import_member.mojo `import_member_model`). The background `data` is the construction's matrix words (float32,
+the door's `_snapshot(data, "<f4")`), copied ONCE into the state at NEW.
+
+THE METHODS are admit methods (C59; core/schema/explain.json): X (any numeric dtype, cast once to float32 as the door's
+snapshot) in the call's array block, the method's FINALS in `call.values`; the values are a RESULT field of rank 2
+((n, d)) for one output, else 3 ((n, d, k)) (interactions 3 / 4). Queries: 1 shap_values, 2 shap_interaction_values
+(TreeExplainer), 3 close (TreeExplainer). Attributes (export blocks by name): expected_value (FAMILY: float32 for a
+TreeExplainer, float64 for the agnostic two), SCALARS [n_outputs_, n_features_in_].
+
+LIFETIME: the state owns its copies (the flat forest, the background, the expected value) and the glue handles it
+prepared (released at close or FREE, by the door's release operation); the model copy is freed at FREE (a held model is
+let go). SECOND BINARY: the C library only (it reads the C state table; the glue registry is the x_trees image's).
+
+COST (AGENTS.md "Care"): per construction one copy of each exported block and of the background (the door's snapshot)
+and the door's prepare; per call one cast of X to float32 (split across the host cores), the door's one finite scan of
+X and the background, and the glue's values call or the RUN (whose chunks run across the cores or on the device). No
+per-row loop here: the loops run over the trees of a DART model (its members' spans, once per construction), the
+output count or a call's values.
+"""
+from std.memory import alloc, bitcast, unsafe_memcpy
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.entry_table import EntryRef
+from core.member_abi import (
+    MemberCall, MemberMatrix, MemberPlan, member_call, member_call_from_spans, member_unsupported,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT,
+    MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_DTYPE_MASK,
+)
+from core.member_families import (
+    MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
+    MEMBER_FAMILY_EXPLAIN,
+)
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_FORECASTER,
+)
+from core.member_labels import MEMBER_LABELS_TEXT
+from core.member_lent import member_matrix_take_f32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE
+from core.member_state_table import member_state_find, member_state_release
+from core.meta_admit import meta_admit_release
+from core.result_store import ResultArray
+from core.host_finite_scan import host_all_finite_f32
+from core.admitted_cast_elements import admitted_cast_elements
+from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64, HP_U8, HP_I8, HP_U32
+from xtrees.tree_import import (
+    IMP_FORMAT_GBDT, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES, IMP_META_COVERS,
+)
+from xtrees.glue_abi import (
+    XT_TREE_SHAP_CACHE_RELEASE, XT_TREE_SHAP_CACHE_VALUES, XT_TREE_SHAP_CACHE_INTERACTIONS, XT_IMPORT_SHAP_VALUES,
+    XT_IMPORT_SHAP_INTERACTIONS, XT_IMPORT_SHAP_RELEASE, XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_RELEASE,
+)
+from xtrees.glue_calls import (
+    xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
+    xt_import_load_utf8, xt_import_shap_prepare, xt_fast_switches,
+)
+from xtrees.import_member import import_member_model
+from xtrees.agnostic_values_run import (
+    AgnMember, AgnRequest, agn_expected_run, agn_kernel_values_run, agn_permutation_values_run,
+)
+from core.trees_dart_rounds_run import (
+    DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS,
+)
+
+comptime EXPLAIN_KIND_TREE = 0
+comptime EXPLAIN_KIND_KERNEL = 1
+comptime EXPLAIN_KIND_PERMUTATION = 2
+
+#: The NEW words (core/schema/explain.json)
+comptime EXPLAIN_W_KIND = 0
+comptime EXPLAIN_W_MODEL = 1        # the model copy's C handle bits (WORD_BITS)
+comptime EXPLAIN_W_DATA = 2         # matrix_words header: given (1, MEMBER_LENT_GIVEN 2 lent, 0 None), rows, cols
+comptime EXPLAIN_W_PERTURB = 5      # TreeExplainer feature_perturbation: 0 tree_path_dependent, 1 auto
+comptime EXPLAIN_W_APPROX = 7       # TreeExplainer approximate: 1 True
+comptime EXPLAIN_W_LINK = 8         # KernelExplainer link: 0 identity, 1 logit
+comptime EXPLAIN_W_SEED_GIVEN = 9   # random_state: 0 None (seed 0), 1 an int at word 10
+comptime EXPLAIN_W_SEED = 10
+comptime EXPLAIN_W_HELD = 12        # 1: the model is HELD, not this state's copy (WIRING W-META-3)
+comptime EXPLAIN_HEAD = 16
+
+#: the queries
+comptime EXPLAIN_Q_VALUES = 1
+comptime EXPLAIN_Q_INTERACTIONS = 2
+comptime EXPLAIN_Q_CLOSE = 3
+
+#: the attribute blocks
+comptime EXPLAIN_BLOCK_EXPECTED = MEMBER_BLOCK_FAMILY
+
+#: the TreeExplainer forms
+comptime _FORM_FLAT = 0       # the flat forest (forests, decision trees, DART): xt_tree_shap_*
+comptime _FORM_IMPORTED = 1   # an imported forest (ImportedTreeModel, GradientBoosting): the import SHAP handle
+
+#: the forest member's export blocks (core/forest_member_run.mojo "Fitted-state blocks")
+comptime _FM_OFFSETS = MEMBER_BLOCK_FAMILY
+comptime _FM_COLID = MEMBER_BLOCK_FAMILY + 1
+comptime _FM_QUESVAL = MEMBER_BLOCK_FAMILY + 2
+comptime _FM_LEFT = MEMBER_BLOCK_FAMILY + 3
+comptime _FM_LEAVES = MEMBER_BLOCK_FAMILY + 4
+#: GradientBoosting's model text (gbdt/gbdt_member.mojo GB_BLOCK_MODEL_TEXT)
+comptime _GB_MODEL_TEXT = MEMBER_BLOCK_FAMILY + 8
+#: DART's arenas, member words and coefficients (gbdt/dart_member.mojo "Fitted-state blocks")
+comptime _DART_COLID = MEMBER_BLOCK_FAMILY + 1
+comptime _DART_QUESVAL = MEMBER_BLOCK_FAMILY + 2
+comptime _DART_LEFT = MEMBER_BLOCK_FAMILY + 3
+comptime _DART_VALUES = MEMBER_BLOCK_FAMILY + 5
+comptime _DART_MEMBERS = MEMBER_BLOCK_FAMILY + 6
+comptime _DART_COEFS = MEMBER_BLOCK_FAMILY + 7
+
+#: the refusals the agnostic door raises natively (bindings/trees_agnostic_native_door.mojo :123-135)
+comptime _NONFINITE = "ValueError: Input X contains NaN or infinity."
+comptime _MULTI_REFUSAL = ("ValueError: the explained model output must be 1-D or 2-D: "
+    + "MultiOutputClassifier.predict_proba answers one array per output; explain each fitted output estimator "
+    + "(estimators_) instead")
+comptime _LABELS_REFUSAL = ("TypeError: the explained classifier's classes_ are not numeric, so its predict "
+    + "output (its labels) cannot be explained; encode the labels as numbers, or explain a classifier with "
+    + "predict_proba")
+comptime _SEED_TEXT = ("random_state must be None or a nonnegative int (a RandomState object is refused:"
+    + " draws come from the lane's own counter RNG, xtrees/ops.mojo)")
+
+comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+comptime _F64Words = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
+comptime _RESULTS = MutPointer[List[ResultArray], MutUntrackedOrigin]
+
+
+struct ExplainState(Movable):
+    """One explainer state (module note)."""
+    var kind: Int
+    var model: Int            # the model's C handle
+    var held: Bool            # the model is held (not this state's copy)
+    var glue: EntryRef
+    var d: Int
+    var k: Int
+    var nb: Int
+    var bg: List[Float32]
+    # TreeExplainer
+    var form: Int
+    var offsets: List[Int32]
+    var colid: List[Int32]
+    var quesval: List[Float32]
+    var left: List[Int32]
+    var leaves: List[Float32]
+    var scales: List[Float32]
+    var cover: List[Int32]
+    var ev32: List[Float32]
+    var nt: Int
+    var nn: Int
+    var slots: Int
+    var width: Int
+    var handle: Int
+    var release_op: Int
+    var closed: Bool
+    # Kernel / Permutation
+    var ev64: List[Float64]
+    var seed: Int
+    var logit: Bool
+    var operation: Int
+    var wide: Bool
+    var ints: Bool
+    var labels: List[Float32]
+    var parallel: Bool
+    var scalars: List[Float64]
+
+    def __init__(out self, kind: Int, glue: EntryRef):
+        self.kind = kind
+        self.model = 0
+        self.held = False
+        self.glue = glue
+        self.d = 0
+        self.k = 1
+        self.nb = 0
+        self.bg = List[Float32]()
+        self.form = _FORM_FLAT
+        self.offsets = List[Int32]()
+        self.colid = List[Int32]()
+        self.quesval = List[Float32]()
+        self.left = List[Int32]()
+        self.leaves = List[Float32]()
+        self.scales = List[Float32]()
+        self.cover = List[Int32]()
+        self.ev32 = List[Float32]()
+        self.nt = 0
+        self.nn = 0
+        self.slots = 0
+        self.width = 8
+        self.handle = 0
+        self.release_op = 0
+        self.closed = False
+        self.ev64 = List[Float64]()
+        self.seed = 0
+        self.logit = False
+        self.operation = MEMBER_OP_PREDICT
+        self.wide = False
+        self.ints = False
+        self.labels = List[Float32]()
+        self.parallel = False
+        self.scalars = List[Float64](length=2, fill=0.0)
+
+    def forest_words(self) -> List[Int]:
+        var out: List[Int] = [Int(self.offsets.unsafe_ptr()), Int(self.colid.unsafe_ptr()),
+                              Int(self.quesval.unsafe_ptr()), Int(self.left.unsafe_ptr()),
+                              Int(self.leaves.unsafe_ptr())]
+        return out^
+
+
+comptime _StatePtr = MutPointer[ExplainState, MutUntrackedOrigin]
+
+
+def _name(kind: Int) -> String:
+    if kind == EXPLAIN_KIND_TREE:
+        return String("TreeExplainer")
+    if kind == EXPLAIN_KIND_KERNEL:
+        return String("KernelExplainer")
+    return String("PermutationExplainer")
+
+
+# ---------------------------------------------------------------- the model's export blocks
+
+
+struct _Block(Movable):
+    """One export block of the model's member, copied out (the door's `_snapshot`: one copy)."""
+    var bytes: List[UInt8]
+    var rows: Int
+    var cols: Int
+    var dtype: Int
+
+    def __init__(out self):
+        self.bytes = List[UInt8]()
+        self.rows = 0
+        self.cols = 0
+        self.dtype = MEMBER_F32
+
+    def count(self) -> Int:
+        return self.rows * self.cols
+
+    def address(self) -> Int:
+        return Int(self.bytes.unsafe_ptr())
+
+
+def _export(handle: Int, block: Int) raises -> _Block:
+    """Block `block` of the model's fitted state (its member's EXPORT by name), copied dense row-major."""
+    var entry = member_state_find(handle)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.block = block
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    var view = call.dst
+    var out = _Block()
+    out.rows = view.rows if view.rows > 0 else 0
+    out.cols = view.cols if view.cols > 0 else 0
+    out.dtype = view.dtype & MEMBER_DTYPE_MASK
+    var element = view.element_bytes()
+    var row_bytes = out.cols * element
+    out.bytes = List[UInt8](length=max(out.rows * row_bytes, 8), fill=UInt8(0))
+    var first = view.data + view.offset * view.stride * element
+    for i in range(out.rows):  # small-loop(the rows of one exported block: one for the flat arrays)
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=out.address() + i * row_bytes),
+                      src=_U8P(unsafe_from_address=first + i * view.stride * element), count=row_bytes)
+    return out^
+
+
+def _i32(b: _Block, name: String) raises -> List[Int32]:
+    if b.dtype != MEMBER_I32:
+        raise Error("ValueError: TreeExplainer: the model's " + name + " block is not int32")
+    var out = List[Int32](length=max(b.count(), 1), fill=Int32(0))
+    if b.count() > 0:
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=_I32P(unsafe_from_address=b.address()), count=b.count())
+    return out^
+
+
+def _f32(b: _Block, name: String) raises -> List[Float32]:
+    """A float32 block as is, a float64 one rounded (the door's `_snapshot(..., "<f4")` cast)."""
+    var out = List[Float32](length=max(b.count(), 1), fill=Float32(0))
+    if b.count() == 0:
+        return out^
+    if b.dtype == MEMBER_F32:
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=_F32P(unsafe_from_address=b.address()), count=b.count())
+    elif b.dtype == MEMBER_F64:
+        _ = admitted_cast_elements(b.address(), HP_F64, Int(out.unsafe_ptr()), HP_F32, b.count())
+    else:
+        raise Error("ValueError: TreeExplainer: the model's " + name + " block is not floating point")
+    return out^
+
+
+def _f64_words(b: _Block) -> List[Float64]:
+    var out = List[Float64](length=max(b.count(), 1), fill=0.0)
+    if b.count() > 0 and b.dtype == MEMBER_F64:
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=_F64Words(unsafe_from_address=b.address()), count=b.count())
+    return out^
+
+
+# ---------------------------------------------------------------- TreeExplainer's construction
+
+
+def _path_width(mut s: ExplainState, meta: List[Int32]) raises:
+    """The door's path width (:616-622): a power of two above min(slots, depth), at most 256."""
+    s.slots = Int(meta[0])
+    var depth = Int(meta[1])
+    var width = 8
+    while width < min(s.slots, depth) + 1:  # small-loop(path width power of two, at most 6 steps)
+        width *= 2
+    if width > 256:
+        raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
+    s.width = width
+
+
+def _flat_forest(mut s: ExplainState, family: Int) raises:
+    """The flat forest of a forest, a decision tree or an ExtraTrees model (the door's `_flat` :262-274): the
+    member's five arrays, the output count, scales 1 / n_trees, initial values 0."""
+    var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
+    s.k = max(Int(scalars[3]), 1)
+    s.offsets = _i32(_export(s.model, _FM_OFFSETS), "offsets")
+    s.colid = _i32(_export(s.model, _FM_COLID), "colid")
+    s.quesval = _f32(_export(s.model, _FM_QUESVAL), "quesval")
+    s.left = _i32(_export(s.model, _FM_LEFT), "left_child")
+    s.leaves = _f32(_export(s.model, _FM_LEAVES), "leaves")
+    var count = len(s.offsets) - 1
+    if count < 1 or count != Int(scalars[1]):
+        raise Error("ValueError: inconsistent forest tree count")
+    s.scales = List[Float32](length=count, fill=Float32(1.0 / Float64(count)))
+    s.ev32 = List[Float32](length=s.k, fill=Float32(0))
+
+
+def _dart_forest(mut s: ExplainState) raises:
+    """A DART model's flat forest (the door's `_flat` :275-351): each member one tree (offsets [0, size]), its colid,
+    quesval and left_child spans and its tree values written once into the flat buffers; the coefficients as the
+    scales, the starts as the initial values; with K > 1 outputs each tree's values spread over the K columns
+    (XT_SPREAD_LEAVES)."""
+    var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
+    var k = max(Int(scalars[1]), 1)
+    var members = _f64_words(_export(s.model, _DART_MEMBERS))
+    var colid = _i32(_export(s.model, _DART_COLID), "colid")
+    var quesval = _f32(_export(s.model, _DART_QUESVAL), "quesval")
+    var left = _i32(_export(s.model, _DART_LEFT), "left_child")
+    var values = _f32(_export(s.model, _DART_VALUES), "tree values")
+    var coefs = _export(s.model, _DART_COEFS)
+    var count = len(members) // DART_M_WORDS
+    if count < 1:
+        raise Error("RuntimeError: the model is not fitted yet")
+    s.scales = _f32(coefs, "tree coefficients")
+    if coefs.count() != count:
+        raise Error("ValueError: DART tree coefficient count differs from tree count")
+    s.offsets = List[Int32](length=count + 1, fill=Int32(0))
+    var total = 0
+    for i in range(count):  # driver-loop: over the fitted trees (their spans, once per construction)
+        var w = i * DART_M_WORDS
+        if Int(members[w + DART_M_OFF_N]) != 2:
+            raise Error("ValueError: a DART tree must hold one tree")
+        var size = Int(members[w + DART_M_NODES])
+        if size < 1 or Int(members[w + DART_M_VAL_N]) != size or total > 2147483647 - size:
+            raise Error("ValueError: invalid DART tree offsets")
+        total += size
+        s.offsets[i + 1] = Int32(total)
+    s.colid = List[Int32](length=total, fill=Int32(0))
+    s.quesval = List[Float32](length=total, fill=Float32(0))
+    s.left = List[Int32](length=total, fill=Int32(0))
+    var flat_values = List[Float32](length=total, fill=Float32(0))
+    for i in range(count):  # driver-loop: over the fitted trees (one block copy of each span)
+        var w = i * DART_M_WORDS
+        var at = Int(s.offsets[i])
+        var size = Int(members[w + DART_M_NODES])
+        var ns = Int(members[w + DART_M_NODE_START])
+        var vs = Int(members[w + DART_M_VAL_START])
+        unsafe_memcpy(dest=s.colid.unsafe_ptr() + at, src=colid.unsafe_ptr() + ns, count=size)
+        unsafe_memcpy(dest=s.quesval.unsafe_ptr() + at, src=quesval.unsafe_ptr() + ns, count=size)
+        unsafe_memcpy(dest=s.left.unsafe_ptr() + at, src=left.unsafe_ptr() + ns, count=size)
+        unsafe_memcpy(dest=flat_values.unsafe_ptr() + at, src=values.unsafe_ptr() + vs, count=size)
+    s.k = k
+    if k > 1:
+        s.leaves = List[Float32](length=total * k, fill=Float32(0))
+        _ = xt_spread_leaves(s.glue, Int(flat_values.unsafe_ptr()), Int(s.offsets.unsafe_ptr()),
+                             Int(s.leaves.unsafe_ptr()), total, count, k)
+        _ = len(flat_values)
+    else:
+        s.leaves = flat_values^
+    s.ev32 = List[Float32](length=k, fill=Float32(0))
+    for c in range(k):  # small-loop(the K starting scores)
+        s.ev32[c] = Float32(scalars[4 + c]) if 4 + c < len(scalars) else Float32(0)
+
+
+def _tree_prepare(mut s: ExplainState) raises:
+    """XT_TREE_SHAP_PREPARE over the flat forest (the door's `_construct` :573-622): the covers counted from the
+    background, the expected value, the path width; a GPU column keeps them under a retained handle."""
+    s.nt = len(s.offsets) - 1
+    if s.nt < 1 or s.offsets[0] != 0:
+        raise Error("ValueError: TreeExplainer: the model holds no trees")
+    s.nn = Int(s.offsets[s.nt])
+    for i in range(s.nt):  # driver-loop: forest storage extent admission before kernels dereference it
+        if s.offsets[i + 1] <= s.offsets[i]:
+            raise Error("ValueError: TreeExplainer requires increasing tree offsets")
+    if (s.nn < 1 or len(s.colid) < s.nn or len(s.quesval) < s.nn or len(s.left) < s.nn
+            or len(s.leaves) < s.nn * s.k):
+        raise Error("ValueError: TreeExplainer node buffers differ from forest offsets")
+    s.cover = List[Int32](length=s.nn, fill=Int32(0))
+    var meta = List[Int32](length=3, fill=Int32(0))
+    var prep: List[Int] = [s.nb, s.d, s.nt, s.k, s.nn]
+    var handle = xt_tree_shap_prepare(s.glue, s.forest_words(), Int(s.scales.unsafe_ptr()), Int(s.bg.unsafe_ptr()),
+                                      Int(s.cover.unsafe_ptr()), Int(s.ev32.unsafe_ptr()), Int(meta.unsafe_ptr()),
+                                      prep)
+    if handle < 0 or (handle == 0 and not MEMBER_ROUTE_COLUMN_HOST):
+        raise Error("ValueError: TreeExplainer cache handle must be positive")
+    s.handle = handle
+    s.release_op = XT_TREE_SHAP_CACHE_RELEASE
+    _path_width(s, meta)
+
+
+def _imported_prepare(mut s: ExplainState, model_handle: Int, owns_model: Bool) raises:
+    """XT_IMPORT_SHAP_PREPARE over an imported forest (the door's `_construct_imported` :698-713 and `_construct_gbdt`
+    :834-851): covers from the background or (none) the model file's; the explainer handle (which, for a model this
+    state loaded, owns it: XT_IMPORT_SHAP_RELEASE_MODEL)."""
+    s.ev32 = List[Float32](length=s.k, fill=Float32(0))
+    var meta = List[Int32](length=3, fill=Int32(0))
+    var bg = Int(s.bg.unsafe_ptr()) if s.nb > 0 else 0
+    var handle = xt_import_shap_prepare(s.glue, Int(s.ev32.unsafe_ptr()), Int(meta.unsafe_ptr()), model_handle, bg,
+                                        s.nb, s.d)
+    if handle < 1:
+        if owns_model:
+            xt_handle_release(s.glue, XT_IMPORT_RELEASE, model_handle)
+        raise Error("ValueError: TreeExplainer cache handle must be positive")
+    s.handle = handle
+    s.release_op = XT_IMPORT_SHAP_RELEASE_MODEL if owns_model else XT_IMPORT_SHAP_RELEASE
+    s.form = _FORM_IMPORTED
+    _path_width(s, meta)
+
+
+def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
+    """GradientBoosting (and its two adapters): its model text loaded once into an imported forest this state owns
+    (the door's `_construct_gbdt` :763-851)."""
+    var entry = member_state_find(s.model)
+    for i in range(len(entry[].record.keys)):  # small-loop(the model's named values)
+        if entry[].record.keys[i] == "cat_features" and entry[].record.values[i].kind != SCHEMA_VALUE_NONE:
+            raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model has categorical features"
+                + " (cat_features): its splits test a category or a target statistic, not a threshold on a"
+                + " column of X, so tree SHAP values over the input columns do not apply. Explain a model"
+                + " fitted without cat_features (categories encoded as numbers)")
+    var text = _export(s.model, _GB_MODEL_TEXT)
+    var nbytes = text.count()
+    while nbytes > 0 and text.bytes[nbytes - 1] == 0:  # small-loop(the text block's NUL end: one byte)
+        nbytes -= 1
+    if nbytes == 0:
+        raise Error("RuntimeError: the model is not fitted yet")
+    var lmeta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
+    var handle = xt_import_load_utf8(s.glue, text.address(), nbytes, False, Int(IMP_FORMAT_GBDT),
+                                     Int(lmeta.unsafe_ptr()))
+    _ = len(text.bytes)
+    if handle < 1:
+        raise Error("ValueError: TreeExplainer model handle must be positive")
+    var d = Int(lmeta[IMP_META_FEATURES])
+    s.k = Int(lmeta[IMP_META_GROUPS])
+    s.nt = Int(lmeta[IMP_META_TREES])
+    if data_given and s.d != d:
+        xt_handle_release(s.glue, XT_IMPORT_RELEASE, handle)
+        raise Error("ValueError: TreeExplainer: data has " + String(s.d) + " features; the model reads " + String(d))
+    if not data_given and Int(lmeta[IMP_META_COVERS]) == 0:
+        xt_handle_release(s.glue, XT_IMPORT_RELEASE, handle)
+        raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model stores no leaf weights for"
+            + " node covers (SymmetricTree models do not store them); pass background data")
+    s.d = d
+    _imported_prepare(s, handle, True)
+
+
+def _tree_new(mut s: ExplainState, w: _F64Words, data_given: Bool) raises:
+    """TreeExplainer's construction (the door's `_construct` :520-641), in its order."""
+    if w[EXPLAIN_W_APPROX] != 0.0:
+        raise Error("NotImplementedError: TreeExplainer(approximate=True) (Saabas' approximation) is not supported")
+    var auto = w[EXPLAIN_W_PERTURB] != 0.0
+    if auto and data_given:
+        raise Error("NotImplementedError: TreeExplainer: feature_perturbation='auto' with data is shap's"
+            + " interventional algorithm, which is not available; pass"
+            + " feature_perturbation='tree_path_dependent' (the node covers counted from data)")
+    var entry = member_state_find(s.model)
+    var family = entry[].family
+    var imported = family == MEMBER_FAMILY_EXPLAIN and entry[].record.name == "ImportedTreeModel"
+    if not data_given and not imported and family != MEMBER_FAMILY_GBDT:
+        raise Error("NotImplementedError: TreeExplainer requires background data for node covers")
+    if imported:
+        var scalars = _f64_words(_export(s.model, MEMBER_BLOCK_SCALARS))
+        var d = Int(scalars[0])
+        s.k = max(Int(scalars[1]), 1)
+        s.nt = Int(scalars[2])
+        if data_given and s.d != d:
+            raise Error("ValueError: TreeExplainer: data has " + String(s.d) + " features; the model reads " + String(d))
+        if data_given and s.nb < 1:
+            raise Error("ValueError: TreeExplainer: data must hold at least one row")
+        s.d = d
+        _imported_prepare(s, import_member_model(entry[].state), False)
+        return
+    if family == MEMBER_FAMILY_GBDT:
+        _gbdt_forest(s, data_given)
+        return
+    if family == MEMBER_FAMILY_DART:
+        _dart_forest(s)
+    elif family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_TREE:
+        _flat_forest(s, family)
+    else:
+        raise Error("NotImplementedError: TreeExplainer requires a fitted built-in flat forest, decision tree or DART"
+            + " model")
+    _tree_prepare(s)
+
+
+# ---------------------------------------------------------------- the agnostic explainers' construction
+
+
+def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
+    """KernelExplainer / PermutationExplainer's construction (the door's `_construct` :369-448): the explained
+    method, the model on the background through the native model handle, its mean (and link) as expected_value."""
+    var name = _name(s.kind)
+    if w[EXPLAIN_W_SEED_GIVEN] != 0.0:
+        if w[EXPLAIN_W_SEED] < 0.0:
+            raise Error(_SEED_TEXT)
+        s.seed = Int(w[EXPLAIN_W_SEED])
+    s.logit = s.kind == EXPLAIN_KIND_KERNEL and w[EXPLAIN_W_LINK] == 1.0
+    var entry = member_state_find(s.model)
+    ref record = entry[].record
+    if record.role == SCHEMA_ESTIMATOR_FORECASTER:
+        raise Error("TypeError: " + name + " explains a model of the feature rows X; " + record.name
+            + " is a forecaster: its predict takes a forecast horizon, not rows of features, so it has no output "
+            + "over X to explain (shap: Provided model function fails when applied to the provided data set.)")
+    if record.name == "MultiOutputClassifier":
+        raise Error(_MULTI_REFUSAL)
+    if s.nb < 1:
+        raise Error("ValueError: " + name + " requires at least one background row")
+    var caps_call = MemberCall(entry[].plan.route, entry[].state)
+    var caps = member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, caps_call)
+    # `_method_of` (:260): a classifier's predict_proba (a hard VotingClassifier has none), else predict
+    var hard = False
+    for i in range(len(record.keys)):  # small-loop(the model's named values)
+        if record.keys[i] == "voting" and record.values[i].kind == SCHEMA_VALUE_TEXT and record.values[i].text == "hard":
+            hard = True
+    var classifier = record.role == SCHEMA_ESTIMATOR_CLASSIFIER
+    if classifier and not hard and (caps & MEMBER_CAN_PREDICT_PROBA) != 0:
+        s.operation = MEMBER_OP_PREDICT_PROBA
+    elif (caps & MEMBER_CAN_PREDICT) != 0:
+        s.operation = MEMBER_OP_PREDICT
+    else:
+        raise Error("TypeError: the explained mojolearn estimator has no native predict")
+    # the output's width and dtype for this method (the member's OUTPUTS): float64 written wide and narrowed, int32 /
+    # int64 codes (a classifier's predict: its labels) or values (an outlier detector's predict)
+    var ask = MemberCall(entry[].plan.route, entry[].state)
+    ask.flags = s.operation
+    ask.x = MemberMatrix(Int(s.bg.unsafe_ptr()), s.nb, s.d, MEMBER_F32)
+    _ = member_call(entry[].plan.member, MEMBER_OP_OUTPUTS, ask)
+    var dtype = ask.out_dtype & MEMBER_DTYPE_MASK
+    s.k = max(ask.out_cols, 1)
+    s.wide = dtype == MEMBER_F64 or dtype == MEMBER_I64
+    var integral = dtype == MEMBER_I32 or dtype == MEMBER_I64
+    if integral and classifier and s.operation == MEMBER_OP_PREDICT:
+        if len(record.labels) == 0 or record.labels[0].dtype == MEMBER_LABELS_TEXT:
+            raise Error(_LABELS_REFUSAL)
+        ref labels = record.labels[0]
+        for c in range(len(labels.words)):  # small-loop(the classes)
+            if labels.dtype == MEMBER_I64:
+                s.labels.append(Float32(Int(bitcast[DType.int64](labels.words[c]))))
+            else:
+                s.labels.append(Float32(bitcast[DType.float64](labels.words[c])))
+        s.k = 1
+    elif integral:
+        s.ints = True
+    s.parallel = MEMBER_ROUTE_COLUMN_HOST and (caps & MEMBER_GIL_FREE) != 0
+    if not host_all_finite_f32(_F32P(unsafe_from_address=Int(s.bg.unsafe_ptr())), s.nb * s.d):
+        raise Error(_NONFINITE)
+    s.ev64 = List[Float64](length=s.k, fill=0.0)
+    var plan = entry[].plan.copy()
+    var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s.operation, Int(s.bg.unsafe_ptr()),
+                           s.nb, s.d, s.k, s.parallel, s.wide, MEMBER_ROUTE_COLUMN_HOST, s.glue,
+                           Int(s.labels.unsafe_ptr()) if len(s.labels) > 0 else 0, len(s.labels), s.ints)
+    agn_expected_run(s.glue, handle.explained(), s.nb, s.k, s.logit, Int(s.ev64.unsafe_ptr()))
+    _ = handle^
+    _ = plan.family  # read by address through the RUN above
+
+
+# ---------------------------------------------------------------- the calls
+
+
+def _value(call: _CallPtr, k: Int) -> SchemaValue:
+    if call[].values == 0 or k >= call[].value_count:
+        return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    return _VP(unsafe_from_address=call[].values)[k].copy()
+
+
+def _hp(dtype: Int) -> Int:
+    if dtype == MEMBER_F32:
+        return HP_F32
+    if dtype == MEMBER_F64:
+        return HP_F64
+    if dtype == MEMBER_I32:
+        return HP_I32
+    if dtype == MEMBER_I64:
+        return HP_I64
+    if dtype == MEMBER_U8:
+        return HP_U8
+    if dtype == MEMBER_I8:
+        return HP_I8
+    if dtype == MEMBER_U32:
+        return HP_U32
+    return -1
+
+
+def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:
+    """X (array 0) as float32 C-order rows (the door's `_snapshot(X, "<f4", 2)`: one cast, split across the host
+    cores), its feature count the explainer's."""
+    var name = _name(s[].kind)
+    if call[].array_count < 1 or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[0] == 0:
+        raise Error("TypeError: " + name + ".shap_values() missing required argument: 'X'")
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[0]) if call[].array_ranks != 0 else 2
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[0]) if call[].array_dtypes != 0 else MEMBER_F32
+    if rank != 2 or call[].array_shapes == 0:
+        raise Error("mojolearn: X must be 2-D, got " + String(rank) + "-D")
+    if (word & 256) != 0:
+        raise Error("ValueError: " + name + ": X must be row-major (C order)")
+    var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[0])
+    n = Int(extents[0])
+    var d = Int(extents[1])
+    if d != s[].d:
+        if s[].kind == EXPLAIN_KIND_TREE:
+            raise Error("ValueError: X feature count differs from TreeExplainer background data")
+        raise Error("ValueError: X has " + String(d) + " features, data has " + String(s[].d))
+    var code = _hp(word & MEMBER_DTYPE_MASK)
+    if code < 0:
+        raise Error("TypeError: " + name + ": X must hold numbers")
+    var out = List[Float32](length=max(n * d, 1), fill=Float32(0))
+    if n * d > 0:
+        _ = admitted_cast_elements(_IntP(unsafe_from_address=call[].arrays)[0], code, Int(out.unsafe_ptr()), HP_F32,
+                                   n * d)
+    return out^
+
+
+def _put(call: _CallPtr, var name: String, var bytes: List[UInt8], dtype: Int, var shape: List[Int]):
+    """A RESULT field of rank len(shape) (rows shape[0], cols the product of the rest)."""
+    if call[].result_sink == 0:
+        return
+    var cols = 1
+    for i in range(1, len(shape)):  # small-loop(the field's extents)
+        cols *= shape[i]
+    var rank = len(shape)
+    var field = ResultArray(name^, dtype, rank, shape[0], cols if rank > 1 else 0, bytes^)
+    if rank > 2:
+        field.shape = shape^
+    _RESULTS(unsafe_from_address=call[].result_sink)[].append(field^)
+
+
+def _tree_call_words(call: _CallPtr, who: String, values_form: Bool) raises:
+    """`_shap_call_words` (:501): y None, tree_limit None or -1, approximate False, check_additivity a bool."""
+    if _value(call, 0).kind != SCHEMA_VALUE_NONE:
+        raise Error("NotImplementedError: TreeExplainer." + who + "(y=...) explains a loss, which needs"
+            + " model_output='log_loss' (not available); pass y=None")
+    var limit = _value(call, 1)
+    if limit.kind != SCHEMA_VALUE_NONE and not (limit.kind == SCHEMA_VALUE_INT and Int(limit.integer) == -1):
+        raise Error("NotImplementedError: TreeExplainer." + who + " explains every tree; tree_limit must be None"
+            + " or -1")
+    if values_form:
+        var approximate = _value(call, 2)
+        if approximate.kind != SCHEMA_VALUE_BOOL or approximate.number != 0.0:
+            raise Error("NotImplementedError: TreeExplainer.shap_values(approximate=True) is not supported")
+        if _value(call, 3).kind != SCHEMA_VALUE_BOOL:
+            raise Error("TypeError: TreeExplainer.shap_values check_additivity must be a bool")
+
+
+def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
+    """`trees_explainer_operation` values (:960-992) / `_interactions` (:870-914)."""
+    if s[].closed:
+        raise Error("RuntimeError: this TreeExplainer has been closed")
+    var who = String("shap_interaction_values") if interactions else String("shap_values")
+    _tree_call_words(call, who, not interactions)
+    var n = 0
+    var x = _rows(s, call, n)
+    var d = s[].d
+    var k = s[].k
+    var count = n * d * (d if interactions else 1) * k
+    var phi = List[Float32](length=max(count, 1), fill=Float32(0))
+    if n > 0:
+        if s[].handle > 0:
+            var op: Int
+            if s[].form == _FORM_IMPORTED:
+                op = XT_IMPORT_SHAP_INTERACTIONS if interactions else XT_IMPORT_SHAP_VALUES
+            else:
+                op = XT_TREE_SHAP_CACHE_INTERACTIONS if interactions else XT_TREE_SHAP_CACHE_VALUES
+            _ = xt_shap_handle_values(s[].glue, op, s[].handle, Int(x.unsafe_ptr()), Int(phi.unsafe_ptr()), n,
+                                      s[].slots, s[].width)
+        else:
+            var words: List[Int] = [n, d, s[].nt, k, s[].nn, s[].slots, s[].width]
+            _ = xt_tree_shap_values(s[].glue, s[].forest_words(), Int(s[].scales.unsafe_ptr()),
+                                    Int(s[].cover.unsafe_ptr()), Int(x.unsafe_ptr()), Int(phi.unsafe_ptr()), words,
+                                    interactions)
+    _ = len(x)
+    var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
+    if count > 0:
+        unsafe_memcpy(dest=bytes.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(phi.unsafe_ptr())), count=count * 4)
+    var shape: List[Int] = [n, d]
+    if interactions:
+        shape.append(d)
+    if k > 1:
+        shape.append(k)
+    _put(call, who^, bytes^, MEMBER_F32, shape^)
+
+
+def _release(s: _StatePtr):
+    """The prepared glue handle released by its operation (the door's TreeShapOwner.close); never raises."""
+    var handle = s[].handle
+    s[].handle = 0
+    if handle > 0:
+        try:
+            xt_handle_release(s[].glue, s[].release_op, handle)
+        except:
+            pass
+
+
+def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
+    """`_kernel_values_over` (:1368) / `_permutation_values_over` (:1554): the settings, the rows, the RUN over the
+    native model handle, the float64 values."""
+    var name = _name(s[].kind)
+    var ns = 0
+    var npm = 0
+    if s[].kind == EXPLAIN_KIND_KERNEL:
+        var nsamples = _value(call, 0)
+        var l1 = _value(call, 1)
+        var l1_ok = ((l1.kind == SCHEMA_VALUE_TEXT and l1.text == "auto") or (l1.kind == SCHEMA_VALUE_BOOL
+                     and l1.number == 0.0) or (l1.kind == SCHEMA_VALUE_INT and Int(l1.integer) == 0))
+        if not l1_ok:
+            raise Error("NotImplementedError: KernelExplainer carries no l1 feature selection; l1_reg must be 'auto',"
+                + " False or 0")
+        if nsamples.kind == SCHEMA_VALUE_TEXT and nsamples.text == "auto":
+            ns = 2 * s[].d + 2048  # 'auto': 2 M + 2048 over the explainer's features
+        elif nsamples.kind == SCHEMA_VALUE_INT:
+            ns = Int(nsamples.integer)
+        else:
+            raise Error("TypeError: nsamples must be an int or 'auto'")
+    else:
+        var given = _value(call, 0)
+        if given.kind != SCHEMA_VALUE_INT:
+            raise Error("TypeError: npermutations must be an int")
+        npm = Int(given.integer)
+        if npm < 1:
+            raise Error("ValueError: npermutations must be >= 1")
+    var n = 0
+    var x = _rows(s, call, n)
+    var d = s[].d
+    var k = s[].k
+    var phi = List[Float64](length=max(n * d * k, 1), fill=0.0)
+    if n > 0:
+        if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
+            raise Error(_NONFINITE)
+        var entry = member_state_find(s[].model)
+        var plan = entry[].plan.copy()
+        var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi.unsafe_ptr()), n, s[].nb, d, k,
+                             s[].seed, xt_fast_switches(s[].glue), MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
+        var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s[].operation,
+                               Int(x.unsafe_ptr()), n, d, k, s[].parallel, s[].wide, MEMBER_ROUTE_COLUMN_HOST,
+                               s[].glue, Int(s[].labels.unsafe_ptr()) if len(s[].labels) > 0 else 0,
+                               len(s[].labels), s[].ints)
+        if s[].kind == EXPLAIN_KIND_KERNEL:
+            agn_kernel_values_run(s[].glue, req, ns, Int(s[].ev64.unsafe_ptr()), s[].logit, 0, 0, handle)
+        else:
+            agn_permutation_values_run(s[].glue, req, npm, 0, 0, handle)
+        _ = handle^
+        _ = req^
+        _ = plan.family  # read by address through the RUN above
+    _ = len(x)
+    var count = n * d * k
+    var bytes = List[UInt8](length=max(count, 1) * 8, fill=UInt8(0))
+    if count > 0:
+        unsafe_memcpy(dest=bytes.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(phi.unsafe_ptr())), count=count * 8)
+    var shape: List[Int] = [n, d]
+    if k > 1:
+        shape.append(k)
+    _put(call, String("shap_values"), bytes^, MEMBER_F64, shape^)
+
+
+# ---------------------------------------------------------------- construction, free, export, the entry
+
+
+def _new(call: _CallPtr) raises -> Int:
+    if call[].param_count < EXPLAIN_HEAD or not call[].params:
+        raise Error("member ABI: an explainer member takes at least " + String(EXPLAIN_HEAD) + " words")
+    var w = _F64Words(unsafe_from_address=call[].params)
+    var kind = Int(w[EXPLAIN_W_KIND])
+    if kind < EXPLAIN_KIND_TREE or kind > EXPLAIN_KIND_PERMUTATION:
+        raise Error("member ABI: Explain member kind " + String(kind) + " is not published by this entry")
+    var s = ExplainState(kind, call[].route.entry)
+    s.model = Int(bitcast[DType.int64](w[EXPLAIN_W_MODEL]))
+    s.held = w[EXPLAIN_W_HELD] != 0.0
+    if s.model == 0:
+        raise Error("TypeError: " + _name(kind) + " requires a fitted Mojolearn estimator (a state handle of this "
+            + "library) as model")
+    var given = w[EXPLAIN_W_DATA]
+    var data_given = given != 0.0
+    if data_given:
+        s.nb = Int(w[EXPLAIN_W_DATA + 1])
+        s.d = Int(w[EXPLAIN_W_DATA + 2])
+        s.bg = member_matrix_take_f32(call[].params, given, EXPLAIN_HEAD, s.nb * s.d)
+    if kind == EXPLAIN_KIND_TREE:
+        _tree_new(s, w, data_given)
+    else:
+        if not data_given:
+            raise Error("TypeError: " + _name(kind) + ".__init__() missing 1 required positional argument: 'data'")
+        _agnostic_new(s, w)
+    s.scalars[0] = Float64(s.k)
+    s.scalars[1] = Float64(s.d)
+    var made = alloc[ExplainState](1)
+    made.unsafe_write(s^)
+    return Int(made)
+
+
+def _free(state: Int):
+    if state == 0:
+        return
+    var s = _StatePtr(unsafe_from_address=state)
+    _release(s)
+    var model = s[].model
+    var held = s[].held
+    s.unsafe_deinit_pointee()
+    s.free()
+    if model > 0 and not held:
+        # the model copy this state owns (W-META-1): its member FREE, a META plan store entry, its table entry
+        try:
+            var entry = member_state_find(model)
+            var free = MemberCall(entry[].plan.route, entry[].state)
+            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
+            meta_admit_release(entry[].plan)
+            member_state_release(model)
+        except:
+            pass
+
+
+def _export_block(s: _StatePtr, call: _CallPtr) raises:
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        call[].out_cols = 0
+        call[].dst = MemberMatrix()
+        return
+    var block = call[].block
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(s[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+        return
+    if block == EXPLAIN_BLOCK_EXPECTED:
+        if s[].kind == EXPLAIN_KIND_TREE:
+            call[].dst = MemberMatrix(Int(s[].ev32.unsafe_ptr()), 1, s[].k, MEMBER_F32)
+        else:
+            call[].dst = MemberMatrix(Int(s[].ev64.unsafe_ptr()), 1, s[].k, MEMBER_F64)
+        return
+    raise Error("ValueError: mojolearn core: " + _name(s[].kind) + " has no block " + String(block))
+
+
+def _explain_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallPtr(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
+    if operation == MEMBER_OP_NEW:
+        call[].state = _new(call)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        _free(call[].state)
+        call[].state = 0
+        return 0
+    if call[].state == 0:
+        raise Error("RuntimeError: mojolearn core: an explainer member call names no state")
+    var s = _StatePtr(unsafe_from_address=call[].state)
+    if operation == MEMBER_OP_EXPORT:
+        _export_block(s, call)
+        return 0
+    if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        member_unsupported(_name(s[].kind), operation)
+    var q = call[].block
+    if s[].kind == EXPLAIN_KIND_TREE:
+        if q == EXPLAIN_Q_VALUES:
+            _tree_values(s, call, False)
+        elif q == EXPLAIN_Q_INTERACTIONS:
+            _tree_values(s, call, True)
+        elif q == EXPLAIN_Q_CLOSE:
+            _release(s)
+            s[].closed = True
+        else:
+            member_unsupported(_name(s[].kind), operation)
+    elif q == EXPLAIN_Q_VALUES:
+        _agnostic_values(s, call)
+    else:
+        member_unsupported(_name(s[].kind), operation)
+    return 0
+
+
+def explain_member_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                      result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the explainers (EXPLAIN kinds 0 .. 2; schema `MEMBER_ABI`), LATE-BOUND
+    (core/member_late_entry.mojo: it calls the model's member through the state table; the construction path
+    publishes it)."""
+    try:
+        var word = _explain_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

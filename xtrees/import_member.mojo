@@ -361,6 +361,14 @@ def _export(slot: _Slot, call: _Call) raises:
     call[].out_cols = 1
 
 
+def import_member_model(state: Int) raises -> Int:
+    """The glue registry handle of a live ImportedTreeModel member state (lane misc-a2: TreeExplainer over an imported
+    model, core/explain_member.mojo, prepares its SHAP over this handle as the door's `_construct_imported` does);
+    "this ImportedTreeModel has been closed" for a freed state. Once per explainer construction."""
+    var slot = _Slot(unsafe_from_address=_lookup(state, False))
+    return slot[].handle
+
+
 def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the model loaded into the route's glue registry (XT_IMPORT_LOAD over the words' bytes, the
     door's `_construct`), its meta words kept."""
