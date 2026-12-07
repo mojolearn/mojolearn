@@ -342,7 +342,12 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
       ],
       "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features the model expects."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features the model expects."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (classifiers only).", "note": "lane parity-classic: decision (k): the C state is the saved RandomForest* / ExtraTrees* state, whose labels host_forest_new_named restored (`load.labels_i64` / `labels_f64`); a regressor's state has none and refuses the read as Python's missing attribute"},
+        {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes (classifiers only).", "note": "lane parity-classic: the state's class count (`load.classes`)"},
+        {"name": "estimator", "param": true, "doc": "Name of the estimator class that saved the model.", "note": "lane parity-classic: the construction's value (bindings/mojolearn/_forest_host.py: the door stores it)"},
+        {"name": "device", "param": true, "doc": "The device recorded in the file.", "note": "lane parity-classic: the construction's value, kept as given, not a route (host_forest_new_named)"},
+        {"name": "inference_engine", "param": true, "doc": "The inference engine the file named: 'sequential' or 'parallel_groves'.", "note": "lane parity-classic: the construction's value (also put on the state by host_forest_new_named)"}
       ]
     }
   ],
