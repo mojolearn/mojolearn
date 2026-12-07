@@ -72,6 +72,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "center_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Per-column median, or None when ``with_centering=False``."},
         {"name": "scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-column scale, or None when ``with_scaling=False``."}
@@ -115,6 +116,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_samples_seen_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of rows seen in fit."},
         {"name": "max_abs_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Per-column maximum absolute value."},
@@ -154,10 +156,11 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "params": [{"name": "copy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "python_positional": ["copy"], "params": [{"name": "copy","type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -195,10 +198,11 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "params": [{"name": "copy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "python_positional": ["copy"], "params": [{"name": "copy","type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -260,6 +264,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,p]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_output_features_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."}
       ]
@@ -332,6 +337,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_quantiles_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of quantiles used."},
         {"name": "quantiles_", "block": "FAMILY+2", "shape": "[q,d]", "dtype": "F32", "doc": "Quantile values of each column."},
@@ -385,6 +391,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "lambdas_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Fitted lambda of each column."}
       ]
@@ -457,6 +464,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "statistics_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``)."}
       ]
@@ -547,6 +555,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -639,6 +648,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,p]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_features_out_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of output columns."}
       ]
@@ -740,6 +750,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -831,6 +842,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -909,6 +921,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F32[n,k]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "classes_", "block": "FAMILY+4", "codes_as_labels": true, "shape": "[k]", "dtype": "labels", "doc": "The target's classes (a binary or multiclass target); empty for a continuous one."},
         {"name": "target_type_", "block": "FAMILY+5", "text_codes": ["binary", "multiclass", "continuous"], "shape": "scalar", "dtype": "text", "doc": "``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y``."},
@@ -951,6 +964,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -989,6 +1003,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
       ]
     },
@@ -1050,6 +1065,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "target_sum_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The total each row is scaled to."},
         {"name": "excluded_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "1.0 for a column left out of the row totals, 0.0 for a counted one."}
@@ -1094,6 +1110,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_samples_seen_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of rows seen in fit."},
         {"name": "mean_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Each column's mean."},
@@ -1127,6 +1144,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,c]?"], "output": "F32[n,d]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_covariates_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of covariates seen in fit."},
         {"name": "covariate_mean_", "block": "FAMILY", "shape": "[c]", "dtype": "F32", "doc": "The covariates' means used to center them."},
@@ -1222,6 +1240,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F32[n,k]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_highly_variable_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of selected genes."},
         {"name": "means_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Each gene's mean."},
@@ -1261,6 +1280,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["y:I32codes[n]"], "output": "labels[n]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Sorted distinct labels."}
       ]
     },
@@ -1310,9 +1330,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (core/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "input_names": {"X": "Y"}, "python_positional": ["threshold"], "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (core/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
         {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, else ``'multiclass'``."}
       ]
@@ -1358,6 +1379,7 @@
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "c_pending": "NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels: the sorted union of the labels seen in fit."}
       ]
     },
@@ -1454,6 +1476,7 @@
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]"}
       ],
       "attributes": [
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of genes seen in fit."},
         {"name": "threshold_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The threshold used."},
         {"name": "detected_doublet_rate_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The fraction of observed cells called doublets."},
