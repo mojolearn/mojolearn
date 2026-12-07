@@ -230,6 +230,36 @@ classdef Model < handle
                 v = mojolearn.internal.mojolearn_mex('attribute_raw', obj.live(), obj.Estimator, name, 1);
                 return;
             end
+            % lane wire-gen2: a float64 block answered as a struct over its keys (lack-b3 W-DICT: "dict_keys"; no
+            % values: an empty struct), an integer value that is MATLAB's [] (lack-b2 W9: "none_sentinel"; an empty
+            % block: []); decoding the core's answer, never computing
+            if isfield(s, 'dict_names')
+                k = find(strcmp(s.dict_names, name), 1);
+                if ~isempty(k)
+                    raw = mojolearn.internal.mojolearn_mex('attribute', obj.live(), obj.Estimator, name, 0, -1);
+                    keys = s.dict_keys{k};
+                    v = struct();
+                    for j = 1:min(numel(keys), numel(raw))
+                        v.(keys{j}) = raw(j);
+                    end
+                    return;
+                end
+            end
+            if isfield(s, 'sentinel_names')
+                k = find(strcmp(s.sentinel_names, name), 1);
+                if ~isempty(k)
+                    raw = mojolearn.internal.mojolearn_mex('attribute', obj.live(), obj.Estimator, name, 0, -1);
+                    if isempty(raw)
+                        v = [];
+                    elseif any(raw(:) == s.sentinels(k))
+                        v = num2cell(raw);
+                        v(raw == s.sentinels(k)) = {[]};
+                    else
+                        v = raw;
+                    end
+                    return;
+                end
+            end
             h = obj.live();
             if any(strcmp(s.states, name))
                 v = obj.attribute_models(name, any(strcmp(s.lists, name)));
@@ -612,11 +642,24 @@ classdef Model < handle
                 return;
             end
             try
-                s = feval(['mojolearn.internal.ml_schema_' estimator]);
+                % (lane wire-gen2, C56: a named constructor "Class.ctor" has its file ml_schema_Class__ctor)
+                s = feval(['mojolearn.internal.ml_schema_' strrep(estimator, '.', '__')]);
             catch
                 s = mojolearn.Model.empty_schema(estimator);
             end
             cache(estimator) = s;
+        end
+
+        function a = construct_named(entry, args)
+            % lane wire-gen2 (C56): a named constructor ("Embedding.from_pretrained") by the ENTRY's name: its own
+            % params (its schema file), the core's NEW by that name making a state of the class it constructs; the
+            % answer is the adopt struct the class's constructor takes (mojolearn.Embedding(a)).
+            mojolearn.Model.ready();
+            entry = mojolearn.Model.text_of(entry, 'constructor');
+            s = mojolearn.Model.schema_of(entry);
+            [names, values] = mojolearn.Model.pairs(args, [entry '()']);
+            [h, f] = mojolearn.Model.construct(entry, s, names, values);
+            a = struct('ml_adopt', true, 'handle', h, 'family', f, 'params', {[names; values]}, 'fitted', false);
         end
 
         function s = empty_schema(estimator)
