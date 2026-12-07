@@ -529,7 +529,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "admit", "arrays", "named", "unknown_text", "sparse", "python_required", "python_no_y",
                "python_flags", "none_positional", "x_dtype", "ragged", "dict_keywords", "core_answer",
                "python_dict_keyword", "python_tuple_keyword", "python_result", "python_returns", "python_ragged",
-               "python_ragged_output"}
+               "python_ragged_output",
+               # lane wire-gen2 (nn-graph W5; manifest only): Python spells this method as the assignment of one
+               # property (GCNConv.set_cached is `layer.cached = v`) / of these attributes (MoEBlock.set_weights is
+               # `block.router = ...`)
+               "python_property_setter", "python_attribute_setters"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -2328,6 +2332,18 @@ def check_wave1_method(e, m, w):
             problem(w, "python_tuple_keyword is {<Python argument>: [the keywords its tuple items are]}")
     if "python_result" in m and m["python_result"] != "dict":
         problem(w, "python_result is \"dict\" (the RESULT's fields as Python's dict)")
+    # lane wire-gen2 (nn-graph W5): the method behind a Python property / attribute assignment
+    own_params = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]
+    own_arrays = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
+        if isinstance(m.get("arrays"), list) else []
+    if "python_property_setter" in m and (not isinstance(m["python_property_setter"], str)
+                                          or len(own_params) + len(own_arrays) != 1):
+        problem(w, "python_property_setter names the Python property this one-argument method sets")
+    if "python_attribute_setters" in m:
+        ps = m["python_attribute_setters"]
+        if not isinstance(ps, list) or not ps or not all(isinstance(x, str) and (x in own_params or x in own_arrays)
+                                                         for x in ps):
+            problem(w, "python_attribute_setters lists the method's arguments Python assigns as attributes")
     if "python_returns" in m and not isinstance(m["python_returns"], list):
         problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples)")
     for key in ("python_ragged", "python_ragged_output"):
@@ -4735,7 +4751,8 @@ def manifest_method(m):
         out["unused"] = list(m["python_unused"])  # Python's template: name=None, passed nowhere; others skip it
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
-                "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output"):
+                "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
+                "python_property_setter", "python_attribute_setters"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -4831,9 +4848,12 @@ def manifest_admit_method(m, inputs):
            "query": m.get("query"),
            "params": [manifest_param(q, bool(q.get("keyword_only"))) for q in m.get("params", [])],
            "outputs": [manifest_output(o) for o in m.get("outputs", [])]}
-    for key in ("python_name", "c_pending"):
+    for key in ("python_name", "c_pending",
+                # lane wire-gen2 (nn-graph W5, lack-b2 W6): an admit method's Python forms, as manifest_method's
+                "python_property_setter", "python_attribute_setters", "python_result", "python_returns",
+                "python_required", "none_positional"):
         if key in m:
-            out[key] = m[key]
+            out[key] = copy.deepcopy(m[key])
     if "arrays" in m:
         out["arrays"] = [manifest_array(a) for a in m["arrays"]]
         if m.get("named"):

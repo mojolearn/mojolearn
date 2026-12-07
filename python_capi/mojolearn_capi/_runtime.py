@@ -1962,6 +1962,28 @@ class _MethodAttribute(_Attribute):
         return lambda: obj._read_attribute(key, rank, want)
 
 
+class _PropertySetter:
+    """A Python property whose assignment is a method of the C form (nn-graph W5: GCNConv's `layer.cached = v` is
+    set_cached(v)); reading it reads the fitted attribute of the same name when the class has one, else the value
+    last assigned. The adapter forwards; the core checks and stores."""
+
+    def __init__(self, name, method):
+        self.name = name
+        self.method = method
+        self.key = "_set_" + name
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        if self.key in obj.__dict__:
+            return obj.__dict__[self.key]
+        raise AttributeError(self.name)
+
+    def __set__(self, obj, value):
+        getattr(obj, self.method)(value)
+        obj.__dict__[self.key] = value
+
+
 class _DictAttribute(_Attribute):
     """A float64 block the manifest marks "dict_keys" (lack-b3 W-DICT: RadiusNeighbors' effective_metric_params_):
     Python's dict of those keys over the values read, in order (0 values: {}). Decoding, never computing."""

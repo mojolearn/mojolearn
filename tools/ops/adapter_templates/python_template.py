@@ -1354,6 +1354,27 @@ def class_lines(e):
             continue  # its fit is the constructor's (no fit is offered)
         out.append("")
         out += method_lines(e, m)
+    # lane wire-gen2 (nn-graph W5): Python's property / attribute assignments that are a method of the C form
+    # (`layer.cached = v` is set_cached(v); `block.router = w` is set_weights(router=w)); the adapter only forwards
+    setters = {}
+    for m in e["offered_methods"]:
+        for name in m.get("python_attribute_setters") or ():
+            setters[name] = m["name"]
+    for m in e["offered_methods"]:
+        prop = m.get("python_property_setter")
+        if prop:
+            out.append("")
+            out.append("    %s = _PropertySetter(%r, %r)" % (prop, prop, m["name"]))
+    if setters:
+        out.append("")
+        out.append("    _ATTRIBUTE_SETTERS = %r" % (setters,))
+        out.append("")
+        out.append("    def __setattr__(self, name, value):")
+        out.append("        method = self._ATTRIBUTE_SETTERS.get(name)")
+        out.append("        if method is None:")
+        out.append("            super().__setattr__(name, value)")
+        out.append("        else:")
+        out.append("            getattr(self, method)(**{name: value})")
     by_attribute = {a["name"]: a for a in e["attributes"]}
     if attrs:
         out.append("")
@@ -1492,7 +1513,8 @@ def estimators_py(manifest):
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
-            "                       _x_items, _ragged, _record_class)", "",
+            "                       _x_items, _ragged, _record_class,",
+            "                       _DictAttribute, _SentinelAttribute, _PropertySetter)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
