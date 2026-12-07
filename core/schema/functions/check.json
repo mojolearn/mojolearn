@@ -60,7 +60,7 @@
         {"name": "method", "type": "ignored", "default": "predict",
          "kind_texts": ["TypeError: recipe: method is a method name (str) or None", "TypeError: recipe: method is a method name (str) or None", "TypeError: recipe: method is a method name (str) or None", "", "", "TypeError: recipe: method is a method name (str) or None", "TypeError: recipe: method is a method name (str) or None", "TypeError: recipe: method is a method name (str) or None"],
          "stage": "construct", "value": "str|None", "doc": "The method whose answers are hashed; None hashes no predictions."},
-        {"name": "predict_on", "type": "enum", "default": null, "pack": {"int": 19}, "spellings": {"train": 1, "test": 2}, "none": 0,
+        {"name": "predict_on", "type": "enum", "default": null, "pack": {"int": 19}, "spellings": {"train": 1, "test": 2},
          "enum_text": "ValueError: recipe: predict_on must be 'train', 'test' or None, got {repr}",
          "kind_texts": ["ValueError: recipe: predict_on must be 'train', 'test' or None, got {repr}", "ValueError: recipe: predict_on must be 'train', 'test' or None, got {repr}", "ValueError: recipe: predict_on must be 'train', 'test' or None, got {repr}", "", ""],
          "stage": "construct", "value": "str|None", "doc": "Which rows method answers for. Default: 'test' when there are test rows, else 'train'."},
