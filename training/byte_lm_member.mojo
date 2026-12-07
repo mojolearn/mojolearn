@@ -888,8 +888,14 @@ def _logits(state: Int, call: _CallPtr, next_bytes: Bool) raises:
         lengths_address = Int(c[].lengths.unsafe_ptr())
     var expected = batch if direct_next else batch * length * vocab
     var output = 0
+    # CARE (audit-lm): full-batch logits go straight into the kept RESULT block (the old code wrote the kept scratch
+    # and copied all b*l*V words into the block once more per call)
+    var into_block = not next_bytes and not ragged
     if direct_next:
         output = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I32, 4)
+    elif into_block:
+        output = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+        c[].blocks.steps[LM_B_LOGITS] = length
     else:
         c[].logits.resize(expected, Float32(0))
         output = Int(c[].logits.unsafe_ptr())
@@ -907,15 +913,13 @@ def _logits(state: Int, call: _CallPtr, next_bytes: Bool) raises:
                       count=batch)
         _ = indices^
         return
-    var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
-    c[].blocks.steps[LM_B_LOGITS] = length
     if ragged:
+        var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+        c[].blocks.steps[LM_B_LOGITS] = length
         var dst = _F32P(unsafe_from_address=base)
         for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
             dst[i] = Float32(0)
         neural_copy_row_prefixes(base, output, sizes, batch, length, vocab)
-    else:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=base), src=_F32P(unsafe_from_address=output), count=expected)
 
 
 def _export_gradients(state: Int, call: _CallPtr) raises:
@@ -1713,8 +1717,17 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         if batch * length > 268435456 // vocab:
             raise Error("ValueError: byte LM host: logits exceed the admitted span")
         var expected = batch * length * vocab
-        c[].logits.resize(expected, Float32(0))
-        addresses.append(Int(c[].logits.unsafe_ptr()))
+        # CARE (audit-lm): full-batch logits are written straight into the kept RESULT block (the old code wrote the
+        # kept scratch, then copied all b*l*V words into the block); ragged and next_bytes still read the scratch
+        var direct = query != LM_Q_INF_NEXT_BYTES and not ragged
+        var target: Int
+        if direct:
+            target = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+            c[].blocks.steps[LM_B_LOGITS] = length
+        else:
+            c[].logits.resize(expected, Float32(0))
+            target = Int(c[].logits.unsafe_ptr())
+        addresses.append(target)
         var written = byte_host_operation(0, addresses, words, List[Float64]())
         if written != expected:
             raise Error("RuntimeError: byte LM host wrote an unexpected number of logits")
@@ -1725,16 +1738,13 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
                           count=batch)
             _ = indices^
             return result
-        var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
-        c[].blocks.steps[LM_B_LOGITS] = length
         if ragged:
+            var base = c[].blocks.sized(LM_B_LOGITS, batch, length * vocab, MEMBER_F32, 4)
+            c[].blocks.steps[LM_B_LOGITS] = length
             var dst = _F32P(unsafe_from_address=base)
             for i in range(expected):  # small-loop(padding positions are +0.0 before the row prefixes)
                 dst[i] = Float32(0)
             neural_copy_row_prefixes(base, Int(c[].logits.unsafe_ptr()), sizes, batch, length, vocab)
-        else:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=base), src=_F32P(unsafe_from_address=Int(c[].logits.unsafe_ptr())),
-                          count=expected)
     else:
         raise Error("NotImplementedError: LanguageModelInference runs on the CPU library only")
     return result
