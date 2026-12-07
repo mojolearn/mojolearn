@@ -1267,8 +1267,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "self", "sparse": {"rule": "kernel", "form": "block"}},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F32[n,k]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "sparse": {"rule": "kernel", "form": "block", "output": "csr"}, "note": "lane sparse2: a sparse X gives a CSR result of the k kept columns (Python's door: bindings/prep_sc_hvg_public_door.mojo sc_hvg_public_transform, X's sparse class), answered as the RESULT fields data / indices / indptr / shape (WIRE_WAVE1_CONTRACT.md A3.6; core/prep_member.mojo _transform_sc_hvg)"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "F32[n,k]", "sparse": {"rule": "kernel", "form": "block", "output": "csr"}, "note": "lane sparse2: fit then transform of a sparse X (the door's two calls), the CSR result as transform's (core/member_host_door.mojo member_host_fit_sparse_result)"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "highly_variable_"}, "note": "lane lack-b: scikit-learn's SelectorMixin rule over highly_variable_ (bindings/mojolearn/_prep_stateless.py:926 names_rule(MASKED, 'highly_variable_'), bindings/feature_names_pack.mojo `_masked`): the selected genes' input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [

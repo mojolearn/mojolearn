@@ -183,7 +183,7 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
-    SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE,
+    SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
 from core.member_schema_text import schema_float_repr
@@ -1255,6 +1255,26 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         return
 
 
+def member_host_fit_sparse_result(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,
+                                  fit_keys: List[String], fit_values: List[SchemaValue], mut kept: MemberFitKept,
+                                  mut result: List[ResultArray]) raises:
+    """A FIT OUTPUT OF A SPARSE X ANSWERED AS A RESULT (lane sparse2, WIRE_WAVE1_CONTRACT.md A3.6: HighlyVariableGenes'
+    fit_transform of a CSR X, whose kept columns are a CSR matrix of a new structure): `member_host_fit` with the
+    call's `fit_output`, NO dst and `call.result_sink` = `result`; the member appends the fields data / indices /
+    indptr / shape (core/sparse_result.mojo) and the door's C60 rule checks the method is one of "output": "csr"
+    (core/member_host_sparse.mojo). The C library's mojolearn_member_call_named sends op FIT here for a sparse X
+    (MOJOLEARN_LAYOUT_SPARSE) with n_dst 0 and a result. Once per such fit; no other caller pays anything."""
+    if not record.named():
+        raise Error("ValueError: mojolearn core: a fit's RESULT is read by the schema: make the state by name")
+    if call.dst.given() or not sparse_given(call.x):
+        raise Error("ValueError: mojolearn core C API: " + record.name + "'s fit output of a sparse X is a RESULT: "
+            + "pass a sparse X, no dst and a result")
+    call.result_sink = Int(MutPointer(to=result))
+    _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept, List[SchemaValue]())
+    call.result_sink = 0
+    _ = len(result)  # appended to by the member through `call.result_sink`
+
+
 # ---- one operation over a fitted state
 
 
@@ -1582,6 +1602,11 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         else:
             sequence_load_state_dict(plan, record, call.state, keys, values)
         return
+    if sparse_given(call.x):
+        # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a method of "output": "csr" answers a sparse X's result as RESULT
+        # fields the member appends (core/sparse_result.mojo; HighlyVariableGenes.transform); `result` lives in the
+        # caller's frame past this call. One bit test for a dense X
+        call.result_sink = Int(MutPointer(to=result))
     var wants_result = len(record.result_ops) > 0 and record.returns_result(operation, query)
     # a method with keyword params called with none still packs their DEFAULT option words and checks their required
     # ones (audit-p3-m-gp S1, audit-p3-m-xdec S4: one source of a default, Python's TypeError for a missing one); one
@@ -1761,6 +1786,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
             + " and query " + String(query))
     ref method = e.methods[m]
+    if method.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR and sparse_given(call.x):
+        # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a sparse X's result of a new structure (HighlyVariableGenes.
+        # transform) is the four RESULT fields the member appends, never a dense output sized here. One compare for
+        # every other call of this path
+        member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
+        return
     if method.output == SCHEMA_OUTPUT_SELF and operation != MEMBER_OP_SCORE:
         # a call that returns the estimator (ProphetForecaster.add_seasonality, a PREDICT query with "output": "self"):
         # nothing to size or keep; the call runs as `member_host_call` with no dst (lane sfix-ts: it was refused as
