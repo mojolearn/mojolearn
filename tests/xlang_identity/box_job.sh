@@ -17,8 +17,10 @@
 # verification/records/cross_language_identity/<YYYY-MM-DD>_<sha10>`.
 #
 # Environment: XLANG_DEVICE (sm_80 | sm_89 | gfx942; default: read from nvidia-smi / rocminfo), XLANG_LANGS (the
-# driver's --langs; default every language), XLANG_WITH_CPU (1, the default: also the CPU column; 0: the GPU column
-# only), XLANG_PY (the Python that runs the driver and the Python runner; default python3).
+# driver's --langs; default every language; c and python are always required), XLANG_WITH_CPU (1, the default: also the
+# CPU column, whose failed build fails the job; 0: the GPU column only), XLANG_PY (the Python that runs the driver and
+# the Python runner; default the repository's pixi environment's python, else python3). MOJOLEARN_LIB_DIR is set to
+# the build/capi/ this job writes.
 #
 # PARALLEL PLAN: the units are the column libraries (one compile each, serial by nature at one compiler thread) and,
 # inside each run, the languages (the driver runs them side by side, workers = min(cores, languages); the Mojo runner's
@@ -30,7 +32,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 cd "$REPO"
 RES="${MOJOLEARN_RESULTS_DIR:?MOJOLEARN_RESULTS_DIR is not set (tools/box_persist_run.sh sets it)}"
-PY="${XLANG_PY:-python3}"
+# the libraries this job builds, and no other: capi_build.sh writes build/capi/; a MOJOLEARN_LIB_DIR left in the box's
+# environment would point every adapter at another directory's (older, or CPU) library
+export MOJOLEARN_LIB_DIR="$REPO/build/capi"
 mkdir -p "$RES/xlang" "$RES/logs"
 
 device="${XLANG_DEVICE:-}"
@@ -63,24 +67,40 @@ fi
 wait "$gpu_build"
 gpu_rc=$?
 echo "XLANG build gpu rc=$gpu_rc cpu rc=$cpu_rc"
+# a column whose library did not build FAILS the job (never a silently absent column): its first error is printed
+[ "$cpu_rc" -eq 0 ] || grep -m 5 -B 2 -A 8 'error' "$RES/logs/capi_build_cpu.log"
 [ "$gpu_rc" -eq 0 ] || { grep -m 5 -B 2 -A 8 'error' "$RES/logs/capi_build_$device.log"; exit 1; }
 
+# the driver's Python (and the Python runner's: the same interpreter): the repository's pixi environment, which has
+# numpy (capi_build.sh's `pixi run` has made it by now), else python3
+if [ -n "${XLANG_PY:-}" ]; then
+    PY=$XLANG_PY
+elif [ -x "$REPO/.pixi/envs/default/bin/python" ]; then
+    PY=$REPO/.pixi/envs/default/bin/python
+else
+    PY=python3
+fi
 host=$(hostname)
-langs_arg=()
-[ -n "${XLANG_LANGS:-}" ] && langs_arg=(--langs "$XLANG_LANGS")
+# c and python must RUN here (a skip of either fails the job: the driver's --require); the others run when installed
+langs_arg=(--require c,python)
+[ -n "${XLANG_LANGS:-}" ] && langs_arg+=(--langs "$XLANG_LANGS")
 "$PY" tools/ops/xlang_identity.py run --device "$device" "${langs_arg[@]}" --out "$RES/xlang/$host-$device" \
     > "$RES/logs/xlang_$device.log" 2>&1 &
 gpu_run=$!
 run_rc_cpu=0
-if [ "${XLANG_WITH_CPU:-1}" = 1 ] && [ "$cpu_rc" -eq 0 ]; then
-    "$PY" tools/ops/xlang_identity.py run --device cpu "${langs_arg[@]}" --out "$RES/xlang/$host-cpu" \
-        > "$RES/logs/xlang_cpu.log" 2>&1
-    run_rc_cpu=$?
+if [ "${XLANG_WITH_CPU:-1}" = 1 ]; then
+    if [ "$cpu_rc" -eq 0 ]; then
+        "$PY" tools/ops/xlang_identity.py run --device cpu "${langs_arg[@]}" --out "$RES/xlang/$host-cpu" \
+            > "$RES/logs/xlang_cpu.log" 2>&1
+        run_rc_cpu=$?
+    else
+        run_rc_cpu=$cpu_rc
+    fi
 fi
 wait "$gpu_run"
 run_rc_gpu=$?
 grep -h '^xlang_identity:' "$RES/logs/xlang_$device.log" "$RES/logs/xlang_cpu.log" 2> /dev/null
 peak=$(sort -k2 -n -r "$RES/logs/busy.log" 2> /dev/null | head -n 1 | cut -d' ' -f2)
 echo "XLANG busy cores (peak 1-minute load) ${peak:-?} of $cores"
-echo "XLANG done gpu_run rc=$run_rc_gpu cpu_run rc=$run_rc_cpu results=$RES/xlang"
+echo "XLANG done gpu_run rc=$run_rc_gpu cpu_run rc=$run_rc_cpu (cpu build rc=$cpu_rc) results=$RES/xlang"
 [ "$run_rc_gpu" -eq 0 ] && [ "$run_rc_cpu" -eq 0 ]

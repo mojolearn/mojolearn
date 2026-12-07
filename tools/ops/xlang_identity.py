@@ -6,7 +6,7 @@ merge_checks or CI, and changes none of them. What a record is and how to add a 
 verification/records/cross_language_identity/README.md.
 
     python3 tools/ops/xlang_identity.py run --device cpu|metal|sm_80|sm_89|gfx942 [--mode identical]
-            [--langs c,cpp,go,rust,julia,python,r,mojo,matlab] --out <dir>
+            [--langs c,cpp,go,rust,julia,python,r,mojo,matlab] [--require c,python] --out <dir>
         builds and runs each language's runner (tests/xlang_identity/<lang>/) against the column's core library
         (MOJOLEARN_LIB_DIR, default build/capi; lib<mojolearn_core | mojolearn_core_<device>_identical>, the files
         tools/ops/capi_build.sh writes), hashes every output (SHA-256) and writes <dir>/rows.jsonl (one row per case,
@@ -504,6 +504,10 @@ def cmd_run(args):
     if unknown:
         print("xlang_identity: unknown language(s) %s (known: %s)" % (",".join(unknown), ",".join(LANGS)))
         return 2
+    required = [x for x in args.require.split(",") if x]
+    if [x for x in required if x not in langs]:
+        print("xlang_identity: --require %s names a language not in --langs %s" % (args.require, ",".join(langs)))
+        return 2
     r = Run(args)
     if not r.library.is_file():
         print("xlang_identity: %s is missing: tools/ops/capi_build.sh --target %s --mode %s builds it" % (
@@ -529,6 +533,14 @@ def cmd_run(args):
             print("xlang_identity: %-6s %-12s %d/%d ok %6.1fs %s" % (
                 lang, summary["state"], summary["ok"], summary["cells"], summary["seconds"], summary["why"]),
                 flush=True)
+    for lang in required:
+        # a required language that was skipped (its toolchain missing) is a FAILED language here, in its rows and in
+        # box.json, so compare fails on it too; never a recorded skip
+        if summaries[lang]["state"] == "skipped":
+            summaries[lang]["state"] = "build_failed"
+            summaries[lang]["why"] = "required here, but " + summaries[lang]["why"]
+            for row in rows[lang]:
+                row["status"] = "failed: " + summaries[lang]["why"]
     host = socket.gethostname()
     with open(r.out / "rows.jsonl", "w") as f:
         for lang in langs:
@@ -715,6 +727,8 @@ def main(argv=None):
     p.add_argument("--device", required=True, choices=DEVICES)
     p.add_argument("--mode", default="identical", choices=MODES)
     p.add_argument("--langs", default="", help="comma-separated (default: all of %s)" % ",".join(LANGS))
+    p.add_argument("--require", default="", help="comma-separated languages that must run here: a skip of one fails "
+                                                 "the run (rc 1) instead of being a recorded skip")
     p.add_argument("--out", required=True)
     p.set_defaults(fn=cmd_run)
     q = sub.add_parser("compare", help="join runs into one table; rc 1 on a difference or a missing cell")
