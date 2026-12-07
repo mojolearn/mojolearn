@@ -1150,10 +1150,17 @@ class _Named:
         self.tuples.append(tuple_addr)
         self.handles.append(handles_addr)
 
-    def lend(self):
+    def lend(self, always=()):
         """Mark every ARRAY / INTEGERS / DATETIMES value LENT (ABI 11, decision (q): MOJOLEARN_VALUE_LENT or-ed into its
         kind): the core may keep the pointer for the state's life instead of copying. Only for a constructor's or
-        set_params' values, whose buffers the estimator then holds beside its handle (`_held`, `_adopt`)."""
+        set_params' values, whose buffers the estimator then holds beside its handle (`_held`, `_adopt`). `always`
+        (lane wire-gen2, contract A10.4): the params marked "keep": false (manifest "lent"), lent whatever their size
+        (the record keeps no copy of them)."""
+        if always:
+            array = _VALUE["array"]
+            names = {n.encode("utf-8") if isinstance(n, str) else n for n in always}
+            self.kinds = [k | VALUE_LENT if k == array and key in names else k
+                          for k, key in zip(self.kinds, self.keys)]
         # THE LENT RULE (wiring-contracts "## LENT" (1)): only an ARRAY of at least LENT_MIN_ELEMENTS float64 elements,
         # whose address is CONTIGUOUS C-ORDER float64 memory (`_pack_array`: the caller's array by pointer, else its
         # one converted copy, both kept in `held`); a smaller ARRAY, INTEGERS and DATETIMES go without the flag (the
@@ -2217,7 +2224,7 @@ class _Estimator:
         if extra:
             for k, v in extra.items():
                 _pack_held(named, k.encode("utf-8"), v, "", held, k)
-        named.lend()  # ABI 11: every ARRAY / INTEGERS value is lent for the state's life (held beside the handle)
+        named.lend(getattr(cls, "_LENT_PARAMS", ()))  # ABI 11: every ARRAY / INTEGERS value is lent (held beside the handle)
         family, state = c_int64(-1), c_int64(0)
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         rc = _new_with_handles(cls._NAME_B, n, keys, kinds, numbers, integers, texts, tuples, handles, byref(family),
@@ -2403,7 +2410,7 @@ class _Estimator:
                 # the class's own parameter or refuses in its words
                 named, held = _Named(), {}
                 _pack_held(named, key.encode("utf-8"), value, "", held, key)
-                named.lend()
+                named.lend(getattr(type(self), "_LENT_PARAMS", ()))
                 n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
                 with d["_lock"]:
                     rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
@@ -2481,7 +2488,7 @@ class _Estimator:
         held = {}
         for key, value in plain.items():
             _pack_held(named, key.encode("utf-8"), value, self._VALUE_TYPES.get(key, ""), held, key)
-        named.lend()  # ABI 11: lent for the state's life, until the next set_params of the same parameter
+        named.lend(getattr(type(self), "_LENT_PARAMS", ()))  # ABI 11: lent until the next set_params of it
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         with d["_lock"]:
             rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)

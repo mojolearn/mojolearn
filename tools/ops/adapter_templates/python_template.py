@@ -1303,7 +1303,11 @@ def class_lines(e):
     types = special_types(params)
     if types:
         out.append("    _VALUE_TYPES = {%s}" % ", ".join("%r: %r" % kv for kv in types.items()))
-    grids = [p["name"] for p in params if p.get("reading") == "param_grid"]
+    lent = [p["name"] for p in params if p.get("lent")]
+    if lent:
+        # lane wire-gen2 (contract A10.4): "keep": false params, always passed MOJOLEARN_VALUE_LENT
+        out.append("    _LENT_PARAMS = frozenset(%r)" % (lent,))
+    grids =[p["name"] for p in params if p.get("reading") == "param_grid"]
     if grids:
         out.append("    _GRID_PARAMS = frozenset((%s,))" % ", ".join(repr(g) for g in grids))
     folds = [p["name"] for p in params if p.get("reading") == "folds"]

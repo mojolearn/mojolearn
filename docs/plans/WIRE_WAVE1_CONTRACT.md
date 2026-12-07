@@ -355,6 +355,16 @@ STATUS (wire-gen2, at the merge of lane/wire-core's head of 2026-12-07 afternoon
 5 is in core as a field the core does not read yet (A9); 7 is half done (A8: names_kind is the field, but
 core/member_names.mojo still reads names_rule for stacking / keep_indicator: OWED, A8).
 
+A10 answered (wire-gen2): (1) a C54 array's `"extents": ["2*d_inner", "d_model"]` (sums of products of integers and
+symbols) -> `mK.arrays[j].shape.append(String(..))`; the SCHEMA VERIFY ENTRIES LIST THE DERIVED WORDS (nn_blocks.json:
+Mamba1 d_inner 16 / dt_rank 1, Mamba2 d_inner 64 / nheads 1 / conv_dim 320, Mamba3 d_inner 64 / nheads 1 / d_in_proj
+419, TransformerBlock n_heads 2 / n_kv_heads 2 / head_dim 4) and GEN refuses a fill whose words miss a symbol of its
+method's extents; (2) BatchSource's hook was already wire-core2's; (3) mojo_api Member publishes the late entries
+before a construction by name or by family words (a model load publishes in core/archive_member_entry.mojo); (4) param
+`"keep": false` (on an array param) -> `pK.keep_value = False`, manifest `"lent": true`; the Python adapter lends it at
+any size (`_LENT_PARAMS`), the other adapters lend construction arrays by their existing rule; (5) GEN lists every
+visible output of a compare-outputs estimator case when the case names none.
+
 Pass 2 (wire-gen2, the second-wave lanes' WIRING; each a NEW field or rule the generated tables now write):
 10. `SchemaMethod.out_absent_when_empty: Int` (0; a bit mask over the outputs, nn3b WIRING (2)): the reader leaves an
     output's RESULT field out when its export block view is empty (rows * cols == 0 or data 0); a 1 x 1 MEMBER_I64
