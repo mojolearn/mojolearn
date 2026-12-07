@@ -40,7 +40,6 @@ Python-free. SERIAL BY NATURE: the per-layer driver code and the per-group loop 
 structure, `# driver-loop:`); the numerical work is the image's own parallel kernels.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero
-from std.math import sqrt
 from core.entry_table import EntryRef
 from core.hotpath_impl_rows import uniform_init_f32
 from x_cnn.door_run import xcnn_size
