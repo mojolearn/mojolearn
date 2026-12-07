@@ -166,6 +166,8 @@ struct ScviMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     # the IMPORT's staging (mojolearn_model_load): the counts block seen
     var imported_scalars: Bool
+    # leftovers3 (nn-scvi D3): the device the constructor was given ("" None), written into the model file as Python's
+    var device: String
 
     def __init__(out self):
         self.generation = 0
@@ -182,6 +184,7 @@ struct ScviMemberSlot(Copyable, Movable, Defaultable):
         self.has_validation = False
         self.scalars = List[Float64]()
         self.imported_scalars = False
+        self.device = String("")
 
 
 struct ScviMemberStore(Defaultable, Movable):
@@ -197,7 +200,7 @@ struct ScviMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ScviMemberStore, "MojolearnScviMemberStoreV1", 1]
+comptime _STORE = SharedSlot[ScviMemberStore, "MojolearnScviMemberStoreV2", 2]  # V2 (leftovers3): ScviMemberSlot.device
 comptime _SlotP = MutPointer[ScviMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -880,7 +883,7 @@ def _save(slot: _SlotP, call: _CallP) raises:
     if directory.text.byte_length() > 0:
         corpus_run_mkdirs(directory.text)
     var bytes = scvi_file_bytes(slot[].words, slot[].params, slot[].genes, slot[].batches, slot[].labels,
-                                slot[].epochs, slot[].loss, slot[].validation, slot[].has_validation)
+                                slot[].epochs, slot[].loss, slot[].validation, slot[].has_validation, slot[].device)
     corpus_run_write_bytes(path, bytes)
 
 
@@ -907,6 +910,7 @@ def _load_file(path: String, mut slot: ScviMemberSlot) raises:
     swap(slot.loss, saved.loss)
     swap(slot.validation, saved.validation)
     slot.has_validation = saved.has_validation
+    slot.device = saved.device.copy()
     slot.genes = saved.genes
     slot.batches = saved.batches
     slot.labels = saved.labels
@@ -1023,7 +1027,14 @@ def scvi_member_file_bytes(state: Int) raises -> List[UInt8]:
     if not slot[].fitted:
         raise Error(_NOT_FITTED)
     return scvi_file_bytes(slot[].words, slot[].params, slot[].genes, slot[].batches, slot[].labels, slot[].epochs,
-                           slot[].loss, slot[].validation, slot[].has_validation)
+                           slot[].loss, slot[].validation, slot[].has_validation, slot[].device)
+
+
+def scvi_member_device_set(state: Int, device: String) raises:
+    """leftovers3 (nn-scvi D3): the device the construction was given ("" None), kept for the model file
+    (core/member_state_ops.mojo, right after a construction by name). Once per construction."""
+    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    slot[].device = device.copy()
 
 
 def scvi_member_settings(state: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
