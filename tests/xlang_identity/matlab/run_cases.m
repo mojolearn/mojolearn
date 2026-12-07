@@ -10,9 +10,11 @@ function run_cases(cases_dir, out_dir)
 %   (row-major, shape and dtype in cases.json). Every case is made through the PUBLIC generated MATLAB class
 %   (mojolearn.<Estimator>(name, value, ...); an int parameter as int64, a float one as Model.as_float where it is
 %   whole, so each reaches the core as the kind cases.json states), fitted with m.fit / m.fit_transform, its outputs
-%   read with m.predict / m.predict_proba / m.transform and its attributes as the class's properties. Each output is
-%   written in the case's dtype (the core's: the MATLAB adapter returns the core's dtype unchanged), ROW-major (a
-%   matrix transposed back), to <out_dir>/<case>.<output>.bin; <out_dir>/<case>.status is "ok" or the error's text.
+%   read with m.predict / m.predict_proba / m.transform and its attributes as the class's properties (fit_transform
+%   fits the model in place: ONE fit gives the fit's output and the model the attributes are read from). Each output's
+%   own words are written, never converted: its MATLAB class must be the case's dtype (the core's: the MATLAB adapter
+%   returns the core's dtype unchanged), else the case fails; ROW-major (a matrix transposed back), to
+%   <out_dir>/<case>.<output>.bin; <out_dir>/<case>.status is "ok" or the error's text.
 %   Labels and cluster numbers are the core's, from 0, as MATLAB returns them. The runner never hashes or compares.
 %
 %   The library: MOJOLEARN_LIB_DIR (or the directory the MEX was built against) and, when MOJOLEARN_LIB_NAME is not
@@ -168,30 +170,26 @@ end
 end
 
 function put(out_dir, id, o, value)
-% one output in the case's dtype, row-major, little-endian
+% one output's own words, row-major, little-endian. THE RUNNER CONVERTS NO VALUE (the contract,
+% verification/records/cross_language_identity/README.md): the MATLAB class the adapter returns must BE the case's dtype
+% (the core's: single F32, double F64, int32 I32, int64 I64), else the case fails in words (audit-matlab: it cast to the
+% case's dtype, which would hide a float32 widened or an integer read as a float)
 if iscell(value)
     error('xlang:runner', 'the output %s is text, which the identity contract does not hash', o.name);
+end
+classes = struct('F32', 'single', 'F64', 'double', 'I32', 'int32', 'I64', 'int64');
+if ~isfield(classes, o.dtype)
+    error('xlang:runner', 'no exact MATLAB form for an output of dtype %s', o.dtype);
+end
+precision = classes.(o.dtype);
+if ~isa(value, precision) || ~isreal(value)
+    error('xlang:runner', 'xlang_matlab: %s.%s: the adapter returns %s, cases.json says %s', id, o.name, ...
+          class(value), o.dtype);
 end
 if ndims(value) > 2 || (size(value, 1) > 1 && size(value, 2) > 1)
     value = permute(value, ndims(value):-1:1);
 end
 value = value(:);
-switch o.dtype
-    case 'F32'
-        precision = 'single';
-        value = single(value);
-    case 'F64'
-        precision = 'double';
-        value = double(value);
-    case 'I32'
-        precision = 'int32';
-        value = int32(value);
-    case 'I64'
-        precision = 'int64';
-        value = int64(value);
-    otherwise
-        error('xlang:runner', 'no exact MATLAB form for an output of dtype %s', o.dtype);
-end
 fid = fopen(fullfile(out_dir, [id '.' o.name '.bin']), 'w', 'ieee-le');
 if fid < 0
     error('xlang:runner', 'cannot write the output %s', o.name);
@@ -202,6 +200,9 @@ end
 
 function write_text(file, text)
 fid = fopen(file, 'w');
+if fid < 0
+    error('xlang:runner', 'cannot write %s', file);
+end
 closer = onCleanup(@() fclose(fid));
 fwrite(fid, text, 'char');
 end

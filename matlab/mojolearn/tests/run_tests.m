@@ -263,6 +263,7 @@ C = conformance_generated();
 if shard == 1
     T = run_one(T, 'conformance: the cases are of the library''s schema', ...
                 @() mojolearn.Model.gateway('load', C.schema_hash));
+    T = run_one(T, 'conformance: every generated class has its cases', @() estimator_coverage(C));
 end
 for i = 1:size(C.skipped, 1)
     if mod(i - 1, nshard) == shard - 1
@@ -308,8 +309,21 @@ for i = 1:numel(C.cases)
 end
 end
 
+function estimator_coverage(C)
+% THE REPLAY CANNOT PASS BY DOING NOTHING (audit-matlab): it has cases, and every class the generator wrote (C.offered)
+% has its cases or a stated reason (C.skipped); a stale generated file without the list fails here too
+check(isfield(C, 'offered'), 'conformance_generated.m has no list of the generated classes: regenerate it');
+check(~isempty(C.cases), 'the replay has no estimator case');
+covered = [cellfun(@(c) c.estimator, C.cases, 'UniformOutput', false), reshape(C.skipped(:, 1), 1, [])];
+missing = setdiff(C.offered, covered);
+check(isempty(missing), '%d generated classes have no case and no reason: %s', numel(missing), strjoin(missing, ', '));
+% (each case makes its model through mojolearn.<Estimator> itself, make_case: a class missing from the path fails there)
+end
+
 function m = make_case(c, extra)
-% the case's model: its construct values with `extra` (name-value rows) winning
+% the case's model: its construct values with `extra` (name-value rows) winning, made through its GENERATED class
+% mojolearn.<Estimator> (never Model.make's fallback to the base class: a class the generator did not write must FAIL
+% its cases, not pass them through mojolearn.Model; audit-matlab)
 args = c.construct;
 for k = 1:size(extra, 1)
     j = find(strcmp(args(:, 1), extra{k, 1}), 1);
@@ -319,7 +333,9 @@ for k = 1:size(extra, 1)
         args{j, 2} = extra{k, 2};
     end
 end
-m = mojolearn.Model.make(c.estimator, reshape(args.', 1, []));
+args = reshape(args.', 1, []);
+m = feval(['mojolearn.' c.estimator], args{:});
+check(isa(m, ['mojolearn.' c.estimator]), 'mojolearn.%s made a %s', c.estimator, class(m));
 end
 
 function [X, y] = case_xy(c, fx)
@@ -491,6 +507,7 @@ F = function_conformance_generated();
 if shard == 1
     T = run_one(T, 'function conformance: the cases are of the library''s schema', ...
                 @() mojolearn.Model.gateway('load', F.schema_hash));
+    T = run_one(T, 'function conformance: every generated function has its entry', @() function_coverage(F));
 end
 for i = 1:numel(F.functions)
     if mod(i - 1, nshard) ~= shard - 1
@@ -538,6 +555,24 @@ for i = 1:numel(F.functions)
         fprintf('SKIP %s: owes a case (no inline case in the schema)\n', f.path);
     end
 end
+end
+
+function function_coverage(F)
+% THE REPLAY CANNOT PASS BY DOING NOTHING (audit-matlab): it has entries and runnable cases, and every function file the
+% generator wrote (F.offered, by path) has its entry
+check(isfield(F, 'offered'), 'function_conformance_generated.m has no list of the generated functions: regenerate it');
+check(~isempty(F.functions), 'the function replay has no entry');
+paths = cellfun(@(f) f.path, F.functions, 'UniformOutput', false);
+missing = setdiff(F.offered, paths);
+check(isempty(missing), '%d generated functions have no entry: %s', numel(missing), strjoin(missing, ', '));
+runnable = 0;
+for i = 1:numel(F.functions)
+    f = F.functions{i};
+    if isempty(f.skip)
+        runnable = runnable + sum(cellfun(@(k) isempty(k.skip), f.cases));
+    end
+end
+check(runnable > 0, 'the function replay has no runnable case');
 end
 
 function [names, outs] = fcall(f, arrays, values, extra)

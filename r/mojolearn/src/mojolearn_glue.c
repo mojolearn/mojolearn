@@ -1464,7 +1464,9 @@ SEXP ml_attribute(SEXP state, SEXP name, SEXP is_list) {
     const char *attribute = ml_string(name, "attribute");
     int64_t rank = 0, adt = 0, extents[3] = {0, 0, 0};
     ML_CHECK("attribute", mojolearn_estimator_attribute_info(h->estimator, attribute, 0, NULL, 0, NULL, &rank, &adt));
-    if (rank == -2) {
+    if (rank == -2 || rank >= 3) {
+        /* (lane audit-matlab, the sibling of its rank-3 fix: a schema rank of 3, QuadraticDiscriminantAnalysis'
+         * rotations_ / covariance_, has extents only the state gives; they were 0 x 0 x 0 here) */
         ML_CHECK("attribute_shape", mojolearn_estimator_attribute_shape(h->estimator, h->state, attribute, &rank,
                                                                         extents));
     }

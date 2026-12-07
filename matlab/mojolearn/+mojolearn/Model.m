@@ -404,16 +404,21 @@ classdef Model < handle
         end
 
         function v = as_float(x)
-            % mojolearn.Model.as_float(x): the number x sent as Python's float whatever its parameter's type (a
-            % whole double is sent as an int where the parameter takes an int: tol = 2 is 2, tol =
-            % mojolearn.Model.as_float(2) is 2.0). An integer class (int64(2)) is always an int.
+            % mojolearn.Model.as_float(x): the number x sent as Python's float whatever its parameter's type. A
+            % double is sent by its parameter's type: a float where the parameter takes no int (tol = 10 is 10.0); an
+            % int where it takes an int and no float (n_clusters = 3 is 3); where it takes both (max_features), a
+            % whole number above 1 in magnitude is an int (3 features) and 0, 1 or -1 a float (1 is 1.0, all of them,
+            % as a fraction is at most 1). as_float(x) sends 2.0 where 2 would be an int; an integer class (int64(1))
+            % is always an int (one feature).
             v = struct('ml_float', double(x));
         end
 
         function a = shaped(data, shape)
-            % mojolearn.Model.shaped(data, shape): a function array of a stated shape (its logical extents, Python's
-            % shape), where MATLAB's own size does not say it: a vector of rank 1 vs a one-column matrix, a scalar of
-            % rank 0. data is a MATLAB array of that size (rank 1: any vector).
+            % mojolearn.Model.shaped(data, shape): an array of a stated shape (its logical extents, Python's shape),
+            % where MATLAB's own size does not say it, as a function array or as a parameter value: a vector of rank
+            % 1 vs a one-column or one-row matrix ([1 3]: a 1 x 3 matrix, which MATLAB holds as a row vector), a
+            % list of one element ([1]: Python's [5], which MATLAB holds as the number 5), a scalar of rank 0. data is
+            % a MATLAB array of that many elements, in MATLAB's order (reshape(data, shape) is the array meant).
             a = struct('mojolearn_shaped', true, 'data', {data}, 'shape', double(shape(:)'));
         end
 
@@ -509,8 +514,10 @@ classdef Model < handle
             vtypes = mojolearn.Model.types_of(vkeys, spec.param_names, spec.param_types);
             vvals = cellfun(@(v) mojolearn.Model.core_value(v), vvals, 'UniformOutput', false);
             [onames, outs, nt, nc] = mojolearn_mex('function_call', id, vkeys, vvals, vtypes, akeys, arrays, ranks);
-            mojolearn.Model.warn(nt, nc);
+            % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
+            % nothing owns; audit-matlab)
             outs = cellfun(@(v) mojolearn.Model.adopt_field(v), outs, 'UniformOutput', false);
+            mojolearn.Model.warn(nt, nc);
         end
     end
 
@@ -1100,6 +1107,7 @@ classdef Model < handle
             if (core(4) == c.outputs.result || strcmp(mi.call, 'result')) && core(1) == mojolearn.Model.OP_FIT
                 [~, ~, fn, fv, nt, nc] = mojolearn_mex('call_named', h, obj.Family, core(1), core(2), X, y, yrole, ...
                                                        w, kk, kv, kt, 0, [], [], 1);
+                fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);  % (states first)
                 mojolearn.Model.warn(nt, nc);
                 out = mojolearn.Model.result_value(fn, fv, mi, max(nargout, 1));
             else
@@ -1211,6 +1219,9 @@ classdef Model < handle
             end
             [outs, value, fn, fv, nt, nc] = mojolearn_mex('call_named', obj.live(), obj.Family, op, flags, X, y, ...
                                                           yrole, w, kk, kv, kt, n_dst, dtypes, ranks, double(result));
+            % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
+            % nothing owns; audit-matlab)
+            fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);
             mojolearn.Model.warn(nt, nc);
             n = max(nargout, 1);
             if names_call
@@ -1252,7 +1263,7 @@ classdef Model < handle
         function v = attribute_models(obj, name, is_list)
             % A HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as models that own their states, or
             % a meta-estimator's RESULT attribute (cv_results_, best_params_) as its fields.
-            [hs, fams, classes] = mojolearn_mex('attribute_states', obj.live(), name);
+            [hs, fams, classes, nt, nc] = mojolearn_mex('attribute_states', obj.live(), name);
             if isstruct(hs)
                 names = hs.ml_fields;
                 values = cellfun(@(v) mojolearn.Model.adopt_field(v), hs.values, 'UniformOutput', false);
@@ -1265,18 +1276,21 @@ classdef Model < handle
                 else
                     v = mojolearn.Model.fields_struct(names, values, false);
                 end
-                return;
-            end
-            n = numel(hs);
-            models = cell(n, 1);
-            for k = 1:n
-                models{k} = mojolearn.Model.adopt(hs(k), fams(k), classes{k}, true);
-            end
-            if n == 1 && ~is_list
-                v = models{1};
             else
-                v = models;
+                n = numel(hs);
+                models = cell(n, 1);
+                for k = 1:n
+                    models{k} = mojolearn.Model.adopt(hs(k), fams(k), classes{k}, true);
+                end
+                if n == 1 && ~is_list
+                    v = models{1};
+                else
+                    v = models;
+                end
             end
+            % the RESULT's warnings, as Python raises them, after every state is adopted (a warning made an error by
+            % the caller then frees them; audit-matlab: they were read and dropped)
+            mojolearn.Model.warn(nt, nc);
         end
 
         function v = compose(obj, spec)

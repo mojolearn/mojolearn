@@ -53,9 +53,13 @@ clf.classes_                                                % {'high'; 'low'}: s
 s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function: mojolearn.<module>.<name>
 ```
 
-- **Parameters** are name-value pairs. `[]` is Python's `None`. A whole number goes as an int where the parameter
-  takes an int; `mojolearn.Model.as_float(2)` sends the float `2.0`; an integer class (`int64(2)`) is always an
-  int. A nested estimator is a model (`mojolearn.BaggingRegressor('estimator', mojolearn.Ridge())`); a list of
+- **Parameters** are name-value pairs. `[]` is Python's `None`. A number goes by its parameter's type: a float where
+  the parameter takes no int (`'tol', 10` is `10.0`), an int where it takes an int and no float (`'n_clusters', 3`);
+  where it takes both (`max_features`), a whole number above 1 in magnitude is an int and `0`, `1`, `-1` a float (`1`
+  is `1.0`, a fraction at most 1). `mojolearn.Model.as_float(2)` sends the float `2.0`; an integer class (`int64(1)`)
+  is always an int. A one-element value is a list of one where the parameter takes only lists or arrays; where
+  MATLAB's size does not say the rank you mean (a 1 x n matrix, a list of one where a number is also taken), give it
+  with `mojolearn.Model.shaped(data, shape)`. A nested estimator is a model (`mojolearn.BaggingRegressor('estimator', mojolearn.Ridge())`); a list of
   them a cell (`{m1, m2}`, `{'a', m1; 'b', m2}` or a struct of models); a function handle is refused by the core in
   the parameter's words (the core calls no MATLAB function).
 - **Methods.** Every model has `fit`, `partial_fit`, `predict`, `transform`, `inverse_transform`, `predict_proba`,
