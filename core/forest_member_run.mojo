@@ -179,8 +179,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
     MEMBER_GIL_FREE,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HOST, MEMBER_X_F_ORDER,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_HOME_HOST,
+    MEMBER_X_F_ORDER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
@@ -194,6 +194,7 @@ from xtrees.glue_calls import xt_forest_auxiliary, xt_apply
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run
 from xtrees.trees_forest_run import trees_check_features
 from core.fit_loop_clock import FitLoop
+from core.sha256 import Sha256
 from core.host_entry_table import FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
 from core.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_groves_predict, fh_groves_release
 from core.member_notices import member_notice_add, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_WORDS
@@ -338,6 +339,11 @@ comptime FM_BLOCK_RTE_WIDTH = MEMBER_BLOCK_FAMILY + 19
 comptime FM_BLOCK_RTE_EMBEDDING = MEMBER_BLOCK_FAMILY + 20
 #: forest_ (lane lack-a2): the spec words, then the six fitted blocks (`_export`), by name only
 comptime FM_BLOCK_RTE_FOREST = MEMBER_BLOCK_FAMILY + 21
+#: `model_sha256()` (lane parity-classic2; HostForest, bindings/mojolearn/_forest_host.py:195): the SHA-256 hex digest
+#: of the five model arrays' bytes in save order (offsets, colid, quesval, left_child, leaves: int32 / float32 words as
+#: imported, the old door's bindings/host_tree_native_door.mojo `host_tree_hash`), as ONE NUL-ended UTF-8 value
+#: (MEMBER_U8 1 x 65) in `model_sha`, built at the ask, by name only (never in the index walk).
+comptime FM_BLOCK_MODEL_SHA = MEMBER_BLOCK_FAMILY + 22
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -410,6 +416,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var rte_embedding: List[Float64]
     #: (lane lack-a2) FM_BLOCK_RTE_FOREST: forest_'s spec words (an ExtraTreesRegressor of the saved form), per ask
     var rte_forest: List[Float64]
+    #: (lane parity-classic2) FM_BLOCK_MODEL_SHA: the model digest's 64 hex digits and a NUL, per ask
+    var model_sha: List[UInt64]
     var rte_rows: Int
     #: the image the snapshot lives in, and the predict route words
     var key: EntryRef
@@ -497,6 +505,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.rte_embedding = List[Float64]()
         self.rte_rows = 0
         self.rte_forest = List[Float64]()
+        self.model_sha = List[UInt64]()
         self.key = entry_ref_unresolved()
         self.route = FOREST_ROUTE_SEQUENTIAL
         self.labels = False
@@ -1954,6 +1963,23 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].fit_loop_ms.unsafe_ptr()), 1, 2, MEMBER_F64)
     elif block == FM_BLOCK_ENGINE:
         call[].dst = MemberMatrix(Int(slot[].engine_word.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == FM_BLOCK_MODEL_SHA and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # `model_sha256()` (lane parity-classic2), by name only: the old door's `host_tree_hash` over the five model
+        # arrays in save order (each word 4 bytes: int32 offsets / colid / left_child, float32 quesval / leaves),
+        # built at this ask (one SHA-256 pass over the model bytes, as the door did per call), the 64 hex digits as
+        # one NUL-ended value in `model_sha` (valid until the state's next export of this block, fit, import or free)
+        var model = _model_addresses(slot)
+        var hash = Sha256()
+        for index in range(5):  # driver-loop: over the five model arrays
+            hash.update(model[index], 4 * _model_count(slot, index))
+        var digest = hash.hexdigest()
+        var nhex = digest.byte_length()
+        slot[].model_sha = List[UInt64](length=nhex // 8 + 1, fill=0)
+        var into = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].model_sha.unsafe_ptr()))
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(digest.unsafe_ptr()))
+        unsafe_memcpy(dest=into, src=src, count=nhex)
+        _ = digest.byte_length()  # keep the digest alive past the read through `src`
+        call[].dst = MemberMatrix(Int(slot[].model_sha.unsafe_ptr()), 1, nhex + 1, MEMBER_U8)
     elif slot[].rte and block == FM_BLOCK_RTE_NODE_COL:
         call[].dst = MemberMatrix(Int(slot[].node_col.unsafe_ptr()), 1, slot[].nodes, MEMBER_I32)
     elif slot[].rte and block == FM_BLOCK_RTE_TREE_BASE:
