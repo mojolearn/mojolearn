@@ -31,12 +31,13 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 enum { LM1_CAP = 4096 };
 
 static const char *const LM1_RANKS = "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv";
 static const char *const LM1_CORPUS = "checks/oracle_fixtures/tokenizer_lm1/corpus.txt";
+static const char *const LM1_WRITTEN = "build/capi/lm1_written_ranks.tsv";
+static const char *const LM1_CACHE = "build/capi/lm1-cache";
 static const char *const LM1_TEXT = "the cat sat on the mat";
 static const int64_t LM1_IDS[12] = {257, 32, 99, 259, 261, 32, 111, 110, 258, 32, 109, 259};
 
@@ -381,13 +382,9 @@ static void lm1_trainer(void) {
         CHECK(n > 0 && n < 22 && !strcmp(back, "the dog sat on the log"), "trained tokenizer round trip: '%s'", back);
         OK(mojolearn_member_free(tfam, tok));
     }
-    /* write_ranks(path) then from_ranks_file(path): the same identity */
-    char dir[512];
-    const char *tmp = getenv("TMPDIR");
-    snprintf(dir, sizeof dir, "%s/lm1smokeXXXXXX", tmp && *tmp ? tmp : "/tmp");
-    if (mkdtemp(dir)) {
-        char path[640];
-        snprintf(path, sizeof path, "%s/ranks.tsv", dir);
+    /* write_ranks(path) then from_ranks_file(path): the same identity (build/capi holds the smoke's binary: it exists) */
+    {
+        const char *path = LM1_WRITTEN;
         const char *pkeys[1] = {"path"};
         int64_t pkinds[1] = {MOJOLEARN_VALUE_TEXT};
         double pnumbers[1] = {0.0};
@@ -405,8 +402,6 @@ static void lm1_trainer(void) {
             CHECK(!strcmp(ident, ident2), "the written rank file has the trained vocabulary's identity");
             OK(mojolearn_member_free(rfam, reread));
         }
-        unlink(path);
-        rmdir(dir);
     }
     OK(mojolearn_member_free(vfam, vocab));
 }
@@ -436,13 +431,8 @@ static int64_t lm1_function(const char *path, const char *output, int64_t n, con
 
 /* ---- lm_corpus.prepare -> TokenizedCorpus -> TokenBatches; tokenizer_for, require_vocabulary */
 static void lm1_corpus(void) {
-    char dir[512];
-    const char *tmp = getenv("TMPDIR");
-    snprintf(dir, sizeof dir, "%s/lm1cacheXXXXXX", tmp && *tmp ? tmp : "/tmp");
-    if (!mkdtemp(dir)) {
-        CHECK(0, "lm1: no temporary cache directory");
-        return;
-    }
+    /* the cache under build/capi (the core makes the directories; a rerun finds its cache and re-hashes it) */
+    const char *dir = LM1_CACHE;
     {
         const char *keys[2] = {"corpus", "vocab_size"};
         int64_t kinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_INT};
