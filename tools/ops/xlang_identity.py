@@ -433,7 +433,7 @@ def cmd_run(args):
         return 2
     for d in (r.logs, r.bins, r.build, r.raw):
         d.mkdir(parents=True, exist_ok=True)
-    outputs = [(cid, name, dtype, shape) for cid, name, dtype, shape in expected_outputs(load_cases(CASES / "cases.json"))]
+    outputs = expected_outputs(load_cases(CASES / "cases.json"))
     cores = usable_cores()
     workers = min(cores, len(langs))
     if os.environ.get("MOJOLEARN_TEST_WORKERS"):

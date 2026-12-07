@@ -133,11 +133,6 @@ def check(spec, manifest):
     return estimators
 
 
-def classes_of(spec, case):
-    y = case["fit"].get("y")
-    return spec["arrays"][y].get("classes", 0) if y else 0
-
-
 def lit(text):
     return json.dumps(text)
 
@@ -376,9 +371,6 @@ def mojo_value(p, schema_param):
     return lit(v)
 
 
-MOJO_ELEMS = {"F32": "Float32", "F64": "Float64", "I32": "Int32", "I64": "Int64"}
-
-
 def mojo_text(spec, estimators):
     arrays = spec["arrays"]
     used = sorted({c["estimator"] for c in spec["cases"]})
@@ -469,7 +461,8 @@ def julia_text(spec, estimators):
                                                                jl_str(f["y"]) if f.get("y") else "nothing"))
         L.append("     outputs = [")
         for o in steps(c):
-            L.append("         (name = %s, fit = %s, method = %s, attribute = %s, X = %s, dtype = %s, role = %s)," % (
+            L.append("         (name = %s, fit = %s, method = %s, attribute = %s, X = %s, dtype = %s, "
+                     "role = %s)," % (
                 jl_str(o["name"]), "true" if o.get("fit") else "false",
                 jl_str(o["method"]) if "method" in o else "nothing",
                 jl_str(o["attribute"]) if "attribute" in o else "nothing",
@@ -510,7 +503,8 @@ def r_text(spec, estimators):
         params = ", ".join("%s = %s" % (p["name"], r_value(p)) for p in c["params"])
         outs = []
         for o in steps(c):
-            outs.append("      list(name = %s, fit = %s, method = %s, attribute = %s, X = %s, dtype = %s, role = %s)" % (
+            outs.append("      list(name = %s, fit = %s, method = %s, attribute = %s, X = %s, dtype = %s, "
+                        "role = %s)" % (
                 lit(o["name"]), "TRUE" if o.get("fit") else "FALSE", opt(o.get("method")), opt(o.get("attribute")),
                 opt(o.get("X")), lit(o["dtype"]), lit(o.get("role", "values"))))
         cases.append("\n".join([
