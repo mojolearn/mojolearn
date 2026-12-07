@@ -87,7 +87,7 @@ from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_w
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
 from autograd.sequential_describe import SeqDesc, seq_add_form, seq_append, seq_program, seq_sample_shape
-from autograd.sequential_admit import SEQ_QUERY_LAYERS_END, SEQ_QUERY_COMPILE, seq_query_bare_code
+from autograd.sequential_admit import SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, seq_query_bare_code
 from autograd.sequential_compile_admit import (
     SEQ_COMPILE_WORDS, SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE,
     SEQ_C_NO_CHANGE, SEQ_C_LR, SEQ_C_F1, SEQ_C_F2, SEQ_C_EPS, SEQ_C_WD, SEQ_C_F7, SEQ_C_TOL, SEQ_C_GAMMA, SEQ_C_SCALAR,
@@ -383,6 +383,10 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         else:
             seq_add_form(slot[].desc, words)
         slot[].layer_words = List[Float64]()  # `layers`' export is rebuilt at its next read
+        return
+    if query == SEQ_QUERY_LAYERS:
+        # `layers`: its RESULT is the export block _BLOCK_LAYERS, read right after this call
+        _layers_words(slot)
         return
     if query == SEQ_QUERY_COMPILE:
         if len(words) < SEQ_COMPILE_WORDS:

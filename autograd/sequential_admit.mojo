@@ -1214,6 +1214,7 @@ def _transformer_block(o: List[SchemaValue]) raises -> List[Float64]:
 # containers (29 residual_block, 30 parallel, 83 gated, 88 transformer_encoder, 89 transformer_decoder) keep their
 # numbers and are c_pending.
 comptime SEQ_QUERY_LAYERS_END = 107  # the layer methods are queries 0 .. 106
+comptime SEQ_QUERY_LAYERS = 107
 comptime SEQ_QUERY_COMPILE = 108
 
 

@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE ROUTE ROWS OF LANE NN2a (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 8, 14 row NN2a): the member family
+NN_SEQUENTIAL (63) on this library's column (host or one GPU vendor) and numeric mode, with NO Python and NO table a
+Python image publishes. The signature and meaning of core/member_route_resolve.mojo `member_route` (as
+core/member_route_rows_p3rand.mojo; the wiring lane adds the dispatch lines, RESULT "WIRING"):
+
+  nn2a_route_serves(family) -> Bool                       NN_SEQUENTIAL (63)
+  nn2a_route_refusal(family, device, mode, vendor)        the request rule's refusal in words, or ""
+  nn2a_route(family, device, mode, vendor) -> MemberPlan  `plan.member` sequence/sequential_member.mojo
+                                                          `sequential_member_v2`; `plan.route.entry` the model entry
+                                                          of the column
+
+  family         CPU column (-D MOJOLEARN_COLUMN_CPU)            GPU column (one vendor, one mode)
+  NN_SEQUENTIAL  entry: model_native_v1                         entry: model_native_v1
+                 (sequence/model_host_dispatch.mojo)            (sequence/model_device_dispatch.mojo)
+
+The entries are the ones the CNNClassifier member's route names (core/member_route_rows_fam2g.mojo): the Python
+Sequential door's provider is the same entry of the `_mojolearn_x_sequence` image of its column and mode
+(bindings/sequential_route_door.mojo). `word` 0: a private call workspace per descriptor call (no owner; safe for
+concurrent calls; one small allocation per fit or predict call, never per row). Both columns, both modes: an
+identical library answers `fast` with its identical entries (core/member_route_rule.mojo). A GPU column's entry is
+compiled only in a GPU build (`comptime if not MEMBER_ROUTE_COLUMN_HOST`).
+
+Cost: a metadata operation, no call, no lookup, no allocation but the plan's own; once per state's construction.
+Serial by nature.
+"""
+from core.device_route import DeviceRoute
+from core.entry_table import EntryRef
+from core.member_abi import MemberPlan, MemberRef
+from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_COUNT
+from core.member_route_rule import (
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal,
+    member_route_mode_refusal, member_route_vendor_refusal,
+)
+from core.member_route_rows import member_route_row_device
+from sequence.sequential_member import sequential_member_v2
+from sequence.model_host_dispatch import model_native_v1 as nn2a_model_host_v1
+from sequence.model_device_dispatch import model_native_v1 as nn2a_model_device_v1
+
+#: The families these rows route, for the resolver's words.
+comptime NN2A_ROUTE_FAMILIES = "NnSequential (63)"
+
+
+def nn2a_route_serves(family: Int) -> Bool:
+    """Whether `nn2a_route` routes `family` (on either column): NN_SEQUENTIAL."""
+    return family == MEMBER_FAMILY_NN_SEQUENTIAL
+
+
+def nn2a_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
+    """The refusal text of a request these rows cannot route, or "" when they can, in the resolver's order
+    (family, device, vendor, mode) and words."""
+    if family < 0 or family >= MEMBER_FAMILY_COUNT:
+        return "ValueError: mojolearn core: unknown member family " + String(family)
+    if not nn2a_route_serves(family):
+        return ("NotImplementedError: mojolearn core: member family " + String(family)
+            + " is not one of the families these rows route (" + NN2A_ROUTE_FAMILIES + ")")
+    var refusal = member_route_device_refusal(device)
+    if refusal.byte_length() > 0:
+        return refusal^
+    refusal = member_route_vendor_refusal(vendor)
+    if refusal.byte_length() > 0:
+        return refusal^
+    refusal = member_route_mode_refusal(mode)
+    if refusal.byte_length() > 0:
+        return refusal^
+    return String("")
+
+
+def nn2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    """The plan of an NN_SEQUENTIAL member on this library's column: `plan.family`, `plan.member` (capabilities 0:
+    the caller asks), `plan.route` (the library's mode and vendor, `entry` the column's model entry). Raises
+    `nn2a_route_refusal`'s words otherwise."""
+    var refusal = nn2a_route_refusal(family, device, mode, vendor)
+    if refusal.byte_length() > 0:
+        raise Error(refusal)
+    comptime m = MEMBER_ROUTE_MODE
+    comptime v = MEMBER_ROUTE_VENDOR
+    var plan = MemberPlan()
+    plan.family = family
+    var route = DeviceRoute(member_route_row_device(v))
+    route.mode = m
+    route.vendor = v
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        route.entry = EntryRef(nn2a_model_host_v1, 0)
+    else:
+        route.entry = EntryRef(nn2a_model_device_v1, 0)
+    plan.route = route
+    plan.member = MemberRef(EntryRef(sequential_member_v2, 0), 0)
+    return plan^
