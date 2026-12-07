@@ -130,7 +130,7 @@
         {"name": "accumulation_steps", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"int": 44}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Number of microbatches."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."}
       ],
-      "outputs": [{"name": "aligned", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "doc": "Python's bool: 1 when the split is exact, else 0 (rank 0)."}]
+      "outputs": [{"name": "aligned", "kind": "data", "dtype": "U8", "shape": "[...]", "entry": true, "text": "bool", "doc": "Python's bool: 1 when the split is exact, else 0 (rank 0)."}]
     },
     {
       "name": "accumulate_grads", "python": "bindings/mojolearn/_training_impl.py",
