@@ -111,7 +111,10 @@ def _training_names() -> String:
         + "|stress_|lower_bound_|converged_|stopped_early_|retcode_|info_|sse_|criterion_"
         + "|log_marginal_likelihood_value_|validation_curve_|n_epochs_|history_|optimizer_m_|optimizer_v_"
         + "|optimizer_runs_|optimizer_w_|cv_results_|best_score_|scores_|coefs_paths_|mse_path_"
-        + "|elbo_|sweeps_|test_loss_curve_|validation_loss_|reconstruction_error_|n_levels_|n_iterations_|")
+        + "|elbo_|sweeps_|test_loss_curve_|validation_loss_|reconstruction_error_|n_levels_|n_iterations_"
+        # lane nn-cnn2: Dropout2d's forward counter (Python's training_digest_, bindings/mojolearn/_digest_rows_neural.py
+        # TRAINING_EXTRA_BY_NAME)
+        + "|calls_|")
 
 
 def _run_names() -> String:
@@ -123,7 +126,10 @@ def _run_names() -> String:
         # lane SFIX-CORE: GaussianProcessRegressor's clamp record of its LAST predict(return_std=True) call
         # (core/schema/gp.json clamped_ / n_clamped_: set by a call, absent before one): a fit, then a predict_std,
         # then a digest gave another digest than the same fit digested at once (smoke_fam2b.h:95)
-        + "|clamped_|n_clamped_|")
+        + "|clamped_|n_clamped_|"
+        # lane nn-cnn2: the CNN pools' winners and Dropout2d's mask of the LAST call (core/schema/nn_cnn_layers.json;
+        # Python's digest_ skips them: bindings/mojolearn/_cnn_layers.py :20-23)
+        + "|indices_|mask_|")
 
 
 def _refused(est: String, why: String) -> Error:
