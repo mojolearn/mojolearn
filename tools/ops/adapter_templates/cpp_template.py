@@ -1228,6 +1228,16 @@ def class_lines(e, top, left_classes=None):
         out.append("")
         try:
             out += method_lines(e, cls, m, form, names)
+            if (m.get("sparse") or {}).get("output") in ("same", "csr") and form != "admit":
+                # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): the overload for a SparseMatrix X,
+                # answered in CSR form (Model::call_sparse reads the RESULT's parts; X's structure when the core keeps it)
+                lit = method_literal(m, form).replace(FORMS[m["output"]["form"]], "MOJOLEARN_OUTPUT_RESULT", 1)
+                out += ["",
+                        "    /// %s of a SparseMatrix X: the answer in CSR form (same_structure: X's own indices and "
+                        "indptr)." % offer.public_name(m),
+                        "    SparseResult %s(const SparseMatrix &X, const Keywords &keywords = {}) {" % method_name(m),
+                        "        return call_sparse(%s, X, keywords);" % lit,
+                        "    }"]
         except (Refused, KeyError) as why:
             if left_classes is not None:
                 left_classes.add((e["name"], m["name"]))

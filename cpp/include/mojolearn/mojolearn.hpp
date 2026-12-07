@@ -1590,6 +1590,19 @@ inline Outputs read_result(std::int64_t handle);
 /// "<list>_<output>_<i>", an entry's own fields). A field of state handles (MOJOLEARN_DTYPE_ESTIMATOR: a function
 /// returning an estimator) holds NEW states owned here until take_models() makes them models (else freed with the
 /// Outputs). warnings(): the RESULT's warnings (mojolearn_result_notice), also given to the warning handler once.
+/// lane wire-gen2 (C60 "output" "same" / "csr"): a method's answer for a SparseMatrix X, in CSR form. When
+/// `same_structure` is true, `indices` / `indptr` are empty and the answer has X's own structure (its `data` in X's
+/// stored order).
+struct SparseResult {
+    std::int64_t rows = 0;
+    std::int64_t cols = 0;
+    bool same_structure = true;
+    std::vector<std::int64_t> indptr;
+    std::vector<std::int64_t> indices;
+    std::vector<double> data;
+    std::vector<Warning> warnings;
+};
+
 class Outputs {
 public:
     struct Entry {
@@ -2623,6 +2636,53 @@ protected:
     Outputs call_result(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords,
                         std::initializer_list<detail::Named> extra = {}) {
         return call_result(m, X, y, Input(), keywords, extra);
+    }
+
+    /// lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form,
+    /// called with the SparseMatrix as X and its RESULT read once: data, and indices / indptr / shape when the core
+    /// gives them (absent: X's own structure, `same_structure` true, nothing copied). The RESULT is a call_result's.
+    SparseResult call_sparse(const detail::Method &m, const SparseMatrix &X, const Keywords &keywords) {
+        Outputs out = call_result(m, Input(X), Input(), keywords);
+        SparseResult r;
+        r.rows = X.rows();
+        r.cols = X.cols();
+        r.same_structure = true;
+        // driver-loop: over the RESULT's fields (four at most)
+        for (std::size_t k = 0; k < out.size(); ++k) {
+            const Outputs::Entry &e = out[k];
+            if (!e.present) continue;
+            const std::int64_t n = e.array.size();
+            if (e.name == "data") {
+                r.data.resize(static_cast<std::size_t>(n));
+                if (e.array.dtype() == MOJOLEARN_DTYPE_F32) {
+                    const float *p = e.array.data<float>();
+                    for (std::int64_t i = 0; i < n; ++i) r.data[static_cast<std::size_t>(i)] = p[i];
+                } else {
+                    const double *p = e.array.data<double>();
+                    r.data.assign(p, p + n);
+                }
+            } else if (e.name == "indices" || e.name == "indptr" || e.name == "shape") {
+                std::vector<std::int64_t> v(static_cast<std::size_t>(n));
+                if (e.array.dtype() == MOJOLEARN_DTYPE_I32) {
+                    const std::int32_t *p = e.array.data<std::int32_t>();
+                    for (std::int64_t i = 0; i < n; ++i) v[static_cast<std::size_t>(i)] = p[i];
+                } else {
+                    const std::int64_t *p = e.array.data<std::int64_t>();
+                    v.assign(p, p + n);
+                }
+                if (e.name == "shape") {
+                    if (v.size() == 2) {
+                        r.rows = v[0];
+                        r.cols = v[1];
+                    }
+                } else {
+                    r.same_structure = false;
+                    (e.name == "indices" ? r.indices : r.indptr) = std::move(v);
+                }
+            }
+        }
+        r.warnings = out.warnings();
+        return r;
     }
 
     /// An ADMIT method (lane wire-gen, C59; ABI 13 A3): ONE mojolearn_member_call_named with no X, the keywords, the
