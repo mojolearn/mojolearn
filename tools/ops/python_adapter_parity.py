@@ -294,6 +294,39 @@ NATIVE_SURFACES = {
 }
 
 
+def _exports_table(tree):
+    """{name: module} of a lazy door module's `_EXPORTS` table (lane parity): `_EXPORTS = {**dict.fromkeys((names),
+    "<module>"), ...}`, `_EXPORTS = dict.fromkeys((names), "<module>")` or a dict literal of str to str. Read from the
+    AST (the `**` splats are not a literal); {} for a module without one."""
+    out = {}
+
+    def fromkeys(call):
+        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "fromkeys"
+                and len(call.args) == 2):
+            return
+        names = _literal_or_none(call.args[0])
+        module = _literal_or_none(call.args[1])
+        if isinstance(names, (tuple, list)) and isinstance(module, str):
+            out.update({n: module for n in names if isinstance(n, str)})
+
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_EXPORTS"
+                                                     for t in node.targets)):
+            continue
+        value = node.value
+        if isinstance(value, ast.Dict):
+            for k, v in zip(value.keys, value.values):
+                if k is None:
+                    fromkeys(v)
+                elif isinstance(k, ast.Constant) and isinstance(k.value, str):
+                    module = _literal_or_none(v)
+                    if isinstance(module, str):
+                        out[k.value] = module
+        else:
+            fromkeys(value)
+    return out
+
+
 class Source:
     """The old package's modules, parsed once each (ast), and the classes and functions they define or import."""
 
@@ -319,13 +352,23 @@ class Source:
         tree = self.tree(rel)
         if tree is None:
             return None
+        # lane parity (2026-12-07): the def NAMED `bare` wins over another def at the spec's line (the spec gives
+        # models.Checkpoint as safetensors.py:128, its __init__, and SafetensorsFile as :86, its __init__: the old rule
+        # took the __init__ at that line and the class was "definition not compared"); among several of that name the
+        # one at the line, else the first; another def at the line only when no def has the name (shown as not
+        # compared, never as the row's class)
         best = None
+        at_line = None
         for node in ast.walk(tree):
             if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
-                if node.lineno == line or (node.name == bare and best is None):
+                if node.name == bare and (best is None or node.lineno == line):
                     best = node
                     if node.lineno == line:
                         break
+                elif node.lineno == line and at_line is None:
+                    at_line = node
+        if best is None:
+            best = at_line
         if best is None or best.name != bare:
             for node in tree.body:
                 if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Name)
@@ -358,6 +401,17 @@ class Source:
                 module = self.module_of(rel, value.value.id)
                 if module is not None:
                     return self.resolve(module, value.attr, depth + 1)
+        # lane parity (2026-12-07): a lazy door module (`_expansion_decomp.py`, `_expansion_prep.py`, ...) names the
+        # module defining each of its names in a module-level `_EXPORTS` table (`**dict.fromkeys((names), "<module>")`)
+        # and imports it in `__getattr__` at the first read: the name's def is THAT module's (the 25 "?" rows chi2,
+        # lu_factor, woe_binning, ... were "old definition not located" because this table was not read)
+        where = _exports_table(tree).get(name)
+        if where is not None:
+            target = (Path(rel).parent / (where.replace(".", "/") + ".py")).as_posix()
+            if target != rel:
+                found = self.resolve(target, name, depth + 1)
+                if found is not None:
+                    return found
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level >= 1 and node.module:
                 for alias in node.names:
@@ -705,6 +759,9 @@ def describe(rows, manifest, source, lanes):
     # lane wire-gen (lack-b W7d): a class row whose definition is a module-level DEF (make_scorer) is compared as a
     # function against the offered estimator whose manifest "python_def" it is
     def_estimator = {e["py_def"]: by_manifest[e["name"]] for e in offered if e.get("py_def")}
+    # lane parity: the module-level makers of another class the template lays out as defs (python_template
+    # python_offered `maker_defs`: UNet and LanguageModel make a Sequential), served when their class is offered
+    maker_entries = {c["name"]: by_manifest[c["name"]] for e in offered for c in e.get("maker_defs", ())}
     compose_of = {}
     for e in offered:
         for a in e["offered_attributes"]:
@@ -731,6 +788,9 @@ def describe(rows, manifest, source, lanes):
             family = by_manifest[est]["family"]
         # served?
         if est in by_offered:
+            served = "yes"
+        elif est in maker_entries:
+            # lane parity: python_template lays the maker out as a def returning its class (UNet -> Sequential)
             served = "yes"
         elif est in by_manifest:
             whole = [w for m, w in reasons.get(est, []) if m is None]
@@ -775,17 +835,33 @@ def describe(rows, manifest, source, lanes):
                                            % group)
         # what the old surface has that the manifest lacks
         node = source.node_at(path, line, name) if path else None
-        if node is None and kind in CLASS_KINDS + ("FN", "?"):
+        if node is None and kind in CLASS_KINDS + ("FN", "?", "AO"):
+            # (lane parity: an AO row served by a manifest function, set_numeric_mode = _backend.set_default_mode, is
+            # located and compared like a FN; it was "old definition not located")
             # a row with no definition line (a name of the static __all__ only), or whose line is not a class or def:
             # found through the package's own imports (bindings/mojolearn/__init__.py), never left uncompared
-            located = source.resolve("__init__.py", name.rsplit(".", 1)[-1])
+            located = None
+            if "." in name:
+                # lane parity: a dotted name's own public module first (parallel_classical.fit_arima is
+                # parallel_classical.py:154; the spec row inherits the file of the row before it, parallel_ensemble.py,
+                # so 21 parallel_classical rows were "definition not read")
+                module, bare = name.rsplit(".", 1)
+                for candidate in (module.replace(".", "/") + ".py", module.replace(".", "/") + "/__init__.py"):
+                    if (PKG / candidate).is_file():
+                        located = source.resolve(candidate, bare)
+                        if located is not None:
+                            break
+            if located is None:
+                located = source.resolve("__init__.py", name.rsplit(".", 1)[-1])
             if located is None:
                 # lane wire-gen (lack-b W7e): a name the package imports lazily (`_LAZY_NAMES`, '.<module>')
                 located = source.lazy(name.rsplit(".", 1)[-1])
             if located is not None:
                 path, node = located
         is_class = isinstance(node, ast.ClassDef) and kind in CLASS_KINDS + ("?",)
-        is_function = isinstance(node, ast.FunctionDef) and kind in ("FN", "?")
+        # (lane parity: an AO row served by a manifest function, set_numeric_mode, is compared as that function: its
+        # arguments against the manifest's signature)
+        is_function = isinstance(node, ast.FunctionDef) and kind in ("FN", "?", "AO")
         if is_class:
             params, methods, attrs, unread, method_args, defaults = class_surface(source, path, node)
             # lane misc-b: a result class is compared against what stands for it (results_of: the estimator; see above)
@@ -906,6 +982,33 @@ def describe(rows, manifest, source, lanes):
                     # lane adapt2 (sparse W.5; not leniency: python_template.method_lines renders them keyword-only,
                     # None not given): a fit's declared keyword arrays (UMAP.fit's graph, Agglomerative's connectivity)
                     new_args |= set(python_template.fit_keyword_arrays(m))
+                    if python_template.method_form(m) in ("admit", "arrays", "fit_arrays"):
+                        # lane parity (not leniency: python_template.block_method_lines writes exactly this def): a
+                        # method with an array block or a typed core admission takes python_template.block_signature's
+                        # arguments: its declared arrays first (required ones positional), an admission's params that
+                        # are not keyword-only by position, a variadic list as `*name`, then the keyword-only ones.
+                        # The rule above read only `positional` / params / inputs, so every such method lacked its
+                        # arrays (Mamba1Block.forward(x), load_state_dict(state_dict)) and its positional values
+                        # (forward(state), allocate_state(batch_size)) although the generated def takes them
+                        try:
+                            signature = python_template.block_signature(offered_e, m)[0]
+                        except python_template.Refused:
+                            signature = None
+                        if signature is not None:
+                            new_positional, keyword_part = [], False
+                            for arg in signature[1:]:
+                                if arg == "*":
+                                    keyword_part = True
+                                    continue
+                                if arg.startswith("*"):
+                                    # a variadic list: taken by name only as its items, never as one positional list
+                                    new_args.add(arg[1:])
+                                    keyword_part = True
+                                    continue
+                                arg_name = arg.split("=", 1)[0]
+                                new_args.add(arg_name)
+                                if not keyword_part:
+                                    new_positional.append(arg_name)
                     missing = [x for x in old_args if x not in new_args]
                     if missing:
                         arg_lack.append("%s(%s)" % (public, ", ".join(missing)))
@@ -949,11 +1052,19 @@ def describe(rows, manifest, source, lanes):
                 if undecoded:
                     lacks.append("return form: %s comes back as byte values (the manifest's output has no \"text\" "
                                  "decoding)" % ", ".join(undecoded))
-        elif isinstance(node, ast.FunctionDef) and kind in CLASS_KINDS and node.name in def_estimator:
+        elif isinstance(node, ast.FunctionDef) and kind in CLASS_KINDS and (
+                node.name in def_estimator or node.name in maker_entries or (
+                    node.name == est and est in by_offered)):
             # lane wire-gen (lack-b W7d): a class row whose definition is the module-level def that makes an offered
-            # estimator (make_scorer): its arguments against that estimator's parameters
-            maker = def_estimator[node.name]
+            # estimator (make_scorer): its arguments against that estimator's parameters. lane parity: also when the
+            # manifest names the estimator itself by the def's name (the estimator `make_scorer`, whose python_def is
+            # refused as its own name, so the generated package's `make_scorer` IS the class taking those parameters),
+            # and a module-level maker entry of another class (UNet / LanguageModel make a Sequential: python_template
+            # `maker_defs`, a def of that name taking the entry's parameters)
+            maker = def_estimator.get(node.name) or maker_entries.get(node.name) or by_manifest[est]
             new = {p["name"] for p in maker["params"]}
+            if maker.get("construct_input"):
+                new.add(maker["construct_input"])
             missing = [p for p in function_params(node) if p not in new]
             if missing:
                 lacks.append("arguments: %s" % ", ".join(missing))
