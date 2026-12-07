@@ -103,23 +103,32 @@ def surv_cast_f64(view: MemberMatrix, mut held: List[Float64]) raises -> MemberM
     var tasks = host_predict_task_count_work(rows, rows * cols)
     var chunk = host_predict_chunk(rows, tasks)
 
+    # lane care-survival: the dtype is chosen once per task (a typed loop per dtype), not per element
     def cast(unit: Int) {imm first, imm s0, imm s1, imm rows, imm cols, imm dtype, imm dst, imm chunk}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # this task's rows
-            for j in range(cols):  # the row's columns
-                var at = first + i * s0 + j * s1
-                var x: Float64
-                if dtype == MEMBER_F64:
-                    x = F64P(unsafe_from_address=at)[]
-                elif dtype == MEMBER_F32:
-                    x = Float64(F32P(unsafe_from_address=at)[])
-                elif dtype == MEMBER_I32:
-                    x = Float64(I32P(unsafe_from_address=at)[])
-                else:
-                    x = Float64(I64P(unsafe_from_address=at)[])
-                dst[i * cols + j] = x
+        var lo = unit * chunk
+        var hi = min((unit + 1) * chunk, rows)
+        if dtype == MEMBER_F64:
+            _cast_rows[DType.float64](first, s0, s1, lo, hi, cols, dst)
+        elif dtype == MEMBER_F32:
+            _cast_rows[DType.float32](first, s0, s1, lo, hi, cols, dst)
+        elif dtype == MEMBER_I32:
+            _cast_rows[DType.int32](first, s0, s1, lo, hi, cols, dst)
+        else:
+            _cast_rows[DType.int64](first, s0, s1, lo, hi, cols, dst)
 
     host_parallelize(cast, tasks)
     return MemberMatrix(Int(held.unsafe_ptr()), rows, cols, MEMBER_F64)
+
+
+@always_inline
+def _cast_rows[dt: DType](first: Int, s0: Int, s1: Int, lo: Int, hi: Int, cols: Int, dst: F64P):
+    """Rows lo .. hi-1 of a strided `dt` view at `first` (byte strides s0 per row, s1 per column) into dense
+    row-major float64 (`surv_cast_f64`'s task body, one dtype)."""
+    for i in range(lo, hi):  # this task's rows
+        for j in range(cols):  # the row's columns
+            var at = first + i * s0 + j * s1
+            dst[i * cols + j] = MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=at)[].cast[
+                DType.float64]()
 
 
 def surv_vec_check(p: F64P, n: Int, who: String, name: String) raises:
