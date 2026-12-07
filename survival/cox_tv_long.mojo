@@ -206,9 +206,14 @@ def covariate_timeline(base: F64P, n: Int, c: Int, id_col: Int, start_col: Int, 
     def fill(unit: Int) {imm k, imm k_chunk, imm ofp, imm bop, imm cop, imm brp, imm crp, imm ctp, imm kep,
                          imm base, imm c, imm start_col, imm stop_col, imm event_col, imm cv_values, imm q,
                          imm cumulative_sum, imm obp, imm ocp, imm oep}:
+        # one covariates-in-force buffer per task, reset by each subject (lane care-survival: it was allocated per
+        # subject)
+        var current = List[Float64](length=max(q, 1), fill=0.0)
+        var cur = F64P(unsafe_from_address=Int(current.unsafe_ptr()))
         for s in range(unit * k_chunk, min((unit + 1) * k_chunk, k)):  # this task's subjects
             _subject_fill(s, ofp[s], bop, cop, brp, crp, ctp, kep, base, c, start_col, stop_col, event_col,
-                          cv_values, q, cumulative_sum, obp, ocp, oep)
+                          cv_values, q, cumulative_sum, obp, ocp, oep, cur)
+        _ = len(current)
 
     if k > 0:
         host_parallelize(fill, k_units)
@@ -280,8 +285,9 @@ def _subject_rows(s: Int, bop: WP, cop: WP, brp: WP, crp: WP, ctp: F64P, kep: WP
 @always_inline
 def _subject_fill(s: Int, at: Int, bop: WP, cop: WP, brp: WP, crp: WP, ctp: F64P, kep: WP, base: F64P, c: Int,
                   start_col: Int, stop_col: Int, event_col: Int, cv_values: F64P, q: Int, cumulative_sum: Bool,
-                  obp: F64P, ocp: F64P, oep: F64P):
-    """Subject s's intervals into output rows at, at + 1, ... (THE SPLIT), in the order `_subject_rows` counts."""
+                  obp: F64P, ocp: F64P, oep: F64P, current: F64P):
+    """Subject s's intervals into output rows at, at + 1, ... (THE SPLIT), in the order `_subject_rows` counts.
+    `current`: the calling task's q-word buffer of the covariates in force, reset here."""
     var b0 = brp[2 * s]
     var b1 = brp[2 * s + 1]
     if b0 < 0:
@@ -301,7 +307,9 @@ def _subject_fill(s: Int, at: Int, bop: WP, cop: WP, brp: WP, crp: WP, ctp: F64P
     var in_force_base = bop[b0]
     var prev_change = -1
     # the covariates in force: NaN (or 0 with cumulative_sum) before the first change
-    var current = List[Float64](length=max(q, 1), fill=0.0 if cumulative_sum else nan[DType.float64]())
+    var before = 0.0 if cumulative_sum else nan[DType.float64]()
+    for j in range(q):  # the subject's starting values
+        current[j] = before
     while bi < b1 or ci < ce:  # the same merge as `_subject_rows`
         var tb = base[bop[bi] * c + start_col] if bi < b1 else final
         var tc = final
@@ -358,4 +366,3 @@ def _subject_fill(s: Int, at: Int, bop: WP, cop: WP, brp: WP, crp: WP, ctp: F64P
     if row >= at:
         obp[row * c + stop_col] = final
         obp[row * c + event_col] = final_event
-    _ = len(current)
