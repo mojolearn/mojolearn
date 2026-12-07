@@ -214,6 +214,22 @@ static void p1c2_worker_part(void) {
                                             &wfam, &worker));
     CHECK(worker != 0 && wfam == MOJOLEARN_FAMILY_CROSS_VENDOR, "Worker constructs over a BatchFeed and a trainer");
     if (worker) OK(mojolearn_member_free(wfam, worker));
+    /* lane parity-par: the address as the JSON text of Python's (host, port) pair (an adapter's json_text) */
+    worker = 0;
+    const char *pair_texts[5] = {NULL, NULL, "[\"127.0.0.1\", 7000]", "sha256.v1", NULL};
+    OK(mojolearn_estimator_new_with_handles("Worker", 5, wkeys, wkinds, wnumbers, wintegers, pair_texts, wtuples, NULL,
+                                            &wfam, &worker));
+    CHECK(worker != 0, "Worker constructs with the address pair's JSON text");
+    if (worker) OK(mojolearn_member_free(wfam, worker));
+    worker = 0;
+    const char *bad_pair[5] = {NULL, NULL, "[\"127.0.0.1\", 70000]", "sha256.v1", NULL};
+    REFUSED(mojolearn_estimator_new_with_handles("Worker", 5, wkeys, wkinds, wnumbers, wintegers, bad_pair, wtuples, NULL,
+                                                 &wfam, &worker), "an address pair whose port is out of range");
+    EXPECT_TEXT("ValueError: worker address requires host and port in [1,65535]");
+    const char *bad_host[5] = {NULL, NULL, "[7000, 7000]", "sha256.v1", NULL};
+    REFUSED(mojolearn_estimator_new_with_handles("Worker", 5, wkeys, wkinds, wnumbers, wintegers, bad_host, wtuples, NULL,
+                                                 &wfam, &worker), "an address pair whose host is not a text");
+    EXPECT_TEXT("ValueError: worker host requires str; Python string hooks are not accepted");
     if (trainer) OK(mojolearn_member_free(tfam, trainer));
     if (lm) OK(mojolearn_member_free(lfam, lm));
     if (cfg) OK(mojolearn_member_free(cfam, cfg));
