@@ -8,21 +8,28 @@ verification/records/cross_language_identity/README.md.
     python3 tools/ops/xlang_identity.py run --device cpu|metal|sm_80|sm_89|gfx942 [--mode identical]
             [--langs c,cpp,go,rust,julia,python,r,mojo,matlab] --out <dir>
         builds and runs each language's runner (tests/xlang_identity/<lang>/) against the column's core library
-        (MOJOLEARN_LIB_DIR, default build/capi; lib<mojolearn_core | mojolearn_core_<device>_<mode>>), hashes every
-        output (SHA-256) and writes <dir>/rows.jsonl (one row per case, output and language) and <dir>/box.json (the
-        commit, the library's file, SHA-256, ABI version and schema hash, the host, OS, CPU, GPU and driver, each
-        toolchain's version). Complete build and run logs: <dir>/logs/; the raw outputs: <dir>/raw/<lang>/ (never
-        committed). A language whose toolchain is missing is a row with status "skipped: <why>", never dropped.
-        stdout: one line per language and one summary line. rc 0 when every language ran or was skipped, 1 when one
-        failed to build or run (its rows say so), 2 on a refused argument or a missing library.
+        (MOJOLEARN_LIB_DIR, default build/capi; lib<mojolearn_core | mojolearn_core_<device>_identical>, the files
+        tools/ops/capi_build.sh writes), hashes every output (SHA-256) and writes <dir>/rows.jsonl (one row per case,
+        output and language) and <dir>/box.json (the commit, the library's file, SHA-256, ABI version and schema hash,
+        what each language loads, the host, OS, CPU, GPU and driver, each toolchain's version). A linked runner (C,
+        C++, Go, Rust, the R package) is checked to load THAT file (ldd / otool -L: `linked_core`), else its build
+        fails; the dlopen adapters (Python, Julia, MATLAB) open MOJOLEARN_LIB_DIR/lib<MOJOLEARN_LIB_NAME>; the Mojo
+        runner compiles the core in with the column's flags from `capi_build.sh --print-flags`. Identical mode only.
+        Complete build and run logs: <dir>/logs/; the raw outputs: <dir>/raw/<lang>/ (never committed). A language
+        whose toolchain is missing is a row with status "skipped: <why>", never dropped; an output of the wrong size is
+        a failed row. stdout: one line per language and one summary line. rc 0 when every language ran (exit 0, every
+        output written) or was skipped, 1 when one failed to build or run, 2 on a refused argument or a missing
+        library.
 
     python3 tools/ops/xlang_identity.py compare <dir> [<dir> ...] --write <record_dir> [--cases <cases.json>]
         joins the rows of any number of runs (machines, devices, languages); writes <record_dir>/table.md (one row per
         case and output, one column per language x device, a cell the first 12 hex digits of its hash, a cell whose
         hash is not the row's most common one marked "(differs)") and table.json, and copies each run's rows.jsonl and
         box.json to <record_dir>/<host>-<device>/. rc 1 when a (case, output) has more than one hash among its ok
-        cells, or an expected cell (every case and output of --cases, for every language a run asked for) is
-        missing or failed without a recorded skip; rc 0 otherwise.
+        cells, or fewer than two ok cells (nothing compared: the check cannot pass by doing nothing), or an expected
+        cell (every case and output of --cases, for every language a run asked for) is missing or failed without a
+        recorded skip, or a run's language failed to build or run (box.json), or a run is not identical; rc 0
+        otherwise.
 
 PARALLEL PLAN (AGENTS.md hard rules): the unit is a LANGUAGE (its build, its run and the hashing of its outputs); the
 languages are independent and run side by side, workers = min(the cores this process may use, the languages asked),
@@ -51,7 +58,9 @@ BASE = ROOT / "tests/xlang_identity"
 CASES = BASE / "cases"
 LANGS = ("c", "cpp", "go", "rust", "julia", "python", "r", "mojo", "matlab")
 DEVICES = ("cpu", "metal", "sm_80", "sm_89", "gfx942")
-MODES = ("identical", "fast")
+# identical only: the contract is the same bits on every column; `fast` promises none, so a fast run would compare
+# nothing (compare refuses a run of another mode too)
+MODES = ("identical",)
 ITEM = {"F32": 4, "I32": 4, "F64": 8, "I64": 8}
 LINUX = sys.platform.startswith("linux")
 EXT = "dylib" if sys.platform == "darwin" else "so"
@@ -132,6 +141,9 @@ class Run:
                    MOJOLEARN_RUNTIME_LIB_DIR=str(self.rtdir), MOJOLEARN_LIB_NAME=self.libname,
                    XLANG_DEVICE=self.device, XLANG_MODE=self.mode)
         self.env = env
+        # what each language's runner loads (linked_core; the dlopen languages by MOJOLEARN_LIB_DIR / _LIB_NAME; the
+        # Mojo runner compiles the core into itself): written to box.json beside the library's SHA-256
+        self.loads = {}
 
     def link_flags(self):
         flags = ["-L%s" % self.libdir, "-l%s" % self.libname]
@@ -152,6 +164,49 @@ def build_or_fail(rc, what, log):
         raise Failed("%s failed (rc %d): %s" % (what, rc, log.relative_to(log.parents[1])))
 
 
+def linked_core(r, lang, binary, log):
+    """Checks that `binary` (a runner, or the R package's shared object) loads THE COLUMN'S library at run time, as
+    the dynamic loader resolves it (ldd on Linux; otool -L on macOS, an @rpath name resolved through the rpaths the
+    build gave: the core's directory, then the runtime's), and records that path in r.loads[lang]. A program linked
+    against another file (a CPU library left in build/capi, an absolute install name of a library built elsewhere) is
+    a FAILED build of that language, never a run whose rows would be recorded under this column's library."""
+    want = r.library.resolve()
+    base = r.library.name
+    darwin = sys.platform == "darwin"
+    cmd = ["otool", "-L", str(binary)] if darwin else ["ldd", str(binary)]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=r.env)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Failed("%s could not read %s: %s" % (cmd[0], binary, e))
+    with open(log, "a") as f:
+        f.write("$ %s\n%s%s" % (" ".join(cmd), p.stdout, p.stderr))
+    found = None
+    for line in p.stdout.splitlines()[1 if darwin else 0:]:
+        line = line.strip()
+        if darwin:
+            path = line.split(" (compatibility version")[0].strip()
+            if Path(path).name != base:
+                continue
+            if path.startswith("@rpath/"):
+                for d in (r.libdir, r.rtdir):
+                    if (d / path[len("@rpath/"):]).is_file():
+                        path = str(d / path[len("@rpath/"):])
+                        break
+            found = path
+        else:
+            name, _, rest = line.partition("=>")
+            path = rest.strip().split(" (0x")[0].strip()
+            if name.strip() != base and Path(path).name != base:
+                continue
+            found = path or "(not found)"
+        break
+    if found is None:
+        raise Failed("%s does not load %s (%s: %s)" % (binary, base, cmd[0], log.relative_to(log.parents[1])))
+    if not Path(found).is_file() or Path(found).resolve() != want:
+        raise Failed("%s loads %s, not the column's library %s" % (binary, found, want))
+    r.loads[lang] = str(want)
+
+
 # Each language: prepare(run, log) builds what it needs and returns (argv of the runner without its two arguments,
 # env, toolchain version). Raises Skip or Failed.
 
@@ -162,6 +217,7 @@ def prep_c(r, log):
     rc = run_cmd([cc, "-std=c11", "-O1", "-Wall", "-Wextra", "-I", r.capidir, "-I", BASE / "c", "-o", exe,
                   BASE / "c/run_cases.c"] + r.link_flags() + ["-lm"], log, r.env)
     build_or_fail(rc, "C build", log)
+    linked_core(r, "c", exe, log)
     return [exe], r.env, first_line([cc, "--version"])
 
 
@@ -172,6 +228,7 @@ def prep_cpp(r, log):
                   "-o", exe, BASE / "cpp/run_cases.cpp"] + (["-pthread"] if LINUX else []) + r.link_flags(), log,
                  r.env)
     build_or_fail(rc, "C++ build", log)
+    linked_core(r, "cpp", exe, log)
     return [exe], r.env, first_line([cxx, "--version"])
 
 
@@ -182,6 +239,7 @@ def prep_go(r, log):
     exe = r.bins / "xlang_go"
     rc = run_cmd([go, "build", "-o", exe, "."], log, env, cwd=BASE / "go")
     build_or_fail(rc, "Go build", log)
+    linked_core(r, "go", exe, log)
     return [exe], r.env, first_line([go, "version"])
 
 
@@ -191,6 +249,7 @@ def prep_rust(r, log):
     rc = run_cmd([cargo, "build", "--release", "--manifest-path", BASE / "rust/Cargo.toml", "--target-dir", target],
                  log, r.env)
     build_or_fail(rc, "Rust build", log)
+    linked_core(r, "rust", target / "release/xlang_rust", log)
     return [target / "release/xlang_rust"], r.env, first_line([need("rustc"), "--version"])
 
 
@@ -200,6 +259,8 @@ def prep_julia(r, log):
     # instantiate and precompile once here, so the run's log holds the run only
     rc = run_cmd([julia, project, "-e", "using Pkg; Pkg.instantiate(); using Mojolearn"], log, r.env)
     build_or_fail(rc, "Julia precompile", log)
+    # julia/Mojolearn.jl/src/runtime.jl dlopens MOJOLEARN_LIB_DIR/lib<MOJOLEARN_LIB_NAME> (both set by Run)
+    r.loads["julia"] = str(r.library.resolve())
     return [julia, project, BASE / "julia/run_cases.jl"], r.env, first_line([julia, "--version"])
 
 
@@ -209,6 +270,8 @@ def prep_python(r, log):
     env = dict(r.env, PYTHONPATH=path)
     if run_cmd([py, "-c", "import numpy"], log, env) != 0:
         raise Skip("numpy is not importable by %s (the runner needs it)" % py)
+    # python_capi/mojolearn_capi/_runtime.py dlopens MOJOLEARN_LIB_DIR/lib<MOJOLEARN_LIB_NAME> (both set by Run)
+    r.loads["python"] = str(r.library.resolve())
     return [py, BASE / "python/run_cases.py"], env, first_line([py, "--version"])
 
 
@@ -223,25 +286,30 @@ def prep_r(r, log):
     lib.mkdir(parents=True, exist_ok=True)
     rc = run_cmd([R, "CMD", "INSTALL", "--no-test-load", "--library=%s" % lib, src], log, r.env)
     build_or_fail(rc, "R package install", log)
+    shared = [p for p in (lib / "mojolearn/libs").glob("mojolearn.*") if p.suffix in (".so", ".dylib", ".dll")]
+    if not shared:
+        raise Failed("R package install wrote no mojolearn shared object under %s" % (lib / "mojolearn/libs"))
+    linked_core(r, "r", shared[0], log)
     libs = str(lib) + (os.pathsep + r.env["R_LIBS"] if r.env.get("R_LIBS") else "")
     return [rscript, BASE / "r/run_cases.R"], dict(r.env, R_LIBS=libs), first_line([R, "--version"])
 
 
-def mojo_flags(device, mode):
-    """The column's compile flags, as tools/ops/capi_build.sh gives them to the C library of that column (the Mojo
-    adapter compiles the core into the program: its column is the build's)."""
-    identical = ["-D", "MOJOLEARN_NUMERIC_IDENTICAL=1"] if mode == "identical" else []
-    if device == "cpu":
-        return ["-D", "MOJOLEARN_NUMERIC_IDENTICAL=1", "-D", "MOJOLEARN_COLUMN_CPU=1"]
-    if device == "metal":
-        return ["--target-cpu", "apple-m1", "--target-accelerator",
-                os.environ.get("MOJOLEARN_APPLE_ACCELERATOR", "metal:1")] + identical
-    cpu = []
-    if platform.machine() in ("x86_64", "AMD64"):
-        cpu = ["--target-cpu", os.environ.get("MOJOLEARN_LINUX_CPU", "x86-64-v3"), "--target-features",
-               os.environ.get("MOJOLEARN_LINUX_CPU_FEATURES", "+avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,"
-                              "+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave")]
-    return cpu + ["--target-accelerator", device] + identical
+def column_flags(r, log):
+    """The column's compile flags from their ONE source, tools/ops/capi_build.sh --print-flags (the flags it builds the
+    C library of that target and mode with): the Mojo adapter compiles the core into the program, so its column is the
+    build's."""
+    target = "host" if r.device == "cpu" else r.device
+    cmd = ["bash", ROOT / "tools/ops/capi_build.sh", "--target", target, "--mode", r.mode, "--print-flags"]
+    try:
+        p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, cwd=str(ROOT), env=r.env,
+                           timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Failed("capi_build.sh --print-flags could not run: %s" % e)
+    with open(log, "a") as f:
+        f.write("$ %s\n%s%s" % (" ".join(str(c) for c in cmd), p.stdout, p.stderr))
+    if p.returncode != 0:
+        raise Failed("capi_build.sh --print-flags failed (rc %d): %s" % (p.returncode, log.relative_to(log.parents[1])))
+    return p.stdout.split()
 
 
 def prep_mojo(r, log):
@@ -251,10 +319,12 @@ def prep_mojo(r, log):
         mojo = [need("mojo")]
     exe = r.bins / "xlang_mojo"
     jobs = os.environ.get("MOJOLEARN_COMPILE_JOBS", "1")
-    rc = run_cmd(mojo + ["build", "-j", jobs] + mojo_flags(r.device, r.mode) +
+    rc = run_cmd(mojo + ["build", "-j", jobs] + column_flags(r, log) +
                  ["-I", ".", "-I", "tests/xlang_identity/mojo", "-o", exe, "tests/xlang_identity/mojo/run_cases.mojo"],
                  log, r.env)
     build_or_fail(rc, "Mojo build", log)
+    # no library: the core is compiled into the runner with the column's flags; the record is the program's own bytes
+    r.loads["mojo"] = "compiled in: %s sha256 %s" % (exe, sha256_file(exe))
     return [exe], r.env, first_line(mojo + ["--version"], r.env)
 
 
@@ -270,6 +340,9 @@ def prep_matlab(r, log):
         version = first_line(["matlab", "-batch", "disp(version)"])
     else:
         raise Skip("neither octave nor matlab is on PATH")
+    # the MEX dlopens MOJOLEARN_LIB_DIR/lib<MOJOLEARN_LIB_NAME> at its first model (matlab/mojolearn/build_mojolearn.m;
+    # MOJOLEARN_LIB_NAME set, run_cases.m does not call Model.use)
+    r.loads["matlab"] = str(r.library.resolve())
     return ("matlab", tool, runner.parent), r.env, version
 
 
@@ -326,15 +399,22 @@ def one_language(r, lang, outputs):
             else:
                 row["nbytes"] = bin_file.stat().st_size
                 row["sha256"] = sha256_file(bin_file)
-                row["status"] = "ok"
                 want = 1
                 for e in shape or []:
                     want *= e
                 row["elements"] = row["nbytes"] // ITEM[dtype]
-                row["size_ok"] = shape is None or row["elements"] == want
+                # an output of the wrong size (an empty file, a truncated write, a wider or narrower element type) is a
+                # FAILED cell, never an ok one: every runner writing the same wrong bytes must not compare equal
+                row["size_ok"] = shape is not None and row["nbytes"] == want * ITEM[dtype]
+                if row["size_ok"]:
+                    row["status"] = "ok"
+                else:
+                    row["status"] = "failed: %d bytes written, cases.json expects %s %s (%d bytes)" % (
+                        row["nbytes"], dtype, shape, want * ITEM[dtype])
         rows.append(row)
     ok = sum(1 for x in rows if x["status"] == "ok")
-    if state == "ran" and ok < len(rows):
+    if state == "ran" and (ok < len(rows) or rc != 0):
+        # a runner that exits nonzero after writing every output (a crash at teardown, a refusal it printed) failed too
         state = "run_failed"
     return dict(language=lang, state=state, why=why, version=version, rc=rc, ok=ok, cells=len(rows),
                 seconds=round(time.time() - t0, 1)), rows
@@ -343,7 +423,8 @@ def one_language(r, lang, outputs):
 def library_info(r):
     """The library's file, SHA-256 and, asked of the library itself, its ABI version, schema hash, version and
     column (ctypes; the Mojo runtime libraries opened first, as python_capi does)."""
-    info = dict(file=r.library.name, path=str(r.library), sha256=sha256_file(r.library))
+    info = dict(file=r.library.name, path=str(r.library), resolved=str(r.library.resolve()),
+                sha256=sha256_file(r.library))
     try:
         mode = getattr(os, "RTLD_NOW", 2) | getattr(os, "RTLD_LOCAL", 0)
         for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings"):
@@ -418,9 +499,6 @@ def cmd_run(args):
     if args.device not in DEVICES or args.mode not in MODES:
         print("xlang_identity: --device is one of %s, --mode one of %s" % (DEVICES, MODES))
         return 2
-    if args.device == "cpu" and args.mode != "identical":
-        print("xlang_identity: the CPU column is identical only")
-        return 2
     langs = [x for x in args.langs.split(",") if x] if args.langs else list(LANGS)
     unknown = [x for x in langs if x not in LANGS]
     if unknown:
@@ -466,7 +544,8 @@ def cmd_run(args):
         gpu=gpu_model(args.device), cores=cores, workers=workers, library=library_info(r),
         cases_sha256=sha256_file(CASES / "cases.json"),
         toolchains={lang: summaries[lang]["version"] for lang in langs},
-        languages={lang: {k: summaries[lang][k] for k in ("state", "why", "rc", "ok", "cells", "seconds")}
+        languages={lang: dict({k: summaries[lang][k] for k in ("state", "why", "rc", "ok", "cells", "seconds")},
+                              loads=r.loads.get(lang))
                    for lang in langs})
     (r.out / "box.json").write_text(json.dumps(box, indent=2, sort_keys=True) + "\n")
     failed = [lang for lang in langs if summaries[lang]["state"] in ("build_failed", "run_failed")]
@@ -530,10 +609,25 @@ def compare(run_dirs, record_dir, cases_path=None):
             if label is not None:
                 cells[(row["case"], row["output"])][label] = row
     problems, table_rows = [], []
+    for run in runs:
+        # the contract is `identical` (fast promises no identical bits across columns: nothing to compare)
+        if run["mode"] != "identical":
+            problems.append("%s: mode %s; only identical runs are compared" % (run["dir"], run["mode"]))
+        # a language whose build or run failed fails the compare even when every output it wrote is ok (a runner that
+        # exited nonzero after writing them)
+        for lang, info in sorted((run["box"].get("languages") or {}).items()):
+            if info.get("state") in ("build_failed", "run_failed"):
+                problems.append("%s/%s: %s (rc %s) %s" % (lang, run["device"], info.get("state"), info.get("rc"),
+                                                          info.get("why") or ""))
     labels = [c["label"] for c in columns]
+
+    def cell_ok(row):
+        # an ok row whose size is wrong (size_ok false: written by an older run tool) is a failed cell
+        return row["status"] == "ok" and row.get("size_ok", True) is not False
+
     for key in pairs:
         got = cells[key]
-        ok = [(label, got[label]["sha256"]) for label in labels if label in got and got[label]["status"] == "ok"]
+        ok = [(label, got[label]["sha256"]) for label in labels if label in got and cell_ok(got[label])]
         counts = collections.Counter(h for _, h in ok)
         reference = None
         if counts:
@@ -543,20 +637,25 @@ def compare(run_dirs, record_dir, cases_path=None):
         if len(counts) > 1:
             problems.append("%s.%s: %d hashes among %d ok cells; differing: %s" % (
                 key[0], key[1], len(counts), len(ok), ", ".join(differs)))
+        if len(ok) < 2:
+            # the test cannot pass by doing nothing: an output that fewer than two columns produced compared nothing
+            # (every language skipped, failed or absent but one)
+            problems.append("%s.%s: %d ok cell(s): nothing was compared" % (key[0], key[1], len(ok)))
         out_cells = {}
         for label in labels:
             row = got.get(label)
             if row is None:
                 problems.append("%s.%s: %s is missing (no row, no recorded skip)" % (key[0], key[1], label))
                 out_cells[label] = dict(state="missing")
-            elif row["status"] == "ok":
+            elif cell_ok(row):
                 out_cells[label] = dict(state="differs" if label in differs else "ok", sha256=row["sha256"],
                                         nbytes=row.get("nbytes"), size_ok=row.get("size_ok", True))
             elif row["status"].startswith("skipped"):
                 out_cells[label] = dict(state="skipped", status=row["status"])
             else:
-                problems.append("%s.%s: %s %s" % (key[0], key[1], label, row["status"][:200]))
-                out_cells[label] = dict(state="failed", status=row["status"])
+                status = row["status"] if row["status"] != "ok" else "failed: %s bytes, the wrong size" % row.get("nbytes")
+                problems.append("%s.%s: %s %s" % (key[0], key[1], label, status[:200]))
+                out_cells[label] = dict(state="failed", status=status)
         table_rows.append(dict(case=key[0], output=key[1], dtype=dtypes.get(key), hashes=len(counts),
                                differs=differs, cells=out_cells))
     record = Path(record_dir)

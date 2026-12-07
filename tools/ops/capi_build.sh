@@ -3,7 +3,7 @@
 # tools/ops/capi_build.sh -- THE CORE AS A PLAIN C LIBRARY (lane CAPI, 2026-12-05; modelled on
 # tools/ops/core_only_build.sh; one library per column and mode: lane CAPI-DEVICES, ABI 7).
 #
-#   tools/ops/capi_build.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
+#   tools/ops/capi_build.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast] [--print-flags]
 #
 #   target host (default): the CPU column, identical only (-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1),
 #       build/capi/libmojolearn_core.{dylib,so}
@@ -32,11 +32,16 @@ mode=identical
 # --compile-check (AGENTS.md "Local -O0 compile check"): the same closure and flags at -O0, to find compile errors
 # fast; the image is written inside the staging directory and deleted with it: never loaded, run, smoked or kept.
 check=0
+# --print-flags: print the column's and the mode's compile flags (one line) and exit, building nothing: THE ONE SOURCE
+# of a column's flags for a program that compiles the core into itself (the Mojo adapter's runner,
+# tools/ops/xlang_identity.py), so its column is the C library's of the same target and mode
+print_flags=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
         --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
         --compile-check) check=1; shift ;;
+        --print-flags) print_flags=1; shift ;;
         *) echo "capi_build: unknown argument '$1' (--target T --mode M)" >&2; exit 2 ;;
     esac
 done
@@ -82,6 +87,10 @@ if [ "$target" = host ] && [ "$plat" = darwin ]; then
 fi
 if [ "$target" != host ] && [ "$mode" = identical ]; then
     flags="$flags -D MOJOLEARN_NUMERIC_IDENTICAL=1"
+fi
+if [ "$print_flags" = 1 ]; then
+    printf '%s\n' "$flags"
+    exit 0
 fi
 out="$PWD/build/capi/$name.$ext"
 stage_dir=$(mktemp -d)
