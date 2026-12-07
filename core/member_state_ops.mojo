@@ -128,7 +128,7 @@ def member_state_nested_of(handle: Int64) -> SchemaNested:
         return SchemaNested()
 
 
-def member_state_publish_late(family: Int):
+def member_state_publish_late(family: Int) raises:
     """Publish a LATE-BOUND family's member entry for this library (core/member_late_entry.mojo: PARALLEL and NN_SCVI,
     whose members reach the host door, so their route rows cannot import them). Called before the family's first
     construction by every path that can make one (a construction by name here, a raw construction and a model load);
@@ -235,7 +235,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
     return handle
 
 
-def member_state_schema_of(family: Int, kind: Int) -> Int:
+def member_state_schema_of(family: Int, kind: Int) raises -> Int:
     """The schema estimator of `family` and `kind` that is not a named constructor (C56), -1 none: what a function's
     "state" output makes when the generator gave no index. A scan of the schema table, once per such state output."""
     for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per function state output)
