@@ -391,7 +391,7 @@ def mojo_text(spec, estimators):
     for c in spec["cases"]:
         cid, est, f = c["id"], c["estimator"], c["fit"]
         params = {p["name"]: p for p in estimators[est]["params"]}
-        L.append("def case_%s(cases: String, out: String) raises:" % cid)
+        L.append("def case_%s(cases: String, outdir: String) raises:" % cid)
         args = ", ".join("%s=%s" % (p["name"], mojo_value(p, params[p["name"]])) for p in c["params"])
         L.append("    var model = %s(%s)" % (est, args))
         needed = [f["X"]] + ([f["y"]] if f.get("y") else []) + [o["X"] for o in c["outputs"] if "X" in o]
@@ -414,7 +414,7 @@ def mojo_text(spec, estimators):
                 call = "model.%s(a_%s, %d, %d)" % (o["method"], o["X"], s[0], s[1])
             else:
                 call = "model.%s()" % o["attribute"]
-            L.append("    put(out, %s, %s, %s, %s)" % (lit(cid), lit(o["name"]), call, lit(o["dtype"])))
+            L.append("    put(outdir, %s, %s, %s, %s)" % (lit(cid), lit(o["name"]), call, lit(o["dtype"])))
         L.append("")
         L.append("")
     L.append("def xl_case_id(i: Int) -> String:")
@@ -422,10 +422,10 @@ def mojo_text(spec, estimators):
         L.append("    if i == %d:" % k)
         L.append("        return String(%s)" % lit(c["id"]))
     L += ['    return String("")', "", ""]
-    L.append("def xl_run_case(i: Int, cases: String, out: String) raises:")
+    L.append("def xl_run_case(i: Int, cases: String, outdir: String) raises:")
     for k, c in enumerate(spec["cases"]):
         L.append("    if i == %d:" % k)
-        L.append("        case_%s(cases, out)" % c["id"])
+        L.append("        case_%s(cases, outdir)" % c["id"])
         L.append("        return")
     L.append('    raise Error("xlang mojo: no case " + String(i))')
     L.append("")
