@@ -1,0 +1,12 @@
+diff --git a/portfolio/cvar_body.mojo b/portfolio/cvar_body.mojo
+--- a/portfolio/cvar_body.mojo
++++ b/portfolio/cvar_body.mojo
+@@ -302,7 +302,7 @@ def pf_cvar_problem(bidx: Int, R: PF, mu: PF, lo: PF, hi: PF, tgt: PF, A: PF, bvec: PF, wo: PF, info: PF,
+                 row[j] = -mub[j]
+             bub[at] = -tb[0]
+         if method == CM_MAX_RETURN:
+-            bub[at] = tb[0]
++            bub[at] = _nd_mul(tb[0], Float32(2))  # SABOTAGE faults-portfolio-cvar-risk-ceiling (lane faults, 2026-12-06): the CVaR ceiling doubled, cvar_efficient_risk's return, CVaR and target residual move, both columns (shared body)
+         at += 1
+     for i in range(k):  # small-loop(over the caller's linear rows)
+         var row = aub + (at + i) * nv
