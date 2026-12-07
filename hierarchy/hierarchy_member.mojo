@@ -131,10 +131,8 @@ from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_CAPABILITIES, HI
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_CAPABILITIES, HIERARCHY_CLUSTER_CAP_FOLD_X
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from core.hierarchy_connectivity_plan import (
-    ConnectivityStorage, HierarchyConnectivityPlan, connectivity_compressed, connectivity_coo,
+    HierarchyConnectivityPlan, connectivity_descriptor,
 )  # lane sparse2: a sparse connectivity keyword array's edge triples (Python-free; the Python door's own plan)
-from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
-from core.member_abi import MEMBER_I64
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -184,7 +182,8 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
     var conn_words: List[Float32]
     var conn_error: String
     # lane sparse2: the last fit read a SPARSE connectivity matrix from its keyword array (C54 "SPARSE", the C
-    # library's form of a scipy connectivity; `_conn_sparse_plan`): that fit was constrained (the tree route)
+    # library's form of a scipy connectivity; core/hierarchy_connectivity_plan.mojo `connectivity_descriptor`): that
+    # fit was constrained (the tree route)
     var conn_fit: Bool
     # Whether the fitted state keeps reference rows (predict is served).
     var predicting: Bool
@@ -466,56 +465,6 @@ def _conn_array(call: _Call) -> Int:
     return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
 
 
-def _conn_storage(address: Int, count: Int, dtype: Int) -> ConnectivityStorage:
-    """One descriptor array as the plan's storage: `count` contiguous native words of the MEMBER dtype `dtype`."""
-    var width = 8 if (dtype == MEMBER_I64 or dtype == MEMBER_F64) else 4
-    var kind = CAST_KIND_FLOAT if (dtype == MEMBER_F32 or dtype == MEMBER_F64) else CAST_KIND_SIGNED
-    return ConnectivityStorage(address, count, 1, 1, width, 0, 0, width, kind, True)
-
-
-def _conn_sparse_plan(descriptor: Int, n: Int) raises -> HierarchyConnectivityPlan:
-    """A sparse connectivity matrix (one `mojolearn_sparse` descriptor: CSR, CSC or COO) as `hierarchy_connectivity`
-    reads a scipy one (bindings/hierarchy_connectivity_pyapi_door.mojo): the shape against X's rows first (Python's
-    words), the storage's dtypes, then the core's exact conversion to the COO edge triples
-    (core/hierarchy_connectivity_plan.mojo `connectivity_compressed` / `connectivity_coo`: stored order, duplicates and
-    zeros kept, split across the host's cores). Python has no one-based storage: such a descriptor is refused in
-    words (converting it would need a copy the zero-based path never makes). Once per fit."""
-    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=descriptor)
-    var layout = Int(w[0])
-    var nnz = Int(w[3])
-    var data = Int(w[4])
-    var data_dtype = Int(w[5]) & 255
-    var indices = Int(w[6])
-    var index_dtype = Int(w[7]) & 255
-    var pointers = Int(w[8])
-    var pointer_dtype = Int(w[9]) & 255
-    var flags = Int(w[10])
-    if Int(w[1]) != n or Int(w[2]) != n:
-        raise Error("Wrong shape for connectivity matrix when X has " + String(n) + " samples")
-    if layout != 1 and layout != 2 and layout != 3:
-        raise Error("ValueError: mojolearn core C API: a sparse connectivity's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 "
-            + "or _COO 3 (" + String(layout) + " given)")
-    if (flags & 1) != 0 or (flags & ~3) != 0 or Int(w[11]) != 0:
-        raise Error("ValueError: mojolearn core C API: AgglomerativeClustering reads a zero-based sparse connectivity "
-            + "(MOJOLEARN_SPARSE_ONE_BASED is not taken; flags 2 and a reserved 0 only)")
-    if nnz < 0:
-        raise Error("ValueError: AgglomerativeClustering connectivity has a negative stored entry count")
-    if data_dtype != MEMBER_F32 and data_dtype != MEMBER_F64 and data_dtype != MEMBER_I32 and data_dtype != MEMBER_I64:
-        raise Error("TypeError: sparse connectivity requires native numeric storage")
-    if (index_dtype != MEMBER_I32 and index_dtype != MEMBER_I64) or (
-            pointer_dtype != MEMBER_I32 and pointer_dtype != MEMBER_I64):
-        raise Error("TypeError: sparse connectivity indices require signed int32 or int64")
-    if nnz > 0 and (data == 0 or indices == 0 or pointers == 0):
-        raise Error("TypeError: mojolearn core C API: a sparse connectivity names its data, indices and pointers "
-            + "(NULL given)")
-    if layout == 3:
-        return connectivity_coo(_conn_storage(pointers, nnz, pointer_dtype), _conn_storage(indices, nnz, index_dtype),
-                                _conn_storage(data, nnz, data_dtype), n)
-    if pointers == 0:
-        raise Error("TypeError: mojolearn core C API: a sparse connectivity names its pointers (NULL given)")
-    return connectivity_compressed(_conn_storage(data, nnz, data_dtype), _conn_storage(indices, nnz, index_dtype),
-                                   _conn_storage(pointers, n + 1, pointer_dtype), n, layout == 2, False)
-
 
 def _fit_body(slot: _Slot, call: _Call) raises:
     """`_agglo_fit`: the class's route predicate picks its owner, the solver
@@ -647,7 +596,7 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
         if slot[].constrained:
             raise Error("TypeError: AgglomerativeClustering: connectivity is given twice (the constructor's matrix "
                 + "and the fit's sparse connectivity array)")
-        sparse_plan = _conn_sparse_plan(_conn_array(call), n)
+        sparse_plan = connectivity_descriptor(_conn_array(call), n)
         edges = sparse_plan.edges
         conn_count = 3 * edges
         conn_address = sparse_plan.address()
