@@ -1645,9 +1645,11 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         call[].out_state_kind = kind
         return
     if query == LM_M_CHECK:
-        raise Error("NotImplementedError: mojolearn core C API: CausalLM.check runs the model on the GPU and on the CPU "
-                    + "in one process; through the C library each column is its own library: load the same checkpoint "
-                    + "in the CPU library and in the GPU library and compare their digest_ and outputs")
+        # leftovers2: CausalLM.check(ids, *, method=None) is mojolearn.check(self, ids, method=method) (Python's
+        # causal_lm.py `check`): the core's check driver serves it (core/check_entry.mojo `_check_admit`, the model
+        # handed over by its source path); the adapters call that function (WIRING W-CHECK), never this query
+        raise Error("TypeError: mojolearn core C API: CausalLM.check is mojolearn.check(model, ids, method=method): call "
+                    + "the check function (mojolearn_function_call 'check') with this model's handle")
     member_unsupported("CausalLM", MEMBER_OP_TRANSFORM)
 
 
