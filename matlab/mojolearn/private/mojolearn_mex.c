@@ -1973,7 +1973,18 @@ static void cmd_call_rich(ML_ARGS) {
             mxSetField(s, 0, "ml_states", hs);
             mxSetField(s, 0, "families", ml_scalar((double)words[2 * k]));
             mxArray *cs = mxCreateCellMatrix(1, 1);
-            mxSetCell(cs, 0, ml_cstr(ml_text(mxGetCell(classes, (mwIndex)k), "a class")));
+            const char *named = ml_text(mxGetCell(classes, (mwIndex)k), "a class");
+            if (named[0] == '\0') {
+                /* lane adapt2 (lm3c (2)): a state the manifest names no one class of (a block of one of several kinds,
+                 * another family's): the class the core answers for it (mojolearn_estimator_class) */
+                int64_t length = 0;
+                int64_t crc = ml_estimator_class(words[2 * k + 1], NULL, 0, &length);
+                char *cls = (char *)mxMalloc((size_t)(length > 0 ? length : 0) + 1);
+                if (crc == 0) crc = ml_estimator_class(words[2 * k + 1], cls, length + 1, &length);
+                if (crc != 0) ml_raise_core("estimator_class", crc);
+                named = cls;
+            }
+            mxSetCell(cs, 0, ml_cstr(named));
             mxSetField(s, 0, "classes", cs);
             mxSetCell(plhs[0], (mwIndex)k, s);
         }

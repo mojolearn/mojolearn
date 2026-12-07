@@ -1501,7 +1501,10 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         elseif kind === :int
             words[2i-1]
         elseif kind === :state
-            words[2i] == 0 ? nothing : _model(Estimator{Symbol(cls)}, words[2i], words[2i-1], Pair{Symbol,Any}[])
+            # (lane adapt2, lm3c (2): a state the manifest names no one class of (a block of one of several kinds,
+            # another family's): the class the core answers for it, mojolearn_estimator_class)
+            words[2i] == 0 ? nothing : _model(Estimator{Symbol(isempty(cls) ? _state_class_name(words[2i]) : cls)},
+                                              words[2i], words[2i-1], Pair{Symbol,Any}[])
         elseif kind === :tensors
             ids = get(fields, name, nothing)
             ids === nothing ? nothing : MojolearnTensor[MojolearnTensor(m, Int64(id)) for id in vec(ids)]

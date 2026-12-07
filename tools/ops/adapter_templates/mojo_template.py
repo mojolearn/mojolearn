@@ -891,11 +891,15 @@ def admit_method_text(m):
         args += ["*"] + kw
     kinds = [o.get("kind") for o in m.get("outputs") or []]
     query = m["query"] if m.get("query") is not None else -1
-    if "state" in kinds and kinds != ["state"]:
+    lone_class = (m.get("outputs") or [{}])[0].get("kind_name") if kinds == ["state"] else None
+    if "state" in kinds and (kinds != ["state"] or not lone_class):
         # lane adapt2 (nn1b W1 several states; a state beside other outputs; lm3c (2) another family's): the call's
         # NamedOutputs, the words into words_, and states_[2k] / [2k + 1] the k-th new state's member handle / kind,
         # each adopted with self.member.adopt_made(states_[2k], <its class>)
-        classes = [o.get("kind_name") or "" for o in m.get("outputs") or [] if o.get("kind") == "state"]
+        # (a state of one of several classes, "kinds" with no "kind_name": adopt_made_kind with its family's number
+        # and the kind the call answers, states_[2j + 1])
+        classes = [o.get("kind_name") or "one of %s (adopt_made_kind)" % "/".join(o.get("kinds") or ["?"])
+                   for o in m.get("outputs") or [] if o.get("kind") == "state"]
         body.append("        var flags_ = List[Bool]()")
         for k in kinds:
             body.append("        flags_.append(%s)" % ("True" if k in ("tensor", "int") else "False"))

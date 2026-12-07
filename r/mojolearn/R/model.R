@@ -517,6 +517,9 @@ print.mojolearn_tensor <- function(x, ...) {
 # The model of a NEW state the core made for an output (a "state" output's handle, adopted by the glue), of class
 # `name`, its values not read back (a session's program, a decode session: their constructor values are the core's).
 .ml_new_state_model <- function(state, name) {
+  # (lane adapt2, lm3c (2): a state the manifest names no one class of (a block of one of several kinds, another
+  # family's): the class the core answers for it)
+  if (is.null(name) || !nzchar(name)) name <- .ml_state_class(state)
   .Call(C_ml_name_state, state, name)
   structure(list(estimator = name, params = list(), state = state, n_features_in = NA_integer_,
                  n_samples_fit = NA_integer_),

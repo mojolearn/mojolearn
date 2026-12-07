@@ -81,7 +81,7 @@ from core.member_host_params import member_host_param_value, member_host_set_par
 # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays, read by the core's one reading
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 # lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
-from core.member_state_ops import member_state_publish_late
+from core.member_state_ops import member_state_publish_late, member_state_schema_of
 # lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
 # C entries (no second copy here)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
@@ -1198,6 +1198,14 @@ struct Member(Movable):
         member_state_publish_late(e.family)
         var other = member_route(e.family, e.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
         return Member(member_host_adopt(index, other^, handle))
+
+    def adopt_made_kind(self, handle: Int, family: Int, kind: Int) raises -> Member:
+        """Lane adapt2 (lm3c (2)): `adopt_made` of a state the manifest names no one class of (a block of one of several
+        kinds): its class the schema's estimator of `family` and the state's `kind` (`call_admit_states`' made[2k+1])."""
+        var index = member_state_schema_of(family, kind)
+        if index < 0:
+            raise mojo_api_error("no estimator of family " + String(family) + " and kind " + String(kind))
+        return self.adopt_made(handle, schema_estimator_ref(index)[].name)
 
     def attribute_dict(self, name: String, keys: List[String]) raises -> List[Float64]:
         """lack-b3 W-DICT (attribute "dict_keys"): the float64 values read, one per key of `keys` in order (Python's
