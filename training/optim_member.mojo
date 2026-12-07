@@ -134,6 +134,7 @@ comptime Q_SET_SCHEDULE = 13      # opt.lr_schedule = schedule | None (and `del`
 comptime Q_SET_T = 14             # opt.t = value (the sequence optimizers' step word)
 comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays (finals [0] which: 1 / 2; 0 state)
 comptime Q_SET_FLAGS = 16         # LAMB opt.flags = value (state word 8; lane parity-nn: the door's seq_word_set 8)
+comptime Q_STATE_ITEMS = 17       # Adafactor's `state`: per parameter row_var / col_var (or variance) (lane parity-nn)
 
 # ---- export blocks (attributes)
 comptime B_T = MEMBER_BLOCK_FAMILY             # t (int64)
@@ -1653,6 +1654,26 @@ def _seq_sync(slot: _SlotPtr) raises:
     _ = _table(_seq_table(), slot, SO_STATE)
 
 
+def _seq_state_items(slot: _SlotPtr, call: _CallPtr) raises:
+    """Adafactor's `state` (Python's property, one dict per parameter: {'row_var', 'col_var'} for a matrix,
+    {'variance'} for a vector): RESULT fields "<i>.row_var" / "<i>.col_var" / "<i>.variance", the factored state
+    synchronized from the device once per read (SO_STATE, as `_seq_sync`), each field one copy of its slot (lane
+    parity-nn; the door's `seq_state` over the same slots)."""
+    _need_bound(slot)
+    if slot[].kind != OPTIM_ADAFACTOR:
+        raise Error("member ABI: " + optim_kind_name(slot[].kind) + " reads its state buffers as the state block")
+    _seq_sync(slot)
+    for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per read)
+        var row_at = Int(slot[].slots[2 * i].unsafe_ptr())
+        var rows = len(slot[].slots[2 * i])
+        if slot[].ranks[i] == 2:
+            _put_f32s(call, String(i) + ".row_var", row_at, rows)
+            _put_f32s(call, String(i) + ".col_var", Int(slot[].slots[2 * i + 1].unsafe_ptr()),
+                      len(slot[].slots[2 * i + 1]))
+        else:
+            _put_f32s(call, String(i) + ".variance", row_at, rows)
+
+
 def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
     """`state_dict()` (SO_EXPORT): {"t", "lr", "state": [k copies], "options", "scalars": (sc_t, sc)} flattened."""
     _need_bound(slot)
@@ -1954,6 +1975,8 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
         _seq_state_dict(slot, call)
     elif query == Q_LOAD_STATE_DICT:
         _seq_load(slot, call)
+    elif query == Q_STATE_ITEMS:
+        _seq_state_items(slot, call)
     else:
         raise Error("member ABI: " + optim_kind_name(kind) + " has no method query " + String(query))
 

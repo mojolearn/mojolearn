@@ -314,13 +314,15 @@
         {"name": "set_lr", "op": "PREDICT", "query": 12, "admit": "training/optim_member.mojo optim_member_v2", "python_property_setter": "lr", "params": [{"name": "value", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "float"}], "outputs": [{"name": "none", "kind": "none"}]},
         {"name": "set_lr_schedule", "op": "PREDICT", "query": 13, "admit": "training/optim_member.mojo optim_member_v2", "python_property_setter": "lr_schedule", "python_property_deleter": true, "params": [{"name": "value", "type": "estimator", "fitted": "borrow", "family": "NN_SCHEDULE", "required": true, "default": null, "kind_texts": ["TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", "", "TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", "TypeError: lr_schedule must be a built-in schedule or None", ""], "stage": "call", "value": "estimator|None"}], "outputs": [{"name": "none", "kind": "none"}]},
         {"name": "set_t", "op": "PREDICT", "query": 14, "admit": "training/optim_member.mojo optim_member_v2", "python_property_setter": "t", "params": [{"name": "value", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int"}], "outputs": [{"name": "none", "kind": "none"}]},
-        {"name": "state_dict", "op": "PREDICT", "query": 4, "admit": "training/optim_member.mojo optim_member_v2", "params": [], "outputs": [], "note": "refused in Python's words: Adafactor exposes state, without an optimizer checkpoint method"}
+        {"name": "state_dict", "op": "PREDICT", "query": 4, "admit": "training/optim_member.mojo optim_member_v2", "params": [], "outputs": [], "note": "refused in Python's words: Adafactor exposes state, without an optimizer checkpoint method"},
+        {"name": "state_items", "op": "PREDICT", "query": 17, "admit": "training/optim_member.mojo optim_member_v2", "python_hidden": true, "params": [],
+         "outputs": [{"name": "state", "kind": "data", "dtype": "F32", "rank": "any", "named": true, "note": "<i>.row_var and <i>.col_var for a matrix parameter, <i>.variance for a vector (lane parity-nn: the attribute state's read, list_of.method)"}]}
       ],
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
-        {"name": "state", "block": "FAMILY+8", "list": {"count_of": "params", "per_item": ["row_var|variance", "col_var"]}, "shape": "[k]", "dtype": "F32", "doc": "Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector."},
+        {"name": "state", "block": "FAMILY+8", "list": {"count_of": "params", "per_item": ["row_var|variance", "col_var"], "method": "state_items"}, "shape": "[k]", "dtype": "F32", "doc": "Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector."},
         {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
       ]
     },
