@@ -13,7 +13,7 @@ THE ENTRY (`lm_corpus_entry_v1`, table LM_CORPUS_ABI, layout "descriptor": 4 add
 core/schema/functions/lm_corpus.json packs the same places):
   a: 0 corpus / model text (UTF-8), 1 cache_dir text (0: None), 2 the vocabulary text (a path, or the pair's first),
      3 the pair's second text (vocab.bpe; 0: not a pair)
-  q: 0 a[0]'s byte count, 1 a[1]'s (-1 None), 2 unused, 3 a[2]'s, 4 a[3]'s (-1 not a pair), 5 the vocabulary / tokenizer
+  q: 0 a[0]'s byte count, 1 a[1]'s (-1 None), 2 the model's state handle (0: none), 3 a[2]'s, 4 a[3]'s (-1 not a pair), 5 the vocabulary / tokenizer
      state handle (0: none), 6 vocab_size, 7 min_frequency, 8 vocab_sample_bytes, 9 document_bytes, 10 batch_documents,
      11 1 when progress was given (refused)
   operation 0 prepare            -> the result word: a NEW TokenizedCorpus state handle (the caller frees it)
@@ -333,6 +333,11 @@ def _run(operation: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int) raises -> 
         return _prepare(a, p)
     var model = _text(a[0], Int(p[0]))
     var have_model = a[0] != 0 and Int(p[0]) > 0
+    if not have_model and Int(p[2]) != 0:
+        # a model given as a state (Python reads a trainer's stored data_schedule): its record travels as the JSON text
+        # its data_schedule / state_dict answers on the C path (lane LM1 RESULT, open doubt: LM2's trainer state)
+        raise Error("TypeError: mojolearn core C API: give the model's data_schedule (or checkpoint state) as its JSON "
+            + "text: a trainer's record is read through its data_schedule")
     if operation == LM_CORPUS_REQUIRE:
         var handle = Int(p[5])
         if handle == 0:
