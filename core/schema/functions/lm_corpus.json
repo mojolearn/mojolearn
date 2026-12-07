@@ -10,7 +10,7 @@
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.lm_corpus.functions.v1", "operation": 0, "host": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "device": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 0},
-      "result_object": true,
+      "result_object": true, "takes_estimator": true,
       "texts": [{"param": "corpus", "address": 0, "length": {"int": 0}}, {"param": "cache_dir", "address": 1, "length": {"int": 1}}, {"param": "vocab", "address": 2, "length": {"int": 3}}],
       "arrays": [],
       "params": [
@@ -39,7 +39,7 @@
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.lm_corpus.functions.v1", "operation": 1, "host": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "device": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 0},
-      "result_object": true,
+      "result_object": true, "takes_estimator": true,
       "texts": [{"param": "model", "address": 0, "length": {"int": 0}}],
       "arrays": [],
       "params": [
@@ -60,7 +60,7 @@
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.lm_corpus.functions.v1", "operation": 2, "host": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "device": "tokenizer/corpus_entry.mojo lm_corpus_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 0},
-      "result_object": true,
+      "result_object": true, "takes_estimator": true,
       "texts": [{"param": "model", "address": 0, "length": {"int": 0}}, {"param": "vocabulary", "address": 2, "length": {"int": 3}}],
       "arrays": [],
       "params": [

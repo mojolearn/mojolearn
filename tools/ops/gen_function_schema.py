@@ -52,6 +52,7 @@ The files are independent units but the outputs are four small files: serial by 
 """
 import argparse
 import ast
+import copy
 import importlib.util
 import json
 import re
@@ -83,7 +84,30 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  "entry_result", "sizes", "aux_keys", "aux_exact", "dim_select",
                  # lane fnfix: the function reads or writes process state (core/function_call.mojo
                  # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
-                 "process_state"}
+                 "process_state",
+                 # lane wire-gen (wave 1, docs/plans/WIRE_WAVE1_CONTRACT.md G0 / G2): the Python class of the RESULT
+                 # (ONE object form, misc-b / misc-a / causal W8: {"name", "python", "doc", "fields", "parts", "note"});
+                 # the names Python requires that the C form defaults (lack-b W3; manifest only)
+                 "result_class", "python_required"}
+#: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
+#: results.info, misc-a W-OPT-1)
+RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note"}
+RESULT_PART_KEYS = {"attribute", "class", "doc", "fields"}
+#: lane wire-gen (nn2b W9 / D3): the function output kinds and their core/function_call.mojo FUNCTION_OUTPUT_* codes
+#: (the member grammar's OUTPUT_KINDS are the methods'; a function's own table is kept here so a method-only kind never
+#: reaches a function, and "state" (a new state of this library the caller owns, minted by the entry) never reaches a
+#: method's out_kinds through this table)
+FUNCTION_OUTPUT_KINDS = {"scalar": 0, "array": 1, "data": 2, "state": 3}
+#: lane wire-gen: a state output's keys beside the common ones (the family and the class of the state it mints)
+STATE_OUTPUT_KEYS = {"family", "kind_name"}
+#: lane wire-gen (p1a W3): an estimator case (capi/tests/function_estimator_cases_<lane>.json), its make, its prefit
+#: and its plain twin; (p1a W4) a case's column ("gpu": replayed by a GPU library only)
+ESTIMATOR_CASE_FILE_KEYS = {"cases", "source", "note", "form", "fixtures"}
+ESTIMATOR_CASE_KEYS = {"function", "fixture", "column", "make", "prefit", "values", "arrays", "same_as", "note"}
+ESTIMATOR_MAKE_KEYS = {"estimator", "construct"}
+ESTIMATOR_CONSTRUCT_KEYS = {"param", "kind", "value", "cols"}
+ESTIMATOR_SAME_KEYS = {"method", "arrays", "keywords", "outputs"}
+CASE_COLUMNS = {"any": 0, "gpu": 1}
 FUNCTION_REQUIRED = ("name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs")
 ENTRY_KEYS = {"table", "operation", "host", "device", "layout", "addresses", "ints", "floats", "words"}
 #: core/function_call.mojo FUNCTION_LAYOUT_*
@@ -128,8 +152,10 @@ CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128")
 OUTPUT_DTYPES = MEMBER_DTYPES + ("U8", "U32", "I8", "BF16", "C64", "C128", "TEXT", "as_item", "entry")
 #: the dtype code of each name (THE ONE dtype table; gen_member_schema.py DTYPE_CODES); "as_item" / "entry" -1
 OUTPUT_CODES = {"U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11, "C128": 12, "as_item": -1, "entry": -1}
-#: an output's "text" (lane P3-F9 SN 5): how an adapter decodes its U8 bytes ("json": a JSON document)
-OUTPUT_TEXTS = ("json",)
+#: an output's "text" (lane P3-F9 SN 5): how an adapter decodes its U8 bytes ("json": a JSON document; lane wire-gen,
+#: lm1 G2 / lack-b W4: "utf8" a text already valid UTF-8, "bool" Python's bool (a scalar) or bool array (a dtype view
+#: of the bytes, no arithmetic), "uint8" the U8 array as Python returns it)
+OUTPUT_TEXTS = ("json", "utf8", "bool", "uint8")
 #: core/function_call.mojo FUNCTION_RANK_MAX (ABI 9's array words: a rank 0-8 and a shape; lane RECONCILE)
 RANK_MAX = 8
 #: core/function_call.mojo FUNCTION_RANK_1_OR_2 ("[n] or [n,k]"): outside 0 .. RANK_MAX (it was 3, now a real rank)
@@ -153,7 +179,7 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                "entry", "list", "per_item", "sparse", "count_axis", "bound_plus", "shape_of", "positions",
                # audit-p3-f1b THE ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / _categories / _texts): the
                # notices an I64 "result" word's bits stand for, left on the RESULT ("notices", "notice_categories")
-               "notices"}
+               "notices"} | STATE_OUTPUT_KEYS
 #: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
 #: 3 UndefinedMetricWarning)
 NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
@@ -168,7 +194,15 @@ SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expect
                         "lengths"}
 # lane VERIFY-COVER: "verify_none", the one sentence why the core verify has no lane for the function (read by
 # tools/ops/gen_verify_table.py through capi/tests/function_conformance.json)
-CONFORMANCE_KEYS = {"refusal", "note", "verify_none"}
+#: (lane wire-gen, nn1 W9 / misc-a W-VERIFY-1: "verify", the function's own core-verify lane that makes states and
+#: calls methods first: {"makes": [{"estimator", "construct": {param: value}}], "calls": [{"on": make index, "method",
+#: "values": [case values or {"key", "ref"}], "arrays": [case arrays], "as": name}], "values": [case values or {"key",
+#: "ref": a call's "as" or "make:<k>"}], "arrays": [case arrays], "digest": "result" | "make:<k>"}; the p1a estimator
+#: cases are the other source of such lanes, capi/tests/function_estimator_cases_<lane>.json)
+CONFORMANCE_KEYS = {"refusal", "note", "verify_none", "verify"}
+VERIFY_FN_KEYS = {"makes", "calls", "values", "arrays", "digest", "column", "note"}
+VERIFY_FN_MAKE_KEYS = {"estimator", "construct"}
+VERIFY_FN_CALL_KEYS = {"on", "method", "values", "arrays", "as"}
 REFUSAL_KEYS = {"param", "kind", "value", "text"}
 SYMBOL_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 #: "[]" (rank 0), "[a]" .. "[a,b,c,...]" (rank 1 .. RANK_MAX), or "[n] or [n,k]" (RANK_1_OR_2)
@@ -185,12 +219,18 @@ BOUND_RE = re.compile(r"^(?:(\d+)|([a-z][a-z0-9_]*)(?: \* (\d+|[a-z][a-z0-9_]*))
 #: symbol (dim0 -1), its rows the count (bound_add; core/function_call.mojo `function_output_shape`: dim0 -1 answers
 #: bound_add rows)
 FIXED_SHAPE_RE = re.compile(r"^\[([1-9][0-9]*)\]$")
-PYTHON_FILE_RE = re.compile(r"^(bindings/mojolearn/[A-Za-z0-9_/]+\.py)(?: ([A-Za-z_][A-Za-z0-9_]*))?$")
+#: (lane wire-gen, nn1: "<file> Class.method", a class's static or class method the module lays out as a function of the
+#: class's namespace: ops.BatchSource.seal)
+PYTHON_FILE_RE = re.compile(r"^(bindings/mojolearn/[A-Za-z0-9_/]+\.py)(?: ([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?))?$")
+#: a function's name: an identifier, or "Class.method" (lane wire-gen, nn1's BatchSource.seal)
+FUNCTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?$")
 PUBLIC_PATH_RE = re.compile(r"^(mojolearn\.)?([a-z_][a-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*$")
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 # the lanes' conformance cases (F0 SHARED NEEDS "R2": capi/tests/function_smoke.c `mojolearn_function_case`)
 CASE_FILE_KEYS = {"cases", "source", "note"}
-CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note"}
+#: (lane wire-gen, p1a W4: "column" "any" (the default) or "gpu", a case only a GPU library replays; the cases of
+#: capi/tests/function_gpu_cases_<lane>.json are "gpu" without the key)
+CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note", "column"}
 #: (W2-GEN: "texts" a list of texts, MOJOLEARN_VALUE_TEXTS: audit-p3-f4 S-SIG-CASE / audit-p3-f5 S7; "integers" exact
 #: int64 elements, MOJOLEARN_VALUE_INTEGERS: audit-p3-f6b SN-INTS)
 CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers"}
@@ -226,6 +266,10 @@ def member_schema():
     return module
 
 
+#: the schema estimators by name, set once per load (`load_functions`)
+_ESTIMATORS = {}
+
+
 # ---- loading (called by tools/ops/gen_member_schema.py `load_all`, with that module's names as `gen`)
 
 
@@ -234,6 +278,9 @@ def load_functions(gen, estimators, abi):
     function dict gains "_module", "_path" (the public path: "metrics.r2_score", a top-level function its bare name),
     "_file", "_conds", "_request" (the request facts), "_manifest" (its manifest entry)."""
     out = []
+    # lane wire-gen: the estimators by name (a state output's kind_name, an estimator case's make)
+    _ESTIMATORS.clear()
+    _ESTIMATORS.update({e["name"]: e for e in estimators if isinstance(e, dict) and isinstance(e.get("name"), str)})
     if not FUNCTION_DIR.exists():
         return out
     paths = {}
@@ -284,8 +331,8 @@ def check_function(gen, f):
         if key not in f:
             gen.problem(where, "no %r" % key)
             return False
-    if not isinstance(f["name"], str) or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", f["name"]):
-        gen.problem(where, "name is the public name")
+    if not isinstance(f["name"], str) or not FUNCTION_NAME_RE.match(f["name"]):
+        gen.problem(where, "name is the public name (an identifier, or \"Class.method\" for a class's static method)")
         return False
     python = f["python"]
     if not isinstance(python, str) or not (PYTHON_FILE_RE.match(python) or PUBLIC_PATH_RE.match(python)):
@@ -308,6 +355,16 @@ def check_function(gen, f):
     if "result_object" in f and not isinstance(f["result_object"], bool):
         gen.problem(where, "result_object is true / false (a Python result object: every visible output kept in the "
                            "RESULT)")
+    if "result_class" in f:
+        check_result_class(gen, f, f["result_class"], where + " result_class")
+    if "python_required" in f:
+        # lack-b W3: the names (params or arrays of the function) Python's signature requires where the C form gives a
+        # default; the template takes them with no default and passes the value as given (manifest only)
+        known = [p.get("name") for p in f["params"] if isinstance(p, dict)] + \
+                [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
+        pr = f["python_required"]
+        if not isinstance(pr, list) or not pr or not all(x in known for x in pr) or len(set(pr)) != len(pr):
+            gen.problem(where, "python_required lists params or arrays of the function, each once")
     if "entry_result" in f and f["entry_result"] is not True:
         # audit-p3-f3b SN2 (W2-GEN, ONE spelling: F3a's {"address": k} form is converted): the entry mints the RESULT
         gen.problem(where, "entry_result takes true (the entry mints the RESULT and returns its handle as the result "
@@ -360,6 +417,14 @@ def check_function(gen, f):
             target = next((o for o in f["outputs"] if isinstance(o, dict) and o.get("name") == p["dst_of"]), None)
             if target is None or target.get("kind") != "array":
                 gen.problem(w, "dst_of names an array output of %s (the caller's array is that output's dst)" % f["name"])
+        if "json_text" in p:
+            # misc-b W4 (lane wire-gen): an "ignored" text param the adapter json-encodes from the language's dict /
+            # list / bool ONCE at the call (the core reads the JSON text: check's data, fit_params, recipe's parameters)
+            if p["json_text"] is not True or p.get("type") != "ignored":
+                gen.problem(w, "json_text takes true, on an \"ignored\" param (the adapter lends its value's JSON text)")
+            elif not any(isinstance(t, dict) and t.get("param") == name
+                         for t in (f.get("texts") or []) for name in [p.get("name")]):
+                gen.problem(w, "a json_text param is lent as a TEXT: give it a \"texts\" entry")
     check_fixed(gen, f, where, req)
     check_dim_params(gen, f, where, req)
     check_texts_lent(gen, f, where, req)
@@ -740,8 +805,10 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "max_items is a count at least min_items")
         if "min_text" in a:
             gen.check_text(a["min_text"], w + " min_text", as_estimator(f), SURFACE_PLACEHOLDERS)
-        if a.get("inplace") or "rank_pack" in a or "extents_pack" in a:
-            gen.problem(w, "a list's items are not written in place and carry their own rank in the table")
+        if "rank_pack" in a or "extents_pack" in a:
+            gen.problem(w, "a list's items carry their own rank in the table (no rank_pack / extents_pack)")
+        # (nn2b W7, lane wire-gen: a list whose items are never cast may be written in place, item by item: the entry
+        # writes the caller's own buffers, clip_grad_norm_'s grads; "cast" is refused with inplace above)
     if "default_python" in a and (not isinstance(a["default_python"], str) or not a.get("optional")):
         gen.problem(w, "default_python is the Python default's text, on an optional array")
     if "none_positional" in a and (a["none_positional"] is not True or not a.get("optional")):
@@ -802,8 +869,30 @@ def check_output(gen, f, o, w, req, outs):
     if not isinstance(o.get("name"), str) or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", o["name"]):
         gen.problem(w, "name is an identifier (the Python return / field name)")
     kind = o.get("kind")
-    if kind not in gen.OUTPUT_KINDS:
-        gen.problem(w, "kind %r (%s)" % (kind, " | ".join(gen.OUTPUT_KINDS)))
+    if kind not in FUNCTION_OUTPUT_KINDS:
+        gen.problem(w, "kind %r (%s)" % (kind, " | ".join(FUNCTION_OUTPUT_KINDS)))
+        return
+    if kind == "state" or set(o) & STATE_OUTPUT_KEYS:
+        # nn2b W9 / D3 (lane wire-gen; WIRE_WAVE1_CONTRACT.md G3): a NEW state of this library the caller owns
+        # (mojolearn_member_free), minted by the entry: a field of the RESULT the entry mints, int64 [family, handle]
+        if kind != "state" or set(o) & STATE_OUTPUT_KEYS != STATE_OUTPUT_KEYS:
+            gen.problem(w, "a state output is {\"kind\": \"state\", \"family\": <MEMBER_FAMILY_ suffix>, \"kind_name\": "
+                           "<its class>, \"dtype\": \"I64\", \"entry\": true}")
+            return
+        try:
+            gen.family_of(o["family"])
+        except gen.SchemaError as err:
+            gen.problem(w, str(err))
+        made = _ESTIMATORS.get(o["kind_name"])
+        if made is None or made.get("_family_name") != o["family"]:
+            gen.problem(w, "kind_name %r is no schema estimator of family %s" % (o["kind_name"], o["family"]))
+        if o.get("dtype") != "I64" or o.get("entry") is not True or "shape" in o:
+            gen.problem(w, "a state output is dtype I64, \"entry\": true (a field [family, handle] of the RESULT the "
+                           "entry mints) and has no shape")
+        for key in ("pack", "result", "capacity", "bound", "count", "count_minus", "elements", "text", "list",
+                    "sparse", "per_item", "shape_of", "when"):
+            if key in o:
+                gen.problem(w, "a state output has no %s" % key)
         return
     dtype = o.get("dtype")
     if dtype not in OUTPUT_DTYPES or (kind == "scalar" and dtype not in MEMBER_DTYPES) \
@@ -1061,6 +1150,17 @@ def check_texts_lent(gen, f, where, req):
         p = names.get(t["param"])
         if p is None:
             gen.problem(w, "param %r is not a param of the function" % (t["param"],))
+        elif p.get("json_text") or estimator_text(p):
+            # lane wire-gen: a json_text param lends its value's JSON text (misc-b W4); an estimator param whose TEXT
+            # kind text is "" takes a TEXT (lm1 G7: a path, or a record's JSON) lent here
+            if estimator_text(p) == "texts":
+                # lm1 G7: a pair (Python's (encoder_json, vocab_bpe) tuple) is a TEXTS value of two items lent as two
+                # texts: this entry's (address a, length int k) and (address a + 1, length int k + 1)
+                if "count" in t or "length" not in t:
+                    gen.problem(w, "an estimator param's text pair is lent as (address, length) and the next two words")
+                elif gen._is_int(t[at]) and isinstance(t["length"], dict) and gen._is_int(t["length"].get(ik)):
+                    req.take(at, t[at] + 1, "text %s second item" % t["param"])
+                    req.take(ik, t["length"][ik] + 1, "text %s second item length" % t["param"])
         elif "str" not in set(str(p.get("value", "")).split("|")) and not (
                 "count" in t and set(str(p.get("value", "")).split("|")) & {"list", "tuple"}):
             # (lane GENFIX: a lent TEXTS value, "count" given, is a list of str: a list / tuple param's too)
@@ -1072,6 +1172,18 @@ def check_texts_lent(gen, f, where, req):
             req.take(at, t[at], "text %s" % t["param"])
         if "length" in t:
             int_target(gen, t["length"], w, req, "text %s length" % t["param"])
+
+
+def estimator_text(p):
+    """lm1 G7 (lane wire-gen): None, or the text form an "estimator" param also takes: "text" when its TEXT kind text
+    (kind_texts[3]) is "" (a path, or a record's JSON: the core reads it; lm_corpus' vocab / model / vocabulary), "texts"
+    when it also takes a tuple (Python's (encoder_json, vocab_bpe) pair: a TEXTS value of two items)."""
+    if not isinstance(p, dict) or p.get("type") != "estimator":
+        return None
+    texts = p.get("kind_texts")
+    if not isinstance(texts, list) or len(texts) < 4 or texts[3] != "":
+        return None
+    return "texts" if "tuple" in set(str(p.get("value", "")).split("|")) else "text"
 
 
 def check_aux_counts(gen, f, where, req):
@@ -1185,6 +1297,136 @@ def check_signature_names(gen, f, where):
         gen.problem(where, "signature %s names other values than the arrays and params" % sig)
 
 
+IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _split_refs(gen, values, w, names):
+    """(plain case values, [(key, ref)]) of a verify form's values: a {"key", "ref"} names a call's "as" or
+    "make:<k>"; anything else is a case value."""
+    plain, refs = [], []
+    if not isinstance(values, list):
+        gen.problem(w, "values is a list")
+        return plain, refs
+    for v in values:
+        if isinstance(v, dict) and "ref" in v:
+            if set(v) != {"key", "ref"} or not isinstance(v.get("key"), str) or v.get("ref") not in names:
+                gen.problem(w, "a reference is {\"key\", \"ref\": an earlier call's \"as\" or \"make:<k>\"}")
+            else:
+                refs.append((v["key"], v["ref"]))
+        else:
+            plain.append(v)
+    check_case_values(gen, plain, w)
+    return plain, refs
+
+
+def check_verify_form(gen, f, v, w):
+    """A function's `conformance.verify` (nn1 W9, misc-a W-VERIFY-1; lane wire-gen): states made by name, calls on
+    them (a call's output named by "as": a tensor id, a state, a RESULT), then the function's call whose values may
+    reference them; its digest the RESULT's or a made state's. Stored as given in function_conformance.json, read by
+    tools/ops/gen_verify_table.py."""
+    if not isinstance(v, dict) or not gen._keys(v, VERIFY_FN_KEYS, w):
+        if not isinstance(v, dict):
+            gen.problem(w, "verify is {\"makes\", \"calls\", \"values\", \"arrays\", \"digest\"}")
+        return
+    names = set()
+    makes = v.get("makes", [])
+    if not isinstance(makes, list):
+        gen.problem(w, "makes is a list")
+        makes = []
+    for k, mk in enumerate(makes):
+        wm = "%s makes[%d]" % (w, k)
+        if not isinstance(mk, dict) or not gen._keys(mk, VERIFY_FN_MAKE_KEYS, wm) \
+                or mk.get("estimator") not in _ESTIMATORS or not isinstance(mk.get("construct", {}), dict):
+            gen.problem(wm, "a make is {\"estimator\": a schema estimator, \"construct\": {param: value}}")
+            continue
+        names.add("make:%d" % k)
+    for k, call in enumerate(v.get("calls", []) if isinstance(v.get("calls", []), list) else []):
+        wc = "%s calls[%d]" % (w, k)
+        if not isinstance(call, dict) or not gen._keys(call, VERIFY_FN_CALL_KEYS, wc) \
+                or not gen._is_int(call.get("on")) or not 0 <= call["on"] < len(makes) \
+                or not isinstance(call.get("method"), str):
+            gen.problem(wc, "a call is {\"on\": a make's index, \"method\", \"values\", \"arrays\", \"as\"}")
+            continue
+        est = _ESTIMATORS.get(makes[call["on"]].get("estimator"), {})
+        if call["method"] not in [m.get("name") for m in est.get("methods", []) if isinstance(m, dict)]:
+            gen.problem(wc, "method %r is no method of %s" % (call["method"], est.get("name")))
+        _split_refs(gen, call.get("values", []), wc, names)
+        check_case_arrays(gen, call.get("arrays", []), wc)
+        if "as" in call:
+            if not isinstance(call["as"], str) or not IDENT_RE.match(call["as"]) or call["as"] in names:
+                gen.problem(wc, "as is a new identifier naming the call's output")
+            else:
+                names.add(call["as"])
+    plain, refs = _split_refs(gen, v.get("values", []), w, names)
+    params = {p.get("name") for p in f["params"] if isinstance(p, dict)}
+    for key, _ref in refs:
+        if key not in params:
+            gen.problem(w, "the reference's key %r is no param of %s" % (key, f.get("name")))
+    check_case_arrays(gen, v.get("arrays", []), w)
+    digest = v.get("digest", "result")
+    if digest != "result" and digest not in {n for n in names if n.startswith("make:")}:
+        gen.problem(w, "digest is \"result\" or \"make:<k>\"")
+    if v.get("column", "any") not in CASE_COLUMNS:
+        gen.problem(w, "column is %s" % " / ".join(CASE_COLUMNS))
+
+
+def check_result_class(gen, f, rc, w):
+    """lane wire-gen (WIRE_WAVE1_CONTRACT.md G0: ONE form, misc-b's string spelling respelled): {"name": the Python class
+    of the RESULT (an identifier), "python": its defining file, "doc", "fields": the RESULT fields it carries (a list of
+    output names, or {attribute: output} when Python's names differ), "parts": [{"attribute", "class", "doc", "fields"}]
+    (a nested object of named fields: osqp's results.info), "note"}. The function keeps every visible output in the
+    RESULT (result_object or entry_result)."""
+    if not isinstance(rc, dict) or not gen._keys(rc, RESULT_CLASS_KEYS, w):
+        if not isinstance(rc, dict):
+            gen.problem(w, "result_class is {\"name\": <Python class>, \"python\", \"doc\", \"fields\", \"parts\"}")
+        return
+    if not isinstance(rc.get("name"), str) or not IDENT_RE.match(rc["name"]):
+        gen.problem(w, "name is the Python class's name (an identifier)")
+    if "python" in rc and (not isinstance(rc["python"], str) or not PYTHON_FILE_RE.match(rc["python"])):
+        gen.problem(w, "python is the defining file (\"bindings/mojolearn/<path>.py\")")
+    for key in ("doc", "note"):
+        if key in rc and not isinstance(rc[key], str):
+            gen.problem(w, "%s is text" % key)
+    if not (f.get("result_object") or f.get("entry_result")):
+        gen.problem(w, "a result_class names the class of the RESULT: give result_object or entry_result")
+    outs = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+
+    def fields_ok(fields):
+        if isinstance(fields, list):
+            return all(isinstance(x, str) for x in fields)
+        if isinstance(fields, dict):
+            return all(isinstance(k, str) and IDENT_RE.match(k) and isinstance(v, str) for k, v in fields.items())
+        return False
+
+    def fields_outputs(fields):
+        return list(fields.values()) if isinstance(fields, dict) else list(fields)
+
+    if "fields" in rc:
+        if not fields_ok(rc["fields"]):
+            gen.problem(w, "fields is a list of RESULT field names, or {attribute: field}")
+        else:
+            for x in fields_outputs(rc["fields"]):
+                if x not in outs:
+                    gen.problem(w, "field %r is no visible output of %s" % (x, f.get("name")))
+    for k, part in enumerate(rc.get("parts") or []):
+        wp = "%s parts[%d]" % (w, k)
+        if not isinstance(part, dict) or not gen._keys(part, RESULT_PART_KEYS, wp):
+            if not isinstance(part, dict):
+                gen.problem(wp, "a part is {\"attribute\", \"class\", \"doc\", \"fields\"}")
+            continue
+        if not isinstance(part.get("attribute"), str) or not IDENT_RE.match(part["attribute"]) \
+                or not isinstance(part.get("class"), str) or not IDENT_RE.match(part["class"]):
+            gen.problem(wp, "attribute and class are identifiers")
+        if not fields_ok(part.get("fields")):
+            gen.problem(wp, "fields is a list of RESULT field names, or {attribute: field}")
+        else:
+            for x in fields_outputs(part["fields"]):
+                if x not in outs:
+                    gen.problem(wp, "field %r is no visible output of %s" % (x, f.get("name")))
+    if "parts" in rc and not isinstance(rc["parts"], list):
+        gen.problem(w, "parts is a list")
+
+
 def check_conformance(gen, f, where):
     c = f["conformance"]
     w = where + " conformance"
@@ -1193,6 +1435,10 @@ def check_conformance(gen, f, where):
     if "verify_none" in c and (not isinstance(c["verify_none"], str) or not c["verify_none"].strip()
                                or "\n" in c["verify_none"] or not c["verify_none"].endswith(".")):
         gen.problem(w, "verify_none is the one sentence (ending with a period) why the core verify has no lane for it")
+    if "verify" in c:
+        if "verify_none" in c:
+            gen.problem(w, "verify and verify_none: one of them")
+        check_verify_form(gen, f, c["verify"], w + " verify")
     if "refusal" in c:
         r = c["refusal"]
         if gen._keys(r, REFUSAL_KEYS, w + " refusal"):
@@ -1252,9 +1498,17 @@ def manifest_function(gen, f):
             keyword_only = True
             continue
         if name in by_name:
-            params.append(gen.manifest_param(by_name[name], keyword_only))
+            entry = gen.manifest_param(by_name[name], keyword_only)
+            form = estimator_text(by_name[name])
+            if form is not None and any(isinstance(t, dict) and t.get("param") == name for t in f.get("texts") or []):
+                # lm1 G7 (lane wire-gen): an estimator param that also takes a TEXT (a path, a record's JSON) or a
+                # TEXTS pair: the adapter passes the language's str / (str, str) as that value
+                entry["text_forms"] = ["text"] if form == "text" else ["text", "texts"]
+            if by_name[name].get("json_text"):
+                entry["json_text"] = True  # misc-b W4: the adapter lends json.dumps(value) (once, at the call)
+            params.append(entry)
         signature.append({"name": name, "array": name in arrays, "keyword_only": keyword_only})
-    return {"name": f["name"], "module": f["_module"], "path": f["_path"], "doc": f["doc"],
+    out = {"name": f["name"], "module": f["_module"], "path": f["_path"], "doc": f["doc"],
             "devices": list(f["devices"]), "modes": list(f["modes"]), "c_pending": f.get("c_pending"),
             "signature": signature, "params": params,
             "arrays": [manifest_array(a) for a in f["arrays"]],
@@ -1263,6 +1517,15 @@ def manifest_function(gen, f):
             # W2-GEN (audit-p3-f3b SN2): every visible output is a field of the RESULT the entry mints
             "entry_result": bool(f.get("entry_result")),
             "fixture": f.get("fixture")}
+    # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2 "Function entry"): the Python class of the RESULT (its note left out),
+    # the names Python requires, and a class's static method ("Class.method": the class it is laid out on)
+    if "result_class" in f:
+        out["result_class"] = {k: v for k, v in f["result_class"].items() if k != "note"}
+    if "python_required" in f:
+        out["python_required"] = list(f["python_required"])
+    if "." in f["name"]:
+        out["method_of"] = f["name"].split(".")[0]
+    return out
 
 
 def manifest_output(f, o):
@@ -1278,6 +1541,10 @@ def manifest_output(f, o):
     for key in ("per_item", "count_axis", "shape_of"):
         if key in o:
             out[key] = o[key]
+    if o["kind"] == "state":
+        # lane wire-gen (D3): the new state's family and class (the adapter wraps the handle as that class's object)
+        out["family"] = o["family"]
+        out["kind_name"] = o["kind_name"]
     return out
 
 
@@ -1317,6 +1584,8 @@ def manifest_array(a):
 def output_rank(o):
     if o["kind"] == "scalar":
         return 0
+    if o["kind"] == "state":
+        return 1  # lane wire-gen (D3): the field [family, handle], two int64 words
     if o.get("shape") is None:
         # (W2-GEN: an entry output with no shape, or a shape_of output: its rank is the call's)
         # (and a per_item output's: its item's rank)
@@ -1526,7 +1795,7 @@ def layout_lines(gen, i, f, abi, texts):
         dims_o = shape_dims(o["shape"]) if o.get("shape") is not None else None
         rank_o = output_rank(o)
         out.append("    var %s = FunctionOutputSpec(String(%s), %d, %d, %s, %d)" % (
-            v, gen.mojo_str(o["name"]), gen.OUTPUT_KINDS[o["kind"]], output_code(gen, abi, o["dtype"]),
+            v, gen.mojo_str(o["name"]), FUNCTION_OUTPUT_KINDS[o["kind"]], output_code(gen, abi, o["dtype"]),
             # (W2-GEN: a rank the call decides, an entry field's "[...]" or a shape_of output: FUNCTION_RANK_ANY)
             "FUNCTION_RANK_ANY" if rank_o == "any" else str(rank_o),
             next(iter(o["pack"].values())) if "pack" in o else -1))
@@ -1534,6 +1803,11 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.from_result = True" % v)
         if o.get("entry"):
             out.append("    %s.by_entry = True" % v)  # audit-p3-f3b SN2 (FunctionOutputSpec.by_entry)
+        if o["kind"] == "state":
+            # nn2b W9 / D3 (lane wire-gen; FunctionOutputSpec.state_family / state_kind, WIRE_WAVE1_CONTRACT.md G3):
+            # the family and kind of the state the entry mints (the C library checks the minted handle against them)
+            out.append("    %s.state_family = %d" % (v, gen.family_of(o["family"])))
+            out.append("    %s.state_kind = %d" % (v, _ESTIMATORS[o["kind_name"]]["kind"]))
         if "capacity" in o:
             out.append("    %s.capacity_slot = %d" % (v, next(iter(o["capacity"].values()))))
         if dims_o is not None and dims_o[0] != RANK_ANY:
@@ -1608,9 +1882,17 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.takes_estimator = True")
     at = "word" if req["layout"] == "words" else "address"
     ik = "word" if req["layout"] == "words" else "int"
+    params_by_name = {p["name"]: p for p in f["params"]}
     for k, t in enumerate(f.get("texts", [])):
         # the F0 audit: a TEXT param lent by address (core/function_call.mojo FunctionTextSpec(param, slot, length))
-        if "count" in t:
+        if estimator_text(params_by_name.get(t["param"])) == "texts":
+            # lm1 G7 (lane wire-gen; FunctionTextSpec.pair, WIRE_WAVE1_CONTRACT.md G3): an estimator param's TEXTS
+            # value of two items, lent as (slot, length) and (slot + 1, length + 1)
+            out.append("    var t%d = FunctionTextSpec(String(%s), %d, %d)" % (
+                k, gen.mojo_str(t["param"]), t[at], t["length"][ik]))
+            out.append("    t%d.pair = True" % k)
+            out.append("    lay.texts.append(t%d^)" % k)
+        elif "count" in t:
             # audit-p3-f2b SN5 (FunctionTextSpec.count_slot): the item count of a TEXTS value
             out.append("    var t%d = FunctionTextSpec(String(%s), %d, %d)" % (
                 k, gen.mojo_str(t["param"]), t[at], t["length"][ik] if "length" in t else -1))
@@ -1757,7 +2039,7 @@ def c_text(gen, functions, digest):
 # ---- THE GENERIC CASES (capi/tests/function_conformance.json; spec 4.5)
 
 
-def conformance_entry(gen, f, cases=()):
+def conformance_entry(gen, f, cases=(), estimator_cases=()):
     """One function's generic case: its CASES INLINE (lane P3-W1B: the lanes' cases of this function, each with its
     values, its arrays AS DATA, its expectations and its refusal, so a runner in any language replays them from this
     file alone; `source` says where each expectation comes from, for a person, never a file a runner opens), or
@@ -1770,12 +2052,20 @@ def conformance_entry(gen, f, cases=()):
     # lane VERIFY-COVER: why the core verify has no lane for it, in one sentence (tools/ops/gen_verify_table.py)
     if (f.get("conformance") or {}).get("verify_none"):
         entry["verify_none"] = f["conformance"]["verify_none"]
+    if (f.get("conformance") or {}).get("verify"):
+        # lane wire-gen (nn1 W9, misc-a W-VERIFY-1): the function's own verify lane (tools/ops/gen_verify_table.py)
+        entry["verify"] = f["conformance"]["verify"]
     if "c_pending" in f:
         entry["skip"] = "c_pending"
         return entry
     entry["source"] = f.get("fixture")
     entry["cases"] = [inline_case(c) for c in cases]
-    entry["owes_case"] = len(entry["cases"]) == 0
+    if estimator_cases:
+        # p1a W3 (lane wire-gen; WIRE_WAVE1_CONTRACT.md G3): the cases that MAKE an estimator state first, resolved
+        # (arrays as data), replayed by capi/tests/function_smoke.c from function_conformance.h
+        # MOJOLEARN_FUNCTION_ESTIMATOR_CASES and by tools/ops/gen_verify_table.py as the function's lane
+        entry["estimator_cases"] = list(estimator_cases)
+    entry["owes_case"] = len(entry["cases"]) == 0 and not estimator_cases
     given = (f.get("conformance") or {}).get("refusal")
     if given is not None:
         entry["refusal"] = dict(given)
@@ -1798,20 +2088,27 @@ def conformance_entry(gen, f, cases=()):
 def inline_case(c):
     """A lane's case as data (lane P3-W1B): its values, its arrays with their elements, its expectations and refusal,
     and `source` (where the expectations come from: an oracle fixture or a source file:line, for a person)."""
-    return {"source": c["fixture"], "values": c.get("values", []), "arrays": c.get("arrays", []),
-            "expect": c.get("expect", []), "refusal": c.get("refusal")}
+    out = {"source": c["fixture"], "values": c.get("values", []), "arrays": c.get("arrays", []),
+           "expect": c.get("expect", []), "refusal": c.get("refusal")}
+    if c.get("column", "any") != "any":
+        out["column"] = c["column"]  # p1a W4 (lane wire-gen): replayed by a GPU library only
+    return out
 
 
-def conformance_text(gen, functions, digest, cases=()):
+def conformance_text(gen, functions, digest, cases=(), estimator_cases=()):
     """capi/tests/function_conformance.json: one entry per function, each with its lanes' cases inline (`cases`: the
-    [(file, case)] of `load_cases`, bounded by CASE_ELEMENTS_MAX)."""
+    [(file, case)] of `load_cases`, bounded by CASE_ELEMENTS_MAX; `estimator_cases`: `load_estimator_cases`')."""
     by_function = {}
     for _name, c in cases:
         by_function.setdefault(c["function"], []).append(c)
+    by_estimator = {}
+    for _name, c in estimator_cases:
+        by_estimator.setdefault(c["function"], []).append(c)
     out = {"generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and "
                         "capi/tests/function_conformance_<lane>.json; do not edit",
            "schema_hash": digest, "case_elements_max": CASE_ELEMENTS_MAX,
-           "functions": [conformance_entry(gen, f, by_function.get(f["_path"], ())) for f in functions]}
+           "functions": [conformance_entry(gen, f, by_function.get(f["_path"], ()), by_estimator.get(f["_path"], ()))
+                         for f in functions]}
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -1823,7 +2120,11 @@ def load_cases(gen, functions):
     case)] in file order. A case names a function of the schema; its arrays and values are the call's."""
     paths = {f["_path"] for f in functions}
     out = []
-    for path in sorted(CASES_DIR.glob("function_conformance_*.json")):
+    # (lane wire-gen, p1a W4: capi/tests/function_gpu_cases_<lane>.json, the same case form, every case "column":
+    # "gpu": a GPU library replays it, a CPU library skips it, counted)
+    files = [(p, "any") for p in sorted(CASES_DIR.glob("function_conformance_*.json"))] + \
+            [(p, "gpu") for p in sorted(CASES_DIR.glob("function_gpu_cases_*.json"))]
+    for path, column in files:
         doc = gen.parse_json(path)
         where = "capi/tests/" + path.name
         if doc is None or not gen._keys(doc, CASE_FILE_KEYS, where):
@@ -1833,9 +2134,142 @@ def load_cases(gen, functions):
             continue
         for k, c in enumerate(doc["cases"]):
             w = "%s case %d" % (where, k)
+            if column == "gpu" and isinstance(c, dict):
+                if c.get("column", "gpu") != "gpu":
+                    gen.problem(w, "a case of a function_gpu_cases file is a GPU library's (\"column\": \"gpu\")")
+                c = dict(c, column="gpu")
             if check_case(gen, c, w, paths):
                 out.append((path.name, c))
     return out
+
+
+def load_estimator_cases(gen, functions):
+    """p1a W3 (lane wire-gen): every case of capi/tests/function_estimator_cases_<lane>.json, rule zero applied,
+    resolved: each array given as {"key", "fixture": <a name of the file's "fixtures">} becomes the case array form
+    {key, dtype, rows, cols, data}. [(file, case)] in file order. A case MAKES a state (make: estimator, construct
+    values as conformance.json's), fits it first when it gives "prefit", calls the function with the state as the value
+    of its estimator param, and compares with a SECOND state made the same way running the plain method `same_as`."""
+    by_path = {f["_path"]: f for f in functions}
+    out = []
+    for path in sorted(CASES_DIR.glob("function_estimator_cases_*.json")):
+        doc = gen.parse_json(path)
+        where = "capi/tests/" + path.name
+        if doc is None or not gen._keys(doc, ESTIMATOR_CASE_FILE_KEYS, where):
+            continue
+        fixtures = doc.get("fixtures") or {}
+        if not isinstance(fixtures, dict) or not isinstance(doc.get("cases"), list):
+            gen.problem(where, "fixtures is {name: {dtype, rows, cols, data}} and cases a list")
+            continue
+        named = {}
+        for name, a in fixtures.items():
+            fa = dict(a, key=name) if isinstance(a, dict) else a
+            if check_case_arrays(gen, [fa], "%s fixture %s" % (where, name)):
+                named[name] = fa
+        for k, c in enumerate(doc["cases"]):
+            w = "%s case %d" % (where, k)
+            resolved = check_estimator_case(gen, c, w, by_path, named)
+            if resolved is not None:
+                out.append((path.name, resolved))
+    return out
+
+
+def _resolve_arrays(gen, arrays, w, named):
+    """[{key, fixture}] -> the case array form (None on a problem)."""
+    if not isinstance(arrays, list):
+        gen.problem(w, "arrays is a list of {\"key\", \"fixture\"}")
+        return None
+    out = []
+    for a in arrays:
+        if not isinstance(a, dict) or set(a) != {"key", "fixture"} or a.get("fixture") not in named \
+                or not isinstance(a.get("key"), str):
+            gen.problem(w, "an array is {\"key\": <the call's key>, \"fixture\": <a name of the file's fixtures>}")
+            return None
+        out.append(dict(named[a["fixture"]], key=a["key"]))
+    return out
+
+
+def check_estimator_case(gen, c, w, by_path, named):
+    """One estimator case (p1a W3), checked and resolved (None on a problem)."""
+    if not isinstance(c, dict) or not gen._keys(c, ESTIMATOR_CASE_KEYS, w):
+        return None
+    f = by_path.get(c.get("function"))
+    if f is None:
+        gen.problem(w, "function %r is not a public path of the function schema" % (c.get("function"),))
+        return None
+    est_params = [p["name"] for p in f["params"] if isinstance(p, dict) and p.get("type") == "estimator"]
+    if not f.get("takes_estimator") or len(est_params) != 1:
+        gen.problem(w, "an estimator case's function takes ONE estimator param (it receives the made state)")
+        return None
+    if not isinstance(c.get("fixture"), str) or not c["fixture"]:
+        gen.problem(w, "fixture names where the expectation comes from (the source file:line)")
+    column = c.get("column", "any")
+    if column not in CASE_COLUMNS:
+        gen.problem(w, "column is %s" % " / ".join(CASE_COLUMNS))
+        return None
+    make = c.get("make")
+    if not isinstance(make, dict) or not gen._keys(make, ESTIMATOR_MAKE_KEYS, w + " make"):
+        if not isinstance(make, dict):
+            gen.problem(w, "make is {\"estimator\": <a schema estimator>, \"construct\": [values]}")
+        return None
+    est = _ESTIMATORS.get(make.get("estimator"))
+    if est is None or "c_pending" in est:
+        gen.problem(w, "make.estimator %r is no served schema estimator" % (make.get("estimator"),))
+        return None
+    pnames = [p.get("name") for p in est.get("params", []) if isinstance(p, dict)]
+    construct = make.get("construct", [])
+    if not isinstance(construct, list):
+        gen.problem(w, "make.construct is a list")
+        return None
+    for v in construct:
+        if not isinstance(v, dict) or not gen._keys(v, ESTIMATOR_CONSTRUCT_KEYS, w + " construct") \
+                or v.get("param") not in pnames or v.get("kind") not in gen.CONSTRUCT_KINDS \
+                or (v.get("kind") == "array" and not gen._is_int(v.get("cols"))):
+            gen.problem(w, "a construct value is {param: a param of %s, kind (%s), value, cols (an array's)}" % (
+                make.get("estimator"), " / ".join(gen.CONSTRUCT_KINDS)))
+            return None
+    values = c.get("values", [])
+    if not check_case_values(gen, values, w):
+        return None
+    if any(v.get("key") == est_params[0] for v in values):
+        gen.problem(w, "the value %r is the made state (the case gives no value of that key)" % est_params[0])
+    arrays = _resolve_arrays(gen, c.get("arrays", []), w, named)
+    prefit = None
+    if "prefit" in c:
+        if not isinstance(c["prefit"], dict) or set(c["prefit"]) != {"arrays"}:
+            gen.problem(w, "prefit is {\"arrays\": [{key, fixture}]} (the plain fit the state gets first)")
+            return None
+        prefit = _resolve_arrays(gen, c["prefit"]["arrays"], w + " prefit", named)
+        if prefit is None:
+            return None
+    same = c.get("same_as")
+    if not isinstance(same, dict) or not gen._keys(same, ESTIMATOR_SAME_KEYS, w + " same_as"):
+        if not isinstance(same, dict):
+            gen.problem(w, "same_as is {\"method\", \"arrays\", \"keywords\", \"outputs\"}")
+        return None
+    methods = [m.get("name") for m in est.get("methods", []) if isinstance(m, dict)]
+    if same.get("method") not in methods:
+        gen.problem(w, "same_as.method %r is no method of %s" % (same.get("method"), make["estimator"]))
+        return None
+    same_arrays = _resolve_arrays(gen, same.get("arrays", []), w + " same_as", named)
+    keywords = same.get("keywords", [])
+    if not check_case_values(gen, keywords, w + " same_as keywords"):
+        return None
+    outs = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+    pairs = same.get("outputs", {})
+    if not isinstance(pairs, dict) or not all(k in outs and v in methods for k, v in pairs.items()):
+        gen.problem(w, "same_as.outputs is {<an output of %s>: <the method of %s whose output it equals>}" % (
+            f["name"], make["estimator"]))
+        return None
+    if arrays is None or same_arrays is None:
+        return None
+    return {"function": f["_path"], "source": c["fixture"], "column": column, "estimator_key": est_params[0],
+            "make": {"estimator": make["estimator"], "construct": list(construct)},
+            "prefit": prefit, "values": list(values), "arrays": arrays,
+            "same_as": {"method": same["method"], "arrays": same_arrays, "keywords": list(keywords),
+                        "outputs": dict(pairs)},
+            # a fit function's state is compared by its digest (mojolearn_member_digest); a prediction's outputs
+            # bit for bit with the plain method's
+            "compare": "digest" if same["method"] in ("fit", "partial_fit") else "outputs"}
 
 
 def check_case(gen, c, w, paths):
@@ -1847,7 +2281,23 @@ def check_case(gen, c, w, paths):
         ok = False
     if not isinstance(c.get("fixture"), str) or not c["fixture"]:
         gen.problem(w, "fixture names where the expectations come from (an oracle fixture, or the source file:line)")
-    for v in c.get("values", []):
+    if c.get("column", "any") not in CASE_COLUMNS:
+        # p1a W4 (lane wire-gen): "gpu" a case a GPU library replays (a CPU library skips it, counted)
+        gen.problem(w, "column is %s" % " / ".join(CASE_COLUMNS))
+        ok = False
+    ok = check_case_values(gen, c.get("values", []), w) and ok
+    ok = check_case_arrays(gen, c.get("arrays", []), w) and ok
+    return check_case_tail(gen, c, w) and ok
+
+
+def check_case_values(gen, values, w):
+    """A case's values (and an estimator case's make / call values): {key, kind, number | integer | text | tuple |
+    texts | integers}."""
+    ok = True
+    if not isinstance(values, list):
+        gen.problem(w, "values is a list")
+        return False
+    for v in values:
         if not gen._keys(v, CASE_VALUE_KEYS, w + " value") or v.get("kind") not in CASE_KINDS \
                 or not isinstance(v.get("key"), str):
             gen.problem(w, "a value is {key, kind (%s), number | integer | text | tuple | texts | integers}"
@@ -1867,7 +2317,16 @@ def check_case(gen, c, w, paths):
             # W2-GEN (audit-p3-f6b SN-INTS): MOJOLEARN_VALUE_INTEGERS
             gen.problem(w, "an integers value gives its integers (a list of ints)")
             ok = False
-    for a in c.get("arrays", []):
+    return ok
+
+
+def check_case_arrays(gen, arrays, w):
+    """A case's arrays as data: {key, dtype, rows, cols, data, shape}."""
+    ok = True
+    if not isinstance(arrays, list):
+        gen.problem(w, "arrays is a list")
+        return False
+    for a in arrays:
         if not gen._keys(a, CASE_ARRAY_KEYS, w + " array") or a.get("dtype") not in CASE_C_TYPES \
                 or not gen._is_int(a.get("rows")) or not gen._is_int(a.get("cols", 0)) \
                 or not isinstance(a.get("data"), list) or not isinstance(a.get("key"), str):
@@ -1901,6 +2360,12 @@ def check_case(gen, c, w, paths):
         elif a["dtype"] in ("I32", "I64", "U8", "U32", "I8", "BF16") and not all(gen._is_int(x) for x in a["data"]):
             gen.problem(w, "array %s's data are integers (dtype %s)" % (a["key"], a["dtype"]))
             ok = False
+    return ok
+
+
+def check_case_tail(gen, c, w):
+    """A case's size bound, expectations and refusal."""
+    ok = True
     elements = sum(len(a.get("data") or []) for a in c.get("arrays", []) if isinstance(a, dict))
     elements += sum(len(x.get("values") or []) for x in c.get("expect", []) if isinstance(x, dict))
     if elements > CASE_ELEMENTS_MAX:
@@ -1958,9 +2423,10 @@ def _array_data(a):
     return _text_bytes(a["data"]) if a["dtype"] == "TEXT" else a["data"]
 
 
-def cases_c_text(gen, cases, digest):
-    """capi/tests/function_conformance.h: the lanes' cases as MOJOLEARN_FUNCTION_CASES (the struct is
-    capi/tests/function_smoke.c's, defined before this header; this header defines no type)."""
+def cases_c_text(gen, cases, digest, estimator_cases=()):
+    """capi/tests/function_conformance.h: the lanes' cases as MOJOLEARN_FUNCTION_CASES and (lane wire-gen, p1a W3) the
+    estimator cases as MOJOLEARN_FUNCTION_ESTIMATOR_CASES (the structs are capi/tests/function_smoke.c's, defined
+    before this header; this header defines no type)."""
     cs = gen.c_string
     out = ["/* SPDX-License-Identifier: Apache-2.0",
            " * GENERATED by tools/ops/gen_function_schema.py from capi/tests/function_conformance_<lane>.json; do not",
@@ -1973,6 +2439,25 @@ def cases_c_text(gen, cases, digest):
         p = "MOJOLEARN_FC%d" % i
         values, arrays, expect = c.get("values", []), c.get("arrays", []), c.get("expect", [])
         fields = [cs(c["function"]), cs(c["fixture"]), str(len(values))]
+        fields += _c_values(gen, p, values, out)
+        fields.append(str(len(arrays)))
+        fields += _c_arrays(gen, p, arrays, out)
+        fields += _c_case_tail(gen, p, c, arrays, expect, out)
+        rows.append("    {%s}," % ", ".join(fields))
+    out += ["", "static const mojolearn_function_case MOJOLEARN_FUNCTION_CASES[] = {"]
+    out += rows or ["    {0}, /* no case yet: MOJOLEARN_FUNCTION_CASE_COUNT is 0 */"]
+    out += ["};", "#define MOJOLEARN_FUNCTION_CASE_COUNT %d" % len(cases), ""]
+    out += estimator_cases_c_lines(gen, estimator_cases)
+    out += ["", "#endif /* MOJOLEARN_FUNCTION_CONFORMANCE_H */"]
+    return "\n".join(out) + "\n"
+
+
+def _c_values(gen, p, values, out):
+    """A case's named values as the six arrays of function_smoke.c's case (KEYS, KINDS, NUMBERS, INTEGERS, TEXTS,
+    TUPLES), their definitions appended to `out`; six "0" when there is none."""
+    cs = gen.c_string
+    fields = []
+    if True:
         if values:
             tuples, texts_c, counts = [], [], []
             for j, v in enumerate(values):
@@ -2017,7 +2502,15 @@ def cases_c_text(gen, cases, digest):
             fields += ["%s_%s" % (p, k) for k in ("KEYS", "KINDS", "NUMBERS", "INTEGERS", "TEXTS", "TUPLES")]
         else:
             fields += ["0"] * 6
-        fields.append(str(len(arrays)))
+    return fields
+
+
+def _c_arrays(gen, p, arrays, out):
+    """A case's arrays as the five arrays of function_smoke.c's case (AKEYS, ARRAYS, ROWS, COLS, DTYPES), their
+    definitions appended to `out`; five "0" when there is none."""
+    cs = gen.c_string
+    fields = []
+    if True:
         if arrays:
             for j, a in enumerate(arrays):
                 ctype = CASE_C_TYPES[a["dtype"]][0]
@@ -2034,7 +2527,15 @@ def cases_c_text(gen, cases, digest):
             fields += ["%s_%s" % (p, k) for k in ("AKEYS", "ARRAYS", "ROWS", "COLS", "DTYPES")]
         else:
             fields += ["0"] * 5
-        fields.append(str(len(expect)))
+    return fields
+
+
+def _c_case_tail(gen, p, c, arrays, expect, out):
+    """A case's expectations, refusal, array ranks / shapes, expectation texts / dtypes and (lane wire-gen, p1a W4)
+    its column word (0 any, 1 gpu): the struct's fields after the arrays."""
+    cs = gen.c_string
+    fields = [str(len(expect))]
+    if True:
         if expect:
             for j, x in enumerate(expect):
                 out.append("static const double %s_E%d[] = {%s};" % (p, j, ", ".join(
@@ -2078,12 +2579,59 @@ def cases_c_text(gen, cases, digest):
             fields += ["%s_ETEXTS" % p, "%s_EDTYPES" % p]
         else:
             fields += ["0", "0"]
+        # lane wire-gen (p1a W4; WIRE_WAVE1_CONTRACT.md G3: the struct's LAST field `int64_t column`): 1 a case a GPU
+        # library replays and a CPU library skips (counted), 0 every library's
+        fields.append(str(CASE_COLUMNS[c.get("column", "any")]))
+    return fields
+
+
+def estimator_cases_c_lines(gen, cases):
+    """p1a W3 (lane wire-gen; WIRE_WAVE1_CONTRACT.md G3): the estimator cases as MOJOLEARN_FUNCTION_ESTIMATOR_CASES
+    of capi/tests/function_smoke.c's `mojolearn_function_estimator_case` (defined there, before this header), fields in
+    this order: function, source, column (0 any / 1 gpu), estimator (the class made by name), estimator_key (the
+    function's estimator value's key), compare (0 the made state's digest equals the twin's, 1 every listed output
+    equals the twin method's output bit for bit), the construct values (n, KEYS, KINDS, NUMBERS, INTEGERS, TEXTS,
+    TUPLES as conformance.h's construct), the prefit arrays (n, AKEYS, ARRAYS, ROWS, COLS, DTYPES; -1 no prefit), the
+    call's values (n + the six) and arrays (n + the five), the twin's method, its arrays (n + the five), its keywords
+    (n + the six), and the output pairs (n, OUT the function's output names, METHODS the methods whose output each
+    equals; n 0: every output against the twin method's)."""
+    cs = gen.c_string
+    out, rows = [], []
+    for i, (_name, c) in enumerate(cases):
+        p = "MOJOLEARN_FEC%d" % i
+        construct = c["make"]["construct"]
+        fields = [cs(c["function"]), cs(c["source"]), str(CASE_COLUMNS[c["column"]]), cs(c["make"]["estimator"]),
+                  cs(c["estimator_key"]), "0" if c["compare"] == "digest" else "1", str(len(construct))]
+        lines = gen.construct_c_lines(i, construct, prefix="FECC")
+        out += lines
+        fields += (["MOJOLEARN_FECC%d_%s" % (i, k) for k in ("KEYS", "KINDS", "NUMBERS", "INTEGERS", "TEXTS", "TUPLES")]
+                   if construct else ["0"] * 6)
+        prefit = c["prefit"]
+        fields.append(str(len(prefit)) if prefit is not None else "-1")
+        fields += _c_arrays(gen, p + "_P", prefit or [], out)
+        fields.append(str(len(c["values"])))
+        fields += _c_values(gen, p, c["values"], out)
+        fields.append(str(len(c["arrays"])))
+        fields += _c_arrays(gen, p, c["arrays"], out)
+        same = c["same_as"]
+        fields.append(cs(same["method"]))
+        fields.append(str(len(same["arrays"])))
+        fields += _c_arrays(gen, p + "_S", same["arrays"], out)
+        fields.append(str(len(same["keywords"])))
+        fields += _c_values(gen, p + "_K", same["keywords"], out)
+        pairs = sorted(same["outputs"].items())
+        fields.append(str(len(pairs)))
+        if pairs:
+            out += ["static const char *const %s_OUT[] = {%s};" % (p, ", ".join(cs(k) for k, _ in pairs)),
+                    "static const char *const %s_METHODS[] = {%s};" % (p, ", ".join(cs(v) for _, v in pairs))]
+            fields += ["%s_OUT" % p, "%s_METHODS" % p]
+        else:
+            fields += ["0", "0"]
         rows.append("    {%s}," % ", ".join(fields))
-    out += ["", "static const mojolearn_function_case MOJOLEARN_FUNCTION_CASES[] = {"]
-    out += rows or ["    {0}, /* no case yet: MOJOLEARN_FUNCTION_CASE_COUNT is 0 */"]
-    out += ["};", "#define MOJOLEARN_FUNCTION_CASE_COUNT %d" % len(cases), "",
-            "#endif /* MOJOLEARN_FUNCTION_CONFORMANCE_H */"]
-    return "\n".join(out) + "\n"
+    out += ["", "static const mojolearn_function_estimator_case MOJOLEARN_FUNCTION_ESTIMATOR_CASES[] = {"]
+    out += rows or ["    {0}, /* no case yet: MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT is 0 */"]
+    out += ["};", "#define MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT %d" % len(cases)]
+    return out
 
 
 # ---- DEFAULTS CANNOT DRIFT: the Python signatures
@@ -2107,11 +2655,29 @@ def signature_problems(gen, functions):
         if rel not in trees:
             trees[rel] = ast.parse(path.read_text())
         tree = trees[rel]
-        fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn_name), None)
-        if fn is None:
-            problems.append("%s: no module-level def %s in %s" % (f["_path"], fn_name, rel))
-            continue
-        args = fn.args
+        if "." in fn_name:
+            # lane wire-gen (nn1's ops.BatchSource.seal): a class's classmethod / staticmethod; its cls is no argument
+            cls_name, meth = fn_name.split(".")
+            cls = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls_name), None)
+            fn = next((n for n in (cls.body if cls is not None else []) if isinstance(n, ast.FunctionDef)
+                       and n.name == meth), None)
+            if fn is None:
+                problems.append("%s: no method %s in %s" % (f["_path"], fn_name, rel))
+                continue
+            decorators = {d.id for d in fn.decorator_list if isinstance(d, ast.Name)}
+            if "staticmethod" not in decorators and "classmethod" not in decorators:
+                problems.append("%s: %s is no classmethod / staticmethod (a function takes no instance)" % (
+                    f["_path"], fn_name))
+                continue
+            args = copy.deepcopy(fn.args)
+            if "classmethod" in decorators and args.args:
+                args.args = args.args[1:]
+        else:
+            fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn_name), None)
+            if fn is None:
+                problems.append("%s: no module-level def %s in %s" % (f["_path"], fn_name, rel))
+                continue
+            args = fn.args
         if args.vararg is not None or args.kwarg is not None or args.posonlyargs:
             problems.append("%s: the Python def takes *args / **kwargs / positional-only arguments: the schema "
                             "cannot state it" % f["_path"])
@@ -2182,12 +2748,13 @@ def outputs_of(gen, functions, abi, digest):
     """Every generated file's text; the lanes' cases are loaded (rule zero) here (raises SchemaError on a problem)."""
     del gen._PROBLEMS[:]
     cases = load_cases(gen, functions)
+    estimator_cases = load_estimator_cases(gen, functions)  # lane wire-gen (p1a W3)
     if gen._PROBLEMS:
         raise gen.SchemaError("%d rule-zero problems:\n" % len(gen._PROBLEMS) + "\n".join(
             "RULE ZERO " + x for x in gen._PROBLEMS))
     return {MOJO_OUT: mojo_text(gen, functions, abi, digest), C_OUT: c_text(gen, functions, digest),
-            CONFORMANCE_OUT: conformance_text(gen, functions, digest, cases),
-            CASES_OUT: cases_c_text(gen, cases, digest)}
+            CONFORMANCE_OUT: conformance_text(gen, functions, digest, cases, estimator_cases),
+            CASES_OUT: cases_c_text(gen, cases, digest, estimator_cases)}
 
 
 def main():
