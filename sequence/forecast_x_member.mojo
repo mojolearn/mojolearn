@@ -822,36 +822,58 @@ def _hw_fit(slot: _SlotP, call: _CallP) raises:
     slot[].fitted = True
 
 
-def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, mut whole: List[Float32]) raises:
-    """Steps [start, end) of every series, time-major ((end - start) x ts_num): the resident query on a
-    TSA_HAS_RESIDENT route (minted once after a fit, as the door's `_hw_mint`), else the per-call in-sample
-    prediction and / or forecast (the door's `hw_predict_fields`)."""
+def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, target: Int) raises:
+    """Steps [start, end) of every series, time-major ((end - start) x ts_num float32 at `target`, which the
+    caller owns and keeps alive): the resident query on a TSA_HAS_RESIDENT route (minted once after a fit, as the
+    door's `_hw_mint`), else the per-call in-sample prediction and / or forecast (the door's `hw_predict_fields`).
+    (care-series, 2026-12-06: was a `mut whole: List` the callers then copied into dst; the whole-block calls now
+    pass dst itself, and a forecast that starts at n writes straight to `target`, with no scratch and no copy.)"""
     var b = slot[].batch
     var n = slot[].n
     var period = slot[].width
     var steps = end - start
     var seasonal = Int(slot[].words[1])
     var comps = Int(slot[].b1.unsafe_ptr())
-    whole = List[Float32](length=steps * b, fill=0.0)
     if tsa_hw_route_resident(call[].route):
         if slot[].resident == 0:
             slot[].resident = tsa_hw_resident_prepare_run(call[].route, comps, n, b, period)
-        _ = tsa_hw_query_resident_run(call[].route, slot[].resident, Int(whole.unsafe_ptr()), start, end, seasonal)
+        _ = tsa_hw_query_resident_run(call[].route, slot[].resident, target, start, end, seasonal)
         return
-    if start >= n:
+    if start == n:
+        # forecast(h) and predict(n, end): the forecast is exactly the asked steps
+        _ = tsa_hw_forecast_run(call[].route, comps, target, n, b, period, end - n, seasonal)
+        return
+    if start > n:
         var fc = List[Float32](length=(end - n) * b, fill=0.0)
         _ = tsa_hw_forecast_run(call[].route, comps, Int(fc.unsafe_ptr()), n, b, period, end - n, seasonal)
-        _copy(Int(fc.unsafe_ptr()) + 4 * (start - n) * b, Int(whole.unsafe_ptr()), steps * b)
+        _copy(Int(fc.unsafe_ptr()) + 4 * (start - n) * b, target, steps * b)
         # lane sfix-ts: `fc` is read through its address by the copy above; named again past it (AGENTS.md part 6:
         # a local is freed at its last named use), else the copy read freed storage: the CPU column's
         # ExponentialSmoothing.forecast(6) came back non-finite and predict(n, n + 6) differed from it
         _ = len(fc)
         return
     var k_in = min(end, n) - start
-    var base = Int(whole.unsafe_ptr())
-    _ = tsa_hw_predict_run(call[].route, comps, base, n, b, period, start, start + k_in, seasonal)
+    _ = tsa_hw_predict_run(call[].route, comps, target, n, b, period, start, start + k_in, seasonal)
     if end > n:
-        _ = tsa_hw_forecast_run(call[].route, comps, base + 4 * k_in * b, n, b, period, end - n, seasonal)
+        _ = tsa_hw_forecast_run(call[].route, comps, target + 4 * k_in * b, n, b, period, end - n, seasonal)
+
+
+def _hw_answer(slot: _SlotP, call: _CallP, start: Int, end: Int, index: Int, method: String) raises:
+    """Steps [start, end) into dst: the whole block (steps x ts_num; one series is steps x 1) computed straight into
+    dst, which `_dst` checked first; one series' column (index >= 0) through a scratch block and the door's
+    `_shaped` column gather. (care-series: the whole-block answer was computed into scratch and copied.)"""
+    var b = slot[].batch
+    var steps = end - start
+    if index < 0:
+        _dst(call, steps, b, method)
+        _hw_steps(slot, call, start, end, call[].dst.data)
+        return
+    _dst(call, steps, 1, method)
+    var whole = List[Float32](length=steps * b, fill=0.0)
+    _hw_steps(slot, call, start, end, Int(whole.unsafe_ptr()))
+    xseq_column_copy_f32(_F32P(unsafe_from_address=Int(whole.unsafe_ptr())),
+                         _F32P(unsafe_from_address=call[].dst.data), steps, b, index)
+    _ = len(whole)  # read through its address above (AGENTS.md part 6)
 
 
 def _hw_shaped(slot: _SlotP, call: _CallP, src: Int, steps: Int, index: Int, method: String) raises:
@@ -887,10 +909,7 @@ def _hw_forecast(slot: _SlotP, call: _CallP) raises:
         raise Error("IndexError: " + _HW + "index outside series range")
     if h > _INT_MAX // 4 // b:
         raise Error("ValueError: Holt-Winters forecast extent exceeds native indexing bounds")
-    var whole = List[Float32]()
-    _hw_steps(slot, call, slot[].n, slot[].n + h, whole)
-    _hw_shaped(slot, call, Int(whole.unsafe_ptr()), h, index, "ExponentialSmoothing.forecast")
-    _ = whole^
+    _hw_answer(slot, call, slot[].n, slot[].n + h, index, "ExponentialSmoothing.forecast")
 
 
 def _hw_predict(slot: _SlotP, call: _CallP) raises:
@@ -915,10 +934,7 @@ def _hw_predict(slot: _SlotP, call: _CallP) raises:
     var steps = end - start
     if steps > _INT_MAX // 4 // b or (end > n and end - n > _INT_MAX // 4 // b):
         raise Error("ValueError: Holt-Winters prediction extent exceeds native indexing bounds")
-    var whole = List[Float32]()
-    _hw_steps(slot, call, start, end, whole)
-    _hw_shaped(slot, call, Int(whole.unsafe_ptr()), steps, index, "ExponentialSmoothing.predict")
-    _ = whole^
+    _hw_answer(slot, call, start, end, index, "ExponentialSmoothing.predict")
 
 
 def _hw_score(slot: _SlotP, call: _CallP) raises:

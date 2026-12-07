@@ -109,7 +109,7 @@ from core.select_member import (
 )
 from x_prep.sc_prep import SP_RD_AVERAGE, SP_RD_MIN, SP_RD_MAX, SP_RD_DENSE, SP_RD_ORDINAL
 from x_prep.prep_markers_run import (
-    MarkerRun, marker_stage, marker_rows_out, marker_pvalues, marker_compact_rows, MARKER_WILCOXON, MARKER_T_TEST,
+    MarkerRun, marker_stage, marker_rows_out, marker_pvalues_rows, marker_compact_rows, MARKER_WILCOXON, MARKER_T_TEST,
     MARKER_T_TEST_OV,
 )
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
@@ -788,8 +788,11 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var total = ko * d
     var pv64 = List[Float64](length=max(total, 1), fill=0.0)
     var adj64 = List[Float64](length=max(total, 1), fill=0.0)
-    marker_pvalues(arena, names_at + total, names_at + 2 * total, ko, d, method == MARKER_WILCOXON, bonferroni,
-                   _F64P(unsafe_from_address=Int(pv64.unsafe_ptr())), _F64P(unsafe_from_address=Int(adj64.unsafe_ptr())))
+    # the kept rows' p-values only (care-series: a `groups` subset's other rows were computed and dropped); the
+    # adjustment of a kept row is over all d genes, as before
+    marker_pvalues_rows(arena, names_at + total, names_at + 2 * total, keep, d, method == MARKER_WILCOXON,
+                        bonferroni, _F64P(unsafe_from_address=Int(pv64.unsafe_ptr())),
+                        _F64P(unsafe_from_address=Int(adj64.unsafe_ptr())))
     # PACK
     var block = total
     if kept != ko or n_genes != d or not in_order:

@@ -330,13 +330,31 @@ def marker_pvalues(arena: Int, scores_at: Int, dof_at: Int, ko: Int, d: Int, wil
     word is 0 (core/tails64.mojo), chunks of _TAIL_CHUNK (row, gene) values across the host cores; then each row's
     Benjamini-Hochberg (statsmodels' fdr_bh, which Scanpy calls) or Bonferroni over its d genes, one row per task
     (core/padjust64.mojo). O(rows x genes) after the program, never over cells."""
-    var total = ko * d
+    var every = List[Int](capacity=max(ko, 1))
+    for j in range(ko):  # small-loop(rows: the result rows, once per call)
+        every.append(j)
+    marker_pvalues_rows(arena, scores_at, dof_at, every, d, wilcoxon, bonferroni, pv, adj)
 
-    def tail(i: Int) {imm arena, imm scores_at, imm dof_at, imm total, imm wilcoxon, imm pv}:
+
+def marker_pvalues_rows(arena: Int, scores_at: Int, dof_at: Int, rows: List[Int], d: Int, wilcoxon: Bool,
+                        bonferroni: Bool, pv: MutPointer[Float64, MutUntrackedOrigin],
+                        adj: MutPointer[Float64, MutUntrackedOrigin]):
+    """`marker_pvalues` over the result rows `rows` only (each row's d genes, written at that row's place j * d of
+    `pv` and `adj`; the other rows' words are not written). care-series (2026-12-06): the C entry's
+    `rank_genes_groups(groups=[...])` keeps a subset of the rows, and the float64 tails (a series each: the costly
+    part) were computed for every row and then dropped; the kept rows' words are the same (each value and each row's
+    adjustment depends on that row alone)."""
+    var nr = len(rows)
+    var total = nr * d
+    var rows_at = rows.unsafe_ptr()
+
+    def tail(i: Int) {imm arena, imm scores_at, imm dof_at, imm total, imm wilcoxon, imm pv, imm rows_at, imm d}:
         var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=arena)
         var lo = i * _TAIL_CHUNK
         var hi = min(total, lo + _TAIL_CHUNK)
-        for t in range(lo, hi):  # driver-loop: over one chunk of (row, gene) results (the tested units)
+        for u in range(lo, hi):  # driver-loop: over one chunk of (row, gene) results (the tested units)
+            var r = u // d
+            var t = rows_at[r] * d + (u - r * d)
             var s = Float64(words[scores_at + t])
             var pt: Float64
             if wilcoxon:
@@ -350,10 +368,12 @@ def marker_pvalues(arena: Int, scores_at: Int, dof_at: Int, ko: Int, d: Int, wil
     host_parallelize(tail, (total + _TAIL_CHUNK - 1) // _TAIL_CHUNK)
     var method = ADJ_BONFERRONI if bonferroni else ADJ_BH
 
-    def row(j: Int) {imm d, imm method, imm pv, imm adj}:
+    def row(i: Int) {imm d, imm method, imm pv, imm adj, imm rows_at}:
+        var j = rows_at[i]
         padjust_set(pv + j * d, 1, d, method, 1.0, adj + j * d, 1, False, False, adj, 0)
 
-    host_parallelize(row, ko)
+    host_parallelize(row, nr)
+    _ = len(rows)  # read through rows_at by the tasks above (AGENTS.md part 6)
 
 
 def marker_compact_rows(base: Int, blocks: Int, rows: Int, cols: Int, keep: List[Int], width: Int, ascending: Bool):

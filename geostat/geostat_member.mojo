@@ -683,17 +683,21 @@ def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     var linear = slot[].linear
     var spec = List[Float32]()
     var n_spec = 0
-    if kind == GEO_UNIVERSAL:
+    if kind == GEO_UNIVERSAL and slot[].specified > 0:
+        # care-series (2026-12-06): every 'specified' term stacks the same drift rows, so the rows are admitted ONCE
+        # (the same verdict and words as each term's admission, which re-scanned them per term) and the stacked words
+        # are sized once (was a resize, so a reallocation, per drift row per term)
+        geo_refuse_if(not slot[].spec_given, who, "drift term 'specified' needs specified_drift")
+        var rows = slot[].spec_rows
+        var cols = slot[].spec_cols
+        var base = Int(slot[].spec.unsafe_ptr())
+        for s in range(rows):  # driver-loop: over the specified drifts (their admission)
+            _vec_check(1, cols, base + s * cols * 4, "specified_drift")
+            geo_check_drift_values(cols, n, who)
+        spec = List[Float32](length=slot[].specified * rows * n, fill=Float32(0.0))
         for _ in range(slot[].specified):  # driver-loop: over the 'specified' terms named
-            geo_refuse_if(not slot[].spec_given, who, "drift term 'specified' needs specified_drift")
-            var rows = slot[].spec_rows
-            var cols = slot[].spec_cols
             for s in range(rows):  # driver-loop: over the specified drifts
-                var at = Int(slot[].spec.unsafe_ptr()) + s * cols * 4
-                _vec_check(1, cols, at, "specified_drift")
-                geo_check_drift_values(cols, n, who)
-                spec.resize((n_spec + 1) * n, Float32(0.0))
-                geo_spec_copy(spec, n_spec, at, n)
+                geo_spec_copy(spec, n_spec, base + s * cols * 4, n)
                 n_spec += 1
     var m = geo_drift_m(kind, linear, n_spec, d)
     var fm = List[Float32](length=n * geo_drift_width(m), fill=Float32(0.0))
@@ -857,6 +861,12 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     var est = slot[].est
     var name = _est_name(est)
     var who = name + ".execute"
+    if not slot[].fitted:
+        # care-series (Part 2 of sfix-geo's restore): a kriging state is fitted from its construction on, and unfitted
+        # only between the first block of a RESTORE and its DONE; there `n` and `pos` may already be the restored
+        # ones while the kept factor (n_old x n_old) is the replaced fit's, so an execute would read past it
+        raise Error("NotFittedError: this " + name + " state is being restored: finish the import (MEMBER_IMPORT_DONE) "
+                    + "before execute")
     var option_words = _E_WORDS_UNIVERSAL if est == GEO_EST_UNIVERSAL else _E_WORDS
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count < option_words:
         raise Error("TypeError: mojolearn core C API: " + name + ".execute takes its style and points as keywords "
