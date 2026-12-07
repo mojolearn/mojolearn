@@ -142,7 +142,7 @@
       "methods": [
         {"name": "forward", "op": "TRANSFORM", "query": 0, "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "output": "F32[n,d]", "note": "the input is kept for backward (sequence/nn_layer_member.mojo module note)."},
         {"name": "backward", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,d]"], "input_names": {"X": "dy"}, "output": "F32[n,d]", "note": "after a forward: dx, with weight_grad and bias_grad kept."},
-        {"name": "to_device", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,d]"], "input_names": {"X": "a"}, "output": "F32[n,d]", "c_pending": "NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)"}
+        {"name": "to_device", "op": "TRANSFORM", "query": 2, "inputs": ["X:F32[n,d]"], "input_names": {"X": "a"}, "output": "F32[n,d]", "c_pending": "NotImplementedError: mojolearn core C API: LayerNorm.to_device is not supported (a resident tensor of the Python image; the C library's GPU column uploads per call)", "python_idiom": "to_device hands back a resident tensor object of the old Python image that only that image's own LayerNorm.forward takes (on an install without a device path it returns the array itself), so it is that image's idiom and not an operation; the C library's forward and backward take the arrays and give the same values."}
       ],
       "attributes": [
         {"name": "weight", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Elementwise scale; None without elementwise_affine."},
