@@ -1578,6 +1578,111 @@ def _digest_parts(value):
     return "".join(out), items, None
 
 
+# ---- lane adapt2 (2026-12-07): the Python idioms of the second wave (tools/ops/adapter_templates/offer.py) ----------
+
+
+def _lift_dicts(value, cls_name):
+    """python_dict_lift (nn2b2 W2): each dict of a list made the class's own object (ParamGroup(**d)); any other item,
+    and any value that is no list, as given (the core refuses what it does not take, in its words)."""
+    if not isinstance(value, (list, tuple)):
+        return value
+    cls = _class_for(cls_name)
+    return [cls(**v) if isinstance(v, dict) and cls is not None else v for v in value]
+
+
+def _held_groups(value, cls_name):
+    """An optimizer's params (nn2b2 W1 held arrays; W2 its groups): a list of dicts {'params': [arrays], **options} is
+    its arrays flattened in group order and one `cls_name` object per dict (ParamGroup(params=<its array count>,
+    **options), torch's form); any other value the arrays as given. Returns (held arrays, groups or None)."""
+    items = list(value) if isinstance(value, (list, tuple)) else [value]
+    if cls_name and items and all(isinstance(g, dict) for g in items):
+        cls = _class_for(cls_name)
+        held, groups = [], []
+        for g in items:  # driver-loop: over the groups (a few, once at construction)
+            arrays = g.get("params", [])
+            arrays = list(arrays) if isinstance(arrays, (list, tuple)) else [arrays]
+            held += arrays
+            groups.append(cls(params=len(arrays), **{k: v for k, v in g.items() if k != "params"}))
+        return held, groups
+    return items, None
+
+
+def _nest_flat(fields):
+    """python_result "flat_dict" (nn2b2 W2): the RESULT fields' dotted names as Python's nested dict (a digit segment
+    an int key: torch's state['state'][0]['exp_avg']); a rank-1 field a list, a one-element field its number. Layout
+    only: no value is computed."""
+    out = {}
+    for name, v in fields.items():  # driver-loop: over the RESULT's fields (once per call)
+        node = out
+        parts = name.split(".")
+        for p in parts[:-1]:
+            node = node.setdefault(int(p) if p.isdigit() else p, {})
+        leaf = parts[-1]
+        if hasattr(v, "ndim") and v.ndim == 1 and getattr(v, "size", 0) != 1:
+            v = v.tolist()
+        elif hasattr(v, "size") and v.size == 1:
+            v = v.reshape(()).item() if hasattr(v, "reshape") else v
+        node[int(leaf) if leaf.isdigit() else leaf] = v
+    return out
+
+
+def _flatten_dict(value):
+    """python_dict_flatten (nn2b2 W2): a nested dict argument (an optimizer's state_dict) split into the named array
+    block (its arrays by dotted name) and a DICT of its numeric leaves (bools, ints, floats; a tuple / list of numbers
+    as numbered leaves): the inverse layout of `_nest_flat`. Returns (arrays by name, numeric leaves by name)."""
+    arrays, numbers = {}, {}
+
+    def walk(prefix, v):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                walk("%s.%s" % (prefix, k) if prefix else str(k), x)
+        elif isinstance(v, (bool, int, float)):
+            numbers[prefix] = float(v)
+        elif isinstance(v, (list, tuple)) and all(isinstance(x, (bool, int, float)) for x in v):
+            for i, x in enumerate(v):
+                numbers["%s.%d" % (prefix, i)] = float(x)
+        elif v is None:
+            pass  # (an absent value: nothing sent, the core's own)
+        else:
+            arrays[prefix] = v
+    walk("", value)
+    return arrays, numbers
+
+
+def _names_dict(fields, names_field):
+    """python_result "names_dict" (lm3c 5: GenerationStream.state_dict): the RESULT's fields as Python's dict, in the
+    order its TEXT field `names_field` lists them (that field itself left out)."""
+    names = fields.get(names_field)
+    names = list(names) if names is not None else [n for n in fields if n != names_field]
+    return {n: fields[n] for n in names if n in fields}
+
+
+def _is_tensor_id(x):
+    """A session tensor (C52) as Python gives it: an int id (not a bool), or a list of them; device-tensor dispatch
+    (nn-graph2 W3) sends such an argument to the method's tensor form."""
+    if isinstance(x, (list, tuple)):
+        return bool(x) and all(isinstance(i, int) and not isinstance(i, bool) for i in x)
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _with_arrays(given, pairs):
+    """A fit's keywords with its keyword ARRAYS beside them (sparse W.5: UMAP's graph=, a sparse matrix as its
+    descriptor; `_fit_keyword_arrays` sends them in the array block): those given (not None) added by name."""
+    out = dict(given or {})
+    for key, v in pairs:
+        if v is not None:
+            out[key] = v
+    return out or None
+
+
+def _rebuild_from_state(cls, params, state):
+    """Pickling of a class with no model file (nn2b2: an optimizer, a schedule): a new object of `cls` from its
+    get_params(), then its state_dict() loaded back."""
+    obj = cls(**params)
+    obj.load_state_dict(state)
+    return obj
+
+
 def _pack_value(named, key, x, vtype, reading=None):
     """`_pack` with the readings of the wave-1 surface (the manifest's param "reading" / "path"): a tensor list as
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
@@ -2080,6 +2185,21 @@ class _DictAttribute(_Attribute):
         values = obj._read_attribute(self.key, 1, -1)
         flat = values.ravel().tolist() if hasattr(values, "ravel") else list(values or ())
         return dict(zip(self.keys, flat))
+
+
+class _ParamAttribute:
+    """An attribute that IS a construction value (nn2b2 W2, the manifest's attribute "param": an optimizer's momentum,
+    a schedule's device): the instance's own parameter attribute answers it where the constructor set one (it shadows
+    this non-data descriptor); a state the core made (a load, a handle-valued attribute) answers get_params()[name]."""
+
+    def __init__(self, name, doc=""):
+        self.name = name
+        self.__doc__ = doc
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        return obj.get_params(deep=False)[self.name]
 
 
 class _SentinelAttribute(_Attribute):
@@ -3226,9 +3346,10 @@ class _Estimator:
                         name, kind = s[0], s[1]
                         if s[4]:
                             fields[name] = _list_fields(result.value, "output")
-                        elif len(s) > 5 and s[5]:
+                        elif (len(s) > 5 and s[5]) or (len(s) > 6 and s[6] == "names_dict"):
                             # lane wire-gen2 (nn-cnn W3): the member names the fields (a state_dict): every field
                             # the RESULT gives that is no other declared output and no notice, in the RESULT's order
+                            # (lane adapt2, "names_dict": every field, its TEXT field `name` the order)
                             fields[name] = {n: _result_field(result.value, n) for n in _result_names(result.value)
                                             if n not in declared or n == name}
                         elif kind in ("data", "tensors", "state") and name in present:
@@ -3270,11 +3391,15 @@ class _Estimator:
             elif kind == "tensors":
                 v = fields.get(name)
                 out.append(None if v is None else [int(i) for i in (v.tolist() if hasattr(v, "tolist") else v)])
+            elif len(s) > 6 and s[6] == "names_dict":
+                # (lane adapt2, lm3c 5: GenerationStream.state_dict: the fields as a dict in its names' order)
+                out.append(_names_dict(fields.get(name) or {}, name))
             elif len(s) > 5 and s[5]:
-                # (lane wire-gen2: a member-named output as Python's form: a dict, or an iterator of its values / items)
+                # (lane wire-gen2: a member-named output as Python's form: a dict, or an iterator of its values / items;
+                # lane adapt2: "flat_dict", the dotted names nested as Python's dict, nn2b2 W2)
                 v = fields.get(name) or {}
                 out.append(iter(v.values()) if s[6] == "iter_values" else iter(v.items()) if s[6] == "iter_items"
-                           else v)
+                           else _nest_flat(v) if s[6] == "flat_dict" else v)
             else:
                 out.append(_decode_text(fields.get(name), form))
         if not out:

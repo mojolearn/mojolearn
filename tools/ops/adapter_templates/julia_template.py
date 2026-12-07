@@ -124,6 +124,8 @@ def base_refusal(name, what):
 # to one is not offered.
 RUNTIME_NAMES = {
     "Mojolearn", "Estimator", "AbstractEstimator", "MojolearnError", "attribute",
+    # lane adapt2: a list of tuples' texts, digest's record value
+    "tuple_texts", "DigestRecord",
     "fitted_digest", "mojolearn_column", "set_params!", "get_params", "save_state", "restore_state", "SavedState",
     "SCHEMA_HASH", "Libdl",
     # pass 3 wave 1 (W1C-GEN reserved them; lane A3-JULIA's runtime defines them, src/runtime.jl): the functions the
@@ -133,7 +135,7 @@ RUNTIME_NAMES = {
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
 MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "label_dtype", "y_matrix", "fitted", "text_classes",
-                "state_lock", "grid", "lent")
+                "state_lock", "grid", "lent", "held")
 #: the Julia protocol of a method the manifest marks "protocol" (Python's __len__ / __iter__ / __getitem__ / __call__):
 #: Base's function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime
 #: body; "call" makes the model a functor (`model(X; kwargs...)`, Julia's form of Python's model(X))
@@ -475,8 +477,14 @@ def no_fit_offered(e):
 def rich_literal(m):
     """The slot's `_Rich` (src/runtime.jl): Python's positions, the array block, the outputs, the input forms."""
     arrays = [a["name"] for a in m.get("arrays") or [] if not a.get("variadic")]
+    listed = set(m.get("python_positional") or ())
+    held = [a["name"] for a in m.get("arrays") or [] if offer.held_array(a)]
     if m.get("call") == "admit":
-        order = arrays + [q["name"] for q in m.get("params") or [] if not q.get("keyword_only")]
+        # (lane adapt2: Python's order, block_signature's: the declared arrays that are not held, a variadic one only
+        # when Python takes it as ONE positional list (python_positional: step(grads)), then the values not keyword-only)
+        positional = [a["name"] for a in m.get("arrays") or [] if not offer.held_array(a)
+                      and (not a.get("variadic") or a["name"] in listed)]
+        order = positional + [q["name"] for q in m.get("params") or [] if not q.get("keyword_only")]
     else:
         unused = set(offer.unused_names(m))
         order = [n for n in (m.get("positional") or []) if n not in unused] + [
@@ -497,10 +505,11 @@ def rich_literal(m):
         for n in ([py] if isinstance(py, str) else py if len(py) == 1 else []):
             aliases[n] = inp
     return "_Rich(%s, Tuple{String,Vector{String},Bool,Bool}[%s], %s, Tuple{String,Symbol,String,String,Bool}[%s], :%s, " \
-           "%s, Dict{String,String}(%s))" % (
+           "%s, Dict{String,String}(%s)%s)" % (
                jl_strings(order), ", ".join(arr), "true" if m.get("arrays_named") else "false", ", ".join(outs),
                m.get("x_dtype") or "core", "true" if m.get("ragged") else "false",
-               ", ".join("%s => %s" % (jl_string(k), jl_string(v)) for k, v in aliases.items()))
+               ", ".join("%s => %s" % (jl_string(k), jl_string(v)) for k, v in aliases.items()),
+               (", " + jl_strings(held)) if held else "")
 
 
 def julia_estimator_reason(e):
@@ -602,6 +611,10 @@ def julia_offered(manifest):
             if m["name"] == "fit" and e.get("construct_input") == "data":
                 # lane W2-GEN (feature 16): the constructor takes the data and fits (WaveletPacket(data; ...)): the fit
                 # keeps its slot for the constructor and has no fit! of its own
+                m = dict(m, julia_hidden=True)
+            if offer.hidden(m):
+                # lane adapt2 (nn2b2 W2, offer.hidden): the adapter's own call (bind_params through `_bind_held`, an
+                # io document behind attributes): its slot only, no generic
                 m = dict(m, julia_hidden=True)
             keep.append(m)
             if m["name"] == "fit":
@@ -910,6 +923,59 @@ def constructor(e):
             "(::Type{%s})(; %s) = _construct_with(_construct(%s, %s, kwargs), %s, %s)" % (
                 T, ", ".join([keyword(arrays_param["name"])] + okws + ["kwargs..."]), T, ogiven,
                 slot_name(e, with_m), keyword(arrays_param["name"])))
+    held = offer.held_arrays(e)
+    if held:
+        # lane adapt2 (nn2b2 W1, offer.held_arrays): the kept arrays are not a value of the construction: the model
+        # keeps them and hands them once to the hidden delivering method (`_bind_held`)
+        hp, hm = held[0]
+        others = [p for p in e["params"] if p is not hp]
+        okws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in others]
+        ogiven = "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in others),
+                             "," if len(others) == 1 else "") if others else "NamedTuple()"
+        npos = (len([q for q in hm.get("params") or [] if not q.get("keyword_only")])
+                + len([a for a in hm.get("arrays") or [] if not a.get("variadic")]))
+        out[out.index("(::Type{%s})(; %s) = _construct(%s, %s, kwargs)" % (T, sig, T, given))] = (
+            "(::Type{%s})(; %s) = _bind_held(_construct(%s, %s, kwargs), %s, %s, %d)" % (
+                T, ", ".join([keyword(hp["name"])] + okws + ["kwargs..."]), T, ogiven, slot_name(e, hm),
+                keyword(hp["name"]), npos))
+        # (Python's SGD(params, lr=...) takes the arrays first: the positional form too)
+        out.append("(::Type{%s})(%s; %s) = %s(; %s = %s, kwargs...)" % (
+            T, keyword(hp["name"]), ", ".join(okws + ["kwargs..."]), jname, keyword(hp["name"]),
+            ", ".join([keyword(hp["name"])] + ["%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in others])))
+    for p, dm in offer.dict_delivered(e):
+        # lane adapt2 (lm2b GEN 3): the value's dict form (a Dict / NamedTuple of arrays) is None at the construction
+        # and handed to the delivering method's named array block after it (`_deliver_named`)
+        k = keyword(p["name"])
+        dgiven = "(%s%s)" % (", ".join("%s = %s" % (keyword(q["name"]), (
+            "(%s isa AbstractDict || %s isa NamedTuple) ? nothing : %s" % (k, k, k)) if q is p else keyword(q["name"]))
+                                         for q in e["params"]), "," if len(e["params"]) == 1 else "")
+        line = "(::Type{%s})(; %s) = _construct(%s, %s, kwargs)" % (T, sig, T, given)
+        if line in out:
+            out[out.index(line)] = "(::Type{%s})(; %s) = _deliver_named(_construct(%s, %s, kwargs), %s, %s)" % (
+                T, sig, T, dgiven, slot_name(e, dm), k)
+    lent = offer.lent_params(e)
+    if lent:
+        out.append("_lent_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in lent)))
+    answers = []
+    for a in e["offered_attributes"]:
+        form = offer.attribute_answer(a)
+        if form == "class_value":
+            answers.append("%s => (:class_value, %s)" % (jl_string(a["name"]), jl_string(str(a["class_value"]))))
+        elif form == "param":
+            answers.append("%s => (:param,)" % jl_string(a["name"]))
+        elif form == "dict_keys":
+            answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
+        elif form == "none_sentinel":
+            answers.append("%s => (:none_sentinel, Int64(%d))" % (jl_string(a["name"]), int(a["none_sentinel"])))
+    for m in e["offered_methods"]:
+        outs = m.get("outputs") or []
+        if offer.hidden(m) and len(outs) == 1 and outs[0].get("text") == "json":
+            # (an attribute Python builds from the hidden method's JSON document: that document, decoded as the
+            # method's text output is)
+            for attr in m.get("python_attributes_from") or []:
+                answers.append("%s => (:json_of, %s)" % (jl_string(attr), slot_name(e, m)))
+    if answers:
+        out.append("_answers(::Type{%s}) = Dict{String,Tuple}(%s)" % (T, ", ".join(answers)))
     data_name = e.get("construct_input")
     if data_name and data_name != "data":
         # lane wire-gen (ABI 13, "construct_input"): BatchFeed(batches; ...): the fit's array block under that name
@@ -1264,9 +1330,37 @@ def named_tuple(names):
     return "(%s%s)" % (", ".join("%s = %s" % (keyword(n), keyword(n)) for n in names), "," if len(names) == 1 else "")
 
 
+def filled_function_text(f, slot, filled):
+    """lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): a function whose C-only arrays / params the adapter fills from
+    ONE public argument of any Julia value (src/runtime.jl `_digest_parts`, the one encoder): a numeric array goes as
+    the argument itself, any other value as its structure text and the arrays inside it."""
+    src, farrays, fparams = filled
+    if len(farrays) != 1 or len(fparams) != 1:
+        raise Refused("function %s fills %s / %s from %s: one array list and one text expected" % (
+            f["path"], farrays, fparams, src))
+    s = keyword(src)
+    doc = ["    %s(%s; kwargs...)" % (f["julia_name"], s), "", doc_line(f["doc"]), "",
+           "- `%s`: any value: `nothing`, a Bool, an Integer, a float, a String, bytes (a Vector{UInt8}), a Tuple or "
+           "Vector, a Dict or NamedTuple, a `Mojolearn.DigestRecord`, numeric arrays inside (passed as they are)." % src,
+           "", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(
+               o["name"] for o in f["outputs"])]
+    whole = "Mojolearn._function_call(Mojolearn.%s, (%s = whole_,), NamedTuple(), kwargs)" % (slot, keyword(src))
+    parts = "Mojolearn._function_call(Mojolearn.%s, (%s = items_,), (%s = structure_,), kwargs)" % (
+        slot, keyword(farrays[0]), keyword(fparams[0]))
+    return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
+            "function %s(%s; kwargs...)" % (f["julia_name"], s),
+            "    whole_, structure_, items_ = Mojolearn._digest_parts(%s)" % s,
+            "    whole_ === nothing || return %s" % function_finish(f, whole),
+            "    return %s" % function_finish(f, parts),
+            "end", ""]
+
+
 def function_text(f):
     positional, keywords = function_signature(f)
     slot = "_F_%s" % f["path"].replace(".", "_")
+    filled = offer.filled_from(f)
+    if filled:
+        return filled_function_text(f, slot, filled)
     # the docstring's signature names the keywords (their defaults are listed below; `_UNSET` is internal)
     shown = [k.split(" = ")[0] for k in keywords]
     doc = ["    %s(%s; %s)" % (f["julia_name"], ", ".join(positional), ", ".join(shown)), "", doc_line(f["doc"]), ""]

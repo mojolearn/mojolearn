@@ -1327,6 +1327,19 @@ impl Value {
         Value::Texts(items.iter().map(|s| s.as_ref().to_owned()).collect())
     }
 
+    /// lane adapt2 (nn1b W4: a keyword whose manifest "tuple_items" lists item types, Python's list of tuples): ONE
+    /// TEXTS value, each tuple one text, its fields joined by the unit separator `\x1f` (an int field as its decimal
+    /// text). The core splits them.
+    pub fn tuple_texts<S: AsRef<str>>(tuples: &[&[S]]) -> Value {
+        Value::Texts(tuples.iter().map(|t| t.iter().map(AsRef::as_ref).collect::<Vec<&str>>().join("\u{1f}")).collect())
+    }
+
+    /// lane adapt2 (nn2b2 W2: a function parameter marked "lent_text"): an integer beyond i64 (a seed up to 2^64 - 1)
+    /// as its decimal text; the core reads the digits.
+    pub fn decimal(digits: &str) -> Value {
+        Value::Text(digits.to_owned())
+    }
+
     /// A plain list of estimators.
     pub fn estimators(items: &[Nested]) -> Value {
         Value::EstimatorList { names: None, items: items.to_vec() }
@@ -1419,6 +1432,9 @@ pub(crate) type Key = Cow<'static, CStr>;
 pub struct Params {
     entries: Vec<(Key, Arc<Value>)>,
     error: Option<Error>,
+    /// lane adapt2 (wire-gen2 A10.4: a construction param marked "lent", schema "keep": false): the keys whose ARRAY is
+    /// lent at ANY size (the core keeps the view, never a copy, and drops it from the record)
+    always_lent: Vec<Key>,
 }
 
 impl Params {
@@ -1443,6 +1459,15 @@ impl Params {
     }
 
     pub(crate) fn put_static(&mut self, key: &'static CStr, value: Value) {
+        self.put(Cow::Borrowed(key), value);
+    }
+
+    /// lane adapt2: a "lent" construction param (its ARRAY lent at any size).
+    #[allow(dead_code)] // a target of the GENERATED builders
+    pub(crate) fn put_lent_static(&mut self, key: &'static CStr, value: Value) {
+        if !self.always_lent.iter().any(|k| k.as_ref() == key) {
+            self.always_lent.push(Cow::Borrowed(key));
+        }
         self.put(Cow::Borrowed(key), value);
     }
 
@@ -1545,6 +1570,8 @@ struct Packed<'v> {
     /// A construction's or set_params' values (ABI 11, decision (q)): MOJOLEARN_VALUE_LENT is or-ed into the kind of
     /// every ARRAY and INTEGERS value, whose buffer the estimator then keeps (its `params`) for the state's life.
     lend: bool,
+    /// lane adapt2: the value being pushed is a "lent" param's (lent at any size in a lending pack)
+    always: bool,
     _values: PhantomData<&'v Value>,
 }
 
@@ -1591,6 +1618,7 @@ impl<'v> Packed<'v> {
             owned_bytes: Vec::new(),
             nested: Vec::new(),
             lend: false,
+            always: false,
             _values: PhantomData,
         }
     }
@@ -1613,8 +1641,10 @@ impl<'v> Packed<'v> {
         p.lend = true;
         for (key, value) in &params.entries {
             p.keys.push(key.as_ptr());
+            p.always = params.always_lent.iter().any(|k| k.as_ref() == key.as_ref());
             p.push(value)?;
         }
+        p.always = false;
         Ok(p)
     }
 
@@ -1624,7 +1654,7 @@ impl<'v> Packed<'v> {
     /// the flag and the core copies it once). INTEGERS / DATETIMES never carry it: the core copies them (their int64
     /// conversion) whatever the flag says.
     fn lent_kind(&self, kind: i64, elements: usize) -> i64 {
-        if self.lend && kind == sys::MOJOLEARN_VALUE_ARRAY && elements >= LENT_MIN_ELEMENTS {
+        if self.lend && kind == sys::MOJOLEARN_VALUE_ARRAY && (elements >= LENT_MIN_ELEMENTS || (self.always && elements > 0)) {
             kind | sys::MOJOLEARN_VALUE_LENT
         } else {
             kind
@@ -3349,6 +3379,25 @@ impl Estimator {
         Ok(Matrix { data, rows, cols })
     }
 
+    /// lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, paired in order with the
+    /// manifest's keys (no values: empty). Decoding only.
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn attribute_dict(&self, attribute: &CStr, keys: &[&str]) -> Result<Vec<(String, f64)>> {
+        let m = self.attribute_matrix::<f64>(attribute)?;
+        Ok(keys.iter().zip(m.as_slice()).map(|(k, v)| ((*k).to_owned(), *v)).collect())
+    }
+
+    /// lane adapt2 (lack-b2 W9, attribute "none_sentinel"): the int64 values read, each equal to `sentinel` None
+    /// (Python's None); an empty read is None as a whole.
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn attribute_sentinel(&self, attribute: &CStr, sentinel: i64) -> Result<Option<Vec<Option<i64>>>> {
+        let m = self.attribute_matrix::<i64>(attribute)?;
+        if m.as_slice().is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(m.as_slice().iter().map(|&v| if v == sentinel { None } else { Some(v) }).collect()))
+    }
+
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_f64(&self, attribute: &CStr) -> Result<f64> {
         let m = self.attribute_matrix::<f64>(attribute)?;
@@ -4496,6 +4545,117 @@ impl Drop for Estimator {
     }
 }
 
+// ---- lane adapt2 (misc-b2 W-DIGEST): digest(value) of any structure ------------------------------------------------
+
+/// ANY VALUE given to `digest` (Python's `digest(value)`): None, a bool, an int (i64, or the decimal text of a wider
+/// one), a float, a text, bytes, a list (Python's list or tuple: hashed alike), a dict (its entries in the order given),
+/// a record (Python's result object: its class name and public fields) and numeric arrays anywhere inside (borrowed
+/// views, never copied). The adapter writes only the structure text of core/runtime_digest_value.mojo and lends the
+/// arrays; the core hashes.
+#[derive(Clone, Debug)]
+pub enum DigestValue<'a> {
+    /// None.
+    None,
+    /// A bool.
+    Bool(bool),
+    /// An int.
+    Int(i64),
+    /// An int of any size, as its decimal text (an optional '-', no leading zeros).
+    BigInt(String),
+    /// A float.
+    Float(f64),
+    /// A str.
+    Text(String),
+    /// bytes.
+    Bytes(Vec<u8>),
+    /// A list or tuple.
+    List(Vec<DigestValue<'a>>),
+    /// A dict, its (key, value) entries in order.
+    Dict(Vec<(DigestValue<'a>, DigestValue<'a>)>),
+    /// A result object: its class name and its public fields in order.
+    Record(String, Vec<(String, DigestValue<'a>)>),
+    /// A numeric array, borrowed.
+    Array(ArrayRef<'a>),
+    /// Any other value, by its type name (the core refuses it in Python's words when its walk reaches it).
+    Other(String),
+}
+
+/// What `digest` lends the C call: the value itself when it is ONE float32 / float64 / int32 / int64 array (Python's
+/// own array path), else its structure text and the arrays inside it.
+pub(crate) enum DigestParts<'a> {
+    Whole(ArrayRef<'a>),
+    Parts { structure: String, items: Vec<ArrayRef<'a>> },
+}
+
+/// THE ONE ENCODER of this adapter (tools/ops/adapter_templates/offer.py DIGEST_STRUCTURE): one node per value, depth
+/// first; the value's structure only, nothing computed.
+pub(crate) fn digest_parts<'a>(value: &DigestValue<'a>) -> DigestParts<'a> {
+    if let DigestValue::Array(a) = value {
+        if [sys::MOJOLEARN_DTYPE_F32, sys::MOJOLEARN_DTYPE_F64, sys::MOJOLEARN_DTYPE_I32, sys::MOJOLEARN_DTYPE_I64]
+            .contains(&a.dtype)
+        {
+            return DigestParts::Whole(*a);
+        }
+    }
+    fn hex(out: &mut String, raw: &[u8]) {
+        for b in raw {
+            out.push_str(&format!("{b:02x}"));
+        }
+        out.push(';');
+    }
+    fn node<'a>(v: &DigestValue<'a>, out: &mut String, items: &mut Vec<ArrayRef<'a>>) {
+        match v {
+            DigestValue::None => out.push('N'),
+            DigestValue::Bool(b) => out.push(if *b { 'T' } else { 'F' }),
+            DigestValue::Int(i) => out.push_str(&format!("i{i};")),
+            DigestValue::BigInt(d) => out.push_str(&format!("i{d};")),
+            DigestValue::Float(x) => out.push_str(&format!("f{:016x}", x.to_bits())),
+            DigestValue::Text(s) => {
+                out.push('s');
+                hex(out, s.as_bytes());
+            }
+            DigestValue::Bytes(b) => {
+                out.push('b');
+                hex(out, b);
+            }
+            DigestValue::Other(t) => {
+                out.push('o');
+                hex(out, t.as_bytes());
+            }
+            DigestValue::List(xs) => {
+                out.push_str(&format!("l{};", xs.len()));
+                for x in xs {
+                    node(x, out, items);
+                }
+            }
+            DigestValue::Dict(es) => {
+                out.push_str(&format!("d{};", es.len()));
+                for (k, x) in es {
+                    node(k, out, items);
+                    node(x, out, items);
+                }
+            }
+            DigestValue::Record(class, fields) => {
+                out.push_str(&format!("d{};", fields.len() + 1));
+                node(&DigestValue::Text("__class__".to_owned()), out, items);
+                node(&DigestValue::Text(class.clone()), out, items);
+                for (k, x) in fields {
+                    node(&DigestValue::Text(k.clone()), out, items);
+                    node(x, out, items);
+                }
+            }
+            DigestValue::Array(a) => {
+                out.push_str(&format!("a{};", items.len()));
+                items.push(*a);
+            }
+        }
+    }
+    let mut structure = String::new();
+    let mut items = Vec::new();
+    node(value, &mut structure, &mut items);
+    DigestParts::Parts { structure, items }
+}
+
 // ---- functions (ABI 9) --------------------------------------------------------------------------------------------
 
 /// A borrowed array argument of a function: rank 0 .. 8, row-major (a rank-2 matrix may be column-major).
@@ -4544,6 +4704,17 @@ impl<'a> ArrayRef<'a> {
             return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?}", data.len())));
         }
         Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype: T::ARRAY_DTYPE, _borrow: PhantomData })
+    }
+
+    /// lane adapt2 (an INOUT array of an admit method: an optimizer's params and grads, written IN PLACE by the core):
+    /// a row-major float32 (or other element) array borrowed MUTABLY for 'a, so nothing else reads or writes it while
+    /// the view lives (an optimizer built on it keeps the views until it is dropped).
+    pub fn inout<T: Element>(data: &'a mut [T], shape: &[usize]) -> Result<Self> {
+        let (rank, extents, dtype) = {
+            let r = ArrayRef::new(&*data, shape)?;
+            (r.rank, r.shape, r.dtype)
+        };
+        Ok(ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank, shape: extents, dtype, _borrow: PhantomData })
     }
 
     /// ABI 11: datetimes as int64 nanoseconds ([`DateTimes`], converted once), a vector of their count.

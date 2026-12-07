@@ -108,6 +108,7 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <fstream>
 #include <iostream>
@@ -1200,6 +1201,27 @@ public:
         return v;
     }
 
+    /// lane adapt2 (nn1b W4, offer.tuple_texts: a keyword whose manifest "tuple_items" lists item types, Python's list of
+    /// tuples): ONE TEXTS value, each tuple one text, its fields joined by the unit separator "\x1f" (give an int field as
+    /// its decimal text, std::to_string). The core splits them.
+    static Value tuple_texts(const std::vector<std::vector<std::string>> &tuples) {
+        std::vector<std::string> joined;
+        joined.reserve(tuples.size());
+        for (const std::vector<std::string> &fields : tuples) {  // driver-loop: over the caller's tuples (one join each)
+            std::string t;
+            for (std::size_t k = 0; k < fields.size(); ++k) {
+                if (k > 0) t += '\x1f';
+                t += fields[k];
+            }
+            joined.push_back(std::move(t));
+        }
+        return texts(joined);
+    }
+
+    /// lane adapt2 (nn2b2 W2, a function param marked "lent_text"): an integer beyond int64 (a seed up to 2^64 - 1) as
+    /// its DECIMAL TEXT; the core reads the digits (nothing converted here).
+    static Value decimal(std::string digits) { return Value(std::move(digits)); }
+
     /// A dict of text keys and numbers ({"a": 1.0}).
     static Value dict(const std::vector<std::pair<std::string, double>> &entries) {
         Value v;
@@ -1346,6 +1368,165 @@ private:
     std::vector<std::pair<std::string, Input>> arrays_;
 };
 
+class DigestValue;
+namespace detail {
+struct DigestParts;
+inline void digest_node(const DigestValue &v, DigestParts &p);
+} // namespace detail
+
+/// lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): ANY VALUE given to mojolearn::digest (Python's digest(value)):
+/// None, a bool, an int (int64, or the decimal text of a wider one), a float, a text, bytes, a list (Python's list or
+/// tuple: the core hashes both alike), a dict (its entries in the order given), a record (Python's result object: its
+/// class name and public fields) and NUMERIC ARRAYS anywhere inside (viewed, never copied: the caller's buffers outlive
+/// the call). The adapter writes only the structure text of core/runtime_digest_value.mojo and lends the arrays; the
+/// core hashes.
+class DigestValue {
+public:
+    enum class Kind { none, boolean, integer, real, text, bytes, list, dict, array, other };
+
+    DigestValue() noexcept = default;
+    DigestValue(none_t) noexcept {}
+    DigestValue(bool b) noexcept : kind_(Kind::boolean), flag_(b) {}
+    template <class I, std::enable_if_t<std::is_integral_v<I> && !std::is_same_v<I, bool> && !detail::is_char_v<I>,
+                                        int> = 0>
+    DigestValue(I i) : kind_(Kind::integer), text_(std::to_string(i)) {}
+    template <class F, std::enable_if_t<std::is_floating_point_v<F>, int> = 0>
+    DigestValue(F f) noexcept : kind_(Kind::real), real_(static_cast<double>(f)) {}
+    DigestValue(const char *text) : kind_(Kind::text), text_(text == nullptr ? "" : text) {}
+    DigestValue(std::string text) : kind_(Kind::text), text_(std::move(text)) {}
+    /// A numeric array (any rank; Input's views: a Matrix, a std::vector, a raw pointer and shape), viewed.
+    DigestValue(const Input &array) : kind_(Kind::array), array_(array) {}
+    /// A list (or tuple) of values.
+    DigestValue(std::vector<DigestValue> items) : kind_(Kind::list), items_(std::move(items)) {}
+
+    /// An int of any size, as its decimal text (an optional '-', no leading zeros: Python's str(int)).
+    static DigestValue big_integer(std::string digits) {
+        DigestValue v;
+        v.kind_ = Kind::integer;
+        v.text_ = std::move(digits);
+        return v;
+    }
+    /// Bytes (Python's bytes), any byte allowed.
+    static DigestValue bytes(std::string raw) {
+        DigestValue v;
+        v.kind_ = Kind::bytes;
+        v.text_ = std::move(raw);
+        return v;
+    }
+    /// A dict: (key, value) entries in the order given (a key is a text or an int, as Python's walk takes them).
+    static DigestValue dict(std::vector<std::pair<DigestValue, DigestValue>> entries) {
+        DigestValue v;
+        v.kind_ = Kind::dict;
+        for (auto &e : entries) {  // driver-loop: over the caller's entries (once)
+            v.items_.push_back(std::move(e.first));
+            v.items_.push_back(std::move(e.second));
+        }
+        return v;
+    }
+    /// A record (Python's result object): its class name, then its public fields in order.
+    static DigestValue record(std::string class_name, std::vector<std::pair<std::string, DigestValue>> fields) {
+        std::vector<std::pair<DigestValue, DigestValue>> entries;
+        entries.reserve(fields.size() + 1);
+        entries.emplace_back(DigestValue(std::string("__class__")), DigestValue(std::move(class_name)));
+        for (auto &f : fields) entries.emplace_back(DigestValue(std::move(f.first)), std::move(f.second));
+        return dict(std::move(entries));
+    }
+    /// Any other value, by its type name (the core refuses it in Python's words when its walk reaches it).
+    static DigestValue other(std::string type_name) {
+        DigestValue v;
+        v.kind_ = Kind::other;
+        v.text_ = std::move(type_name);
+        return v;
+    }
+
+    Kind kind() const noexcept { return kind_; }
+    const Input &array() const noexcept { return array_; }
+
+private:
+    friend struct detail::DigestParts;
+    friend void detail::digest_node(const DigestValue &, detail::DigestParts &);
+
+    Kind kind_ = Kind::none;
+    bool flag_ = false;
+    double real_ = 0.0;
+    std::string text_;
+    std::vector<DigestValue> items_;  // a list's items; a dict's keys and values interleaved
+    Input array_;
+};
+
+namespace detail {
+
+/// The parts digest(value) lends to the C call (offer.filled_from): the value itself when it is ONE numeric array of
+/// float32 / float64 / int32 / int64 (`whole`, Python's own array path), else its structure text and the arrays inside it.
+struct DigestParts {
+    bool whole = false;
+    Input array;
+    std::string structure;
+    std::vector<Input> items;
+};
+
+inline void digest_hex(std::string &out, const unsigned char *p, std::size_t n) {
+    static const char digits[] = "0123456789abcdef";
+    for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the value's bytes (the structure text, once)
+        out += digits[p[k] >> 4];
+        out += digits[p[k] & 15];
+    }
+}
+
+/// THE ONE ENCODER of this adapter (core/runtime_digest_value.mojo's grammar, offer.DIGEST_STRUCTURE): one node per
+/// value, depth first; nothing computed, the value's structure only.
+inline void digest_node(const DigestValue &v, DigestParts &p) {
+    switch (v.kind_) {
+    case DigestValue::Kind::none: p.structure += 'N'; break;
+    case DigestValue::Kind::boolean: p.structure += v.flag_ ? 'T' : 'F'; break;
+    case DigestValue::Kind::integer: p.structure += 'i'; p.structure += v.text_; p.structure += ';'; break;
+    case DigestValue::Kind::real: {
+        std::uint64_t bits = 0;
+        std::memcpy(&bits, &v.real_, sizeof bits);
+        unsigned char be[8];
+        for (int k = 0; k < 8; ++k) be[k] = static_cast<unsigned char>(bits >> (56 - 8 * k));
+        p.structure += 'f';
+        digest_hex(p.structure, be, 8);
+        break;
+    }
+    case DigestValue::Kind::text:
+    case DigestValue::Kind::bytes:
+    case DigestValue::Kind::other:
+        p.structure += v.kind_ == DigestValue::Kind::text ? 's' : (v.kind_ == DigestValue::Kind::bytes ? 'b' : 'o');
+        digest_hex(p.structure, reinterpret_cast<const unsigned char *>(v.text_.data()), v.text_.size());
+        p.structure += ';';
+        break;
+    case DigestValue::Kind::list:
+        p.structure += 'l' + std::to_string(v.items_.size()) + ';';
+        for (const DigestValue &item : v.items_) digest_node(item, p);
+        break;
+    case DigestValue::Kind::dict:
+        p.structure += 'd' + std::to_string(v.items_.size() / 2) + ';';
+        for (const DigestValue &item : v.items_) digest_node(item, p);
+        break;
+    case DigestValue::Kind::array:
+        p.structure += 'a' + std::to_string(p.items.size()) + ';';
+        p.items.push_back(v.array_);
+        break;
+    }
+}
+
+inline DigestParts digest_parts(const DigestValue &v) {
+    DigestParts p;
+    if (v.kind() == DigestValue::Kind::array) {
+        const std::int64_t d = v.array().dtype();
+        if (d == MOJOLEARN_DTYPE_F32 || d == MOJOLEARN_DTYPE_F64 || d == MOJOLEARN_DTYPE_I32 || d == MOJOLEARN_DTYPE_I64) {
+            p.whole = true;
+            p.array = v.array();
+            return p;
+        }
+    }
+    digest_node(v, p);
+    return p;
+}
+
+} // namespace detail
+
 /// A search's param_grid (or param_distributions): a list of dicts, each a list of (parameter, candidate values).
 using GridDict = std::vector<std::pair<std::string, std::vector<Value>>>;
 using Grid = std::vector<GridDict>;
@@ -1390,7 +1571,10 @@ public:
         handles_.reserve(n);
     }
 
-    void add(const char *key, const Value &v) {
+    /// `always_lend` (lane adapt2, wire-gen2 A10.4: a construction param the manifest marks "lent", schema "keep": false):
+    /// an ARRAY given to a lending pack is lent at ANY size (the core keeps the view, never a copy, and drops it from the
+    /// record), not only from lent_min_elements.
+    void add(const char *key, const Value &v, bool always_lend = false) {
         keys_.push_back(key);
         std::int64_t kind = v.kind_;
         numbers_.push_back(v.number_);
@@ -1409,7 +1593,7 @@ public:
             // copies a Matrix<double> row-major once), so it is lent as it is; the core views it only from
             // lent_min_elements elements (below that it copies, and nothing needs keeping)
             tuples_.push_back(v.array_ && !v.array_->empty() ? v.array_->data() : nullptr);
-            if (lend_ && v.array_ && static_cast<std::int64_t>(v.array_->size()) >= lent_min_elements) {
+            if (lend_ && v.array_ && (always_lend || static_cast<std::int64_t>(v.array_->size()) >= lent_min_elements)) {
                 kind |= MOJOLEARN_VALUE_LENT;
                 lent_.emplace_back(key, std::shared_ptr<const void>(v.array_));
             }
@@ -2870,6 +3054,8 @@ private:
         classes_text_ = std::move(other.classes_text_);
         lent_ = std::move(other.lent_);
         other.lent_.clear();
+        held_ = std::move(other.held_);
+        other.held_.clear();
         other.family_ = -1;
         other.state_ = 0;
         other.gil_free_ = false;
@@ -3101,7 +3287,10 @@ private:
                 adtypes[k] = a.dtype();
                 extents[2 * k] = a.rows();
                 extents[2 * k + 1] = a.cols();
-                aranks[k] = a.cols() > 1 ? 2 : 1;
+                // (lane adapt2, sparse W.5 / contract A3.1 (c): a SparseMatrix keyword array (UMAP's graph=,
+                // AgglomerativeClustering's connectivity=) is its descriptor, rank 2 [rows, cols], its dtype word
+                // MOJOLEARN_LAYOUT_SPARSE as Input gives it)
+                aranks[k] = (a.dtype() & MOJOLEARN_LAYOUT_SPARSE) || a.cols() > 1 ? 2 : 1;
                 ashapes[k] = &extents[2 * k];
             }
             detail::check(mojolearn_member_call_named(
@@ -3231,6 +3420,80 @@ private:
     std::vector<Warning> warnings_;
     std::vector<std::string> classes_text_;  // classes_ of a fit on TEXT labels, read once after it
     detail::Lent lent_;  // ABI 11: the buffers lent to this state (shared, no copy), released after its free
+
+protected:
+    // lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction KEEPS (an optimizer's params), the caller's
+    // own buffers viewed (the core writes them in place at every step); handed once to the hidden delivering method right
+    // after NEW (bind_held) and passed as every "held" array of a later call (held()). Never copied.
+    std::vector<Input> held_;
+
+    /// The held arrays (the construction's), passed in place of a method's "held" array.
+    const std::vector<Input> &held() const noexcept { return held_; }
+
+    /// Keeps `arrays` and hands them to the delivering admit method `method` once (its other values None); a refusal
+    /// there frees the state (the constructor throws, so no model is left half made).
+    void bind_held(const char *method, std::vector<Input> arrays) {
+        held_ = std::move(arrays);
+        try {
+            (void)call_admit(detail::method_of(estimator_, method), held_, std::vector<std::string>(), {},
+                             Keywords());
+        } catch (...) {
+            reset();
+            held_.clear();
+            throw;
+        }
+    }
+
+    /// lane adapt2 (lm2b GEN 3, offer.dict_delivered): a construction value given as NAMED ARRAYS (Python's dict form),
+    /// sent as None at NEW and handed here to the delivering method's named array block once; a refusal frees the state.
+    void deliver_named(const char *method, const std::vector<std::pair<std::string, Input>> &named) {
+        std::vector<Input> arrays;
+        std::vector<std::string> keys;
+        arrays.reserve(named.size());
+        keys.reserve(named.size());
+        for (const auto &item : named) {  // driver-loop: over the caller's named arrays (once, at construction)
+            keys.push_back(item.first);
+            arrays.push_back(item.second);
+        }
+        try {
+            (void)call_admit(detail::method_of(estimator_, method), arrays, keys, {}, Keywords());
+        } catch (...) {
+            reset();
+            throw;
+        }
+    }
+
+    /// lane adapt2 (nn2b2 W2, attribute "param"): the attribute IS the construction value (get_params()[name], the
+    /// record): no fitted read.
+    Value param_attribute(const char *name) { return get_param(name); }
+
+    /// lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, paired in order with the manifest's
+    /// keys (no values: empty). Decoding only.
+    std::vector<std::pair<std::string, double>> dict_attribute(const char *name,
+                                                               std::initializer_list<const char *> keys) {
+        const Matrix<double> values = attribute<double>(name);
+        std::vector<std::pair<std::string, double>> out;
+        std::size_t k = 0;
+        for (const char *key : keys) {  // driver-loop: over the manifest's keys (a few)
+            if (k >= static_cast<std::size_t>(values.size())) break;
+            out.emplace_back(key, values.data()[k]);
+            ++k;
+        }
+        return out;
+    }
+
+    /// lane adapt2 (lack-b2 W9, attribute "none_sentinel"): the int64 values read, each equal to `sentinel` given as
+    /// std::nullopt (Python's None); an empty read is std::nullopt as a whole.
+    std::optional<std::vector<std::optional<std::int64_t>>> sentinel_attribute(const char *name, std::int64_t sentinel) {
+        const Matrix<std::int64_t> values = attribute<std::int64_t>(name);
+        if (values.size() == 0) return std::nullopt;
+        std::vector<std::optional<std::int64_t>> out(static_cast<std::size_t>(values.size()));
+        for (std::int64_t k = 0; k < values.size(); ++k) {  // driver-loop: over the attribute's entries (one copy out)
+            const std::int64_t v = values.data()[k];
+            if (v != sentinel) out[static_cast<std::size_t>(k)] = v;
+        }
+        return out;
+    }
 };
 
 inline Value::Value(const Model &model) : kind_(MOJOLEARN_VALUE_ESTIMATOR), integer_(model.handle()) {

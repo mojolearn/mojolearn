@@ -276,6 +276,145 @@ def stated_case_value(key, kind, value):
     return out, None
 
 
+# ---- lane adapt2 (2026-12-07): the second wave's forms, read the same way by every template ----------------------------
+#
+# Each helper reads the manifest only (no name of an estimator, parameter or method is written here) and answers what a
+# template lays out; the core does every check, default and refusal. They are the ONE reading of each form, so the nine
+# languages agree on it.
+
+
+def held_arrays(e):
+    """[(param, method)] of an estimator whose construction KEEPS arrays (nn2b2 W1, param reading "held_arrays": an
+    optimizer's `params`): never sent at NEW; the adapter keeps the caller's arrays on the object (their buffers are the
+    caller's, written in place by the core), hands them once to `method` (the param's "delivered_by", a hidden admit
+    method) right after NEW, and passes them as every array of a method that is declared "held" (`held_array`). An
+    estimator whose delivering method is absent from the manifest has none (the template then offers the param as a
+    plain value, which the core refuses in its words)."""
+    out = []
+    for p in e.get("params") or []:
+        if p.get("reading") != "held_arrays":
+            continue
+        m = next((m for m in e.get("methods") or [] if m["name"] == p.get("delivered_by")), None)
+        if m is not None:
+            out.append((p, m))
+    return out
+
+
+def dict_delivered(e):
+    """[(param, method)] of a construction value whose DICT form (named arrays) is handed to `method`'s named array
+    block right after NEW (lm2b GEN 3, the param's "delivered_by" on a param that is neither named_arrays nor
+    held_arrays: SmallByteLanguageModelTrainer(parameters={name: array})): the value is sent as None at NEW, then the
+    named arrays go to the method once (a refusal there frees the state)."""
+    out = []
+    for p in e.get("params") or []:
+        if not p.get("delivered_by") or p.get("reading") in ("named_arrays", "held_arrays"):
+            continue
+        m = next((m for m in e.get("methods") or [] if m["name"] == p["delivered_by"]), None)
+        if m is not None:
+            out.append((p, m))
+    return out
+
+
+def held_array(a):
+    """True when a C54 array of a method is the construction's held arrays (nn2b2 W1 "held": true): no argument of the
+    caller's; the adapter passes the arrays it keeps (`held_arrays`) in its place, in the declared order."""
+    return bool(a.get("held"))
+
+
+def hidden(m):
+    """True for a method the adapter calls itself (nn2b2 W2 "python_hidden": bind_params, an ImportedProgram's io): no
+    public method in any language; a template lays it out privately (Python `_name`, C++ private, Go lower case, ...)
+    so its own code (held arrays, attributes built from it) can call it."""
+    return bool(m.get("python_hidden"))
+
+
+def tuple_texts(p):
+    """True for a keyword whose value is a list of tuples (nn1b W4, manifest "tuple_items": [item types]): each tuple
+    is sent as ONE text of a TEXTS value, its fields joined by the unit separator "\\x1f" (an int in decimal, a text as
+    it is); the core splits them. `tuple_text(fields)` is the one join every runtime writes."""
+    return isinstance(p.get("tuple_items"), list)
+
+
+#: the separator of a tuple's fields in one text of a TEXTS value (`tuple_texts`)
+TUPLE_TEXT_SEPARATOR = "\x1f"
+
+
+def tuple_text(fields):
+    """The text of one tuple of a `tuple_texts` keyword: its fields joined by "\\x1f", an int in decimal (Python's
+    str(int)), a text as it is. Documentation of the rule the runtimes write (and the conformance helper uses)."""
+    return TUPLE_TEXT_SEPARATOR.join(str(int(f)) if isinstance(f, int) and not isinstance(f, bool) else str(f)
+                                     for f in fields)
+
+
+def attribute_answer(a):
+    """How an attribute is answered without a plain C read (lane integ2 / wire-gen2 forms), or None (a plain read):
+    "class_value" (nn2b2 W2: the class's constant, the manifest's text: a schedule's config kind), "param" (nn2b2 W2:
+    the construction value, get_params()[name]: the record), "dict_keys" (lack-b3 W-DICT: a dict over these keys of the
+    float64 values read; 0 values are an empty dict), "none_sentinel" (lack-b2 W9: this integer read is the language's
+    None; an empty array is None). The adapter computes nothing: a comparison of the value read with the manifest's
+    sentinel, or a lookup of its own record. ("none_negative" is the core's: core/member_schema_run.mojo answers a
+    negative word as a None read, which every runtime already reads as its None.)"""
+    if "class_value" in a:
+        return "class_value"
+    if a.get("param"):
+        return "param"
+    if "dict_keys" in a:
+        return "dict_keys"
+    if "none_sentinel" in a:
+        return "none_sentinel"
+    return None
+
+
+def sparse_array(a):
+    """True for a C54 array (or a function's array) that takes a SPARSE matrix (sparse W.5, contract A3.1 (c): the
+    "dtypes" name "SPARSE"): the language's sparse matrix goes as a mojolearn_sparse descriptor whose dtype word carries
+    MOJOLEARN_LAYOUT_SPARSE (1024); the core admits it (CSR / CSC / COO)."""
+    return "SPARSE" in (a.get("dtypes") or [])
+
+
+#: the dtype word flag of a sparse array entry (capi/mojolearn_core.h MOJOLEARN_LAYOUT_SPARSE)
+LAYOUT_SPARSE = 1024
+
+
+def filled_from(f):
+    """(source, [array names], [param names]) of a function whose C-only arrays / params the adapter fills from one
+    public argument (misc-b2 W-DIGEST, manifest "adapter_filled": the source's name), or None. The source is filled by
+    the ONE structure encoder of the runtime (`DIGEST_STRUCTURE`): a numeric array goes as the source itself; any other
+    value as its structure text (the param) and the arrays inside it (the array list)."""
+    arrays = [a["name"] for a in f.get("arrays") or [] if a.get("adapter_filled")]
+    params = [p["name"] for p in f.get("params") or [] if p.get("adapter_filled")]
+    if not arrays and not params:
+        return None
+    src = next((a["adapter_filled"] for a in f.get("arrays") or [] if a.get("adapter_filled")), None)
+    if src is None:
+        src = next(p["adapter_filled"] for p in f.get("params") or [] if p.get("adapter_filled"))
+    return src, arrays, params
+
+
+#: THE STRUCTURE TEXT every runtime's encoder writes (core/runtime_digest_value.mojo, the one grammar; Python's
+#: `_digest_parts` is the reference): one node per value, ASCII:
+#:   N None / null / nothing;  T / F a bool;  i<decimal>; an int;  f<16 hex> a float's binary64 bits, most significant
+#:   first;  s<hex>; a text's UTF-8 bytes;  b<hex>; bytes;  l<n>;<n nodes> a list / tuple / vector;  d<n>;<n x (key node,
+#:   value node)> a dict / map / struct, in the language's iteration order;  a<k>; item k of the array list (a numeric
+#:   array inside the value, passed by pointer in its own dtype);  o<hex>; any other value (its type name's UTF-8 hex;
+#:   the core refuses it in Python's words when the walk reaches it).
+DIGEST_STRUCTURE = "N T F i f s b l d a o"
+
+
+def lent_params(e):
+    """The construction params marked "lent" (wire-gen2 A10.4, schema "keep": false): an ARRAY value given to them is
+    passed with MOJOLEARN_VALUE_LENT at ANY size (the core keeps the view, never a copy, and drops it from the record)."""
+    return [p["name"] for p in e.get("params") or [] if p.get("lent")]
+
+
+def state_outputs(m):
+    """[(index, output)] of a method's outputs of kind "state" (C55; several from one call: nn1b W1 out_states; one of
+    ANOTHER family: lm3c (2), its "family" / "kinds" / "kind_name"): each is two int64 words (family, handle) the
+    runtime adopts as a model of the class the core answers for the handle (mojolearn_estimator_class), never of the
+    calling estimator's class."""
+    return [(k, o) for k, o in enumerate(m.get("outputs") or []) if o.get("kind") == "state"]
+
+
 def header_lines(left, prefix):
     """The generated file's header list of what is not offered, one line each, behind `prefix` (the comment mark)."""
     if not left:

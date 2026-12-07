@@ -774,6 +774,8 @@ type Value struct {
 	ints    []int64
 	texts   []string
 	bytes   []byte // MOJOLEARN_VALUE_BYTES (ABI 13): the items back to back, their lengths in ints (runtime_admit.go)
+	// alwaysLend: lane adapt2 (LentValue): an ARRAY lent at any size
+	alwaysLend bool
 }
 
 // Integers is an exact list of whole numbers (Python's list of int: naive Bayes classes above 2**53, a GBDT's index
@@ -990,7 +992,17 @@ func valueOptions(what string, opts []Option, grids *[]*gridEntry) ([]string, []
 // INTEGERS / DATETIMES value (the flag would mean a copy: the int64 conversion), go WITHOUT the flag: the core copies
 // them once and nothing is pinned for them.
 func (v Value) lendable() bool {
-	return v.kind == C.MOJOLEARN_VALUE_ARRAY && len(v.tuple) >= lentMinElements
+	// (lane adapt2, wire-gen2 A10.4: a construction param marked "lent", schema "keep": false, lends its ARRAY at any
+	// size: LentValue)
+	return v.kind == C.MOJOLEARN_VALUE_ARRAY && (len(v.tuple) >= lentMinElements || (v.alwaysLend && len(v.tuple) > 0))
+}
+
+// LentValue marks an ARRAY value to be lent to the state at ANY size (a construction parameter the manifest marks
+// "lent": the core keeps the view, never a copy, and drops it from the record); the generated option of such a
+// parameter applies it. Any other value is returned as it is.
+func LentValue(v Value) Value {
+	v.alwaysLend = true
+	return v
 }
 
 // lentMinElements is MOJOLEARN_LENT_MIN_ELEMENTS of the header (lane LENT; 64 until the define lands there).
@@ -1445,6 +1457,10 @@ type Model struct {
 	// lent: the constructor / SetParams values lent to the state (MOJOLEARN_VALUE_LENT, ABI 11 decision (q)), by
 	// name, each pinned until the state is freed (release) or SetParams replaces it
 	lent map[string]*lentValue
+
+	// held: lane adapt2 (nn2b2 W1, runtime_admit.go bindHeld): the arrays the construction keeps (an optimizer's
+	// params, the caller's own slices, written in place by the core), passed as every "held" array of a later call
+	held []Array
 }
 
 func (m *Model) base() *Model { return m }

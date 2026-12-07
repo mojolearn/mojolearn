@@ -372,13 +372,16 @@ mutable struct Estimator{N} <: AbstractEstimator
     # set_params! was LENT from (the caller's Vector itself, or the one row-major copy of a Matrix), by parameter name:
     # held beside the handle while the state may read them (replaced by set_params!; dropped with the model)
     lent::Dict{String,Any}
+    # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction keeps (an optimizer's params: the caller's
+    # own Float32 arrays, written in place by the core), passed as every "held" array of a later call (`_call_rich`)
+    held::Vector{Any}
 end
 
 # A model around a state handle the core just made (construction, clone, load, a handle-valued attribute): freed once
 # from here on, whatever follows; its kind's capability mask read once.
 function _model(::Type{Estimator{N}}, handle::Int64, family::Int64, params::Vector{Pair{Symbol,Any}}) where {N}
     m = Estimator{N}(handle, family, Int64(0), _SESSION[], params, Int64(-1), false, false, nothing, ReentrantLock(),
-                     nothing, Dict{String,Any}())
+                     nothing, Dict{String,Any}(), Any[])
     finalizer(_finalize, m)
     _read_mask!(m)
     return m
@@ -411,6 +414,10 @@ end
 # What the generated file gives per estimator; an estimator without value forms or readings has these.
 const _NO_TYPES = Dict{String,String}()
 _param_types(::Type) = _NO_TYPES
+_lent_params(::Type) = ()   # lane adapt2: the construction params the manifest marks "lent" (any size)
+# lane adapt2 (offer.attribute_answer): name => (:class_value, text) | (:param,) | (:dict_keys, keys) |
+# (:none_sentinel, sentinel)
+_answers(::Type) = Dict{String,Tuple}()
 _readings(::Type) = _NO_TYPES
 _param_names(::Type) = ()
 _attributes(::Type) = Dict{String,Tuple{Int64,Int64}}()
@@ -554,8 +561,15 @@ end
 function _pack!(v::_Named, key::String, x, vtype::AbstractString)
     if x === nothing
         _push!(v, key, _VALUE.None)
+    elseif x isa AbstractVector && !isempty(x) && all(e -> e isa Tuple, x)
+        # lane adapt2 (nn1b W4, offer.tuple_texts): a list of tuples, each one text of its fields joined by "\x1f"
+        _pack!(v, key, tuple_texts(x), vtype)
     elseif x isa Bool
         _push!(v, key, _VALUE.bool; number = x ? 1.0 : 0.0, integer = Int64(x))
+    elseif x isa Integer && !(typemin(Int64) <= x <= typemax(Int64))
+        # lane adapt2 (nn2b2 W2, "lent_text"): an integer beyond Int64 as its decimal text (the core reads the digits
+        # where the parameter takes them, and refuses it in the parameter's words elsewhere)
+        _pack!(v, key, string(x), vtype)
     elseif x isa Integer
         i = try
             Int64(x)
@@ -716,7 +730,7 @@ end
 # value_flags.lent; 0 for a manifest without it: nothing changes) and the buffer it points into is returned, by name,
 # for the model to hold (`Estimator.lent`). A Vector{Float64} / Vector{Int64} the caller gave is that buffer (no copy);
 # any other array was converted once by `_pack!` and the model holds the copy. Do not modify an array a model was given.
-function _lend!(v::_Named)
+function _lend!(v::_Named, always = ())
     held = Dict{String,Any}()
     _VALUE_LENT == 0 && return held
     for i in eachindex(v.kinds)
@@ -724,7 +738,9 @@ function _lend!(v::_Named)
         # contiguous row-major: `_pack!` hands exactly that (the caller's Vector{Float64} itself, else the one row-major
         # Float64 copy of a Matrix, a view or another eltype), which the model keeps. A smaller ARRAY, and INTEGERS /
         # DATETIMES (the flag would mean a copy there), go unflagged: the core copies them once, nothing is held
-        if v.kinds[i] == _VALUE.array && length(v.tuples[i]) >= _LENT_MIN_ELEMENTS
+        # (lane adapt2, wire-gen2 A10.4: a param in `always`, the manifest's "lent", is lent at ANY size)
+        if v.kinds[i] == _VALUE.array && (length(v.tuples[i]) >= _LENT_MIN_ELEMENTS ||
+                                          (v.keys[i] in always && !isempty(v.tuples[i])))
             v.kinds[i] |= _VALUE_LENT
             held[v.keys[i]] = v.tuples[i]
         end
@@ -785,7 +801,7 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
         push!(params, Symbol(k) => x)
         _pack!(v, String(k), x, "")
     end
-    lent = _lend!(v)
+    lent = _lend!(v, _lent_params(Estimator{N}))
     family = Ref{Int64}(-1)
     state = Ref{Int64}(0)
     # a construction takes no lock ("THREADS": the state table locks itself); a nested model passed here is read during
@@ -814,6 +830,100 @@ function _construct_with(m::Estimator, s::_Method, arrays)
         rethrow()
     end
     return m
+end
+
+# lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the model keeps (`params`, the caller's own arrays: one array, or
+# a Vector of them), handed once to the hidden delivering method `s` (its other values nothing) right after the
+# construction; a refusal there frees the state.
+function _bind_held(m::Estimator, s::_Method, params, npos::Int = 0)
+    arrays = params isa AbstractVector && !(eltype(params) <: Real) ? collect(Any, params) : Any[params]
+    setfield!(m, :held, arrays)
+    try
+        # (its positional values before the variadic arrays given as nothing: Python's bind_params(None, *params))
+        _call_rich(m, s, (ntuple(_ -> nothing, npos)..., arrays...), NamedTuple())
+    catch
+        close(m)
+        rethrow()
+    end
+    return m
+end
+
+# lane adapt2 (lm2b GEN 3, offer.dict_delivered): a construction value whose DICT form (named arrays) goes to the
+# delivering method's named array block once; any other value was sent at the construction as it is.
+function _deliver_named(m::Estimator, s::_Method, value)
+    (value isa AbstractDict || value isa NamedTuple) || return m
+    return _construct_with(m, s, value)
+end
+
+# lane adapt2 (nn1b W4, offer.tuple_texts): a list of tuples as ONE TEXTS value, each tuple's fields joined by "\x1f"
+# (an Integer in decimal).
+tuple_texts(tuples) = String[join((string(f) for f in t), '\x1f') for t in tuples]
+
+# lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, by the manifest's keys in order.
+function _dict_attribute(values, keys::Vector{String})
+    v = values === nothing ? Float64[] : vec(values)
+    return Dict{String,Float64}(keys[i] => Float64(v[i]) for i in 1:min(length(keys), length(v)))
+end
+
+# lane adapt2 (lack-b2 W9, attribute "none_sentinel"): an Int read whose sentinel entries are `nothing`; empty: nothing.
+function _sentinel_attribute(values, sentinel::Int64)
+    (values === nothing || isempty(values)) && return nothing
+    any(==(sentinel), values) || return values
+    return Union{Nothing,Int64}[v == sentinel ? nothing : Int64(v) for v in vec(values)]
+end
+
+# lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): THE ONE ENCODER of this adapter (core/runtime_digest_value.mojo's
+# grammar, offer.DIGEST_STRUCTURE): a numeric array of Float32 / Float64 / Int32 / Int64 is the value itself (whole);
+# any other value its structure text and the arrays inside it. Reads the value's structure only.
+struct DigestRecord
+    class::String
+    fields::Vector{Pair{String,Any}}
+end
+
+function _digest_parts(value)
+    if value isa AbstractArray{<:Union{Float32,Float64,Int32,Int64}}
+        return (value, nothing, Any[])
+    end
+    io = IOBuffer()
+    items = Any[]
+    hexs(raw) = (print(io, bytes2hex(raw)); print(io, ';'))
+    function node(v)
+        if v === nothing
+            print(io, 'N')
+        elseif v isa Bool
+            print(io, v ? 'T' : 'F')
+        elseif v isa Integer
+            print(io, 'i', string(v), ';')
+        elseif v isa AbstractFloat
+            print(io, 'f', string(reinterpret(UInt64, Float64(v)); base = 16, pad = 16))
+        elseif v isa AbstractString || v isa Symbol
+            print(io, 's'); hexs(codeunits(String(v)))
+        elseif v isa AbstractVector{UInt8}
+            print(io, 'b'); hexs(v)
+        elseif v isa AbstractArray{<:Number}
+            print(io, 'a', length(items), ';')
+            push!(items, v)
+        elseif v isa Tuple || v isa AbstractVector
+            print(io, 'l', length(v), ';')
+            foreach(node, v)
+        elseif v isa AbstractDict || v isa NamedTuple
+            print(io, 'd', length(v), ';')
+            for (k, x) in pairs(v)
+                node(k isa Symbol ? String(k) : k)
+                node(x)
+            end
+        elseif v isa DigestRecord
+            print(io, 'd', length(v.fields) + 1, ';')
+            node("__class__"); node(v.class)
+            for (k, x) in v.fields
+                node(k); node(x)
+            end
+        else
+            print(io, 'o'); hexs(codeunits(string(nameof(typeof(v)))))
+        end
+    end
+    node(value)
+    return (nothing, String(take!(io)), items)
 end
 
 # lane wire-gen (ABI 13): a constructor taking its data under another name than "data" (the manifest's
@@ -1223,7 +1333,11 @@ struct _Rich
     x_dtype::Symbol
     ragged::Bool
     aliases::Dict{String,String}
+    # lane adapt2 (nn2b2 W1): the arrays that are the model's held arrays (`m.held`), no argument of the caller's
+    held::Vector{String}
 end
+_Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases) =
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[])
 
 # One array of a C54 block as the core takes it: a Real array narrowed once to Float32 where the method's dtypes take
 # float32 and not the array's own type (the core refuses a dtype outside its list), else as `_function_array` passes it.
@@ -1287,6 +1401,13 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         push!(akeys, key); push!(adata, data); push!(aranks, rank); push!(ashapes, shape); push!(adtypes, dtype)
     end
     for (name, dtypes, optional, variadic) in r.arrays
+        if name in r.held
+            # lane adapt2 (nn2b2 W1): the construction's held arrays, in the declared place
+            for item in getfield(m, :held)
+                push_array!(name, item, dtypes)
+            end
+            continue
+        end
         a = pop!(given, name, nothing)
         if variadic
             items = a === nothing ? extra : vcat(collect(Any, a), extra)
@@ -1380,7 +1501,10 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         elseif kind === :int
             words[2i-1]
         elseif kind === :state
-            words[2i] == 0 ? nothing : _model(Estimator{Symbol(cls)}, words[2i], words[2i-1], Pair{Symbol,Any}[])
+            # (lane adapt2, lm3c (2): a state the manifest names no one class of (a block of one of several kinds,
+            # another family's): the class the core answers for it, mojolearn_estimator_class)
+            words[2i] == 0 ? nothing : _model(Estimator{Symbol(isempty(cls) ? _state_class_name(words[2i]) : cls)},
+                                              words[2i], words[2i-1], Pair{Symbol,Any}[])
         elseif kind === :tensors
             ids = get(fields, name, nothing)
             ids === nothing ? nothing : MojolearnTensor[MojolearnTensor(m, Int64(id)) for id in vec(ids)]
@@ -1875,11 +1999,23 @@ Python's words.
 attribute(m::Estimator, name::Symbol) = attribute(m, String(name))
 
 function attribute(m::Estimator{N}, name::AbstractString) where {N}
+    # lane adapt2 (offer.attribute_answer): the class's constant (no read), the construction value (get_params), a dict
+    # over the manifest's keys, an Int read whose sentinel is `nothing`
+    answer = get(_answers(Estimator{N}), name, nothing)
+    if answer !== nothing
+        answer[1] === :class_value && return answer[2]
+        answer[1] === :param && return get_params(m, name)
+        answer[1] === :json_of && return _call_rich(m, answer[2], (), NamedTuple())
+    end
     h = _live(m)
     est = String(N)
     # lane wire-gen (ABI 13): the model itself (the manifest's "self"); a byte attribute holding a text ("text"); a
     # list of byte strings ("ragged_lengths": Vector{Vector{UInt8}}, read as stored)
     name in _selves(Estimator{N}) && return m
+    if answer !== nothing
+        values = _attribute_value(m, est, h, name, Int64(1), answer[1] === :dict_keys ? Int64(1) : Int64(3), false)
+        return answer[1] === :dict_keys ? _dict_attribute(values, answer[2]) : _sentinel_attribute(values, answer[2])
+    end
     form = get(_texts(Estimator{N}), name, nothing)
     form === nothing || return _text_value(_raw_attribute(m, est, h, name, -1), form)
     if name in _raggeds(Estimator{N})

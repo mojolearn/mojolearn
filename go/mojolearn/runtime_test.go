@@ -1023,6 +1023,54 @@ func TestLentValuesAreFlaggedAndPinned(t *testing.T) {
 	unpinAll(l2)
 }
 
+// lane adapt2: one light case per second-wave form (a "lent" param at any size, tuple texts, the digest encoder, held
+// arrays bound at New and stepped in place, a class's constant).
+func TestTheSecondWaveForms(t *testing.T) {
+	keys := []string{"a", "b"}
+	values := []Value{LentValue(VectorValue([]float64{1, 2})), VectorValue([]float64{1, 2})}
+	p, err := pack(keys, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.free()
+	lent := lend(p, keys, values)
+	if int64(p.kinds[0]) != 6|256 || int64(p.kinds[1]) != 6 || len(lent) != 1 {
+		t.Errorf("kinds %v; want a lent at two elements, b not", p.kinds)
+	}
+	unpinAll(lent)
+
+	tt := TupleTexts([]string{"w", "1"}, []string{"b", "2"})
+	if tt.kind != 12 || len(tt.texts) != 2 || tt.texts[0] != "w\x1f1" || tt.texts[1] != "b\x1f2" {
+		t.Errorf("TupleTexts %+v; want TEXTS of the joined fields", tt)
+	}
+
+	raw := &Matrix[uint8]{Rows: 1, Cols: 2, Data: []uint8{1, 2}}
+	whole, structure, items := digestParts([]any{nil, true, 3, "ab", []byte{0, 1}, 1.0, DigestDict{{"k", raw}}})
+	if whole != nil || structure != "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;" || len(items) != 1 {
+		t.Errorf("digestParts: %v %q %d", whole, structure, len(items))
+	}
+	if w, _, _ := digestParts(&Matrix[float64]{Rows: 1, Cols: 2, Data: []float64{1, 2}}); w == nil {
+		t.Errorf("a float64 array is digested whole")
+	}
+
+	params := &Matrix[float32]{Rows: 1, Cols: 3, Data: []float32{0.5, -1, 0.25}}
+	grads := &Matrix[float32]{Rows: 1, Cols: 3, Data: []float32{0.25, 0.5, -0.5}}
+	opt, err := NewSGD([]Array{params}, SGDLr(0.5))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer opt.Close()
+	if _, err := opt.Step([]Array{grads}); err != nil {
+		t.Fatal(err)
+	}
+	if params.Data[0] != 0.375 || params.Data[1] != -1.25 || params.Data[2] != 0.5 {
+		t.Errorf("SGD step %v; want the held params stepped in place", params.Data)
+	}
+	if k, _ := (&ConstantLR{}).Kind(); k != "constant" {
+		t.Errorf("ConstantLR kind %q; want the class's constant", k)
+	}
+}
+
 // decision (o): a y GIVEN and empty is a non-NULL pointer with 0 rows (Python's y=[]); a nil y is NULL.
 func TestAGivenEmptyYIsNotAMissingOne(t *testing.T) {
 	for _, y := range []Array{Labels{}, NewMatrix[float64](0, 1)} {

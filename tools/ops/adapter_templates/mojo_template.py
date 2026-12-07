@@ -131,9 +131,48 @@ def init_text(e):
     if e.get("construct_fit") is not None:
         # ABI 11 (sigspec T1, "construct_input": "data"): Python's constructor takes the data and fits
         args += ["data: List[Float32]", "data_rows: Int", "data_cols: Int"]
+    held = {p["name"]: m for p, m in offer.held_arrays(e)}
+    delivered = {p["name"]: m for p, m in offer.dict_delivered(e)}
+    after = []
     for p in e["params"]:
         if p.get("reading") == "named_arrays":
             continue   # lane wire-gen (nn3 construct_with): an array block, never a named value (mojo_offered LEFTs it)
+        if p["name"] in held:
+            # lane adapt2 (nn2b2 W1): the arrays the Member keeps (the caller's float32 buffers, viewed), bound once
+            # through the hidden delivering method after the construction
+            hm = held[p["name"]]
+            arg = mojo_field(p["name"])
+            if args and not star:
+                args.append("*")
+                star = True
+            args.append("%s: List[MemberMatrix]" % arg)
+            after.append("        self.member.bind_held(%s, %d, %s.copy())" % (
+                op_word(hm), hm["query"] if hm.get("query") is not None else -1, arg))
+            continue
+        if p["name"] in delivered:
+            # lane adapt2 (lm2b GEN 3): the value as an array, or its dict form as named arrays (None at the
+            # construction, then the delivering method's named array block)
+            dm = delivered[p["name"]]
+            arg = mojo_field(p["name"])
+            key = json.dumps(p["name"])
+            if p["keyword_only"] and not star:
+                args.append("*")
+                star = True
+            args += ["%s: Optional[List[Float64]] = None" % arg, "%s_cols: Int = 0" % arg,
+                     "%s_keys: Optional[List[String]] = None" % arg,
+                     "%s_arrays: Optional[List[MemberMatrix]] = None" % arg]
+            body += ["        keys.append(String(%s))" % key,
+                     "        if %s:" % arg,
+                     "            values.append(named_array(%s.value(), %s_cols))" % (arg, arg),
+                     "        else:",
+                     "            values.append(named_none())"]
+            after += ["        if %s_keys and %s_arrays:" % (arg, arg),
+                      "            var words_ = List[Int64]()",
+                      "            var flags_ = List[Bool]()",
+                      "            _ = self.member.call_admit_named(%s, %d, List[String](), List[SchemaValue](), "
+                      "%s_arrays.value(), %s_keys.value(), flags_, words_)" % (
+                          op_word(dm), dm["query"] if dm.get("query") is not None else -1, arg, arg)]
+            continue
         mojo_type, helper = param_type(p)
         if mojo_type is None:
             continue
@@ -194,6 +233,7 @@ def init_text(e):
         body.append("        keys.append(String(%s))" % key)
         body.append("        values.append(%s(%s))" % (helper, p["name"]))
     body.append("        self.member = Member(String(%s), keys^, values^)" % json.dumps(e["name"]))
+    body += after
     if e.get("construct_fit") is not None:
         body.append('        self.member.fit(f32_matrix(data, data_rows, data_cols, "X"), MemberMatrix(), MemberMatrix(), 0)')
     doc = "%s (the Python class's parameters, names, order and defaults" % e["doc"].rstrip(".")
@@ -589,6 +629,32 @@ def snake(name):
 def attribute_text(a):
     # ABI 10 (lane A3-R): a handle-valued attribute (decision (d)) is a NEW fitted Member the caller owns (item -1: the
     # attribute itself; a list's item i); a list attribute item by item; a setting-shaped one has its shape beside it
+    answer = offer.attribute_answer(a)
+    doc = (a.get("doc") or a["name"]).rstrip(".")
+    if answer == "class_value":
+        # lane adapt2 (nn2b2 W2): the class's constant, no read
+        return ["    def %s(self) -> String:" % a["name"], '        """%s: the class\'s constant."""' % doc,
+                "        return String(%s)" % json.dumps(str(a["class_value"]))]
+    if answer == "param":
+        # lane adapt2 (nn2b2 W2): the construction value (the record), no fitted read
+        return ["    def %s(self) raises -> SchemaValue:" % a["name"],
+                '        """%s: the construction value (get_param)."""' % doc,
+                "        return self.member.get_param(String(%s))" % json.dumps(a["name"])]
+    if answer == "dict_keys":
+        # lane adapt2 (lack-b3 W-DICT): the values of Python's dict, one per key of the manifest's, in order
+        keys = ", ".join(json.dumps(k) for k in a["dict_keys"])
+        return ["    def %s(self) raises -> List[Float64]:" % a["name"],
+                '        """%s: Python\'s dict over the keys %s, its values in that order."""' % (
+                    doc, ", ".join(a["dict_keys"])),
+                "        var keys: List[String] = [%s]" % keys,
+                "        return self.member.attribute_dict(String(%s), keys)" % json.dumps(a["name"])]
+    if answer == "none_sentinel":
+        # lane adapt2 (lack-b2 W9): an int read whose sentinel entries are None
+        return ["    def %s(self) raises -> List[Optional[Int]]:" % a["name"],
+                '        """%s: an entry equal to %s is None (Python\'s None); an empty list is None."""' % (
+                    doc, a["none_sentinel"]),
+                "        return self.member.attribute_sentinel(String(%s), %d)" % (json.dumps(a["name"]),
+                                                                                  int(a["none_sentinel"]))]
     if a.get("none"):
         # ABI 11 (audit-p3-n-rand N-1): always Python's None: no read
         return ["    def %s(self) -> Optional[List[Float64]]:" % a["name"],
@@ -766,12 +832,9 @@ def named_method_text(m):
 
 def admit_reason(m):
     """Lane wire-gen (C59): why Member.call_admit does not serve an admit method, or None."""
-    kinds = [o.get("kind") for o in m.get("outputs") or []]
-    if "state" in kinds and len(kinds) > 1:
-        # (lane wire-gen2: a lone state output is Member.call_admit_state's; with other outputs beside it the
-        # returned Member is the one value Mojo returns)
-        return ("a \"state\" output beside other outputs (%s): Mojo's form returns the new Member alone" % ", ".join(
-            o.get("name", "") for o in m.get("outputs") or []))
+    # (lane adapt2: several "state" outputs, or one beside other outputs, are Member.call_admit_states' (the new states'
+    # handles beside the NamedOutputs, each adopted with Member.adopt_made); nothing is left out for its kinds)
+    _ = m
     return None
 
 
@@ -782,10 +845,17 @@ def admit_method_text(m):
     of them a List[Int64]. Returns the call's NamedOutputs (RESULT fields by name; `.value` a scalar) and, for a method
     with word outputs (tensor ids, ints), those words beside it."""
     name = MOJO_PROTOCOL.get(m.get("protocol"), mojo_field(offer.public_name(m)))
-    taken = {"keys", "values", "arrays_", "words_", "flags_", "result_"}
+    if offer.hidden(m):
+        name = "_" + name  # lane adapt2 (nn2b2 W2): the adapter's own call (Member.bind_held), private by name
+    taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_"}
     args, body = [], ["        var keys = List[String]()", "        var values = List[SchemaValue]()",
                       "        var arrays_ = List[MemberMatrix]()"]
     for a in m.get("arrays") or []:
+        if offer.held_array(a) and not m.get("arrays_named"):
+            # lane adapt2 (nn2b2 W1): the construction's held arrays (Member.held), in the declared place
+            body += ["        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays",
+                     "            arrays_.append(self.member.held[k_])"]
+            continue
         arg = mojo_arg(a["name"], taken)
         taken.add(arg)
         if a.get("variadic"):
@@ -805,6 +875,9 @@ def admit_method_text(m):
         elif q.get("bytes"):
             # lane wire-gen2 (lm1, A3.3): byte strings that may hold NUL (MOJOLEARN_VALUE_BYTES)
             ty, helper = "List[List[UInt8]]", "named_bytes"
+        elif offer.tuple_texts(q):
+            # lane adapt2 (nn1b W4): a list of tuples, each its fields' texts (named_tuple_texts)
+            ty, helper = "List[List[String]]", "named_tuple_texts"
         else:
             if not keyword_offered(q):
                 continue   # the core's default holds (a header line: mojo_offered)
@@ -818,6 +891,27 @@ def admit_method_text(m):
         args += ["*"] + kw
     kinds = [o.get("kind") for o in m.get("outputs") or []]
     query = m["query"] if m.get("query") is not None else -1
+    lone_class = (m.get("outputs") or [{}])[0].get("kind_name") if kinds == ["state"] else None
+    if "state" in kinds and (kinds != ["state"] or not lone_class):
+        # lane adapt2 (nn1b W1 several states; a state beside other outputs; lm3c (2) another family's): the call's
+        # NamedOutputs, the words into words_, and states_[2k] / [2k + 1] the k-th new state's member handle / kind,
+        # each adopted with self.member.adopt_made(states_[2k], <its class>)
+        # (a state of one of several classes, "kinds" with no "kind_name": adopt_made_kind with its family's number
+        # and the kind the call answers, states_[2j + 1])
+        classes = [o.get("kind_name") or "one of %s (adopt_made_kind)" % "/".join(o.get("kinds") or ["?"])
+                   for o in m.get("outputs") or [] if o.get("kind") == "state"]
+        body.append("        var flags_ = List[Bool]()")
+        for k in kinds:
+            body.append("        flags_.append(%s)" % ("True" if k in ("tensor", "int") else "False"))
+        body.append("        return self.member.call_admit_states(%s, %d, keys, values, arrays_, flags_, words_, "
+                    "states_)" % (op_word(m), query))
+        doc = ('        """`%s` (the Python method %s): a typed core admission. Outputs: %s; output k\'s word (a tensor '
+               'id, an int) is words_[k]; the new states (%s) are states_[2j] (member handles, 0 when not made), each '
+               'adopted with self.member.adopt_made(states_[2j], class)."""' % (
+                   name, m["name"], ", ".join("%s (%s)" % (o.get("name"), o.get("kind"))
+                                              for o in m.get("outputs") or []), ", ".join(classes)))
+        sig = "".join(", " + a for a in ["mut words_: List[Int64]", "mut states_: List[Int]"] + args)
+        return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, sig), doc] + body
     if kinds == ["state"]:
         # lane wire-gen2 (C55 "state"; Member.call_admit_state): the new state, adopted as a Member of its class
         cls = (m.get("outputs") or [{}])[0].get("kind_name") or ""
@@ -931,6 +1025,9 @@ def mojo_offered(manifest):
         attrs = []
         for a in e["attributes"]:
             dt = a.get("as") or a.get("dtype")
+            if offer.attribute_answer(a) is not None:
+                attrs.append(a)  # lane adapt2: answered without a plain read (attribute_text)
+                continue
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
             elif a.get("result"):
@@ -1488,6 +1585,17 @@ def render(manifest, conformance, function_conformance=None):
         for m in e.get("admit_methods", []):
             out.append("")
             out += admit_method_text(m)
+        for m in e["offered_methods"]:
+            if (m.get("sparse") or {}).get("output") in ("same", "csr") and offer.call_form(m) != "admit":
+                # lane adapt2 (C60 "output" "same" / "csr", contract A3.6): a SparseInput X answered in CSR form (its
+                # RESULT fields data / indices / indptr / shape; indices absent: X's own structure)
+                name = MOJO_PROTOCOL.get(m.get("protocol")) or mojo_field(offer.public_name(m))
+                out += ["", "    def %s_sparse(mut self, x: SparseInput) raises -> CSRAnswer:" % name,
+                        '        """`%s` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / '
+                        'shape where the core gives them; none: X\'s own structure)."""' % name,
+                        "        return CSRAnswer(self.member.call_result(%s, %d, x.matrix(), MemberMatrix(), "
+                        "MemberMatrix(), List[String](), List[SchemaValue]()))" % (
+                            op_word(m), m["query"] if m.get("query") is not None else -1)]
         for a in e["offered_attributes"]:
             if a.get("compose"):
                 # ABI 11 (seqss SN6): Python's composed object (monitor_) as a struct of its reads
@@ -1590,6 +1698,8 @@ def render(manifest, conformance, function_conformance=None):
              "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,",
              "    named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,",
              "    named_tensors, named_bytes,",
+             # lane adapt2: None at a construction, a list of tuples' texts, a sparse X and its CSR answer
+             "    named_none, named_tuple_texts, SparseInput, CSRAnswer,",
              ")",
              "",
              "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",

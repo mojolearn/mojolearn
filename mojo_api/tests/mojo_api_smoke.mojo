@@ -19,12 +19,14 @@ from std.collections import Optional
 from core.member_families import MEMBER_FAMILY_FFT
 from mojo_api.member import (
     Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
+    named_tuple_texts,
 )
+from mojo_api.functions import DigestText
 from core.member_abi import MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32
 from core.member_schema_types import SchemaValue
 from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
-    LinearDiscriminantAnalysis,
+    LinearDiscriminantAnalysis, SGD, ConstantLR,
 )
 from mojo_api.function_conformance_generated import run_function_conformance, FUNCTION_CONFORMANCE_SCHEMA_HASH
 from core.member_schema_table import SCHEMA_HASH
@@ -509,7 +511,38 @@ def abi10_case() raises:
              "GaussianMixture(full) covariances_ shape rank " + String(shape[0]))
 
 
+def second_wave_case() raises:
+    """Lane adapt2: one light case per second-wave form (tuple texts, the digest structure builder, held arrays bound at
+    construction and stepped in place, a class's constant)."""
+    var tuples = List[List[String]]()
+    var t1: List[String] = ["w", "1"]
+    var t2: List[String] = ["b", "2"]
+    tuples.append(t1^)
+    tuples.append(t2^)
+    var tt = named_tuple_texts(tuples)
+    _require(len(tt.texts) == 2 and tt.texts[0] == "w" + chr(31) + "1", "tuple texts: one text per tuple")
+    var d = DigestText()
+    d.list(3)
+    d.none()
+    d.integer(3)
+    d.text_value("ab")
+    _require(d.text == "l3;Ni3;s6162;", "digest structure text: " + d.text)
+    var p: List[Float32] = [0.5, -1.0, 0.25]
+    var g: List[Float32] = [0.25, 0.5, -0.5]
+    var held = List[MemberMatrix]()
+    held.append(f32_matrix(p, 1, 3, "params"))
+    var opt = SGD(held, lr=0.5)
+    var grads = List[MemberMatrix]()
+    grads.append(f32_matrix(g, 1, 3, "grads"))
+    _ = opt.step(grads)
+    _require(p[0] == 0.375 and p[1] == -1.25 and p[2] == 0.5, "SGD stepped the held params in place")
+    _ = len(p) + len(g)  # (alive past the views' last use: AGENTS.md part 6)
+    var schedule = ConstantLR()
+    _require(schedule.kind() == "constant", "the class's constant")
+
+
 def main() raises:
+    second_wave_case()
     named_case()
     abi10_case()
     digest_case()
