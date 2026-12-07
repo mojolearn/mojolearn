@@ -338,6 +338,10 @@ struct CspDevice(CspColumn):
     var x_words: Int
     var codes: Int
     var n_codes: Int
+    #: `copy2d`'s stage, kept for the run (care-signal: was a buffer created, and a wait, per copy: the Xdawn class
+    #: loop made seven a class); it grows to the largest copy, waiting once before the old one is released
+    var stage: DeviceBuffer[DType.float32]
+    var stage_words: Int
 
     def __init__(out self, ctx: DeviceContext, x: Int, x_words: Int, codes: Int, n_codes: Int) raises:
         self.ctx = ctx
@@ -348,6 +352,8 @@ struct CspDevice(CspColumn):
         self.x_words = x_words
         self.codes = codes
         self.n_codes = n_codes
+        self.stage = ctx.enqueue_create_buffer[DType.float32](1)
+        self.stage_words = 1
 
     @always_inline
     def _f(self) -> FP:
@@ -488,15 +494,19 @@ struct CspDevice(CspColumn):
 
     def copy2d(mut self, batch: Int, rows: Int, cols: Int, src: Int, s_bs: Int, s_rs: Int, s_cs: Int, dst: Int
                ) raises:
+        # the two launches in stream order over the kept stage: no wait (the next copy's first launch follows this
+        # one's second on the stream)
         var cells = batch * rows * cols
-        var stage = self.ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
-        self.ctx.enqueue_function[csp_copy_kernel](self._f(), stage.unsafe_ptr(), Int32(cells), Int32(rows),
+        if cells > self.stage_words:
+            self.ctx.synchronize()  # queued copies may still read the old stage
+            self.stage = self.ctx.enqueue_create_buffer[DType.float32](cells)
+            self.stage_words = cells
+        var sp = FP(unsafe_from_address=Int(self.stage.unsafe_ptr()))
+        self.ctx.enqueue_function[csp_copy_kernel](self._f(), sp, Int32(cells), Int32(rows),
                                                    Int32(cols), Int32(src), Int32(s_bs), Int32(s_rs), Int32(s_cs),
                                                    grid_dim=_grid(cells), block_dim=_TPB)
-        self.ctx.enqueue_function[csp_stage_kernel](self._f(), stage.unsafe_ptr(), Int32(cells), Int32(dst),
+        self.ctx.enqueue_function[csp_stage_kernel](self._f(), sp, Int32(cells), Int32(dst),
                                                     grid_dim=_grid(cells), block_dim=_TPB)
-        self.ctx.synchronize()
-        _ = stage^
 
     def gather_rows(mut self, rows: Int, cols: Int, src: Int, perm: Int, dst: Int) raises:
         var cells = rows * cols
@@ -604,7 +614,8 @@ struct CspDevice(CspColumn):
             trsm_upper(self.ctx, lb, bb, n, nrhs, trace, "csp.trsm.upper")
         else:
             trsm_lower(self.ctx, lb, bb, n, nrhs, trace, "csp.trsm.lower")
-        self.ctx.synchronize()
+        # no wait (care-signal: was one a solve): both are views of the arena, which the column keeps for the run, and
+        # every later stage follows on the stream (trsm's contract: the caller keeps the buffers past its own wait)
         _ = lb^
         _ = bb^
 
