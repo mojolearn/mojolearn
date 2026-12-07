@@ -140,7 +140,11 @@ PACKS = {"word": "SCHEMA_PACK_WORD", "word_bits": "SCHEMA_PACK_WORD_BITS", "slot
          # call: words k .. k + 4 = [1 given / 0 None, the state's member word low32, high32, its C handle low32,
          # high32]. NOT a pack code: the table writes `SchemaParam.state_word = k` and the param packs nothing else
          # (`mojo_param`)
-         "state_words": None}
+         "state_words": None,
+         # lane wire-gen2 (lack-b3 W-SRC): a FIT keyword's estimator (C46 "fitted": "borrow", SEQUENCE fit(source=)):
+         # the C state handle's int64 bits into option word k (0 for None). NOT a pack code: the table writes
+         # `SchemaParam.handle_option = k` (WIRE_WAVE1_CONTRACT.md B5) and the param packs nothing else
+         "word_bits_option": None}
 PACK_CODES = {"SCHEMA_PACK_NONE": 0, "SCHEMA_PACK_WORD": 1, "SCHEMA_PACK_WORD_BITS": 2, "SCHEMA_PACK_SLOT": 3,
               "SCHEMA_PACK_APPEND_SLOT": 4, "SCHEMA_PACK_WORDS": 5, "SCHEMA_PACK_SPLIT32": 6,
               "SCHEMA_PACK_WORD_AND_BITS": 7, "SCHEMA_PACK_COUNT_TAIL": 8, "SCHEMA_PACK_MATRIX_WORDS": 9,
@@ -148,8 +152,9 @@ PACK_CODES = {"SCHEMA_PACK_NONE": 0, "SCHEMA_PACK_WORD": 1, "SCHEMA_PACK_WORD_BI
 #: a METHOD keyword's packs beside "option" and the option words each takes from its index (lanes N-SPLIT R2-1, M-GP
 #: R2-1 / R2-2, M-XDEC G1; `method_options`, `check_method`): split32 k and k + 1, count_tail k (its count; the values
 #: follow the view's option words), matrix_words k .. k + 2 (the array's header); state_words k .. k + 4 (lane wire-gen)
-METHOD_PACK_WIDTH = {"option": 1, "split32": 2, "count_tail": 1, "matrix_words": 3, "state_words": 5}
-METHOD_PACKS = ("split32", "count_tail", "matrix_words", "state_words")
+METHOD_PACK_WIDTH = {"option": 1, "split32": 2, "count_tail": 1, "matrix_words": 3, "state_words": 5,
+                     "word_bits_option": 1}
+METHOD_PACKS = ("split32", "count_tail", "matrix_words", "state_words", "word_bits_option")
 # (pass 3: a function param's {"int": k} / {"float": k} / {"word": k} / {"address": k} packs are translated into
 # these estimator packs by tools/ops/gen_function_schema.py `estimator_pack`, as lane F0's call body reads them)
 COND_CODES = {"SCHEMA_COND_IN": 0, "SCHEMA_COND_NOT_IN": 1, "SCHEMA_COND_CODES": 2, "SCHEMA_COND_NOT_CODES": 3,
@@ -3630,6 +3635,13 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
             # lane wire-gen (nn3 WIRING 4, WIRE_WAVE1_CONTRACT.md A4 SchemaParam.state_word): the reader packs the
             # nested state's five words from its handle; no pack code
             lines.append("    %s.state_word = %d" % (v, index))
+            continue
+        if kind == "word_bits_option":
+            # lane wire-gen2 (lack-b3 W-SRC; SchemaParam.handle_option, contract B5): the reader writes the given
+            # state's C handle bits into option word `index` (0 for None); no pack code
+            if p.get("type") != "estimator":
+                raise SchemaError("%s: pack word_bits_option is an estimator param's (lack-b3 W-SRC)" % p["name"])
+            lines.append("    %s.handle_option = %d" % (v, index))
             continue
         lines.append("    %s.pack = %s" % (v, PACKS["word" if kind == "option" else kind]))
         if kind == "word_and_bits":
