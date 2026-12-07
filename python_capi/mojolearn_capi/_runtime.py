@@ -1993,6 +1993,26 @@ class _Record(dict):
     def __repr__(self):
         return "%s(%s)" % (type(self).__name__, ", ".join("%s=%r" % kv for kv in self.items()))
 
+    def check(self, X, *, method=None, fit=None):
+        """The estimator check, as the old package's result objects inherit it (OptimizeResult, QPResult, QPInfo,
+        OverlapResult: bindings/mojolearn/_mode.py CheckMixin.check -> bindings/mojolearn/_check_both.py
+        `check_estimator`). A result object answers from no fitted model and has none of predict, transform or
+        forward, so nothing is compared: the answer is that check's report with ``ran`` False and its reason, in its
+        words. No computation.
+
+        Returns
+        -------
+        dict
+            ``format``, ``ran`` (False), ``estimator`` (this class's name), ``method``, ``form`` and ``reason``.
+        """
+        # (lane parity29: the old check refuses first, in fast mode, with its fast-mode reason; this package exposes
+        # no process mode to the adapter, so that branch is not distinguished here)
+        name = type(self).__name__
+        reason = ("%s has no method %r" % (name, method) if method else
+                  "%s has none of predict, transform, forward; name the method to check" % name)
+        return {"format": "mojolearn.check-both.v1", "ran": False, "estimator": name, "method": method,
+                "form": "fitted-model", "reason": reason}
+
 
 _RECORD_CLASSES = {}
 

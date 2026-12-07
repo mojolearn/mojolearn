@@ -69,13 +69,35 @@ def runtime_estimator_methods():
     with ast once, never imported; lane misc-b): a method the runtime gives every estimator (`check` once the runtime
     drives the core's check, core/schema/functions/runtime.json) is not a lack of any class. Never optimistic: a name
     counts only when the runtime file defines it."""
+    return runtime_class_methods("_Estimator")
+
+
+def runtime_class_methods(class_name):
+    """The public methods a class of the generated runtime defines (read with ast, never imported). Lane parity29:
+    also `_Record`, the class every result object of the generated package is made from (`_record_class`): a method it
+    defines (`check`, the old package's inherited CheckMixin.check on OptimizeResult, QPResult, QPInfo,
+    OverlapResult) is a method of every result class. Never optimistic: a name counts only when the file defines it."""
     try:
         tree = ast.parse(RUNTIME.read_text())
     except (OSError, SyntaxError):
         return set()
     for node in tree.body:
-        if isinstance(node, ast.ClassDef) and node.name == "_Estimator":
+        if isinstance(node, ast.ClassDef) and node.name == class_name:
             return {f.name for f in node.body if isinstance(f, ast.FunctionDef) and not f.name.startswith("_")}
+    return set()
+
+
+def runtime_class_bases(class_name):
+    """The bases (plain names) of a class of the generated runtime (read with ast, never imported). Lane parity29:
+    `_Record(dict)`, so a result class whose old form also subclasses dict (scipy's OptimizeResult) has that base
+    in the generated package. Never optimistic: only the names the file writes."""
+    try:
+        tree = ast.parse(RUNTIME.read_text())
+    except (OSError, SyntaxError):
+        return set()
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == class_name:
+            return {b.id for b in node.bases if isinstance(b, ast.Name)}
     return set()
 
 
@@ -995,7 +1017,8 @@ def describe(rows, manifest, source, lanes):
                 # a function's result object, a composed attribute's object, a nested module: their old attributes (and
                 # a namespace's members, which class_surface reads as its methods) against what the manifest gives
                 if est in fn_result_of:
-                    have = fn_result_of[est]["have"]
+                    # (lane parity29: a function's result object is a `_Record` of the runtime: its methods too)
+                    have = fn_result_of[est]["have"] | runtime_class_methods("_Record")
                 elif est in compose_of:
                     have = compose_of[est]
                 else:
@@ -1206,6 +1229,10 @@ def describe(rows, manifest, source, lanes):
                 if params or methods or attrs:
                     lacks.append("the whole class: %d parameters, methods %s, attributes %s" % (
                         len(params), ", ".join(sorted(methods)) or "none", ", ".join(sorted(attrs)) or "none"))
+            if unread and e is None and kind in CLASS_KINDS and est in fn_result_of:
+                # (lane parity29, not leniency: a function's result object is made from the runtime's `_Record`, whose
+                # bases it has: OptimizeResult's dict)
+                unread = set(unread) - runtime_class_bases("_Record")
             if unread:
                 lacks.append("bases not read (outside the package): %s" % ", ".join(sorted(unread)))
         elif is_function:
