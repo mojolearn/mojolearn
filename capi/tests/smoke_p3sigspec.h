@@ -267,7 +267,14 @@ static int64_t p3ss_call_x(int64_t family, int64_t state, int64_t op, int64_t qu
                                              nk ? keys : NULL, nk ? kinds : NULL, nk ? numbers : NULL, NULL, texts,
                                              NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, dst ? 1 : 0,
                                              dst ? dsts : NULL, dst ? ranks : NULL, dst ? shapes : NULL,
-                                             dst ? dtypes : NULL, query >= 0 ? query + 1 : 0, &value, &kept);
+                                             dst ? dtypes : NULL,
+                                             /* lane SFIX2: a FIT's flags word is the method's fit_output itself (the
+                                                op constant, mojolearn_estimator_method's *fit_output: RandomTrees-
+                                                Embedding passes MOJOLEARN_OP_TRANSFORM, smoke_p3trees.h), not a
+                                                family query + 1; MOJOLEARN_OP_PREDICT + 1 = 5 was refused ("Pelt
+                                                has no fit method with fit_output 5") */
+                                             op == MOJOLEARN_OP_FIT ? query : (query >= 0 ? query + 1 : 0), &value,
+                                             &kept);
     if (result) *result = rc == 0 ? kept : 0;
     else if (kept > 0) mojolearn_result_free(kept);
     return rc;
