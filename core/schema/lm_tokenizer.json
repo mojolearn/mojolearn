@@ -225,7 +225,7 @@
       "signature": ["tokens_dir", "vocabulary_path"],
       "words": 3,
       "fixed": {"0": 3},
-      "conformance_verify": {"none": "It reads a prepared token directory; lm_corpus.prepare makes it from a corpus file, which the core verify does not hold."},
+      "conformance_verify": {"none": "It reads a token directory on disk that only lm_corpus.prepare writes from a corpus file, and the core verify holds no file and runs no function before a lane's state (lane lm1b RESULT WIRING W-V2), so the smoke part p3lm1 prepares one, reads it and checks its batches' ids."},
       "params": [
         {"name": "tokens_dir", "type": "union", "required": true, "default": null, "pack": {"count_tail": 1}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "Directory holding tokens.i32 and manifest.json."},
         {"name": "vocabulary_path", "type": "union", "required": true, "default": null, "pack": {"count_tail": 2}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The vocabulary's canonical rank file."}
@@ -258,7 +258,7 @@
       "signature": ["tokens_dir", "batch", "length"],
       "words": 4,
       "fixed": {"0": 4},
-      "conformance_verify": {"none": "It maps a prepared token file, which the core verify does not hold."},
+      "conformance_verify": {"none": "It maps a token file on disk that only lm_corpus.prepare writes, and the core verify holds no file and runs no function before a lane's state (lane lm1b RESULT WIRING W-V2), so the smoke part p3lm1 checks ids and prefetch against the stored ids of its prepared corpus."},
       "params": [
         {"name": "tokens_dir", "type": "union", "required": true, "default": null, "pack": {"count_tail": 1}, "forms": [{"accept": "text"}], "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "A TokenizedCorpus tokens_dir."},
         {"name": "batch", "type": "number", "required": true, "default": null, "truncate": true, "text_read": "int", "pack": {"word": 2}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: corpus batch requires a native integer; Python conversion hooks are unsupported"], "stage": "construct", "value": "int", "doc": "Rows per batch."},
