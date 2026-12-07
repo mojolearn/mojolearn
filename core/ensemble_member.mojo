@@ -217,6 +217,7 @@ from std.sys.info import size_of
 from core.native_unit_os_threads_run import native_unit_cores
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_parallel import host_parallelize
+from core.member_convert import member_convert  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.ensemble_meta_run import meta_f64_zero
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -6337,8 +6338,9 @@ def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
             order[i] = Int32(i)
         for u in range(len(slot[].plans)):  # driver-loop: over the voting members
             _codes_into(slot, u, slot[].states[u], rows, Int(codes.unsafe_ptr()))
-            for i in range(n):  # small-loop(one member's codes as float32, the door's block of its labels)
-                block[i] = Float32(codes[i])
+            # one member's codes as float32, the door's block of its labels: the core's converter over row tasks (lane
+            # care-members: was a serial pass over the rows per member); the same words (small ints are exact)
+            member_convert(Int(codes.unsafe_ptr()), MEMBER_I32, 1, Int(block.unsafe_ptr()), MEMBER_F32, n, 1, False)
             _ = xt_scatter(slot[].glue, call[].dst.data, Int(block.unsafe_ptr()), Int(order.unsafe_ptr()), n,
                            width, n, 1, u)
         _ = len(codes)
