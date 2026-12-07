@@ -484,6 +484,12 @@ PARAM_KEYS = {
     # genfix (2026-12-07, round 3): a method keyword Python never shows, sent by the adapter at its default (nn2b2's
     # set_state / set_exp_avg / set_exp_avg_sq share one member query told apart by `which` 0 / 1 / 2)
     "python_hidden",
+    # genfix (round 4): a keyword the C form ADDS, which Python does not have and an adapter derives from the Python
+    # argument it names (a device tensor's `session`: Python's tensor object carries it; Conv2d.forward_tensor(x,
+    # session)); the manifest carries it, signature_problems leaves it out of the comparison. "return": the C form's
+    # destination of what Python RETURNS (ParallelByteLanguageModelTrainer.checkpoint() returns the dict; C writes
+    # its JSON to `path`, from which an adapter reads it back)
+    "c_added",
     # genfix (2026-12-07): a method keyword that is the C form of a Python argument the method's array block also
     # carries (Tokenizer.encode_bytes(data): a str through "text", bytes through the array "data"): signature_problems
     # reads the Python argument once; the manifest carries it so an adapter maps the one argument onto either form
@@ -552,6 +558,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # genfix (round 3): the method's own user documentation (Session.load_partitioned, Program.partition,
                # GraphIR.data_bytes), carried into the manifest as the method's doc for every adapter
                "doc",
+               # genfix (round 4): Python's read-only property of this name is a tuple; the C method answers ONE item by
+               # its one index keyword (CausalLM.blocks -> blocks(index)); an adapter builds the tuple from it
+               "python_property_item",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.2 LOF: `available_when` (a cond) and the words refusing the method
                # while it does not hold; 2.6: several named outputs, a CSR X)
                "available_when", "available_text", "outputs",
@@ -1742,6 +1751,9 @@ def check_wave1_param(e, p, t, where, ctx):
         # genfix (round 3): the adapter always sends the default, so it has one and is never required
         problem(where, "python_hidden takes true, on a method keyword with a default the adapter sends (Python shows "
                        "no such argument)")
+    if "c_added" in p and (not ctx["method"] or not isinstance(p["c_added"], str)
+                           or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", p["c_added"])):
+        problem(where, "c_added names the Python argument an adapter derives this C-only method keyword from")
     if "python_kwargs" in p and p["python_kwargs"] is not True:
         problem(where, "python_kwargs takes true (Python takes it through **kwargs)")
     if "python_dict_flatten" in p and (p["python_dict_flatten"] is not True
@@ -4946,6 +4958,8 @@ def manifest_param(p, keyword_only):
         entry["python_pending"] = True
     if p.get("python_hidden"):
         entry["python_hidden"] = True  # genfix round 3: the adapter sends the default; Python shows no such argument
+    if "c_added" in p:
+        entry["c_added"] = p["c_added"]  # genfix round 4: C-only keyword, derived by the adapter from that argument
     if "form_of" in p:
         entry["form_of"] = p["form_of"]  # genfix: the Python argument (an array of the method) this keyword is a form of
     if "default_number" in p:
@@ -5086,7 +5100,7 @@ def manifest_method(m):
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
-                "python_property_setter", "python_attribute_setters", "python_star", "doc"):
+                "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -5194,7 +5208,7 @@ def manifest_admit_method(m, inputs):
            "query": m.get("query"),
            "params": [manifest_param(q, bool(q.get("keyword_only"))) for q in m.get("params", [])],
            "outputs": [manifest_output(o) for o in m.get("outputs", [])]}
-    for key in ("python_name", "c_pending", "doc",
+    for key in ("python_name", "c_pending", "doc", "python_property_item",
                 # lane wire-gen2 (nn-graph W5, lack-b2 W6): an admit method's Python forms, as manifest_method's
                 "python_property_setter", "python_attribute_setters", "python_result", "python_returns",
                 "python_required", "none_positional",
@@ -7112,7 +7126,8 @@ def signature_problems(estimators, function_paths=frozenset()):
             if m.get("op") == "NAMES":
                 problems.extend(names_rule_problems(tree, cls, source, e, m, rel))
                 continue
-            if not m.get("params") or m.get("python_pending"):
+            if not m.get("params") or m.get("python_pending") or m.get("python_hidden"):
+                # (genfix round 4: a python_hidden METHOD is the adapter's own call, Python offers none: bind_params)
                 continue
             # (W2-GEN, audit-p3-n-mixbayes R2-F: the Python method is the method's python_name: MCMC.run; V1 validation:
             # a method its "defined_in" class defines, mixedmodels' _Results.conf_int / predict, is read there first; V2:
@@ -7131,18 +7146,47 @@ def signature_problems(estimators, function_paths=frozenset()):
                                                                              m["python_function"], rel))
                     continue
             todo = [(n, tree, rel) for n in todo]
+            chain_names = set()
             while todo and fn is None:  # the class, init_from, then their bases in this module (lane AUDIT-N-SPLIT R2-3)
                 n, n_tree, n_rel = todo.pop(0)
                 if n is None or n.name in seen:
                     continue
                 seen.add(n.name)
+                chain_names |= {b.name for b in n.body if isinstance(b, ast.FunctionDef)}
                 fn = _python_member_def(n, py_name, m)
                 # genfix (2026-12-07): a base imported from another module of the package (`from ._training_impl
                 # import _LrTable`: StepLR's lr_at / lr_values / bits_at are _LrTable's) is read there
                 todo += [_imported_class(n_tree, n_rel, b.id) for b in n.bases if isinstance(b, ast.Name)]
+            prop = m.get("python_property_setter")
+            if fn is None and prop is not None:
+                # genfix (round 4): Python's `obj.<prop> = value` on a PLAIN instance attribute (no property, no
+                # method of that name anywhere in the class chain): SGD / Adam / AdamW's lr, lr_schedule, t, which the
+                # door reads from the instance at every step. It must be a construction value or an attribute of the
+                # schema, so the setter names something Python really holds
+                if prop in chain_names:
+                    problems.append("%s.%s: %s is a method or read-only property of the Python class, not an "
+                                    "assignable attribute" % (e["name"], m["name"], prop))
+                elif prop not in {p.get("name") for p in e["params"]} | {a.get("name") for a in e["attributes"]}:
+                    problems.append("%s.%s: python_property_setter %r is no construction value or attribute of %s" % (
+                        e["name"], m["name"], prop, e["name"]))
+                continue
             if fn is None:
                 problems.append("%s.%s: the schema gives it keywords; the Python class defines no such method" % (
                     e["name"], m["name"]))
+                continue
+            if m.get("python_property_item"):
+                # (genfix round 4: the Python def must be a @property; its items are what the C method answers one by
+                # one, by the method's one required keyword)
+                own = [q for q in m["params"] if isinstance(q, dict)]
+                if m["python_property_item"] is not True or not any(
+                        isinstance(d, ast.Name) and d.id == "property" for d in fn.decorator_list) \
+                        or len(own) != 1 or not own[0].get("required"):
+                    problems.append("%s.%s: python_property_item takes true, on a method of one required index keyword "
+                                    "standing for the items of the Python @property %s" % (e["name"], m["name"], py_name))
+                continue
+            if prop is not None and not [q for q in m["params"] if not q.get("python_hidden")]:
+                # (genfix round 4: the setter's one value is the method's array / named array block (the state
+                # buffers by name), not a keyword: nothing to compare)
                 continue
             # the method's keyword parameters: its positional-or-keyword arguments WITH a default (after self and
             # the data arguments: `transform(self, X, copy=None)`), then its keyword-only ones; a C / R / Mojo caller
@@ -7177,7 +7221,10 @@ def signature_problems(estimators, function_paths=frozenset()):
                     problems.append("%s.%s: python_dict_keyword %r is no argument of the Python def" % (
                         e["name"], m["name"], dict_kw))
                 continue
-            data = {"self", "y", "Y"} | set(inputs)
+            # (genfix round 4: a Python `y` the schema states as a KEYWORD (TreeExplainer.shap_values(X, y=None): y must
+            # be None) is that keyword, not the data y)
+            ys = [n for n in ("y", "Y") if n not in own_params]
+            data = {"self"} | set(ys) | set(inputs)
             if m.get("python_function") and fn.args.args:
                 data.add(fn.args.args[0].arg)  # the module def's estimator argument stands for self
             undefaulted = fn.args.args[:len(fn.args.args) - len(fn.args.defaults)]
@@ -7200,7 +7247,7 @@ def signature_problems(estimators, function_paths=frozenset()):
                     problems.append("%s.%s: Python takes %s as *%s: give \"python_star\": %r (the manifest's mark)" % (
                         e["name"], m["name"], fn.args.vararg.arg, fn.args.vararg.arg, fn.args.vararg.arg))
             py_kw.update({a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults)})
-            for given in ["y", "Y"] + inputs + list(m.get("python_unused", [])):
+            for given in ys + inputs + list(m.get("python_unused", [])):
                 # data arguments (y, PLS's Y, sample_weight, ...) are inputs, not keyword params (lane W1C-GEN: Y too,
                 # _PLS.transform(self, X, y=None, Y=None, copy=True); keyword-only data too, OrderedRMSE.fit's
                 # sample_weight, so the pop comes after them); "python_unused": arguments Python takes and never reads,
@@ -7213,7 +7260,7 @@ def signature_problems(estimators, function_paths=frozenset()):
                     problems.append("%s.%s(%s): form_of names no array of the method" % (e["name"], m["name"],
                                                                                          q["name"]))
             names = [q["name"] for q in m["params"] if not q.get("python_pending") and "form_of" not in q
-                     and not q.get("python_hidden")]
+                     and not q.get("python_hidden") and "c_added" not in q]
             # (genfix: "python_tuple_keyword" {P: [k1, k2]}: Python's ONE tuple argument P is the C form's keywords k1,
             # k2 (the recurrent step's state = (h_0, c_0)), at the first item's place, as gen_function_schema's
             # python_tuple folds arrays)
@@ -7239,7 +7286,7 @@ def signature_problems(estimators, function_paths=frozenset()):
                 continue
             for q in m["params"]:
                 if (q.get("python_pending") or q["name"] in extra or "form_of" in q or q["name"] in folded
-                        or q.get("python_hidden")):
+                        or q.get("python_hidden") or "c_added" in q):
                     continue  # (an extra keyword through **kwargs: its default is the forwarded method's)
                 node = py_kw[q["name"]]
                 if node is None:
@@ -7355,7 +7402,9 @@ def main():
     layout = old_layout()
     for e in estimators:
         found = sorted(m for m, names in layout.items() if e["name"] in names)
-        if layout and "modules" in e and sorted(e["modules"]) != found:
+        # (genfix round 4: a CORE-FIRST class, "python" its public path and no .py file (nn.ParamGroup, which Python
+        # spells as a dict), is in no old module, so its "modules" are the record, as signature_problems treats it)
+        if layout and "modules" in e and sorted(e["modules"]) != found and str(e.get("python", "")).endswith(".py"):
             text = "%s: schema modules %s, the old package's %s" % (e["name"], sorted(e["modules"]), found)
             print("MODULES %s" % text)
             drift.append(text)

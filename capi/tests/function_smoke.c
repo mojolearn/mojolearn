@@ -210,6 +210,9 @@ typedef struct {
     int64_t n_outputs;
     const char *const *outputs;
     const char *const *output_methods;
+    /* genfix (round 4): the twin is this FUNCTION given B as its estimator value, the same_* arrays and keywords as
+       its arrays and values; output_methods then name the twin function's outputs. NULL: the twin is same_method */
+    const char *same_function;
 } mojolearn_function_estimator_case;
 
 #if defined(__has_include)
@@ -781,6 +784,59 @@ static void replay_estimator_case(const mojolearn_function_estimator_case *c, in
                                          ranked(c->n_arrays, c->rows, c->cols, &rr)->ranks, rr.shapes, c->dtypes, 0,
                                          NULL, NULL, NULL, NULL, values, 64, &result);
     CHECK(rc == 0, "%s: the call was refused (%s)", c->function, last_error());
+    if (c->same_function != NULL) {
+        /* genfix (round 4): the twin FUNCTION, given B as its estimator value with the same_* keywords and arrays;
+           each listed output equals the twin's output of the listed name bit for bit */
+        int64_t tid = -1;
+        int64_t tn = c->n_same_keywords + 1;
+        const char **tkeys = calloc((size_t)tn, sizeof(char *));
+        int64_t *tkinds = calloc((size_t)tn, sizeof(int64_t));
+        double *tnumbers = calloc((size_t)tn, sizeof(double));
+        int64_t *tintegers = calloc((size_t)tn, sizeof(int64_t));
+        const char **ttexts = calloc((size_t)tn, sizeof(char *));
+        const double **ttuples = calloc((size_t)tn, sizeof(double *));
+        for (int64_t i = 0; i < c->n_same_keywords; i++) {
+            tkeys[i] = c->same_keyword_keys[i];
+            tkinds[i] = c->same_keyword_kinds[i];
+            tnumbers[i] = c->same_keyword_numbers ? c->same_keyword_numbers[i] : 0.0;
+            tintegers[i] = c->same_keyword_integers ? c->same_keyword_integers[i] : 0;
+            ttexts[i] = c->same_keyword_texts ? c->same_keyword_texts[i] : NULL;
+            ttuples[i] = c->same_keyword_tuples ? c->same_keyword_tuples[i] : NULL;
+        }
+        tkeys[tn - 1] = c->estimator_key ? c->estimator_key : "estimator";
+        tkinds[tn - 1] = MOJOLEARN_VALUE_ESTIMATOR;
+        tintegers[tn - 1] = b;
+        ranked_arrays tr;
+        double tvalues[64] = {0};
+        int64_t tresult = 0;
+        int64_t trc = mojolearn_function_find(c->same_function, &tid);
+        CHECK(trc == 0, "%s: no twin function %s (%s)", c->function, c->same_function, last_error());
+        if (rc == 0 && trc == 0) {
+            trc = mojolearn_function_call(tid, tn, tkeys, tkinds, tnumbers, tintegers, ttexts, ttuples, NULL,
+                                          c->n_same_arrays, c->same_array_keys, c->same_arrays,
+                                          ranked(c->n_same_arrays, c->same_rows, c->same_cols, &tr)->ranks, tr.shapes,
+                                          c->same_dtypes, 0, NULL, NULL, NULL, NULL, tvalues, 64, &tresult);
+            CHECK(trc == 0, "%s: the twin %s was refused (%s)", c->function, c->same_function, last_error());
+        }
+        for (int64_t k = 0; rc == 0 && trc == 0 && k < c->n_outputs; k++) {
+            int64_t ca = 0, cb = 0;
+            double *va = read_output(fid, c->outputs[k], values, result, &ca);
+            double *vb = read_output(tid, c->output_methods[k], tvalues, tresult, &cb);
+            CHECK(va != NULL && vb != NULL && ca == cb && !memcmp(va, vb, sizeof(double) * (size_t)ca),
+                  "%s: its %s differs from %s's %s", c->function, c->outputs[k], c->same_function,
+                  c->output_methods[k]);
+            free(va);
+            free(vb);
+        }
+        if (tresult) mojolearn_result_free(tresult);
+        free(tkeys);
+        free(tkinds);
+        free(tnumbers);
+        free(tintegers);
+        free(ttexts);
+        free(ttuples);
+        rc = 1; /* the twin method path below does not run */
+    }
     int64_t op = -1, fit_output = 0, query = -1;
     if (rc == 0 && mojolearn_estimator_method(c->estimator, c->same_method, -1, NULL, 0, NULL, &op, &fit_output, NULL,
                                               NULL, NULL, NULL, &query) != 0) {
