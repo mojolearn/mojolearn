@@ -39,7 +39,9 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["y:F32[n,1]"], "output": "self",
-         "note": "y is `durations` (one value per subject, n x 1, read as given as float64; an (1, n) row is refused as Python's `_vec` refuses it).",
+         "note": "y is `durations` (one value per subject, n x 1, read as given as float64; an (1, n) row is refused as Python's `_vec` refuses it). Lane lack-b: Python's fit(durations, event_observed=None, timeline=None, entry=None, label=None, alpha=None, ci_labels=None, weights=None) takes every argument by position (bindings/mojolearn/_survival.py:94).",
+         "input_names": {"y": "durations"},
+         "python_positional": ["event_observed", "timeline", "entry", "label", "alpha", "ci_labels", "weights"],
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"13": 0}}, {"accept": "array", "words": {"13": 1}}],
@@ -71,23 +73,55 @@
             "stage": "fit", "value": "array|None", "doc": "Positive weight of each subject."}
          ]},
         {"name": "fit_right_censoring", "op": "FIT", "inputs": ["y:F32[n,1]"], "output": "self",
-         "note": "lifelines' second name of fit: the same call (mojolearn_member_fit), the same keywords as fit."},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,1]"],
+         "note": "lifelines' second name of fit: the same call (mojolearn_member_fit), the same keywords as fit (lane lack-b: listed here too, as fit's, so every adapter offers them: bindings/mojolearn/_survival.py:136).",
+         "input_names": {"y": "durations"},
+         "python_positional": ["event_observed", "timeline", "entry", "label", "alpha", "ci_labels", "weights"],
+         "params": [
+           {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
+            "forms": [{"accept": "none", "words": {"13": 0}}, {"accept": "array", "words": {"13": 1}}],
+            "kind_texts": ["ValueError: KaplanMeierFitter: event_observed must be one-dimensional", "ValueError: KaplanMeierFitter: event_observed must be one-dimensional", "ValueError: KaplanMeierFitter: event_observed must be one-dimensional", "TypeError: mojolearn core C API: KaplanMeierFitter event_observed is a list of 0 / 1 flags, got {repr}", "", "", "", "TypeError: mojolearn core C API: KaplanMeierFitter event_observed is a list of 0 / 1 flags, got {repr}"],
+            "stage": "fit", "value": "array|None", "doc": "1 when the event was observed, 0 when censored; None means every event was observed."},
+           {"name": "timeline", "type": "union", "default": null, "pack": {"count_tail": 2},
+            "forms": [{"accept": "none", "words": {"1": 0}}, {"accept": "array", "words": {"1": 1}}],
+            "kind_texts": ["ValueError: KaplanMeierFitter: timeline must be one-dimensional", "ValueError: KaplanMeierFitter: timeline must be one-dimensional", "ValueError: KaplanMeierFitter: timeline must be one-dimensional", "TypeError: mojolearn core C API: KaplanMeierFitter timeline is a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: KaplanMeierFitter timeline is a list of times, got {repr}"],
+            "stage": "fit", "value": "array|None", "doc": "Times at which to report the estimate (sorted); None uses the unique durations and entry times."},
+           {"name": "entry", "type": "union", "default": null, "pack": {"count_tail": 4},
+            "forms": [{"accept": "none", "words": {"3": 0}}, {"accept": "array", "words": {"3": 1}}],
+            "kind_texts": ["ValueError: KaplanMeierFitter: entry must be one-dimensional", "ValueError: KaplanMeierFitter: entry must be one-dimensional", "ValueError: KaplanMeierFitter: entry must be one-dimensional", "TypeError: mojolearn core C API: KaplanMeierFitter entry is a list of times, got {repr}", "", "", "", "TypeError: mojolearn core C API: KaplanMeierFitter entry is a list of times, got {repr}"],
+            "stage": "fit", "value": "array|None", "doc": "Time each subject entered the study (left truncation); each at most its duration."},
+           {"name": "label", "type": "union", "default": null, "pack": {"count_tail": 10},
+            "forms": [{"accept": "none", "words": {"9": 0}}, {"accept": "text", "words": {"9": 1}}],
+            "kind_texts": ["TypeError: mojolearn core C API: KaplanMeierFitter label is a str or None, got {repr}", "TypeError: mojolearn core C API: KaplanMeierFitter label is a str or None, got {repr}", "TypeError: mojolearn core C API: KaplanMeierFitter label is a str or None, got {repr}", "", "", "TypeError: mojolearn core C API: KaplanMeierFitter label is a str or None, got {repr}", "TypeError: mojolearn core C API: KaplanMeierFitter label is a str or None, got {repr}", "TypeError: mojolearn core C API: KaplanMeierFitter label is a str or None, got {repr}"],
+            "stage": "fit", "value": "str|None", "doc": "Name of the estimate; None keeps the constructor's."},
+           {"name": "alpha", "type": "union", "default": null, "text_read": "float",
+            "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "number", "words": {"7": 1, "8": "value"}}, {"accept": "bool", "words": {"7": 1, "8": "value"}}],
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'list'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "fit", "value": "float|None", "doc": "Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float() reads it)."},
+           {"name": "ci_labels", "type": "union", "default": null, "pack": {"count_tail": 12},
+            "forms": [{"accept": "none", "words": {"11": 0}}, {"accept": "text", "words": {"11": 1}}],
+            "kind_texts": ["TypeError: mojolearn core C API: KaplanMeierFitter ci_labels is a tuple of str or None, got {repr}", "TypeError: mojolearn core C API: KaplanMeierFitter ci_labels is a tuple of str or None, got {repr}", "TypeError: mojolearn core C API: KaplanMeierFitter ci_labels is a tuple of str or None, got {repr}", "", "", "TypeError: mojolearn core C API: KaplanMeierFitter ci_labels is a tuple of str or None, got {repr}", "TypeError: mojolearn core C API: KaplanMeierFitter ci_labels is a tuple of str or None, got {repr}", "TypeError: mojolearn core C API: KaplanMeierFitter ci_labels is a tuple of str or None, got {repr}"],
+            "stage": "fit", "value": "tuple|None", "doc": "Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value)."},
+           {"name": "weights", "type": "union", "default": null, "pack": {"count_tail": 6},
+            "forms": [{"accept": "none", "words": {"5": 0}}, {"accept": "array", "words": {"5": 1}}],
+            "kind_texts": ["ValueError: KaplanMeierFitter: weights must be one-dimensional", "ValueError: KaplanMeierFitter: weights must be one-dimensional", "ValueError: KaplanMeierFitter: weights must be one-dimensional", "TypeError: mojolearn core C API: KaplanMeierFitter weights is a list of positive numbers, got {repr}", "", "", "", "TypeError: mojolearn core C API: KaplanMeierFitter weights is a list of positive numbers, got {repr}"],
+            "stage": "fit", "value": "array|None", "doc": "Positive weight of each subject."}
+         ]},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["interpolate"],
          "params": [{"name": "interpolate", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "False reads the step function; True interpolates linearly."}],
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Survival probability at each time (X holds the times, one column)."}]},
-        {"name": "survival_function_at_times", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,1]"],
+        {"name": "survival_function_at_times", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
          "params": [
            {"name": "label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "lifelines' name of its returned Series: no effect on the returned array."},
            {"name": "interpolate", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "False reads the step function; True interpolates linearly."}],
          "outputs": [{"name": "survival", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Survival probability at each time (1 before the first time of the estimate)."}]},
-        {"name": "cumulative_density_at_times", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,1]"],
+        {"name": "cumulative_density_at_times", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"}, "python_positional": ["label"],
          "params": [
            {"name": "label", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "No effect on the returned array."},
            {"name": "interpolate", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "False reads the step function; True interpolates linearly."}],
          "outputs": [{"name": "cumulative_density", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "One minus the survival probability at each time."}]},
-        {"name": "percentile", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,1]"],
+        {"name": "percentile", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,1]"], "input_names": {"X": "p"},
          "outputs": [{"name": "time", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Time at which the survival function first falls to each probability p (X, in [0, 1]) or below; inf where never."}]},
-        {"name": "at_risk_counts", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,1]"],
+        {"name": "at_risk_counts", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,1]"], "input_names": {"X": "times"},
          "outputs": [{"name": "counts", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,3]", "doc": "Per time: subjects at risk just after it, censored and observed up to it (n_times x 3, weighted)."}]}
       ],
       "attributes": [
@@ -163,7 +197,7 @@
          "stage": "fit", "value": "float|array", "doc": "Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data, as the door)."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self",
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,1]"], "output": "self", "input_names": {"y": "durations"}, "python_positional": ["event_observed"],
          "note": "y is `durations` (read as float64).",
          "params": [
            {"name": "event_observed", "type": "union", "default": null, "pack": {"count_tail": 0},
@@ -217,7 +251,7 @@
             "kind_texts": ["TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}"],
             "stage": "call", "value": "array|None", "doc": "Stratum of each row."}],
          "outputs": [{"name": "log_partial_hazard", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "(x - norm_mean_) . params_ of each row."}]},
-        {"name": "predict_cumulative_hazard", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_cumulative_hazard", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [
            {"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "number", "words": {"4": 2, "1": "value"}}, {"accept": "array", "words": {"4": 1}}],
@@ -228,7 +262,7 @@
             "kind_texts": ["TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}"],
             "stage": "call", "value": "array|None", "doc": "Stratum of each row."}],
          "outputs": [{"name": "cumulative_hazard", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "shape": "[t,n]", "doc": "n_times x n_rows: one row per time, one column per subject (lifelines' layout)."}]},
-        {"name": "predict_survival_function", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_survival_function", "op": "PREDICT", "query": 3, "inputs": ["X:F32[n,d]"], "python_positional": ["times"],
          "params": [
            {"name": "times", "type": "union", "default": null, "pack": {"count_tail": 0},
             "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "number", "words": {"4": 2, "1": "value"}}, {"accept": "array", "words": {"4": 1}}],
@@ -245,7 +279,7 @@
             "kind_texts": ["TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}", "", "", "", "", "TypeError: mojolearn core C API: CoxPHFitter strata is a list of numeric labels or None, got {repr}"],
             "stage": "call", "value": "array|None", "doc": "Stratum of each row."}],
          "outputs": [{"name": "median", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "First time of timeline_ at which each row's survival is at most 0.5 (inf if never)."}]},
-        {"name": "predict_percentile", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+        {"name": "predict_percentile", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"], "python_positional": ["p"],
          "params": [
            {"name": "p", "type": "number", "default": 0.5, "pack": {"option": 2}, "text_read": "float",
             "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],

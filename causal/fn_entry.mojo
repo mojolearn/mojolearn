@@ -21,11 +21,13 @@ called, never copied).
 WHAT THE GENERIC CALL ALREADY DID (core/schema/functions/causal.json): the arrays' ranks, their casts (X float32 as the
 door's `admit_family`, the vectors float64 as `admit_family_f64`) and the finiteness of the required ones, in the doors'
 words; the option values (the reader); `device`. What is left is here, in the doors' order: the class of `p_model`
-(the schema refuses every handle today: see the row), calibrate_p, the empty and length checks, the binary treatment
-with both arms, the open-unit scores, clip_bounds, the trimming rule; then the work: compute_propensity_score fits
-LogisticRegression(C=1.0, penalty='l2', tol=1e-4, max_iter=1000, fit_intercept=True, class_weight=None) as the linear
-family's MEMBER on this library's column (the door's `logit_spec(None)` + `logit_member`: here the member's schema
-words, core/member_route_resolve.mojo's route, the same member entry), then the scores; every other op is ONE request
+(a LogisticRegressionPropensityModel state of this library: the CAUSAL member family, lane causal E3a),
+calibrate_p, the empty and length checks, the binary treatment with both arms, the open-unit scores, clip_bounds, the
+trimming rule; then the work: compute_propensity_score fits the MODEL'S LogisticRegression member (its admitted
+settings, core/meta_admit_causal.mojo: `logit_spec` + `logit_member` of the model, the door's) on this library's
+column, the given model's or, for p_model None, the door's default LogisticRegressionPropensityModel(clip_bounds=
+clip_bounds) made here as a C state the caller owns (the door makes it too and returns it), keeps the fit in that
+state (Python's in-place attributes) and answers its handle as the result word; then the scores; every other op is ONE request
 on the column's run entry (the route row's companion at address 17: causal/host_entry.mojo on the CPU column,
 causal/native_entry.mojo on a GPU column; the request words are the doors' `Words`, so the same bits on the same
 column).
@@ -41,40 +43,37 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     12 the lent list's count, 13 the lent text's length, 14 method (trim: 0 'crump', 1 'bounds'), 15 calibrate_p,
     16 negative_effect, 17 .. 25 the capacities of outputs 0 .. 8, 26 the constant 2 (an output's shape symbol),
     27 p_model's state handle (0: None; the reader packs a function's handle param into its int slot: audit-p3-f8's
-    R1-F8a'; every handle is refused by the schema's roles until lane E3a's LogisticRegressionPropensityModel exists,
-    audit-p3-f6a-RESULT.md E3A CONTRACT)
+    R1-F8a'; audit-p3-f6a-RESULT.md E3A CONTRACT, filled by lane causal)
   floats (CAUSAL_FN_FLOATS): 0 reserved
   outputs: compute_propensity_score p, coef_ (float32), intercept_, n_iter_, n_features_in_; trim_propensity keep
   (uint8), band (2); overlap_diagnostics propensity_min, propensity_max, propensity_mean, common_support (2 each),
   n_outside_support, effective_sample_size (2), smd_unweighted, smd_weighted (d each, 0 rows without X), their row
   count; the curves x, y (n + 3 words), their point count; the scores the score.
-THE RESULT: 0. A refusal is the native error sink's text, the doors' words.
+THE RESULT: 0, or for compute_propensity_score the fitted model's state handle (its "p_model" output: the given
+handle, or the default model's new state, which the caller frees). A refusal is the native error sink's text, the
+doors' words.
 
-CARE: once per call: the doors' scans (each split across the host cores by its causal/common.mojo body), the member
-plan of the propensity model (one schema read, one route, one capability probe: once per call, as the door admits it
-once per call), the member's fit, one request. Nothing per row here. State: none (the member state is minted and
-freed inside `propensity_fit`; two libraries in one process share nothing of this file).
+CARE: once per call: the doors' scans (each split across the host cores by its causal/common.mojo body), the
+propensity model's state (one table read; for p_model None one construction by name, which admits its member: one
+schema read, one route, one capability probe, as the door admits it once per call), the member's fit, one request.
+Nothing per row here. State: none of this file's (the default model's state is the caller's, in the C state table).
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import (
-    MemberCall, member_call, member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_CAN_FIT,
-    MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
-)
-from core.device_route import DEVICE_CPU
-from core.member_schema import schema_words_staged_on
-from core.member_schema_cache import schema_estimator_ref
-from core.member_schema_table import SCHEMA_INDEX_LOGISTICREGRESSION
-from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-)
-from core.member_route_resolve import member_route, member_route_words
-from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
+from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
+from core.member_families import MEMBER_FAMILY_CAUSAL
+from core.member_schema import schema_find
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SchemaValue
+from core.member_state_table import member_state_find, member_state_mint, member_state_release
+from core.member_host_params import member_host_named_state
 from causal.common import F64P, F32P, any_not_binary, count_treated, any_outside_open_unit
 from causal.nuisance import LogitSpec
 from causal.propensity import propensity_fit, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
+from causal.causal_plans import CAUSAL_KIND_PROPENSITY
+from causal.causal_member import causal_propensity_spec, causal_propensity_keep
 from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_CURVE, DOP_SCORE
 from causal.host_entry import (
     CAUSAL_CURVE_UPLIFT, CAUSAL_CURVE_QINI, CAUSAL_CURVE_PERFECT_UPLIFT, CAUSAL_CURVE_PERFECT_QINI, CAUSAL_OV_MIN,
@@ -203,54 +202,61 @@ def _run(a: WP, w: Words) raises:
 # ---- compute_propensity_score
 
 
-def _logit_default() raises -> LogitSpec:
-    """`logit_spec(None)` and `logit_member` of the door: LogisticRegression() with C 1.0, penalty 'l2', tol 1e-4,
-    max_iter 1000, fit_intercept True, class_weight None (the door's overrides; every other parameter its default)
-    as the linear family's member, on THIS library's column (device None: the library's; core/member_route_resolve.mojo
-    `member_route`), its NEW words the schema's (core/member_schema.mojo `schema_words_staged_on`) after the route
-    words: what `mojolearn_estimator_new_named("LogisticRegression", ...)` makes. The door's ImportError when the
-    member cannot fit and export. Once per call."""
-    var spec = LogitSpec(1.0, 1.0e-4, 1000, True)
-    ref e = schema_estimator_ref(SCHEMA_INDEX_LOGISTICREGRESSION)[]
-    var keys: List[String] = ["C", "penalty", "tol", "max_iter", "fit_intercept", "class_weight"]
+def _free_state(handle: Int):
+    """A state this call made and cannot answer (a refusal after it was made): its member state freed and its table
+    entry released, as the C library frees a refused construction. Never raises."""
+    try:
+        var entry = member_state_find(handle)
+        var free = MemberCall(entry[].plan.route, entry[].state)
+        _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
+    except:
+        pass
+    member_state_release(handle)
+
+
+def _default_model(a: WP, q: WP) raises -> Int:
+    """The door's `_default_propensity_model`: LogisticRegressionPropensityModel(clip_bounds=clip_bounds) (the call's
+    pair, as the reader admitted it; device None: this library's column), made by name as a C state the caller owns
+    (core/member_host_params.mojo `member_host_named_state`: the class's admission, which admits its LogisticRegression
+    member; then the state table), as core/msel_fn_entry.mojo `_mint_named` makes one. Once per call with p_model
+    None."""
+    var name = String("LogisticRegressionPropensityModel")
+    var index = schema_find(name)
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: no estimator named '" + name + "' in this library's schema")
+    var pair = List[Float64]()
+    var clip = F64P(unsafe_from_address=a[_A_LIST])
+    for k in range(q[_I_LIST]):  # small-loop(the clip_bounds pair)
+        pair.append(clip[k])
+    var keys: List[String] = ["clip_bounds"]
     var values = List[SchemaValue]()
-    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("1.0")))
-    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))
-    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0e-4, String("0.0001")))
-    values.append(SchemaValue(SCHEMA_VALUE_INT, 1000.0, Int64(1000), String("1000")))
-    values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, Int64(1), String("True")))
-    values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
-    var packed = schema_words_staged_on(e, keys, values)
-    var plan = member_route(e.family, e.kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
-    member_route_words(e.family, e.kind, plan, packed.words)
-    plan.params = packed.words.copy()
-    plan.classes = 2
-    # the family's capability union (as core/member_abi.mojo `member_resolve` asks it for the door's plans)
-    var probe = MemberCall(plan.route)
-    plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-    var mask = member_kind_capabilities(plan)
-    if (mask & (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT)) != (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT):
-        raise Error("ImportError: LogisticRegressionPropensityModel: the LogisticRegression member cannot fit and "
-                    + "export its coefficients")
-    # bindings/causal_members_unpack.mojo `_on_workers` and its release rule (read once per member)
-    spec.parallel = (mask & MEMBER_GIL_FREE) != 0 and plan.route.device == DEVICE_CPU
-    spec.release = (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
-    spec.plan = plan^
-    return spec^
+    values.append(SchemaValue(pair^))
+    var made = member_host_named_state(index, keys, values)
+    var record = MemberSchemaRecord()
+    swap(record, made.record)
+    try:
+        return member_state_mint(made.plan.copy(), made.state, record^)
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass
+        raise error^
 
 
-def _propensity(a: WP, q: WP) raises:
+def _propensity(a: WP, q: WP) raises -> Int:
     """compute_propensity_score (the door's 7-argument `causal_propensity_fit`): the door's `who` is the model's
-    class name for every refusal after the class check."""
+    class name for every refusal after the class check. Returns the fitted model's state handle (the given one, or
+    the default model's new state)."""
     var who = String("LogisticRegressionPropensityModel")
-    # p_model: the schema refuses every handle today (no LogisticRegressionPropensityModel state exists before the
-    # CAUSAL member family, lane E3a), so p_model is None here: the default model, clip_bounds and device the call's.
-    # The handle's branch is E3a's to fill (audit-p3-f6a-RESULT.md E3A CONTRACT: the model's words and clip_bounds
-    # from its state, the fit kept in that state, the state answered as the result word); until then a handle that
-    # reaches here is refused in words, never fitted as the default model.
-    if q[_I_MODEL] != 0:
-        raise Error("NotImplementedError: mojolearn core: compute_propensity_score(p_model=<a state>) is served with "
-                    + "the CAUSAL member family's LogisticRegressionPropensityModel (lane E3a); pass p_model=None")
+    var handle = q[_I_MODEL]
+    if handle != 0:
+        # the class check (causal_ipw_door.mojo:166-168): a LogisticRegressionPropensityModel state of this library
+        var entry = member_state_find(handle)
+        if entry[].family != MEMBER_FAMILY_CAUSAL or entry[].record.kind != CAUSAL_KIND_PROPENSITY:
+            raise Error("TypeError: compute_propensity_score: p_model must be None or a mojolearn "
+                        + "LogisticRegressionPropensityModel (got " + entry[].record.name + ")")
     if q[_I_CALIBRATE] != 0:
         raise Error("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the "
                     + "scores) is not available; pass calibrate_p=False")
@@ -258,45 +264,55 @@ def _propensity(a: WP, q: WP) raises:
     var n = q[_I_X]
     var d = q[_I_X + 1]
     _treatment(a, q, n, who, "y")
-    var spec = _logit_default()
-    # clip_bounds (`clip_pair`): a pair, 0 < lower <= upper < 1
-    if q[_I_LIST] != 2:
-        raise Error("ValueError: " + who + ": clip_bounds must be a pair of numbers")
-    var clip = F64P(unsafe_from_address=a[_A_LIST])
-    var lo = clip[0]
-    var hi = clip[1]
-    if not (lo > 0.0 and lo <= hi and hi < 1.0):
-        raise Error("ValueError: " + who + ": clip_bounds must satisfy 0 < lower <= upper < 1")
-    var xq = a[_A_X]
-    var m = n
-    if a[_A_P] != 0:
-        _mat(q, _I_P, "X_pred")
-        if q[_I_P + 1] != d:
-            raise Error("ValueError: " + who + ": X_pred has " + String(q[_I_P + 1]) + " features, X has " + String(d))
-        xq = a[_A_P]
-        m = q[_I_P]
-    _capacity(q, 0, m)
-    _capacity(q, 1, d)
-    # RUN: the member's fit on this library's column (the device-work lock is the generic call's, held around this
-    # entry: core/function_call.mojo), then the scores on the same column
-    var fit = propensity_fit(F32P(unsafe_from_address=a[_A_X]), F64P(unsafe_from_address=a[_A_T]), n, d, spec)
-    var w = Words(DOP_PREDICT)
-    w.put(xq)
-    w.put(Int(fit.coef.unsafe_ptr()))
-    w.put(m)
-    w.put(d)
-    w.put(1 if spec.intercept else 0)
-    w.put_word(lo)
-    w.put_word(hi)
-    w.put(_out(a, 0))
-    _run(a, w)
-    # PACK: coef_ (d float32), intercept_ (the word after them, widened), n_iter_, n_features_in_
-    unsafe_memcpy(dest=F32P(unsafe_from_address=_out(a, 1)), src=F32P(unsafe_from_address=Int(fit.coef.unsafe_ptr())),
-                  count=d)
-    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=_out(a, 2))[] = Float64(fit.coef[d])
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_out(a, 3))[] = Int64(fit.iterations)
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_out(a, 4))[] = Int64(d)
-    _ = len(fit.coef)  # read through its address above
+    var made = handle == 0
+    if made:
+        handle = _default_model(a, q)
+    try:
+        # the model's `logit_spec`, `logit_member` and `clip_pair`, in the door's order and words (the admission read
+        # them when the model was made: causal/causal_member.mojo `causal_propensity_spec`)
+        var state = member_state_find(handle)[].state
+        var settings = causal_propensity_spec(state)
+        ref spec = settings[0]
+        var lo = settings[1]
+        var hi = settings[2]
+        var xq = a[_A_X]
+        var m = n
+        if a[_A_P] != 0:
+            _mat(q, _I_P, "X_pred")
+            if q[_I_P + 1] != d:
+                raise Error("ValueError: " + who + ": X_pred has " + String(q[_I_P + 1]) + " features, X has "
+                            + String(d))
+            xq = a[_A_P]
+            m = q[_I_P]
+        _capacity(q, 0, m)
+        _capacity(q, 1, d)
+        # RUN: the member's fit on this library's column (the device-work lock is the generic call's, held around this
+        # entry: core/function_call.mojo), then the scores on the same column
+        var fit = propensity_fit(F32P(unsafe_from_address=a[_A_X]), F64P(unsafe_from_address=a[_A_T]), n, d, spec)
+        var w = Words(DOP_PREDICT)
+        w.put(xq)
+        w.put(Int(fit.coef.unsafe_ptr()))
+        w.put(m)
+        w.put(d)
+        w.put(1 if spec.intercept else 0)
+        w.put_word(lo)
+        w.put_word(hi)
+        w.put(_out(a, 0))
+        _run(a, w)
+        # PACK: coef_ (d float32), intercept_ (the word after them, widened), n_iter_, n_features_in_; the fit kept in
+        # the model's state (Python's in-place attributes, causal_ipw_door.mojo:235-238)
+        unsafe_memcpy(dest=F32P(unsafe_from_address=_out(a, 1)),
+                      src=F32P(unsafe_from_address=Int(fit.coef.unsafe_ptr())), count=d)
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=_out(a, 2))[] = Float64(fit.coef[d])
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_out(a, 3))[] = Int64(fit.iterations)
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_out(a, 4))[] = Int64(d)
+        causal_propensity_keep(state, fit.coef, fit.iterations, d)
+        _ = len(fit.coef)  # read through its address above
+    except error:
+        if made:
+            _free_state(handle)  # the default model is the caller's only once it has the handle
+        raise error^
+    return handle
 
 
 # ---- trim_propensity, overlap_diagnostics
@@ -454,8 +470,9 @@ def causal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var q = WP(unsafe_from_address=pp)
         if not a[_A_RUN] or not a[_A_OUT]:
             raise Error("RuntimeError: causal function entry: the request layout differs")
+        var word = 0
         if operation == CAUSAL_FN_PROPENSITY:
-            _propensity(a, q)
+            word = _propensity(a, q)  # the fitted model's state handle: the "p_model" output (the result word)
         elif operation == CAUSAL_FN_TRIM:
             _trim(a, q)
         elif operation == CAUSAL_FN_OVERLAP:
@@ -472,7 +489,7 @@ def causal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _score(a, q, False)
         else:
             _score(a, q, True)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

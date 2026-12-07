@@ -1,0 +1,441 @@
+{
+  "family": "CAUSAL",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "Lane causal (E3a META-CAUSAL, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.7, 7.2 row E3a). bindings/mojolearn/causal.py LogisticRegressionPropensityModel (:58), IPWEstimator (:308), DRLearner (:445), NearestNeighborMatch (:611), _MetaLearner / SLearner / TLearner / XLearner (:721-926); the doors bindings/causal_ipw_door.mojo `causal_propensity_fit` / `causal_propensity_predict` / `causal_ipw_fit` / `causal_interval`, bindings/causal_dr_door.mojo `causal_dr_fit` / `causal_dr_effect`, bindings/causal_match_door.mojo `causal_match`, bindings/causal_uplift_door.mojo `causal_meta_fit` / `causal_meta_effect`, bindings/causal_unpack.mojo (`logit_spec`, `linear_spec`, `clip_pair`, `vec64`, `treatment64`), bindings/causal_members_unpack.mojo (`logit_member`, `linear_member`). THE MEMBER causal/causal_member.mojo (its module note gives every NEW word, option word, query and block); THE ADMISSION core/meta_admit_causal.mojo (a causal estimator is made by name through the C library's META construction: it reads the constructor's fields and the nested models' state handles once and admits the nuisance models as the linear family's members); the hook causal/causal_schema.mojo.",
+  "stages": "Python's constructors store every value; the doors read and refuse each field at FIT, after the data, in their own order. So every constructor field here is taken at construction without a check (type ignored, or the form hook for a value that may be a nested estimator's state handle) and read once by the admission, which keeps each field's refusal (Python's own conversion words, then the door's) for the member to raise at the point of the fit where the door reads it. The fit and call keywords' kinds are checked at their stage; their values (lengths, finiteness, the binary treatment with both arms, the rows) by the member in the doors' order and words. A nested model is read when the causal estimator is made (its state handle may be freed at once); set_params on the causal estimator reads it again.",
+  "estimators": [
+    {
+      "name": "LogisticRegressionPropensityModel",
+      "kind": 0,
+      "role": "regressor",
+      "fixture": "class_y",
+      "python": "bindings/mojolearn/causal.py",
+      "modules": ["causal"],
+      "doc": "Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed).",
+      "signature": ["C", "penalty", "tol", "max_iter", "fit_intercept", "clip_bounds", "device"],
+      "words": 5,
+      "fixed": {"0": 0},
+      "note": "NEW words (causal/causal_plans.mojo CAUSAL_W_*): [0] kind, [1] the admitted settings, [2] fit_intercept (predict's), [3] [4] clip_bounds; C, penalty, tol, max_iter and fit_intercept are the LogisticRegression member's, admitted at construction.",
+      "params": [
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
+        {"name": "C", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Inverse regularization strength, > 0."},
+        {"name": "penalty", "type": "ignored", "default": "l2", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "The regularization term: 'l2' or None."},
+        {"name": "tol", "type": "ignored", "default": 0.0001, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Convergence tolerance of the solver."},
+        {"name": "max_iter", "type": "ignored", "default": 1000, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of solver iterations."},
+        {"name": "fit_intercept", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."},
+        {"name": "clip_bounds", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": [0.001, 0.999], "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "Predicted probabilities are clipped to [lower, upper], 0 < lower <= upper < 1."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "note": "y is the treatment (0 or 1), read as given (float64)."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"],
+         "outputs": [{"name": "p", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Clipped probability of treatment of each row."}]},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "y:F32[n]"],
+         "outputs": [{"name": "p", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Clipped probability of treatment of each row of X."}]}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Coefficients of the logistic regression."},
+        {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Its intercept (0 when fit_intercept is False)."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of solver iterations run."},
+        {"name": "n_features_in_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."}
+      ]
+    },
+    {
+      "name": "IPWEstimator",
+      "kind": 1,
+      "role": "regressor",
+      "python": "bindings/mojolearn/causal.py",
+      "modules": ["causal"],
+      "doc": "Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error.",
+      "signature": ["estimand", "weighting", "propensity_model", "clip_bounds", "trim", "alpha", "device"],
+      "words": 10,
+      "fixed": {"0": 1},
+      "conformance_fit": {"keywords": {"treatment": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}},
+      "note": "NEW words: [0] kind, [1] the admitted settings (the propensity model's LogisticRegression member), [2] estimand, [3] weighting, [4] alpha, [5] [6] clip_bounds, [7] the trimming rule, [8] [9] its band. fit's option words: [0] treatment's count, [1] given, [2] columns, [3] p's count, [4] given, [5] columns, then treatment's and p's float64 values.",
+      "params": [
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
+        {"name": "estimand", "type": "ignored", "default": "ate", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str", "doc": "'ate' or 'att'."},
+        {"name": "weighting", "type": "ignored", "default": "hajek", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str", "doc": "'hajek', 'horvitz_thompson' or 'stabilized'."},
+        {"name": "propensity_model", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|str|None", "doc": "A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; None is LogisticRegression()."},
+        {"name": "clip_bounds", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": [0.001, 0.999], "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "Bounds the propensity scores are clipped to."},
+        {"name": "trim", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|None|tuple|list|array", "doc": "Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band."},
+        {"name": "alpha", "type": "ignored", "default": 0.05, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "float", "doc": "The confidence interval has level 1 - alpha."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n]?"], "output": "self",
+         "note": "X may be omitted when p is given; y is the outcome, read as given (float64).",
+         "params": [
+           {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
+            "kind_texts": ["ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1)."},
+           {"name": "p", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 4, "cols_word": 5,
+            "kind_texts": ["ValueError: IPWEstimator: p must be one-dimensional", "ValueError: IPWEstimator: p must be one-dimensional", "ValueError: IPWEstimator: p must be one-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "fit", "value": "array|list|None", "doc": "Propensity scores to use instead of fitting a model (clipped to clip_bounds)."}]},
+        {"name": "estimate_ate", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]?", "y:F32[n]?"],
+         "params": [
+           {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
+            "kind_texts": ["ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "ValueError: IPWEstimator: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1)."},
+           {"name": "p", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 4, "cols_word": 5,
+            "kind_texts": ["ValueError: IPWEstimator: p must be one-dimensional", "ValueError: IPWEstimator: p must be one-dimensional", "ValueError: IPWEstimator: p must be one-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "fit", "value": "array|list|None", "doc": "Propensity scores to use instead of fitting a model."}],
+         "outputs": [
+           {"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The estimated effect."},
+           {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Lower end of its interval."},
+           {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+34", "doc": "Upper end of its interval."}]},
+        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
+         "params": [
+           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "float", "doc": "The interval has level 1 - alpha, 0 < alpha < 1."}],
+         "outputs": [
+           {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Lower end of the normal interval of the fitted effect."},
+           {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]}
+      ],
+      "attributes": [
+        {"name": "effect_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Estimated ATE or ATT."},
+        {"name": "stderr_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Its standard error."},
+        {"name": "pvalue_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Two-sided p-value of zero effect."},
+        {"name": "mu1_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Weighted outcome mean of the treated arm."},
+        {"name": "mu0_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Weighted outcome mean of the control arm."},
+        {"name": "n_kept_", "block": "SCALARS", "at": 5, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Rows kept by the trimming rule."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 6, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Solver iterations of the propensity fit (0 when scores were given)."},
+        {"name": "propensity_", "block": "FAMILY", "shape": "[n]", "dtype": "F64", "doc": "Clipped propensity scores used."},
+        {"name": "weights_", "block": "FAMILY+1", "shape": "[n]", "dtype": "F64", "doc": "Weight of each row (0 for trimmed rows)."},
+        {"name": "kept_", "block": "FAMILY+2", "shape": "[n]", "dtype": "U8", "doc": "1 for rows kept by the trimming rule."},
+        {"name": "conf_int_", "block": "FAMILY+3", "shape": "[2]", "dtype": "F64", "doc": "Normal confidence interval at level 1 - alpha."},
+        {"name": "trim_bounds_", "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "doc": "The trimming band applied ((0, 1) without trimming)."}
+      ]
+    },
+    {
+      "name": "DRLearner",
+      "kind": 2,
+      "role": "regressor",
+      "python": "bindings/mojolearn/causal.py",
+      "modules": ["causal"],
+      "doc": "Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).",
+      "signature": ["*", "model_propensity", "model_regression", "model_final", "featurizer", "min_propensity", "categories", "cv", "mc_iters", "random_state", "device"],
+      "words": 5,
+      "fixed": {"0": 2},
+      "conformance_fit": {"keywords": {"T": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}},
+      "note": "NEW words: [0] kind, [1] the admitted settings (the propensity, regression and final members), [2] cv, [3] min_propensity, [4] the fold seed. fit's option words: [0] T's count, [1] given, [2] columns, [3] W's count, [4] given, [5] columns, [6] groups' form, [7] inference's form, then T's and W's float64 values. sample_weight is taken to be refused in the door's words.",
+      "params": [
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
+        {"name": "model_propensity", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|str|None", "doc": "A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression()."},
+        {"name": "model_regression", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|str|None", "doc": "A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression()."},
+        {"name": "model_final", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|None", "doc": "Must be None: the final model is the least-squares regression."},
+        {"name": "featurizer", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["transformer"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|None", "doc": "Must be None."},
+        {"name": "min_propensity", "type": "ignored", "default": 1e-06, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Propensities are clipped to [min_propensity, 1 - min_propensity]."},
+        {"name": "categories", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str", "doc": "The treatment is 0 or 1."},
+        {"name": "cv", "type": "ignored", "default": 2, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Number of cross-fitting folds."},
+        {"name": "mc_iters", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None (one cross-fitting split)."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed of the fold assignment; None uses 0, so a fit is reproducible."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n]?", "sample_weight:F32[n]?"], "output": "self", "input_names": {"y": "Y"},
+         "note": "Y is read as given (float64); X or W is required.",
+         "params": [
+           {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
+            "kind_texts": ["ValueError: DRLearner: T must be one-dimensional", "ValueError: DRLearner: T must be one-dimensional", "ValueError: DRLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1)."},
+           {"name": "W", "type": "number_list", "default": null, "pack": {"count_tail": 3}, "none_flag_word": 4, "cols_word": 5,
+            "kind_texts": ["ValueError: DRLearner: W must have at least one row and one column", "ValueError: DRLearner: W must have at least one row and one column", "ValueError: DRLearner: W must have at least one row and one column", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "fit", "value": "array|list|None", "doc": "Further controls of shape (n_samples, n_controls), used by the nuisance models only."},
+           {"name": "groups", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 6}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."},
+           {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 7}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."}]},
+        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"],
+         "params": [
+           {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The control treatment: must be 0."},
+           {"name": "T1", "type": "number", "default": 1, "pack": {"option": 1}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
+         "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (the one ATE for a learner fitted without X)."}]},
+        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"],
+         "params": [
+           {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The control treatment: must be 0."},
+           {"name": "T1", "type": "number", "default": 1, "pack": {"option": 1}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
+         "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X), or the cross-fitted AIPW estimate without X."}]},
+        {"name": "ate_interval", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]?"],
+         "params": [
+           {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "Not read (econml's signature)."},
+           {"name": "T1", "type": "number", "default": 1, "pack": {"option": 1}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "Not read (econml's signature)."},
+           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 2}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "float", "doc": "The interval has level 1 - alpha, 0 < alpha < 1."}],
+         "outputs": [
+           {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Lower end of the normal interval of the cross-fitted ATE."},
+           {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]},
+        {"name": "att_interval", "op": "PREDICT", "query": 3, "inputs": [],
+         "params": [
+           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "float", "doc": "The interval has level 1 - alpha, 0 < alpha < 1."}],
+         "outputs": [
+           {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Lower end of the normal interval of the ATT."},
+           {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]}
+      ],
+      "attributes": [
+        {"name": "ate_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The cross-fitted AIPW average treatment effect."},
+        {"name": "ate_stderr_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Its standard error."},
+        {"name": "ate_pvalue_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Its two-sided p-value."},
+        {"name": "att_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The doubly robust average treatment effect on the treated."},
+        {"name": "att_stderr_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Its standard error."},
+        {"name": "att_pvalue_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Its two-sided p-value."},
+        {"name": "intercept_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "Intercept of the final model (the ATE when fitted without X)."},
+        {"name": "n_features_in_", "block": "SCALARS", "at": 7, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features of X (0 without X)."},
+        {"name": "propensity_", "block": "FAMILY", "shape": "[n]", "dtype": "F64", "doc": "Out-of-fold propensities (clipped)."},
+        {"name": "mu0_", "block": "FAMILY+1", "shape": "[n]", "dtype": "F64", "doc": "Out-of-fold control outcome predictions."},
+        {"name": "mu1_", "block": "FAMILY+2", "shape": "[n]", "dtype": "F64", "doc": "Out-of-fold treated outcome predictions."},
+        {"name": "pseudo_outcome_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F64", "doc": "The doubly robust pseudo-outcome of each row."},
+        {"name": "folds_", "block": "FAMILY+4", "shape": "[n]", "dtype": "I64", "doc": "Fold of each row."},
+        {"name": "coef_", "block": "FAMILY+5", "shape": "[d]", "dtype": "F32", "doc": "Coefficients of the final CATE model (empty when fitted without X)."}
+      ]
+    },
+    {
+      "name": "NearestNeighborMatch",
+      "kind": 3,
+      "role": "spec",
+      "python": "bindings/mojolearn/causal.py",
+      "modules": ["causal"],
+      "doc": "Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch).",
+      "signature": ["caliper", "replace", "ratio", "shuffle", "random_state", "n_jobs", "device"],
+      "words": 8,
+      "fixed": {"0": 3},
+      "conformance_verify": {"fixture": "one_feature", "call": {"method": "match", "keywords": {"treatment": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}}},
+      "note": "Role spec: the class has no fit; match and estimate_att match and keep the pairs as the state's attributes. The score is X (one column, read as given: float64). NEW words: [0] kind, [1] the admitted settings, [2] a caliper given, [3] the caliper, [4] replace, [5] ratio, [6] shuffle, [7] the order seed. Option words of match / estimate_att: [0] treatment's count, [1] given, [2] columns, then its float64 values; att_interval: [0] alpha.",
+      "params": [
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
+        {"name": "caliper", "type": "ignored", "default": 0.2, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "float|None", "doc": "Maximum distance in standard deviations of the score; None is no caliper."},
+        {"name": "replace", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a control may be matched to several treated rows."},
+        {"name": "ratio", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Controls per treated row."},
+        {"name": "shuffle", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Order the treated rows by a shuffle (it decides ties between rows without replacement)."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed of the shuffled order; None uses 0, so a match is reproducible."},
+        {"name": "n_jobs", "type": "ignored", "default": -1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "The host's cores are always used; must be -1."}
+      ],
+      "methods": [
+        {"name": "match", "op": "PREDICT", "query": 1, "inputs": ["X:given[n,1]"], "input_names": {"X": "score"}, "python_positional": ["treatment"],
+         "params": [
+           {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
+            "kind_texts": ["ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "call", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1)."}],
+         "outputs": [
+           {"name": "treated_index", "kind": "data", "dtype": "I64", "block": "FAMILY+32", "positions": true, "doc": "Row of the treated row of each matched pair."},
+           {"name": "control_index", "kind": "data", "dtype": "I64", "block": "FAMILY+33", "positions": true, "doc": "Row of the control row of each matched pair."}]},
+        {"name": "estimate_att", "op": "PREDICT", "query": 2, "inputs": ["X:given[n,1]", "y:F32[n,1]?"], "input_names": {"X": "score"},
+         "params": [
+           {"name": "treatment", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
+            "kind_texts": ["ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "ValueError: NearestNeighborMatch: treatment must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "call", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1)."}],
+         "outputs": [
+           {"name": "att", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Mean over matched treated rows of y minus the mean y of its controls."},
+           {"name": "stderr", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Its standard error."}]},
+        {"name": "att_interval", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["alpha"],
+         "params": [
+           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "float", "doc": "The interval has level 1 - alpha, 0 < alpha < 1."}],
+         "outputs": [
+           {"name": "lower", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Lower end of the normal interval of the ATT."},
+           {"name": "upper", "kind": "data", "dtype": "F64", "block": "FAMILY+33", "doc": "Upper end."}]}
+      ],
+      "attributes": [
+        {"name": "n_matched_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Treated rows with at least one match."},
+        {"name": "caliper_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The absolute caliper applied (inf without a caliper)."},
+        {"name": "treated_index_", "block": "FAMILY", "shape": "[m]", "dtype": "I64", "positions": true, "doc": "Row of the treated row of each matched pair."},
+        {"name": "control_index_", "block": "FAMILY+1", "shape": "[m]", "dtype": "I64", "positions": true, "doc": "Row of the control row of each matched pair."},
+        {"name": "att_", "block": "FAMILY+2", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "With an outcome: the effect on the treated."},
+        {"name": "att_stderr_", "block": "FAMILY+2", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Its standard error."},
+        {"name": "att_pvalue_", "block": "FAMILY+2", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Its two-sided p-value."}
+      ]
+    },
+    {
+      "name": "SLearner",
+      "kind": 4,
+      "role": "regressor",
+      "python": "bindings/mojolearn/causal.py",
+      "modules": ["causal"],
+      "doc": "S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner).",
+      "signature": ["*", "overall_model", "categories", "allow_missing", "device"],
+      "words": 2,
+      "fixed": {"0": 4},
+      "fit_missing_y": "TypeError: _MetaLearner.fit() missing 1 required positional argument: 'Y'",
+      "conformance_fit": {"keywords": {"T": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}},
+      "note": "NEW words: [0] kind, [1] the admitted settings (the outcome model's member). fit's option words: [0] T's count, [1] given, [2] columns, [3] inference's form, then T's float64 values; effect / ate: [0] T0, [1] T1.",
+      "params": [
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
+        {"name": "overall_model", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|str|None", "doc": "A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression()."},
+        {"name": "categories", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str", "doc": "The treatment is 0 or 1."},
+        {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "defined_in": "_MetaLearner",
+         "params": [
+           {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
+            "kind_texts": ["ValueError: SLearner: T must be one-dimensional", "ValueError: SLearner: T must be one-dimensional", "ValueError: SLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1); each arm needs at least two rows."},
+           {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 3}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."}]},
+        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "params": [
+           {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The control treatment: must be 0."},
+           {"name": "T1", "type": "number", "default": 1, "pack": {"option": 1}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
+         "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X."}]},
+        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "params": [
+           {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The control treatment: must be 0."},
+           {"name": "T1", "type": "number", "default": 1, "pack": {"option": 1}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
+         "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X)."}]},
+        {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "defined_in": "_MetaLearner",
+         "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (causalml's name for effect)."}]}
+      ],
+      "attributes": [
+        {"name": "models_coef_", "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "The model's coefficients on X and T, then its intercept (one row)."},
+        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."}
+      ]
+    },
+    {
+      "name": "TLearner",
+      "kind": 5,
+      "role": "regressor",
+      "python": "bindings/mojolearn/causal.py",
+      "modules": ["causal"],
+      "doc": "T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).",
+      "signature": ["*", "models", "categories", "allow_missing", "device"],
+      "words": 2,
+      "fixed": {"0": 5},
+      "fit_missing_y": "TypeError: _MetaLearner.fit() missing 1 required positional argument: 'Y'",
+      "conformance_fit": {"keywords": {"T": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}},
+      "note": "As SLearner; the admitted settings hold the two arms' members (models: one estimator for both arms, or a list of two: control, treated).",
+      "params": [
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
+        {"name": "models", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|estimator_list|str|None", "doc": "A LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression()."},
+        {"name": "categories", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str", "doc": "The treatment is 0 or 1."},
+        {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "defined_in": "_MetaLearner",
+         "params": [
+           {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
+            "kind_texts": ["ValueError: TLearner: T must be one-dimensional", "ValueError: TLearner: T must be one-dimensional", "ValueError: TLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1); each arm needs at least two rows."},
+           {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 3}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."}]},
+        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "params": [
+           {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The control treatment: must be 0."},
+           {"name": "T1", "type": "number", "default": 1, "pack": {"option": 1}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
+         "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X."}]},
+        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "params": [
+           {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The control treatment: must be 0."},
+           {"name": "T1", "type": "number", "default": 1, "pack": {"option": 1}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
+         "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X)."}]},
+        {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "defined_in": "_MetaLearner",
+         "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (causalml's name for effect)."}]}
+      ],
+      "attributes": [
+        {"name": "models_coef_", "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "Rows mu0 and mu1: coefficients then intercept."},
+        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."}
+      ]
+    },
+    {
+      "name": "XLearner",
+      "kind": 6,
+      "role": "regressor",
+      "python": "bindings/mojolearn/causal.py",
+      "modules": ["causal"],
+      "doc": "X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner).",
+      "signature": ["*", "models", "cate_models", "propensity_model", "categories", "allow_missing", "device"],
+      "words": 2,
+      "fixed": {"0": 6},
+      "fit_missing_y": "TypeError: _MetaLearner.fit() missing 1 required positional argument: 'Y'",
+      "conformance_fit": {"keywords": {"T": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}},
+      "note": "As SLearner; the admitted settings hold the two arms' outcome members, the two effect members (cate_models, None: the outcome models' settings) and the propensity model's LogisticRegression member.",
+      "params": [
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits."},
+        {"name": "models", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|estimator_list|str|None", "doc": "Outcome models: a LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression()."},
+        {"name": "cate_models", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|estimator_list|str|None", "doc": "Models of the imputed effects, as models; None uses models."},
+        {"name": "propensity_model", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "roles": ["classifier", "regressor"], "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "estimator|str|None", "doc": "A LogisticRegression or LogisticRegressionPropensityModel; None is LogisticRegression()."},
+        {"name": "categories", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "str", "doc": "The treatment is 0 or 1."},
+        {"name": "allow_missing", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "input_names": {"y": "Y"}, "defined_in": "_MetaLearner",
+         "params": [
+           {"name": "T", "type": "number_list", "required": true, "default": null, "pack": {"count_tail": 0}, "none_flag_word": 1, "cols_word": 2,
+            "kind_texts": ["ValueError: XLearner: T must be one-dimensional", "ValueError: XLearner: T must be one-dimensional", "ValueError: XLearner: T must be one-dimensional", "TypeError: inputs must contain numeric scalars", "TypeError: inputs must contain numeric scalars", "", "", "TypeError: inputs must contain numeric scalars"],
+            "stage": "fit", "value": "array|list", "doc": "Treatment indicator of each row (0 or 1); each arm needs at least two rows."},
+           {"name": "inference", "type": "hook", "hook": "causal/causal_schema.mojo causal_given_hook", "default": null, "pack": {"option": 3}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Must be None."}]},
+        {"name": "effect", "op": "PREDICT", "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "params": [
+           {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The control treatment: must be 0."},
+           {"name": "T1", "type": "number", "default": 1, "pack": {"option": 1}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
+         "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X."}]},
+        {"name": "ate", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "defined_in": "_MetaLearner",
+         "params": [
+           {"name": "T0", "type": "number", "default": 0, "pack": {"option": 0}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The control treatment: must be 0."},
+           {"name": "T1", "type": "number", "default": 1, "pack": {"option": 1}, "text_read": "float",
+            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"],
+            "stage": "call", "value": "int|float", "doc": "The treated treatment: must be 1."}],
+         "outputs": [{"name": "ate", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "The mean of effect(X)."}]},
+        {"name": "predict", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "defined_in": "_MetaLearner",
+         "outputs": [{"name": "effect", "kind": "data", "dtype": "F64", "block": "FAMILY+32", "doc": "Conditional average treatment effect of each row of X (causalml's name for effect)."}]}
+      ],
+      "attributes": [
+        {"name": "models_coef_", "block": "FAMILY", "shape": "[r,w]", "dtype": "F32", "doc": "Rows mu0, mu1, tau0, tau1 and the propensity model: coefficients then intercept."},
+        {"name": "n_features_in_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features seen in fit."}
+      ]
+    }
+  ]
+}

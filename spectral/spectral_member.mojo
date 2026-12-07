@@ -173,6 +173,7 @@ from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
 # Kind 2's bodies (lane N-SIGSPEC, pass 3): DiffusionMap's two fit forms, pseudotime, export / import, outputs
 from spectral.diffmap_member import (
     diffmap_fit_door, diffmap_fit, diffmap_pseudotime, diffmap_export, diffmap_import, DIFFMAP_PSEUDOTIME,
+    DIFFMAP_SPARSE_LAYOUT_BIT,
 )
 from core.member_abi import MEMBER_FAMILY_QUERY
 from core.spectral_native_api import (
@@ -1531,8 +1532,10 @@ def _dm_operation(slot: _Slot, call: _Call, operation: Int) raises:
     """Kind 2 (DiffusionMap), every operation but NEW / FREE / OUTPUTS / CAPABILITIES: spectral/diffmap_member.mojo
     over the slot's own fields (module note "Kind 2"). One compare chain per call."""
     if operation == MEMBER_OP_FIT:
-        if (call[].flags & MEMBER_X_COO) != 0:
-            diffmap_fit_door(call, slot[].components, slot[].seed)  # the Python door's form: nothing kept
+        if (call[].flags & MEMBER_X_COO) != 0 and (call[].x.dtype & DIFFMAP_SPARSE_LAYOUT_BIT) == 0:
+            # the Python door's form: nothing kept. (The C library's sparse X comes as the same triples with the sparse
+            # layout bit kept in X's dtype word, core/member_host_sparse.mojo, lane sparse: the C form below.)
+            diffmap_fit_door(call, slot[].components, slot[].seed)
             return
         slot[].fitted = False
         var n = diffmap_fit(call, slot[].components, slot[].seed, slot[].embedding, slot[].eigenvalues)

@@ -109,9 +109,11 @@ class ModelMetadataSource(unittest.TestCase):
         # The config, construct and checkpoint doors are UNPACK / PACK; their
         # decisions run in typed RUN files that hold no Python object.
         for run, door, entry in (
-            ("bindings/causal_model_config_run.mojo", "bindings/causal_model_config_door.mojo", "causal_config_plan("),
+            # lane LM3 (2026-12-07): the planner's body is core's (git mv); bindings/causal_model_config_run.mojo
+            # re-exports it for the door
+            ("transformer/hf_config_plan.mojo", "bindings/causal_model_config_door.mojo", "causal_config_plan("),
             ("bindings/causal_lm_construct_run.mojo", "bindings/causal_lm_construct_door.mojo", "causal_transformer_block("),
-            ("bindings/causal_checkpoint_run.mojo", "bindings/causal_checkpoint_door.mojo", "checkpoint_read_plan("),
+            ("transformer/checkpoint_plan.mojo", "bindings/causal_checkpoint_door.mojo", "checkpoint_read_plan("),
         ):
             body = (ROOT / run).read_text()
             for word in ("PythonObject", "std.python", "py_call", "py_get", "GIL"):

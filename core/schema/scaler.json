@@ -193,7 +193,8 @@
             "sample_weight:F32[n]?"
           ],
           "output": "self"
-        }
+        },
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/preprocessing.py :170 / :440 _names_rule(_ONE_TO_ONE), bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {
@@ -391,7 +392,8 @@
             "X:F32[n,d]"
           ],
           "output": "self"
-        }
+        },
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"kind": "one_to_one", "attribute": "n_features_in_"}, "note": "lane lack-b: scikit-learn's OneToOneFeatureMixin (bindings/mojolearn/preprocessing.py :170 / :440 _names_rule(_ONE_TO_ONE), bindings/feature_names_pack.mojo :630-632): the input names, core/member_names_rules.mojo", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names: returned as given (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
         {

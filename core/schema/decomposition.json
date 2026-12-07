@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "PCA",
+      "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/decomposition.py",
@@ -106,9 +107,9 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "sparse": {"rule": "kernel_or_densify", "form": "block", "when": "decomp_fit", "sorted": true}},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "kernel_or_densify", "form": "block", "when": "decomp_query"}},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "kernel_or_densify", "form": "block", "when": "decomp_fit", "sorted": true}},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",
@@ -129,6 +130,7 @@
     },
     {
       "name": "TruncatedSVD",
+      "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "transformer",
       "python": "bindings/mojolearn/decomposition.py",
@@ -218,9 +220,9 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "sparse": {"rule": "kernel_or_densify", "form": "block", "when": "decomp_fit", "sorted": true}},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "kernel_or_densify", "form": "block", "when": "decomp_query"}},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "kernel_or_densify", "form": "block", "when": "decomp_fit", "sorted": true}},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
          "note": "decision (a) (wired by W1C-GEN): the core's names form (op NAMES, no member call): `<class name lower><i>` for i below the attribute's shape[axis], as bindings/feature_names_pack.mojo `_prefixed` (audit-p3-m-xdec S3's rule per class); input_features is checked against n_features_in_ / feature_names_in_ and not used",

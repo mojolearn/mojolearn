@@ -1,0 +1,11 @@
+--- a/core/cross_vendor_fn_entry.mojo
++++ b/core/cross_vendor_fn_entry.mojo
+@@ -167,7 +167,7 @@
+     if first_count > 0:
+         unsafe_memcpy(dest=_U8P(unsafe_from_address=total), src=_U8P(unsafe_from_address=first_address),
+                       count=first_count * 4)
+-    cross_vendor_fold_run(total, Int(shards.unsafe_ptr()), len(shards), first_count)
++    cross_vendor_fold_run(total, Int(shards.unsafe_ptr()), len(shards) - 1, first_count)  # SABOTAGE (p1c arm): the last gradient is never folded
+     _ = len(shards)  # the address table outlives the fold above
+     var fields = List[ResultArray]()
+     fields.append(field_vector("total", FN_F32, first_count, data^))

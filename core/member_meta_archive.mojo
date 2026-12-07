@@ -201,6 +201,40 @@ def meta_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
     return archive_model_load(bytes, length, device)
 
 
+def meta_handover_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state: Int, buf: Int,
+                            cap: Int) raises -> Int:
+    """THE STATE HAND-OVER of the check driver (lane lack-a2, 2026-12-07; core/check_entry.mojo moves a fitted state
+    into the other column's library with these bytes and that library's mojolearn_model_load): the class's own model
+    file where the core writes one (a META's "mojolearn-meta-1", a plain class's format: `meta_model_save_into`),
+    else THIS FILE'S FORMAT over the state itself ("mojolearn-meta-1": its class and settings, fitted shape, labels and
+    its EXPORT-by-index walk, `meta_archive_save`), which `meta_archive_load` makes back by name and IMPORTs. So every
+    class made by name whose member answers EXPORT by index and IMPORT has a hand-over, also the classes whose Python
+    package writes no model file (DART*, LinearSVC / LinearSVR, MLP*, CNNClassifier, the copulas, Theta / ETS,
+    PageRank, ...) and the ones whose Python file the core does not write yet. Nothing changes for mojolearn_model_save:
+    a class whose Python `save` refuses still refuses there (the hand-over is the check driver's, not a public save).
+    The same two-call protocol and record field as `meta_model_save_into` (the bytes built once at the sizing call,
+    kept for the copy). Cost: one compare chain by class name per call (twice per check), nothing in any loop."""
+    if (plan.family == MEMBER_FAMILY_ENSEMBLE or not record.named()
+            or archive_class_format(record.name).byte_length() > 0):
+        return meta_model_save_into(plan, record, state, buf, cap)
+    var bytes = List[UInt8]()
+    swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
+    if buf == 0 or len(bytes) == 0:
+        bytes = meta_archive_save(plan, record, state)
+    var n = len(bytes)
+    if buf == 0:
+        swap(bytes, record.save_bytes)  # kept for the copy call
+        return n
+    if cap < n:
+        swap(bytes, record.save_bytes)  # kept for the retry with a buffer of the length answered
+        raise Error("ValueError: mojolearn core C API: the state hand-over needs " + String(n) + " bytes, buf holds "
+            + String(cap))
+    if n > 0:
+        unsafe_memcpy(dest=_BytePtr(unsafe_from_address=buf), src=bytes.unsafe_ptr(), count=n)
+    _ = bytes
+    return n
+
+
 def _tagged(bytes: Int, length: Int) -> Bool:
     """The bytes start with "mojolearn-meta-1" (16 byte compares; a ZIP starts "PK")."""
     if bytes == 0 or length < 16:
@@ -427,7 +461,9 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     """The "mojolearn-meta-1" bytes of the fitted META `state` made by name (module note). Refused in words: an
     unfitted state (scikit-learn's NotFittedError words), an IterativeImputer (not served), anything the walk cannot
     carry (module note). Once per save."""
-    if plan.kind == META_ITERIMP:
+    # (lane lack-a2) the family is tested too: a non-META state reaches here through the check hand-over
+    # (`meta_handover_save_into`), and its kind word means nothing against META_ITERIMP
+    if plan.family == MEMBER_FAMILY_ENSEMBLE and plan.kind == META_ITERIMP:
         raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer is not saved to bytes yet: its C "
             + "owner (core/meta_iterimp_owner.mojo) keeps its fit (initial imputer, kept columns, the ridge's run words, "
             + "the step estimators) outside the member ABI's EXPORT by index and IMPORT, which the model file walks "
@@ -696,10 +732,14 @@ def meta_archive_load(bytes: Int, length: Int, device: Int) raises -> MemberName
     if not s.fitted:
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes hold no fitted state")
-    if schema_estimator_ref(s.index)[].family != MEMBER_FAMILY_ENSEMBLE:
+    # (lane lack-a2) a non-META class is the check driver's state hand-over (`meta_handover_save_into`): made by name
+    # from its settings and its walk imported, as a META's nested state is (`_load_member`); only a class whose own
+    # model file the core writes is refused here (its file is the plain format, never this one)
+    if (schema_estimator_ref(s.index)[].family != MEMBER_FAMILY_ENSEMBLE
+            and archive_class_format(s.name).byte_length() > 0):
         _free_handles(s.children)
-        raise Error("ValueError: mojolearn: a mojolearn-meta-1 file holds a meta-estimator; this one holds a "
-            + s.name)
+        raise Error("ValueError: mojolearn: a mojolearn-meta-1 file holds a meta-estimator or a state hand-over; "
+            + s.name + " is saved in its own format (" + archive_class_format(s.name) + ")")
     if device != ARCHIVE_DEVICE_DEFAULT:
         if device != ARCHIVE_DEVICE_GPU and device != ARCHIVE_DEVICE_CPU:
             _free_handles(s.children)

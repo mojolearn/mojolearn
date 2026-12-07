@@ -1,0 +1,468 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE OTHER NAMES RULES of get_feature_names_out IN CORE (lane lack-b, 2026-12-07). Python-free.
+
+core/member_names.mojo answers scikit-learn's PREFIXED rule (`<class><i>`). The old package's transformers follow
+several more rules (bindings/mojolearn/_feature_names.py kinds, bodies in bindings/feature_names_pack.mojo); this
+file holds, in Mojo, the ones whose fitted inputs the C state already gives:
+
+- NAMES_KIND_ONE_TO_ONE (0; scikit-learn's OneToOneFeatureMixin, feature_names_pack.mojo :630-632): the input names,
+  one per column: `input_features` when given (its length checked against n_features_in_), else `x0` .. `x{d-1}`.
+  StandardScaler, MinMaxScaler, RobustScaler, MaxAbsScaler, Binarizer, Normalizer, QuantileTransformer,
+  PowerTransformer, OrdinalEncoder and the count-data transformers.
+- NAMES_KIND_MASKED (2; SelectorMixin, `_masked` :366-378): the input names whose fitted mask word (the method's
+  names attribute, one word per input column) is not zero. HighlyVariableGenes (`highly_variable_`).
+- NAMES_KIND_SPLINE (5; `_spline` :451-463): `<input>_sp_<j>` for j below n_features_out_ / n_features_in_, column
+  after column. SplineTransformer (`n_features_out_`).
+
+Lane lack-b2 adds the rules whose inputs are the member's own export blocks or NEW words (no public attribute):
+NAMES_KIND_ONEHOT (3), _POLYNOMIAL (4), _KBINS (6), _KEEP_INDICATOR (7, SimpleImputer), _TARGET (8) over
+core/prep_member.mojo's blocks (categories_ items, the derived powers_ / n_bins_, `_keep` / `_indicator`,
+`_drop_after`, the infrequent lists, target_type_); _KNN_IMPUTER (12) and _ADDITIVE_CHI2 (13) over
+core/xneighbors_member.mojo's blocks and the NEW words; and MASKED over a member block (`SchemaMethod.names_block`:
+VarianceThreshold / SelectKBest's support mask). A PREFIXED count from a NEW word (`names_word`: PolynomialCountSketch's
+n_components, SparseCoder's dictionary rows, the latter answered unfitted) is core/member_names.mojo's.
+
+The C path never sees a DataFrame, so it has no `feature_names_in_` and the "input_features is not equal to
+feature_names_in_" refusal never applies (as core/member_names.mojo). The NotFittedError and the length refusal are
+Python's words (`_input_names` :300-339).
+
+THE C FORM: the schema method's "names" gains "kind" ("one_to_one" | "masked" | "spline"; absent: "prefixed"), which
+the generator writes as `SchemaMethod.names_kind` (lane lack-b WIRING). core/member_names.mojo
+`member_feature_names` hands every kind but PREFIXED to `member_names_by_rule` below.
+
+Cost: per get_feature_names_out call, one attribute read (a view of the state's words, no copy) and the names (a
+handful of short strings); nothing here runs on fit, transform or predict. Serial by nature (metadata: one name per
+column).
+"""
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
+)
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT
+from core.member_schema_run import schema_attribute_read, SchemaAttributeRead
+from core.member_host_surface import member_host_shape
+from core.result_store import ResultArray
+from core.sequence_array_format import sequence_float_text
+from core.native_archive_scalar_text import archive_float_text
+
+#: the names rules (bindings/mojolearn/_feature_names.py holds the same numbers)
+comptime NAMES_KIND_ONE_TO_ONE = 0
+comptime NAMES_KIND_PREFIXED = 1
+comptime NAMES_KIND_MASKED = 2
+comptime NAMES_KIND_SPLINE = 5
+# lane lack-b2: the Prep family's own rules (bindings/feature_names_pack.mojo `_onehot`, `_polynomial`, `_kbins`,
+# `_keep_indicator`, `_target`), over the member's export blocks
+comptime NAMES_KIND_ONEHOT = 3
+comptime NAMES_KIND_POLYNOMIAL = 4
+comptime NAMES_KIND_KBINS = 6
+comptime NAMES_KIND_KEEP_INDICATOR = 7
+comptime NAMES_KIND_TARGET = 8
+# lane lack-b2: the neighbors-family samplers' and imputer's rules (bindings/neighbors_feature_names_pyapi_door.mojo
+# :139-173): KNNImputer's kept columns then its indicators; AdditiveChi2Sampler's `<x>` and `sqrt/cos/sin` columns
+# (PolynomialCountSketch and SparseCoder are PREFIXED with a NEW-word count: core/member_names.mojo `names_word`)
+comptime NAMES_KIND_KNN_IMPUTER = 12
+comptime NAMES_KIND_ADDITIVE_CHI2 = 13
+comptime _UNIT_SEPARATOR = UInt8(31)
+# NumPy's scalar notation (no legacy print mode): bindings/feature_names_pack.mojo `_PRINT_MODE`
+comptime _PRINT_MODE = 2147483647
+# core/prep_member.mojo's export blocks, by number (that member is not on the host door's import path): the category
+# list items (PREP_TARGET_LIST_BLOCK + 2 j), the derived int64 words (PREP_BLOCK_DERIVED: powers_ / n_bins_), EXTRA
+# (SimpleImputer's `_keep`), ANCHOR (`_indicator`; OneHotEncoder's `_drop_after`), GROUPS (TargetEncoder's
+# target_type_ code), INFREQUENT (the per-column `[k, k indices]` lists)
+comptime _PREP_EXTRA = MEMBER_BLOCK_FAMILY + 2
+comptime _PREP_ANCHOR = MEMBER_BLOCK_FAMILY + 3
+comptime _PREP_GROUPS = MEMBER_BLOCK_FAMILY + 5
+comptime _PREP_INFREQUENT = MEMBER_BLOCK_FAMILY + 6
+comptime _PREP_DERIVED = MEMBER_BLOCK_FAMILY + 15
+comptime _PREP_LIST = MEMBER_BLOCK_FAMILY + 16
+# KBinsDiscretizer's encode word (NEW word 1: 0 'onehot', 1 'onehot-dense', 2 'ordinal'); TargetEncoder's
+# target_type_ code for 'multiclass' (core/schema/prep.json text_codes)
+comptime _KBINS_ORDINAL = 2
+comptime _TARGET_MULTICLASS = 1
+
+
+def _given_names(e: SchemaEstimator, method: String, keys: List[String],
+                 values: List[SchemaValue]) raises -> Optional[List[String]]:
+    """The call's `input_features` as names (a TEXTS value, or one TEXT value joined by "\\x1f"), None when not given
+    or None. Any other keyword is refused in Python's TypeError words. Once per call."""
+    var found: Optional[List[String]] = None
+    for k in range(len(keys)):  # small-loop(the call's keywords: one)
+        if keys[k] != "input_features":
+            raise Error("TypeError: " + e.name + "." + method + "() got an unexpected keyword argument '" + keys[k]
+                + "'")
+        if values[k].kind == SCHEMA_VALUE_NONE:
+            continue
+        if values[k].kind != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: mojolearn core C API: " + e.name + "." + method + " takes input_features as TEXT "
+                + "names (joined by the unit separator \\x1f) or None")
+        var names = List[String]()
+        if len(values[k].texts) > 0:
+            for i in range(len(values[k].texts)):  # small-loop(the given names)
+                names.append(values[k].texts[i].copy())
+        else:
+            var bytes = values[k].text.as_bytes()
+            var part = List[UInt8]()
+            for b in range(len(bytes)):  # small-loop(the bytes of the given names)
+                if bytes[b] == _UNIT_SEPARATOR:
+                    names.append(String(from_utf8=Span(part)))
+                    part.clear()
+                else:
+                    part.append(bytes[b])
+            names.append(String(from_utf8=Span(part)))
+        found = names^
+    return found^
+
+
+def _input_names(given: Optional[List[String]], d: Int) raises -> List[String]:
+    """scikit-learn's `_check_feature_names_in(self, input_features)` with no feature_names_in_: the given names
+    (their number must be n_features_in_), else `x0` .. `x{d-1}`."""
+    if given:
+        var names = given.value().copy()
+        if d >= 0 and len(names) != d:
+            raise Error("ValueError: input_features should have length equal to number of features (" + String(d)
+                + "), got " + String(len(names)))
+        return names^
+    var names = List[String](capacity=max(d, 0))
+    for i in range(max(d, 0)):  # small-loop(the d input columns: metadata)
+        names.append("x" + String(i))
+    return names^
+
+
+def _word(at: Int, dtype: Int, index: Int) raises -> Float64:
+    """Element `index` of a dense view of `dtype` at address `at` (the mask's words, as fit stored them)."""
+    if dtype == MEMBER_F32:
+        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[index])
+    if dtype == MEMBER_F64:
+        return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[index]
+    if dtype == MEMBER_I32:
+        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[index])
+    if dtype == MEMBER_I64:
+        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[index])
+    if dtype == MEMBER_U8:
+        return Float64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[index])
+    raise Error("RuntimeError: mojolearn core: a names mask of dtype " + String(dtype))
+
+
+def _mask_words(got: SchemaAttributeRead) raises -> List[Bool]:
+    """The mask attribute's words in C order (row r, column c at data + (r * stride + c) elements), nonzero kept."""
+    var at = got.data
+    if at == 0 and len(got.owned) > 0:
+        at = Int(got.owned.unsafe_ptr())
+    var out = List[Bool](capacity=max(got.rows * got.cols, 0))
+    if got.rows * got.cols == 0:
+        return out^
+    if at == 0:
+        raise Error("RuntimeError: mojolearn core: a names mask with no words")
+    var stride = got.stride if got.stride > 0 else got.cols
+    for r in range(got.rows):  # small-loop(the mask's rows: one, or one per column)
+        for c in range(got.cols):  # small-loop(the mask's words: one per input column, metadata)
+            out.append(_word(at, got.dtype, r * stride + c) != 0.0)
+    return out^
+
+
+def _scalar(got: SchemaAttributeRead) raises -> Int:
+    """A scalar attribute's value as an int (n_features_out_)."""
+    if got.held:
+        return Int(got.value)
+    var at = got.data
+    if at == 0 and len(got.owned) > 0:
+        at = Int(got.owned.unsafe_ptr())
+    if at == 0 or got.rows * got.cols < 1:
+        raise Error("RuntimeError: mojolearn core: a names count with no value")
+    return Int(_word(at, got.dtype, 0))
+
+
+def _pack(names: List[String]) -> ResultArray:
+    """The ONE TEXT field "names" of the RESULT: the names NUL-ended, back to back (core/member_names.mojo's form)."""
+    var shown = List[UInt8]()
+    for i in range(len(names)):  # small-loop(the output's names, once per call)
+        var bytes = names[i].as_bytes()
+        for b in range(len(bytes)):  # small-loop(the bytes of one name)
+            shown.append(bytes[b])
+        shown.append(UInt8(0))
+    return ResultArray(String("names"), SCHEMA_DTYPE_TEXT, 1, len(names), 0, shown^)
+
+
+def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """A view of the state's export block `block` (the member's own words, no copy; valid until the state's next
+    operation), as core/member_host_door.mojo `_result_exports` asks it. Once per block a names call reads."""
+    var export = MemberCall(plan.route, state)
+    export.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
+    return export.dst
+
+
+def _view_word(v: MemberMatrix, index: Int) raises -> Float64:
+    """Element `index` (row-major over rows x cols) of an export view, by its dtype (its stride and row offset)."""
+    var cols = v.cols if v.cols > 0 else 1
+    var stride = v.stride if v.stride > 0 else cols
+    var r = index // cols
+    var c = index - r * cols
+    return _word(v.data, v.dtype, (v.offset + r) * stride + c)
+
+
+def _view_ints(v: MemberMatrix) raises -> List[Int]:
+    """The view's elements as ints (index words stored as float32, int32 or int64), row-major."""
+    var out = List[Int](capacity=max(v.rows * v.cols, 0))
+    if v.rows * v.cols > 0 and v.data == 0:
+        raise Error("RuntimeError: mojolearn core: a names block with no words")
+    for i in range(v.rows * v.cols):  # small-loop(the words of one metadata block: one per column or term)
+        out.append(Int(_view_word(v, i)))
+    return out^
+
+
+def _float32_text(v: MemberMatrix, index: Int) raises -> String:
+    """NumPy's str of a float32 category (bindings/feature_names_pack.mojo `sequence_float_text(bits, _PRINT_MODE)`)."""
+    var cols = v.cols if v.cols > 0 else 1
+    var stride = v.stride if v.stride > 0 else cols
+    var r = index // cols
+    var at = v.data + ((v.offset + r) * stride + index - r * cols) * 4
+    return sequence_float_text(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[], _PRINT_MODE)
+
+
+def _label_texts(got: SchemaAttributeRead) raises -> List[String]:
+    """`str(label)` of each fitted class (bindings/feature_names_pack.mojo `_label_texts`): a TEXT class as it is, an
+    int in decimal, a float in NumPy's scalar notation (float32 in float32's)."""
+    var out = List[String]()
+    var at = got.data
+    if at == 0 and len(got.owned) > 0:
+        at = Int(got.owned.unsafe_ptr())
+    if got.text:
+        var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)
+        var part = List[UInt8]()
+        for b in range(got.rows * got.cols):  # small-loop(the bytes of the fitted classes: metadata)
+            if bytes[b] == 0:
+                out.append(String(from_utf8=Span(part)))
+                part.clear()
+            else:
+                part.append(bytes[b])
+        return out^
+    var stride = got.stride if got.stride > 0 else got.cols
+    for r in range(got.rows):  # small-loop(the classes' rows: one)
+        for c in range(got.cols):  # small-loop(the fitted classes: metadata)
+            var k = r * stride + c
+            if got.dtype == MEMBER_F64:
+                out.append(archive_float_text(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[k], 8,
+                                              _PRINT_MODE))
+            elif got.dtype == MEMBER_F32:
+                out.append(sequence_float_text(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[k],
+                                               _PRINT_MODE))
+            else:
+                out.append(String(Int(_word(at, got.dtype, k))))
+    return out^
+
+
+def _onehot_names(plan: MemberPlan, state: Int, names: List[String]) raises -> List[String]:
+    """OneHotEncoder (`_onehot`): per column, `<name>_<category>` of every category kept by the infrequent grouping
+    (then `infrequent_sklearn` when the column groups any), less the dropped one (`_drop_after`, after the grouping).
+    The C path has feature_name_combiner 'concat' only (its parameter is refused otherwise)."""
+    var d = len(names)
+    var rare_words = _export_view(plan, state, _PREP_INFREQUENT)
+    var rare_flat = _view_ints(rare_words)
+    var drops = _view_ints(_export_view(plan, state, _PREP_ANCHOR))
+    var out = List[String]()
+    var at = 0
+    for i in range(d):  # small-loop(the d input columns: metadata)
+        var categories = _export_view(plan, state, _PREP_LIST + 2 * i)
+        # `[k, k indices]` per column (k 0: none); an empty block: no grouping
+        var rare = List[Int]()
+        if len(rare_flat) > 0:
+            if at >= len(rare_flat):
+                raise Error("TypeError: the fitted infrequent categories must be one entry per column")
+            var k = rare_flat[at]
+            for t in range(k):  # small-loop(one column's infrequent categories: metadata)
+                rare.append(rare_flat[at + 1 + t])
+            at += 1 + k
+        var labels = List[String]()
+        for j in range(categories.rows * categories.cols):  # small-loop(one column's categories: metadata)
+            var grouped = False
+            for t in range(len(rare)):  # small-loop(one column's infrequent categories: metadata)
+                if rare[t] == j:
+                    grouped = True
+                    break
+            if not grouped:
+                labels.append(_float32_text(categories, j))
+        if len(rare) > 0:
+            labels.append(String("infrequent_sklearn"))
+        var dropped = drops[i] if i < len(drops) else -1
+        for j in range(len(labels)):  # small-loop(one column's output categories: metadata)
+            if j != dropped:
+                out.append(names[i] + "_" + labels[j])
+    return out^
+
+
+def _polynomial_names(plan: MemberPlan, state: Int, names: List[String]) raises -> List[String]:
+    """PolynomialFeatures (`_polynomial`): each term's `<name>` / `<name>^<power>` factors joined by a space, "1" for
+    the bias; powers_ is the member's PREP_BLOCK_DERIVED (n_output_features_ x n_features_in_ int64)."""
+    var count = Int(_view_word(_export_view(plan, state, MEMBER_BLOCK_SCALARS), 1))
+    var powers = _view_ints(_export_view(plan, state, _PREP_DERIVED))
+    var d = len(names)
+    if count < 0 or count * d > len(powers):
+        raise Error("ValueError: powers_ does not hold n_output_features_ rows of n_features_in_ powers")
+    var out = List[String](capacity=count)
+    for r in range(count):  # small-loop(the output terms: metadata)
+        var term = String("")
+        for c in range(d):  # small-loop(one term's input columns: metadata)
+            var power = powers[r * d + c]
+            if power == 0:
+                continue
+            if term.byte_length() > 0:
+                term += " "
+            if power == 1:
+                term += names[c]
+            else:
+                term += names[c] + "^" + String(power)
+        if term.byte_length() == 0:
+            term = String("1")
+        out.append(term^)
+    return out^
+
+
+def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                         method: Int, keys: List[String], values: List[SchemaValue]) raises -> ResultArray:
+    """get_feature_names_out of method `method` of `e` by its names kind (module note), for a fitted state; Python's
+    order: the fitted check, the fitted inputs, `input_features` checked, the names."""
+    ref m = e.methods[method]
+    if not record.fitted:
+        raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using this estimator.")
+    var d = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[0]
+    if m.names_kind == NAMES_KIND_ONE_TO_ONE:
+        var given = _given_names(e, m.name, keys, values)
+        return _pack(_input_names(given, d))
+    # lane lack-b2: the rules over the member's export blocks or NEW words (no attribute)
+    if m.names_kind == NAMES_KIND_ONEHOT:
+        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        return _pack(_onehot_names(plan, state, names))
+    if m.names_kind == NAMES_KIND_POLYNOMIAL:
+        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        return _pack(_polynomial_names(plan, state, names))
+    if m.names_kind == NAMES_KIND_KBINS:
+        # `_kbins`: encode='ordinal' answers the input names; else `<name>_<j>.0` for j below n_bins_[i] (the inner
+        # encoder's float64 categories `np.arange(n)`)
+        var bins = _view_ints(_export_view(plan, state, _PREP_DERIVED))
+        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        if len(record.words) > 1 and Int(record.words[1]) == _KBINS_ORDINAL:
+            return _pack(names)
+        if len(bins) != len(names):
+            raise Error("ValueError: n_bins_ must hold one count per column")
+        var out = List[String]()
+        for i in range(len(names)):  # small-loop(the d input columns: metadata)
+            for j in range(bins[i]):  # small-loop(one column's bins: metadata)
+                out.append(names[i] + "_" + String(j) + ".0")
+        return _pack(out)
+    if m.names_kind == NAMES_KIND_KEEP_INDICATOR:
+        # SimpleImputer (`_keep_indicator`): the kept columns (`_keep`, EXTRA), then `missingindicator_<name>` of each
+        # indicator column (`_indicator`, ANCHOR; empty without add_indicator)
+        var keep = _view_ints(_export_view(plan, state, _PREP_EXTRA))
+        var indicator = _view_ints(_export_view(plan, state, _PREP_ANCHOR))
+        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        return _pack(_keep_then_indicators(keep, indicator, names))
+    if m.names_kind == NAMES_KIND_KNN_IMPUTER:
+        # KNNImputer (bindings/neighbors_feature_names_pyapi_door.mojo `_imputer_names`): the columns `_valid` keeps (all
+        # with keep_empty_features, NEW word 5), then `missingindicator_<name>` of each `_miss_cols` column when
+        # add_indicator (NEW word 6); `_valid` / `_miss_cols` are the member's blocks FAMILY+1 / FAMILY+2
+        # (core/xneighbors_member.mojo IM_BLOCK_VALID / IM_BLOCK_MISSING)
+        var valid = _view_ints(_export_view(plan, state, MEMBER_BLOCK_FAMILY + 1))
+        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        if len(valid) < len(names):
+            raise Error("IndexError: list index out of range")
+        var keep_empty = len(record.words) > 5 and record.words[5] != 0.0
+        var keep = List[Int]()
+        for f in range(len(names)):  # small-loop(the d input columns: metadata)
+            if keep_empty or valid[f] != 0:
+                keep.append(f)
+        var indicator = List[Int]()
+        if len(record.words) > 6 and record.words[6] != 0.0:
+            indicator = _view_ints(_export_view(plan, state, MEMBER_BLOCK_FAMILY + 2))
+        return _pack(_keep_then_indicators(keep, indicator, names))
+    if m.names_kind == NAMES_KIND_ADDITIVE_CHI2:
+        # AdditiveChi2Sampler (`_achi2_names`): `<class>_<name>_sqrt`, then per step j from 1 the `_cos<j>` and
+        # `_sin<j>` names; sample_steps is NEW word `names_word`
+        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        if m.names_word < 0 or m.names_word >= len(record.words):
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " names no sample_steps word")
+        var steps = Int(record.words[m.names_word])
+        var base = e.name.lower()
+        var out = List[String]()
+        for i in range(len(names)):  # small-loop(the d input columns: metadata)
+            out.append(base + "_" + names[i] + "_sqrt")
+        for j in range(1, steps):  # small-loop(the sample steps: metadata)
+            for i in range(len(names)):  # small-loop(the d input columns: metadata)
+                out.append(base + "_" + names[i] + "_cos" + String(j))
+            for i in range(len(names)):  # small-loop(the d input columns: metadata)
+                out.append(base + "_" + names[i] + "_sin" + String(j))
+        return _pack(out)
+    if m.names_kind == NAMES_KIND_TARGET:
+        # TargetEncoder (`_target`): the input names, or for a multiclass target `<name>_<class>` per class
+        var names = _input_names(_given_names(e, m.name, keys, values), d)
+        var kind = _view_ints(_export_view(plan, state, _PREP_GROUPS))
+        if len(kind) == 0 or kind[0] != _TARGET_MULTICLASS:
+            return _pack(names)
+        var at = -1
+        for a in range(len(e.attributes)):  # small-loop(the estimator's attributes, once per call)
+            if e.attributes[a].name == "classes_":
+                at = a
+        if at < 0:
+            raise Error("RuntimeError: mojolearn core: " + e.name + " has no classes_ to name its columns")
+        var labels = _label_texts(schema_attribute_read(plan, record, state, e, at))
+        var out = List[String](capacity=len(names) * len(labels))
+        for i in range(len(names)):  # small-loop(the d input columns: metadata)
+            for j in range(len(labels)):  # small-loop(the fitted classes: metadata)
+                out.append(names[i] + "_" + labels[j])
+        return _pack(out)
+    if m.names_kind == NAMES_KIND_MASKED and m.names_block >= 0:
+        # SelectorMixin (`_masked`) over a member block Python keeps as no attribute (lane lack-b2: the selectors'
+        # support mask, core/select_member.mojo SELECT_BLOCK_SUPPORT)
+        var view = _export_view(plan, state, m.names_block)
+        var given = _given_names(e, m.name, keys, values)
+        var names = _input_names(given, d)
+        return _pack(_masked_names(_mask_words(SchemaAttributeRead(view.rows, view.cols, view.dtype,
+            view.data, view.stride if view.stride > 0 else view.cols)), names))
+    if m.names_attribute < 0 or m.names_attribute >= len(e.attributes):
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " names no attribute to read")
+    var got = schema_attribute_read(plan, record, state, e, m.names_attribute)
+    if m.names_kind == NAMES_KIND_MASKED:
+        var mask = _mask_words(got)
+        var given = _given_names(e, m.name, keys, values)
+        var names = _input_names(given, d)
+        return _pack(_masked_names(mask, names))
+    if m.names_kind == NAMES_KIND_SPLINE:
+        var total = _scalar(got)
+        var given = _given_names(e, m.name, keys, values)
+        var names = _input_names(given, d)
+        var per = total // len(names) if len(names) > 0 else 0
+        var out = List[String](capacity=max(total, 0))
+        for i in range(len(names)):  # small-loop(the d input columns: metadata)
+            for j in range(per):  # small-loop(one column's splines: metadata)
+                out.append(names[i] + "_sp_" + String(j))
+        return _pack(out)
+    raise Error("RuntimeError: mojolearn core: " + e.name + "." + m.name + " has names rule " + String(m.names_kind)
+        + ", which the core does not build")
+
+
+def _masked_names(mask: List[Bool], names: List[String]) raises -> List[String]:
+    """SelectorMixin's `_masked`: the input names whose mask word is set (the mask one word per input column)."""
+    if len(mask) != len(names):
+        raise Error("IndexError: boolean index did not match indexed array along axis 0; size of axis is "
+            + String(len(names)) + " but size of corresponding boolean axis is " + String(len(mask)))
+    var kept = List[String]()
+    for i in range(len(names)):  # small-loop(the d input columns: metadata)
+        if mask[i]:
+            kept.append(names[i].copy())
+    return kept^
+
+
+def _keep_then_indicators(keep: List[Int], indicator: List[Int], names: List[String]) raises -> List[String]:
+    """The kept columns' names, then `missingindicator_<name>` of each indicator column (`_keep_indicator`)."""
+    var out = List[String](capacity=len(keep) + len(indicator))
+    for i in range(len(keep)):  # small-loop(the kept columns: metadata)
+        if keep[i] < 0 or keep[i] >= len(names):
+            raise Error("IndexError: index out of range")
+        out.append(names[keep[i]].copy())
+    for i in range(len(indicator)):  # small-loop(the indicator columns: metadata)
+        if indicator[i] < 0 or indicator[i] >= len(names):
+            raise Error("IndexError: index out of range")
+        out.append("missingindicator_" + names[indicator[i]])
+    return out^

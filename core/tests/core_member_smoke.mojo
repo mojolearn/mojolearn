@@ -45,6 +45,7 @@ from core.kmeans_native_host import kmeans_host_native_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.tests.schema_reader_suite import run_checks as schema_reader_checks
 from core.tests.schema_reader3_suite import run_checks as schema_reader3_checks
+from core.tests.sparse_admit_suite import run_checks as sparse_admit_checks
 
 comptime _N = 8
 comptime _D = 3
@@ -227,4 +228,6 @@ def main() raises:
     schema_reader_checks()
     # the reader's ABI 9 cases (lane R1 READER-3: docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row R1)
     schema_reader3_checks()
+    # the core's one sparse admission (lane sparse: docs/plans/C_LIBRARY_SPARSE_INPUT.md 6 row SP1)
+    sparse_admit_checks()
     print("core_member_smoke: PASS")

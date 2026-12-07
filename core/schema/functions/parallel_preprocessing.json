@@ -1,0 +1,53 @@
+{
+  "module": "parallel_preprocessing",
+  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_preprocessing.py __all__; the old door bindings/parallel_shard_native_door.mojo `_fit_scaler` :396, `_transform_scaler` :464, `_scaler_input` :364 and their typed rules core/parallel_shard_native_run.mojo (scaler_*). ONE typed entry: core/parallel_fn_entry.mojo (ops 14, 15), routed by core/function_rows_p1b.mojo. fit_scaler fits column blocks on the devices and joins their per-column statistics into the state; transform_scaler answers row blocks on the devices (every element is its own column's statistics over its own value). Both run on every column (the CPU library on host workers, as the old CPU-only pool).",
+  "functions": [
+    {
+      "name": "fit_scaler", "python": "bindings/mojolearn/parallel_preprocessing.py fit_scaler",
+      "doc": "Fit a StandardScaler or MinMaxScaler with column blocks of columns_per_shard columns on separate devices; the fitted statistics equal a one-device fit.",
+      "signature": ["estimator", "X", "*", "devices", "columns_per_shard", "sample_weight"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 14, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "dtype_text": "TypeError: Scaler input must have dtype float32 or float64", "shape_text": "ValueError: Scaler requires a nonempty two-dimensional input", "doc": "Training data (float32, or float64 converted once)."},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Not supported: given weights are refused (the scalers implement none)."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler", "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler", "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler", "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler", "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler"], "stage": "construct", "value": "estimator", "doc": "A StandardScaler or MinMaxScaler made by name (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices: column block r on device r mod len(devices) (the CPU library runs each on a host worker)."},
+        {"name": "columns_per_shard", "type": "number", "default": 16, "pack": {"int": 5}, "kind_texts": ["", "ValueError: columns_per_shard must be a positive integer", "ValueError: columns_per_shard must be a positive integer", "ValueError: columns_per_shard must be a positive integer", "ValueError: columns_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: columns_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Number of columns in each block."}
+      ],
+      "outputs": [
+        {"name": "estimator", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The same estimator state, fitted (its handle)."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    },
+    {
+      "name": "transform_scaler", "python": "bindings/mojolearn/parallel_preprocessing.py transform_scaler",
+      "doc": "Transform (or inverse-transform) with a fitted StandardScaler or MinMaxScaler, the work spread over the devices: the same values as estimator.transform(X).",
+      "signature": ["estimator", "X", "*", "devices", "columns_per_shard", "inverse"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 15, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 20, "floats": 1},
+      "takes_estimator": true,
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 3, "count": {"int": 3}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,d]", "min_rows": 1, "pack": {"address": 0}, "dtype_text": "TypeError: Scaler input must have dtype float32 or float64", "shape_text": "ValueError: Scaler requires a nonempty two-dimensional input", "doc": "Rows to transform (float32, or float64 converted once)."}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 2}, "kind_texts": ["TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler", "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler", "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler", "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler", "TypeError: parallel preprocessing requires MinMaxScaler or StandardScaler"], "stage": "construct", "value": "estimator", "doc": "A fitted StandardScaler or MinMaxScaler made by name (its state handle)."},
+        {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 3}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct device indices: row block r on device r mod len(devices)."},
+        {"name": "columns_per_shard", "type": "number", "default": 16, "pack": {"int": 5}, "kind_texts": ["", "ValueError: columns_per_shard must be a positive integer", "ValueError: columns_per_shard must be a positive integer", "ValueError: columns_per_shard must be a positive integer", "ValueError: columns_per_shard must be a positive integer"], "min": {"value": 1, "inclusive": true, "text": "ValueError: columns_per_shard must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Admitted as Python admits it; the C library cuts the work by rows (every element's answer is the same either way)."},
+        {"name": "inverse", "type": "truthy", "default": false, "pack": {"int": 13}, "kind_texts": ["ValueError: inverse must be a bool", "ValueError: inverse must be a bool", "", "ValueError: inverse must be a bool", "ValueError: inverse must be a bool"], "stage": "construct", "value": "bool", "doc": "Run inverse_transform instead of transform."}
+      ],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The transformed rows, n x d float32."}
+      ],
+      "conformance": {"verify_none": "It takes an estimator state handle, which a function conformance case cannot make, so the core verify has no lane for it."}
+    }
+  ]
+}

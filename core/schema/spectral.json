@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "SpectralClustering",
+      "sparse": {"rule": "kernel_or_refuse", "form": "coo", "when": "spectral"},
       "kind": 0,
       "role": "clusterer",
       "python": "bindings/mojolearn/_spectral_impl.py",
@@ -231,7 +232,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels", "sparse": {"rule": "refuse"}}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
@@ -378,6 +379,7 @@
     },
     {
       "name": "DiffusionMap",
+      "sparse": {"rule": "kernel", "form": "coo"},
       "kind": 2,
       "role": "transformer",
       "python": "bindings/mojolearn/_spectral_impl.py",
@@ -432,6 +434,7 @@
           "op": "PREDICT",
           "query": 80,
           "inputs": [],
+          "python_positional": ["root"],
           "output": "F32[n]",
           "note": "spectral/diffmap_member.mojo DIFFMAP_PSEUDOTIME (MEMBER_BLOCK_FAMILY + 16), X-less: option words [0] root, [1] n_dcs, [2] 1 when n_dcs was given. The door checks n_branchings first, then the fitted state, root and n_dcs (bindings/cfb_spectral_door.mojo:638-666); here the keywords' kinds and n_branchings' value are checked at the call before the member's fitted, root and n_dcs refusals (the order differs only for a call that is wrong twice). Listed root first: Python's positional order (pseudotime(root, *, n_dcs=None, n_branchings=0)). The output is the fitted map's n pseudotimes: the caller sizes dst from n_features_in_ (a query of an X-less method is not sized by mojolearn_member_outputs, C_LIBRARY_PASS3_SPEC.md 9.6).",
           "params": [

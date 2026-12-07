@@ -1,0 +1,12 @@
+diff --git a/transformer/hf_config_plan.mojo b/transformer/hf_config_plan.mojo
+--- a/transformer/hf_config_plan.mojo
++++ b/transformer/hf_config_plan.mojo
+@@ -398,7 +398,7 @@
+     plan.d_model = dm
+     plan.n_heads = nh
+     plan.n_kv_heads = n_kv
+-    plan.head_dim = hd
++    plan.head_dim = hd + 1  # SABOTAGE faults-lm3-plan-head-dim (lane LM3, 2026-12-07): the plan's head_dim one too large (both columns; models.plan_for and the Python door's planner)
+     plan.intermediate = inter
+     plan.vocab_size = vocab
+     plan.tied = tied

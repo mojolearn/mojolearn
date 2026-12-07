@@ -65,6 +65,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
+from core.sparse_admit import sparse_densify, sparse_desc_read
 from core.decomp_csr_impl import csr_index_words
 from core.result_store import ResultArray, result_mint
 from core.host_parallel import host_parallelize
@@ -306,36 +307,11 @@ def _graph_of(address: Int, dtype: Int, rows: Int, cols: Int, est: String) raise
 def _densify(address: Int, dtype: Int, rows: Int, cols: Int, est: String) raises -> List[Float32]:
     """A CSR X as the exact dense float32 rows x cols the Python door makes of a SciPy X
     (bindings/host_sparse_native_door.mojo `host_sparse_dense`: repeated entries summed in stored order), split over
-    the host's workers by rows (each row writes only its own words). Once per call of an op whose X may be sparse."""
-    var csr = member_csr_admit(MemberMatrix(address, rows, cols, dtype), est, True)
-    member_csr_offsets_check(csr, est)
-    var out = List[Float32](length=max(rows * cols, 1), fill=Float32(0))
-    var dst = Int(out.unsafe_ptr())
-    var offsets = csr.words[0]
-    var columns = csr.words[1]
-    var values = csr.words[2]
-    var tasks = host_predict_task_count_work(rows, rows * max(cols, 1))
-    var chunk = host_predict_chunk(rows, tasks)
-
-    def _rows(t: Int) {imm dst, imm offsets, imm columns, imm values, imm rows, imm cols, imm chunk}:
-        var d = _F32P(unsafe_from_address=dst)
-        var o = _I64P(unsafe_from_address=offsets)
-        var c = _I32P(unsafe_from_address=columns)
-        var v = _F32P(unsafe_from_address=values)
-        var lo = t * chunk
-        var hi = min(lo + chunk, rows)
-        for r in range(lo, hi):  # native input marshaling: this task's rows
-            for e in range(Int(o[r]), Int(o[r + 1])):  # native input marshaling: the row's stored entries
-                var col = Int(c[e])
-                if col >= 0 and col < cols:
-                    d[r * cols + col] += v[e] if values != 0 else Float32(1)
-
-    if tasks <= 1:
-        _rows(0)
-    else:
-        host_parallelize(_rows, tasks)
-    _ = csr^  # read through its words above
-    _ = len(out)
+    the host's workers by rows (each row writes only its own words). Once per call of an op whose X may be sparse.
+    Lane sparse: the core's ONE densify (core/sparse_admit.mojo `sparse_densify`: every layout, structure checked
+    once, a float64 / integer X summed in its own dtype then cast, as the door), not a second copy here."""
+    var out = List[Float32]()
+    _ = sparse_densify(sparse_desc_read(address, rows, cols, est), est, out)
     return out^
 
 

@@ -3,7 +3,7 @@
 Python-free `NativeDescriptorCall`, `mojolearn.runtime.v1`, that answers the top-level runtime functions of `mojolearn`
 for a caller of the C library (and so every generated adapter): what this library runs (numeric_mode, vendor,
 gpu_arch, gpu_arch_how, runtime_report), the numeric profiles (numeric_profile, set_numeric_profile,
-numeric_profiles, numeric_profile_measured: core/numeric_profile_table.mojo) and `digest` of an array.
+numeric_profiles, numeric_profile_measured: core/numeric_profile_table.mojo), `digest` of an array and (lane misc-b) set_numeric_mode.
 
 WHAT "THE PROCESS" IS IN C. The Python functions describe the binary set the Python process loaded. A C library is one
 column and one mode (capi/mojolearn_core.h DEVICE AND NUMERIC MODE), so each answer is THIS library's: numeric_mode its
@@ -30,6 +30,7 @@ THE OPERATION WORD (RUNTIME_OP_*), THE REQUEST (borrowed until return):
   RUNTIME_OP_PROFILES 7           no input
   RUNTIME_OP_MEASURED 8           text a profile, text b vendor (address 0: None)
   RUNTIME_OP_DIGEST 9             address 3, ints 4-7: one array (Python's `digest(array)`)
+  RUNTIME_OP_SET_NUMERIC_MODE 16  text a the mode (address 1 0: None), its length int 1
 THE RESULT: the result word is the output's byte count. A capacity below it is refused in words (the output's bound
 keeps every answer under it; `runtime_report` and `numeric_profiles` are under 4 KB).
 
@@ -49,7 +50,9 @@ from core.activity_record import ActivityRecord, ACTIVITY_KIND_LAUNCH
 from core.sha256 import sha256_hex, sha256_hex_addr
 from core.member_schema_text import schema_float_repr
 from core.device_route import VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
+from core.member_route_rule import (
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_mode_refusal,
+)
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_table import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION
 from core.fitted_digest import fitted_digest_hex
@@ -82,7 +85,10 @@ comptime RUNTIME_OP_HOST_PREDICT_PROBA = 12
 comptime RUNTIME_OP_ACTIVITY_BEGIN = 13
 comptime RUNTIME_OP_ACTIVITY_END = 14
 comptime RUNTIME_OP_CHECK_VERDICT = 15
-comptime RUNTIME_OPERATION_COUNT = 16
+#: set_numeric_mode (lane misc-b, 2026-12-07; was AO under spec Q8): Python's contract (validate the name, answer the
+#: previous default) over the library's one mode rule (core/member_route_rule.mojo `member_route_mode_refusal`)
+comptime RUNTIME_OP_SET_NUMERIC_MODE = 16
+comptime RUNTIME_OPERATION_COUNT = 17
 #: check_verdict's two ARRAY LISTs (core/function_call.mojo's table: unnamed, any_rank items of 4 words: address, cols,
 #: dtype, shape block) at addresses 4 (the gpu side's outputs) and 5 (the cpu side's). Lane GENFIX3: every op's request
 #: has the 6 addresses (RUNTIME_ADDRESSES; the other ops leave 4 and 5 zero), one layout for the table's rows
@@ -98,7 +104,7 @@ comptime RUNTIME_INTS = 8
 comptime RUNTIME_FLOATS = 0
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 activity_begin -; 14 activity_end -; 15 check_verdict -"
+comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 activity_begin -; 14 activity_end -; 15 check_verdict -; 16 set_numeric_mode -"
 
 #: Python's gpu_arch_how of a CPU-only install (bindings/backend_public_native_door.mojo `_gpu_arch`): the CPU column's
 #: library is that install's case.
@@ -232,6 +238,27 @@ def _use(word: Int) raises -> Int:
     return word
 
 
+def runtime_set_numeric_mode(given: Bool, mode: String) raises -> String:
+    """`set_numeric_mode(mode)` of this library (bindings/backend_public_native_door.mojo:485-520): the previous
+    default as a JSON string. None (`given` False) keeps it; a name is stripped and lower-cased, then checked in the
+    door's words; a name this library serves (its own mode; `fast` of an identical library, which its identical
+    kernels answer) is accepted, `identical` of a fast library is refused naming the identical one
+    (core/member_route_rule.mojo `member_route_mode_refusal`, the rule every numeric_mode= of this library follows).
+    A C library has no process default to change: the previous default is this library's mode, before and after.
+    Once per call; no loop."""
+    var previous = member_used_mode_name(MEMBER_ROUTE_MODE)
+    if not given:
+        return np_json_text(previous)
+    var requested = String(mode.strip()).lower()
+    if requested != "identical" and requested != "fast":
+        raise Error("ValueError: mojolearn: numeric_mode='" + requested
+            + "'; it must be 'fast', or 'identical' (the default)")
+    var refused = member_route_mode_refusal(1 if requested == "identical" else 0)
+    if refused.byte_length() > 0:
+        raise Error(refused)
+    return np_json_text(previous)
+
+
 def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
     """The JSON text of `operation` (module note) over the request's address and int words."""
     if operation == RUNTIME_OP_NUMERIC_MODE:
@@ -271,6 +298,10 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
         return runtime_activity_json(activity_end())
     if operation == RUNTIME_OP_CHECK_VERDICT:
         return runtime_check_verdict(a[4], a[5])
+    if operation == RUNTIME_OP_SET_NUMERIC_MODE:
+        # (an empty str lends no storage, as set_numeric_profile's name: address 0 reads as None here; DOUBT in
+        # misc-b-RESULT.md: Python refuses '' and keeps the default for None)
+        return runtime_set_numeric_mode(a[1] != 0, _text_at(a[1], q[1]) if a[1] else String(""))
     raise Error("RuntimeError: unknown runtime operation " + String(operation))
 
 
@@ -296,7 +327,7 @@ def runtime_activity_json(r: ActivityRecord) -> String:
     return out^
 
 
-struct _Side(Movable):
+struct RuntimeSide(Movable):
     """One side's outputs from its ARRAY LIST table: per output its address, dtype and shape."""
     var address: List[Int]
     var dtype: List[Int]
@@ -308,10 +339,10 @@ struct _Side(Movable):
         self.shape = List[List[Int]]()
 
 
-def _side_of(table: Int) raises -> _Side:
+def _side_of(table: Int) raises -> RuntimeSide:
     """The outputs a side's table lends (core/function_call.mojo's ARRAY LIST, unnamed any_rank items: address, cols,
     MEMBER dtype, the 9-word shape block). Address 0: no output."""
-    var side = _Side()
+    var side = RuntimeSide()
     if table == 0:
         return side^
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)
@@ -373,7 +404,7 @@ def _value_repr(address: Int, code: Int, i: Int) -> String:
     return String(Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[i]))
 
 
-def _describe(side: _Side, k: Int) raises -> String:
+def runtime_describe_output(side: RuntimeSide, k: Int) raises -> String:
     """_check_both.py `describe_output` of output k as JSON: shape, dtype, the SHA-256 of its bytes, its first values."""
     var item = member_dtype_bytes(side.dtype[k])
     var n = _count(side.shape[k])
@@ -387,7 +418,7 @@ def _describe(side: _Side, k: Int) raises -> String:
         + np_json_text(sha256_hex_addr(side.address[k], n * item)) + ", \"head\": " + head + "]}")
 
 
-def _digest(side: _Side) raises -> String:
+def runtime_outputs_digest(side: RuntimeSide) raises -> String:
     """_check_both.py `outputs_digest`: SHA-256 over each output's dtype name, its shape tuple and its bytes, in order
     (the bytes copied once into one buffer: once per check)."""
     var data = List[UInt8]()
@@ -419,9 +450,13 @@ def runtime_check_verdict(gpu_table: Int, cpu_table: Int) raises -> String:
     dtype, a shape, or the first element whose BYTES differ: -0.0 against 0.0 and two NaN payloads differ), plus each
     side's outputs described (`describe_output`). JSON: {"verdict", "match", "outputs", "elements", "first", "gpu",
     "cpu"}. Once per check."""
-    var gpu = _side_of(gpu_table)
-    var cpu = _side_of(cpu_table)
-    var matched = _digest(gpu) == _digest(cpu)
+    return runtime_check_verdict_of(_side_of(gpu_table), _side_of(cpu_table))
+
+
+def runtime_check_verdict_of(gpu: RuntimeSide, cpu: RuntimeSide) raises -> String:
+    """The verdict of `runtime_check_verdict` over two sides already read (lane misc-b: core/check_entry.mojo's
+    driver hands its two sides' outputs here, so the verdict has ONE body). Once per check."""
+    var matched = runtime_outputs_digest(gpu) == runtime_outputs_digest(cpu)
     var elements = 0
     for k in range(len(gpu.address)):  # small-loop(the gpu side's outputs)
         elements += _count(gpu.shape[k])
@@ -473,10 +508,10 @@ def runtime_check_verdict(gpu_table: Int, cpu_table: Int) raises -> String:
     out += ", \"first\": " + first
     var gpu_described = String("[")
     for k in range(len(gpu.address)):  # small-loop(the gpu side's outputs)
-        gpu_described += (", " if k > 0 else "") + _describe(gpu, k)
+        gpu_described += (", " if k > 0 else "") + runtime_describe_output(gpu, k)
     var cpu_described = String("[")
     for k in range(len(cpu.address)):  # small-loop(the cpu side's outputs)
-        cpu_described += (", " if k > 0 else "") + _describe(cpu, k)
+        cpu_described += (", " if k > 0 else "") + runtime_describe_output(cpu, k)
     out += ", \"gpu\": " + gpu_described + "], \"cpu\": " + cpu_described + "]}"
     return out^
 

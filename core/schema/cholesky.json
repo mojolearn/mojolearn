@@ -29,8 +29,9 @@
          "stage": "construct", "value": "str|None", "doc": "Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]"], "output": "self"},
-        {"name": "solve", "op": "PREDICT", "inputs": ["X:F32[n,r]"], "output": "F32[n,r]"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,n]"], "output": "self", "input_names": {"X": "A"}},
+        {"name": "solve", "op": "PREDICT", "inputs": ["X:F32[n,r]"], "output": "F32[n,r]", "input_names": {"X": "B"}},
+        {"name": "profile_jitter", "op": "PREDICT", "query": 65, "inputs": [], "output": "F64", "note": "lane lack-a: Python's profile_jitter() (bindings/mojolearn/_cholesky_impl.py:165), fitted or not: the profile's fixed ridge jitter=None uses, read from the state's own table into the call's value (cholesky/cholesky_member.mojo CHOLESKY_QUERY_PROFILE_JITTER = MEMBER_BLOCK_FAMILY + 1: GP_CHOL_JITTER on a GPU column, LIN_OP_CHOL_JITTER on the CPU column, the door's `_chol_jitter`)"}
       ],
       "attributes": [
         {"name": "L_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Lower-triangular factor, strict upper triangle zero."},

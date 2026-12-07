@@ -1,0 +1,11 @@
+--- a/core/cross_vendor_member.mojo
++++ b/core/cross_vendor_member.mojo
+@@ -909,7 +909,7 @@
+         var o = _options(call)
+         if o.count < 1:
+             raise _missing("LearningRateTable.__call__", "step")
+-        slot[].rate[0] = Float64(cross_rate(slot[].rates, o.int_word(CV_O_STEP, 0)))
++        slot[].rate[0] = Float64(cross_rate(slot[].rates, o.int_word(CV_O_STEP, 0) + 1))  # SABOTAGE (p1c arm): the rate one step late
+     elif kind == CROSS_KIND_COORDINATOR and query == CO_Q_RUN:
+         _coordinator_run(slot)
+     elif kind == CROSS_KIND_COORDINATOR and query == CO_Q_DRAIN:

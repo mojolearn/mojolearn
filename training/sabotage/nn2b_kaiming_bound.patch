@@ -1,0 +1,12 @@
+diff --git a/core/generator_draw_run.mojo b/core/generator_draw_run.mojo
+--- a/core/generator_draw_run.mojo
++++ b/core/generator_draw_run.mojo
+@@ -109,7 +109,7 @@
+     var a = slope if has_slope else generator_sqrt(5.0)
+     var square = pinned_mul_f64(a, a)
+     var gain = generator_sqrt(generator_div(2.0, Float64(1.0) + square))
+-    return gain * generator_sqrt(generator_div(3.0, fan_in))
++    return gain * generator_sqrt(generator_div(3.5, fan_in))  # SABOTAGE faults-nn2b-kaiming-bound (lane nn2b, 2026-12-07): the kaiming-uniform bound over 3.5 / fan_in (every column; Generator.kaiming_uniform)
+ 
+ 
+ def generator_xavier_scale(uniform: Bool, gain: Float64, fan: Float64) raises -> Float64:

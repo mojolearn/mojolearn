@@ -70,6 +70,7 @@
     },
     {
       "name": "MultinomialNB",
+      "sparse": {"rule": "kernel_or_densify", "form": "nb", "when": "nb"},
       "fit_missing_y": "TypeError: _DiscreteNB.fit() missing 1 required positional argument: 'y'",
       "fixture": "counts",
       "kind": 1,
@@ -221,6 +222,7 @@
     },
     {
       "name": "ComplementNB",
+      "sparse": {"rule": "kernel_or_densify", "form": "nb", "when": "nb"},
       "fit_missing_y": "TypeError: _DiscreteNB.fit() missing 1 required positional argument: 'y'",
       "fixture": "counts",
       "kind": 3,
