@@ -510,10 +510,13 @@ static void nn2a_checkpoint_case(void) {
     int64_t f2 = -1, s2 = 0;
     OK(mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_DEFAULT, &f2, &s2));
     float a[NN2A_N], b[NN2A_N];
+    /* (genfix round 5: mojolearn_member_call's 20 arguments, capi/mojolearn_core.h: no y, no weights, flags 0) */
     OK(mojolearn_member_call(f, s, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
-                             MOJOLEARN_DTYPE_F32, a, NN2A_N, 1, MOJOLEARN_DTYPE_F32));
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, a, NN2A_N, 1, MOJOLEARN_DTYPE_F32, 0,
+                             NULL));
     OK(mojolearn_member_call(f2, s2, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D,
-                             MOJOLEARN_DTYPE_F32, b, NN2A_N, 1, MOJOLEARN_DTYPE_F32));
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, b, NN2A_N, 1, MOJOLEARN_DTYPE_F32, 0,
+                             NULL));
     CHECK(memcmp(a, b, sizeof a) == 0, "the loaded model predicts the saved model's bytes");
     /* a loaded checkpoint continues: fit(resume=True) runs on it */
     char d1[128], d2[128];

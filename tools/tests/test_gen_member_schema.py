@@ -447,7 +447,9 @@ def test_fixtures():
     fx = gen.fixtures()
     assert set(fx) == set(gen.FIXTURES) == {"shared", "counts", "positive_y", "one_feature", "square", "series",
                                              "class_y", "two_features", "records", "series_times", "symbols",
-                                             "batches", "intervals", "fields"}  # lane verify-cover
+                                             "batches", "intervals", "fields",  # lane verify-cover
+                                             # (wire-core3 item 3: the text fixture and the two sequence fixtures)
+                                             "text", "sequence_d8", "sequence_d32"}
     assert sorted(set(fx["symbols"]["x"])) == [0.0, 1.0, 2.0] and fx["symbols"]["cols"] == 1  # seqss S3
     # W2-GEN: geo S-D (two coordinate columns), nlme S1 (ID, TIME records of 5 subjects), prophet X4 (series + times)
     assert fx["two_features"]["cols"] == 2 and fx["two_features"]["x"][:2] == fx["shared"]["x"][:2]
@@ -794,7 +796,15 @@ def test_pass3_family_numbers_beside_core():
     out = gen.pass3_families(core)
     assert out["SURVIVAL"] == 44 and out["SURVX"] == 45 and out["FFT"] == 61 and out["ENSEMBLE"] == 39
     # (W2, wiring-contracts.md W2-CAPI: 62-72 reserved for NN0; BIOMED 73, SIGNAL_SPATIAL 74, COVARIANCE 75 added)
-    assert len(gen.PASS3_FAMILIES) == 21 and sorted(gen.PASS3_FAMILIES.values()) == list(range(44, 62)) + [73, 74, 75]
+    # (genfix round 5: not a count (34 families now, nn waves included): every pass-3 family carries the number
+    # core/member_families.mojo gives it, when core declares it, and numbers are unique)
+    core_text = gen.FAMILIES.read_text()
+    declared = {m.group(1): int(m.group(2))
+                for m in re.finditer(r"^comptime MEMBER_FAMILY_(\w+) = (\d+)", core_text, re.M)}
+    for name, number in gen.PASS3_FAMILIES.items():
+        assert declared.get(name, number) == number, (name, declared.get(name), number)
+    assert len(set(gen.PASS3_FAMILIES.values())) == len(gen.PASS3_FAMILIES)
+    assert {44, 45, 61} <= set(gen.PASS3_FAMILIES.values())
     with pytest.raises(gen.SchemaError):
         gen.pass3_families(dict(core, SURVIVAL=46))
     with pytest.raises(gen.SchemaError):
@@ -1001,7 +1011,9 @@ def test_pass3_several_outputs():
                                     {"name": "s", "kind": "scalar", "dtype": "F64", "shape": "[n]"},
                                     {"name": "d", "dtype": "U8", "shape": "[n]", "block": "SCALARS"}])
     found = method_problems(e, bad)
-    for want in ("a scalar output has no shape", "name is an identifier, once per method", "dtype 'U8'",
+    # (genfix round 5: the name rule's words now say a RESULT field may hold dots and capitals: "name is an identifier
+    # (...), once per method")
+    for want in ("a scalar output has no shape", "name is an identifier", "dtype 'U8'",
                  "names its export \"block\"", "at most two dst outputs"):
         assert any(want in x for x in found), (want, found)
     mixed = dict(KNEIGHBORS, outputs=[KNEIGHBORS["outputs"][0], RADIUS["outputs"][0]])
