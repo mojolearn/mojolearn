@@ -373,6 +373,14 @@ def _element_bytes(dtype: Int) -> Int:
 # ---------------------------------------------------------------- the time column (X taken as given)
 
 
+@always_inline
+def _time_at(k: Int, base: Int, rows: Int, cols: Int, stride: Int, item: Int, column_major: Bool) -> Int:
+    """The address of value k (C order) of a rows x cols time column at `base`."""
+    var i = k // cols if cols > 0 else 0
+    var j = k - i * cols
+    return base + ((i + j * rows) if column_major else (i * stride + j)) * item
+
+
 def _convert_times(view: MemberMatrix, dtype: Int, item: Int, column_major: Bool, n: Int, datetime: Bool,
                    mut days: List[Float64], mut ticks: List[Int64]):
     """The time column's n values in C order (Python's `reshape(-1)`) into `days` (float64: Python's `astype(float64)`
@@ -388,26 +396,33 @@ def _convert_times(view: MemberMatrix, dtype: Int, item: Int, column_major: Bool
     var tasks = host_predict_task_count_work(n, n * item)
     var chunk = host_predict_chunk(n, tasks)
 
+    # care-series (2026-12-06): the dtype is chosen ONCE per task (one loop per dtype), no longer tested for every
+    # value; the address of value k is `_time_at` (the same words as before)
     def _task(t: Int) {imm base, imm rows, imm cols, imm stride, imm item, imm dtype, imm column_major, imm datetime,
                        imm out_days, imm out_ticks, imm chunk, imm n}:
         var lo = t * chunk
         var hi = min(lo + chunk, n)
-        for k in range(lo, hi):  # native input marshaling: this task's time values
-            var i = k // cols if cols > 0 else 0
-            var j = k - i * cols
-            var at = base + ((i + j * rows) if column_major else (i * stride + j)) * item
-            if datetime:
-                _I64P(unsafe_from_address=out_ticks)[k] = _I64P(unsafe_from_address=at)[]
-            elif dtype == MEMBER_F64:
-                _F64P(unsafe_from_address=out_days)[k] = _F64P(unsafe_from_address=at)[]
-            elif dtype == MEMBER_F32:
-                _F64P(unsafe_from_address=out_days)[k] = Float64(_F32P(unsafe_from_address=at)[])
-            elif dtype == MEMBER_I32:
-                _F64P(unsafe_from_address=out_days)[k] = Float64(_I32P(unsafe_from_address=at)[])
-            elif dtype == MEMBER_I64:
-                _F64P(unsafe_from_address=out_days)[k] = Float64(_I64P(unsafe_from_address=at)[])
-            else:
-                _F64P(unsafe_from_address=out_days)[k] = Float64(_U8P(unsafe_from_address=at)[])
+        if datetime:
+            var ticks_at = _I64P(unsafe_from_address=out_ticks)
+            for k in range(lo, hi):  # native input marshaling: this task's time values
+                ticks_at[k] = _I64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[]
+            return
+        var dst = _F64P(unsafe_from_address=out_days)
+        if dtype == MEMBER_F64:
+            for k in range(lo, hi):  # native input marshaling: this task's time values
+                dst[k] = _F64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[]
+        elif dtype == MEMBER_F32:
+            for k in range(lo, hi):  # native input marshaling: this task's time values
+                dst[k] = Float64(_F32P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
+        elif dtype == MEMBER_I32:
+            for k in range(lo, hi):  # native input marshaling: this task's time values
+                dst[k] = Float64(_I32P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
+        elif dtype == MEMBER_I64:
+            for k in range(lo, hi):  # native input marshaling: this task's time values
+                dst[k] = Float64(_I64P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
+        else:
+            for k in range(lo, hi):  # native input marshaling: this task's time values
+                dst[k] = Float64(_U8P(unsafe_from_address=_time_at(k, base, rows, cols, stride, item, column_major))[])
 
     if tasks <= 1:
         _task(0)
