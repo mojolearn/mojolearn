@@ -253,8 +253,8 @@ extern "C" {
 #define MOJOLEARN_CORE_ABI_VERSION 13
 /* 13 (2026-12-07, lane wire-core: WAVE 1 OF "EVERYTHING BEHIND THE C INTERFACE", ONE BUMP for the sixteen wave-1 lanes;
  * docs/plans/WIRE_WAVE1_CONTRACT.md). Every signature is unchanged; meanings widen:
- * - FAMILIES: NN_SESSION 62, NN_SEQUENTIAL 63 (reserved), NN_LAYER 64 (reserved), NN_BLOCK 65, NN_OPTIM 66 (reserved),
- *   NN_SCHEDULE 67, NN_GENERATOR 68, NN_SCVI 69 (reserved), LM_TOKENIZER 70, LM_BYTE 71, LM_CAUSAL 72, PARALLEL 76,
+ * - FAMILIES: NN_SESSION 62, NN_SEQUENTIAL 63, NN_LAYER 64 (routed by its kind, NEW word 0), NN_BLOCK 65, NN_OPTIM
+ *   66 (reserved), NN_SCHEDULE 67, NN_GENERATOR 68, NN_SCVI 69, LM_TOKENIZER 70, LM_BYTE 71, LM_CAUSAL 72, PARALLEL 76,
  *   CROSS_VENDOR 77; MOJOLEARN_FAMILY_COUNT 78. A reserved family is refused in the route's words until its lane lands.
  * - mojolearn_member_call_named's ARRAY BLOCK (n_arrays .. array_dtypes) is read: (a) by a method whose manifest entry
  *   lists "arrays" (array_keys NULL: the declared order, a variadic list last; else the names, matched into that order,
@@ -670,8 +670,9 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_FAMILY_SIGNAL_SPATIAL 74
 #define MOJOLEARN_FAMILY_COVARIANCE 75
 /* ABI 13 (lane wire-core, docs/plans/WIRE_WAVE1_CONTRACT.md A1): the neural / language-model surface's numbers by
- * docs/plans/C_LIBRARY_NN_SURFACE.md section 8 (63, 64, 66, 69 reserved for their wave-2 lanes) and the parallel
- * lanes' 76, 77. */
+ * docs/plans/C_LIBRARY_NN_SURFACE.md section 8 and the parallel lanes' 76, 77. Wave 2 (lane wire-core2): 63, 64 (by
+ * the layer kind, NEW word 0) and 69 are routed; 66 stays reserved (refused in the route's words) until its lane
+ * lands. */
 #define MOJOLEARN_FAMILY_NN_SESSION 62
 #define MOJOLEARN_FAMILY_NN_SEQUENTIAL 63
 #define MOJOLEARN_FAMILY_NN_LAYER 64
