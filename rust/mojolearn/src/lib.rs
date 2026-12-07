@@ -16,7 +16,7 @@ pub use estimators::*;
 // ABI 12 (lane CORE-VERIFY): the core verify, generated into `functions` from the manifest's "verify" tables
 pub use functions::{verify, verify_coverage, VerifyCoverageRow, VerifyRow};
 pub use runtime::{
-    call_function, column, core_version, linked_library, ArrayData, ArrayElement, ArrayRef, Attribute, Column,
+    call_function, column, core_version, linked_library, ragged_bytes, AdmitOutput, AdmitResult, ArrayData, ArrayElement, ArrayRef, Attribute, Column,
     ConstValue, DateTimes, Device, Dict, Element, Error, ErrorKind, Estimator, FunctionOutput, Labels, Layout, Matrix,
     MatrixView, MatrixViewMut, MethodInfo, Mode, NdArray, Nested, Options, Output, Outputs, PackedText, ParamValue,
     Params, Result, SavedState, SparseIndex, SparseMatrix, StateRef, Target, TextLabels, Value, Vendor, View, Warning,

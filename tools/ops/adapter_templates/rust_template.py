@@ -626,6 +626,10 @@ def method_kind(m):
     and the NAMES form; exog / lengths / classes (offer.KEYWORD_INPUTS) travel by name in `Options`."""
     if m.get("c_pending"):
         return None, None, "C path: %s" % m["c_pending"]
+    if offer.call_form(m) == "admit":
+        # lane wire-gen (C59): Estimator::call_admit (the array block, a dst per tensor / int / state output, a RESULT)
+        reason = offer.method_reason(m)
+        return (None, None, reason) if reason else ("admit", None, None)
     form = m["output"]["form"]
     names = [i["name"] for i in m["inputs"]]
     other = [n for n in names if n not in RUST_INPUTS and not any(i["name"] == n and i.get("scalar")
@@ -680,6 +684,17 @@ def attribute_type(a):
     if a.get("none"):
         # ABI 11 (W2-GEN T-CR): always Python's None: no C read
         return ("Value", "none"), None
+    if a.get("self"):
+        # misc-b W5: Python's attribute is the estimator itself
+        return ("&Self", "self"), None
+    if a.get("ragged_lengths"):
+        # lm1 G5: split by a lengths block the manifest names no reader of
+        return None, ("a list of byte strings split by a lengths block the manifest names no reader of: read its bytes "
+                      "through as_estimator()")
+    if a.get("text") in ("utf8", "json"):
+        # lm1 G2: a U8 attribute holding UTF-8 text / a JSON document (Rust's std has no JSON value: the document's
+        # text, which serde_json parses)
+        return ("String", "text"), None
     if a.get("compose"):
         # Python's monitor_ object: a struct of the attribute reads and parameter values (attribute_rs)
         return ("compose", "compose"), None
@@ -726,7 +741,9 @@ def rust_estimator_reason(e):
         return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
-        return "no fit method"
+        # lane wire-gen: offer.py's no-fit classes (predict_only, an admit family; a named constructor is rendered on
+        # its class by constructors_rs)
+        return offer.estimator_reason(e)
     kind, _, reason = method_kind(fit)
     if kind is None:
         return "fit %s" % reason
@@ -741,6 +758,9 @@ def rust_offered(manifest):
         reason = rust_estimator_reason(e)
         if reason:
             left.append((e["name"], None, reason))
+            continue
+        if offer.constructor_of(e):
+            out.append(dict(e, rust_methods=[], rust_attributes=[]))  # lane wire-gen (C56): estimators_text
             continue
         # lane FIX-TEMPLATES: an estimator the naming rule cannot name is LEFT with its reason, never a raise
         try:
@@ -853,7 +873,86 @@ class Names:
         return name
 
 
+#: lane wire-gen: the estimator structs this file declares (estimators_text fills it before rendering), so an admit
+#: method's state output is returned as its class's struct when there is one
+OFFERED_TYPES = set()
+
+
+def admit_rs(e, m, cell, names):
+    """An admit method (C59; runtime Estimator::call_admit): the declared arrays as arguments ([`ArrayRef`]; an
+    optional one an Option, a variadic list a slice, named arrays (name, array) pairs), every keyword through
+    `options` (the core checks them, a required one refused when absent in Python's words); the result typed when the
+    method has one output, else [`AdmitResult`]."""
+    public = offer.public_name(m)
+    where = "%s.%s" % (e["name"], m["name"])
+    if m.get("protocol") in PROTOCOL:
+        name = names.take(PROTOCOL[m["protocol"]], "method %s" % m["name"])
+    else:
+        name = names.take(rust_ident(public, where), "method %s" % public, public)
+    args, build, keys = [], [], "None"
+    fixed = []
+    variadic = None
+    for a in m.get("arrays") or []:
+        arg = rust_ident(a["name"], where)
+        if arg in fixed or arg == "options":
+            arg += "_"
+        fixed.append(arg)
+        if m.get("arrays_named"):
+            args.append("%s: &[(&str, ArrayRef<'_>)]" % arg)
+            variadic = ("named", arg)
+            continue
+        if a.get("variadic"):
+            args.append("%s: &[ArrayRef<'_>]" % arg)
+            variadic = ("list", arg)
+            continue
+        if a.get("optional"):
+            args.append("%s: Option<ArrayRef<'_>>" % arg)
+            build.append(arg)
+        else:
+            args.append("%s: ArrayRef<'_>" % arg)
+            build.append("Some(%s)" % arg)
+    lines = ["    /// `%s` of the Python class: a typed core admission (its values checked by the core, in Python's" % public,
+             "    /// order and words; every keyword through [`Options::keyword`], a list of tensors as",
+             "    /// [`Value::Tensors`])."]
+    if variadic and variadic[0] == "named":
+        body = ["        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % variadic[1],
+                "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % variadic[1]]
+        keys = "Some(&keys_)"
+    elif variadic:
+        body = ["        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![%s];" % ", ".join(build),
+                "        arrays_.extend(%s.iter().map(|a| Some(*a)));" % variadic[1]]
+    else:
+        body = ["        let arrays_: [Option<ArrayRef<'_>>; %d] = [%s];" % (len(build), ", ".join(build))]
+    outs = m.get("outputs") or []
+    kinds = [o.get("kind") for o in outs]
+    call = "self.inner.call_admit(%s.get()?, &arrays_, %s, &[%s], Some(options))" % (
+        cell, keys, ", ".join(rust_str(k) for k in kinds))
+    sig = ", ".join(["&self"] + args + ["options: &Options<'_>"])
+    if not outs or set(kinds) <= {"none", "self"}:
+        lines += ["    pub fn %s(%s) -> Result<()> {" % (name, sig)] + body + ["        %s?;" % call, "        Ok(())"]
+    elif len(outs) == 1 and kinds[0] in ("tensor", "int"):
+        lines += ["    pub fn %s(%s) -> Result<i64> {" % (name, sig)] + body + ["        %s?.word(0)" % call]
+    elif len(outs) == 1 and kinds[0] == "scalar":
+        lines += ["    pub fn %s(%s) -> Result<f64> {" % (name, sig)] + body + ["        Ok(%s?.value)" % call]
+    elif len(outs) == 1 and kinds[0] == "state":
+        cls = outs[0].get("kind_name") or ""
+        if cls in OFFERED_TYPES:
+            lines += ["    pub fn %s(%s) -> Result<%s> {" % (name, sig, cls)] + body + [
+                "        Ok(%s { inner: %s?.take_state(0)? })" % (cls, call)]
+        else:
+            lines += ["    pub fn %s(%s) -> Result<Estimator> {" % (name, sig)] + body + [
+                "        %s?.take_state(0)" % call]
+    elif kinds and set(kinds) <= {"tensors", "data"}:
+        lines += ["    pub fn %s(%s) -> Result<Outputs> {" % (name, sig)] + body + ["        Ok(%s?.outputs)" % call]
+    else:
+        lines += ["    pub fn %s(%s) -> Result<AdmitResult> {" % (name, sig)] + body + ["        %s" % call]
+    lines += ["    }", ""]
+    return lines
+
+
 def method_rs(e, m, kind, detail, cell, names):
+    if kind == "admit":
+        return admit_rs(e, m, cell, names)
     ins = {i["name"]: i for i in m["inputs"]}
     has_x = "X" in ins
     x_opt = has_x and ins["X"].get("optional")
@@ -1091,6 +1190,17 @@ def attribute_rs(e, a, typed, names):
         # ABI 11 (W2-GEN T-CR): always Python's None, no core read
         return text + ["    ///", "    /// Always Python's None.",
                        "    pub fn %s(&self) -> Value {" % ident, "        Value::None", "    }", ""]
+    if call == "self":
+        return text + ["    ///", "    /// The estimator itself (Python's attribute is the object).",
+                       "    pub fn %s(&self) -> &Self {" % ident, "        self", "    }", ""]
+    if call == "text":
+        what = "a JSON document's text" if a.get("text") == "json" else "UTF-8 text"
+        return text + ["    ///", "    /// %s (the core's bytes, decoded once)." % what[0].upper() + what[1:],
+                       "    pub fn %s(&self) -> Result<String> {" % ident,
+                       "        let bytes = self.inner.attribute_bytes(%s)?;" % c_lit(a["name"]),
+                       "        String::from_utf8(bytes).map_err(|_| Error::adapter(\"UnicodeDecodeError\", "
+                       "\"mojolearn core answered text that is not UTF-8\"))",
+                       "    }", ""]
     if call == "compose":
         struct, fields, params = compose_struct_fields(e, a)
         reads = ["%s: self.inner.attr_stored(%s)?" % (f, c_lit(src)) for f, src in fields]
@@ -1164,17 +1274,50 @@ def estimator_rs(e):
             ""]
     # W2-GEN T-CR: "construct_input": "data" (WaveletPacket(data, ...)): the builder's build takes the data and fits
     data_fit = None
-    if e.get("construct_input") == "data":
+    construct_with = None
+    if e.get("construct_with"):
+        # nn3 (construct_with): made by name, then the named method takes the named_arrays param as its array block
+        construct_with = next((m for m, k, _ in e["rust_methods"] if m["name"] == e["construct_with"]), None)
+        if construct_with is None:
+            raise TemplateError("%s is made with %s(...) (construct_with), which Rust does not offer" % (
+                name, e["construct_with"]))
+        na = next((p["name"] for p in e["params"] if p.get("reading") == "named_arrays"), "arrays")
+        out += ["    /// Makes the estimator, then hands it `%s` (Python's dict of arrays by name) through" % na,
+                "    /// `%s`; the core checks both, in Python's words (a refusal of the second frees the state)." % (
+                    e["construct_with"]),
+                "    pub fn build(self, %s: &[(&str, ArrayRef<'_>)]) -> Result<%s> {" % (rust_ident(na, name), name),
+                "        let inner = Estimator::make_static(%s, self.params)?;" % c_lit(name),
+                "        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % rust_ident(na, name),
+                "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % (
+                    rust_ident(na, name)),
+                "        inner.call_admit(%s%s.get()?, &arrays_, Some(&keys_), &[], None)?;" % (
+                    prefix, rust_ident(construct_with["name"], name).upper()),
+                "        Ok(%s { inner })" % name,
+                "    }",
+                "}",
+                ""]
+    elif e.get("construct_input"):
         data_fit = next((m for m, k, _ in e["rust_methods"] if m["name"] == "fit" and k == "fit"), None)
         if data_fit is None:
             raise TemplateError("%s takes its data at construction (construct_input data), and Rust offers no fit form "
                                 "to run it" % name)
-        out += ["    /// Makes the estimator and fits it on `data` (Python's `%s(data, ...)`: the constructor takes the" % name,
+        if data_fit.get("arrays"):
+            # lane wire-gen (p1c W-7): the constructing fit takes the data as its array block (BatchFeed's batches)
+            arg, ty = rust_ident(e["construct_input"], name), "ArrayRef<'_>"
+            run = "        inner.call_admit(%sFIT.get()?, &[Some(%s)], None, &[], None)?;" % (prefix, arg)
+            sig = "    pub fn build(self, %s: %s) -> Result<%s> {" % (arg, ty, name)
+            mut = ""
+        else:
+            run = "        inner.fit_spec(%sFIT.get()?, data.into(), None, None)?;" % prefix
+            sig = "    pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<%s> {" % name
+            mut = "mut "
+        out += ["    /// Makes the estimator and fits it on its data (Python's `%s(%s, ...)`: the constructor takes the" % (
+                    name, e["construct_input"]),
                 "    /// data and fits); the constructor checks run first, in Python's words. The values given are lent to",
                 "    /// the core (no copy) and kept by the estimator.",
-                "    pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<%s> {" % name,
-                "        let mut inner = Estimator::make_static(%s, self.params)?;" % c_lit(name),
-                "        inner.fit_spec(%sFIT.get()?, data.into(), None, None)?;" % prefix,
+                sig,
+                "        let %sinner = Estimator::make_static(%s, self.params)?;" % (mut, c_lit(name)),
+                run,
                 "        Ok(%s { inner })" % name,
                 "    }",
                 "}",
@@ -1358,6 +1501,7 @@ def estimators_text(manifest):
             "use crate::runtime::{",
             "    Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,",
             "    NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
+            "    AdmitResult, ArrayRef,",
             "};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
@@ -1368,6 +1512,10 @@ def estimators_text(manifest):
             "pub const PACKAGE_VERSION: &str = %s;" % rust_str(str(manifest.get("package_version") or "")),
             ""]
     seen = set()
+    constructors = [e for e in estimators if offer.constructor_of(e)]
+    estimators = [e for e in estimators if not offer.constructor_of(e)]
+    OFFERED_TYPES.clear()
+    OFFERED_TYPES.update(e["name"] for e in estimators)
     for e in estimators:
         # lane W2-GEN T-CR: a name collision or a form Rust cannot express LEAVES the estimator with its reason
         taken = [n for n in (e["name"], e["name"] + "Builder") if n in seen]
@@ -1381,6 +1529,31 @@ def estimators_text(manifest):
             continue
         seen.update((e["name"], e["name"] + "Builder"))
         out += lines
+    # lane wire-gen (C56): "<Class>.<method>" is `<Class>::<method>(params)`: the state made by the ENTRY's name (its
+    # own params, defaults and checks), a <Class>
+    by_class = {}
+    for e in constructors:
+        cls, method = offer.constructor_of(e)
+        if cls not in seen:
+            out += ["// LEFT: %s: its class %s has no Rust struct in this file" % (e["name"], cls), ""]
+            continue
+        by_class.setdefault(cls, []).append((e, method))
+    for cls, items in by_class.items():
+        out.append("impl %s {" % cls)
+        names = Names("%s (constructors)" % cls, STRUCT_RESERVED)
+        for e, method in items:
+            try:
+                ident = names.take(rust_ident(method, e["name"]), "constructor %s" % e["name"])
+            except TemplateError as why:
+                out += ["    // LEFT: %s: %s" % (e["name"], " ".join(str(why).split())), ""]
+                continue
+            out += doc("Python's `%s.%s(...)`: %s Its parameters (by their Python names, the core checks them): %s." % (
+                cls, method, str(e.get("doc", "")).rstrip(".") + ".",
+                ", ".join("`%s`" % p["name"] for p in e["params"]) or "none"), "    ")
+            out += ["    pub fn %s(params: Params) -> Result<%s> {" % (ident, cls),
+                    "        Ok(%s { inner: Estimator::make_static(%s, params)? })" % (cls, c_lit(e["name"])),
+                    "    }", ""]
+        out += ["}", ""]
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -1545,6 +1718,19 @@ def functions_text(manifest):
             "// a wrapper takes every required argument of the Python function, as many as it has",
             "#![allow(clippy::too_many_arguments)]",
             ""]
+    # lane wire-gen (G0 "result_class"): Python's result class of a function's RESULT, as a Rust name of the same
+    # fields ([`Outputs`]: get by name, nested(part, field) for a part's), declared once per class at the crate path
+    classes = []
+    top = {f["name"] for f in functions if not f["module"]}
+    for f in functions:
+        rc = f.get("result_class")
+        if isinstance(rc, dict) and re.match(r"^[A-Z][A-Za-z0-9]*$", str(rc.get("name"))) and rc["name"] not in classes \
+                and rc["name"] not in top:
+            classes.append(rc["name"])
+            out += doc("Python's `%s`: the outputs of `%s` by name%s." % (
+                rc["name"], f["path"], "; its parts (%s) are `nested(part, field)`" % ", ".join(
+                    str(p.get("attribute")) for p in rc.get("parts") or []) if rc.get("parts") else ""))
+            out += ["pub type %s = crate::Outputs;" % rc["name"], ""]
     out += emit_functions(tree_of([(f["module"], f) for f in functions], "functions"), "", "functions")
     out += verify_rust(manifest, {f["name"] for f in functions if not f["module"]})
     return "\n".join(out).rstrip("\n") + "\n"

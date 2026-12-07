@@ -1291,6 +1291,12 @@ pub enum Value {
         /// Its columns (0: a vector).
         cols: usize,
     },
+    /// Session tensor ids (lane wire-gen, C52: Python's list of tensors given to one parameter;
+    /// MOJOLEARN_VALUE_TENSORS). One id alone is [`Value::Int`].
+    Tensors(Vec<i64>),
+    /// Byte strings that may hold NUL bytes (ABI 13, MOJOLEARN_VALUE_BYTES: a vocabulary's tokens), laid out back to
+    /// back with their lengths when sent.
+    Bytes(Vec<Vec<u8>>),
 }
 
 impl Value {
@@ -1713,6 +1719,24 @@ impl<'v> Packed<'v> {
                 let p = or_null(ns).cast::<f64>();
                 let kind = self.lent_kind(sys::MOJOLEARN_VALUE_DATETIMES, ns.len());
                 self.row(kind, *cols as f64, ns.len() as i64, none, p, ptr::null());
+            }
+            Value::Tensors(ids) => {
+                // ABI 13 (wire-core A3.3): integers[i] the count n, handles[i] the n int64 tensor ids (borrowed)
+                self.row(sys::MOJOLEARN_VALUE_TENSORS, 0.0, ids.len() as i64, none, ptr::null(), or_null(ids));
+            }
+            Value::Bytes(items) => {
+                // ABI 13 (wire-core A3.3): integers[i] the item count, texts[i] the items back to back, handles[i]
+                // their int64 lengths (one copy of the bytes, as Texts)
+                let mut bytes = Vec::new();
+                let mut lengths = Vec::with_capacity(items.len());
+                for it in items {
+                    bytes.extend_from_slice(it);
+                    lengths.push(word(it.len(), "a byte string's length")?);
+                }
+                let (b, l) = (bytes.as_ptr().cast::<c_char>(), lengths.as_ptr());
+                self.owned_bytes.push(bytes);
+                self.owned_i64.push(lengths);
+                self.row(VALUE_BYTES, 0.0, items.len() as i64, b, ptr::null(), l);
             }
         }
         Ok(())
@@ -4132,6 +4156,21 @@ fn put_value(w: &mut Vec<u8>, v: &Value) -> Result<()> {
                 put_i64(w, *v);
             }
         }
+        Value::Tensors(ids) => {
+            // (session tensor ids name a live session's tensors: kept as the numbers they are)
+            w.push(10);
+            put_len(w, ids.len());
+            for v in ids {
+                put_i64(w, *v);
+            }
+        }
+        Value::Bytes(items) => {
+            w.push(15);
+            put_len(w, items.len());
+            for b in items {
+                put_bytes(w, b);
+            }
+        }
     }
     Ok(())
 }
@@ -4281,6 +4320,22 @@ impl<'b> Reader<'b> {
                     ns.push(self.i64()?);
                 }
                 Value::DateTimes { ns, cols }
+            }
+            10 => {
+                let n = self.count(8)?;
+                let mut ids = Vec::with_capacity(n);
+                for _ in 0..n {
+                    ids.push(self.i64()?);
+                }
+                Value::Tensors(ids)
+            }
+            15 => {
+                let n = self.count(8)?;
+                let mut items = Vec::with_capacity(n);
+                for _ in 0..n {
+                    items.push(self.bytes()?.to_vec());
+                }
+                Value::Bytes(items)
             }
             _ => return Err(saved_error("a value's kind is unknown")),
         })
@@ -5283,6 +5338,166 @@ pub enum ConstValue {
 }
 
 // ---- the optional ndarray views ------------------------------------------------------------------------------------
+
+// ---- the admit call form and the wave-1 values (lane wire-gen, 2026-12-07) ----------------------------------------
+//
+// docs/plans/SCHEMA_READER_SPEC.md C52-C59 and docs/plans/WIRE_WAVE1_CONTRACT.md A3 (ABI 13, wire-core): a method run by
+// a typed core admission (ops.Session, a block, a tokenizer, the byte language model, the Hugging Face readers) is ONE
+// mojolearn_member_call_named with no X, its values by name, its ARRAY BLOCK (the declared arrays in order, a variadic
+// list last; named arrays with their keys), one dst per output of kind tensor / int (one int64) or state (two int64:
+// family, handle) and a RESULT for tensors / data outputs. Nothing here names a method or an output: the generated
+// code passes the manifest's output kinds. Cost (Care): one C call; the arrays borrowed (no copy).
+
+/// MOJOLEARN_VALUE_BYTES (ABI 13, wire-core): written as a number until every build's header declares it.
+const VALUE_BYTES: i64 = 15;
+
+/// One output of an admit call (lane wire-gen, C55), in the method's output order.
+#[derive(Debug)]
+pub enum AdmitOutput {
+    /// A session tensor id (kind "tensor") or an exact integer (kind "int").
+    Word(i64),
+    /// A new object (kind "state"): an estimator of its own class, which the caller owns.
+    State(Estimator),
+    /// A RESULT field (kinds "tensors", "data"), read by name: see [`AdmitResult::outputs`].
+    Field,
+    /// A number (kind "scalar"): see [`AdmitResult::value`].
+    Scalar,
+    /// Nothing (kinds "self", "none", or a "state" output the call did not make).
+    Nothing,
+}
+
+/// What one admit call answers: its outputs in order, the RESULT fields by name, the scalar.
+#[derive(Debug)]
+pub struct AdmitResult {
+    /// The outputs, in the method's order.
+    pub items: Vec<AdmitOutput>,
+    /// The RESULT's fields (tensors and data outputs).
+    pub outputs: Outputs,
+    /// A scalar output's value (NaN when the method has none).
+    pub value: f64,
+}
+
+impl AdmitResult {
+    /// Output `k`'s word (a tensor id, an int), or an error when it is no word.
+    pub fn word(&self, k: usize) -> Result<i64> {
+        match self.items.get(k) {
+            Some(AdmitOutput::Word(w)) => Ok(*w),
+            _ => Err(Error::adapter("RuntimeError", format!("output {k} of the call is no tensor id or integer"))),
+        }
+    }
+
+    /// Output `k`'s new object, taken out of the result.
+    pub fn take_state(&mut self, k: usize) -> Result<Estimator> {
+        match self.items.get_mut(k).map(|o| std::mem::replace(o, AdmitOutput::Nothing)) {
+            Some(AdmitOutput::State(e)) => Ok(e),
+            _ => Err(Error::adapter("RuntimeError", format!("output {k} of the call made no object"))),
+        }
+    }
+}
+
+impl Estimator {
+    /// An admit method (C59) by its MethodInfo: `arrays` the array block (None: an absent optional array), `keys` the
+    /// caller's array names for a named block, `kinds` the outputs' C55 kinds in order.
+    pub(crate) fn call_admit(&self, info: MethodInfo, arrays: &[Option<ArrayRef<'_>>], keys: Option<&[&str]>, kinds: &[&str], options: Option<&Options<'_>>) -> Result<AdmitResult> {
+        let packed = match options {
+            Some(o) => Packed::params(&o.keywords)?,
+            None => Packed::empty(),
+        };
+        let n = arrays.len();
+        let mut ptrs: Vec<*const c_void> = Vec::with_capacity(n);
+        let mut ranks: Vec<i64> = Vec::with_capacity(n);
+        let mut dtypes: Vec<i64> = Vec::with_capacity(n);
+        let mut shapes: Vec<*const i64> = Vec::with_capacity(n);
+        for a in arrays {
+            match a {
+                Some(a) => {
+                    ptrs.push(a.data);
+                    ranks.push(a.rank);
+                    dtypes.push(a.dtype);
+                    shapes.push(a.shape.as_ptr());
+                }
+                None => {
+                    ptrs.push(ptr::null());
+                    ranks.push(0);
+                    dtypes.push(sys::MOJOLEARN_DTYPE_F32);
+                    shapes.push(ptr::null());
+                }
+            }
+        }
+        let ckeys: Vec<CString> = match keys {
+            Some(k) => k.iter().map(|s| c_string(s, "an array name")).collect::<Result<_>>()?,
+            None => Vec::new(),
+        };
+        let key_ptrs: Vec<*const c_char> = ckeys.iter().map(|c| c.as_ptr()).collect();
+        let mut words: Vec<[i64; 2]> = vec![[0, 0]; kinds.len()];
+        let one = [1i64];
+        let two = [2i64];
+        let mut dsts: Vec<*mut c_void> = Vec::with_capacity(kinds.len());
+        let mut dranks: Vec<i64> = Vec::with_capacity(kinds.len());
+        let mut dshapes: Vec<*const i64> = Vec::with_capacity(kinds.len());
+        let mut ddtypes: Vec<i64> = Vec::with_capacity(kinds.len());
+        for (k, kind) in kinds.iter().enumerate() {
+            let (dst, shape) = match *kind {
+                "tensor" | "int" => (words[k].as_mut_ptr().cast::<c_void>(), one.as_ptr()),
+                "state" => (words[k].as_mut_ptr().cast::<c_void>(), two.as_ptr()),
+                _ => (ptr::null_mut(), ptr::null()),
+            };
+            dsts.push(dst);
+            dranks.push(if dst.is_null() { 0 } else { 1 });
+            dshapes.push(shape);
+            ddtypes.push(sys::MOJOLEARN_DTYPE_I64);
+        }
+        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
+        let mut value = f64::NAN;
+        let mut result = 0i64;
+        let rc = self.locked(&packed.nested, || {
+            // SAFETY: a live handle; x / y / weights NULL with 0 counts (an admit method takes no X); the keywords
+            // `packed`'s n arrays; n array pointers with their ranks, shapes and dtypes, each borrowed from a live
+            // slice for the call (ABI 13 A3.1); keys NULL or n live C strings; one dst per output, each NULL or a live
+            // int64 pair `words[k]` of the rank-1 shape given; value and result live locals.
+            unsafe {
+                sys::mojolearn_member_call_named(
+                    family, state, op, ptr::null(), 0, 0, sys::MOJOLEARN_DTYPE_F32, ptr::null(), 0, 0,
+                    sys::MOJOLEARN_DTYPE_F32, ptr::null(), 0, sys::MOJOLEARN_DTYPE_F32, packed.n(), packed.keys(),
+                    packed.kinds(), packed.numbers(), packed.integers(), packed.texts(), packed.tuples(),
+                    packed.handles(), n as i64, or_null(&key_ptrs), or_null(&ptrs), or_null(&ranks), or_null(&shapes),
+                    or_null(&dtypes), kinds.len() as i64, dsts.as_ptr(), or_null(&dranks), or_null(&dshapes),
+                    or_null(&ddtypes), flags, &mut value, &mut result,
+                )
+            }
+        });
+        let result = ResultHandle(result);
+        check("member_call_named", rc)?;
+        let mut items = Vec::with_capacity(kinds.len());
+        for (k, kind) in kinds.iter().enumerate() {
+            items.push(match *kind {
+                "tensor" | "int" => AdmitOutput::Word(words[k][0]),
+                "state" if words[k][1] != 0 => {
+                    let mut est = Estimator::adopt(Cow::Borrowed(c""), words[k][0], words[k][1], Params::new(), false)?;
+                    est.name = Cow::Owned(est.state_class()?);
+                    AdmitOutput::State(est)
+                }
+                "tensors" | "data" => AdmitOutput::Field,
+                "scalar" => AdmitOutput::Scalar,
+                _ => AdmitOutput::Nothing,
+            });
+        }
+        let outputs = if result.0 == 0 { Outputs::default() } else { read_fields(result.0)? };
+        Ok(AdmitResult { items, outputs, value })
+    }
+}
+
+/// A list of byte strings laid out as the core's ragged pair (lm1 G4, manifest "ragged": {"X": "y"}): the items back
+/// to back (X, 1 x total bytes) and their lengths (y). A layout, no arithmetic on the data.
+pub fn ragged_bytes<B: AsRef<[u8]>>(items: &[B]) -> (Vec<u8>, Vec<i64>) {
+    let mut bytes = Vec::new();
+    let mut lengths = Vec::with_capacity(items.len());
+    for it in items {
+        bytes.extend_from_slice(it.as_ref());
+        lengths.push(it.as_ref().len() as i64);
+    }
+    (bytes, lengths)
+}
 
 #[cfg(feature = "ndarray")]
 mod ndarray_views {
