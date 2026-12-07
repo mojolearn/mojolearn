@@ -207,7 +207,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
 def function_value_lines(v, where):
     """The Mojo lines that append one function case value to `lane.keys` / `lane.values`, as the C library decodes the
     case's C arrays (tools/ops/gen_function_schema.py `cases_c_text` and capi `_c_named`). A BOOL is its stated value
-    (doubt: the C case writer passes numbers[i] = 0.0 for a bool, so `_c_named` reads True as False; RESULT file)."""
+    ({"integer"}: the C case writer's number since lane fnfix)."""
     kind = v["kind"]
     key = "    lane.keys.append(String(%s))" % mojo_string(v["key"])
     if kind == "int":
@@ -277,6 +277,14 @@ def function_lanes(function_conformance, manifest, references):
     describes = {f["name"] for f in runtime.get("functions", [])} - RUNTIME_COMPUTES
     if runtime.get("module"):
         describes = {runtime["module"] + "." + n for n in describes}
+    # lane fnfix's schema word: a function that reads or writes PROCESS STATE ("process_state": true; two equal calls
+    # may differ by design: set_numeric_profile, activity_begin / activity_end) has no fixed reference either
+    process_state = set()
+    for path in sorted(RUNTIME_FUNCTIONS.parent.glob("*.json")):
+        doc = json.loads(path.read_text())
+        for f in doc.get("functions", []):
+            if f.get("process_state"):
+                process_state.add((doc["module"] + "." if doc.get("module") else "") + f["name"])
     by_path = {f["path"]: f for f in manifest.get("functions", [])}
     lanes, fixture, why = [], set(), {}
     for fc in function_conformance.get("functions", []):
@@ -309,6 +317,9 @@ def function_lanes(function_conformance, manifest, references):
                 continue
             chosen = (lines, arrays)
             break
+        if path in process_state:
+            why[path] = "reads or writes process state (two equal calls may differ by design): no fixed reference"
+            continue
         if path in describes:
             why[path] = "describes the library (its column, mode, vendor, host or activity): differs by column by design"
             continue
