@@ -3368,8 +3368,10 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(fold_x)  # read through the scatter above
     # 5. The final estimator on the float32 meta features.
     slot[].meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
-    for i in range(n * width):  # small-loop(one rounding pass of the meta features, as the door's float32 admission)
-        slot[].meta32[i] = meta[i].cast[DType.float32]()
+    # one rounding pass of the meta features (the door's float32 admission), over row tasks (lane care-members sweep:
+    # was a serial pass over every element per fit); the same rounding
+    member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(slot[].meta32.unsafe_ptr()), MEMBER_F32, n, width,
+                   False)
     _ = len(meta)
     _ = len(fold_rows)  # the fold draws are read through the fold sets above
     _ = len(fold_counts)
@@ -6260,8 +6262,9 @@ def _predict_stack(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var meta = List[Float64](length=max(n * width, 1), fill=0.0)
     _stack_meta(slot, rows, Int(meta.unsafe_ptr()), width)
     var meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
-    for i in range(n * width):  # small-loop(one rounding pass of the meta features, as the door's float32 admission)
-        meta32[i] = meta[i].cast[DType.float32]()
+    # one rounding pass of the meta features, as the door's float32 admission: the core's converter over row tasks
+    # (lane care-members: was a serial pass over every element per predict call); the same rounding, the same words
+    member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(meta32.unsafe_ptr()), MEMBER_F32, n, width, False)
     _ = len(meta)
     var plan = slot[].plans[bases].copy()
     var final = member_call_of(plan, slot[].states[bases])
