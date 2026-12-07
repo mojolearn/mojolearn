@@ -6,7 +6,7 @@
   "estimators": [
     {
       "name": "ConstantKernel",
-      "conformance_verify": {"make": [{"construct": {"constant_value": 2.0}}], "estimator": "GaussianProcessRegressor", "construct": {"alpha": 0.1}, "refs": {"kernel": 0}},
+      "conformance_verify": {"make": [{"construct": {"constant_value": 2.0}}, {"estimator": "WhiteKernel", "construct": {"noise_level": 0.5}}, {"estimator": "Sum", "construct": {}, "refs": {"k1": 0, "k2": 1}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 2}},
       "kind": 2,
       "role": "spec",
       "python": "bindings/mojolearn/_gp_impl.py",
@@ -116,7 +116,7 @@
     },
     {
       "name": "TanimotoKernel",
-      "conformance_verify": {"make": [{"construct": {"variance": 2.0}}], "estimator": "GaussianProcessRegressor", "construct": {"alpha": 0.1}, "refs": {"kernel": 0}, "fixture": "counts"},
+      "conformance_verify": {"make": [{"construct": {"variance": 2.0}}, {"estimator": "WhiteKernel", "construct": {"noise_level": 0.5}}, {"estimator": "Sum", "construct": {}, "refs": {"k1": 0, "k2": 1}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 2}, "fixture": "counts"},
       "kind": 6,
       "role": "spec",
       "python": "bindings/mojolearn/_gp_impl.py",
@@ -142,7 +142,7 @@
     },
     {
       "name": "MinMaxKernel",
-      "conformance_verify": {"make": [{"construct": {"variance": 2.0}}], "estimator": "GaussianProcessRegressor", "construct": {"alpha": 0.1}, "refs": {"kernel": 0}, "fixture": "counts"},
+      "conformance_verify": {"make": [{"construct": {"variance": 2.0}}, {"estimator": "WhiteKernel", "construct": {"noise_level": 0.5}}, {"estimator": "Sum", "construct": {}, "refs": {"k1": 0, "k2": 1}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 2}, "fixture": "counts"},
       "kind": 7,
       "role": "spec",
       "python": "bindings/mojolearn/_gp_impl.py",
@@ -200,7 +200,7 @@
     },
     {
       "name": "Product",
-      "conformance_verify": {"make": [{"estimator": "ConstantKernel", "construct": {"constant_value": 2.0}}, {"estimator": "RBF", "construct": {"length_scale": 1.5}}, {"construct": {}, "refs": {"k1": 0, "k2": 1}}], "estimator": "GaussianProcessRegressor", "construct": {"alpha": 0.1}, "refs": {"kernel": 2}},
+      "conformance_verify": {"make": [{"estimator": "ConstantKernel", "construct": {"constant_value": 2.0}}, {"estimator": "RBF", "construct": {"length_scale": 1.5}}, {"construct": {}, "refs": {"k1": 0, "k2": 1}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 2}},
       "kind": 9,
       "role": "spec",
       "python": "bindings/mojolearn/_gp_impl.py",
