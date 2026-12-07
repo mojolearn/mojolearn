@@ -461,6 +461,14 @@ def _optimizer_request(a: SessionArgs) raises -> Tuple[OpsOptimizerRequest, OpsO
     return (request, extras)
 
 
+def _open_session(record: Bool) raises -> Int:
+    """A new session on this library's column (the executor pair of the module note), its id."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return ops_session_open[HostExec, OPS_HOST](HostExec(), record)
+    else:
+        return ops_session_open[DeviceExec, OPS_DEVICE](DeviceExec(), record)
+
+
 def _platform_word() -> String:
     """The checkpoint's provenance platform word. Python writes `platform.platform()` (a text only its interpreter
     knows); the C library writes that the file came from it. Provenance only: the program's bytes and its verify
@@ -1814,7 +1822,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
             var made = SessionSlot()
             made.kind = SESSION_KIND_SESSION
             made.record = record
-            made.sid = ops_session_open[E, KIND](E(), record)
+            made.sid = _open_session(record)
             made.addr = Int(ops_session[E, KIND](made.sid))
             call[].state = _mint(made^)
             return 0
@@ -1921,7 +1929,7 @@ def session_gradcheck[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("ValueError: gradcheck: the forward program takes " + String(fp.n_in) + " inputs, got "
                     + String(arrays.count))
     var items = _program_inputs(fp, arrays, 0, arrays.count, True)
-    var sid = ops_session_open[E, KIND](E(), True)
+    var sid = _open_session(True)
     var s = ops_session[E, KIND](sid)
     try:
         var result = gradcheck_inputs(s[], fp^, bp^, saved, n_out, ep^, has_expected, items, eps, atol, rtol, seed)
