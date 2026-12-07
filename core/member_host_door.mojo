@@ -868,8 +868,9 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
                 if not named[c]:
                     listed += (", " if shown > 0 else "") + _cw_class_repr(table, c, coded)
                     shown += 1
-            # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's: no class word in the text)
-            raise Error(class_weight_absent_words(listed + "]"))
+            # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's ValueError) with Python's exception
+            # class first, as every core refusal carries it (decision (n); lane audit-wire for audit-lack W-D)
+            raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
         var all_one = True
         for c in range(count):  # small-loop(the fit's classes)
             all_one = all_one and weights[c] == 1.0
