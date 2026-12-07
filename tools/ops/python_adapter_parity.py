@@ -1019,6 +1019,13 @@ def describe(rows, manifest, source, lanes):
                 new_methods = {python_template.def_name(m) for m in (offered_e["offered_methods"] if offered_e else [])
                                if not (m["name"] == "fit" and e.get("construct_input"))}
                 new_attrs = {a["name"] for a in (offered_e["offered_attributes"] if offered_e else [])}
+                # (lane parity29, not leniency: python_template python_offered skips an attribute the manifest marks
+                # "param" whose name is a constructor parameter, because the generated object holds every parameter
+                # as an instance attribute already (its get_params value, set by the constructor and set_params):
+                # HostForest's estimator / device / inference_engine, which from_file passes to the constructor)
+                if offered_e:
+                    new_attrs |= {a["name"] for a in e.get("attributes") or () if a.get("param")
+                                  and a["name"] in new_params}
                 # lane lack-a (WIRING W5): an attribute the manifest marks "python_method" (CNNClassifier.weights) is a
                 # zero-argument method in Python, served by the attribute read
                 new_methods |= {a["name"] for a in (offered_e["offered_attributes"] if offered_e else [])
