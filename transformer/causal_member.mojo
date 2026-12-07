@@ -1,70 +1,106 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE HUGGING FACE MODEL FAMILY (72, LM_CAUSAL) AS A MEMBER (lane LM3, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md
-2.7, 3, 8, 10, 14 row LM3): the readers and records of `mojolearn.models` as states of the C library made by name
-(core/schema/lm_causal.json), with no Python object and no table a Python image publishes.
+"""THE HUGGING FACE MODEL FAMILY (72, LM_CAUSAL) AS A MEMBER (lane LM3, 2026-12-07; completed by lane lm3b the same
+day; docs/plans/C_LIBRARY_NN_SURFACE.md 2.7, 3, 8, 10, 14 row LM3): every class of `mojolearn.models` but
+ParallelCausalLM (lane p1c's) as states of the C library made by name (core/schema/lm_causal.json), with no Python
+object and no table a Python image publishes.
 
-THE KINDS (NEW word 0, the schema's "fixed"):
-  3 Checkpoint          `Checkpoint.open(path)` (the named constructor, grammar C56; its path a C58 "read" path): a
-                        single file, a directory holding model.safetensors, model.safetensors.index.json and its shards,
-                        or its one .safetensors file (transformer/safetensors_core.mojo `st_checkpoint_open`)
-  4 SafetensorsFile     `SafetensorsFile(path)`: the header read and admitted at construction (`st_file_open`)
-  6 HFConfig            `HFConfig(data, path=None)` (data: the config dict's JSON text) and `HFConfig.from_json(path)`
-                        (config.json, or the directory holding it): the JSON document parsed once and kept
-  8 TensorInfo          `TensorInfo(name, dtype, shape, begin, end, file)` (the door's `_info_validate`), or minted by
-                        a reader's `info(name)` (a C55 "state" output of this family, kind 8)
-  0 CausalLM, 1 CausalLMState, 2 GenerationStream, 5 models.Tokenizer, 7 ModelPlan, 9 ParallelCausalLM: c_pending in
-                        the schema (refused by the reader before this member, in the words written there); a NEW of
-                        one of them is refused here in the same words should a caller reach it
+THE KINDS (NEW word 0, the schema's "fixed"; NEW word 1 tells a named constructor from the class):
+  0 CausalLM            `CausalLM(plan, weights, *, weight_format, max_positions, device, numeric_profile)` (word 1 =
+                        0: the plan a ModelPlan state; the weights arrive by `load_state_dict`, which the C construction
+                        runs right after NEW ("construct_with"), as NN3's blocks take theirs) and `CausalLM.load(path,
+                        ...)` (word 1 = 1: config.json planned, the checkpoint read): transformer/causal_lm_core.mojo
+  1 CausalLMState       made by CausalLM.allocate_state; its direct constructor holds Python block state objects and is
+                        refused in words naming allocate_state
+  2 GenerationStream    made by CausalLM.stream / stream_text / resume_generation
+  3 Checkpoint          `Checkpoint.open(path)` (C56; its path a C58 "read" path) (transformer/safetensors_core.mojo)
+  4 SafetensorsFile     `SafetensorsFile(path)`
+  5 models.Tokenizer    `Tokenizer.from_pretrained(path, *, device)` (word 1 = 1) (transformer/hf_tokenizer_core.mojo);
+                        the direct constructor over byte strings is refused in words (a list of byte strings holding the
+                        NUL byte has no C value: lane LM1's rule for TrainedBpeVocabulary)
+  6 HFConfig            `HFConfig(data, path=None)` and `HFConfig.from_json(path)` (word 1 = 1)
+  7 ModelPlan           `ModelPlan(**fields)`: a spec value built from its named fields (docs/plans/C_LIBRARY_NN_SURFACE.md
+                        4.3), the nested ones (block_options, block_kwargs, layer_map, config, family) as JSON text
+  8 TensorInfo          `TensorInfo(name, dtype, shape, begin, end, file)`, or minted by a reader's `info(name)`
 
-THE METHODS (grammar C59: `call.block` the query, `call.values` the finals in the Python signature's order; the "data"
-outputs appended to the caller's result sink, an "int" output written to dst 0, a "state" output minted in this store
-and handed back as `call.out_state` / `call.out_state_kind`):
-  Checkpoint / SafetensorsFile   0 names()  1 info(name)  2 contains(name) (Python's `in`)  3 read(name, *, bf16)
-                                 4 close()
-  HFConfig                       0 get(key, default=None)  1 getitem(key) (Python's [])  2 contains(key)  3 keys()
-                                 4 to_dict()
-THE ATTRIBUTES (EXPORT blocks, read by name today): HFConfig model_type (TEXT: the door's refusal when it is not a
-str), path (TEXT, None: 0 x 0); TensorInfo name, dtype, file (TEXT), shape (I64 vector), begin, end, nbytes, size
-(I64 scalars); SafetensorsFile path (TEXT); Checkpoint root (TEXT).
+THE METHODS (grammar C59: op PREDICT with `admit`, `call.block` the query, `call.values` the finals in the Python
+signature's order; the array block of C54 for ids, weights and checkpoints; "data" outputs appended to the caller's
+result sink, an "int" output written to dst 0, a "state" output minted in this store and handed back as
+`call.out_state` / `call.out_state_kind`):
+  Checkpoint / SafetensorsFile   0 names  1 info(name)  2 contains(name)  3 read(name, *, bf16)  4 close
+  HFConfig                       0 get(key, default)  1 getitem(key)  2 contains(key)  3 keys  4 to_dict
+  CausalLM                       0 forward(ids, state=None)  1 step(ids, state)  2 allocate_state(batch_size, max_tokens)
+                                 3 reset_state(state)  4 generate(ids, max_new_tokens, ...)  5 stream(ids, ...)
+                                 6 generate_text(text, max_new_tokens, *, tokenizer, ...)  7 stream_text(...)
+                                 8 resume_generation(checkpoint, *, tokenizer=None)  9 state_dict  10 parameters
+                                 11 named_parameters  12 load_state_dict(state_dict)  13 vendor_used
+                                 14 numeric_mode_used  15 check(ids, *, method=None)
+  GenerationStream               0 read(max_tokens=1)  1 info  2 state_dict
+  Tokenizer                      0 encode(text, *, add_special_tokens, allow_special)  1 encode_bytes(data, *,
+                                 allow_special)  2 decode(ids, errors)  3 decode_bytes(ids)  4 pretokenize(data)
+  ModelPlan                      0 layer_weights(i)  1 checkpoint_names
+THE ATTRIBUTES (EXPORT blocks MEMBER_BLOCK_FAMILY + k, per kind: the module's `_export`).
 
-ONE BODY: every decision is the core's (transformer/safetensors_core.mojo, transformer/checkpoint_plan.mojo,
-core/native_json_value.mojo); this file is the member's state store and its dispatch.
+ONE BODY: every decision is the core's (transformer/causal_lm_core.mojo, hf_tokenizer_core.mojo, safetensors_core.mojo,
+checkpoint_plan.mojo, hf_config_plan.mojo, core/native_json_value.mojo); this file is the member's store and dispatch.
 
 SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV1`
-(a handle of another library's store is refused by its generation check). It holds host bytes only (paths, parsed
-JSON, header records): no route, no device state, so a CPU and a GPU library in one process each keep their own
-states and never read each other's.
+(a handle of another library's store is refused by its generation check). Its heap records (a model, a state, a
+stream, a tokenizer) belong to the library that made them: a model's GPU block sessions and a tokenizer's device tables
+are its column's, freed with the state. A stream or a state names its model by its store handle; a freed model makes
+them refuse (never a stale read).
 
-Cost (AGENTS.md "Care"): every method is once per call (a name looked up in the record dictionary, one tensor read, one
-JSON document written); nothing per element but the read's one copy into the RESULT buffer (and the widening of a
-half tensor, parallel inside). Serial by nature: one file, one name, one document per call.
+Cost (AGENTS.md "Care"): every call locks the store once to find its slot (once per call); a decode read pays nothing
+per token here (transformer/causal_lm_core.mojo `causal_core_read`); a reader call is one tensor read; a config call
+one JSON parse. Nothing per element but the copies of a result into its RESULT field (once per call). Serial by nature:
+one call, one state.
 """
+from std.memory import alloc, unsafe_memcpy
 from std.sys.info import size_of
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_I64, MEMBER_U8,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DTYPE_MASK,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
     MEMBER_OP_OUTPUTS, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported, member_dtype_bytes,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_DTYPE_TEXT,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_DTYPE_TEXT,
 )
-from core.member_schema_text import schema_float_repr
+from core.member_schema_text import schema_float_repr, schema_parse_float
+from core.member_state_table import member_state_at
+from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_json_value import (
-    JsonDoc, JSON_STRING, JSON_OBJECT, json_parse, json_member, json_count, json_item, json_write, json_escape_into,
+    JsonDoc, JSON_NULL, JSON_TRUE, JSON_STRING, JSON_NUMBER, JSON_OBJECT, JSON_ARRAY, json_parse, json_member,
+    json_count, json_item, json_write, json_escape_into, json_add_object, json_add_array, json_add_string,
+    json_add_int, json_add_bool, json_add_null, json_add_number, json_push, json_put, json_number_int,
 )
 from core.result_store import ResultArray
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.os.path import isdir, isfile, getsize
-from transformer.hf_config_plan import hf_str_repr
+from transformer.hf_config_plan import hf_str_repr, hf_plan_for, causal_layer_weights
 from transformer.safetensors_core import (
     StInfo, StFile, StTensor, StCheckpoint, st_file_open, st_file_read, st_read_info, st_checkpoint_open,
     st_checkpoint_index, st_checkpoint_info, st_checkpoint_read, st_checkpoint_close,
 )
+from transformer.causal_lm_core import (
+    CausalCoreModel, CausalCoreState, CausalCoreStream, CausalOptions, CausalTensor, CausalNamed, CausalPlanView,
+    causal_plan_view, causal_plan_layer_map, causal_plan_checkpoint_names, causal_core_build, causal_core_load,
+    causal_core_close, causal_core_allocate, causal_core_reset, causal_core_ids, causal_core_forward,
+    causal_core_read, causal_core_read_ids, causal_core_generate, causal_stream_new, causal_stream_info_json,
+    causal_core_digest, causal_core_state_dict, causal_stream_snapshot, causal_stream_resume, causal_text_chunk,
+    causal_text_ids,
+)
+from transformer.hf_tokenizer_core import (
+    HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
+    hf_tok_pretokenize, hf_tok_fingerprint,
+)
+from tokenizer.encoding import string_bytes
+from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
 
 comptime LM_CAUSAL_KIND_CAUSAL_LM = 0
 comptime LM_CAUSAL_KIND_STATE = 1
@@ -89,8 +125,38 @@ comptime LM_Q_GETITEM = 1
 comptime LM_Q_HAS = 2
 comptime LM_Q_KEYS = 3
 comptime LM_Q_TO_DICT = 4
+#: CausalLM's methods
+comptime LM_M_FORWARD = 0
+comptime LM_M_STEP = 1
+comptime LM_M_ALLOCATE = 2
+comptime LM_M_RESET = 3
+comptime LM_M_GENERATE = 4
+comptime LM_M_STREAM = 5
+comptime LM_M_GENERATE_TEXT = 6
+comptime LM_M_STREAM_TEXT = 7
+comptime LM_M_RESUME = 8
+comptime LM_M_STATE_DICT = 9
+comptime LM_M_PARAMETERS = 10
+comptime LM_M_NAMED_PARAMETERS = 11
+comptime LM_M_LOAD_STATE_DICT = 12
+comptime LM_M_VENDOR = 13
+comptime LM_M_MODE = 14
+comptime LM_M_CHECK = 15
+#: GenerationStream's methods
+comptime LM_S_READ = 0
+comptime LM_S_INFO = 1
+comptime LM_S_STATE_DICT = 2
+#: models.Tokenizer's methods
+comptime LM_T_ENCODE = 0
+comptime LM_T_ENCODE_BYTES = 1
+comptime LM_T_DECODE = 2
+comptime LM_T_DECODE_BYTES = 3
+comptime LM_T_PRETOKENIZE = 4
+#: ModelPlan's methods
+comptime LM_P_LAYER_WEIGHTS = 0
+comptime LM_P_CHECKPOINT_NAMES = 1
 
-#: the EXPORT blocks (MEMBER_BLOCK_FAMILY + k): see the module note; one numbering for every kind
+#: the EXPORT blocks of the readers and records (MEMBER_BLOCK_FAMILY + k; see `_export` for the others)
 comptime LM_B_NAME = 0       # TensorInfo name / HFConfig model_type / SafetensorsFile path / Checkpoint root (TEXT)
 comptime LM_B_DTYPE = 1      # TensorInfo dtype / HFConfig path (TEXT)
 comptime LM_B_FILE = 2       # TensorInfo file (TEXT)
@@ -99,12 +165,22 @@ comptime LM_B_BEGIN = 4      # TensorInfo begin (I64 scalar)
 comptime LM_B_END = 5        # TensorInfo end
 comptime LM_B_NBYTES = 6     # TensorInfo nbytes
 comptime LM_B_SIZE = 7       # TensorInfo size
-comptime LM_BLOCK_COUNT = 8
+comptime LM_BLOCK_COUNT = 24
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT
 comptime _CHUNK = 64
 comptime _INDEX_SPAN = 4294967296
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+comptime _ModelPtr = MutPointer[CausalCoreModel, MutUntrackedOrigin]
+comptime _StatePtr = MutPointer[CausalCoreState, MutUntrackedOrigin]
+comptime _StreamPtr = MutPointer[CausalCoreStream, MutUntrackedOrigin]
+comptime _TokPtr = MutPointer[HfTokenizer, MutUntrackedOrigin]
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+#: The C ABI's family number of LM_CAUSAL (core/member_families.mojo MEMBER_FAMILY_LM_CAUSAL, WIRING).
+comptime _FAMILY = 72
 
 
 def lm_causal_kind_name(kind: Int) -> String:
@@ -135,7 +211,9 @@ def lm_causal_kind_name(kind: Int) -> String:
 
 struct LmCausalSlot(Copyable, Movable, Defaultable):
     """One state: its kind and whichever of the records it holds (empty for the others: an empty List or String
-    allocates nothing). `text` holds the kind's TEXT words for an EXPORT view (kept until the next call)."""
+    allocates nothing). `heap` addresses a kind's heap record (a model, a decode state, a stream, a tokenizer: 0 for
+    the others); `owner` the model's store handle a state or a stream belongs to (0: none). `view_*` hold an EXPORT
+    view's words (kept until the next call)."""
     var live: Bool
     var generation: Int
     var kind: Int
@@ -147,8 +225,17 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     var config_text: String
     var config_path: String
     var has_config_path: Bool
+    var heap: Int
+    # a CausalLM made by name waits for its weights (`construct_with` load_state_dict): its options, kept until then
+    var pending_format: String
+    var pending_positions: Int
+    var pending_positions_given: Bool
+    var pending_device: String
+    var pending_profile: String
+    var pending_profile_given: Bool
     var view_bytes: List[UInt8]
     var view_ints: List[Int64]
+    var view_floats: List[Float64]
 
     def __init__(out self):
         self.live = False
@@ -162,8 +249,16 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
         self.config_text = String()
         self.config_path = String()
         self.has_config_path = False
+        self.heap = 0
+        self.pending_format = String("float32")
+        self.pending_positions = 0
+        self.pending_positions_given = False
+        self.pending_device = String()
+        self.pending_profile = String()
+        self.pending_profile_given = False
         self.view_bytes = List[UInt8]()
         self.view_ints = List[Int64]()
+        self.view_floats = List[Float64]()
 
 
 struct LmCausalStore(Defaultable, Movable):
@@ -213,6 +308,31 @@ def _mint(var slot_in: LmCausalSlot) raises -> Int:
         shared_slot_unlock(lock)
 
 
+def _free_heap(mut slot: LmCausalSlot):
+    """A slot's heap record released (its free; best effort: nothing can be reported from a free)."""
+    if slot.heap == 0:
+        return
+    if slot.kind == LM_CAUSAL_KIND_CAUSAL_LM:
+        var p = _ModelPtr(unsafe_from_address=slot.heap)
+        causal_core_close(p[])
+        p.destroy_pointee()
+        p.free()
+    elif slot.kind == LM_CAUSAL_KIND_STATE:
+        var p = _StatePtr(unsafe_from_address=slot.heap)
+        p.destroy_pointee()
+        p.free()
+    elif slot.kind == LM_CAUSAL_KIND_STREAM:
+        var p = _StreamPtr(unsafe_from_address=slot.heap)
+        p.destroy_pointee()
+        p.free()
+    elif slot.kind == LM_CAUSAL_KIND_TOKENIZER:
+        var p = _TokPtr(unsafe_from_address=slot.heap)
+        hf_tok_release(p[])
+        p.destroy_pointee()
+        p.free()
+    slot.heap = 0
+
+
 def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
     var store = _STORE.get_or_create_ptr()
@@ -227,6 +347,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
         if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
             raise Error("NotFittedError: this member state was released or never created")
         if release:
+            _free_heap(slot[])
             var empty = LmCausalSlot()
             empty.generation = slot[].generation
             slot[] = empty^
@@ -236,18 +357,33 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
         shared_slot_unlock(lock)
 
 
-# ---------------------------------------------------------------- the call's values (grammar C59)
+def _kind_slot(handle: Int, kind: Int, what: String) raises -> _SlotPtr:
+    """A live slot of `kind` (a model a state names, a tokenizer a call names)."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(handle, False))
+    if slot[].kind != kind:
+        raise Error("TypeError: " + what + " must be a " + lm_causal_kind_name(kind) + " (got a "
+                    + lm_causal_kind_name(slot[].kind) + ")")
+    return slot
+
+
+# ---------------------------------------------------------------- the call's values (grammar C59) and arrays (C54)
 
 
 struct LmCall(Movable):
     """The C59 delivery of one call, read once (the only place this member reads the appended MemberCall words
-    `values` / `value_count` / `result_sink` / `dsts` / `dst_count`: NN1's wiring names them; one edit here if a
-    name differs). `finals[i]` is the i-th param's given-or-default value, in the schema's (Python's) order."""
+    `values` / `value_count` / `result_sink` / `dsts` / `dst_count` and the C54 array block `arrays` / `array_count` /
+    `array_ranks` / `array_shapes` / `array_dtypes`: NN1's wiring names them; one edit here if a name differs).
+    `finals[i]` is the i-th param's given-or-default value, in the schema's (Python's) order."""
     var values: Int
     var count: Int
     var sink: Int
     var dsts: Int
     var dst_count: Int
+    var arrays: Int
+    var array_count: Int
+    var array_ranks: Int
+    var array_shapes: Int
+    var array_dtypes: Int
 
     def __init__(out self, call: _CallPtr):
         self.values = call[].values
@@ -255,6 +391,11 @@ struct LmCall(Movable):
         self.sink = call[].result_sink
         self.dsts = call[].dsts
         self.dst_count = call[].dst_count
+        self.arrays = call[].arrays
+        self.array_count = call[].array_count
+        self.array_ranks = call[].array_ranks
+        self.array_shapes = call[].array_shapes
+        self.array_dtypes = call[].array_dtypes
 
     def at(self, i: Int) raises -> SchemaValue:
         if i < 0 or i >= self.count or self.values == 0:
@@ -262,11 +403,53 @@ struct LmCall(Movable):
         var p = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=self.values + i * size_of[SchemaValue]())
         return p[].copy()
 
+    def given(self, i: Int) -> Bool:
+        """The i-th final is not None (and exists)."""
+        if i < 0 or i >= self.count or self.values == 0:
+            return False
+        var p = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=self.values + i * size_of[SchemaValue]())
+        return p[].kind != SCHEMA_VALUE_NONE
+
     def text(self, i: Int, what: String) raises -> String:
         var v = self.at(i)
         if v.kind != SCHEMA_VALUE_TEXT:
             raise Error("TypeError: model metadata requires an exact string (" + what + ")")
         return v.text^
+
+    def text_or_none(self, i: Int, what: String) raises -> String:
+        """A TEXT value, or "" for None (or a final the schema did not deliver)."""
+        if not self.given(i):
+            return String()
+        return self.text(i, what)
+
+    def int(self, i: Int, message: String) raises -> Int:
+        var v = self.at(i)
+        if v.kind == SCHEMA_VALUE_INT:
+            return Int(v.integer)
+        if v.kind == SCHEMA_VALUE_FLOAT and v.number == Float64(Int(v.number)):
+            return Int(v.number)
+        raise Error("TypeError: " + message)
+
+    def number(self, i: Int, message: String) raises -> Float64:
+        var v = self.at(i)
+        if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT:
+            return v.number
+        raise Error("TypeError: " + message)
+
+    def boolean(self, i: Int, message: String) raises -> Bool:
+        var v = self.at(i)
+        if v.kind != SCHEMA_VALUE_BOOL:
+            raise Error(message)
+        return v.integer != 0
+
+    def state_of(self, i: Int, kind: Int, what: String) raises -> _SlotPtr:
+        """An ESTIMATOR value (a state of this family) as its slot here: the C handle resolved once through the state
+        table to this store's handle (core/member_state_table.mojo), then this store's generation check."""
+        var v = self.at(i)
+        if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.handles) == 0:
+            raise Error("TypeError: " + what + " must be a " + lm_causal_kind_name(kind))
+        var entry = member_state_at(_FAMILY, Int(v.handles[0]))
+        return _kind_slot(entry[].state, kind, what)
 
     def put(self, var field: ResultArray) raises:
         """A C55 "data" output appended to the caller's result sink."""
@@ -283,6 +466,42 @@ struct LmCall(Movable):
         if at != 0:
             MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[] = Int64(value)
 
+    # ---- the C54 array block: the caller's words, borrowed for the call
+
+    def array_given(self, i: Int) -> Bool:
+        return i < self.array_count and self.arrays != 0 and _IntP(unsafe_from_address=self.arrays)[i] != 0
+
+    def array_view(self, i: Int, what: String) raises -> MemberMatrix:
+        """Array i as a host view: rows the first extent, cols the product of the others (a rank-0 array 1 x 1, a
+        rank-1 array 1 x n), its dtype word."""
+        if not self.array_given(i):
+            raise Error("TypeError: " + what + " is required")
+        var rank = Int(_I64P(unsafe_from_address=self.array_ranks)[i]) if self.array_ranks != 0 else 0
+        var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=self.array_shapes)[i] if rank > 0 else 0)
+        var rows = 1
+        var cols = 1
+        if rank == 1:
+            cols = Int(extents[0])
+        elif rank >= 2:
+            rows = Int(extents[0])
+            for a in range(1, rank):  # small-loop(the array's axes: at most eight)
+                cols *= Int(extents[a])
+        var dtype = Int(_I64P(unsafe_from_address=self.array_dtypes)[i]) if self.array_dtypes != 0 else MEMBER_F32
+        var m = MemberMatrix(_IntP(unsafe_from_address=self.arrays)[i], rows, cols, dtype)
+        return m
+
+    def array_shape(self, i: Int) -> List[Int]:
+        var out = List[Int]()
+        if not self.array_given(i) or self.array_ranks == 0:
+            return out^
+        var rank = Int(_I64P(unsafe_from_address=self.array_ranks)[i])
+        if rank <= 0 or self.array_shapes == 0:
+            return out^
+        var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=self.array_shapes)[i])
+        for a in range(rank):  # small-loop(the array's axes: at most eight)
+            out.append(Int(extents[a]))
+        return out^
+
 
 def _bytes(s: String) -> List[UInt8]:
     var view = s.as_bytes()
@@ -293,7 +512,7 @@ def _bytes(s: String) -> List[UInt8]:
 
 
 def _json_field(var name: String, var bytes: List[UInt8]) -> ResultArray:
-    """A JSON document as a U8 RESULT field (the schema's "text": "json")."""
+    """A JSON document (or UTF-8 text) as a U8 RESULT field (the schema's "text": "json" / "utf8")."""
     var n = len(bytes)
     return ResultArray(name^, MEMBER_U8, 1, n, 0, bytes^)
 
@@ -307,6 +526,25 @@ def _text_list_field(var name: String, names: List[String]) -> ResultArray:
             data.append(view[i])
         data.append(UInt8(0))
     return ResultArray(name^, SCHEMA_DTYPE_TEXT, 1, len(names), 0, data^)
+
+
+def _words_field(var name: String, dtype: Int, var shape: List[Int], address: Int, nbytes: Int) -> ResultArray:
+    """A typed array as a RESULT field of its shape (one copy of its bytes, once per call)."""
+    var data = List[UInt8](unsafe_uninit_length=max(nbytes, 1))
+    if nbytes > 0:
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=_U8P(unsafe_from_address=address), count=nbytes)
+    data.resize(nbytes, UInt8(0))
+    var rank = len(shape)
+    var rows = shape[0] if rank > 0 else 1
+    var cols = 0
+    if rank > 1:
+        cols = 1
+        for k in range(1, rank):  # small-loop(the field's dimensions)
+            cols *= shape[k]
+    var field = ResultArray(name^, dtype, rank, rows, cols, data^)
+    if rank > 2:
+        field.shape = shape^
+    return field^
 
 
 def _tensor_field(var t: StTensor) -> ResultArray:
@@ -386,11 +624,53 @@ def _config_doc(text: String, mut doc: JsonDoc) raises -> Int:
     return root
 
 
+def _words(call: _CallPtr) -> Int:
+    """NEW word 1 (0 when the schema packs one word)."""
+    if call[].param_count < 2 or not call[].params:
+        return 0
+    return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[1])
+
+
+def _model_options(v: LmCall, first: Int, mut slot: LmCausalSlot) raises:
+    """The four options of CausalLM's constructors (`_model_options_snapshot` :448-459): weight_format (str),
+    max_positions (int or None), device (str or None), numeric_profile (str or None; a per-part dict has no C value:
+    the canonical names only)."""
+    var v0 = v.at(first)
+    if v0.kind != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: CausalLM weight format and device require ordinary strings")
+    slot.pending_format = v0.text
+    slot.pending_positions_given = v.given(first + 1)
+    if slot.pending_positions_given:
+        slot.pending_positions = v.int(first + 1, "CausalLM maximum positions require a native scalar")
+    var dev = v.at(first + 2)
+    if dev.kind != SCHEMA_VALUE_NONE and dev.kind != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: CausalLM weight format and device require ordinary strings")
+    slot.pending_device = dev.text if dev.kind == SCHEMA_VALUE_TEXT else String()
+    var prof = v.at(first + 3)
+    slot.pending_profile_given = prof.kind != SCHEMA_VALUE_NONE
+    if slot.pending_profile_given:
+        if prof.kind != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: numeric_profile must be a profile name")
+        slot.pending_profile = prof.text
+
+
+def _heap_model(var m: CausalCoreModel) -> Int:
+    var p = alloc[CausalCoreModel](1)
+    p.init_pointee_move(m^)
+    return Int(p)
+
+
+def _plan_text_of_config(config_text: String) raises -> String:
+    var plan = hf_plan_for(config_text)
+    return String(StringSlice(unsafe_from_utf8=Span(plan)))
+
+
 def _new(call: _CallPtr) raises:
     """NEW (module note): the kind from NEW word 0; the constructor's finals from the C59 delivery."""
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: an LM_CAUSAL member takes its NEW words")
     var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+    var named = _words(call)
     var v = LmCall(call)
     var slot = LmCausalSlot()
     slot.kind = kind
@@ -403,9 +683,7 @@ def _new(call: _CallPtr) raises:
         slot.checkpoint = st_checkpoint_open(slot.path)
     elif kind == LM_CAUSAL_KIND_HFCONFIG:
         # HFConfig(data, path=None): finals [data, path]; HFConfig.from_json(path): finals [path] with NEW word 1 = 1
-        var from_json = call[].param_count > 1 and MutPointer[Float64, MutUntrackedOrigin](
-            unsafe_from_address=call[].params)[1] != 0.0
-        if from_json:
+        if named == 1:
             var path = v.text(0, "path")
             if isdir(path):
                 path = _strip(path) + "/config.json"
@@ -443,10 +721,165 @@ def _new(call: _CallPtr) raises:
                            file_text)
         slot.has_info = True
         slot.has_config_path = file.kind == SCHEMA_VALUE_TEXT  # the file's presence (None: no file)
+    elif kind == LM_CAUSAL_KIND_CAUSAL_LM:
+        if named == 1:
+            # CausalLM.load(path, *, weight_format, max_positions, device, numeric_profile) (:1161-1205): the format
+            # and the device refused before any path is read; config.json planned; the checkpoint read; the model built
+            var path = v.text(0, "path")
+            _model_options(v, 1, slot)
+            if path.byte_length() == 0 or not isdir(path):
+                raise Error("FileNotFoundError: CausalLM.load requires a checkpoint directory")
+            var config_path = _strip(path) + "/config.json"
+            if not isfile(config_path):
+                raise Error("FileNotFoundError: config.json does not exist")
+            var plan_text = _plan_text_of_config(_read_text(config_path))
+            var m = causal_core_load(path, slot.pending_format, slot.pending_positions_given, slot.pending_positions,
+                                     slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text)
+            slot.config_text = plan_text
+            slot.heap = _heap_model(m^)
+        else:
+            # CausalLM(plan, weights, ...): the plan's JSON kept; the model is built by load_state_dict (construct_with)
+            var plan_slot = v.state_of(0, LM_CAUSAL_KIND_PLAN, String("plan"))
+            slot.config_text = plan_slot[].config_text
+            _model_options(v, 1, slot)
+    elif kind == LM_CAUSAL_KIND_TOKENIZER:
+        if named == 1:
+            # Tokenizer.from_pretrained(path, *, device)
+            var path = v.text(0, "path")
+            var device = v.text_or_none(1, "device")
+            var t = hf_tok_from_pretrained(path, device)
+            var p = alloc[HfTokenizer](1)
+            p.init_pointee_move(t^)
+            slot.heap = Int(p)
+        else:
+            raise Error("TypeError: mojolearn core C API: Tokenizer(tokens, merges, ...) is not made by name: a list "
+                        + "of byte strings holding the NUL byte has no C value; Tokenizer.from_pretrained(path) makes "
+                        + "it from a tokenizer.json")
+    elif kind == LM_CAUSAL_KIND_PLAN:
+        slot.config_text = _plan_from_fields(v)
+    elif kind == LM_CAUSAL_KIND_STATE:
+        raise Error("TypeError: mojolearn core C API: CausalLMState(batch_size, max_tokens, layers) holds block "
+                    + "state objects; CausalLM.allocate_state(batch_size, max_tokens) makes a complete state")
+    elif kind == LM_CAUSAL_KIND_STREAM:
+        raise Error("TypeError: GenerationStream is made by CausalLM.stream, stream_text or resume_generation")
     else:
         raise Error("NotImplementedError: mojolearn core C API: models." + lm_causal_kind_name(kind)
                     + " is not served by the C library yet (core/schema/lm_causal.json c_pending)")
     call[].state = _mint(slot^)
+    if kind == LM_CAUSAL_KIND_CAUSAL_LM:
+        var made = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        if made[].heap != 0:
+            _ModelPtr(unsafe_from_address=made[].heap)[].model_id = call[].state
+
+
+# ---------------------------------------------------------------- ModelPlan(**fields)
+
+
+#: ModelPlan's documented fields (bindings/mojolearn/models/config.py :111 and `_config_plan_fields`'s order), the
+#: constructor's finals in this order; the last five are JSON text (nested values)
+comptime _PLAN_FIELDS = 20
+
+
+def _plan_field(i: Int) -> String:
+    var names: List[String] = [
+        String("kind"), String("n_layers"), String("d_model"), String("n_heads"), String("n_kv_heads"),
+        String("head_dim"), String("intermediate"), String("vocab_size"), String("tie_embeddings"),
+        String("norm_eps"), String("max_position_embeddings"), String("embed_name"), String("norm_name"),
+        String("head_name"), String("model_type"), String("block_options"), String("block_kwargs"),
+        String("layer_map"), String("config"), String("family"),
+    ]
+    return names[i]
+
+
+def _plan_from_fields(v: LmCall) raises -> String:
+    """`ModelPlan(**kw)` (`model_plan_init_binding` :320: the fields kept as given): every given field into one JSON
+    object, the nested ones parsed from their JSON text (refused in words when the text is not JSON) and copied in
+    whole. Once per construction."""
+    var doc = JsonDoc()
+    var o = json_add_object(doc)
+    for i in range(_PLAN_FIELDS):  # small-loop(the plan's twenty fields, once per construction)
+        if not v.given(i):
+            continue
+        var name = _plan_field(i)
+        var value = v.at(i)
+        if i >= 15:
+            if value.kind != SCHEMA_VALUE_TEXT:
+                raise Error("TypeError: ModelPlan." + name + " takes its value as JSON text through the C API")
+            var raw = _bytes(value.text)
+            var sub = JsonDoc()
+            var root = -1
+            try:
+                root = json_parse(sub, raw)
+            except error:
+                raise Error("ValueError: ModelPlan." + name + " is not JSON text (" + String(error) + ")")
+            json_put(doc, o, name, _copy_node(sub, root, doc))
+        elif value.kind == SCHEMA_VALUE_TEXT:
+            json_put(doc, o, name, json_add_string(doc, value.text))
+        elif value.kind == SCHEMA_VALUE_BOOL:
+            json_put(doc, o, name, json_add_bool(doc, value.integer != 0))
+        elif value.kind == SCHEMA_VALUE_INT:
+            json_put(doc, o, name, json_add_int(doc, Int(value.integer)))
+        elif value.kind == SCHEMA_VALUE_FLOAT:
+            json_put(doc, o, name, json_add_number(doc, schema_float_repr(value.number)))
+        else:
+            raise Error("TypeError: ModelPlan." + name + ": a value of this kind has no C form")
+    var out = List[UInt8]()
+    json_write(doc, o, out)
+    return String(StringSlice(unsafe_from_utf8=Span(out)))
+
+
+def _copy_node(src: JsonDoc, node: Int, mut dst: JsonDoc) raises -> Int:
+    """A node of one document rebuilt in another (once per plan field)."""
+    var kind = src.kind[node]
+    if kind == JSON_OBJECT:
+        var o = json_add_object(dst)
+        for k in range(json_count(src, node)):  # small-loop(one object's members)
+            json_put(dst, o, src.names[node][k], _copy_node(src, json_item(src, node, k), dst))
+        return o
+    if kind == JSON_ARRAY:
+        var a = json_add_array(dst)
+        for k in range(json_count(src, node)):  # small-loop(one array's items)
+            json_push(dst, a, _copy_node(src, json_item(src, node, k), dst))
+        return a
+    if kind == JSON_STRING:
+        return json_add_string(dst, src.text[node])
+    if kind == JSON_NUMBER:
+        return json_add_number(dst, src.text[node])
+    if kind == JSON_NULL:
+        return json_add_null(dst)
+    return json_add_bool(dst, kind == JSON_TRUE)
+
+
+
+def _plan_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    """layer_weights(i) / checkpoint_names() (`model_layer_weights_binding` :372, `model_checkpoint_names_binding`)."""
+    var v = LmCall(call)
+    var p = causal_plan_view(slot[].config_text)
+    if query == LM_P_CHECKPOINT_NAMES:
+        v.put(_text_list_field(String("names"), causal_plan_checkpoint_names(p)))
+        return
+    if query == LM_P_LAYER_WEIGHTS:
+        var layer = v.int(0, "model metadata requires an exact integer")
+        var entries = causal_layer_weights(causal_plan_layer_map(p), layer)
+        var doc = JsonDoc()
+        var out = json_add_array(doc)
+        for ref e in entries:  # small-loop(one layer's map entries)
+            var item = json_add_array(doc)
+            json_push(doc, item, json_add_string(doc, e.key))
+            json_push(doc, item, json_add_string(doc, e.name))
+            if e.has_rows:
+                var rows = json_add_array(doc)
+                json_push(doc, rows, json_add_int(doc, e.begin))
+                json_push(doc, rows, json_add_int(doc, e.end))
+                json_push(doc, item, rows)
+            else:
+                json_push(doc, item, json_add_null(doc))
+            json_push(doc, out, item)
+        var bytes = List[UInt8]()
+        json_write(doc, out, bytes)
+        v.put(_json_field(String("value"), bytes^))
+        return
+    member_unsupported("ModelPlan", MEMBER_OP_TRANSFORM)
 
 
 # ---------------------------------------------------------------- the reader methods
@@ -542,6 +975,432 @@ def _config_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     member_unsupported("HFConfig", MEMBER_OP_TRANSFORM)
 
 
+# ---------------------------------------------------------------- CausalLM's methods
+
+
+def _model_of(slot: _SlotPtr) raises -> _ModelPtr:
+    if slot[].heap == 0:
+        raise Error("RuntimeError: CausalLM: its weights are not loaded (construct it with weights, or call "
+                    + "load_state_dict)")
+    return _ModelPtr(unsafe_from_address=slot[].heap)
+
+
+def _options_of(v: LmCall, first: Int, vocab: Int) raises -> CausalOptions:
+    """The seven generation options from the finals at `first` (greedy, seed, temperature, top_k, top_p,
+    eos_token_id, pad_token_id), admitted as the door's `_options` reads its tuple (:2935-2977)."""
+    var o = CausalOptions()
+    var g = v.at(first)
+    if g.kind != SCHEMA_VALUE_BOOL:
+        raise Error("generation: greedy must be bool")
+    o.greedy = g.integer != 0
+    var seed = v.at(first + 1)
+    if seed.kind != SCHEMA_VALUE_NONE:
+        o.seed_given = True
+        if seed.kind == SCHEMA_VALUE_INT:
+            if seed.integer < 0:
+                raise Error("generation: seed must be an integer in [0, 2**64)")
+            o.seed = UInt64(Int(seed.integer))
+        elif seed.kind == SCHEMA_VALUE_TEXT:
+            # the decimal form: a seed above 2**63 - 1 has no int64 C value
+            var digits = seed.text.as_bytes()
+            var acc = UInt64(0)
+            if len(digits) == 0 or len(digits) > 20:
+                raise Error("generation: seed must be an integer in [0, 2**64)")
+            for k in range(len(digits)):  # small-loop(the seed's decimal digits)
+                var c = Int(digits[k])
+                if c < 48 or c > 57:
+                    raise Error("generation: seed must be an integer in [0, 2**64)")
+                var next = acc * 10 + UInt64(c - 48)
+                if next // 10 != acc:
+                    raise Error("generation: seed must be an integer in [0, 2**64)")
+                acc = next
+            o.seed = acc
+        else:
+            raise Error("generation: seed must be an integer in [0, 2**64)")
+    o.temperature = v.number(first + 2, "generation: invalid temperature, top_k or top_p")
+    o.top_k = v.int(first + 3, "generation: invalid temperature, top_k or top_p")
+    o.top_p = v.number(first + 4, "generation: invalid temperature, top_k or top_p")
+    var eos = v.at(first + 5)
+    if eos.kind == SCHEMA_VALUE_INT:
+        o.eos.append(Int(eos.integer))
+    elif eos.kind == SCHEMA_VALUE_NUMBERS:
+        if len(eos.exact) == len(eos.numbers) and len(eos.exact) > 0:
+            for k in range(len(eos.exact)):  # small-loop(the eos ids)
+                o.eos.append(Int(eos.exact[k]))
+        else:
+            for k in range(len(eos.numbers)):  # small-loop(the eos ids)
+                if eos.numbers[k] != Float64(Int(eos.numbers[k])):
+                    raise Error("generation: eos_token_id must be integer or sequence of integers")
+                o.eos.append(Int(eos.numbers[k]))
+    elif eos.kind != SCHEMA_VALUE_NONE:
+        raise Error("generation: eos_token_id must be integer or sequence of integers")
+    var pad = v.at(first + 6)
+    if pad.kind != SCHEMA_VALUE_NONE:
+        o.pad_given = True
+        o.pad = v.int(first + 6, "generation: pad id is outside vocabulary")
+    return o^
+
+
+def _ids_of(v: LmCall, i: Int, vocab: Int, step: Bool, mut ids: List[Int32], mut b: Int, mut l: Int) raises:
+    """The ids array (array i of the block): (B, L), or (B,) for a step (a rank-1 array of B ids is B rows of one)."""
+    var x = v.array_view(i, "ids")
+    var shape = v.array_shape(i)
+    if (not step and len(shape) != 2) or (step and len(shape) != 1 and len(shape) != 2):
+        raise Error("generation: ids must have shape (B, L), or (B,) for step")
+    if len(shape) == 1:
+        x.rows = shape[0]
+        x.cols = 1
+        x.stride = 1
+    causal_core_ids(x, vocab, step, ids, b, l)
+
+
+def _new_heap_state(var st: CausalCoreState) -> Int:
+    var p = alloc[CausalCoreState](1)
+    p.init_pointee_move(st^)
+    return Int(p)
+
+
+def _new_heap_stream(var s: CausalCoreStream) -> Int:
+    var p = alloc[CausalCoreStream](1)
+    p.init_pointee_move(s^)
+    return Int(p)
+
+
+def _mint_state(call: _CallPtr, var st: CausalCoreState) raises:
+    var made = LmCausalSlot()
+    made.kind = LM_CAUSAL_KIND_STATE
+    made.heap = _new_heap_state(st^)
+    call[].out_state = _mint(made^)
+    call[].out_state_kind = LM_CAUSAL_KIND_STATE
+
+
+def _mint_stream(call: _CallPtr, var s: CausalCoreStream) raises:
+    var made = LmCausalSlot()
+    made.kind = LM_CAUSAL_KIND_STREAM
+    made.heap = _new_heap_stream(s^)
+    call[].out_state = _mint(made^)
+    call[].out_state_kind = LM_CAUSAL_KIND_STREAM
+
+
+def _tokenizer_of(v: LmCall, i: Int) raises -> _TokPtr:
+    var t = v.state_of(i, LM_CAUSAL_KIND_TOKENIZER, String("tokenizer"))
+    return _TokPtr(unsafe_from_address=t[].heap)
+
+
+def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
+    """load_state_dict(state_dict) (`causal_model_load_state_dict_binding` :1265): the arrays in the plan's
+    checkpoint_names() order (the C form of the dict, C54 positional), each copied once; the model built anew from
+    them and swapped in whole (a refused load leaves the model unchanged); the first load of a CausalLM made by name
+    builds it."""
+    var p = causal_plan_view(slot[].config_text)
+    var names = causal_plan_checkpoint_names(p)
+    if v.array_count != len(names):
+        raise Error("CausalLM.load_state_dict: expected " + String(len(names)) + " arrays (the plan's "
+                    + "checkpoint_names(), in order), got " + String(v.array_count))
+    var tensors = Dict[String, CausalTensor]()
+    for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
+        if not v.array_given(k):
+            raise Error("CausalLM.load_state_dict: missing key " + names[k])
+        var m = v.array_view(k, names[k])
+        if (m.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32:
+            raise Error("TypeError: CausalLM: tensor " + names[k] + " must be float32")
+        var shape = v.array_shape(k)
+        var n = m.rows * m.cols
+        var data = List[Float32](unsafe_uninit_length=max(n, 1))
+        if n > 0:
+            unsafe_memcpy(dest=data.unsafe_ptr(), src=_F32P(unsafe_from_address=m.data), count=n)
+        data.resize(n, Float32(0))
+        tensors[names[k]] = CausalTensor(shape^, data^)
+    var unused = List[String]()
+    var kept_id = 0
+    var format = slot[].pending_format
+    var positions_given = slot[].pending_positions_given
+    var positions = slot[].pending_positions
+    var device = slot[].pending_device
+    var profile = slot[].pending_profile
+    var profile_given = slot[].pending_profile_given
+    if slot[].heap != 0:
+        ref old = _ModelPtr(unsafe_from_address=slot[].heap)[]
+        kept_id = old.model_id
+        format = old.weight_format
+        positions_given = old.limited and old.kind_name != "transformer"
+        positions = old.max_positions
+        if old.kind_name == "transformer":
+            positions_given = True
+        device = old.device
+        profile = old.profile
+        profile_given = True
+        unused = old.unused.copy()
+    var m = causal_core_build(p, tensors^, format, positions_given, positions, device, profile, profile_given,
+                              unused^, slot[].config_text)
+    if slot[].heap != 0:
+        m.model_id = kept_id
+        var old = _ModelPtr(unsafe_from_address=slot[].heap)
+        causal_core_close(old[])
+        old.destroy_pointee()
+        old.init_pointee_move(m^)
+    else:
+        slot[].heap = _heap_model(m^)
+
+
+def _named_fields(v: LmCall, var named: List[CausalNamed]) raises:
+    """state_dict() and its kin as RESULT fields: `names` (TEXT, the checkpoint names in order), then one F32 field per
+    tensor named by its checkpoint name."""
+    var names = List[String](capacity=len(named))
+    for ref t in named:  # small-loop(the model's tensors)
+        names.append(t.name.copy())
+    v.put(_text_list_field(String("names"), names))
+    for i in range(len(named)):  # driver-loop: over the model's tensors (one field each)
+        ref t = named[i]
+        v.put(_words_field(t.name.copy(), MEMBER_F32, t.shape.copy(), Int(t.data.unsafe_ptr()), 4 * len(t.data)))
+
+
+def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    var v = LmCall(call)
+    if query == LM_M_LOAD_STATE_DICT:
+        _load_state_dict(slot, v)
+        return
+    var m = _model_of(slot)
+    if query == LM_M_FORWARD or query == LM_M_STEP:
+        var step = query == LM_M_STEP
+        var ids = List[Int32]()
+        var b = 0
+        var l = 0
+        _ids_of(v, 0, m[].v, step, ids, b, l)
+        var logits = List[Float32](unsafe_uninit_length=max(b * l * m[].v, 1))
+        if v.given(0):
+            var st = v.state_of(0, LM_CAUSAL_KIND_STATE, String("state"))
+            causal_core_forward(m[], _StatePtr(unsafe_from_address=st[].heap)[], ids, b, l, Int(logits.unsafe_ptr()))
+        else:
+            if step:
+                raise Error("CausalLM.step: state is required")
+            var fresh = causal_core_allocate(m[], b, l)
+            causal_core_forward(m[], fresh, ids, b, l, Int(logits.unsafe_ptr()))
+        var shape: List[Int] = [b, m[].v] if step else [b, l, m[].v]
+        v.put(_words_field(String("logits"), MEMBER_F32, shape^, Int(logits.unsafe_ptr()), 4 * b * l * m[].v))
+        return
+    if query == LM_M_ALLOCATE:
+        var b = v.int(0, "CausalLM: batch_size and max_tokens must be integers")
+        var cap = v.int(1, "CausalLM: batch_size and max_tokens must be integers")
+        _mint_state(call, causal_core_allocate(m[], b, cap))
+        return
+    if query == LM_M_RESET:
+        var st = v.state_of(0, LM_CAUSAL_KIND_STATE, String("state"))
+        causal_core_reset(m[], _StatePtr(unsafe_from_address=st[].heap)[])
+        return
+    if query == LM_M_GENERATE or query == LM_M_STREAM:
+        var ids = List[Int32]()
+        var b = 0
+        var l = 0
+        var maximum = v.int(0, "generation: max_new_tokens must be an integer")
+        _ids_of(v, 0, m[].v, False, ids, b, l)
+        var o = _options_of(v, 1, m[].v)
+        if query == LM_M_STREAM:
+            _mint_stream(call, causal_stream_new(m[], ids^, b, l, maximum, o))
+            return
+        # generate(..., resident): resident=True keeps the door's admission (:2849-2864) and returns the ids the
+        # default decode returns (its docstring's promise)
+        if v.given(8) and v.boolean(8, "TypeError: resident must be a bool"):
+            if not o.greedy or len(o.eos) > 0:
+                raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes greedy=True and no eos_token_id")
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                raise Error("generation: resident=True needs a GPU model whose numeric profile and norm have resident decode sessions")
+        var wrote = 0
+        var out = causal_core_generate(m[], ids^, b, l, maximum, o, wrote)
+        var shape: List[Int] = [b, l + wrote]
+        v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(out.unsafe_ptr()), 4 * len(out)))
+        return
+    if query == LM_M_GENERATE_TEXT or query == LM_M_STREAM_TEXT:
+        # generate_text / stream_text(text, max_new_tokens, *, tokenizer, ...) (:4132-4186): the text encoded with
+        # its template, one row; a stream holding the tokenizer
+        var text = v.text(0, "text")
+        var maximum = v.int(1, "generation: max_new_tokens must be an integer")
+        var tok = _tokenizer_of(v, 2)
+        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, False)
+        var prompt = List[Int32](capacity=len(ids64))
+        for k in range(len(ids64)):  # small-loop(the prompt's ids, once per call)
+            if ids64[k] < 0 or ids64[k] >= m[].v:
+                raise Error("generation: ids must be in [0, " + String(m[].v) + "); invalid id at flat index " + String(k))
+            prompt.append(Int32(ids64[k]))
+        var l = len(prompt)
+        if l < 1:
+            raise Error("generation: ids must be nonempty, with one token per row for step")
+        var o = _options_of(v, 3, m[].v)
+        var s = causal_stream_new(m[], prompt^, 1, l, maximum, o)
+        s.tokenizer = _handle_of(v, 2)
+        s.tokenizer_fingerprint = hf_tok_fingerprint(tok[])
+        if query == LM_M_STREAM_TEXT:
+            _mint_stream(call, s^)
+            return
+        var ids = causal_core_read_ids(m[], s, max(1, s.max_new))
+        var decoded = hf_tok_decode_bytes(tok[], causal_text_ids(s, ids))
+        var out = List[UInt8]()
+        causal_text_chunk(s, ids, 1, len(ids), decoded, out)
+        v.put(_json_field(String("text"), _replace_decode(out)))
+        return
+    if query == LM_M_RESUME:
+        var data_view = v.array_view(0, "checkpoint")
+        if (data_view.dtype & MEMBER_DTYPE_MASK) != MEMBER_U8:
+            raise Error("TypeError: resume_generation: checkpoint must be the bytes GenerationStream.state_dict() returned")
+        var n = data_view.rows * data_view.cols
+        var data = List[UInt8](unsafe_uninit_length=max(n, 1))
+        if n > 0:
+            unsafe_memcpy(dest=data.unsafe_ptr(), src=_U8P(unsafe_from_address=data_view.data), count=n)
+        data.resize(n, UInt8(0))
+        var tok_handle = 0
+        var fingerprint = String()
+        if v.given(0):
+            var tok = _tokenizer_of(v, 0)
+            tok_handle = _handle_of(v, 0)
+            fingerprint = hf_tok_fingerprint(tok[])
+        _mint_stream(call, causal_stream_resume(m[], data, tok_handle, fingerprint))
+        return
+    if query == LM_M_STATE_DICT or query == LM_M_PARAMETERS or query == LM_M_NAMED_PARAMETERS:
+        _named_fields(v, causal_core_state_dict(m[]))
+        return
+    if query == LM_M_VENDOR:
+        v.put(_json_field(String("value"), _bytes(member_used_vendor_name(MEMBER_ROUTE_VENDOR))))
+        return
+    if query == LM_M_MODE:
+        v.put(_json_field(String("value"), _bytes(member_used_mode_name(MEMBER_ROUTE_MODE))))
+        return
+    if query == LM_M_CHECK:
+        raise Error("NotImplementedError: mojolearn core C API: CausalLM.check runs the model on the GPU and on the CPU "
+                    + "in one process; through the C library each column is its own library: load the same checkpoint "
+                    + "in the CPU library and in the GPU library and compare their digest_ and outputs")
+    member_unsupported("CausalLM", MEMBER_OP_TRANSFORM)
+
+
+def _handle_of(v: LmCall, i: Int) raises -> Int:
+    """This store's handle of the ESTIMATOR value i (a stream keeps its tokenizer by it)."""
+    var val = v.at(i)
+    return member_state_at(_FAMILY, Int(val.handles[0]))[].state
+
+
+def _replace_decode(raw: List[UInt8]) raises -> List[UInt8]:
+    """`tokenizer_decode_utf8(prefix, 'replace')`: the complete prefix decoded with errors='replace'."""
+    var out = List[UInt8](capacity=len(raw))
+    utf8_decode_into(Int(raw.unsafe_ptr()), len(raw), utf8_policy_code(String("replace")), out)
+    _ = len(raw)
+    return out^
+
+
+# ---------------------------------------------------------------- GenerationStream's methods
+
+
+def _stream_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    var v = LmCall(call)
+    var s = _StreamPtr(unsafe_from_address=slot[].heap)
+    if query == LM_S_INFO:
+        v.put(_json_field(String("value"), causal_stream_info_json(s[])))
+        return
+    var model_slot = _kind_slot(s[].owner, LM_CAUSAL_KIND_CAUSAL_LM, String("the stream's model"))
+    var m = _model_of(model_slot)
+    if query == LM_S_READ:
+        var count = v.int(0, "generation: max_tokens must be an integer")
+        var b = s[].batch()
+        var ids = causal_core_read_ids(m[], s[], count)
+        var wrote = len(ids) // b if b > 0 else 0
+        if s[].tokenizer == 0:
+            var shape: List[Int] = [b, wrote]
+            v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(ids.unsafe_ptr()), 4 * len(ids)))
+            return
+        var tok_slot = _kind_slot(s[].tokenizer, LM_CAUSAL_KIND_TOKENIZER, String("the stream's tokenizer"))
+        var tok = _TokPtr(unsafe_from_address=tok_slot[].heap)
+        var decoded = hf_tok_decode_bytes(tok[], causal_text_ids(s[], ids))
+        var out = List[UInt8]()
+        causal_text_chunk(s[], ids, b, wrote, decoded, out)
+        v.put(_json_field(String("text"), _replace_decode(out)))
+        return
+    if query == LM_S_STATE_DICT:
+        var blob = causal_stream_snapshot(m[], s[])
+        var shape: List[Int] = [len(blob)]
+        v.put(_words_field(String("checkpoint"), MEMBER_U8, shape^, Int(blob.unsafe_ptr()), len(blob)))
+        return
+    member_unsupported("GenerationStream", MEMBER_OP_TRANSFORM)
+
+
+# ---------------------------------------------------------------- models.Tokenizer's methods
+
+
+def _ids_array(v: LmCall, i: Int) raises -> List[Int]:
+    """Integer ids from array i (any integer dtype)."""
+    var x = v.array_view(i, "ids")
+    var code = x.dtype & MEMBER_DTYPE_MASK
+    var n = x.rows * x.cols
+    var out = List[Int](capacity=n)
+    if code == MEMBER_I64:
+        var p = _I64P(unsafe_from_address=x.data)
+        for k in range(n):  # small-loop(the ids of one call: the door's `_ids` reading)
+            out.append(Int(p[k]))
+    elif code == MEMBER_I32:
+        var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.data)
+        for k in range(n):  # small-loop(the ids of one call)
+            out.append(Int(p[k]))
+    else:
+        raise Error("TypeError: tokenizer ids must be integers")
+    return out^
+
+
+def _bytes_input(v: LmCall, final_index: Int, array_index: Int) raises -> List[UInt8]:
+    """A text-or-bytes input: the array (U8) when given, else the TEXT final's UTF-8 bytes."""
+    if v.array_given(array_index):
+        var x = v.array_view(array_index, "data")
+        var n = x.rows * x.cols
+        var out = List[UInt8](capacity=n)
+        var p = _U8P(unsafe_from_address=x.data)
+        for k in range(n):  # small-loop(the input's bytes, once per call: the door's `_bytes` copy)
+            out.append(p[k])
+        return out^
+    return _bytes(v.text(final_index, "text"))
+
+
+def _tokenizer_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    var v = LmCall(call)
+    var t = _TokPtr(unsafe_from_address=slot[].heap)
+    if query == LM_T_ENCODE or query == LM_T_ENCODE_BYTES:
+        var data: List[UInt8]
+        var ids: List[Int]
+        if query == LM_T_ENCODE:
+            data = _bytes_input(v, 0, 0)
+            var is_text = not v.array_given(0)
+            var add = v.boolean(1, "TypeError: add_special_tokens requires an exact bool")
+            var allow = v.boolean(2, "TypeError: allow_special requires an exact bool")
+            ids = hf_tok_encode(t[], data, is_text, add, allow)
+        else:
+            data = _bytes_input(v, 0, 0)
+            var allow = v.boolean(1, "TypeError: allow_special requires an exact bool")
+            ids = hf_tok_encode(t[], data, False, False, allow)
+        var words = List[Int64](capacity=len(ids))
+        for k in range(len(ids)):  # small-loop(the ids of one call: PACK)
+            words.append(Int64(ids[k]))
+        var shape: List[Int] = [len(words)]
+        v.put(_words_field(String("ids"), MEMBER_I64, shape^, Int(words.unsafe_ptr()), 8 * len(words)))
+        return
+    if query == LM_T_DECODE:
+        var errors = v.text(0, "errors")
+        var out = hf_tok_decode(t[], _ids_array(v, 0), errors)
+        v.put(_json_field(String("text"), out^))
+        return
+    if query == LM_T_DECODE_BYTES:
+        var out = hf_tok_decode_bytes(t[], _ids_array(v, 0))
+        var shape: List[Int] = [len(out)]
+        v.put(_words_field(String("data"), MEMBER_U8, shape^, Int(out.unsafe_ptr()), len(out)))
+        return
+    if query == LM_T_PRETOKENIZE:
+        var data = _bytes_input(v, 0, 0)
+        var offsets = hf_tok_pretokenize(t[], data)
+        var words = List[Int64](capacity=len(offsets))
+        for k in range(len(offsets)):  # small-loop(the boundaries: PACK)
+            words.append(Int64(offsets[k]))
+        var bshape: List[Int] = [len(data)]
+        v.put(_words_field(String("bytes"), MEMBER_U8, bshape^, Int(data.unsafe_ptr()), len(data)))
+        var oshape: List[Int] = [len(words)]
+        v.put(_words_field(String("offsets"), MEMBER_I64, oshape^, Int(words.unsafe_ptr()), 8 * len(words)))
+        return
+    member_unsupported("Tokenizer", MEMBER_OP_TRANSFORM)
+
+
 # ---------------------------------------------------------------- EXPORT (the attributes)
 
 
@@ -564,6 +1423,143 @@ def _int_view(slot: _SlotPtr, call: _CallPtr, values: List[Int]):
     for k in range(len(values)):  # small-loop(the words of one attribute)
         slot[].view_ints.append(Int64(values[k]))
     call[].dst = MemberMatrix(Int(slot[].view_ints.unsafe_ptr()), 1, len(values), MEMBER_I64)
+
+
+def _none_view(slot: _SlotPtr, call: _CallPtr):
+    """An attribute whose value is None: 0 x 0."""
+    slot[].view_ints = List[Int64]()
+    call[].dst = MemberMatrix(Int(slot[].view_ints.unsafe_ptr()), 0, 0, MEMBER_I64)
+
+
+def _float_view(slot: _SlotPtr, call: _CallPtr, value: Float64):
+    slot[].view_floats = [value]
+    call[].dst = MemberMatrix(Int(slot[].view_floats.unsafe_ptr()), 1, 1, MEMBER_F64)
+
+
+def _export_model(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
+    """CausalLM's attributes: 0 kind, 1 model_type, 2 numeric_profile, 3 device, 4 weight_format, 5 digest_, 6 plan
+    (JSON), 7 d_model, 8 vocab_size, 9 n_layers, 10 max_positions (None: 0 x 0), 11 norm_eps, 12 unused_names (JSON),
+    13 config (JSON)."""
+    var m = _model_of(slot)
+    if k == 0:
+        _text_view(slot, call, m[].kind_name, True)
+    elif k == 1:
+        _text_view(slot, call, m[].model_type, True)
+    elif k == 2:
+        _text_view(slot, call, m[].profile, True)
+    elif k == 3:
+        _text_view(slot, call, m[].device, True)
+    elif k == 4:
+        _text_view(slot, call, m[].weight_format, True)
+    elif k == 5:
+        _text_view(slot, call, causal_core_digest(m[]), True)
+    elif k == 6:
+        _text_view(slot, call, m[].plan_text, True)
+    elif k == 7:
+        _int_view(slot, call, [m[].d])
+    elif k == 8:
+        _int_view(slot, call, [m[].v])
+    elif k == 9:
+        _int_view(slot, call, [m[].n_layers])
+    elif k == 10:
+        if m[].limited:
+            _int_view(slot, call, [m[].max_positions])
+        else:
+            _none_view(slot, call)
+    elif k == 11:
+        _float_view(slot, call, m[].norm_eps)
+    elif k == 12:
+        var doc = JsonDoc()
+        var a = json_add_array(doc)
+        for ref n in m[].unused:  # small-loop(the checkpoint's unused names)
+            json_push(doc, a, json_add_string(doc, n))
+        var out = List[UInt8]()
+        json_write(doc, a, out)
+        _text_view(slot, call, String(StringSlice(unsafe_from_utf8=Span(out))), True)
+    elif k == 13:
+        var p = causal_plan_view(m[].plan_text)
+        var node = p.node("config")
+        var out = List[UInt8]()
+        if node >= 0:
+            json_write(p.doc, node, out)
+        _text_view(slot, call, String(StringSlice(unsafe_from_utf8=Span(out))), node >= 0)
+    else:
+        raise Error("member ABI: a CausalLM has no block " + String(k))
+
+
+def _export_tokenizer(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
+    """models.Tokenizer's attributes: 0 pattern, 1 normalizer (None), 2 source, 3 n_vocab, 4 n_ranks, 5 bos_token_id
+    (None), 6 eos_token_id (None), 7 unicode_version, 8 bos_ids, 9 eos_ids, 10 added (JSON {content: id}), 11 device
+    (None), 12 fingerprint (the generation checkpoint's tokenizer word)."""
+    var t = _TokPtr(unsafe_from_address=slot[].heap)
+    if k == 0:
+        _text_view(slot, call, t[].pattern, True)
+    elif k == 1:
+        _text_view(slot, call, String("NFC"), t[].nfc)
+    elif k == 2:
+        _text_view(slot, call, t[].source, True)
+    elif k == 3:
+        _int_view(slot, call, [t[].n_vocab])
+    elif k == 4:
+        _int_view(slot, call, [t[].n_ranks])
+    elif k == 5:
+        if t[].bos_token_id >= 0:
+            _int_view(slot, call, [t[].bos_token_id])
+        else:
+            _none_view(slot, call)
+    elif k == 6:
+        if t[].eos_token_id >= 0:
+            _int_view(slot, call, [t[].eos_token_id])
+        else:
+            _none_view(slot, call)
+    elif k == 7:
+        _text_view(slot, call, String(UNICODE_VERSION_PINNED), True)
+    elif k == 8:
+        _int_view(slot, call, t[].bos_ids)
+    elif k == 9:
+        _int_view(slot, call, t[].eos_ids)
+    elif k == 10:
+        var doc = JsonDoc()
+        var o = json_add_object(doc)
+        for i in range(len(t[].added_names)):  # small-loop(the added tokens)
+            json_put(doc, o, t[].added_names[i], json_add_int(doc, t[].added_ids[i]))
+        var out = List[UInt8]()
+        json_write(doc, o, out)
+        _text_view(slot, call, String(StringSlice(unsafe_from_utf8=Span(out))), True)
+    elif k == 11:
+        _text_view(slot, call, t[].device, t[].device.byte_length() > 0)
+    elif k == 12:
+        _text_view(slot, call, hf_tok_fingerprint(t[]), True)
+    else:
+        raise Error("member ABI: a Tokenizer has no block " + String(k))
+
+
+def _export_plan(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
+    """ModelPlan's attributes, one per field in `_plan_field`'s order (k 0 .. 19): a string field as TEXT (None 0 x 0),
+    an integer as I64 (None 0 x 0), tie_embeddings as I64 0 / 1, norm_eps as F64, the nested ones as JSON text."""
+    if k < 0 or k >= _PLAN_FIELDS:
+        raise Error("member ABI: a ModelPlan has no block " + String(k))
+    var p = causal_plan_view(slot[].config_text)
+    var node = p.node(_plan_field(k))
+    if node < 0 or p.doc.kind[node] == JSON_NULL:
+        if k >= 15 or k == 0 or (k >= 11 and k <= 14):
+            _text_view(slot, call, String(), False)
+        else:
+            _none_view(slot, call)
+        return
+    var kind = p.doc.kind[node]
+    if k >= 15 or kind == JSON_OBJECT or kind == JSON_ARRAY:
+        var out = List[UInt8]()
+        json_write(p.doc, node, out)
+        _text_view(slot, call, String(StringSlice(unsafe_from_utf8=Span(out))), True)
+    elif kind == JSON_STRING:
+        _text_view(slot, call, p.doc.text[node], True)
+    elif kind == JSON_NUMBER and k == 9:
+        _float_view(slot, call, schema_parse_float(p.doc.text[node]).number)
+    elif kind == JSON_NUMBER:
+        _int_view(slot, call, [json_number_int(p.doc, node)])
+    else:
+        _int_view(slot, call, [1 if kind == 2 else 0])
 
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -610,6 +1606,25 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _text_view(slot, call, slot[].file.path, True)
     elif kind == LM_CAUSAL_KIND_CHECKPOINT and k == LM_B_NAME:
         _text_view(slot, call, slot[].checkpoint.root, True)
+    elif kind == LM_CAUSAL_KIND_CAUSAL_LM:
+        _export_model(slot, call, k)
+    elif kind == LM_CAUSAL_KIND_STATE:
+        # CausalLMState: 0 batch_size, 1 max_tokens, 2 positions, 3 the layer count
+        var st = _StatePtr(unsafe_from_address=slot[].heap)
+        if k == 0:
+            _int_view(slot, call, [st[].batch])
+        elif k == 1:
+            _int_view(slot, call, [st[].capacity])
+        elif k == 2:
+            _int_view(slot, call, [st[].positions])
+        elif k == 3:
+            _int_view(slot, call, [len(st[].layers)])
+        else:
+            raise Error("member ABI: a CausalLMState has no block " + String(block))
+    elif kind == LM_CAUSAL_KIND_TOKENIZER:
+        _export_tokenizer(slot, call, k)
+    elif kind == LM_CAUSAL_KIND_PLAN:
+        _export_plan(slot, call, k)
     else:
         raise Error("member ABI: a " + lm_causal_kind_name(kind) + " has no block " + String(block))
     call[].block = block
@@ -645,6 +1660,14 @@ def _lm_causal_member(operation: Int, address: Int) raises -> Int:
         _reader_call(slot, call, query)
     elif kind == LM_CAUSAL_KIND_HFCONFIG:
         _config_call(slot, call, query)
+    elif kind == LM_CAUSAL_KIND_CAUSAL_LM:
+        _causal_lm_call(slot, call, query)
+    elif kind == LM_CAUSAL_KIND_STREAM:
+        _stream_call(slot, call, query)
+    elif kind == LM_CAUSAL_KIND_TOKENIZER:
+        _tokenizer_call(slot, call, query)
+    elif kind == LM_CAUSAL_KIND_PLAN:
+        _plan_call(slot, call, query)
     else:
         member_unsupported(lm_causal_kind_name(kind), operation)
     return 0
