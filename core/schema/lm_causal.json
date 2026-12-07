@@ -105,10 +105,10 @@
         {"name": "named_parameters", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 11, "inputs": [], "params": [],
          "outputs": [{"name": "names", "kind": "data", "dtype": "TEXT", "rank": [1, 1], "doc": "As state_dict: (checkpoint name, array) pairs in order."}]},
         {"name": "load_state_dict", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 12, "inputs": [],
-         "arrays": [{"name": "state_dict", "dtypes": ["F32"], "rank": [1, 3], "variadic": true}],
+         "arrays": [], "named": true, "python_dict_keyword": "state_dict",
          "params": [],
          "outputs": [{"name": "none", "kind": "none", "doc": "All or nothing: a refused load leaves the model unchanged."}],
-         "note": "The arrays in the plan's checkpoint_names() order (the dict's C form); `causal_model_load_state_dict_binding` (bindings/causal_lm_construct_door.mojo :1265)."},
+         "note": "The dict of checkpoint name to float32 array, as the caller's NAMED array block (lane parity29: was a variadic list in checkpoint_names() order, which Python's dict cannot give without the adapter ordering it; the member matches each checkpoint name by its key and refuses a missing and an unexpected key in the old door's words, transformer/causal_member.mojo `_load_state_dict`; a block without keys is still taken in checkpoint_names() order); `causal_model_load_state_dict_binding` (bindings/causal_lm_construct_door.mojo :1265)."},
         {"name": "vendor_used", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 13, "inputs": [], "params": [],
          "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "utf8", "rank": [1, 1], "doc": "'metal', 'cuda', 'hip' or 'cpu': this library's column."}]},
         {"name": "numeric_mode_used", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 14, "inputs": [], "params": [],
@@ -332,7 +332,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where encoding and decoding run: None on this library's column; every device returns the same ids."}
       ],
       "methods": [
-        {"name": "encode", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [], "python_positional": ["text"],
+        {"name": "encode", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 0, "inputs": [], "python_positional": ["text"], "python_required": ["text"],
          "arrays": [{"name": "data", "dtypes": ["U8"], "rank": 1, "optional": true, "form_of": "text"}],
          "params": [
            {"name": "text", "type": "ignored", "default": null, "kind_texts": ["TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "", "", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes", "TypeError: tokenizer text requires str or bytes"], "stage": "call", "value": "str", "doc": "The text (NFC-normalized when the file says so, then UTF-8); a bytes-like text is the `data` array instead (no normalization)."},

@@ -48,6 +48,7 @@ the header keeps them with the state.
 
 import builtins
 import collections
+import collections.abc
 import ctypes
 import datetime as _datetime
 import json as _json
@@ -1766,13 +1767,68 @@ def _dict_given(given, mapping):
     for k, v in dict(mapping).items():
         out.append((str(k).encode("utf-8"), v, "array"))
     return out
+
+
+def _is_mapping(x):
+    """lane parity29: whether a Python argument that is a path OR a mapping of names to arrays (Session.load_weights'
+    `path`: a module's state_dict, an OrderedDict) is the mapping. Selection only."""
+    return isinstance(x, collections.abc.Mapping)
+
+
+def _is_bytes_like(x):
+    """lane parity29: whether a Python text argument is given as its bytes (bytes, bytearray, memoryview, or an
+    array: models.Tokenizer.encode's `text` "str ... or bytes-like"), the method's U8 array form. Selection only."""
+    return isinstance(x, (bytes, bytearray, memoryview)) or hasattr(x, "__array_interface__")
+
+
+def _dict_entry(mapping, key, default):
+    """lane parity29 (manifest "dict_keywords" + "python_dict_keyword" on a method with an array block or an
+    admission: SCVI.set_state(state)): entry `key` of Python's ONE dict argument, or `default` (the value's default
+    object: nothing sent, the core refuses a missing entry in its own words). Layout only."""
+    if not isinstance(mapping, dict):
+        raise TypeError("the state must be a dict (the one get_state / state_dict returns), got %s"
+                        % type(mapping).__name__)
+    return mapping.get(key, default)
+
+
+def _with_arrays(given, pairs):
     """A fit's keywords with its keyword ARRAYS beside them (sparse W.5: UMAP's graph=, a sparse matrix as its
-    descriptor; `_fit_keyword_arrays` sends them in the array block): those given (not None) added by name."""
-    out = dict(given or {})
+    descriptor; `_fit_keyword_arrays` sends them in the array block): those given (not None) added by name.
+    (lane parity29: `given` is `_given`'s list of (key bytes, value, vtype), and so is the answer; genfix round 8's
+    `_dict_given` insert had cut this def's line, and its old body read `given` as a dict, which `_given` never makes.)"""
+    out = list(given or [])
     for key, v in pairs:
         if v is not None:
-            out[key] = v
+            out.append((key.encode("utf-8"), v, "array"))
     return out or None
+
+
+def _given_value(kw, name):
+    """The value of keyword `name` among a call's given keywords (`_given`'s (key bytes, value, vtype)), or None."""
+    key = name.encode("utf-8")
+    for k, v, _vtype in kw or ():
+        if k == key:
+            return v
+    return None
+
+
+def _keyword_array_block(slot, kw):
+    """lane parity29: a non-fit method's keyword ARRAYS (`slot.array_kw`: Sequential.predict's lengths, graph,
+    graph_weight) taken out of its given keywords (`_given`'s (key bytes, value, vtype)) into mojolearn_member_call_named's
+    array block under their names (the core matches the names to the declared order, `_array_block`); None not sent.
+    Returns (the other keywords, (n, keys, arrays, ranks, shapes, dtypes, keep)). Once per call, over the call's few
+    keywords; the arrays are passed by pointer in their own dtype (the core casts once)."""
+    pairs, rest = [], []
+    for key_b, v, vtype in kw:
+        key = key_b.decode("utf-8") if isinstance(key_b, bytes) else key_b
+        if key not in slot.array_kw:
+            rest.append((key_b, v, vtype))
+        elif v is not None:
+            pairs.append((key, v))
+    specs = tuple((key, 0, (), False, False) for key, _ in pairs)
+    na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
+    akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
+    return rest, (na, akeys, aaddr, aranks, ashapes, adtypes, (akeep, akeys))
 
 
 def _rebuild_from_state(cls, params, state):
@@ -1788,8 +1844,10 @@ def _pack_value(named, key, x, vtype, reading=None):
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
     if reading == "tensor" and isinstance(x, (list, tuple)):
         return _pack_tensors(named, key, x)
-    if reading == "json_text" and x is not None and not isinstance(x, str):
-        x = _json.dumps(x)  # parity-par W-PAR2 (lane parity): a value the core reads as JSON text, encoded once
+    if reading == "json_text" and x is not None and not isinstance(x, (str, bytes)) and not hasattr(x, "__fspath__"):
+        # parity-par W-PAR2 (lane parity): a value the core reads as JSON text, encoded once (lane parity29: a path-like
+        # value of a param that takes a dict OR a file is its path, below)
+        x = _json.dumps(x)
     if reading == "tuple_texts" and isinstance(x, (list, tuple)):
         # lane integ2 (nn1b W4, "tuple_items": [item types]): a list of tuples as TEXTS, each item the tuple's fields
         # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names)
@@ -1936,6 +1994,26 @@ class _Record(dict):
 
     def __repr__(self):
         return "%s(%s)" % (type(self).__name__, ", ".join("%s=%r" % kv for kv in self.items()))
+
+    def check(self, X, *, method=None, fit=None):
+        """The estimator check, as the old package's result objects inherit it (OptimizeResult, QPResult, QPInfo,
+        OverlapResult: bindings/mojolearn/_mode.py CheckMixin.check -> bindings/mojolearn/_check_both.py
+        `check_estimator`). A result object answers from no fitted model and has none of predict, transform or
+        forward, so nothing is compared: the answer is that check's report with ``ran`` False and its reason, in its
+        words. No computation.
+
+        Returns
+        -------
+        dict
+            ``format``, ``ran`` (False), ``estimator`` (this class's name), ``method``, ``form`` and ``reason``.
+        """
+        # (lane parity29: the old check refuses first, in fast mode, with its fast-mode reason; this package exposes
+        # no process mode to the adapter, so that branch is not distinguished here)
+        name = type(self).__name__
+        reason = ("%s has no method %r" % (name, method) if method else
+                  "%s has none of predict, transform, forward; name the method to check" % name)
+        return {"format": "mojolearn.check-both.v1", "ran": False, "estimator": name, "method": method,
+                "form": "fitted-model", "reason": reason}
 
 
 _RECORD_CLASSES = {}
@@ -2867,6 +2945,19 @@ class _Estimator:
         self.__dict__["_mask"] = mask.value
         return mask.value
 
+    def _restore_settings(self, settings):
+        """lane parity29 (manifest "python_dict_settings"): the constructor settings a saved state names (SCVI
+        get_state's init_params) set on the estimator before its state is restored, as the old set_state merged them;
+        they take effect now (the restore replaces the fit), so the core checks the state against them. None or {}:
+        the estimator's own settings. Once per restore."""
+        if settings is None:
+            return
+        if not isinstance(settings, dict):
+            raise TypeError("init_params must be a dict")
+        self.set_params(**settings)
+        if self.__dict__["_pending"]:
+            self._apply_pending(carry=False)
+
     def _apply_pending(self, carry=True):
         """Parameters set as attributes (scikit-learn's `est.alpha = 2.0`), or by set_params on a fitted estimator
         whose fit the core cannot carry, take effect at the next fit, on the SAME state where the core takes them
@@ -3140,7 +3231,7 @@ class _Estimator:
         fit). A fit method whose outputs are a RESULT is `_named`'s."""
         _usable(slot)
         d = self.__dict__
-        if slot.array_kw and kw and any(kw.get(k) is not None for k in slot.array_kw):
+        if slot.array_kw and kw and any(_given_value(kw, k) is not None for k in slot.array_kw):
             # lane wire-gen2 (lack-a2 W10, contract A3.1 (b)): fit keywords whose values are ARRAYS (GradientBoosting's
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
@@ -3310,6 +3401,11 @@ class _Estimator:
             return self._sparse_call(slot, X, kw)
         x = self._call_x(slot, X)
         ya = self._call_y(slot, y)
+        block = None
+        if slot.array_kw and kw and any(_given_value(kw, k) is not None for k in slot.array_kw):
+            # lane parity29: a rows method's keyword ARRAYS (Sequential.predict's lengths, graph) go in the call's
+            # array block by name beside X; the other keywords stay named values
+            kw, block = _keyword_array_block(slot, kw)
         named = _keywords(kw)
         if inputs:
             named = _with_inputs(named, inputs)
@@ -3317,7 +3413,7 @@ class _Estimator:
             wa = _NO_IN if w is None else _weights_in(w)
             value = c_double(0.0)
             with d["_lock"]:
-                self._call(slot, self._live(), x, ya, wa, named, None, 0, 0, 0, byref(value))
+                self._call(slot, self._live(), x, ya, wa, named, None, 0, 0, 0, byref(value), block=block)
             return value.value
         text_labels = d["_labels"] == LABELS_TEXT and slot.role == _ROLE["class_codes"]
         with d["_lock"]:
@@ -3349,7 +3445,7 @@ class _Estimator:
                 out, dst = _empty(code, (rows, x.steps, cols // x.steps))
             else:
                 out, dst = _empty(code, (rows,) if vector else (rows, cols))
-            self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, vector)
+            self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, vector, block=block)
         if text_labels:
             return self._map_classes(out)
         return out
@@ -3622,11 +3718,14 @@ class _Estimator:
         d = self.__dict__
         if d["_pending"]:
             self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)
-        pairs, rest = [], {}
-        for key, v in kw.items():
+        # (lane parity29: kw is `_given`'s list of (key bytes, value, vtype); the keywords that are not arrays go on as
+        # that list, `_keywords`' form)
+        pairs, rest = [], []
+        for key_b, v, vtype in kw:
+            key = key_b.decode("utf-8") if isinstance(key_b, bytes) else key_b
             items = slot.array_kw.get(key, -1)
             if items == -1:
-                rest[key] = v
+                rest.append((key_b, v, vtype))
             elif v is None:
                 continue
             elif items:
@@ -3840,18 +3939,20 @@ class _Estimator:
             out.append(dict(pairs))
         return out
 
-    def _call(self, slot, h, x, ya, wa, named, dst, rows, cols, code, value, vector=False):
+    def _call(self, slot, h, x, ya, wa, named, dst, rows, cols, code, value, vector=False, block=None):
         """mojolearn_member_call, or mojolearn_member_call_named when a keyword is given (the core checks it and
-        refuses an unknown one in Python's words). Called under the estimator's lock."""
+        refuses an unknown one in Python's words). Called under the estimator's lock. `block` (lane parity29): the
+        call's keyword arrays, `_keyword_array_block`'s (n, keys, arrays, ranks, shapes, dtypes, keep), or None."""
         family = self.__dict__["_family"]
-        if named is None:
+        na, akeys, aaddr, aranks, ashapes, adtypes = (0, None, None, None, None, None) if block is None else block[:6]
+        if named is None and block is None:
             rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
                               ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code,
                               slot.flags | (x.steps << X_STEPS_SHIFT), value)
             if rc:
                 _raise("call", rc)
             return
-        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (_EMPTY if named is None else named).c()
         result = c_int64(0)
         if dst is None:
             n_dst, dsts, ranks, shapes, dtypes, keep2 = 0, None, None, None, None, None
@@ -3864,8 +3965,9 @@ class _Estimator:
             keep2 = (shape, dst_arr, shape_arr)
         rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
-                                handles, 0, None, None, None, None, None, n_dst, dsts, ranks, shapes, dtypes,
+                                handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
                                 slot.flags | (x.steps << X_STEPS_SHIFT), value, byref(result))
+        del block  # (the arrays' words were read through the block's pointers during the call)
         # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
         # mojolearn_core_last_error ... before that thread's next call that may refuse")
         text = _text_of_error("call_named", rc) if rc else None
