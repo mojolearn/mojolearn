@@ -1,0 +1,13 @@
+diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+index 86dafebdb7..30551bdf76 100644
+--- a/core/parallel_drive.mojo
++++ b/core/parallel_drive.mojo
+@@ -364,7 +364,7 @@ def par_gather_cols(src: Int, rows: Int, cols: Int, lo: Int, width: Int, item: I
+     var dst = Int(out.unsafe_ptr())
+     for i in range(rows):  # driver-loop: over the rows of one column block (the old door's gather)
+         unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + i * width * item),
+-                      src=ParU8P(unsafe_from_address=src + (i * cols + lo) * item), count=width * item)
++                      src=ParU8P(unsafe_from_address=src + (i * cols) * item), count=width * item)  # SABOTAGE faults-p1b-scaler-gather (lane p1b, 2026-12-07): every column block gathers the first columns (fit_scaler's blocks)
+     return out^
+ 
+ 
