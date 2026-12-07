@@ -1338,6 +1338,20 @@ def block_signature(e, m):
     # tensor (an int id or a list of ids): no argument of its own; Python's A goes to the param when it is a tensor
     # id, else to the array (Session.embedding(table, ids), take(x, indices))
     form_of = {p["form_of"]: k for k, p in enumerate(kw) if p.get("form_of")}
+    # lane parity29 (manifest "dict_keywords" + "python_dict_keyword" P on a method with an array block or an
+    # admission: SCVI.set_state(state)): Python takes ONE dict P whose entries ARE the method's declared arrays and
+    # values, by name (get_state's dict). An entry the dict lacks keeps its default object (an array: none sent), so
+    # the core refuses a missing one in its own words; every name and shape is checked there. Layout only. The rule
+    # below laid every array and value out as its own argument, and refused set_state ("its required argument n_genes
+    # follows an optional one": validation_curve is optional) although Python's method takes the one dict.
+    dict_p = m.get("python_dict_keyword") if (m.get("dict_keywords") and not m.get("arrays_named")) else None
+    if dict_p:
+        if any(a.get("variadic") and not a.get("held") for a in arrays) or m.get("python_block_keywords"):
+            raise Refused("a dict argument of entries beside a variadic array list: no Python signature has that form")
+        exprs = ["self.__dict__.get('_held', ())" if a.get("held") else "_dict_entry(%s, %r, None)" % (dict_p, a["name"])
+                 for a in arrays]
+        values = ["_dict_entry(%s, %r, _D%s[%d])" % (dict_p, p["name"], slot, k) for k, p in enumerate(kw)]
+        return ["self", dict_p], values, exprs
     if m.get("arrays_named"):
         if not any(q.get("python_dict_flatten") for q in kw):
             add(dict_argument(m), True)
@@ -1490,6 +1504,13 @@ def block_method_lines(e, m):
     # lane adapt2 (nn2b2 W2): a list of dicts lifted into the class's objects (python_dict_lift: ParamGroup); a nested
     # dict split into the named array block and a DICT of its numeric leaves (python_dict_flatten: load_state_dict)
     pre = list(sd_pre)
+    if m.get("python_dict_settings") and m.get("dict_keywords") and m.get("python_dict_keyword") \
+            and not m.get("arrays_named"):
+        # lane parity29 (manifest "python_dict_settings"): the dict's entry holding the constructor's settings
+        # (SCVI.get_state's init_params) set on the estimator first, as the old set_state merged them; the core then
+        # checks the state against those settings
+        pre.append("        self._restore_settings(_dict_entry(%s, %r, None))" % (
+            m["python_dict_keyword"], m["python_dict_settings"]))
     for q in m.get("params", []):
         if q.get("python_dict_lift"):
             pre.append("        %s = _lift_dicts(%s, %r)" % (q["name"], q["name"], q["python_dict_lift"]))
@@ -1960,7 +1981,7 @@ def estimators_py(manifest):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given)", "",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

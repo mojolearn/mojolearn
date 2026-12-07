@@ -630,6 +630,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "python_flags", "none_positional", "x_dtype", "ragged", "dict_keywords", "core_answer",
                "python_dict_keyword", "python_tuple_keyword", "python_result", "python_returns", "python_ragged",
                "python_ragged_output",
+               # lane parity29 (manifest only): the entry of Python's one dict argument (python_dict_keyword) that holds
+               # the constructor's settings, set on the estimator before the state is restored (SCVI.set_state's
+               # init_params, which the old door merged into the settings: bindings/scvi_pyapi_door.mojo:346-381)
+               "python_dict_settings",
                # lane wire-gen2 (nn-graph W5; manifest only): Python spells this method as the assignment of one
                # property (GCNConv.set_cached is `layer.cached = v`) / of these attributes (MoEBlock.set_weights is
                # `block.router = ...`)
@@ -2622,6 +2626,10 @@ def check_wave1_method(e, m, w):
                                        or not (m.get("dict_keywords") or m.get("named") is True)):
         problem(w, "python_dict_keyword (the Python argument holding the dict) goes with dict_keywords or a named "
                    "array block")
+    if "python_dict_settings" in m and (not isinstance(m["python_dict_settings"], str)
+                                        or not m.get("dict_keywords") or "python_dict_keyword" not in m):
+        problem(w, "python_dict_settings (the dict entry holding the constructor's settings) goes with dict_keywords "
+                   "and python_dict_keyword (lane parity29)")
     if "python_tuple_keyword" in m:
         pt = m["python_tuple_keyword"]
         # (lane wire-gen2, nn2a2: a tuple's items may be the method's C54 arrays too: fit(graph=(graph, weight)))
@@ -5372,7 +5380,7 @@ def manifest_admit_method(m, inputs):
                 # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
                 "python_hidden", "python_attributes_from", "python_property_deleter",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
-                "python_star", "python_positional", "python_dict_keyword", "dict_keywords",
+                "python_star", "python_positional", "python_dict_keyword", "dict_keywords", "python_dict_settings",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
                 "python_idiom", "python_input_alias", "python_block_keywords", "python_state_dict",
                 "python_tuple_property"):

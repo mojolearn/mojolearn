@@ -1768,6 +1768,16 @@ def _dict_given(given, mapping):
     return out
 
 
+def _dict_entry(mapping, key, default):
+    """lane parity29 (manifest "dict_keywords" + "python_dict_keyword" on a method with an array block or an
+    admission: SCVI.set_state(state)): entry `key` of Python's ONE dict argument, or `default` (the value's default
+    object: nothing sent, the core refuses a missing entry in its own words). Layout only."""
+    if not isinstance(mapping, dict):
+        raise TypeError("the state must be a dict (the one get_state / state_dict returns), got %s"
+                        % type(mapping).__name__)
+    return mapping.get(key, default)
+
+
 def _with_arrays(given, pairs):
     """A fit's keywords with its keyword ARRAYS beside them (sparse W.5: UMAP's graph=, a sparse matrix as its
     descriptor; `_fit_keyword_arrays` sends them in the array block): those given (not None) added by name.
@@ -2880,6 +2890,19 @@ class _Estimator:
             _raise("member_capabilities", rc)
         self.__dict__["_mask"] = mask.value
         return mask.value
+
+    def _restore_settings(self, settings):
+        """lane parity29 (manifest "python_dict_settings"): the constructor settings a saved state names (SCVI
+        get_state's init_params) set on the estimator before its state is restored, as the old set_state merged them;
+        they take effect now (the restore replaces the fit), so the core checks the state against them. None or {}:
+        the estimator's own settings. Once per restore."""
+        if settings is None:
+            return
+        if not isinstance(settings, dict):
+            raise TypeError("init_params must be a dict")
+        self.set_params(**settings)
+        if self.__dict__["_pending"]:
+            self._apply_pending(carry=False)
 
     def _apply_pending(self, carry=True):
         """Parameters set as attributes (scikit-learn's `est.alpha = 2.0`), or by set_params on a fitted estimator
