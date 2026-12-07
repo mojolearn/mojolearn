@@ -1208,7 +1208,9 @@ def function_slot(f):
     return "_F_%s" % re.sub(r"[^A-Za-z0-9_]", "_", f["path"])
 
 
-def function_lines(f):
+def function_lines(f, def_name=None):
+    """The function's slot and its def. `def_name` (functions_py: the name rule of one generated file): the def's
+    name in functions_generated.py where two modules' functions share a leaf name; Python's name is then set back."""
     args, arrays, values = function_signature(f)
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
@@ -1282,8 +1284,12 @@ def function_lines(f):
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
         ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
         (", (%s,)" % ", ".join("(%r, %s)" % o for o in outs)) if outs else "")
-    lines += ["", "", "def %s(%s):" % (f["name"], ", ".join(args))]
+    name = def_name or f["name"]
+    lines += ["", "", "def %s(%s):" % (name, ", ".join(args))]
     lines += ['    """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['    """', body]
+    if name != f["name"]:
+        # (its public name, as the module FUNCTIONS places it under: help(), repr and tracebacks show Python's)
+        lines += ["", "", "%s.__name__ = %s.__qualname__ = %r" % (name, name, f["name"])]
     return lines
 
 
@@ -1299,8 +1305,23 @@ def functions_py(manifest):
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
+    # lane adapter-fix (2026-12-06): every function is a def of ONE file, so two modules' functions of one leaf name
+    # (linalg.expm and pharmacometrics.expm, linalg.matmul and the top-level matmul, ...) were two defs of one name: the
+    # later replaced the earlier, and FUNCTIONS placed it under both modules (linalg.expm ran pharmacometrics.expm).
+    # THE DEF-NAME RULE: a leaf name one function has is its def's name; a shared one is the module's path with "_" and
+    # "__" before the leaf (linalg__expm, _top__matmul for the package's own; never a name a public function can take:
+    # it holds "__"), its __name__ set back to Python's
+    leaves = {}
     for f in functions:
-        out += function_lines(f)
+        leaves[f["name"]] = leaves.get(f["name"], 0) + 1
+    def_names = {}
+    for f in functions:
+        if leaves[f["name"]] == 1:
+            def_names[f["path"]] = f["name"]
+        else:
+            def_names[f["path"]] = "%s__%s" % (f["module"].replace(".", "_") if f["module"] else "_top", f["name"])
+    for f in functions:
+        out += function_lines(f, def_names[f["path"]])
         out.append("")
         slots.append(function_slot(f))
     modules = {}
@@ -1308,7 +1329,7 @@ def functions_py(manifest):
         modules.setdefault(f["module"], []).append(f)
     out += ["", "#: the public functions: {module ('' the package itself): {name: function}}", "FUNCTIONS = {"]
     for module, fs in modules.items():
-        out.append("    %r: {%s}," % (module, ", ".join("%r: %s" % (f["name"], f["name"]) for f in fs)))
+        out.append("    %r: {%s}," % (module, ", ".join("%r: %s" % (f["name"], def_names[f["path"]]) for f in fs)))
     out += ["}", "#: every function slot, resolved once at import",
             "_FUNCTIONS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
     return "\n".join(out) + "\n"
