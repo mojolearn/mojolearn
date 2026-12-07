@@ -72,9 +72,9 @@ lengths form at [2] / [3] / [4 ..].
   core/schema/lm_byte.json)
 
 EXPORT BLOCKS (MEMBER_BLOCK_SCALARS and MEMBER_BLOCK_FAMILY + k; each a view the cell owns until its next call or
-free): SCALARS float64 words per kind (`_scalars`); FAMILY + k listed at `_export`. TEXT blocks are MEMBER dtype 5
-(THE ONE dtype table's TEXT): UTF-8 values, each followed by one NUL byte, rows = the value count, cols = the byte
-count (SHARED NEED of lm2-RESULT.md: the reader's text block attribute).
+free): SCALARS float64 words per kind (`_scalars`); FAMILY + k listed at `_export`. A text block is MEMBER_U8, one
+row: an ATTRIBUTE's values each followed by one NUL byte (the reader's "text_block" form, survival/survival_member.mojo
+`put_text`), a METHOD's one text output without a NUL (a U8 RESULT field a template decodes: grammar C55 "text").
 
 PATH AND DATA FORMS (the checkpoint files): typed functions below, `byte_lm_*_checkpoint*`, `byte_lm_trainer_load_state`
 and `byte_lm_model_save` / `_load`, which the reader's path / array-block forms (NN1's C54 / C58 / C59) and the model
@@ -292,14 +292,14 @@ struct LmBlocks(Movable):
             at += 1
 
     def bytes_text(mut self, block: Int, bytes: List[UInt8]):
-        """One TEXT value from its UTF-8 bytes (sized as `text`)."""
-        var base = self.sized(block, 1, len(bytes) + 1, LM_TEXT, 1)
+        """A method's one text output from its UTF-8 bytes, WITHOUT a NUL: a RESULT field of dtype U8 that a template
+        decodes into its language's str or dict (grammar C55 "text": "utf8" / "json")."""
+        var base = self.sized(block, 1, len(bytes), LM_TEXT, 1)
         self.rows[block] = 1
-        self.cols[block] = len(bytes) + 1
+        self.cols[block] = len(bytes)
         if len(bytes) > 0:
             unsafe_memcpy(dest=_U8P(unsafe_from_address=base), src=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
                           count=len(bytes))
-        _U8P(unsafe_from_address=base)[len(bytes)] = UInt8(0)
 
     def i64_list(mut self, block: Int, values: List[Int]):
         var base = self.sized(block, len(values), 0, MEMBER_I64, 8)
@@ -1231,8 +1231,12 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     var cell = _cell(state)
     var c = _InferencePtr(unsafe_from_address=cell[].address)
     if query == LM_Q_INF_SHA256:
-        var texts: List[String] = [sha256_hex_addr(Int(c[].parameters.unsafe_ptr()), len(c[].parameters) * 4)]
-        c[].blocks.text(LM_B_SHA256, texts)
+        var digest = sha256_hex_addr(Int(c[].parameters.unsafe_ptr()), len(c[].parameters) * 4)
+        var bytes = List[UInt8](capacity=digest.byte_length())
+        var view = digest.as_bytes()
+        for i in range(len(view)):  # small-loop(the 64 hex digits)
+            bytes.append(view[i])
+        c[].blocks.bytes_text(LM_B_SHA256, bytes)
         return 0.0
     # the per-call overrides of threaded / threads (options [0] -1 None / 0 / 1, [1] 0 None)
     var threaded_word = Int(_option(call, 0, -1.0))
