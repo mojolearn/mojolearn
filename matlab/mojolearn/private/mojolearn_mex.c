@@ -1230,6 +1230,15 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             out->integers[i] = (int64_t)out->numbers[i];
             return;
         }
+        if (cls == mxUINT64_CLASS && *(const uint64_t *)mxGetData(v) > (uint64_t)INT64_MAX) {
+            /* W-LO3 (genfix round 8): a uint64 from 2^63 on is its decimal text: the core's unsigned seed readers
+             * parse it exactly, every other reader refuses it in its own words */
+            char *t = (char *)mxMalloc(24);
+            snprintf(t, 24, "%llu", (unsigned long long)*(const uint64_t *)mxGetData(v));
+            out->kinds[i] = MOJOLEARN_VALUE_TEXT;
+            out->texts[i] = t;
+            return;
+        }
         if (ml_is_integer_class(cls)) {
             out->kinds[i] = MOJOLEARN_VALUE_INT;
             out->integers[i] = ml_i64(v, key);

@@ -63,6 +63,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -822,6 +823,15 @@ func Classes(v Value) CallOption { return Keyword("classes", v) }
 // Int is an integer value (exact in 64 bits).
 func Int(v int64) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_INT, number: float64(v), integer: v}
+}
+
+// Uint64 is an unsigned 64-bit integer (a seed): below 2**63 an Int; from 2**63 on its decimal text, which the core's
+// unsigned seed readers parse exactly and every other reader refuses in its own words (W-LO3, genfix round 8).
+func Uint64(v uint64) Value {
+	if v < 1<<63 {
+		return Int(int64(v))
+	}
+	return Value{kind: C.MOJOLEARN_VALUE_TEXT, text: strconv.FormatUint(v, 10), hasText: true}
 }
 
 // Float is a floating-point value.

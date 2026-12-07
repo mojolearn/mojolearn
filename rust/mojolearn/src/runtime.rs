@@ -1359,6 +1359,16 @@ impl From<i64> for Value {
         Value::Int(v)
     }
 }
+/// W-LO3 (genfix round 8): a u64 below 2^63 is an int; from 2^63 on its decimal text, which the core's unsigned seed
+/// readers parse exactly and every other reader refuses in its own words.
+impl From<u64> for Value {
+    fn from(v: u64) -> Value {
+        match i64::try_from(v) {
+            Ok(i) => Value::Int(i),
+            Err(_) => Value::Text(v.to_string()),
+        }
+    }
+}
 impl From<i32> for Value {
     fn from(v: i32) -> Value {
         Value::Int(i64::from(v))
