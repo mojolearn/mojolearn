@@ -3,13 +3,58 @@
 [![PyPI](https://img.shields.io/pypi/v/mojolearn.svg)](https://pypi.org/project/mojolearn/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23829035.svg)](https://doi.org/10.5281/zenodo.23829035)
 
-**Bitwise-Identical Machine Learning Across GPU and CPU Vendors.**
+**Bitwise-identical machine learning across Apple, NVIDIA and AMD GPUs, written in Mojo.**
 
-Mojolearn is a machine-learning library whose default configuration produces
-bitwise-identical results across Apple M-series, NVIDIA and AMD GPUs, and Arm and
-x86-64 CPUs. Results agree bit for bit, not merely within a numerical tolerance.
-It supports training and inference for over 100 machine-learning algorithms in
-over a dozen families, from decision trees to neural networks.
+Train a model on an NVIDIA GPU, serve it from an AMD server, check it on a Mac:
+the output bits are the same. Not close, not within a tolerance: the same.
+Mojolearn does this for over 100 machine-learning algorithms in over a dozen
+families, from decision trees to transformers, for training and for inference,
+on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
+
+**The proof.** Two instances of a 162-million-parameter GPT-3 Small-shaped model
+were trained along different hardware routes across Apple, NVIDIA and AMD GPUs,
+including a segment trained jointly by an NVIDIA H100 and an AMD MI325X in
+separate machines. They agreed bit for bit at all 5,000 optimizer steps
+([training experiment](https://mojolearn.org/#experiment)).
+
+## Quick start
+
+```sh
+pip install mojolearn   # Mac: Apple GPU; Linux: NVIDIA or AMD GPU, or CPU
+```
+
+```python
+import numpy as np
+import mojolearn
+
+rng = np.random.default_rng(0)
+X = rng.random((100_000, 20), dtype=np.float32)
+y = (X[:, 0] + X[:, 1] > 1.0).astype(np.float32)
+
+model = mojolearn.GradientBoosting(loss="Logloss", n_estimators=200, max_depth=6)
+model.fit(X, y)
+print(mojolearn.vendor(), model.digest_)
+```
+
+Run it on a Mac, an NVIDIA machine and an AMD machine. The digest is the same on all three.
+
+## Check it yourself
+
+The wheel ships the results recorded on Apple, NVIDIA, AMD and the CPU, and a
+verifier that checks your machine against them:
+
+```sh
+mojolearn doctor                      # what the installed wheel supports on this machine
+python -m mojolearn verify --quick    # one representative lane per family, against the recorded references
+```
+
+`python -m mojolearn verify --tamper-test` changes one input by one ULP and shows
+the verifier catch it. Every fitted model has a `digest_`: print it on two
+machines and compare. The full protocol, every profile and how to check the
+claims from outside the project are in [docs/VERIFY.md](docs/VERIFY.md) and
+[docs/VERIFY_EXTERNALLY.md](docs/VERIFY_EXTERNALLY.md).
+
+## What you get
 
 - **Over 100 machine-learning algorithms in over a dozen families.** Neural
   networks from MLPs, CNNs and recurrent networks to transformers, Mamba,
@@ -18,9 +63,6 @@ over a dozen families, from decision trees to neural networks.
   Gaussian processes; clustering, nearest neighbors and vector search;
   decomposition and manifold learning; time series; statistics, survival analysis
   and causal inference; pharmacometrics and single-cell omics.
-- **Check the claim yourself.** `python -m mojolearn verify` runs the library's
-  identity checks on your own machine against the recorded reference, and every
-  fitted model has a `digest_`: print it on two machines and compare.
 - **[Compose your own algorithms](https://docs.mojolearn.org/user_guide/custom_models.html).**
   Models you build from Mojolearn's operations inherit the same bitwise
   identity across GPU and CPU vendors.
@@ -30,12 +72,6 @@ over a dozen families, from decision trees to neural networks.
   be handed off from one GPU vendor to another mid-run, or shared by GPUs of
   different vendors at once, and the training state after every step is bitwise
   identical to a single-device run's.
-- **A language model trained twice, the same bits.** Two instances of a
-  162-million-parameter GPT-3 Small-shaped model were trained along different
-  hardware routes across Apple, NVIDIA and AMD GPUs, including a segment trained
-  jointly by an NVIDIA H100 and an AMD MI325X in separate machines, and agreed bit
-  for bit at all 5,000 optimizer steps
-  ([training experiment](https://mojolearn.org/#experiment)).
 - **Full FP32 training.** Neural training runs in full FP32 floating-point
   arithmetic. Transformer inference uses a 15-bit integer profile with exact
   sums by default, and full FP32 is one setting away
@@ -77,6 +113,80 @@ math routines wherever their results would depend on the backend. The Python
 package is the public API and the PyPI distribution; every numerical kernel
 runs in Mojo.
 
+## Numeric modes
+
+| mode | contract |
+|---|---|
+| `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs. |
+| `fast` | Opt in for peak throughput on one device. Results can vary across runs and devices. |
+
+`identical` puts cross-vendor reproducibility first: a fixed arithmetic order
+and Mojolearn's own portable kernels on every device. `fast` is available on
+Apple, NVIDIA and AMD GPUs for every family whose wheel carries fast kernels;
+the [support matrix](SUPPORT_MATRIX.md#numeric-modes) lists them.
+
+**Versioning.** Within a release, the bits are the same on every supported GPU
+and CPU. Between releases the bits can change as kernels get faster and more
+accurate, always on every vendor together. Compare runs made with the same
+release.
+
+**Strict by design.** Mojolearn fails fast: a configuration that cannot
+guarantee its mode's contract raises a named error, so a result never drifts
+silently, and the CPU is never substituted for a GPU it cannot serve.
+
+Select a mode per estimator with `numeric_mode=`, per process with
+`mojolearn.set_numeric_mode(...)`, or before import with
+`MOJOLEARN_NUMERIC_MODE`.
+
+The guarantee holds for the same release, numerical profile, input bytes,
+hyperparameters and seed, in `identical` mode, on supported devices and
+configurations. Weights trained in another framework reproduce under
+Mojolearn's arithmetic, not that framework's.
+[SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) lists the supported devices and
+configurations.
+
+## Install
+
+```sh
+pip install mojolearn   # Mac: Apple GPU; Linux: NVIDIA or AMD GPU, or CPU
+```
+
+macOS arm64 wheels include Apple Metal support. On Linux x86-64,
+`pip install mojolearn` installs `mojolearn-core` with both GPU packages,
+`mojolearn-nvidia` and `mojolearn-amd`, and selects the backend for the GPU it
+finds. To install one vendor only:
+
+```sh
+pip install mojolearn-nvidia   # Linux: mojolearn-core + NVIDIA
+pip install mojolearn-amd      # Linux: mojolearn-core + AMD
+```
+
+Both platforms also support CPU training and inference.
+
+Optional extras install the libraries of optional front-ends; none changes a numerical result:
+
+```sh
+pip install "mojolearn[verify]"     # NumPy, for the verifier's fixtures
+pip install "mojolearn[torch]"      # PyTorch and ONNX export, for run_torch
+pip install "mojolearn[anndata]"    # anndata and mudata, for the AnnData and MuData front-ends
+pip install "mojolearn[medimage]"   # nibabel and pydicom, for NIfTI and DICOM files
+```
+
+The NVIDIA wheel includes native `sm_89` kernels for Ada GPUs and `sm_80` PTX
+for NVIDIA GPUs with compute capability 8.0 or later, including A100 and H100.
+The AMD wheel includes `gfx942` kernels for MI300X and MI325X. See [NVIDIA PTX](docs/NVIDIA_PTX_IDENTITY.md).
+
+`mojolearn doctor` reports what the installed wheel supports on this machine.
+
+## Build your own model
+
+`mojolearn.Sequential` builds and trains a model layer by layer, and `mojolearn.ops.Session` gives you
+the operations, losses, metrics and data steps themselves, with gradients, so you can compose your own
+algorithm on the GPU. What you build keeps the same bits on Apple M-series, NVIDIA and AMD GPUs and on
+Arm and x86-64 CPUs in `identical` mode. See
+[Compose your own models](https://docs.mojolearn.org/user_guide/custom_models.html) and the
+[autograd reference](https://docs.mojolearn.org/user_guide/autograd.html).
+
 ## Algorithms
 
 The table shows representative methods, with related estimator variants grouped together.
@@ -112,179 +222,8 @@ The table shows representative methods, with related estimator variants grouped 
 
 Also provided: user-defined models and backward rules; activation checkpointing; evaluation metrics; cross-validation; CPU inference for saved models; stepwise decoding with explicit state; checkpoint-loaded causal language models; BF16 and INT8 weight storage; tokenized corpora; image and volume resampling; multi-GPU execution plans; the verifier.
 
-## Numeric modes
-
-`identical` is the default. You can request `fast` on Apple, NVIDIA and AMD
-GPUs for every family whose wheel carries fast kernels; the
-[support matrix](SUPPORT_MATRIX.md#numeric-modes) lists them.
-
-| mode | contract |
-|---|---|
-| `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs. |
-| `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
-
-The `identical` contract is across hardware within one release. Mojolearn is
-beta: a release may change `identical` output bits (a faster or more accurate
-route), provided the new bits agree on every supported vendor and the CPU.
-Compare runs made with the same release.
-
-Select a mode per estimator with `numeric_mode=`, per process with
-`mojolearn.set_numeric_mode(...)`, or before import with
-`MOJOLEARN_NUMERIC_MODE`. A configuration that cannot meet its mode's
-contract raises a named error rather than silently returning something
-weaker.
-
-## Install
-
-```sh
-pip install mojolearn   # Mac: Apple GPU; Linux: NVIDIA or AMD GPU, or CPU
-```
-
-macOS arm64 wheels include Apple Metal support. On Linux x86-64,
-`pip install mojolearn` installs `mojolearn-core` with both GPU packages,
-`mojolearn-nvidia` and `mojolearn-amd`, and selects the backend for the GPU it
-finds. To install one vendor only:
-
-```sh
-pip install mojolearn-nvidia   # Linux: mojolearn-core + NVIDIA
-pip install mojolearn-amd      # Linux: mojolearn-core + AMD
-```
-
-Both platforms also support CPU training and inference.
-
-Optional extras install the libraries of optional front-ends; none changes a numerical result:
-
-```sh
-pip install "mojolearn[verify]"     # NumPy, for the verifier's fixtures
-pip install "mojolearn[torch]"      # PyTorch and ONNX export, for run_torch
-pip install "mojolearn[anndata]"    # anndata and mudata, for the AnnData and MuData front-ends
-pip install "mojolearn[medimage]"   # nibabel and pydicom, for NIfTI and DICOM files
-```
-
-The NVIDIA wheel includes native `sm_89` kernels for Ada GPUs and `sm_80` PTX
-for NVIDIA GPUs with compute capability 8.0 or later, including A100 and H100.
-The AMD wheel includes `gfx942` kernels for MI300X and MI325X. See [NVIDIA PTX](docs/NVIDIA_PTX_IDENTITY.md).
-
-Mojolearn never substitutes the CPU for a GPU it cannot serve.
-
-```sh
-mojolearn doctor
-```
-
-reports what the installed wheel supports on this machine.
-
-## Quick start
-
-```python
-import numpy as np
-import mojolearn
-
-rng = np.random.default_rng(0)
-X = rng.random((100_000, 20), dtype=np.float32)
-y = (X[:, 0] + X[:, 1] > 1.0).astype(np.float32)
-
-model = mojolearn.GradientBoosting(loss="Logloss", n_estimators=200, max_depth=6)
-model.fit(X, y)
-print(model.predict_proba(X[:5]))
-print(model.numeric_mode_used(), mojolearn.vendor())
-print(model.digest_)
-```
-
-Run the example on two supported devices and compare the printed digests.
-For your own data, use the same input bytes in the same row order, seed,
-settings and Mojolearn release on both machines.
-
-## Rank items within queries
-
-Pass one contiguous group of rows per query and supply one query ID per row.
-For integer relevance grades from 0 to 30, use
-`GradientBoosting(loss="lambdarank")` or `GradientBoosting(loss="rank_xendcg")`.
-Both objectives support symmetric, depth-wise and leaf-wise trees. Set
-`grow_policy="Lossguide"` for leaf-wise growth and `cat_features` for categorical
-columns. Pass `eval_set=(X_valid, relevance_valid, query_ids_valid)` and
-`eval_at=k` to select the best iteration by mean held-out NDCG@k. The default
-cutoff is 30. `test_loss_curve_` reports one minus this score. `predict` returns
-a score per item and `loss_curve_` reports one minus training NDCG@30.
-
-Use `loss="QuerySoftMax"` for nonnegative, real-valued relevance. Pass query IDs
-and optional per-row weights. The training curve reports the weighted mean
-negative log probability at CatBoost's default scale and curvature regularization.
-It accepts numeric features on symmetric trees and takes its query groups from the training set.
-
-For `QueryRMSE`, `PairLogit`, and `YetiRank`, specify categorical columns on the
-estimator and supply the validation set's own query IDs when fitting.
-
-```python
-ranker = mojolearn.GradientBoosting(loss="QueryRMSE", cat_features=[0])
-ranker.fit(X_train, relevance, group_id=query_ids,
-           eval_set=(X_valid, valid_relevance, valid_query_ids))
-```
-
-## Build your own model
-
-`mojolearn.Sequential` builds and trains a model layer by layer, and `mojolearn.ops.Session` gives you
-the operations, losses, metrics and data steps themselves, with gradients, so you can compose your own
-algorithm on the GPU. What you build keeps the same bits on Apple M-series, NVIDIA and AMD GPUs and on
-Arm and x86-64 CPUs in `identical` mode. See
-[Compose your own models](https://docs.mojolearn.org/user_guide/custom_models.html) and the
-[autograd reference](https://docs.mojolearn.org/user_guide/autograd.html).
-
-## Check it yourself
-
-You do not have to take the claim on trust. The wheel ships the results
-recorded on Apple, NVIDIA, AMD and the CPU, and a verifier that checks your
-machine against them. Install the `verify` extra (NumPy, for the verifier's
-fixtures) first:
-
-```sh
-python -m pip install "mojolearn[verify]"
-```
-
-Verification has two profiles, classic (classical training and inference,
-saved-model inference) and neural (neural training, backward and optimizer
-checks), and `--all` runs both:
-
-```sh
-python -m mojolearn verify             # classic lanes on the base fixture
-python -m mojolearn verify --quick     # one representative classic lane per family
-python -m mojolearn verify --classic   # every classic lane, all nine fixtures
-python -m mojolearn verify --neural    # every neural training, backward and optimizer lane, all nine fixtures
-python -m mojolearn verify --all       # both profiles in one run and one report
-```
-
-**What it checks.** Each lane is fitted on your machine and its output hashes are
-compared with the references recorded on Apple, NVIDIA, AMD and the CPU; on a GPU
-install the GPU and CPU results are also compared directly. `--all` adds the
-single-device checks: captured programs, graphs, generation, loaded language
-models and saved programs. Every report names what it ran and what it left out.
-It runs on a CPU-only install, or on one GPU for the GPU checks.
-
-**See that it can fail.** `python -m mojolearn verify --tamper-test` changes one
-input by one ULP and shows verify catch it. `verify --coverage` lists which APIs
-the fixtures exercise and which injected faults each lane catches; release
-testing builds the kernels with each fault to confirm the check can catch it.
-
-**See the two paths.** `python -m mojolearn verify --show-paths [LANE]` shows what
-the CPU and the GPU each did to reach the same bits, from the saved record.
-
-**Your own model.** A saved program carries its report (`Program.save` writes
-`<file>.verify.json`), and `python -m mojolearn verify-model <file>` checks each output
-against it on another device.
-
-Each check reports its comparison with the recorded references; a missing
-reference reads OWED and an inapplicable property is named. The base install
-does not need NumPy; the `verify` extra adds it. [docs/VERIFY.md](docs/VERIFY.md)
-describes the verifier and [docs/VERIFY_EXTERNALLY.md](docs/VERIFY_EXTERNALLY.md)
-shows how to check the claims from outside the project.
-
-## Scope
-
-The guarantee holds for the same code revision, numerical profile, input
-bytes, hyperparameters and seed, in identical mode, on supported devices and
-configurations. Weights trained in
-another framework reproduce under Mojolearn's arithmetic, not that
-framework's. [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) lists the supported
-devices and configurations.
+Ranking objectives for gradient boosting (LambdaRank, XE-NDCG, QuerySoftMax,
+QueryRMSE, PairLogit, YetiRank) are described in [docs/RANKING.md](docs/RANKING.md).
 
 ## Documentation
 
