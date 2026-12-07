@@ -1748,7 +1748,24 @@ def _is_tensor_id(x):
     return isinstance(x, int) and not isinstance(x, bool)
 
 
-def _with_arrays(given, pairs):
+def _tuple_items(value, defaults):
+    """genfix (round 8, manifest "python_tuple_keyword"): Python's ONE tuple argument as the C form's keywords, in order:
+    None keeps every default; a tuple / list gives its items (a missing one keeps its default); any other value is
+    the first item alone (a GRU's state is h, an LSTM's (h, c)). Layout only."""
+    if value is None:
+        return tuple(defaults)
+    items = tuple(value) if isinstance(value, (tuple, list)) else (value,)
+    return tuple(items[k] if k < len(items) else d for k, d in enumerate(defaults))
+
+
+def _dict_given(given, mapping):
+    """genfix (round 8, manifest "dict_keywords" + "python_dict_keyword"): Python's ONE dict argument whose entries
+    ARE the call's keywords (a state dict: one array per name), beside the method's own given keywords; the core
+    checks every name and shape in its own words. Layout only."""
+    out = list(given or [])
+    for k, v in dict(mapping).items():
+        out.append((str(k).encode("utf-8"), v, "array"))
+    return out
     """A fit's keywords with its keyword ARRAYS beside them (sparse W.5: UMAP's graph=, a sparse matrix as its
     descriptor; `_fit_keyword_arrays` sends them in the array block): those given (not None) added by name."""
     out = dict(given or {})
