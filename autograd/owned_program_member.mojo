@@ -18,8 +18,8 @@ THE STATE WORD. The session member's slot (kind 5 / 6) keeps the driver's regist
 (the door's `close`). This file imports nothing of autograd/session_member.mojo (which imports it): no module cycle.
 
 QUERIES (admit methods, core/schema/nn_session.json): 2200 fit, 2201 run, 2202 state, 2203 residency, 2204 save,
-2205 close, 2206 profile (PartitionedProgram); the makes 2015 Program.distribute, 2016 Program.partition, 2017
-Session.load_distributed, 2018 Session.load_partitioned are minted by the session member with the ids returned here.
+2205 close, 2206 profile (PartitionedProgram); the makes 2015 Program.partition, 2016 Program.distribute, 9
+Session.load_partitioned, 10 Session.load_distributed are minted by the session member with the ids returned here.
 
 CARE (p1c2-RESULT.md): a fit is ONE driver call (the door's), its inputs read in place from the caller's words (the
 door borrowed them in place through CastIn); per epoch nothing is added. The answers are copied once into RESULT
@@ -59,10 +59,11 @@ from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
 comptime OWNED_KIND_DISTRIBUTED = 5
 comptime OWNED_KIND_PARTITIONED = 6
 
-comptime OWNED_Q_DISTRIBUTE = 2015
-comptime OWNED_Q_PARTITION = 2016
-comptime OWNED_Q_LOAD_DISTRIBUTED = 2017
-comptime OWNED_Q_LOAD_PARTITIONED = 2018
+# the numbers core/schema/nn_session.json gave these methods (the Session's are its door's _SOP codes)
+comptime OWNED_Q_PARTITION = 2015
+comptime OWNED_Q_DISTRIBUTE = 2016
+comptime OWNED_Q_LOAD_PARTITIONED = 9
+comptime OWNED_Q_LOAD_DISTRIBUTED = 10
 comptime OWNED_Q_FIT = 2200
 comptime OWNED_Q_RUN = 2201
 comptime OWNED_Q_STATE = 2202

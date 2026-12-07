@@ -1849,7 +1849,8 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
         # 2934, 3456-3510): the schema gives it 10000 + the door's code so its view keeps its own names; the
         # operation is the one of that code
         query -= 10000
-    if query >= OWNED_Q_DISTRIBUTE and query <= OWNED_Q_LOAD_PARTITIONED:
+    if (slot[].kind == SESSION_KIND_PROGRAM and (query == OWNED_Q_DISTRIBUTE or query == OWNED_Q_PARTITION)) or (
+            slot[].kind == SESSION_KIND_SESSION and (query == OWNED_Q_LOAD_DISTRIBUTED or query == OWNED_Q_LOAD_PARTITIONED)):
         # lane P1c2: the makes of DistributedProgram / PartitionedProgram
         _owned_make(slot, call[].state, query, a, sink)
     elif slot[].kind == OWNED_KIND_DISTRIBUTED or slot[].kind == OWNED_KIND_PARTITIONED:
