@@ -3,7 +3,7 @@
 Python-free `NativeDescriptorCall`, `mojolearn.runtime.v1`, that answers the top-level runtime functions of `mojolearn`
 for a caller of the C library (and so every generated adapter): what this library runs (numeric_mode, vendor,
 gpu_arch, gpu_arch_how, runtime_report), the numeric profiles (numeric_profile, set_numeric_profile,
-numeric_profiles, numeric_profile_measured: core/numeric_profile_table.mojo) `digest` of an array and (lane misc-b) set_numeric_mode.
+numeric_profiles, numeric_profile_measured: core/numeric_profile_table.mojo), `digest` of an array and (lane misc-b) set_numeric_mode.
 
 WHAT "THE PROCESS" IS IN C. The Python functions describe the binary set the Python process loaded. A C library is one
 column and one mode (capi/mojolearn_core.h DEVICE AND NUMERIC MODE), so each answer is THIS library's: numeric_mode its
